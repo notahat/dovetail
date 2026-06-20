@@ -1,0 +1,57 @@
+# Navigating Dovetail (start here)
+
+Dovetail is a small relational database in OCaml: type a query (SQL or RA
+surface) at a REPL, it parses → plans → executes against an LMDB store and
+prints the result.
+
+These four docs exist so you can navigate the codebase **without reading lots
+of code to find your way**. Read this page first, then load only the one you
+need.
+
+## Route by what you're doing
+
+| If you need to… | Read |
+|---|---|
+| Trace where something happens in a query's life (parse → result) | [`flow-spine.md`](flow-spine.md) |
+| Find which file/symbol owns a concept, or check if a feature exists | [`atlas.md`](atlas.md) |
+| Know what a sub-library may depend on, or where new code belongs | [`layering.md`](layering.md) |
+| Disambiguate a confusing term (`kind` vs `type`, two `Catalog`s, `Restrict`/`Filter`) | [`glossary.md`](glossary.md) |
+
+## The two highest-value jumps
+
+- **The whole query pipeline is wired in two functions:**
+  `Frontend.Repl.process_line` → `print_result` (`lib/frontend/repl.ml`).
+  Read those before grepping for "where does X happen."
+- **Before assuming a relational feature exists** (sort, group by, union,
+  outer join…), check the atlas's "Operators that do NOT exist" — several
+  common ones aren't built, and proving that by grep is slow.
+
+## How these docs are written (so you can trust and extend them)
+
+- **Anchored on names, not line numbers** — grep the `Module.symbol`; line
+  numbers are omitted because they rot.
+- **They carry what code is slow to give:** cross-file flow, where concepts
+  live, dependency rules, and *stated absences* (what doesn't exist). They
+  don't re-describe what a module does — read the `.mli` for that.
+- **`dune` files and the code are the source of truth.** If a doc and the
+  code disagree, the code wins and the doc is stale — fix it.
+
+## Keeping these current
+
+A stale nav doc is worse than none — it misleads with confidence. Updating
+these is part of closing a slice (see `CLAUDE.md` → Workflow). When a change
+touches the code below, refresh the matching doc in the same slice:
+
+| When you… | Update |
+|---|---|
+| Change the query pipeline — stage order, transaction scoping, the `Repl` orchestration | `flow-spine.md` |
+| Add, rename, remove, or move a module, type, or operator (incl. a new `eval_<op>.ml`) | `atlas.md` (+ `glossary.md` if it renames a concept or adds a homonym) |
+| Add or change a `dune` dependency, or add a sub-library | `layering.md` |
+| Introduce a term that's easily confused with an existing one | `glossary.md` |
+| Add, remove, or relocate one of these docs | this router |
+
+The highest-stakes case is a newly-added relational operator: it can turn an
+entry in the atlas's "Operators that do NOT exist" into a lie, and a false
+absence leaves no broken anchor to catch it. Check that list whenever you add
+an operator.
+

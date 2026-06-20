@@ -1,0 +1,89 @@
+# Layering: the dependency DAG
+
+Who depends on whom, what each sub-library deliberately does *not* depend on,
+and where a new piece of code belongs. For *where a named concept lives* see
+`atlas.md`; for *how a query flows* see `flow-spine.md`.
+
+The dependency graph is declared authoritatively in the `dune` files — this
+doc is the reading of it, but `dune` is the source of truth.
+
+## The graph
+
+Seven libraries under `lib/` plus the `bin/` executable, in dependency
+order (each depends only on rows above it):
+
+| Library | Depends on (Dovetail libs) | External |
+|---|---|---|
+| `core` | — *(nothing)* | — |
+| `storage` | `core` | lmdb, unix |
+| `plan` | `core` | — |
+| `surface_ra` | `core`, `plan` | angstrom |
+| `surface_sql` | `core`, `plan` | angstrom |
+| `execution` | `core`, `storage`, `plan` | — |
+| `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `execution` | — |
+| `bin` | `frontend`, `storage` | — |
+
+`core` is the foundation everyone shares; `frontend` is the apex that wires
+everything together. Nothing forms a cycle — it's a strict DAG.
+
+## What each library *can't* see (and why it matters)
+
+The interesting content is the deliberate non-dependencies — they encode
+design decisions you must not violate:
+
+- **`plan` can't see `storage`.** The typechecker and optimizer never read
+  the database. The catalog is **passed in** as a `~catalog` parameter — in
+  two shapes: `Typecheck.typecheck` takes a whole snapshot
+  (`catalog:Catalog.kind`), `Translate.translate` takes a lookup function
+  (`catalog:(string -> Relation.kind option)`). The frontend fetches from
+  storage and supplies both. Consequence: planning is pure and testable with
+  no environment open — *don't* reach for `Storage` from inside `plan`;
+  thread the data through `~catalog` instead.
+- **`storage` can't see `plan`.** It speaks only `core` types (it stores a
+  `Relation.kind`); it knows nothing about logical/physical plans.
+- **`surface_ra` / `surface_sql` can't see `storage` or `execution`.**
+  Parsing and lowering are pure: text → `Logical.t`, no I/O. A parser/lower
+  bug cannot be a storage bug.
+- **`execution` can't see `surface_*`.** It evaluates `Physical.t` and has no
+  idea whether the query arrived as SQL or RA — by the time a plan reaches
+  execution, the surface is long gone (see flow-spine: surfaces converge at
+  `Logical.t`).
+- **`frontend` sees everything.** It is the only place allowed to know about
+  all the pieces at once, because its job is to wire them.
+
+## Functional core, imperative shell
+
+The DAG lines up with the pattern:
+
+- **Pure functional core (no I/O):** `core`, `plan`, `surface_ra`,
+  `surface_sql`. Strings and values in, values out. This is where the logic —
+  and the bulk of the unit tests — lives.
+- **Effectful edge:** `storage` (LMDB reads/writes), `execution` (runs plans
+  against live cursors).
+- **Imperative shell:** `frontend`, `bin` — argument parsing, the REPL loop,
+  transaction scoping, rendering.
+
+When adding logic, prefer pushing it into the pure core; keep `frontend`/`bin`
+thin orchestration.
+
+## Where new code goes
+
+| Change | Library / files |
+|---|---|
+| New scalar kind, or row/relation/expression concept | `core` |
+| New relational operator | `plan` (`logical.ml` + `physical.ml` + `translate.ml` + `typecheck.ml`), then `execution` (`eval_<op>.ml`), then `surface_*` if it has syntax |
+| New SQL or RA syntax (no new operator) | the relevant `surface_sql` / `surface_ra` (parser + ast + lower) |
+| New on-disk encoding, index, or catalog change | `storage` |
+| New CLI flag, prompt, or output format | `frontend` |
+
+A new operator is the cross-cutting case — it touches the most libraries,
+top to bottom. The atlas's operator tables are the checklist for "did I wire
+every stage?"
+
+## Cross-library aliasing
+
+Convention (also in `CLAUDE.md`, always loaded): alias `core` per-module
+(`module Scalar = Dovetail_core.Scalar`) because its types are pervasive and
+a prefix would be noise; alias every other library whole (`module Plan =
+Dovetail_plan`) so the call site keeps the prefix as signal. Tests open the
+library under test and alias the rest.

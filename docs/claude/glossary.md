@@ -1,0 +1,85 @@
+# Glossary: words that misroute you
+
+Not a dictionary — the atlas is. This is the disambiguation list: terms where
+reading the word wrong sends you to the wrong file, or makes you think two
+things are one (or one thing is two). If a term isn't confusing, it's not
+here.
+
+## Same idea, different name at each stage
+
+A relational operation is renamed as it descends the pipeline. Searching for
+the wrong stage's name finds nothing.
+
+| Concept | Surface (SQL/RA) | Logical (`plan/logical.ml`) | Physical (`plan/physical.ml`) |
+|---|---|---|---|
+| Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` | `Restrict` | `Filter` |
+| Base-table read | a table name | `Scan` | `FullScan` *or* `IndexLookup` |
+| Join | RA `join` | *(none — `Restrict(CrossProduct …)`)* | `NestedLoopJoin` / `IndexedNestedLoopJoin` |
+
+- **There is no logical `Join`.** A join exists only after `Translate` turns
+  `Restrict(CrossProduct …)` into a physical join operator. Grepping
+  `logical.ml` for `Join` finds nothing — that's correct, not a bug.
+- **`Scan` is access-method-free.** Which physical operator it becomes
+  (`FullScan` vs `IndexLookup`) is decided by `Translate`, not the parser.
+
+## Same word, two different things
+
+- **`Catalog`** — there are **two** modules. `Dovetail_core.Catalog`
+  (`core/catalog.ml`) is the top of the type ladder: a value/kind describing
+  tables. `Dovetail_storage.Catalog` (`storage/catalog.ml`) is the
+  LMDB-backed metadata store (`get`/`put`/`snapshot_kind`/`table_subdb_name`).
+  When you see `Catalog.`, check the alias to know which one.
+- **`kind`** — usually means "static shape" (the `kind`/`value` pairing, see
+  below). But `Typecheck.rung` *also* has a `Kind` arm
+  (`Scalar|Row|Relation|Catalog|Kind`) meaning "this plan yields a type, not a
+  value" (what `Type_op` produces). Context: a `Relation.kind` is a shape; a
+  `rung` of `Kind` is "operates one level up, on shapes."
+- **`environment`** — the LMDB handle / the on-disk database directory
+  (`Engine.environment = Lmdb.Env.t`), *and* the CLI positional argument that
+  names that directory (`Cli.default_environment_path`). Not an OCaml
+  variable environment, not a shell env.
+
+## Code word vs user word
+
+- **`kind` (code) = `type` (user).** They are the same concept — the static
+  shape of a value. OCaml reserves `type`, so the code says `kind`
+  (`Scalar.kind`, `Relation.kind`); user-facing strings, the `type` operator,
+  and error messages say `type`. Full convention in `CLAUDE.md`. When writing
+  code or `.mli` comments use `kind`; when writing a user-facing string use
+  `type`.
+
+## Pairings you must keep straight
+
+- **`kind` vs `value`.** Every rung splits into a static `kind` (the shape /
+  schema) and a runtime `value` (the data). `Scalar.kind` is `Int64|String|
+  Bool`; `Scalar.value` is an actual `42`. A `Relation.kind` is the schema; a
+  `Relation.t` carries kind + rows.
+- **`Set` vs `Bag`.** Multiplicity tags (`[`Set|`Bag]` phantom on
+  `Relation.t`/`Term.t`): `Set` = duplicate-free, `Bag` = duplicates allowed.
+  It's a *type-level tag*, not a runtime operator — there is no `Distinct`
+  operator that flips it.
+- **Qualified vs unqualified.** A `column_reference` is qualified (`users.id`)
+  or bare (`id`); the `qualifier : string option` lives on `Row.field` and
+  `Row.column_reference`. `Unqualify` (operator) / `Row.unqualify_kind`
+  (logic) strips qualifiers. There is no "qualify"/rename operator.
+
+## Stage verbs
+
+The pipeline has two distinct "lowering" steps — don't conflate them:
+
+- **parse** — text → surface `Ast.t` (in `surface_*`).
+- **lower** (`Lower.lower`) — surface `Ast.t` → `Logical.t`. Dissolves
+  surface sugar.
+- **typecheck** (`Typecheck.typecheck`) — validates `Logical.t`, returns it
+  unchanged or errors.
+- **translate** (`Translate.translate`) — `Logical.t` → `Physical.t`. This is
+  the **optimizer**, a *different* step from `lower`.
+- **eval / evaluate** — `Eval.eval` is the dispatcher; each operator's worker
+  is `Eval_<op>.evaluate`. "eval" the loop, "evaluate" the per-operator fn.
+
+## LMDB terms
+
+- **subDB** — an LMDB named sub-database (their term). Each table's rows live
+  in subDB `table:<name>`; table metadata lives in subDB `catalog`.
+- **map** — `Engine.map` is an open handle to one subDB
+  (`Lmdb.Map.t`), not an OCaml `Map`.

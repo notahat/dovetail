@@ -20,6 +20,15 @@ still settling — refine this file as cases come up.
 - Every module in `lib/` has both a `.ml` and a `.mli`. The `.mli` is the
   public-API documentation: module-level overview at the top, header
   comment per `val`. Doc comments live in the `.mli` only.
+- **Navigating the code.** [`docs/claude/README.md`](docs/claude/README.md)
+  is the entry point to a Claude-facing navigation set, loaded on demand:
+  find where a concept lives (`atlas.md`), trace a query's path from input
+  to result (`flow-spine.md`), check sub-library dependency rules and where
+  new code belongs (`layering.md`), or disambiguate a term such as `kind`
+  vs `type` (`glossary.md`). Those docs describe the code's shape; this
+  file holds the conventions. They anchor on symbol names rather than line
+  numbers, and the code is the source of truth when a doc disagrees with
+  it.
 
 ## Naming
 
@@ -202,6 +211,15 @@ follows lib code's convention straight through — no opens.
   status row to [`docs/plans/README.md`](docs/plans/README.md). Pure
   build-and-ship slices with no rationale worth keeping skip the
   promotion but still get the `plans/README.md` row.
+- Keep the Claude-facing navigation docs current as part of closing a
+  slice. When code moves, a stale nav doc is worse than none — it
+  misleads with confidence. So when a slice has touched the pipeline
+  wiring, a module or operator, a dune dependency, or introduced a
+  confusable term, update the matching `docs/claude/` doc before the
+  slice is done. The code-area-to-doc mapping lives in
+  [`docs/claude/README.md`](docs/claude/README.md) under "Keeping these
+  current"; the code is always the source of truth when the two
+  disagree.
 - Don't make conventions stricter than they need to be. When something
   doesn't fit, surface it for discussion rather than silently working
   around it.

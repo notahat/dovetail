@@ -1,0 +1,130 @@
+# Flow spine: a query's journey
+
+What happens, in order, when a line of input becomes a result. Read this
+first when a task is "where does X happen?" — the spine tells you which
+stage owns X, and you jump straight to that stage's code.
+
+Anchors are `Module.function` and file paths, not line numbers: grep the
+function name to land exactly, and the anchor can't rot out from under the
+doc the way a line number does.
+
+## The one function to read first
+
+`Frontend.Repl.process_line` (`lib/frontend/repl.ml`) is the table of
+contents for the whole journey:
+
+- it calls `parse_and_lower` (parse + lower, stages 2–3) **before** any
+  transaction is open;
+- then `evaluate_and_print`, which opens the read or write transaction
+  (stage 4) and calls `print_result` **inside** it;
+- `print_result` wires the in-transaction stages: `translate_in` (typecheck
+  + translate, stages 5–6) then `Execution.Eval.eval` (stage 7) then render.
+
+Read `process_line` and `print_result` and you've seen the whole spine
+wired together in two functions, instead of grepping it out of six
+libraries.
+
+## The spine at a glance
+
+| # | Stage | Entry point | In → Out |
+|---|---|---|---|
+| 1 | Read input | `Repl.run` loop | terminal line |
+| 2 | Parse | `Surface_{ra,sql}.Parser.parse` | `string` → surface `Ast.t` |
+| 3 | Lower | `Surface_{ra,sql}.Lower.lower` | `Ast.t` → `Plan.Logical.t` |
+| 4 | Pick transaction | `Plan.Logical.required_access` | `Logical.t` → `` `Read``/`` `Write`` |
+| 5 | Typecheck | `Plan.Typecheck.typecheck` | `Logical.t` → `Logical.t` \| error list |
+| 6 | Translate | `Plan.Translate.translate` | `Logical.t` → `Plan.Physical.t` |
+| 7 | Evaluate | `Execution.Eval.eval` | `Physical.t` → `Term.t` (CPS) |
+| 8 | Render | `Repl.format_term` | `Term.t` → text |
+
+Stages 5–7 all run **inside the one transaction** opened at stage 4. The
+payload is one core type at each handoff; the result that comes back is
+always a `Term.t` (`lib/core/term.ml`), in practice the `Relation_value` arm
+wrapping a `Relation.t`.
+
+## Stage notes — where to jump for X
+
+**2. Parse.** Two surfaces, one shared IR. Both use angstrom (`open
+Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
+grammar root `statement`, one `Select` node. RA:
+`lib/surface_ra/parser.ml`, root `program_parser` → `pipeline_parser`. The
+two ASTs are separate (`surface_sql/ast.ml`, `surface_ra/ast.ml`) and
+reference only core `Scalar`; all other meaning appears after lowering.
+
+**3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
+dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
+(`surface_sql/lower.ml`); RA `Join` **desugars to `Restrict(CrossProduct …)`**
+— there is no `Logical.Join` constructor (`surface_ra/lower.ml`).
+
+**4. Pick transaction.** `required_access` walks the plan: any `Insert`,
+`Drop_table`, or `Create_table_*` ⇒ `` `Write``, else `` `Read``. The REPL
+uses this to open the right LMDB transaction *before* translating, so the
+access kind is fixed before any catalog read.
+
+**5. Typecheck.** `Plan.Typecheck` accumulates *all* errors (not first-fail),
+resolving predicate kinds (must be `Bool`) and column existence against a
+catalog snapshot. On failure the REPL raises `Typecheck_failed` to abort the
+transaction without committing. `Typecheck.render` turns each error into
+user text.
+
+**6. Translate — the optimizer.** `Plan.Translate` (`lib/plan/translate.ml`)
+chooses *how*. Structural operators pass through; the interesting work is the
+PK-aware rewrites:
+- `Restrict(Scan, pk = K)` → `IndexLookup`
+- `Restrict(CrossProduct, pred)` → `NestedLoopJoin`, folded to
+  `IndexedNestedLoopJoin` when the join key is a PK
+
+It needs the catalog handle for these rewrites and for `Insert` shape
+validation. If you're looking for "query planning" or "optimization," it is
+all here — if a rewrite's guard doesn't match the plan shape, you fall
+through to the unoptimized operator (e.g. `FullScan`).
+
+**7. Evaluate.** `Execution.Eval.eval` is a CPS streaming tree-walker: it
+pattern-matches each `Physical.t` constructor and dispatches to a
+one-operator-per-file `Eval_<op>.evaluate` in `lib/execution/`. Each
+operator builds a `Relation.t` whose rows are a lazy `Row.value Seq.t`
+pulled from live LMDB cursors — **rows are only valid inside the
+continuation**; nothing is materialized except join inner inputs. The result
+is handed to the continuation as a `Term.t`, not returned.
+
+- **Operator inventory:** the authoritative list is the `Physical.t`
+  constructors (`lib/plan/physical.ml`); `eval.ml` dispatches one arm per
+  operator, each to an `eval_<op>.ml`. To learn whether an operator exists,
+  read that constructor list — don't grep blind.
+- **Notable absence:** there is no sort/order operator. Row order is
+  *implicit* — whatever LMDB cursor order yields, modified by join nesting.
+  "Which stage owns ordering?" has no answer; adding `ORDER BY` is a full
+  cross-stage feature (new constructor in `Logical`/`Physical`, new
+  `eval_sort.ml`), not a parse-and-lower change.
+- **Storage access** funnels through `Table_access` (`lib/execution/
+  table_access.ml`): `lookup_table_resources` (catalog → kind + map),
+  `build_table_relation` (cursor → decoded row stream). Writes go through
+  `Row_writer.write_one_row`, where a PK **collision is detected by a
+  read-before-write probe** (`Storage.Engine.get` returns `Some _` before
+  the `put`) — that probe is the collision logic, not the `put`.
+
+**8. Render.** `format_term` branches on surface for output style only: SQL
+prints a psql-style aligned table (`Sql_table.format`, does **not**
+round-trip), RA prints canonical form that round-trips as RA input
+(`Term.format`).
+
+## Forks off the spine
+
+- **Surface is fixed for the whole REPL run.** SQL-vs-RA is chosen once at
+  launch from the `--sql` CLI flag and threaded unchanged through every
+  `process_line`. There is no mid-session switch, mode command, or per-line
+  auto-detection.
+- **SQL vs RA** diverge only at stages 2–3 (separate parser + lower); from
+  `Logical.t` onward the path is identical. A bug "below" lowering is
+  surface-independent — don't look in `surface_*` for it.
+- **DDL/DML** (`create table`, `drop table`, `insert`) ride the same eight
+  stages; they differ only in being `` `Write`` (stage 4) and producing a
+  small status relation (e.g. `insert_count : int64`) through the same
+  render path as queried rows.
+
+## Boundary
+
+This doc is the control-flow backbone only. For *what each sub-library owns*
+and dependency rules, see the layering doc; for *where a named concept
+lives*, see the atlas; for vocabulary (`kind` vs `type`, RA vs SQL), see the
+glossary.

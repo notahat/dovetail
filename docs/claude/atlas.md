@@ -1,0 +1,191 @@
+# Atlas: where things live
+
+A concept → location index. Ctrl-F a noun (a type, an operator, a concept)
+and jump to the file and symbol that owns it. Anchored on names, not line
+numbers — grep the symbol to land exactly.
+
+For *how a query flows* see `flow-spine.md`; this doc is the static "where,"
+not the dynamic "when." For what a sub-library owns and may depend on, see
+the layering doc.
+
+## Libraries at a glance
+
+| Library (public name) | Directory | Owns |
+|---|---|---|
+| `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations, catalog; expressions; the `Term` payload. |
+| `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
+| `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
+| `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR. |
+| `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
+| `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
+| `dovetail_frontend` (`.frontend`) | `lib/frontend/` | REPL loop, CLI, result rendering, demo data. |
+
+## Core type ladder
+
+Every rung pairs a `kind` (static shape) with a `value` (runtime data). The
+ladder is Scalar → Row → Relation → Catalog; `Expression` and `Term`
+crosscut.
+
+| Concept | Symbol (file) |
+|---|---|
+| Scalar kinds (`Int64`/`String`/`Bool`) | `Scalar.kind` (`core/scalar.ml`) |
+| Scalar value; classify its kind | `Scalar.value`, `Scalar.kind_of` |
+| Canonical value rendering / round-trip | `Scalar.format` (does not escape quotes — see Limits) |
+| Column declaration (name, kind, qualifier) | `Row.field` (`core/row.ml`) |
+| Row shape / row cells / paired | `Row.kind` / `Row.value` (array) / `Row.t` |
+| Column reference (`q.name` vs bare) | `Row.column_reference` |
+| Qualifier (disambiguates joins) | `qualifier : string option` on `Row.field` / `column_reference` |
+| Strip qualifiers (with collision detection) | `Row.unqualify_kind` |
+| Resolve a column ref → (position, field) | `Row.find_field` |
+| Predicate expression tree | `Expression.t` (`core/expression.ml`) |
+| Comparison ops; literal/column leaves; and/or/not | `Expression.{comparison_op,Literal,Column,And,Or,Not}` |
+| Compile expression → per-row bool predicate | `Expression.resolve` (assumes typecheck ran) |
+| Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |
+| Primary key (the only refinement) | `Relation.Primary_key of string list` |
+| Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |
+| Split/assemble row by PK vs non-PK | `Relation.split_row` / `assemble_row` |
+| Catalog: table-name → relation kind/value | `Catalog.kind` / `Catalog.value` (`core/catalog.ml`) |
+| Unified pipeline payload (8 arms) | `Term.t` (`core/term.ml`); result arm `Term.Relation_value` |
+| Set vs bag multiplicity | `[`Set|`Bag]` phantom on `Relation.t`, re-exported by `Term.t` |
+
+## Operators
+
+**Logical IR** — `Plan.Logical.t` (`plan/logical.ml`), 15 constructors,
+describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
+`Relation_literal`, `Insert`, `Unqualify`, `Type_op` (kind-of input),
+`Scalar_literal`, `Row_literal`, `Drop_table`, `Create_table_empty`,
+`Create_table_seeded`, `Catalog_source`, `Tables`. **No `Join`** — a join is
+`Restrict(CrossProduct …)` and is lowered to a join operator by Translate.
+
+**Physical IR + evaluator** — `Plan.Physical.t` (`plan/physical.ml`),
+18 constructors, describes *how*. Each is evaluated by one
+`eval_<op>.ml` in `lib/execution/` (`Eval.eval` dispatches over the match):
+
+| Physical constructor | Eval file | Notes |
+|---|---|---|
+| `FullScan` | `eval_full_scan.ml` | sequential scan (lowered `Scan`) |
+| `IndexLookup {table; key}` | `eval_index_lookup.ml` | single-row int64 PK point lookup |
+| `Filter` | `eval_filter.ml` | lowered `Restrict` |
+| `Project` | `eval_project.ml` | |
+| `CrossProduct` | `eval_cross_product.ml` | |
+| `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
+| `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row |
+| `Unqualify` | `eval_unqualify.ml` | |
+| `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
+| `Tables` | `eval_tables.ml` | |
+| `Catalog_source` | `eval_catalog_source.ml` | |
+| `Relation_literal` | `eval_relation_literal.ml` | |
+| `Row_literal` | `eval_row_literal.ml` | |
+| `Scalar_literal` | *(inline in `eval.ml`)* | no dedicated file |
+| `Insert` | `eval_insert.ml` | |
+| `Create_table_empty` | `eval_create_table_empty.ml` | |
+| `Create_table_seeded` | `eval_create_table_seeded.ml` | |
+| `Drop_table` | `eval_drop_table.ml` | |
+
+Execution support modules (not operators): `table_access.ml` (cursor/scan
+access — all storage reads funnel here), `row_writer.ml` (insert/seed
+writes; PK-collision probe in `write_one_row`), `table_provisioning.ml`
+(create/drop), `mutation_result.ml`, `eval_recurse.ml` (**misnamed** — holds
+CPS type aliases only; there is no `Recurse` operator).
+
+**Optimizer rewrites** — `Plan.Translate` (`plan/translate.ml`); most arms
+pass logical → same-named physical, plus two rewrites (their guard/match
+helpers live in `translate.ml`):
+- `Restrict(Scan, pk = K)` → `IndexLookup` — gated by `single_int64_primary_key`.
+- `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` (else
+  `NestedLoopJoin`) — gated by `inner_candidate`.
+
+## Operators that do NOT exist
+
+High-frequency dead ends — none of these are constructors in either IR:
+**Sort / Order By** (row order is unspecified, emergent from cursor order),
+**Aggregate / GroupBy / count / sum**, **Union / Intersect / Except**,
+**Distinct / dedup** (multiplicity is a runtime tag, not an operator),
+**Limit / Offset / Top-N**, **Rename** (only `Unqualify` exists, no
+qualify), **outer joins** (inner only), **recursion / fixpoint**, and the
+logical **`Join`** (it desugars to `Restrict(CrossProduct …)`). Adding any of
+these is a full cross-stage feature, not a parse-and-lower change.
+
+## Surface / parsing
+
+| Concept | Symbol (file) |
+|---|---|
+| SQL parse entry; grammar root | `Surface_sql.Parser.parse`; `statement` (`surface_sql/parser.ml`) |
+| SQL AST (`Select` node) | `Surface_sql.Ast.t` (`surface_sql/ast.ml`) |
+| SQL lower → logical | `Surface_sql.Lower.lower` (`surface_sql/lower.ml`) |
+| RA parse entry; roots | `Surface_ra.Parser.parse`; `program_parser` → `pipeline_parser` (`surface_ra/parser.ml`) |
+| RA AST; expression/type-expr entries | `Surface_ra.Ast.t`; `parse_expression`, `parse_row_type`, `parse_relation_type` |
+| RA lower → logical (Join desugaring) | `Surface_ra.Lower.lower` (`surface_ra/lower.ml`) |
+
+Both parsers use **angstrom** (`open Angstrom`). Both ASTs reference only
+core `Scalar`; all other meaning appears after lowering.
+
+## Planning
+
+| Concept | Symbol (file) |
+|---|---|
+| Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
+| Typecheck error type (~19 variants) / render | `Typecheck.error` / `Typecheck.render` |
+| Rung classification (Scalar/Row/Relation/Catalog/Kind) | `Typecheck.rung`, `rung_of` |
+| Static kind derivation of a sub-plan | `Typecheck.kind_of`, `expression_kind` |
+| Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |
+| Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
+| Insert shape checks | `check_insert` (`check_insert_columns`, `check_insert_value_kinds`) |
+| Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
+| Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
+
+## Storage
+
+| Concept | Symbol (file) |
+|---|---|
+| LMDB env / txn / map types | `Engine.environment`/`transaction`/`map` (`storage/engine.ml`) |
+| Env lifecycle | `Engine.open_environment` / `close_environment` |
+| Read vs write transaction scoping | `Engine.with_read_transaction` / `with_write_transaction` |
+| Named subDB handles | `Engine.open_map` / `create_map` / `drop_map` |
+| KV ops; ordered cursor scan | `Engine.put`/`get`/`delete`; `Engine.with_iter_seq` |
+| Table-metadata catalog (subDB `"catalog"`) | `Catalog` (`storage/catalog.ml`) |
+| Catalog snapshot for typecheck/translate | `Catalog.snapshot_kind` |
+| **Table rows live in subDB `table:<name>`** | `Catalog.table_subdb_name` (single source of truth) |
+| **PK index = the LMDB key itself** (no separate index) | int64 key via `Encoding.encode_int64_key` |
+| Order-preserving int64 key encoding | `Encoding.encode_int64_key` / `decode_int64_key` (`storage/encoding.ml`) |
+| Row ↔ (key,value) bytes; PK split | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.ml`) |
+
+Marshal vs hand-rolled: **hand-rolled** = int64 PK key only; **`Marshal`** =
+catalog `Relation.kind` and row values (`Scalar.value list`).
+
+## Frontend
+
+| Concept | Symbol (file) |
+|---|---|
+| CLI options / flag constants / default env path | `Cli.options`, `Cli.*_flag`, `Cli.default_environment_path` (`frontend/cli.ml`) |
+| REPL loop / orchestration | `Repl.run`, `Repl.process_line` (`frontend/repl.ml`) — see flow-spine |
+| Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
+| Result rendering choice (SQL table vs RA canonical) | `Repl.format_term` |
+| psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |
+| `--demo-data` seed script | `Demo_data.script`, `Demo_data.run` (`frontend/demo_data.ml`) |
+| Executable entry point | `bin/main.ml` (`main`) |
+
+## Limits & absences
+
+The single Ctrl-F target for "can't do / not built yet." Layered where it
+matters:
+
+- **Primary keys.** Core type allows `Primary_key of string list`
+  (multi-column, any kind); `Relation.split_row`/`assemble_row` handle
+  composites. But **storage encodes single-column `Int64` PK only**
+  (`Row_codec.require_single_int64_primary_key_field`, `TODO(composite-pk)`),
+  and the optimizer only indexes that case. So multi-column / non-int64 PK is
+  representable but not persistable.
+- **No secondary indexes** — only the PK-as-key subDB; no index subDBs.
+- **On-disk format is `Marshal`** (catalog + row values) — tied to the OCaml
+  runtime version, no version tag or migration (`TODO(catalog-format)`); any
+  `Relation.kind` change invalidates existing environments.
+- **Scalars:** only `Int64`/`String`/`Bool` — no float, null/option, date, or
+  blob. `Scalar.format` does no quote-escaping, so strings containing `"` do
+  not round-trip.
+- **Expressions:** comparison + boolean only — no arithmetic, function calls,
+  `LIKE`, `IN`, or `IS NULL`. Ordering ops (`<` etc.) reject `Bool`.
+- **No equality/compare functions in core** — relies on OCaml structural `=`.
+- **REPL:** one surface fixed at launch (no mode switch), one statement per
+  line, no terminator, no readline/history/multiline, no `--help` (usage
+  printed only on parse error).
