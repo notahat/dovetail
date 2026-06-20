@@ -20,12 +20,12 @@ let markdown_files_in directory =
   |> List.sort String.compare
   |> List.map (Filename.concat directory)
 
-(** Markdown files that participate in doctest verification: every doc under the
-    user-facing [tutorial/], [reference/ra/], and [reference/sql/] folders, plus
-    the top-level README. Internals, design notes, and slice plans are excluded
+(** Markdown files that participate in doctest verification: the user-facing
+    [tutorial.md], every doc under the [reference/ra/] and [reference/sql/]
+    folders, and the top-level README. Internals and design notes are excluded
     -- they carry no runnable REPL sessions. *)
 let verified_files =
-  markdown_files_in "../../docs/tutorial"
+  [ "../../docs/tutorial.md" ]
   @ markdown_files_in "../../docs/reference/ra"
   @ markdown_files_in "../../docs/reference/sql"
   @ [ "../../README.md" ]
