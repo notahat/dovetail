@@ -6,10 +6,11 @@ still settling — refine this file as cases come up.
 
 ## Orientation
 
-- `docs/plans/NN-name.md` is where design lives. `00-initial-plan.md` is
-  the foundational document; slice plans accumulate as `01-...`, `02-...`
-  and so on, with the file number matching the slice number. Read the
-  relevant slice plan before writing code for it.
+- Design history lives in the git log, not a plans directory — there is no
+  `docs/plans/`. The *why* behind a design is captured in commit messages
+  and, where it is durable, in the relevant `.mli` module overview. To
+  orient before writing code, read those overviews and the navigation docs
+  below.
 - `lib/` for library code, organised into seven sub-libraries under
   their own dune libraries: `core`, `storage`, `plan`, `surface_ra`,
   `surface_sql`, `execution`, `frontend`. `bin/` for the executable.
@@ -65,13 +66,11 @@ underlying tool's vocabulary.
 ### Internal `kind` vs user-facing `type`
 
 The static shape of a value goes by two names depending on which side
-of the wall you're on. They are the same concept — see
-[`docs/design/type-system.md`](docs/design/type-system.md) for the framing.
+of the wall you're on. They are the same concept.
 
 - **Inside the code**, the name is `kind`: `Scalar.kind`, `Row.kind`,
   `Relation.kind`. OCaml's `type` is a keyword, so we cannot use it
-  for our own identifiers; `kind` is the disambiguating choice and
-  `type-ladder.md` documents the as-built shape.
+  for our own identifiers; `kind` is the disambiguating choice.
 - **At the surface** — REPL output, the `type` pipe operator, error
   messages, user-facing docs, this project's prose for users — the
   name is `type`. That's the word a database user expects.
@@ -82,10 +81,9 @@ Apply the split deliberately:
   to specific OCaml identifiers use `kind`.
 - User-facing strings (REPL prompts, errors, anything a user reads)
   use `type`.
-- Design docs in `docs/` use `type` in prose and `kind` only when
-  pointing at OCaml identifiers. `type-ladder.md` is the documented
-  exception — it describes the as-built code and uses `kind`
-  throughout because that's the code's vocabulary.
+- Prose docs (including `docs/claude/`) name the code's `kind` when
+  pointing at OCaml identifiers and use `type` for user-facing concepts —
+  the glossary's "kind vs type" entry is the canonical example.
 
 When introducing a new module or value at this rung, follow the
 existing code convention (`kind` / `value` / `t`). When writing a new
@@ -97,9 +95,8 @@ from that paragraph.
 
 ## Comments
 
-- Don't reference slices or steps in code or comments. The plan
-  scaffolding is for `docs/plans/`, not the code — "when things were
-  added isn't relevant to someone reading the code." Describe current
+- Don't reference slices or steps in code or comments — when something
+  was added isn't relevant to someone reading the code. Describe current
   limitations or future directions in their own terms ("currently only
   supports X", "multi-row literals will…"), not by citing the slice
   that introduced or will introduce them.
@@ -196,21 +193,20 @@ follows lib code's convention straight through — no opens.
 
 ## Workflow
 
-- Slice plans break into numbered steps. Each step is one commit, ends
-  with tests passing, leaves the project in a working state.
+- Work proceeds in slices, each broken into numbered steps. Each step is
+  one commit, ends with tests passing, and leaves the project in a working
+  state. Slices are a working rhythm, not a documented artifact — there
+  are no plan files.
 - TDD where the global rules call for it: failing test first for behaviour
   changes; skip when there is no testable behaviour (config, formatting,
   pure renames).
-- Closing a slice includes a promotion pass. Plans are frozen history
-  and don't get updated when the code moves on, so any durable design
-  rationale a plan carries — the *why* behind a design, the
-  alternatives ruled out — must have a home outside `plans/` before
-  the slice is done. Promote it to a living `docs/internals/` doc
-  (which tracks the code as it evolves), leave a one-line banner at
-  the top of the plan pointing there, and add the plan's one-line
-  status row to [`docs/plans/README.md`](docs/plans/README.md). Pure
-  build-and-ship slices with no rationale worth keeping skip the
-  promotion but still get the `plans/README.md` row.
+- Capture durable design rationale — the *why* behind a design, the
+  alternatives ruled out — where it stays close to the code: the relevant
+  `.mli` module overview for module-specific reasoning, or the commit
+  message for a one-off decision. There is no separate `docs/internals/`
+  or `docs/plans/` tree to promote rationale into; the git log is the
+  design history. Keep the `docs/claude/` navigation docs to *what and
+  where*, not *why* — they are a map, not a rationale store.
 - Keep the Claude-facing navigation docs current as part of closing a
   slice. When code moves, a stale nav doc is worse than none — it
   misleads with confidence. So when a slice has touched the pipeline
