@@ -52,7 +52,7 @@ To add rows, you write them out as a *relation literal* (the keyword
 into`. Strings go in double quotes, and you can insert several rows at once:
 
 ```
-> relation (id: int64, name: string) { (id = 1, name = "Ursula K. Le Guin"), (id = 2, name = "Terry Pratchett"), (id = 3, name = "Octavia E. Butler") } | insert into authors
+> relation (id: int64, name: string) { (1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler") } | insert into authors
 relation (insert_count: int64) {
   (3)
 }
@@ -102,7 +102,7 @@ relation (created: string) {
 ```
 
 ```
-> relation (id: int64, author_id: int64, title: string, year: int64) { (id = 1, author_id = 1, title = "A Wizard of Earthsea", year = 1968), (id = 2, author_id = 1, title = "The Dispossessed", year = 1974), (id = 3, author_id = 2, title = "Mort", year = 1987), (id = 4, author_id = 2, title = "Going Postal", year = 2004), (id = 5, author_id = 3, title = "Kindred", year = 1979) } | insert into books
+> relation (id: int64, author_id: int64, title: string, year: int64) { (1, 1, "A Wizard of Earthsea", 1968), (2, 1, "The Dispossessed", 1974), (3, 2, "Mort", 1987), (4, 2, "Going Postal", 2004), (5, 3, "Kindred", 1979) } | insert into books
 relation (insert_count: int64) {
   (5)
 }

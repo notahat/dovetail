@@ -21,14 +21,26 @@ exception Typecheck_failed of Plan.Typecheck.error list
    live. *)
 let prompt_for = function `Ra -> "> " | `Sql -> "sql> "
 
-(* Parse [line] with the chosen surface's parser and lower the resulting
-   AST to the shared logical IR. The two surfaces have distinct ASTs but
-   lower to the same {!Plan.Logical.t}, so the result type unifies here even
-   though the parse/lower pair differs by surface. *)
+(* Parse [line] with [parse], then lower the resulting AST with [lower].
+   The two stages fail differently: [parse] returns an [Error] for a syntax
+   error, while [lower] raises [Failure] for a validation error the grammar
+   can't catch (e.g. a relation literal whose row arity doesn't match its
+   declared type). Both are user-reachable, so the failed stage is tagged so
+   the caller can label the two kinds distinctly. *)
+let parse_then_lower parse lower line =
+  match parse line with
+  | Error message -> Error (`Parse message)
+  | Ok ast -> (
+      try Ok (lower ast) with Failure message -> Error (`Lower message))
+
+(* Parse and lower [line] with the chosen surface's pair. The two surfaces
+   have distinct ASTs but lower to the same {!Plan.Logical.t}, so the [Ok]
+   type unifies here even though the parse/lower pair differs by surface. *)
 let parse_and_lower surface line =
   match surface with
-  | `Ra -> Result.map Surface_ra.Lower.lower (Surface_ra.Parser.parse line)
-  | `Sql -> Result.map Surface_sql.Lower.lower (Surface_sql.Parser.parse line)
+  | `Ra -> parse_then_lower Surface_ra.Parser.parse Surface_ra.Lower.lower line
+  | `Sql ->
+      parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
 
 (* Translate [logical_plan] inside [transaction] and, when the matching
    [show_*] flag is true, dump the logical and/or chosen physical plan to
@@ -105,12 +117,14 @@ let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
         errors
 
 (* Process one input line: parse and lower with [surface]'s pair, then
-   evaluate and print. Parse and eval errors land in [output]; nothing is
-   raised. *)
+   evaluate and print. Parse, lowering, and eval errors all land in [output]
+   as a [parse error: ...] or [error: ...] line; nothing is raised, so the
+   read loop survives any single bad line. *)
 let process_line environment ~output ~show_logical ~show_physical ~surface line
     =
   match parse_and_lower surface line with
-  | Error message -> Format.fprintf output "parse error: %s@." message
+  | Error (`Parse message) -> Format.fprintf output "parse error: %s@." message
+  | Error (`Lower message) -> Format.fprintf output "error: %s@." message
   | Ok logical_plan ->
       evaluate_and_print environment ~output ~show_logical ~show_physical
         ~surface logical_plan

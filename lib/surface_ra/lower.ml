@@ -3,7 +3,6 @@ module Scalar = Dovetail_core.Scalar
 module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 module Expression = Dovetail_core.Expression
-module StringSet = Set.Make (String)
 
 let lower_column_reference (reference : Ast.column_reference) :
     Row.column_reference =
@@ -69,54 +68,20 @@ let lower_relation_type (type_expression : Ast.type_expression) : Relation.kind
     refinements = List.map lower_refinement type_expression.refinements;
   }
 
-(* Render a field's display name as the user wrote it: dotted
-   [qualifier.name] when qualified, bare [name] otherwise. Used in
-   {!validate_typed_row}'s diagnostics so errors quote the same spelling the
-   user typed (and the relation kind declares). *)
-let format_field_display_name (field : Row.field) : string =
-  Row.format_column_reference { qualifier = field.qualifier; name = field.name }
-
-(* Align one self-describing row against a relation kind, returning the row's
-   values in the kind's field order. Matches each row entry against its kind
-   field by qualified name -- a kind field [users.id] is bound by a row entry
-   [(users.id = ...)] and not by [(id = ...)]. Raises [Failure] with a
-   user-facing message if the row's qualified names don't exactly match the
-   kind's. Per-cell value-kind checks happen in [Plan.Typecheck] once the
-   aligned values are in IR. *)
-let validate_typed_row (kind : Relation.kind)
-    (row : (Ast.column_reference * Scalar.value) list) : Scalar.value list =
-  let row_field_names =
-    StringSet.of_list
-      (List.map
-         (fun (reference, _) -> Ast.format_column_reference reference)
-         row)
-  in
-  let kind_field_names =
-    StringSet.of_list
-      (List.map
-         (fun (field : Row.field) -> format_field_display_name field)
-         kind.row_kind)
-  in
-  (if not (StringSet.equal row_field_names kind_field_names) then
-     let missing = StringSet.diff kind_field_names row_field_names in
-     let extra = StringSet.diff row_field_names kind_field_names in
-     let detail =
-       if not (StringSet.is_empty missing) then
-         Printf.sprintf "missing field %S" (StringSet.choose missing)
-       else Printf.sprintf "unexpected field %S" (StringSet.choose extra)
-     in
-     failwith (Printf.sprintf "Lower: relation literal: %s" detail));
-  let lookup_value (field : Row.field) =
-    let target = format_field_display_name field in
-    let _, value =
-      List.find
-        (fun (reference, _) ->
-          String.equal (Ast.format_column_reference reference) target)
-        row
-    in
-    value
-  in
-  List.map lookup_value kind.row_kind
+(* Check that a positional relation-literal row supplies exactly one value
+   per declared column. Rows are positional: a value's column is its index in
+   the row, so alignment is already done and the only thing left to verify is
+   the count. Per-cell value-kind checks happen in [Plan.Typecheck]. Raises
+   [Failure] with a user-facing message on a length mismatch. *)
+let check_row_arity (kind : Relation.kind) (row : Scalar.value list) : unit =
+  let column_count = List.length kind.row_kind in
+  let value_count = List.length row in
+  if value_count <> column_count then
+    failwith
+      (Printf.sprintf
+         "Relation literal: row has %d value(s) but the type declares %d \
+          column(s)"
+         value_count column_count)
 
 let rec lower (ast : Ast.t) : Plan.Logical.t =
   match ast with
@@ -147,8 +112,8 @@ let rec lower (ast : Ast.t) : Plan.Logical.t =
       Row_literal { fields }
   | Relation_literal { relation_type; rows } ->
       let kind = lower_relation_type relation_type in
-      let normalized_rows = List.map (validate_typed_row kind) rows in
-      Relation_literal { kind; rows = normalized_rows }
+      List.iter (check_row_arity kind) rows;
+      Relation_literal { kind; rows }
   | Drop_table { table_name } -> Drop_table { table_name }
   | Create_table_empty { table_name; type_expression } ->
       Create_table_empty

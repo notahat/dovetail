@@ -494,8 +494,7 @@ let test_row_literal_type_over_type_raises_at_lower () =
    with the curly-brace form for now; both lower to the same logical node. *)
 
 let test_typed_relation_literal_single_row_yields_one_row () =
-  with_query_result
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\") }"
+  with_query_result "relation (id: int64, name: string) { (1, \"alice\") }"
     (fun rows ->
       Alcotest.(check row_list_testable)
         "single-row typed literal yields one row"
@@ -504,8 +503,8 @@ let test_typed_relation_literal_single_row_yields_one_row () =
 
 let test_typed_relation_literal_multiple_rows_yields_all_rows () =
   with_query_result
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\"), (id = 2, \
-     name = \"bob\"), (id = 3, name = \"carol\") }" (fun rows ->
+    "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\"), (3, \
+     \"carol\") }" (fun rows ->
       Alcotest.(check row_list_testable)
         "multi-row typed literal yields every row in source order"
         [
@@ -522,8 +521,8 @@ let test_typed_relation_literal_empty_yields_no_rows () =
 
 let test_typed_relation_literal_restrict_filters_rows () =
   with_query_result
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\"), (id = 2, \
-     name = \"bob\") } | restrict id = 2" (fun rows ->
+    "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\") } | \
+     restrict id = 2" (fun rows ->
       Alcotest.(check row_list_testable)
         "restrict over a typed literal keeps only the matching row"
         [ [| Scalar.Int64 2L; Scalar.String "bob" |] ]
@@ -531,8 +530,8 @@ let test_typed_relation_literal_restrict_filters_rows () =
 
 let test_typed_relation_literal_project_narrows_columns () =
   with_query_result
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\"), (id = 2, \
-     name = \"bob\") } | project name" (fun rows ->
+    "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\") } | \
+     project name" (fun rows ->
       Alcotest.(check row_list_testable)
         "project over a typed literal narrows to the named column"
         [ [| Scalar.String "alice" |]; [| Scalar.String "bob" |] ]
@@ -543,7 +542,7 @@ let test_typed_relation_literal_rejects_kind_mismatch () =
     ~expected:
       (Failure
          "Relation literal: row 0: column \"id\" expects Int64, got String")
-    "relation (id: int64) { (id = \"oops\") }"
+    "relation (id: int64) { (\"oops\") }"
 
 let test_unqualify_after_join_strips_qualifiers () =
   (* A bare [join ... | unqualify] would collide on `id`; the project step

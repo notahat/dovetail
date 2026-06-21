@@ -97,8 +97,8 @@ let test_create_table_empty_form_creates_and_reports () =
 let test_create_table_seeded_form_creates_and_seeds () =
   with_temp_dir @@ fun environment_path ->
   let stdin_text =
-    "relation (id: int64, name: string, primary key (id)) { (id = 1, name = \
-     \"alice\") } | create table greeters\n\
+    "relation (id: int64, name: string, primary key (id)) { (1, \"alice\") } | \
+     create table greeters\n\
      greeters\n"
   in
   let stdout_text = run_binary ~environment_path ~stdin_text () in

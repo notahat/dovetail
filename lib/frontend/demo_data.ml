@@ -10,41 +10,30 @@ let script =
   [
     "(id: int64, name: string, email: string, active: bool, primary key (id)) \
      | create table users";
-    "relation (id: int64, name: string, email: string, active: bool) { (id = \
-     1, name = \"Alice\", email = \"alice@example.com\", active = true) } | \
-     insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (id = \
-     2, name = \"Bob\", email = \"bob@example.com\", active = false) } | \
-     insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (id = \
-     3, name = \"Carol\", email = \"carol@example.com\", active = true) } | \
-     insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (id = \
-     4, name = \"Dave\", email = \"dave@example.com\", active = true) } | \
-     insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (id = \
-     5, name = \"Eve\", email = \"eve@example.com\", active = false) } | \
-     insert into users";
+    "relation (id: int64, name: string, email: string, active: bool) { (1, \
+     \"Alice\", \"alice@example.com\", true) } | insert into users";
+    "relation (id: int64, name: string, email: string, active: bool) { (2, \
+     \"Bob\", \"bob@example.com\", false) } | insert into users";
+    "relation (id: int64, name: string, email: string, active: bool) { (3, \
+     \"Carol\", \"carol@example.com\", true) } | insert into users";
+    "relation (id: int64, name: string, email: string, active: bool) { (4, \
+     \"Dave\", \"dave@example.com\", true) } | insert into users";
+    "relation (id: int64, name: string, email: string, active: bool) { (5, \
+     \"Eve\", \"eve@example.com\", false) } | insert into users";
     "(id: int64, user_id: int64, description: string, amount: int64, primary \
      key (id)) | create table orders";
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 1, user_id = 1, description = \"Coffee\", amount = 5) } | insert \
-     into orders";
+     { (1, 1, \"Coffee\", 5) } | insert into orders";
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 2, user_id = 1, description = \"Bagel\", amount = 4) } | insert \
-     into orders";
+     { (2, 1, \"Bagel\", 4) } | insert into orders";
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 3, user_id = 2, description = \"Tea\", amount = 3) } | insert \
-     into orders";
+     { (3, 2, \"Tea\", 3) } | insert into orders";
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 4, user_id = 3, description = \"Sandwich\", amount = 8) } | \
-     insert into orders";
+     { (4, 3, \"Sandwich\", 8) } | insert into orders";
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 5, user_id = 3, description = \"Cake\", amount = 6) } | insert \
-     into orders";
+     { (5, 3, \"Cake\", 6) } | insert into orders";
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 6, user_id = 5, description = \"Cookie\", amount = 2) } | insert \
-     into orders";
+     { (6, 5, \"Cookie\", 2) } | insert into orders";
   ]
 
 (* True when every name in {!demo_tables} is already present in the

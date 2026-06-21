@@ -152,8 +152,7 @@ let test_insert_into_orders_writes_row_and_reports_count () =
     run_with_input
       [
         "relation (id: int64, user_id: int64, description: string, amount: \
-         int64) { (id = 9, user_id = 1, description = \"Pretzel\", amount = 9) \
-         } | insert into orders";
+         int64) { (9, 1, \"Pretzel\", 9) } | insert into orders";
         "orders | restrict id = 9";
       ]
   in
@@ -229,8 +228,8 @@ let test_relation_literal_alone_prints_one_row () =
   let output =
     run_with_input
       [
-        "relation (id: int64, name: string, amount: int64) { (id = 7, name = \
-         \"Pretzel\", amount = 9) }";
+        "relation (id: int64, name: string, amount: int64) { (7, \"Pretzel\", \
+         9) }";
       ]
   in
   (* Bare field names, no qualifier prefix, in the literal's row kind. *)
@@ -238,6 +237,19 @@ let test_relation_literal_alone_prints_one_row () =
     "relation (id: int64, name: string, amount: int64)";
   (* The literal's own values appear in the row, positionally. *)
   check_contains "literal row" output "(7, \"Pretzel\", 9)"
+
+(* A relation literal whose row supplies the wrong number of values fails
+   during lowering, not parsing. The REPL catches that validation failure,
+   reports it as [error: ...], and keeps looping, so the follow-up query
+   still runs -- a recoverable error, not a fatal one. *)
+let test_relation_literal_arity_mismatch_reports_error_and_continues () =
+  let output =
+    run_with_input [ "relation (id: int64, name: string) { (1) }"; "users" ]
+  in
+  check_contains "arity error reported with the error prefix" output
+    "error: Relation literal: row has 1 value(s) but the type declares 2 \
+     column(s)";
+  check_contains "loop continues after the lowering error" output "Alice"
 
 (* End-to-end proof that the REPL's [Relation_value] dispatch produces the
    canonical relation-literal form and that the embedded row kind and
@@ -340,6 +352,11 @@ let () =
           Alcotest.test_case
             "a bare relation literal prints as a one-row relation" `Quick
             test_relation_literal_alone_prints_one_row;
+          Alcotest.test_case
+            "a relation literal with a wrong-arity row reports an error and \
+             continues"
+            `Quick
+            test_relation_literal_arity_mismatch_reports_error_and_continues;
           Alcotest.test_case
             "insert into orders writes the row and prints the insert_count \
              relation"

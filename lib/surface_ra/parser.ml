@@ -259,12 +259,30 @@ let row_literal_body =
    that doesn't contain a [name = value] binding is a parse error. *)
 let row_literal = row_literal_body >>| fun fields -> Ast.Row_literal fields
 
+(* One positional row inside a relation literal: a parenthesised,
+   comma-separated list of literal values with an optional trailing comma.
+   The values line up with the relation type's fields by position, so the
+   column names aren't repeated here -- the type header carries them. A
+   zero-value row [()] is rejected: an empty relation is written
+   [relation (T) {}], not with empty rows. *)
+let positional_row_body =
+  char '(' *> whitespace
+  *> ( peek_char >>= function
+       | Some ')' -> fail "a relation literal row needs at least one value"
+       | _ ->
+           literal_value >>= fun first_value ->
+           many (whitespace *> char ',' *> whitespace *> literal_value)
+           >>= fun more_values ->
+           whitespace *> option false (char ',' *> return true) *> return ()
+           >>| fun () -> first_value :: more_values )
+  <* whitespace <* char ')'
+
 (* The body of a relation literal that follows the [relation] keyword:
    a parenthesised relation-type expression, then a brace-delimited list of
-   row literals separated by commas with an optional trailing comma. The
-   empty form [relation (T) {}] parses to [rows = []]. Field-name validation
-   against the declared kind happens in {!Lower}; the parser checks only
-   syntactic shape and per-row duplicates. *)
+   positional rows separated by commas with an optional trailing comma. The
+   empty form [relation (T) {}] parses to [rows = []]. Each row's arity is
+   checked against the declared kind in {!Lower}; the parser checks only
+   syntactic shape. *)
 let relation_literal_body =
   whitespace *> type_expression_body >>= fun items ->
   let fields, refinements = partition_type_expression_items items in
@@ -273,8 +291,8 @@ let relation_literal_body =
   *> ( peek_char >>= function
        | Some '}' -> return []
        | _ ->
-           row_literal_body >>= fun first_row ->
-           many (whitespace *> char ',' *> whitespace *> row_literal_body)
+           positional_row_body >>= fun first_row ->
+           many (whitespace *> char ',' *> whitespace *> positional_row_body)
            >>= fun more_rows ->
            whitespace *> option false (char ',' *> return true) *> return ()
            >>| fun () -> first_row :: more_rows )

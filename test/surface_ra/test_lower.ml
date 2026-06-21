@@ -184,10 +184,10 @@ let test_insert_mutation_lowers_through () =
         rows =
           [
             [
-              (column_reference "id", Scalar.Int64 9L);
-              (column_reference "user_id", Scalar.Int64 1L);
-              (column_reference "description", Scalar.String "Pretzel");
-              (column_reference "amount", Scalar.Int64 9L);
+              Scalar.Int64 9L;
+              Scalar.Int64 1L;
+              Scalar.String "Pretzel";
+              Scalar.Int64 9L;
             ];
           ];
       }
@@ -505,21 +505,15 @@ let test_relation_literal_typed_lowers_to_relation_literal_typed () =
         relation_type = users_type;
         rows =
           [
-            [
-              (column_reference "id", Scalar.Int64 1L);
-              (column_reference "name", Scalar.String "alice");
-            ];
-            [
-              (column_reference "id", Scalar.Int64 2L);
-              (column_reference "name", Scalar.String "bob");
-            ];
+            [ Scalar.Int64 1L; Scalar.String "alice" ];
+            [ Scalar.Int64 2L; Scalar.String "bob" ];
           ];
       }
   in
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
     "typed relation literal lowers to Logical.Relation_literal with the \
-     declared kind"
+     declared kind, rows passing through in order"
     (Relation_literal
        {
          kind = users_kind;
@@ -531,63 +525,28 @@ let test_relation_literal_typed_lowers_to_relation_literal_typed () =
        })
     logical
 
-let test_relation_literal_typed_reorders_row_fields_to_kind_order () =
+let test_relation_literal_rejects_row_with_too_many_values () =
   let ast : Ast.t =
     Relation_literal
       {
         relation_type = users_type;
-        rows =
-          [
-            (* Fields appear in reverse order from the kind; Lower reorders
-               them to match the kind so the logical-plan row aligns with
-               [kind.row_kind]. *)
-            [
-              (column_reference "name", Scalar.String "alice");
-              (column_reference "id", Scalar.Int64 1L);
-            ];
-          ];
+        rows = [ [ Scalar.Int64 1L; Scalar.String "alice"; Scalar.Bool true ] ];
       }
   in
-  let logical = Lower.lower ast in
-  Alcotest.(check logical_testable)
-    "row values land in kind order"
-    (Relation_literal
-       {
-         kind = users_kind;
-         rows = [ [ Scalar.Int64 1L; Scalar.String "alice" ] ];
-       })
-    logical
+  Alcotest.check_raises "row with too many values is rejected"
+    (Failure
+       "Relation literal: row has 3 value(s) but the type declares 2 column(s)")
+    (fun () -> ignore (Lower.lower ast))
 
-let test_relation_literal_typed_rejects_extra_field_in_row () =
+let test_relation_literal_rejects_row_with_too_few_values () =
   let ast : Ast.t =
     Relation_literal
-      {
-        relation_type = users_type;
-        rows =
-          [
-            [
-              (column_reference "id", Scalar.Int64 1L);
-              (column_reference "name", Scalar.String "alice");
-              (column_reference "extra", Scalar.Bool true);
-            ];
-          ];
-      }
+      { relation_type = users_type; rows = [ [ Scalar.Int64 1L ] ] }
   in
-  Alcotest.check_raises "row with an unexpected field is rejected"
-    (Failure "Lower: relation literal: unexpected field \"extra\"") (fun () ->
-      ignore (Lower.lower ast))
-
-let test_relation_literal_typed_rejects_missing_field_in_row () =
-  let ast : Ast.t =
-    Relation_literal
-      {
-        relation_type = users_type;
-        rows = [ [ (column_reference "id", Scalar.Int64 1L) ] ];
-      }
-  in
-  Alcotest.check_raises "row missing a declared field is rejected"
-    (Failure "Lower: relation literal: missing field \"name\"") (fun () ->
-      ignore (Lower.lower ast))
+  Alcotest.check_raises "row with too few values is rejected"
+    (Failure
+       "Relation literal: row has 1 value(s) but the type declares 2 column(s)")
+    (fun () -> ignore (Lower.lower ast))
 
 let test_relation_literal_typed_empty_rows_lowers_to_empty_rows () =
   let ast : Ast.t =
@@ -642,12 +601,10 @@ let () =
           Alcotest.test_case
             "lowers Ast.Relation_literal to Logical.Relation_literal" `Quick
             test_relation_literal_typed_lowers_to_relation_literal_typed;
-          Alcotest.test_case "reorders row values into the kind's field order"
-            `Quick test_relation_literal_typed_reorders_row_fields_to_kind_order;
-          Alcotest.test_case "rejects a row whose fields include an extra"
-            `Quick test_relation_literal_typed_rejects_extra_field_in_row;
-          Alcotest.test_case "rejects a row missing a declared field" `Quick
-            test_relation_literal_typed_rejects_missing_field_in_row;
+          Alcotest.test_case "rejects a row with too many values" `Quick
+            test_relation_literal_rejects_row_with_too_many_values;
+          Alcotest.test_case "rejects a row with too few values" `Quick
+            test_relation_literal_rejects_row_with_too_few_values;
           Alcotest.test_case "empty rows yields an empty RelationLiteral" `Quick
             test_relation_literal_typed_empty_rows_lowers_to_empty_rows;
         ] );

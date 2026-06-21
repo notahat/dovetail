@@ -168,15 +168,16 @@ type t =
           [(created : string)] relation. *)
   | Relation_literal of {
       relation_type : type_expression;
-      rows : (column_reference * Scalar.value) list list;
+      rows : Scalar.value list list;
     }
       (** [Relation_literal { relation_type; rows }] is the surface form
-          [relation (id: int64, name: string) { (id = 1, name = "alice"), ... }]
-          — a relation whose type is declared up front and whose rows are
-          self-describing row literals. The empty form [relation (...) {}]
-          parses with [rows = []]. Field names inside each row come straight
-          from the surface; each row is validated and reordered against
-          [relation_type] during lowering. *)
+          [relation (id: int64, name: string) { (1, "alice"), ... }] — a
+          relation whose type is declared up front and whose rows are positional
+          value tuples. Each row's values line up with [relation_type]'s fields
+          by position; the type header carries the names, so the rows don't
+          repeat them. The empty form [relation (...) {}] parses with
+          [rows = []]; a zero-value row [()] is a parse error. Each row's arity
+          is checked against [relation_type] during lowering. *)
   | Catalog_source
       (** [Catalog_source] is the surface form of the bare [catalog] keyword at
           pipeline-source position. It yields the database's catalog as a value

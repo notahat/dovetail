@@ -276,8 +276,7 @@ let test_pipeline_ending_in_sink_parses_as_insert () =
   in
   parses_plan
     "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (id = 9, user_id = 1, description = \"Pretzel\", amount = 9) } | insert \
-     into orders"
+     { (9, 1, \"Pretzel\", 9) } | insert into orders"
     (Ast.Insert
        {
          source =
@@ -287,10 +286,10 @@ let test_pipeline_ending_in_sink_parses_as_insert () =
                rows =
                  [
                    [
-                     (column_reference "id", Scalar.Int64 9L);
-                     (column_reference "user_id", Scalar.Int64 1L);
-                     (column_reference "description", Scalar.String "Pretzel");
-                     (column_reference "amount", Scalar.Int64 9L);
+                     Scalar.Int64 9L;
+                     Scalar.Int64 1L;
+                     Scalar.String "Pretzel";
+                     Scalar.Int64 9L;
                    ];
                  ];
              };
@@ -340,8 +339,7 @@ let test_pipeline_create_table_seeded_with_relation_literal_source_parses () =
     }
   in
   parses_plan
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\") } | \
-     create table users"
+    "relation (id: int64, name: string) { (1, \"alice\") } | create table users"
     (Ast.Create_table_seeded
        {
          table_name = "users";
@@ -349,13 +347,7 @@ let test_pipeline_create_table_seeded_with_relation_literal_source_parses () =
            Ast.Relation_literal
              {
                relation_type;
-               rows =
-                 [
-                   [
-                     (column_reference "id", Scalar.Int64 1L);
-                     (column_reference "name", Scalar.String "alice");
-                   ];
-                 ];
+               rows = [ [ Scalar.Int64 1L; Scalar.String "alice" ] ];
              };
        })
 
@@ -717,27 +709,16 @@ let test_relation_literal_empty_parses () =
     (Ast.Relation_literal
        { relation_type = id_int64_name_string_type; rows = [] })
 
-let alice_row =
-  [
-    (column_reference "id", Scalar.Int64 1L);
-    (column_reference "name", Scalar.String "alice");
-  ]
-
-let bob_row =
-  [
-    (column_reference "id", Scalar.Int64 2L);
-    (column_reference "name", Scalar.String "bob");
-  ]
+let alice_row = [ Scalar.Int64 1L; Scalar.String "alice" ]
+let bob_row = [ Scalar.Int64 2L; Scalar.String "bob" ]
 
 let test_relation_literal_single_row_parses () =
-  parses "relation (id: int64, name: string) { (id = 1, name = \"alice\") }"
+  parses "relation (id: int64, name: string) { (1, \"alice\") }"
     (Ast.Relation_literal
        { relation_type = id_int64_name_string_type; rows = [ alice_row ] })
 
 let test_relation_literal_multiple_rows_parses () =
-  parses
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\"), (id = 2, \
-     name = \"bob\") }"
+  parses "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\") }"
     (Ast.Relation_literal
        {
          relation_type = id_int64_name_string_type;
@@ -745,9 +726,7 @@ let test_relation_literal_multiple_rows_parses () =
        })
 
 let test_relation_literal_tolerates_trailing_comma () =
-  parses
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\"), (id = 2, \
-     name = \"bob\"), }"
+  parses "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\"), }"
     (Ast.Relation_literal
        {
          relation_type = id_int64_name_string_type;
@@ -771,7 +750,7 @@ let test_relation_literal_with_primary_key_refinement_parses () =
        })
 
 let test_relation_literal_tolerates_extra_whitespace () =
-  parses "  relation  (  id : int64  )  {  ( id = 1 )  ,  ( id = 2 )  }  "
+  parses "  relation  (  id : int64  )  {  ( 1 )  ,  ( 2 )  }  "
     (Ast.Relation_literal
        {
          relation_type =
@@ -779,16 +758,18 @@ let test_relation_literal_tolerates_extra_whitespace () =
              fields = [ { qualifier = None; name = "id"; kind = Int64 } ];
              refinements = [];
            };
-         rows =
-           [
-             [ (column_reference "id", Scalar.Int64 1L) ];
-             [ (column_reference "id", Scalar.Int64 2L) ];
-           ];
+         rows = [ [ Scalar.Int64 1L ]; [ Scalar.Int64 2L ] ];
        })
 
-let test_relation_literal_rejects_duplicate_field_in_row () =
-  rejects_with_message "relation (id: int64) { (id = 1, id = 2) }"
-    ~mentions:[ "duplicate field"; "\"id\"" ]
+(* Relation-literal rows are positional, so a [name = value] binding in a
+   row is a parse error: the value position admits only a literal, and an
+   identifier followed by [=] is not one. *)
+let test_relation_literal_rejects_named_row () =
+  rejects "relation (id: int64, name: string) { (id = 1, name = \"alice\") }"
+
+(* A zero-value row [()] is rejected; an empty relation is [relation (T) {}]. *)
+let test_relation_literal_rejects_empty_row () =
+  rejects "relation (id: int64) { () }"
 
 let test_relation_literal_rejects_missing_type_expression () =
   rejects "relation { (id = 1) }"
@@ -801,8 +782,7 @@ let test_relation_literal_rejects_missing_brace_block () =
 let test_relation_literal_curly_form_is_a_parse_error () = rejects "{id: 7}"
 
 let test_relation_literal_followed_by_type_step () =
-  parses
-    "relation (id: int64, name: string) { (id = 1, name = \"alice\") } | type"
+  parses "relation (id: int64, name: string) { (1, \"alice\") } | type"
     (Ast.Type
        {
          input =
@@ -1008,8 +988,10 @@ let () =
             `Quick test_relation_literal_with_primary_key_refinement_parses;
           Alcotest.test_case "tolerates extra whitespace throughout" `Quick
             test_relation_literal_tolerates_extra_whitespace;
-          Alcotest.test_case "rejects a row with a duplicate field name" `Quick
-            test_relation_literal_rejects_duplicate_field_in_row;
+          Alcotest.test_case "rejects a named row" `Quick
+            test_relation_literal_rejects_named_row;
+          Alcotest.test_case "rejects a zero-value row" `Quick
+            test_relation_literal_rejects_empty_row;
           Alcotest.test_case "rejects the [relation] keyword without a type"
             `Quick test_relation_literal_rejects_missing_type_expression;
           Alcotest.test_case "rejects a typed literal without the brace block"

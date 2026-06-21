@@ -60,7 +60,7 @@ type t =
   | Create_table_seeded of { table_name : string; source : t }
   | Relation_literal of {
       relation_type : type_expression;
-      rows : (column_reference * Scalar.value) list list;
+      rows : Scalar.value list list;
     }
   | Catalog_source
   | Tables of { input : t }
