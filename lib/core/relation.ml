@@ -126,15 +126,23 @@ let format_kind formatter (kind : kind) =
    themselves so an entry's prefix (e.g. ["users = "]) is inside the box and
    the rows-cuts indent relative to the entry's start column rather than
    the [relation] keyword's column. *)
+(* Render one relation row as a parenthesised, comma-separated list of its
+   values in field order. Relation rows are positional: the column names live
+   once in the relation's type header, so repeating them on every row would be
+   noise. Standalone rows still render named via [Row.format], where no header
+   is present to supply the names. *)
+let format_row formatter row =
+  let separator formatter () = Format.pp_print_string formatter ", " in
+  Format.pp_print_string formatter "(";
+  Format.pp_print_list ~pp_sep:separator Scalar.format formatter
+    (Array.to_list row);
+  Format.pp_print_string formatter ")"
+
 let format_into formatter relation =
-  let row_kind = relation.kind.row_kind in
   let rows = List.of_seq relation.value in
   match rows with
   | [] -> Format.fprintf formatter "relation %a {}" format_kind relation.kind
   | _ ->
-      let format_row formatter row =
-        Row.format formatter { kind = row_kind; value = row }
-      in
       let separator formatter () = Format.fprintf formatter ",@," in
       Format.fprintf formatter "relation %a {@," format_kind relation.kind;
       Format.pp_print_list ~pp_sep:separator format_row formatter rows;

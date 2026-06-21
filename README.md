@@ -47,11 +47,11 @@ they're active:
 ```
 > users | project name, active | unqualify
 relation (name: string, active: bool) {
-  (name = "Alice", active = true),
-  (name = "Bob", active = false),
-  (name = "Carol", active = true),
-  (name = "Dave", active = true),
-  (name = "Eve", active = false)
+  ("Alice", true),
+  ("Bob", false),
+  ("Carol", true),
+  ("Dave", true),
+  ("Eve", false)
 }
 ```
 

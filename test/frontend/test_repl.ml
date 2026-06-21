@@ -158,9 +158,9 @@ let test_insert_into_orders_writes_row_and_reports_count () =
       ]
   in
   check_contains "insert result column header" output "insert_count";
-  check_contains "insert result count cell" output "insert_count = 1";
+  check_contains "insert result count cell" output "(1)";
   check_contains "inserted row's description" output "Pretzel";
-  check_contains "inserted row's id field" output "orders.id = 9"
+  check_contains "inserted row's id field" output "(9, 1, \"Pretzel\""
 
 (* A join produces qualified field names, and piping that directly into
    [insert into] is the prototypical mistake the sink's qualifier check
@@ -191,24 +191,26 @@ let test_unqualify_unblocks_join_to_insert_chain () =
          orders.user_id | unqualify | insert into joined";
       ]
   in
-  check_contains "insert succeeds and reports six affected rows" output
-    "insert_count = 6"
+  check_contains "insert succeeds and reports six affected rows" output "(6)"
 
 (* End-to-end: the pipe-source leaf [drop table <name>] parses,
    classifies as a write, removes the catalog entry and storage subDB
-   inside a write transaction, and yields a one-row
-   [(dropped = "<name>")] relation. The follow-up [catalog | tables]
+   inside a write transaction, and yields a one-row [(dropped: string)]
+   relation naming the dropped table. The follow-up [catalog | tables]
    confirms the table is gone while its sibling remains. *)
 let test_drop_table_removes_table_and_reports_status () =
   let output = run_with_input [ "drop table users"; "catalog | tables" ] in
-  check_contains "drop result row" output "dropped = \"users\"";
-  check_contains "orders still listed after drop" output "name = \"orders\"";
-  Alcotest.(check bool)
-    "users not listed after drop" false
-    (* The post-drop [catalog | tables] output is the only place a bare
-       [name = "users"] row would appear after the drop, so its absence
-       here is the assertion. *)
-    (contains_substring output "name = \"users\"")
+  check_contains "drop result header" output "relation (dropped: string)";
+  check_contains "drop result row" output "(\"users\")";
+  check_contains "orders still listed after drop" output "(\"orders\")";
+  (* Positional rendering drops column names, so the drop-result row
+     [("users")] and a catalog-listing row would render identically; an
+     absence check can't tell them apart. Since [users] is dropped, the
+     quoted name appears exactly once across the transcript -- in the drop
+     result, not the catalog listing. *)
+  Alcotest.(check int)
+    "users named once, in the drop result only" 1
+    (count_substring output "\"users\"")
 
 (* The "no such table" error path: dropping an unseeded table raises in
    [Eval], the REPL catches it via its generic error guard, prints the
@@ -220,8 +222,8 @@ let test_drop_nonexistent_table_reports_error_and_continues () =
   in
   check_contains "no-such-table error" output
     "Drop table: \"nonexistent\": no such table";
-  check_contains "loop continues after drop error" output "name = \"users\"";
-  check_contains "loop continues after drop error" output "name = \"orders\""
+  check_contains "loop continues after drop error" output "(\"users\")";
+  check_contains "loop continues after drop error" output "(\"orders\")"
 
 let test_relation_literal_alone_prints_one_row () =
   let output =
@@ -234,10 +236,8 @@ let test_relation_literal_alone_prints_one_row () =
   (* Bare field names, no qualifier prefix, in the literal's row kind. *)
   check_contains "literal row kind" output
     "relation (id: int64, name: string, amount: int64)";
-  (* The literal's own values appear in the row, qualifier-free. *)
-  check_contains "literal row id" output "id = 7";
-  check_contains "literal row name" output "name = \"Pretzel\"";
-  check_contains "literal row amount" output "amount = 9"
+  (* The literal's own values appear in the row, positionally. *)
+  check_contains "literal row" output "(7, \"Pretzel\", 9)"
 
 (* End-to-end proof that the REPL's [Relation_value] dispatch produces the
    canonical relation-literal form and that the embedded row kind and
@@ -248,9 +248,11 @@ let test_post_join_renders_canonical_qualified_literal () =
   in
   check_contains "canonical literal preamble with qualified row kind" output
     "relation (users.id: int64, users.name: string,";
-  check_contains "qualified field on the join's left side" output "users.id = ";
-  check_contains "qualified field on the join's right side" output
-    "orders.user_id = "
+  (* Rows render positionally, so a joined row carries both sides' values in
+     order. Alice (users.id 1) matched with her first order (Coffee) is one
+     such row; its left and right halves appear together. *)
+  check_contains "value from the join's left side" output "(1, \"Alice\"";
+  check_contains "value from the join's right side" output "\"Coffee\", 5)"
 
 (* The SQL surface runs end-to-end in-process: a [~surface:`Sql] session
    parses [SELECT * FROM users] with the SQL parser, lowers it to the same

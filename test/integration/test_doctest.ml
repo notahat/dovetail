@@ -140,8 +140,8 @@ let test_trailing_ellipsis_accepts_extra_actual_rows () =
     {|```
 > users
 relation (users.id: int64, users.name: string, users.email: string, users.active: bool, primary key (id)) {
-  (users.id = 1, users.name = "Alice", users.email = "alice@example.com", users.active = true),
-  (users.id = 2, users.name = "Bob", users.email = "bob@example.com", users.active = false),
+  (1, "Alice", "alice@example.com", true),
+  (2, "Bob", "bob@example.com", false),
 ...
 ```
 |}
@@ -164,7 +164,7 @@ let test_ellipsis_only_recognised_on_its_own_line () =
     {|```
 > users
 relation (users.id: int64, users.name: string, users.email: string, users.active: bool, primary key (id)) {
-  (users.id = 1, users.name = "Alice ...", users.email = "alice@example.com", users.active = true),
+  (1, "Alice ...", "alice@example.com", true),
 ```
 |}
   in

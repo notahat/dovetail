@@ -36,7 +36,7 @@ You describe that shape in parentheses and pipe it into `create table`:
 ```
 > (id: int64, name: string, primary key (id)) | create table authors
 relation (created: string) {
-  (created = "authors")
+  ("authors")
 }
 ```
 
@@ -54,7 +54,7 @@ into`. Strings go in double quotes, and you can insert several rows at once:
 ```
 > relation (id: int64, name: string) { (id = 1, name = "Ursula K. Le Guin"), (id = 2, name = "Terry Pratchett"), (id = 3, name = "Octavia E. Butler") } | insert into authors
 relation (insert_count: int64) {
-  (insert_count = 3)
+  (3)
 }
 ```
 
@@ -70,9 +70,9 @@ Naming a table on its own reads every row:
 ```
 > authors
 relation (authors.id: int64, authors.name: string, primary key (id)) {
-  (authors.id = 1, authors.name = "Ursula K. Le Guin"),
-  (authors.id = 2, authors.name = "Terry Pratchett"),
-  (authors.id = 3, authors.name = "Octavia E. Butler")
+  (1, "Ursula K. Le Guin"),
+  (2, "Terry Pratchett"),
+  (3, "Octavia E. Butler")
 }
 ```
 
@@ -83,9 +83,9 @@ just noise. Pipe through `unqualify` to drop the prefix:
 ```
 > authors | unqualify
 relation (id: int64, name: string, primary key (id)) {
-  (id = 1, name = "Ursula K. Le Guin"),
-  (id = 2, name = "Terry Pratchett"),
-  (id = 3, name = "Octavia E. Butler")
+  (1, "Ursula K. Le Guin"),
+  (2, "Terry Pratchett"),
+  (3, "Octavia E. Butler")
 }
 ```
 
@@ -97,14 +97,14 @@ at the author who wrote it; we'll use that to join the tables shortly.
 ```
 > (id: int64, author_id: int64, title: string, year: int64, primary key (id)) | create table books
 relation (created: string) {
-  (created = "books")
+  ("books")
 }
 ```
 
 ```
 > relation (id: int64, author_id: int64, title: string, year: int64) { (id = 1, author_id = 1, title = "A Wizard of Earthsea", year = 1968), (id = 2, author_id = 1, title = "The Dispossessed", year = 1974), (id = 3, author_id = 2, title = "Mort", year = 1987), (id = 4, author_id = 2, title = "Going Postal", year = 2004), (id = 5, author_id = 3, title = "Kindred", year = 1979) } | insert into books
 relation (insert_count: int64) {
-  (insert_count = 5)
+  (5)
 }
 ```
 
@@ -117,9 +117,9 @@ with pipes:
 ```
 > books | restrict year < 1980 | project title, year | unqualify
 relation (title: string, year: int64) {
-  (title = "A Wizard of Earthsea", year = 1968),
-  (title = "The Dispossessed", year = 1974),
-  (title = "Kindred", year = 1979)
+  ("A Wizard of Earthsea", 1968),
+  ("The Dispossessed", 1974),
+  ("Kindred", 1979)
 }
 ```
 
@@ -150,7 +150,7 @@ its author, join on `authors.id = books.author_id`:
 ```
 > authors | join books on authors.id = books.author_id
 relation (authors.id: int64, authors.name: string, books.id: int64, books.author_id: int64, books.title: string, books.year: int64) {
-  (authors.id = 1, authors.name = "Ursula K. Le Guin", books.id = 1, books.author_id = 1, books.title = "A Wizard of Earthsea", books.year = 1968),
+  (1, "Ursula K. Le Guin", 1, 1, "A Wizard of Earthsea", 1968),
   ...
 ```
 
@@ -164,11 +164,11 @@ care about, then `unqualify` to tidy the names:
 ```
 > authors | join books on authors.id = books.author_id | project name, title | unqualify
 relation (name: string, title: string) {
-  (name = "Ursula K. Le Guin", title = "A Wizard of Earthsea"),
-  (name = "Ursula K. Le Guin", title = "The Dispossessed"),
-  (name = "Terry Pratchett", title = "Mort"),
-  (name = "Terry Pratchett", title = "Going Postal"),
-  (name = "Octavia E. Butler", title = "Kindred")
+  ("Ursula K. Le Guin", "A Wizard of Earthsea"),
+  ("Ursula K. Le Guin", "The Dispossessed"),
+  ("Terry Pratchett", "Mort"),
+  ("Terry Pratchett", "Going Postal"),
+  ("Octavia E. Butler", "Kindred")
 }
 ```
 
@@ -208,14 +208,14 @@ combine data, which is most of the time.
 ```
 > drop table books
 relation (dropped: string) {
-  (dropped = "books")
+  ("books")
 }
 ```
 
 ```
 > drop table authors
 relation (dropped: string) {
-  (dropped = "authors")
+  ("authors")
 }
 ```
 

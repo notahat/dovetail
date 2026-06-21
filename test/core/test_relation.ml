@@ -279,10 +279,8 @@ let test_format_renders_multi_row_relation_one_row_per_line () =
       [
         "relation (users.id: int64, users.name: string, users.email: string, \
          users.active: bool, primary key (id)) {";
-        "  (users.id = 1, users.name = \"Alice\", users.email = \
-         \"alice@example.com\", users.active = true),";
-        "  (users.id = 10, users.name = \"Bob\", users.email = \
-         \"bob@example.com\", users.active = false)";
+        "  (1, \"Alice\", \"alice@example.com\", true),";
+        "  (10, \"Bob\", \"bob@example.com\", false)";
         "}";
       ]
   in
@@ -299,11 +297,7 @@ let test_format_renders_single_row_relation_on_its_own_line () =
   in
   let expected =
     String.concat "\n"
-      [
-        "relation (id: int64, name: string) {";
-        "  (id = 1, name = \"Alice\")";
-        "}";
-      ]
+      [ "relation (id: int64, name: string) {"; "  (1, \"Alice\")"; "}" ]
   in
   Alcotest.(check string)
     "single-row relation still breaks onto lines" expected

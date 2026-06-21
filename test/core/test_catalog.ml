@@ -138,7 +138,7 @@ let test_format_value_with_rows_nests_relation_rows () =
         "catalog {";
         "  users = relation (users.id: int64, users.name: string, primary key \
          (id)) {";
-        "    (users.id = 1, users.name = \"Alice\")";
+        "    (1, \"Alice\")";
         "  }";
         "}";
       ]
