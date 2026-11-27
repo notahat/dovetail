@@ -133,9 +133,10 @@ let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
     environment ~read_line ~output =
   let prompt = prompt_for surface in
   let rec loop () =
-    Format.fprintf output "%s" prompt;
+    (* Flush before reading so the previous result is visible before the
+       reader draws the prompt. *)
     Format.pp_print_flush output ();
-    match read_line () with
+    match read_line ~prompt with
     | None -> ()
     | Some line ->
         if String.length (String.trim line) > 0 then

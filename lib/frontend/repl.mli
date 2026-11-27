@@ -25,13 +25,15 @@ val run :
   ?show_physical:bool ->
   ?surface:surface ->
   Storage.Engine.environment ->
-  read_line:(unit -> string option) ->
+  read_line:(prompt:string -> string option) ->
   output:Format.formatter ->
   unit
 (** [run environment ~read_line ~output] drives the loop until [read_line]
-    returns [None] (EOF). A prompt is emitted to [output] before each read --
-    [> ] for [`Ra], [sql> ] for [`Sql]. Empty or whitespace-only lines are
-    skipped silently; non-empty lines that fail to parse, or that fail during
+    returns [None] (EOF). Each read is given the surface's prompt -- [> ] for
+    [`Ra], [sql> ] for [`Sql] -- and [read_line] is responsible for showing it,
+    so a line editor can redraw the prompt as the user edits. [output] is
+    flushed before each read. Empty or whitespace-only lines are skipped
+    silently; non-empty lines that fail to parse, or that fail during
     evaluation, produce a one-line error to [output] and the loop continues.
 
     [?surface] selects which parser/lower pair processes each line; it defaults

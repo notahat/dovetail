@@ -174,7 +174,7 @@ let capture_repl_output environment session =
   let lines = List.map (fun (query : query) -> query.source) session.queries in
   Test_helpers.with_captured_formatter @@ fun formatter ->
   Frontend.Repl.run ~surface:session.surface environment
-    ~read_line:(Test_helpers.read_line_from_list lines)
+    ~read_line:(Test_helpers.read_line_from_list ~output:formatter lines)
     ~output:formatter
 
 (** [find_substring needle haystack ~from] returns the smallest index [>= from]

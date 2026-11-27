@@ -20,9 +20,11 @@ let parse_argv_or_exit argv =
       Printf.eprintf "%s\n%s\n" message (usage argv.(0));
       exit 2
 
-(* Adapt [stdin] to [Repl.run]'s [read_line] callback: return [None] on
-   EOF rather than raising. *)
-let read_line_from_stdin () =
+(* Adapt [stdin] to [Repl.run]'s [read_line] callback: show [prompt] on
+   [stdout], then return [None] on EOF rather than raising. *)
+let read_line_from_stdin ~prompt =
+  print_string prompt;
+  flush stdout;
   match input_line stdin with
   | line -> Some line
   | exception End_of_file -> None

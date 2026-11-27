@@ -104,13 +104,17 @@ let with_captured_formatter write_to_formatter =
   Format.pp_print_flush formatter ();
   Buffer.contents buffer
 
-(** [read_line_from_list lines] returns a [unit -> string option] callback
-    suitable for {!Repl.run}'s [~read_line] argument. Each call returns the next
-    string in [lines]; once exhausted, every call returns [None] (mirroring the
-    contract a real stdin closure has at EOF). *)
-let read_line_from_list lines =
+(** [read_line_from_list ~output lines] returns a callback suitable for
+    {!Repl.run}'s [~read_line] argument. Each call writes the prompt to
+    [output], so a captured transcript reads like a terminal session, then
+    returns the next string in [lines]; once exhausted, every call returns
+    [None] (mirroring the contract a real stdin closure has at EOF). *)
+let read_line_from_list ~output lines =
   let remaining = ref lines in
-  fun () ->
+  fun ~prompt ->
+    (* Flushing resets the formatter's column, so the prompt doesn't indent
+       the boxes in the next result. *)
+    Format.fprintf output "%s@?" prompt;
     match !remaining with
     | [] -> None
     | head :: rest ->

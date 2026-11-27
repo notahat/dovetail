@@ -11,7 +11,7 @@ let run_with_input ?(show_logical = false) ?(show_physical = false)
   with_fixture_environment @@ fun environment ->
   with_captured_formatter @@ fun formatter ->
   Repl.run ~show_logical ~show_physical ~surface environment
-    ~read_line:(read_line_from_list lines)
+    ~read_line:(read_line_from_list ~output:formatter lines)
     ~output:formatter
 
 let check_contains label output expected =
@@ -22,6 +22,16 @@ let check_contains label output expected =
 let test_eof_alone_exits_after_one_prompt () =
   let output = run_with_input [] in
   Alcotest.(check string) "single prompt" "> " output
+
+let test_passes_the_surface_prompt_to_read_line () =
+  let prompts = ref [] in
+  let read_line ~prompt =
+    prompts := prompt :: !prompts;
+    None
+  in
+  with_fixture_environment (fun environment ->
+      Repl.run ~surface:`Sql environment ~read_line ~output:Format.str_formatter);
+  Alcotest.(check (list string)) "prompts received" [ "sql> " ] !prompts
 
 let test_users_query_prints_all_five_rows () =
   let output = run_with_input [ "users" ] in
@@ -373,6 +383,8 @@ let () =
         [
           Alcotest.test_case "EOF alone exits after one prompt" `Quick
             test_eof_alone_exits_after_one_prompt;
+          Alcotest.test_case "passes the surface's prompt to read_line" `Quick
+            test_passes_the_surface_prompt_to_read_line;
           Alcotest.test_case "the users query prints all five rows" `Quick
             test_users_query_prints_all_five_rows;
           Alcotest.test_case "loop continues after a parse error" `Quick

@@ -49,12 +49,13 @@ let already_seeded environment =
             (Storage.Catalog.get environment transaction ~table_name))
         demo_tables)
 
-(* A [unit -> string option] callback that yields successive entries
-   of [lines] and then [None] forever, matching the EOF-as-[None]
-   contract {!Repl.run} expects of stdin. *)
+(* A {!Repl.run} reader that yields successive entries of [lines] and
+   then [None] forever, matching the EOF-as-[None] contract {!Repl.run}
+   expects of stdin. The prompt is ignored, since the seeding transcript
+   is only scanned for error lines. *)
 let read_line_from_list lines =
   let remaining = ref lines in
-  fun () ->
+  fun ~prompt:_ ->
     match !remaining with
     | [] -> None
     | head :: rest ->
