@@ -25,15 +25,19 @@ to the same internal form:
 
 ## Run it
 
-Dovetail runs in Docker, so you'll need Docker installed. From a clone of this
-repository, build the image and start the REPL. It comes with a couple of demo
-tables (`users` and `orders`) already loaded:
+Dovetail runs in a Linux container, using Apple's
+[`container`](https://github.com/apple/container) tool on a Mac. From a clone
+of this repository, build the image and start the REPL. It comes with a couple
+of demo tables (`users` and `orders`) already loaded:
 
 ```sh
-docker build -t dovetail .
-docker run -it --rm dovetail        # RA REPL (the default)
-docker run -it --rm dovetail --sql  # SQL REPL
+container build -t dovetail .
+container run -it --rm dovetail        # RA REPL (the default)
+container run -it --rm dovetail --sql  # SQL REPL
 ```
+
+The image is built from an ordinary `Dockerfile`, so if you use Docker instead,
+swap `docker` in for `container` in those commands.
 
 Press **Ctrl-D** to leave the REPL. Each run starts fresh: you get the demo
 tables again, and any tables you made are gone. Add `-v dovetail-data:/data`

@@ -184,7 +184,7 @@ Every Dovetail session comes with two demo tables already loaded, `users` and
 own tables from a separate SQL session, you'd need a persistent volume,
 `-v dovetail-data:/data`.) Let's read the demo `users` table with SQL.
 
-Start the SQL REPL with `docker run -it --rm dovetail --sql`. Its prompt is
+Start the SQL REPL with `container run -it --rm dovetail --sql`. Its prompt is
 `sql> `, and string literals use single quotes:
 
 ```

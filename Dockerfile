@@ -2,12 +2,13 @@
 # REPL with the demo tables already seeded. Meant for trying the
 # database out, not for production use.
 #
-#   docker build -t dovetail .
-#   docker run -it --rm dovetail          # relational-algebra REPL
-#   docker run -it --rm dovetail --sql    # SQL REPL
+#   container build -t dovetail .
+#   container run -it --rm dovetail          # relational-algebra REPL
+#   container run -it --rm dovetail --sql    # SQL REPL
 #
 # Both forms start with the demo `users` and `orders` tables seeded.
-# Add `-v dovetail-data:/data` to keep your data between runs.
+# Add `-v dovetail-data:/data` to keep your data between runs. Docker
+# reads this file too: swap `docker` in for `container`.
 
 # ---- Build stage -----------------------------------------------------
 FROM ocaml/opam:debian-12-ocaml-5.2 AS builder
@@ -53,7 +54,7 @@ COPY --from=builder \
 VOLUME /data
 
 # Seed and read the demo tables from /data. Extra arguments are
-# appended, so `docker run -it dovetail --sql` runs
+# appended, so `container run -it dovetail --sql` runs
 # `dovetail --demo-data /data --sql`. Re-seeding an already-seeded
 # directory is a no-op, so this stays correct across restarts.
 ENTRYPOINT ["dovetail", "--demo-data", "/data"]
