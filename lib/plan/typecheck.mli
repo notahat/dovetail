@@ -22,8 +22,7 @@ module Row = Dovetail_core.Row
 module Scalar = Dovetail_core.Scalar
 
 (** Coarse classification of what a [Logical.t] subtree yields. Used by the
-    operator-shape preconditions ({!Tables_input_wrong_rung},
-    {!Unqualify_input_wrong_rung}, {!Insert_source_wrong_rung}) to describe what
+    operator-shape preconditions (the [*_wrong_rung] errors) to describe what
     kind of value an operator's input actually has when it has the wrong one. *)
 type rung = Scalar | Row | Relation | Catalog | Kind
 
@@ -175,6 +174,21 @@ type error =
           classification of the source subtree. The renderer turns it into
           [Insert: into "<table_name>": expected a relation input, got <actual>].
       *)
+  | Restrict_input_wrong_rung of { actual : rung }
+      (** A [Restrict]'s input is not a relation. The predicate's column checks
+          are skipped, since a non-relation input has no columns to check them
+          against. The renderer turns it into
+          [Restrict: expected a relation input, got <actual>]. *)
+  | Project_input_wrong_rung of { actual : rung }
+      (** A [Project]'s input is not a relation. The column-list checks are
+          skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
+          into [Project: expected a relation input, got <actual>]. *)
+  | Cross_product_input_wrong_rung of { actual : rung }
+      (** A [CrossProduct]'s left input is not a relation. The right input is
+          always a table today, so only the left is checked. A [join] lowers to
+          a [Restrict] over a [CrossProduct], so a non-relation piped into
+          [join] reports this error. The renderer turns it into
+          [Cross product: expected a relation input, got <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;

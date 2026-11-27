@@ -783,6 +783,103 @@ let test_insert_from_row_input_reports_structured_error () =
       Alcotest.(check error_list_testable)
         "structured insert rung error" expected errors
 
+(* A one-field row literal, used as a non-relation input in the rung tests
+   below. *)
+let id_row_literal : Logical.t =
+  Row_literal
+    { fields = [ ({ qualifier = None; name = "id" }, Scalar.Int64 9L) ] }
+
+let test_restrict_over_row_input_reports_structured_error () =
+  let plan : Logical.t =
+    Restrict { input = id_row_literal; predicate = Literal (Scalar.Bool true) }
+  in
+  let expected : Typecheck.error list =
+    [ Restrict_input_wrong_rung { actual = Row } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Restrict_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured restrict rung error" expected errors
+
+let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
+  let error : Typecheck.error = Restrict_input_wrong_rung { actual = Row } in
+  Alcotest.(check string)
+    "rendered restrict rung error"
+    "Restrict: expected a relation input, got row" (Typecheck.render error)
+
+let test_project_over_scalar_input_reports_structured_error () =
+  let plan : Logical.t =
+    Project
+      {
+        input = Scalar_literal (Scalar.Int64 42L);
+        columns = [ { qualifier = None; name = "id" } ];
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Project_input_wrong_rung { actual = Scalar } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Project_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured project rung error" expected errors
+
+let test_project_input_wrong_rung_renders_with_project_prefix () =
+  let error : Typecheck.error = Project_input_wrong_rung { actual = Scalar } in
+  Alcotest.(check string)
+    "rendered project rung error"
+    "Project: expected a relation input, got scalar" (Typecheck.render error)
+
+let test_cross_product_over_row_input_reports_structured_error () =
+  let plan : Logical.t =
+    CrossProduct { left = id_row_literal; right = Scan { table = "orders" } }
+  in
+  let expected : Typecheck.error list =
+    [ Cross_product_input_wrong_rung { actual = Row } ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured cross product rung error" expected errors
+
+let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
+  let error : Typecheck.error =
+    Cross_product_input_wrong_rung { actual = Row }
+  in
+  Alcotest.(check string)
+    "rendered cross product rung error"
+    "Cross product: expected a relation input, got row" (Typecheck.render error)
+
+let test_join_over_row_input_reports_only_the_cross_product_error () =
+  (* A join lowers to a [Restrict] over a [CrossProduct]. The [Restrict]
+     needs its input's kind to check the predicate, so this exercises the
+     kind derivation over a cross product whose left side is a row. *)
+  let plan : Logical.t =
+    Restrict
+      {
+        input =
+          CrossProduct
+            { left = id_row_literal; right = Scan { table = "orders" } };
+        predicate =
+          Compare
+            {
+              left = Column { qualifier = Some "orders"; name = "id" };
+              op = Equal;
+              right = Literal (Scalar.Int64 1L);
+            };
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Cross_product_input_wrong_rung { actual = Row } ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the cross product rung error" expected errors
+
 let test_insert_source_wrong_rung_renders_with_insert_prefix () =
   let error : Typecheck.error =
     Insert_source_wrong_rung { table_name = "orders"; actual = Row }
@@ -1111,6 +1208,25 @@ let () =
             test_insert_from_row_input_reports_structured_error;
           Alcotest.test_case "Insert rung error renders with Insert prefix"
             `Quick test_insert_source_wrong_rung_renders_with_insert_prefix;
+          Alcotest.test_case
+            "Restrict over a row input produces a structured error" `Quick
+            test_restrict_over_row_input_reports_structured_error;
+          Alcotest.test_case "Restrict rung error renders with Restrict prefix"
+            `Quick test_restrict_input_wrong_rung_renders_with_restrict_prefix;
+          Alcotest.test_case
+            "Project over a scalar input produces a structured error" `Quick
+            test_project_over_scalar_input_reports_structured_error;
+          Alcotest.test_case "Project rung error renders with Project prefix"
+            `Quick test_project_input_wrong_rung_renders_with_project_prefix;
+          Alcotest.test_case
+            "Cross product over a row input produces a structured error" `Quick
+            test_cross_product_over_row_input_reports_structured_error;
+          Alcotest.test_case
+            "Cross product rung error renders with Cross product prefix" `Quick
+            test_cross_product_input_wrong_rung_renders_with_cross_product_prefix;
+          Alcotest.test_case
+            "Join over a row input reports only the cross product error" `Quick
+            test_join_over_row_input_reports_only_the_cross_product_error;
         ] );
       ( "insert kind mismatch",
         [

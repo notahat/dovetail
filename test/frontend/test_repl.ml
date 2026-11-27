@@ -185,6 +185,24 @@ let test_insert_from_row_literal_reports_error_and_continues () =
     "error: Insert: into \"orders\": expected a relation input, got row";
   check_contains "loop continues after the error" output "Alice"
 
+(* A row literal is not a relation, so [restrict] rejects it with an error
+   rather than crashing the REPL. *)
+let test_restrict_over_row_literal_reports_error_and_continues () =
+  let output = run_with_input [ "(id = 1) | restrict id = 1"; "users" ] in
+  check_contains "rejects the row input" output
+    "error: Restrict: expected a relation input, got row";
+  check_contains "loop continues after the error" output "Alice"
+
+(* A join lowers to a cross product, so a row piped into [join] is reported
+   against the cross product rather than crashing the REPL. *)
+let test_join_over_row_literal_reports_error_and_continues () =
+  let output =
+    run_with_input [ "(id = 1) | join orders on orders.user_id = id"; "users" ]
+  in
+  check_contains "rejects the row input" output
+    "error: Cross product: expected a relation input, got row";
+  check_contains "loop continues after the error" output "Alice"
+
 (* The full join | project | unqualify | insert into chain: confirms the
    downstream sink accepts the upstream pipeline's rows once the qualifiers
    have been explicitly stripped. The test creates an empty target table
@@ -377,6 +395,11 @@ let () =
           Alcotest.test_case
             "insert into rejects a row literal and the loop continues" `Quick
             test_insert_from_row_literal_reports_error_and_continues;
+          Alcotest.test_case
+            "restrict rejects a row literal and the loop continues" `Quick
+            test_restrict_over_row_literal_reports_error_and_continues;
+          Alcotest.test_case "join rejects a row literal and the loop continues"
+            `Quick test_join_over_row_literal_reports_error_and_continues;
           Alcotest.test_case
             "join | project | unqualify | insert into chain writes the rows"
             `Quick test_unqualify_unblocks_join_to_insert_chain;

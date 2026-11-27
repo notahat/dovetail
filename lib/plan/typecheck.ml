@@ -69,6 +69,9 @@ type error =
   | Tables_input_wrong_rung of { actual : rung }
   | Unqualify_input_wrong_rung of { actual : rung }
   | Insert_source_wrong_rung of { table_name : string; actual : rung }
+  | Restrict_input_wrong_rung of { actual : rung }
+  | Project_input_wrong_rung of { actual : rung }
+  | Cross_product_input_wrong_rung of { actual : rung }
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;
@@ -209,6 +212,15 @@ let render = function
   | Insert_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "Insert: into %S: expected a relation input, got %s"
         table_name (render_rung actual)
+  | Restrict_input_wrong_rung { actual } ->
+      Printf.sprintf "Restrict: expected a relation input, got %s"
+        (render_rung actual)
+  | Project_input_wrong_rung { actual } ->
+      Printf.sprintf "Project: expected a relation input, got %s"
+        (render_rung actual)
+  | Cross_product_input_wrong_rung { actual } ->
+      Printf.sprintf "Cross product: expected a relation input, got %s"
+        (render_rung actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
         (render_comparison_op comparison_op)
@@ -325,8 +337,11 @@ let tables_result_kind : Relation.kind =
    column or surface its own [Unresolved_column] error.
 
    Non-relation rungs ([Scalar_literal], [Row_literal], [Catalog_source],
-   [Type_op]) raise [assert false] -- the walker never feeds those into
-   an operator that needs a [Relation.kind] today. *)
+   [Type_op]) degrade to the empty kind in the same way. The walker
+   reports a non-relation input to a relational operator as a rung error,
+   and the empty kind keeps an enclosing operator's checks from crashing:
+   a [join] over a row derives its [Restrict]'s input kind through the
+   [CrossProduct] whose left side is the row. *)
 let rec kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Relation.kind =
   match plan with
   | Scan { table } -> (
@@ -356,10 +371,7 @@ let rec kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Relation.kind =
   | Create_table_empty _ | Create_table_seeded _ -> create_table_result_kind
   | Tables _ -> tables_result_kind
   | Type_op _ | Scalar_literal _ | Row_literal _ | Catalog_source ->
-      (* A relational sub-plan never has one of these as its input today;
-         every walker arm that asks for [kind_of] is one whose surrounding
-         operator demands a relation. *)
-      assert false
+      { row_kind = []; refinements = [] }
 
 (* Static scalar kind of [expression] under [row_kind], or [None] when the
    kind cannot be determined cleanly (currently: an unresolved [Column]
@@ -652,30 +664,42 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
         | actual -> [ Unqualify_input_wrong_rung { actual } ]
       in
       input_errors @ rung_errors
-  | Project { input; columns } ->
+  | Project { input; columns } -> (
       let input_errors = collect_errors ~catalog input in
-      let input_row_kind = (kind_of ~catalog input).row_kind in
-      let column_errors =
-        check_column_references ~operator:"Project" ~row_kind:input_row_kind
-          columns
-      in
-      let duplicate_errors =
-        check_duplicate_columns ~operator:"Project" columns
-      in
-      input_errors @ column_errors @ duplicate_errors
-  | Restrict { input; predicate } ->
+      match rung_of input with
+      | Relation ->
+          let input_row_kind = (kind_of ~catalog input).row_kind in
+          let column_errors =
+            check_column_references ~operator:"Project" ~row_kind:input_row_kind
+              columns
+          in
+          let duplicate_errors =
+            check_duplicate_columns ~operator:"Project" columns
+          in
+          input_errors @ column_errors @ duplicate_errors
+      | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])
+  | Restrict { input; predicate } -> (
       let input_errors = collect_errors ~catalog input in
-      let input_row_kind = (kind_of ~catalog input).row_kind in
-      let predicate_errors =
-        check_expression ~operator:"Restrict" ~row_kind:input_row_kind predicate
-      in
-      let predicate_kind_errors =
-        check_predicate_kind ~operator:"Restrict" ~row_kind:input_row_kind
-          predicate
-      in
-      input_errors @ predicate_errors @ predicate_kind_errors
+      match rung_of input with
+      | Relation ->
+          let input_row_kind = (kind_of ~catalog input).row_kind in
+          let predicate_errors =
+            check_expression ~operator:"Restrict" ~row_kind:input_row_kind
+              predicate
+          in
+          let predicate_kind_errors =
+            check_predicate_kind ~operator:"Restrict" ~row_kind:input_row_kind
+              predicate
+          in
+          input_errors @ predicate_errors @ predicate_kind_errors
+      | actual -> input_errors @ [ Restrict_input_wrong_rung { actual } ])
   | CrossProduct { left; right } ->
-      collect_errors ~catalog left @ collect_errors ~catalog right
+      let rung_errors =
+        match rung_of left with
+        | Relation -> []
+        | actual -> [ Cross_product_input_wrong_rung { actual } ]
+      in
+      collect_errors ~catalog left @ collect_errors ~catalog right @ rung_errors
   | Insert { table; source } ->
       let source_errors = collect_errors ~catalog source in
       let rung_errors =
