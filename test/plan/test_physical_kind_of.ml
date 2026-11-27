@@ -301,17 +301,23 @@ let test_unqualify_rejects_collision_on_bare_name () =
         and \"orders.id\"") (fun () ->
       ignore (Physical.kind_of ~catalog:fixture_catalog plan))
 
-let test_type_op_raises_because_result_is_a_kind () =
+(* A [Type_op] yields a kind, so it has no relation kind. [Lower] and
+   [Typecheck] keep it out of every caller, so reaching this arm is an
+   invariant violation, surfaced as an [Assert_failure]. *)
+let test_type_op_invariant_violation_raises () =
   let plan : Physical.t = Type_op { input = FullScan { table = "users" } } in
-  Alcotest.check_raises "Type_op has no relation kind"
-    (Failure "Physical.kind_of: Type_op does not produce a relation kind")
-    (fun () -> ignore (Physical.kind_of ~catalog:fixture_catalog plan))
+  match Physical.kind_of ~catalog:fixture_catalog plan with
+  | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
+  | exception Assert_failure _ -> ()
 
-let test_scalar_literal_raises_because_result_is_a_scalar () =
+(* A scalar has no relation kind. The [Type_op] evaluator and [Typecheck]
+   keep it out of every caller, so reaching this arm is an invariant
+   violation, surfaced as an [Assert_failure]. *)
+let test_scalar_literal_invariant_violation_raises () =
   let plan : Physical.t = Scalar_literal (Dovetail_core.Scalar.Int64 42L) in
-  Alcotest.check_raises "Scalar_literal has no relation kind"
-    (Failure "Physical.kind_of: Scalar_literal does not produce a relation kind")
-    (fun () -> ignore (Physical.kind_of ~catalog:fixture_catalog plan))
+  match Physical.kind_of ~catalog:fixture_catalog plan with
+  | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
+  | exception Assert_failure _ -> ()
 
 let test_row_literal_raises_because_result_is_a_row () =
   let plan : Physical.t =
@@ -379,10 +385,10 @@ let () =
             "Insert reports a one-column (insert_count : int64) result" `Quick
             test_insert_returns_insert_count_kind;
           Alcotest.test_case "Type_op raises because its result is a kind"
-            `Quick test_type_op_raises_because_result_is_a_kind;
+            `Quick test_type_op_invariant_violation_raises;
           Alcotest.test_case
             "Scalar_literal raises because its result is a scalar" `Quick
-            test_scalar_literal_raises_because_result_is_a_scalar;
+            test_scalar_literal_invariant_violation_raises;
           Alcotest.test_case "Row_literal raises because its result is a row"
             `Quick test_row_literal_raises_because_result_is_a_row;
           Alcotest.test_case "Unqualify strips qualifiers from the input kind"

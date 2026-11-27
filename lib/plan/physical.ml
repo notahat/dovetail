@@ -204,27 +204,24 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
       projected_kind
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
-      (* [Row_literal]'s evaluation result is a row value, not a relation.
-         The [Type_op] evaluator catches a [Row_literal] input before
-         delegating to [kind_of], so this arm is unreachable from the
-         evaluator today; the explicit failure surfaces any future caller
-         that asks for a relation kind it can't provide. *)
+      (* A row has no relation kind. The [Type_op] evaluator handles a row
+         literal that is its direct input, but not one wrapped in another
+         operator, so [(id = 1) | unqualify | type] still reaches this arm.
+         TODO(type-over-unqualified-row): report the row kind for that
+         query, then make this arm [assert false]. *)
       failwith "Physical.kind_of: Row_literal does not produce a relation kind"
   | Scalar_literal _ ->
-      (* [Scalar_literal]'s evaluation result is a scalar value, not a
-         relation. The [Type_op] evaluator catches a [Scalar_literal] input
-         before delegating to [kind_of], so this arm is unreachable from
-         the evaluator today; the explicit failure surfaces any future
-         caller that asks for a relation kind it can't provide. *)
-      failwith
-        "Physical.kind_of: Scalar_literal does not produce a relation kind"
+      (* A scalar has no relation kind. The [Type_op] evaluator handles a
+         scalar input itself, and [Typecheck] rejects a scalar input to
+         every other operator, so no plan reaches this arm. *)
+      assert false
   | Tables _ -> tables_result_kind
   | Type_op _ ->
-      (* [Type_op]'s evaluation result is a relation kind, not a relation
-         value, so it has no [Relation.kind] of its own. The [Eval] layer
-         calls [kind_of] on the input of a [Type_op], never on the
-         [Type_op] node itself. *)
-      failwith "Physical.kind_of: Type_op does not produce a relation kind"
+      (* A [Type_op] yields a kind, not a relation, so it has no relation
+         kind of its own. [Lower] rejects a [type] over a [type], and
+         [Typecheck] rejects a kind input to every other operator, so no
+         plan reaches this arm. *)
+      assert false
   | Unqualify { input } -> (
       let input_kind = kind_of ~catalog input in
       match Row.unqualify_kind input_kind.row_kind with
