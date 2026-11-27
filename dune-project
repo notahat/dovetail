@@ -1,4 +1,4 @@
-(lang dune 3.16)
+(lang dune 3.25)
 
 (name dovetail)
 
@@ -11,9 +11,9 @@
   "Dovetail is a learning-first relational database in OCaml. It implements relational algebra and is queryable via two languages: a pipeline-style RA language and SQL, both compiling to a shared algebraic IR.")
  (depends
   (ocaml
-   (>= 5.2))
+   (>= 5.5))
   (dune
-   (>= 3.16))
+   (>= 3.25))
   lmdb
   angstrom
   (alcotest :with-test)

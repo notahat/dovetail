@@ -126,8 +126,7 @@ let () =
           Alcotest.test_case "with an always-false predicate yields no rows"
             `Quick test_nested_loop_join_with_false_predicate_yields_no_rows;
           Alcotest.test_case
-            "result kind concatenates left then right with qualifiers \
-             preserved"
+            "result kind concatenates left then right with qualifiers preserved"
             `Quick test_nested_loop_join_kind_preserves_qualifiers;
         ] );
     ]

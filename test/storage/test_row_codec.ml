@@ -22,7 +22,9 @@ let test_decode_row_round_trips_a_users_row () =
   let value_bytes =
     Storage.Encoding.encode_row_value
       [
-        Scalar.String "Alice"; Scalar.String "alice@example.com"; Scalar.Bool true;
+        Scalar.String "Alice";
+        Scalar.String "alice@example.com";
+        Scalar.Bool true;
       ]
   in
   let row = Storage.Row_codec.decode_row users_kind (key_bytes, value_bytes) in

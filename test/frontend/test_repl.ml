@@ -67,10 +67,7 @@ let test_show_logical_prints_plan_before_results () =
   in
   check_contains "logical header line" output "Restrict(active)";
   check_contains "logical input line" output "Scan(users)";
-  let plan_position =
-    String.index output 'R'
-    (* opening "Restrict" *)
-  in
+  let plan_position = String.index output 'R' (* opening "Restrict" *) in
   let row_position =
     let rec search position =
       if position >= String.length output - 5 then String.length output
@@ -126,10 +123,7 @@ let test_show_physical_prints_plan_before_results () =
   (* The plan prints before the result table; assert ordering by checking
      that "FullScan" appears before the first row's name in the captured
      output. *)
-  let plan_position =
-    String.index output 'F'
-    (* opening "FullScan" *)
-  in
+  let plan_position = String.index output 'F' (* opening "FullScan" *) in
   let row_position =
     let rec search position =
       if position >= String.length output - 5 then String.length output

@@ -129,9 +129,9 @@ let expected_users_rows = Fixture.users_rows
 let expected_orders_rows = Fixture.orders_rows
 
 (** Format a row's values using {!Scalar.format}, comma-separated and wrapped in
-    brackets. So {[Alcotest]} failure diffs read as [\[1, "Alice", true\]] --
-    the boundaries between values are visible, the kinds are distinguishable at
-    a glance. *)
+    brackets. So [Alcotest] failure diffs read as [[1, "Alice", true]] -- the
+    boundaries between values are visible, the kinds are distinguishable at a
+    glance. *)
 let format_row formatter row =
   Format.fprintf formatter "[";
   Array.iteri

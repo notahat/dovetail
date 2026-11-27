@@ -167,7 +167,7 @@ follows lib code's convention straight through — no opens.
 
 ## Tooling
 
-- OCaml 5.2 in a local opam switch at the project root. The switch's
+- OCaml 5.5 in a local opam switch at the project root. The switch's
   `bin/` is already on `PATH` in the shell, so `dune` and friends can be
   invoked directly — no `opam exec --` prefix needed.
 - **Test/build loop is the `dune-watcher` skill**

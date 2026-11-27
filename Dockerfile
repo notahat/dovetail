@@ -11,7 +11,7 @@
 # reads this file too: swap `docker` in for `container`.
 
 # ---- Build stage -----------------------------------------------------
-FROM ocaml/opam:debian-12-ocaml-5.2 AS builder
+FROM ocaml/opam:debian-13-ocaml-5.5 AS builder
 
 # The OCaml lmdb binding links the system LMDB library rather than
 # bundling it, so install the headers and library (plus pkg-config,
@@ -20,6 +20,12 @@ RUN sudo apt-get update \
  && sudo apt-get install -y --no-install-recommends liblmdb-dev pkg-config \
  && sudo rm -rf /var/lib/apt/lists/*
 
+# The image ships several opam releases, but its `opam` is an old one
+# kept for compatibility. Switch to the newest and upgrade the opam root
+# to match.
+RUN sudo ln -f /usr/bin/opam-2.6 /usr/bin/opam \
+ && opam init --reinit --no-setup --yes
+
 WORKDIR /home/opam/dovetail
 
 # Resolve dependencies in their own layer so editing source does not
@@ -27,8 +33,11 @@ WORKDIR /home/opam/dovetail
 # from dune-project, so both describe the dependency set; copying just
 # these two keeps the cache valid until the dependencies themselves
 # change. liblmdb-dev is installed above, so opam need not manage it.
+# The base image's opam repository is a git checkout frozen when the
+# image was published, so pull it before resolving.
 COPY --chown=opam:opam dune-project dovetail.opam ./
-RUN opam update --yes \
+RUN git -C /home/opam/opam-repository pull --quiet origin master \
+ && opam update --yes \
  && opam install . --deps-only --assume-depexts --yes
 
 # Build the REPL binary against the full source tree.
@@ -36,10 +45,10 @@ COPY --chown=opam:opam . .
 RUN opam exec -- dune build bin/main.exe
 
 # ---- Runtime stage ---------------------------------------------------
-FROM debian:12-slim AS runtime
+FROM debian:13-slim AS runtime
 
 # The binary links liblmdb dynamically; ship the runtime library only,
-# not the -dev headers. Both stages are Debian 12, so the glibc the
+# not the -dev headers. Both stages are Debian 13, so the glibc the
 # binary was built against matches.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends liblmdb0 \
