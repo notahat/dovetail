@@ -4,6 +4,15 @@
 
 (generate_opam_files true)
 
+(source
+ (github notahat/dovetail))
+
+(license MIT)
+
+(authors "Pete Yandell <pete@notahat.com>")
+
+(maintainers "Pete Yandell <pete@notahat.com>")
+
 (package
  (name dovetail)
  (synopsis "A relational database built on top of LMDB")

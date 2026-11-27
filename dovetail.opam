@@ -3,6 +3,11 @@ opam-version: "2.0"
 synopsis: "A relational database built on top of LMDB"
 description:
   "Dovetail is a learning-first relational database in OCaml. It implements relational algebra and is queryable via two languages: a pipeline-style RA language and SQL, both compiling to a shared algebraic IR."
+maintainer: ["Pete Yandell <pete@notahat.com>"]
+authors: ["Pete Yandell <pete@notahat.com>"]
+license: "MIT"
+homepage: "https://github.com/notahat/dovetail"
+bug-reports: "https://github.com/notahat/dovetail/issues"
 depends: [
   "ocaml" {>= "5.5"}
   "dune" {>= "3.25"}
@@ -25,4 +30,5 @@ build: [
     "@doc" {with-doc}
   ]
 ]
+dev-repo: "git+https://github.com/notahat/dovetail.git"
 x-maintenance-intent: ["(latest)"]
