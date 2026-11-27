@@ -211,6 +211,15 @@ let test_create_table_from_row_literal_reports_error_and_continues () =
     "error: Create table: \"widgets\": expected a relation input, got row";
   check_contains "loop continues after the error" output "Alice"
 
+(* [type] reports the kind of a row that [unqualify] has stripped, not just
+   of a bare row literal. *)
+let test_type_over_unqualified_row_prints_the_row_type () =
+  let output =
+    run_with_input [ "(orders.id = 1, name = \"x\") | unqualify | type" ]
+  in
+  check_contains "prints the unqualified row type" output
+    "(id: int64, name: string)"
+
 (* The full join | project | unqualify | insert into chain: confirms the
    downstream sink accepts the upstream pipeline's rows once the qualifiers
    have been explicitly stripped. The test creates an empty target table
@@ -411,6 +420,8 @@ let () =
           Alcotest.test_case
             "create table rejects a row literal and the loop continues" `Quick
             test_create_table_from_row_literal_reports_error_and_continues;
+          Alcotest.test_case "type over an unqualified row prints the row type"
+            `Quick test_type_over_unqualified_row_prints_the_row_type;
           Alcotest.test_case
             "join | project | unqualify | insert into chain writes the rows"
             `Quick test_unqualify_unblocks_join_to_insert_chain;

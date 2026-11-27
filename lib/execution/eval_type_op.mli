@@ -16,7 +16,9 @@ val evaluate :
   'a
 (** [evaluate environment transaction ~input continue] computes [input]'s static
     kind and hands [continue] the matching [Term.*_kind] arm. Scalar, row, and
-    catalog inputs short-circuit to their own per-rung kind; every other shape
-    is a relation, whose kind comes from [Plan.Physical.kind_of]. No cursors are
+    catalog inputs short-circuit to their own per-rung kind, where a row input
+    is a row literal, possibly wrapped in [unqualify]s; every other shape is a
+    relation, whose kind comes from [Plan.Physical.kind_of]. No cursors are
     opened. A missing-table reference inside [input] surfaces with the same
-    wording the relational cases produce at scan time. *)
+    wording the relational cases produce at scan time, and an [unqualify] whose
+    stripped fields collide fails as [unqualify] itself does. *)

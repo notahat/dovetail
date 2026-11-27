@@ -77,6 +77,44 @@ let test_type_op_over_missing_table_raises () =
         (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
           Eval.eval environment transaction plan (fun _term -> ())))
 
+(* Dispatch on the [Term.Row_kind] arm or fail with a description of the
+   wrong arm. *)
+let expect_row_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
+  | Term.Row_kind kind -> callback kind
+  | Term.Row_value _ | Term.Relation_value _ | Term.Relation_kind _
+  | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Catalog_value _
+  | Term.Catalog_kind _ ->
+      Alcotest.fail "expected a row kind but got a different term arm"
+
+let test_type_op_over_unqualified_row_yields_unqualified_row_kind () =
+  with_fixture_environment @@ fun environment ->
+  Storage.Engine.with_read_transaction environment (fun transaction ->
+      let plan : Plan.Physical.t =
+        Type_op
+          {
+            input =
+              Unqualify
+                {
+                  input =
+                    Row_literal
+                      {
+                        fields =
+                          [
+                            ( { qualifier = Some "orders"; name = "id" },
+                              Scalar.Int64 1L );
+                          ];
+                      };
+                };
+          }
+      in
+      let expected_kind : Row.kind =
+        [ { name = "id"; kind = Scalar.Int64; qualifier = None } ]
+      in
+      Eval.eval environment transaction plan
+        (expect_row_kind (fun kind ->
+             Alcotest.(check (testable Row.format_kind ( = )))
+               "the row kind with qualifiers stripped" expected_kind kind)))
+
 let () =
   Alcotest.run "eval_type_op"
     [
@@ -91,5 +129,8 @@ let () =
             "over a Catalog_source yields a Catalog_kind without opening row \
              cursors"
             `Quick test_type_op_over_catalog_source_yields_catalog_kind;
+          Alcotest.test_case
+            "over an unqualified row literal yields the unqualified row kind"
+            `Quick test_type_op_over_unqualified_row_yields_unqualified_row_kind;
         ] );
     ]

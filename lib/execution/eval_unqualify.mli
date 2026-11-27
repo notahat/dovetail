@@ -8,7 +8,15 @@
 
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
+module Row = Dovetail_core.Row
 module Term = Dovetail_core.Term
+
+val unqualify_row_kind : Row.kind -> Row.kind
+(** [unqualify_row_kind row_kind] strips the qualifier from every field of
+    [row_kind]. Raises [Failure] with an [Unqualify:] prefix, naming the
+    colliding bare name and both qualified spellings, when two fields would
+    clash after stripping. Shared with {!Eval_type_op}, which reports the kind
+    of an unqualified row without evaluating it. *)
 
 val evaluate :
   eval:('perm, 'a) Eval_recurse.eval ->

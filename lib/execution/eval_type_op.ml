@@ -1,13 +1,26 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Catalog = Dovetail_core.Catalog
+module Row = Dovetail_core.Row
 module Scalar = Dovetail_core.Scalar
 module Term = Dovetail_core.Term
 
+(* The row kind [plan] yields when it is a row literal, possibly wrapped in
+   [Unqualify]s, or [None] when [plan] yields something other than a row.
+   Raises [Failure] as [Unqualify] does when stripping qualifiers makes two
+   fields collide. *)
+let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
+  match plan with
+  | Row_literal { fields } -> Some (Eval_row_literal.kind_of_fields fields)
+  | Unqualify { input } ->
+      Option.map Eval_unqualify.unqualify_row_kind (row_kind_of input)
+  | _ -> None
+
 (* Compute [input]'s static kind and hand [continue] the corresponding
-   [Term.*_kind] arm. [Scalar_literal], [Row_literal], and [Catalog_source]
-   short-circuit to their own per-rung kind directly; every other shape is
-   a relation, so the kind comes from {!Plan.Physical.kind_of}. No cursors
+   [Term.*_kind] arm. [Scalar_literal] and [Catalog_source] short-circuit
+   to their own per-rung kind directly, as does a row (see [row_kind_of]);
+   every other shape is a relation, so the kind comes from
+   {!Plan.Physical.kind_of}. No cursors
    are opened in any case. The catalog callback reads from the live
    [Storage.Catalog], so a missing-table reference inside [input] surfaces
    with the same wording the relational cases produce at scan time.
@@ -22,8 +35,6 @@ let evaluate environment transaction ~input continue =
   match input with
   | Plan.Physical.Scalar_literal value ->
       continue (Term.Scalar_kind (Scalar.kind_of value))
-  | Plan.Physical.Row_literal { fields } ->
-      continue (Term.Row_kind (Eval_row_literal.kind_of_fields fields))
   | Plan.Physical.Catalog_source ->
       let relation_kinds =
         Storage.Catalog.list_table_names environment transaction
@@ -36,9 +47,12 @@ let evaluate environment transaction ~input continue =
             | None -> assert false)
       in
       continue (Term.Catalog_kind ({ relation_kinds } : Catalog.kind))
-  | _ ->
-      let catalog table_name =
-        Storage.Catalog.get environment transaction ~table_name
-      in
-      let kind = Plan.Physical.kind_of ~catalog input in
-      continue (Term.Relation_kind kind)
+  | _ -> (
+      match row_kind_of input with
+      | Some row_kind -> continue (Term.Row_kind row_kind)
+      | None ->
+          let catalog table_name =
+            Storage.Catalog.get environment transaction ~table_name
+          in
+          let kind = Plan.Physical.kind_of ~catalog input in
+          continue (Term.Relation_kind kind))

@@ -205,11 +205,10 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. The [Type_op] evaluator handles a row
-         literal that is its direct input, but not one wrapped in another
-         operator, so [(id = 1) | unqualify | type] still reaches this arm.
-         TODO(type-over-unqualified-row): report the row kind for that
-         query, then make this arm [assert false]. *)
-      failwith "Physical.kind_of: Row_literal does not produce a relation kind"
+         input itself, including one wrapped in [Unqualify]s, and
+         [Typecheck] rejects a row input to every other operator, so no
+         plan reaches this arm. *)
+      assert false
   | Scalar_literal _ ->
       (* A scalar has no relation kind. The [Type_op] evaluator handles a
          scalar input itself, and [Typecheck] rejects a scalar input to

@@ -319,16 +319,19 @@ let test_scalar_literal_invariant_violation_raises () =
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
 
-let test_row_literal_raises_because_result_is_a_row () =
+(* A row has no relation kind. The [Type_op] evaluator and [Typecheck] keep
+   it out of every caller, so reaching this arm is an invariant violation,
+   surfaced as an [Assert_failure]. *)
+let test_row_literal_invariant_violation_raises () =
   let plan : Physical.t =
     Row_literal
       {
         fields = [ (row_column_reference "id", Dovetail_core.Scalar.Int64 1L) ];
       }
   in
-  Alcotest.check_raises "Row_literal has no relation kind"
-    (Failure "Physical.kind_of: Row_literal does not produce a relation kind")
-    (fun () -> ignore (Physical.kind_of ~catalog:fixture_catalog plan))
+  match Physical.kind_of ~catalog:fixture_catalog plan with
+  | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
+  | exception Assert_failure _ -> ()
 
 (* [Catalog_source]'s static shape is a [Catalog.kind], not a [Relation.kind].
    The [Type_op] evaluator short-circuits a [Catalog_source] input directly,
@@ -390,7 +393,7 @@ let () =
             "Scalar_literal raises because its result is a scalar" `Quick
             test_scalar_literal_invariant_violation_raises;
           Alcotest.test_case "Row_literal raises because its result is a row"
-            `Quick test_row_literal_raises_because_result_is_a_row;
+            `Quick test_row_literal_invariant_violation_raises;
           Alcotest.test_case "Unqualify strips qualifiers from the input kind"
             `Quick test_unqualify_strips_qualifiers_from_input_kind;
           Alcotest.test_case

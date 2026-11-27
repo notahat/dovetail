@@ -4,11 +4,8 @@ module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 module Term = Dovetail_core.Term
 
-(* Strip the qualifier from every field in [input_row_kind], or fail with a
-   user-facing message naming the colliding bare name and both qualified
-   spellings when two fields would clash after stripping. The single source of
-   truth for the rule is [Row.unqualify_kind]; the wrapper just attaches the
-   operator prefix. *)
+(* The single source of truth for the rule is [Row.unqualify_kind]; this
+   wrapper just attaches the operator prefix. *)
 let unqualify_row_kind input_row_kind =
   match Row.unqualify_kind input_row_kind with
   | Ok stripped_row_kind -> stripped_row_kind
