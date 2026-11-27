@@ -33,6 +33,13 @@ let test_passes_the_surface_prompt_to_read_line () =
       Repl.run ~surface:`Sql environment ~read_line ~output:Format.str_formatter);
   Alcotest.(check (list string)) "prompts received" [ "sql> " ] !prompts
 
+let test_blank_line_separates_each_response_from_the_next_prompt () =
+  let output = run_with_input [ "users | restrict id = 1"; "nonexistent" ] in
+  check_contains "after a result" output "}\n\n> ";
+  Alcotest.(check bool)
+    "after an error" true
+    (String.ends_with ~suffix:"\n\n> " output)
+
 let test_users_query_prints_all_five_rows () =
   let output = run_with_input [ "users" ] in
   List.iter
@@ -385,6 +392,9 @@ let () =
             test_eof_alone_exits_after_one_prompt;
           Alcotest.test_case "passes the surface's prompt to read_line" `Quick
             test_passes_the_surface_prompt_to_read_line;
+          Alcotest.test_case
+            "a blank line separates each response from the next prompt" `Quick
+            test_blank_line_separates_each_response_from_the_next_prompt;
           Alcotest.test_case "the users query prints all five rows" `Quick
             test_users_query_prints_all_five_rows;
           Alcotest.test_case "loop continues after a parse error" `Quick

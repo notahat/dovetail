@@ -187,5 +187,6 @@ matters:
   `LIKE`, `IN`, or `IS NULL`. Ordering ops (`<` etc.) reject `Bool`.
 - **No equality/compare functions in core** — relies on OCaml structural `=`.
 - **REPL:** one surface fixed at launch (no mode switch), one statement per
-  line, no terminator, no readline/history/multiline, no `--help` (usage
-  printed only on parse error).
+  line, no terminator, no multiline input, no `--help` (usage printed only on
+  parse error). Line editing and history (linenoise, `~/.dovetail_history`)
+  apply only when stdin is a terminal; `bin/main.ml` picks the reader.

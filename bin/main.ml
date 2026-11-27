@@ -29,6 +29,54 @@ let read_line_from_stdin ~prompt =
   | line -> Some line
   | exception End_of_file -> None
 
+(* Where interactive sessions keep their input history, shared across
+   runs and environments. *)
+let history_path () = Filename.concat (Sys.getenv "HOME") ".dovetail_history"
+
+(* Report a failed history operation on [stderr] without stopping the
+   session: losing history is a nuisance, not a reason to refuse queries. *)
+let warn_on_history_error ~action = function
+  | Ok () -> ()
+  | Error message -> Printf.eprintf "warning: %s history: %s\n%!" action message
+
+(* Load the saved history into linenoise, if there is any yet. *)
+let load_history ~history_path =
+  if Sys.file_exists history_path then
+    warn_on_history_error ~action:"loading"
+      (LNoise.history_load ~filename:history_path)
+
+(* Adapt linenoise to [Repl.run]'s [read_line] callback, giving the user
+   line editing and history. Each non-blank line is added to the history
+   and saved straight away, so a crash loses nothing. Ctrl-C abandons the
+   line by returning an empty one, which the REPL skips; Ctrl-D returns
+   [None]. Relies on [LNoise.catch_break] being on, so linenoise raises
+   [Sys.Break] for Ctrl-C rather than reporting it as end of input. *)
+let read_line_with_editing ~history_path ~prompt =
+  match LNoise.linenoise prompt with
+  | exception Sys.Break -> Some ""
+  | None -> None
+  | Some line ->
+      if String.trim line <> "" then begin
+        (* linenoise reports an [Error] when [line] repeats the previous
+           entry, which it skips on purpose, so the result is ignored. *)
+        ignore (LNoise.history_add line);
+        warn_on_history_error ~action:"saving"
+          (LNoise.history_save ~filename:history_path)
+      end;
+      Some line
+
+(* Choose the REPL's line reader. A terminal gets line editing and
+   history; piped input gets the plain reader, so scripted runs print
+   their prompts as before and don't touch the history file. *)
+let choose_read_line () =
+  if Unix.isatty Unix.stdin then begin
+    let history_path = history_path () in
+    load_history ~history_path;
+    LNoise.catch_break true;
+    read_line_with_editing ~history_path
+  end
+  else read_line_from_stdin
+
 let () =
   let {
     Frontend.Cli.show_logical;
@@ -46,4 +94,4 @@ let () =
       if demo_data then Frontend.Demo_data.run environment;
       let surface = if sql then `Sql else `Ra in
       Frontend.Repl.run ~show_logical ~show_physical ~surface environment
-        ~read_line:read_line_from_stdin ~output:Format.std_formatter)
+        ~read_line:(choose_read_line ()) ~output:Format.std_formatter)

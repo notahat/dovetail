@@ -139,9 +139,12 @@ let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
     match read_line ~prompt with
     | None -> ()
     | Some line ->
-        if String.length (String.trim line) > 0 then
+        if String.length (String.trim line) > 0 then begin
           process_line environment ~output ~show_logical ~show_physical ~surface
             line;
+          (* A blank line sets each response apart from the next prompt. *)
+          Format.pp_print_newline output ()
+        end;
         loop ()
   in
   loop ()

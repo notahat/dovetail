@@ -11,6 +11,10 @@ First, start the REPL. If you haven't already, see
 **RA** (relational-algebra) REPL, whose prompt is `> `. The last section
 switches to SQL.
 
+The prompt supports the usual line editing: arrow keys move around, up and
+down step through earlier queries, Ctrl-C clears the line, and Ctrl-D quits.
+History is kept in `~/.dovetail_history`, so it survives between sessions.
+
 ## Your first query
 
 A query is just something you type at the prompt. The simplest is a bare value,

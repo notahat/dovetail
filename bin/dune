@@ -1,4 +1,4 @@
 (executable
  (name main)
  (public_name dovetail)
- (libraries dovetail.frontend dovetail.storage))
+ (libraries dovetail.frontend dovetail.storage linenoise unix))

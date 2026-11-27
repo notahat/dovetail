@@ -25,5 +25,6 @@
    (>= 3.25))
   lmdb
   angstrom
+  linenoise
   (alcotest :with-test)
   (odoc :with-doc)))
