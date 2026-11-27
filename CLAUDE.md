@@ -167,9 +167,12 @@ follows lib code's convention straight through — no opens.
 
 ## Tooling
 
-- OCaml 5.5 in a local opam switch at the project root. The switch's
-  `bin/` is already on `PATH` in the shell, so `dune` and friends can be
-  invoked directly — no `opam exec --` prefix needed.
+- OCaml 5.5 in the global `default` opam switch (there is no local
+  `_opam` switch). The switch's `bin/` is already on `PATH` in the
+  shell, so `dune` and friends can be invoked directly — no
+  `opam exec --` prefix needed. The switch lives under `~/.opam`, which
+  the Claude Code sandbox hides, so build and test commands run outside
+  the sandbox.
 - **Test/build loop is the `dune-watcher` skill**
   (`~/.claude/skills/dune-watcher/`). See the skill for the watcher
   start command, the wait-for-rebuild protocol, the rules for what NOT
