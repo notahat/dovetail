@@ -23,8 +23,8 @@ module Scalar = Dovetail_core.Scalar
 
 (** Coarse classification of what a [Logical.t] subtree yields. Used by the
     operator-shape preconditions ({!Tables_input_wrong_rung},
-    {!Unqualify_input_wrong_rung}) to describe what kind of value an operator's
-    input actually has when it has the wrong one. *)
+    {!Unqualify_input_wrong_rung}, {!Insert_source_wrong_rung}) to describe what
+    kind of value an operator's input actually has when it has the wrong one. *)
 type rung = Scalar | Row | Relation | Catalog | Kind
 
 (** The variant of user-facing typecheck errors. Each constructor carries the
@@ -169,6 +169,12 @@ type error =
           [actual] is the best-effort rung classification of the input subtree.
           The renderer turns it into
           [Unqualify: expected a relation or row input, got <actual>]. *)
+  | Insert_source_wrong_rung of { table_name : string; actual : rung }
+      (** An [Insert]'s source is not a relation: for example a row literal
+          piped into [insert into]. [actual] is the best-effort rung
+          classification of the source subtree. The renderer turns it into
+          [Insert: into "<table_name>": expected a relation input, got <actual>].
+      *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;

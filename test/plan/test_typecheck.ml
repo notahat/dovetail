@@ -760,6 +760,38 @@ let test_unqualify_input_wrong_rung_renders_with_unqualify_prefix () =
     "Unqualify: expected a relation or row input, got catalog"
     (Typecheck.render error)
 
+let test_insert_from_row_input_reports_structured_error () =
+  (* [Row_literal] sits at the row rung. [Insert] writes the rows of a
+     relation, so a lone row is a rung mismatch. *)
+  let plan : Logical.t =
+    Insert
+      {
+        table = "orders";
+        source =
+          Row_literal
+            {
+              fields = [ ({ qualifier = None; name = "id" }, Scalar.Int64 9L) ];
+            };
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Insert_source_wrong_rung { table_name = "orders"; actual = Row } ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Insert_source_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured insert rung error" expected errors
+
+let test_insert_source_wrong_rung_renders_with_insert_prefix () =
+  let error : Typecheck.error =
+    Insert_source_wrong_rung { table_name = "orders"; actual = Row }
+  in
+  Alcotest.(check string)
+    "rendered insert rung error"
+    "Insert: into \"orders\": expected a relation input, got row"
+    (Typecheck.render error)
+
 let test_restrict_ambiguous_bare_renders_with_match_list () =
   let error : Typecheck.error =
     Unresolved_column
@@ -1074,6 +1106,11 @@ let () =
           Alcotest.test_case
             "Unqualify rung error renders with Unqualify prefix" `Quick
             test_unqualify_input_wrong_rung_renders_with_unqualify_prefix;
+          Alcotest.test_case
+            "Insert from a row input produces a structured error" `Quick
+            test_insert_from_row_input_reports_structured_error;
+          Alcotest.test_case "Insert rung error renders with Insert prefix"
+            `Quick test_insert_source_wrong_rung_renders_with_insert_prefix;
         ] );
       ( "insert kind mismatch",
         [

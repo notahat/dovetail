@@ -170,6 +170,21 @@ let test_insert_from_join_is_rejected_with_unqualify_hint () =
   check_contains "names an offending qualified field" output "\"users.id\"";
   check_contains "points at unqualify" output "unqualify"
 
+(* A row literal is not a relation, so [insert into] rejects it with an error
+   rather than crashing the REPL. *)
+let test_insert_from_row_literal_reports_error_and_continues () =
+  let output =
+    run_with_input
+      [
+        "(id = 9, user_id = 1, description = \"Pretzel\", amount = 4) | insert \
+         into orders";
+        "users";
+      ]
+  in
+  check_contains "rejects the row input" output
+    "error: Insert: into \"orders\": expected a relation input, got row";
+  check_contains "loop continues after the error" output "Alice"
+
 (* The full join | project | unqualify | insert into chain: confirms the
    downstream sink accepts the upstream pipeline's rows once the qualifiers
    have been explicitly stripped. The test creates an empty target table
@@ -359,6 +374,9 @@ let () =
             "insert into rejects a join's qualified output and suggests \
              unqualify"
             `Quick test_insert_from_join_is_rejected_with_unqualify_hint;
+          Alcotest.test_case
+            "insert into rejects a row literal and the loop continues" `Quick
+            test_insert_from_row_literal_reports_error_and_continues;
           Alcotest.test_case
             "join | project | unqualify | insert into chain writes the rows"
             `Quick test_unqualify_unblocks_join_to_insert_chain;

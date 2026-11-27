@@ -68,6 +68,7 @@ type error =
     }
   | Tables_input_wrong_rung of { actual : rung }
   | Unqualify_input_wrong_rung of { actual : rung }
+  | Insert_source_wrong_rung of { table_name : string; actual : rung }
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;
@@ -205,6 +206,9 @@ let render = function
   | Unqualify_input_wrong_rung { actual } ->
       Printf.sprintf "Unqualify: expected a relation or row input, got %s"
         (render_rung actual)
+  | Insert_source_wrong_rung { table_name; actual } ->
+      Printf.sprintf "Insert: into %S: expected a relation input, got %s"
+        table_name (render_rung actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
         (render_comparison_op comparison_op)
@@ -674,8 +678,13 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       collect_errors ~catalog left @ collect_errors ~catalog right
   | Insert { table; source } ->
       let source_errors = collect_errors ~catalog source in
+      let rung_errors =
+        match rung_of source with
+        | Relation -> []
+        | actual -> [ Insert_source_wrong_rung { table_name = table; actual } ]
+      in
       let insert_errors = check_insert ~catalog ~table ~source in
-      source_errors @ insert_errors
+      source_errors @ rung_errors @ insert_errors
 
 let typecheck ~catalog plan =
   match collect_errors ~catalog plan with
