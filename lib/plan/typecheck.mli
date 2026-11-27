@@ -189,6 +189,14 @@ type error =
           a [Restrict] over a [CrossProduct], so a non-relation piped into
           [join] reports this error. The renderer turns it into
           [Cross product: expected a relation input, got <actual>]. *)
+  | Create_table_seeded_source_wrong_rung of {
+      table_name : string;
+      actual : rung;
+    }
+      (** A [Create_table_seeded]'s source is not a relation, so it has no rows
+          or kind to seed the table from. The renderer turns it into
+          [Create table: "<table_name>": expected a relation input, got
+           <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;

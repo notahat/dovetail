@@ -72,6 +72,10 @@ type error =
   | Restrict_input_wrong_rung of { actual : rung }
   | Project_input_wrong_rung of { actual : rung }
   | Cross_product_input_wrong_rung of { actual : rung }
+  | Create_table_seeded_source_wrong_rung of {
+      table_name : string;
+      actual : rung;
+    }
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;
@@ -221,6 +225,9 @@ let render = function
   | Cross_product_input_wrong_rung { actual } ->
       Printf.sprintf "Cross product: expected a relation input, got %s"
         (render_rung actual)
+  | Create_table_seeded_source_wrong_rung { table_name; actual } ->
+      Printf.sprintf "Create table: %S: expected a relation input, got %s"
+        table_name (render_rung actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
         (render_comparison_op comparison_op)
@@ -646,8 +653,16 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Create_table_empty { table_name; kind } ->
       check_create_table_empty ~table_name kind
   | Scalar_literal _ | Row_literal _ | Drop_table _ | Catalog_source -> []
-  | Type_op { input } | Create_table_seeded { source = input; _ } ->
-      collect_errors ~catalog input
+  | Type_op { input } -> collect_errors ~catalog input
+  | Create_table_seeded { table_name; source } ->
+      let source_errors = collect_errors ~catalog source in
+      let rung_errors =
+        match rung_of source with
+        | Relation -> []
+        | actual ->
+            [ Create_table_seeded_source_wrong_rung { table_name; actual } ]
+      in
+      source_errors @ rung_errors
   | Tables { input } ->
       let input_errors = collect_errors ~catalog input in
       let rung_errors =

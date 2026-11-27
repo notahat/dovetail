@@ -880,6 +880,33 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
       Alcotest.(check error_list_testable)
         "only the cross product rung error" expected errors
 
+let test_create_table_seeded_from_row_input_reports_structured_error () =
+  let plan : Logical.t =
+    Create_table_seeded { table_name = "widgets"; source = id_row_literal }
+  in
+  let expected : Typecheck.error list =
+    [
+      Create_table_seeded_source_wrong_rung
+        { table_name = "widgets"; actual = Row };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Create_table_seeded_source_wrong_rung"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured create table rung error" expected errors
+
+let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
+    () =
+  let error : Typecheck.error =
+    Create_table_seeded_source_wrong_rung
+      { table_name = "widgets"; actual = Row }
+  in
+  Alcotest.(check string)
+    "rendered create table rung error"
+    "Create table: \"widgets\": expected a relation input, got row"
+    (Typecheck.render error)
+
 let test_insert_source_wrong_rung_renders_with_insert_prefix () =
   let error : Typecheck.error =
     Insert_source_wrong_rung { table_name = "orders"; actual = Row }
@@ -1227,6 +1254,12 @@ let () =
           Alcotest.test_case
             "Join over a row input reports only the cross product error" `Quick
             test_join_over_row_input_reports_only_the_cross_product_error;
+          Alcotest.test_case
+            "Create table from a row input produces a structured error" `Quick
+            test_create_table_seeded_from_row_input_reports_structured_error;
+          Alcotest.test_case
+            "Create table rung error renders with Create table prefix" `Quick
+            test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix;
         ] );
       ( "insert kind mismatch",
         [

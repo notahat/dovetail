@@ -203,6 +203,14 @@ let test_join_over_row_literal_reports_error_and_continues () =
     "error: Cross product: expected a relation input, got row";
   check_contains "loop continues after the error" output "Alice"
 
+(* A row literal is not a relation, so [create table] rejects it as a seed,
+   naming the user-facing operator rather than an internal one. *)
+let test_create_table_from_row_literal_reports_error_and_continues () =
+  let output = run_with_input [ "(id = 1) | create table widgets"; "users" ] in
+  check_contains "rejects the row input" output
+    "error: Create table: \"widgets\": expected a relation input, got row";
+  check_contains "loop continues after the error" output "Alice"
+
 (* The full join | project | unqualify | insert into chain: confirms the
    downstream sink accepts the upstream pipeline's rows once the qualifiers
    have been explicitly stripped. The test creates an empty target table
@@ -400,6 +408,9 @@ let () =
             test_restrict_over_row_literal_reports_error_and_continues;
           Alcotest.test_case "join rejects a row literal and the loop continues"
             `Quick test_join_over_row_literal_reports_error_and_continues;
+          Alcotest.test_case
+            "create table rejects a row literal and the loop continues" `Quick
+            test_create_table_from_row_literal_reports_error_and_continues;
           Alcotest.test_case
             "join | project | unqualify | insert into chain writes the rows"
             `Quick test_unqualify_unblocks_join_to_insert_chain;
