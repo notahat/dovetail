@@ -24,14 +24,14 @@ These came out of the decisions below, and should guide later ones.
    relation, and a relation is not a scalar. An operator can accept more than
    one kind when the meaning is the same either way, and explicit functions
    such as `only` convert.
-4. **What prints is valid input.** REPL output, printed types and qualified
-   headings can all be pasted back.
+4. **What prints is valid input.** REPL output, printed types (row and
+   relation types alike) and qualified headings can all be pasted back.
 5. **Write only what's needed to be unambiguous.** Qualifiers only where
    names collide, and types in headings only where rows can't show them.
    Output follows the same rule.
 6. **Fail loudly rather than guess.** Ambiguous names, bare-name collisions,
    `only` on several rows and `as` in a meaningless place are errors, never
-   silent choices. A derived relation keeps a key only when it is provably
+   silent choices. A bare name never silently resolves to an enclosing row. A derived relation keeps a key only when it is provably
    still a key.
 7. **Errors teach the sharp edges.** Where a rule is small but surprising, a
    specific error message carries the lesson.
@@ -124,15 +124,16 @@ The rules that make it work:
   authors | join (books | restrict year > 1980), on: authors.id = books.author_id
   ```
 
-  So at the start of a stage, `f(a) + b` means `f(a) + b`, while `f (a) + b`
-  means `f((a) + b)`. Ruby makes the same distinction.
+  So at the start of a stage, `f(a) and b` means `f(a) and b`, while
+  `f (a) and b` means `f((a) and b)`. Ruby makes the same distinction.
 - Elsewhere, spacing doesn't matter. Inside an argument, where a call without
   parentheses can't appear, `exists (x)` and `exists(x)` are the same call.
 - A bare positional tuple such as `(1, "x")` is not an expression. Tuples
   only appear inside literals (see below). That keeps `f (a, b)` from meaning
   a call with one tuple argument; it is a parse error instead.
-- A bare name in a stage is a call with no arguments beyond the piped
-  value: `x | type` means `type(x)`.
+- A bare name after a `|` is a call with no arguments beyond the piped
+  value: `x | type` means `type(x)`. The first element of a pipeline is a
+  value, so `authors` in `authors | type` is the table.
 - A stage without parentheses nested inside an argument is a parse error.
   The error message should say that a call inside an argument needs
   parentheses.
@@ -159,6 +160,10 @@ An operator's parameters come in different sorts:
   operator's relation arguments are in scope inside it, so in
   `restrict(users, active)`, `active` names an attribute of `users`.
 - An **attribute list** names attributes, as in `project(books, title, year)`.
+- A **table reference** names an existing table that the operator changes,
+  as in `insert(rows, into: authors)` and `drop(authors)`.
+- A **new table name** names a table that doesn't exist yet, as in
+  `create(rows, authors)`.
 
 Which sort each parameter takes, and which relation arguments a row
 expression can see, is part of the operator's signature. The typechecker
@@ -218,18 +223,25 @@ fragile, and it doesn't fit headings being sets.
 
 ### Scope
 
-A name in a row expression resolves against the innermost row first, then
-against each enclosing row in turn. That one rule gives correlated subqueries
-with no special syntax:
+A bare name in a row expression resolves only against the innermost row. A
+qualified name resolves against the innermost row that has that qualifier, so
+a qualifier is how a subquery reaches outward. That gives correlated
+subqueries with no special syntax:
 
 ```
 users | restrict exists(orders | restrict user_id = users.id)
 ```
 
-`users.id` means the `id` of the enclosing `users` row. Bare `id` would
-resolve to `orders.id`, because the innermost match wins, so the qualifier is
-how a subquery reaches outward. Functions such as `exists` and `in` are
-ordinary functions over relations.
+`users.id` means the `id` of the enclosing `users` row, while bare `id` would
+mean `orders.id`.
+
+Bare names never resolve outward. That prevents a classic SQL bug: in
+`books | restrict author_id in (authors | project author_id)`, `authors` has
+no `author_id`, and SQL would silently resolve the inner reference to the
+outer `books.author_id`, so the query would return every book. Here it is an
+error ("no attribute `author_id`; qualify it to refer to an enclosing row").
+
+Functions such as `exists` and `in` are ordinary functions over relations.
 
 A self-join is the case qualifiers can't disambiguate on their own, since both
 sides come from the same table. `as` gives one side a different qualifier
@@ -242,9 +254,16 @@ a **table reference** with the table's heading. A reference converts to its
 current value wherever a relation is expected, and operators that change a
 table require a reference:
 
+Here `authors` is used as a relation value:
+
 ```
-authors | restrict(year < 1970)        -- reference used as a relation value
-rows | insert(into: authors)           -- reference used as a target
+authors | restrict(name < "P")
+```
+
+And here as a target:
+
+```
+rows | insert(into: authors)
 ```
 
 Using a value where a reference is required is a type error, for example
@@ -261,7 +280,7 @@ updatable, so `delete` and `update` act on whatever rows an expression
 selects:
 
 ```
-authors | restrict(year < 1970) | delete
+books | restrict(year < 1970) | delete
 authors | restrict(id = 3) | update({name: "Octavia Butler"})
 ```
 
@@ -280,14 +299,18 @@ their own `where:` arguments duplicating `restrict`.
 
 Braces are named and parentheses are positional:
 
-| Form                          | Meaning                         |
-| ----------------------------- | ------------------------------- |
-| `{id: 1, name: "x"}`          | a row                           |
-| `[{id: 1, name: "x"}, ...]`   | a relation, with named rows     |
-| `{id, name}[(1, "x"), ...]`   | a relation, with positional rows |
-| `{id: int64, name: string}`   | a relation type                 |
-| `{id: int64 key, name: string}` | a relation type with a key    |
-| `{id: int64, name: string}[]` | an empty relation of that type  |
+| Form                              | Meaning                          |
+| --------------------------------- | -------------------------------- |
+| `{id: 1, name: "x"}`              | a row                            |
+| `[{id: 1, name: "x"}, ...]`       | a relation, with named rows      |
+| `{id, name}[(1, "x"), ...]`       | a relation, with positional rows |
+| `{id: int64, name: string}`       | a row type                       |
+| `[{id: int64, name: string}]`     | a relation type                  |
+| `[{id: int64 key, name: string}]` | a relation type with a key       |
+| `{id: int64, name: string}[]`     | an empty relation of that type   |
+
+Brackets mean a relation and braces alone mean a row, for types as for
+values.
 
 In the positional form, the heading is written once as a prefix. Types in a
 heading are optional per attribute when they can be inferred from the rows:
@@ -299,12 +322,13 @@ heading are optional per attribute when they can be inferred from the rows:
 An empty relation has no rows to infer from, so its heading must give every
 type.
 
-The heading of a literal is its relation type, so a heading and a type are
-the same thing. Marking an attribute `key` makes it the primary key, with or
-without a type:
+Marking an attribute `key` makes it the primary key, with or without a type.
+A key says no two rows share a value, so it belongs to relations: `key` can
+appear in a relation type, or in the heading of a positional relation literal,
+but not in a row type:
 
 ```
-{id: int64 key, name: string}
+[{id: int64 key, name: string}]
 {id key, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett")]
 ```
 
@@ -312,7 +336,7 @@ without a type:
 pasted back in as a literal.
 
 Headings and row literals allow qualified attribute names, written exactly as
-they print, as in `{authors.id: int64, books.id: int64 key}`. A literal
+they print, as in `[{authors.id: int64, books.id: int64 key}]`. A literal
 attribute's qualifier is whatever is written, and none for a bare name. The
 REPL prints qualifiers where bare names collide, so without this a printed
 type or result with a collision couldn't be pasted back. Because tables store
@@ -347,12 +371,14 @@ relation a key.
 
 ### Parsing
 
-A heading (`{id: int64}`) and a row (`{id: 1}`) both start with a brace. They
-can be told apart because a heading has type names where a row has values,
-and a heading is either followed by `[` or appears where a type argument is
-expected. Telling them apart relies on type names being reserved words. If
-user-defined types arrive, `{id: point}` becomes ambiguous, and the parser
-will need to decide from context.
+A type (`{id: int64}`) and a row (`{id: 1}`) both start with a brace, as do
+a relation type (`[{id: int64}]`) and a relation of named rows
+(`[{id: 1}]`). They can be told apart because a type has type names where a
+row has values. A heading without types, such as `{id, name}`, is only valid
+directly before `[`, as the heading of a positional literal. Telling types
+and values apart relies on type names being reserved words. If user-defined
+types arrive, `{id: point}` becomes ambiguous, and the parser will need to
+decide from context.
 
 ### Alternatives considered
 
@@ -389,7 +415,7 @@ do from the start:
 - `exists(r)` is true if `r` has any rows:
   `authors | restrict exists(books | restrict author_id = authors.id)`.
 - `x in r` is true if the value `x` appears in `r`, which must have exactly
-  one attribute: `books | restrict author_id in (authors | restrict born < 1940 | project id)`.
+  one attribute: `books | restrict author_id in (authors | restrict name < "P" | project id)`.
 - `only(r)` is the single value of `r`, which must have exactly one attribute
   and one row: `books | restrict year > only(books | restrict title = "Mort" | project year)`.
   The typechecker checks the attribute count. Zero or several rows is a
@@ -400,17 +426,20 @@ do from the start:
 A relation is never converted to a scalar implicitly, as SQL does with scalar
 subqueries; `only` makes it explicit.
 
-Everything else (aggregates, `extend`, `rename`, `union`, set difference)
+Everything else (aggregates, `extend`, `union`, set difference, arithmetic)
 waits. Aggregates bring their own design question, grouping, and are what
 scalar subqueries are mainly for.
 
-`tables` is a value rather than an operator: a relation with one row per
-table, holding each table's name. It replaces the current `catalog` value and
-`tables` operator.
+`tables` is a value rather than an operator: a relation of type
+`[{name: string}]`, with one row per table. It replaces the current
+`catalog` value and `tables` operator.
 
 `cross` and `join` stay separate operators, rather than `join` without `on:`
-meaning a cross product, so each name has one meaning. The expression
-sublanguage (comparisons, `and`, `or`, `not`) is unchanged.
+meaning a cross product, so each name has one meaning.
+
+The expression sublanguage keeps today's comparisons, `and`, `or` and `not`,
+and adds `exists`, `in` and `only`. Arithmetic isn't in the first version;
+where this doc uses it (`2026 - year`), the example is illustrative.
 
 The current `unqualify` operator is dropped. Qualifiers are optional and
 results show bare names, so there's nothing left for it to tidy.
@@ -422,14 +451,15 @@ creates an empty table of that type, and a relation creates a table seeded
 with its rows:
 
 ```
-{id: int64 key, name: string} | create authors
+[{id: int64 key, name: string}] | create authors
 {id key, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett")] | create authors
 books | type | create books_archive
 ```
 
 The last example makes a table with the same type as `books`, key included.
 The new table's key always comes from the subject's type, and `create` fails
-if that type has no key.
+if that type has no key. A row type can't carry a key, so `create` rejects
+one: "create: expected a relation type, got a row type; wrap it in `[ ]`".
 
 ### `project`
 
@@ -539,7 +569,9 @@ inside a literal is insignificant, so the aligned form is still valid input:
 - The key is marked.
 - Qualifiers appear only where bare names collide, written exactly as they
   print, so a printed heading is valid input.
-- Rows, scalars and types print as their own literal forms.
+- Rows, scalars and types print as their own literal forms. A relation type
+  prints in brackets (`[{id: int64 key, name: string}]`) and a row type
+  without (`{id: int64}`).
 
 An aligned table like the SQL surface's was considered. It is easier to scan
 but doesn't round-trip, so it was ruled out unless the aligned literal turns
@@ -585,6 +617,14 @@ place to teach them. These need their own messages:
   reference, got a relation".
 - `create` with a subject whose type has no key: "create: the type has no
   key; mark one attribute `key`".
+- `create` with a row type: "create: expected a relation type, got a row
+  type; wrap it in `[ ]`".
+- `create` with the name of a built-in value: "create: `tables` is a
+  built-in name".
+- `only` on a relation without exactly one row: "only: expected one row, got
+  3".
+- A bare name that only exists in an enclosing row: "no attribute
+  `author_id`; qualify it to refer to an enclosing row".
 - A row where an operator needs a relation: "restrict: expected a relation,
   got a row; wrap it in `[ ]` to make a one-row relation".
 - Attributes that don't match between two relations: "insert:
@@ -627,7 +667,9 @@ parenthesis, as in `restrict (a or b) and c` or `join (books | ...), on: ...`.
   such as `exists` still need `f(x)` (giving two call syntaxes), and
   operators with open-ended labels need a row literal: `extend with: {...}`.
 
-The side-by-side comparison below is kept for reference.
+The side-by-side comparison below is kept for reference. It predates later
+decisions (`as`, `update` taking a row, the subject of `create`), so some of
+its queries use older forms.
 
 ### Filter and project
 
@@ -715,8 +757,7 @@ keywords     create: authors type: {id: int64, name: string} key: id
 ```
 
 With labels, a call without parentheses must be a pipe stage. `create` has
-nothing piped into it, so it needs parentheses. (This comparison predates the
-current `create`, whose subject is the type or relation; see "Operators".)
+nothing piped into it, so it needs parentheses.
 
 ### Insert
 
@@ -749,31 +790,18 @@ keywords     authors | restrict where: id = 3 | update set: {name: "Octavia Butl
 
 ## Examples
 
-These show how the pieces above look together. Operators beyond `restrict`,
-`project`, `join`, `insert` and `create` (`extend`, `union`, `count`,
-`summarize` and so on) are illustrative only, since the operator set isn't
-settled.
+These show how the pieces above look together. They use the operators of the
+first version, except where marked: `extend`, `union`, `count`, `delete` and
+`update` are illustrative, since they come later.
 
 ### Creating and loading tables
 
 ```
-{id: int64 key, name: string} | create authors
+[{id: int64 key, name: string}] | create authors
 ```
 
 ```
-{id: int64 key, author_id: int64, title: string, year: int64} | create books
-```
-
-Or creating and loading in one step:
-
-```
-{id key, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett")] | create authors
-```
-
-Tidying up:
-
-```
-drop books
+[{id: int64 key, author_id: int64, title: string, year: int64}] | create books
 ```
 
 ```
@@ -790,10 +818,22 @@ drop books
 ] | insert into: books
 ```
 
-A single row with named attributes:
+A single row:
 
 ```
-[{id: 4, name: "Ann Leckie"}] | insert into: authors
+{id: 4, name: "Ann Leckie"} | insert into: authors
+```
+
+Or creating and loading a table in one step:
+
+```
+{id key, name}[(1, "Hugo"), (2, "Nebula")] | create prizes
+```
+
+Tidying up:
+
+```
+drop prizes
 ```
 
 ### Simple queries
