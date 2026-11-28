@@ -44,6 +44,40 @@ depends on `core`. That means an expression can't contain a plan.
    outcome is recorded here before Phase 2 starts, so the new lowering is
    written against the right shape.
 
+### Spike outcome
+
+The spike is on the `spike/subqueries` branch (commit `3ec6193`). The
+suggested shape works: correlated `exists` runs end to end, tested with
+hand-built logical plans.
+
+- `Expression.t` became `'plan Expression.t` with an `Exists of 'plan` case.
+  `Logical` holds `t Expression.t` and `Physical` holds its own, and
+  translate converts subqueries with `Expression.map_subqueries`.
+- `Row.find_in_scope` implements the scope rule against a stack of row
+  kinds, innermost first. Typecheck and evaluation both use it, so the rule
+  lives in one place.
+- Evaluation threads a stack of enclosing rows (`outer`) through the
+  recursive eval. Only filter and nested-loop join needed changes, since
+  they are the only operators holding predicates. A subquery re-runs once
+  per outer row.
+- The SQL surface needed only type annotations.
+
+Findings that shape the real implementation:
+
+- The recursive eval functions need explicit polymorphic annotations
+  (`'perm 'a.`), because a subquery's continuation returns `bool` while the
+  enclosing plan's returns anything.
+- Opening a cursor inside a lazy filter, while the outer cursor is still
+  being read, works in LMDB.
+- The spike passes subqueries to a callback that answers only yes or no.
+  `in` and `only` need the subquery's rows, so the real callback should hand
+  over the row sequence, which needs a record with a polymorphic field.
+- `Unresolved_column` holds a single row kind. The spike added a separate
+  error for names inside subqueries; the real version should hold the whole
+  scope instead.
+- Plan printing shows `exists(...)` rather than the subquery's plan.
+- There's no optimization: each subquery runs in full for every outer row.
+
 ## Phase 2: Minimal new surface
 
 2. **AST and parser for the expression language**: scalars, qualified names,
