@@ -25,10 +25,9 @@ the wrong stage's name finds nothing.
 ## Same word, two different things
 
 - **catalog** — `Catalog` (`core/catalog.ml`) is the catalog as a value: the
-  top of the type ladder, a value/kind describing tables.
-  `Storage.Catalog_store` (`storage/catalog_store.ml`) is where table kinds
-  are kept on disk (`get`/`put`/`snapshot_kind`). Bare `Catalog` always
-  means core's.
+  top of the type ladder, a value/kind describing tables. On disk, the
+  catalog is a subDB of table kinds that only `storage/table.ml` reads or
+  writes; `Storage.Table.catalog_kind` returns it as a `Catalog.kind`.
 - **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
   subDB holding its rows. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.

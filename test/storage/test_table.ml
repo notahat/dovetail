@@ -20,14 +20,14 @@ let test_find_returns_none_for_an_unknown_table () =
         (Option.is_none
            (Table.find environment transaction ~table_name:"never-created")))
 
-let test_kind_is_the_catalog_kind () =
-  with_fixture_environment @@ fun environment ->
+let test_find_returns_none_in_a_fresh_environment () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
-      let table = find_users environment transaction in
-      Alcotest.(check (option kind_testable))
-        "kind"
-        (Some (Table.kind table))
-        (Catalog_store.get environment transaction ~table_name:"users"))
+      Alcotest.(check bool)
+        "no catalog yet" true
+        (Option.is_none
+           (Table.find environment transaction ~table_name:"users")))
 
 let test_with_rows_yields_rows_in_key_order () =
   with_fixture_environment @@ fun environment ->
@@ -58,8 +58,11 @@ let test_find_fails_when_the_rows_are_missing () =
   with_temp_dir @@ fun directory ->
   with_environment directory @@ fun environment ->
   let kind : Relation.kind = { row_kind = []; refinements = [] } in
+  (* Storage offers no way to break a table, so this reaches past [Table] and
+     drops the rows sub-database by its private [table:] name. *)
   Engine.with_write_transaction environment (fun transaction ->
-      Catalog_store.put environment transaction ~table_name:"orphan" kind);
+      ignore (Table.create environment transaction ~table_name:"orphan" kind);
+      Engine.drop_map environment transaction ~name:"table:orphan");
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check_raises "catalog entry without rows"
         (Failure
@@ -221,11 +224,8 @@ let () =
             test_find_returns_none_for_an_unknown_table;
           Alcotest.test_case "fails when the rows are missing" `Quick
             test_find_fails_when_the_rows_are_missing;
-        ] );
-      ( "kind",
-        [
-          Alcotest.test_case "is the catalog kind" `Quick
-            test_kind_is_the_catalog_kind;
+          Alcotest.test_case "returns None in a fresh environment" `Quick
+            test_find_returns_none_in_a_fresh_environment;
         ] );
       ( "with_rows",
         [

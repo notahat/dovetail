@@ -2,12 +2,47 @@ open Dovetail_core
 
 type t = { kind : Relation.kind; rows : Engine.map }
 
+(* The catalog: one sub-database mapping each table name to its
+   [Marshal]-encoded kind. It is created lazily by the first [create], so every
+   read below treats a missing catalog as an empty one.
+
+   TODO(catalog-format): replace the Marshal round-trip with a hand-rolled
+   encoding that does not depend on OCaml's runtime representation and that
+   carries a version tag. *)
+let catalog_map_name = "catalog"
+let decode_kind bytes : Relation.kind = Marshal.from_string bytes 0
+let encode_kind (kind : Relation.kind) = Marshal.to_string kind []
+
+let read_catalog_entry environment transaction ~table_name =
+  match Engine.open_map environment transaction ~name:catalog_map_name with
+  | None -> None
+  | Some catalog ->
+      Engine.get catalog transaction ~key:table_name |> Option.map decode_kind
+
+let write_catalog_entry environment transaction ~table_name kind =
+  let catalog =
+    Engine.create_map environment transaction ~name:catalog_map_name
+  in
+  Engine.put catalog transaction ~key:table_name ~value:(encode_kind kind)
+
+let delete_catalog_entry environment transaction ~table_name =
+  match Engine.open_map environment transaction ~name:catalog_map_name with
+  | None -> ()
+  | Some catalog -> Engine.delete catalog transaction ~key:table_name
+
+(* Every catalog entry as [(table_name, encoded kind)], in byte-sorted name
+   order. *)
+let read_catalog_entries environment transaction =
+  match Engine.open_map environment transaction ~name:catalog_map_name with
+  | None -> []
+  | Some catalog -> Engine.with_iter_seq catalog transaction List.of_seq
+
 (* The name of the sub-database holding [table_name]'s rows. The [table:]
-   prefix keeps row sub-databases apart from the catalog's own. *)
+   prefix keeps row sub-databases apart from the catalog. *)
 let rows_map_name table_name = "table:" ^ table_name
 
 let find environment transaction ~table_name =
-  match Catalog_store.get environment transaction ~table_name with
+  match read_catalog_entry environment transaction ~table_name with
   | None -> None
   | Some kind -> (
       match
@@ -21,8 +56,16 @@ let find environment transaction ~table_name =
                table_name))
 
 let kind table = table.kind
-let list_names = Catalog_store.list_table_names
-let catalog_kind = Catalog_store.snapshot_kind
+
+let list_names environment transaction =
+  read_catalog_entries environment transaction |> List.map fst
+
+let catalog_kind environment transaction : Catalog.kind =
+  let relation_kinds =
+    read_catalog_entries environment transaction
+    |> List.map (fun (table_name, bytes) -> (table_name, decode_kind bytes))
+  in
+  { relation_kinds }
 
 let with_rows table transaction continue =
   Engine.with_iter_seq table.rows transaction (fun pairs ->
@@ -35,13 +78,14 @@ let lookup table transaction key =
       Row_codec.decode_row table.kind (encoded_key, value_bytes))
 
 let create environment transaction ~table_name kind =
-  if Option.is_some (Catalog_store.get environment transaction ~table_name) then
+  if Option.is_some (read_catalog_entry environment transaction ~table_name)
+  then
     invalid_arg
       (Printf.sprintf "Storage.Table.create: %S already exists" table_name);
   let rows =
     Engine.create_map environment transaction ~name:(rows_map_name table_name)
   in
-  Catalog_store.put environment transaction ~table_name kind;
+  write_catalog_entry environment transaction ~table_name kind;
   { kind; rows }
 
 (* A row's key bytes are its primary key, so a stored value at those bytes
@@ -55,8 +99,9 @@ let insert table transaction row =
       Ok ()
 
 let drop environment transaction ~table_name =
-  if Option.is_none (Catalog_store.get environment transaction ~table_name) then
+  if Option.is_none (read_catalog_entry environment transaction ~table_name)
+  then
     invalid_arg
       (Printf.sprintf "Storage.Table.drop: %S does not exist" table_name);
   Engine.drop_map environment transaction ~name:(rows_map_name table_name);
-  Catalog_store.delete environment transaction ~table_name
+  delete_catalog_entry environment transaction ~table_name

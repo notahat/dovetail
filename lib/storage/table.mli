@@ -1,11 +1,13 @@
 (** A stored table: its catalog entry and the sub-database that holds its rows.
 
-    A table lives in two places in storage: its kind in {!Catalog_store}, and
-    its rows in a sub-database of their own, keyed by encoded primary key. This
-    module keeps the two together, so callers deal in tables and rows rather
-    than in sub-database names, byte encodings and map handles. It is also how
-    code outside storage asks about tables as a whole: {!list_names} and
-    {!catalog_kind} answer from the catalog without touching any rows.
+    A table lives in two places in storage: its kind in the catalog (one
+    sub-database mapping every table name to its kind), and its rows in a
+    sub-database of their own, keyed by encoded primary key. This module is the
+    only code that reads or writes either, so every catalog entry has a rows
+    sub-database and every rows sub-database has a catalog entry. Callers deal
+    in tables and rows rather than in sub-database names, byte encodings and map
+    handles. {!list_names} and {!catalog_kind} answer questions about tables as
+    a whole from the catalog, without touching any rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
     transaction. It holds the table's kind as the catalog had it when the handle
@@ -15,7 +17,18 @@
     own words checks {!find} first.
 
     Currently a table's primary key is a single [int64] column, the one key
-    shape {!Row_codec} supports. *)
+    shape {!Row_codec} supports.
+
+    Kinds are stored with [Marshal], which is accepted for now and will be
+    revisited alongside composite-key encoding. Two consequences follow:
+
+    - The on-disk bytes are tied to the OCaml version that wrote them. An
+      environment written by one compiler is not guaranteed to read back under
+      another.
+    - Any change to the shape of {!Relation.kind} (or anything it transitively
+      reaches) invalidates every environment already on disk. There is no
+      version tag and no migration path; the working assumption is that the
+      catalog format is replaced wholesale once a hand-rolled encoding lands. *)
 
 open Dovetail_core
 
