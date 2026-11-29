@@ -1,6 +1,6 @@
 (** Tests for [Parser]. *)
 
-open Dovetail_surface_ra_next
+open Dovetail_surface_ra
 open Dovetail_core
 
 let describe_comparison_operator : Expression.comparison_operator -> string =
@@ -789,7 +789,7 @@ let test_rejects_a_second_row_after_a_relation_type () =
   check_rejects_with "two types" "expected ']'" "[{id: int64}, {id: int64}]"
 
 let () =
-  Alcotest.run "ra_next_parser"
+  Alcotest.run "parser"
     [
       ( "names",
         [

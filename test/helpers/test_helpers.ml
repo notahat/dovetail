@@ -1,7 +1,7 @@
 open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Surface_ra_next = Dovetail_surface_ra_next
+module Surface_ra = Dovetail_surface_ra
 module Execution = Dovetail_execution
 module Frontend = Dovetail_frontend
 module Fixture = Fixture
@@ -124,11 +124,11 @@ let noop_catalog : string -> Relation.kind option = fun _table_name -> None
 let make_catalog environment transaction table_name =
   Storage.Table.find_kind environment transaction ~table_name
 
-(* Parse and lower [query] with the redesigned RA surface, failing the running
+(* Parse and lower [query] with the RA surface, failing the running
    test on a parse error. *)
 let lower_query query =
-  match Surface_ra_next.Parser.parse query with
-  | Ok ast -> Surface_ra_next.Lower.lower ast
+  match Surface_ra.Parser.parse query with
+  | Ok ast -> Surface_ra.Lower.lower ast
   | Error message -> Alcotest.failf "parse failed: %s" message
 
 (* Typecheck [logical] against the stored catalog and translate it, as the

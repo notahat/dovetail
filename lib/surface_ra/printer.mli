@@ -1,4 +1,4 @@
-(** Printer for query results in the redesigned relational-algebra language.
+(** Printer for query results in the relational-algebra language.
 
     Prints a result as a literal of the language, so a result shown by the REPL
     can be pasted back in as input. A relation prints as a positional relation
@@ -36,5 +36,4 @@
 val format : Format.formatter -> _ Dovetail_core.Term.t -> unit
 (** [format formatter term] writes [term] to [formatter] as described above,
     with no trailing newline. Materialises a relation's rows. [term] must not be
-    a catalog value or catalog type, which the redesigned surface can't produce.
-*)
+    a catalog value or catalog type, which the language can't produce. *)

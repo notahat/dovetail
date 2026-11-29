@@ -1,4 +1,4 @@
-(** Lowering from the redesigned surface's AST to a logical plan.
+(** Lowering from the relational-algebra surface's AST to a logical plan.
 
     Lowering replaces each AST node with the relational-algebra operator it
     means, so later stages work with the algebra rather than with how the query

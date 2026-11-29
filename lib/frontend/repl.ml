@@ -2,7 +2,7 @@ open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Surface_sql = Dovetail_surface_sql
-module Surface_ra_next = Dovetail_surface_ra_next
+module Surface_ra = Dovetail_surface_ra
 module Execution = Dovetail_execution
 
 (* Which surface language the session speaks. One surface per REPL run,
@@ -37,9 +37,7 @@ let parse_then_lower parse lower line =
    type unifies here even though the parse/lower pair differs by surface. *)
 let parse_and_lower surface line =
   match surface with
-  | `Ra ->
-      parse_then_lower Surface_ra_next.Parser.parse Surface_ra_next.Lower.lower
-        line
+  | `Ra -> parse_then_lower Surface_ra.Parser.parse Surface_ra.Lower.lower line
   | `Sql ->
       parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
 
@@ -71,7 +69,7 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
 let format_term ~surface output term =
   match (surface, term) with
   | `Sql, Term.Relation_value relation -> Sql_table.format output relation
-  | _ -> Surface_ra_next.Printer.format output term
+  | _ -> Surface_ra.Printer.format output term
 
 (* Translate [logical_plan] inside [transaction], run the resulting physical
    plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]), and pretty-print

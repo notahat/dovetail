@@ -5,7 +5,7 @@
   dovetail.core
   dovetail.storage
   dovetail.plan
-  dovetail.surface_ra_next
+  dovetail.surface_ra
   dovetail.execution
   dovetail.frontend
   unix))

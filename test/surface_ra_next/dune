@@ -1,3 +1,0 @@
-(tests
- (names test_parser test_lower test_printer test_scalar_round_trip)
- (libraries alcotest dovetail.core dovetail.plan dovetail.surface_ra_next))

@@ -1,4 +1,4 @@
-(** Surface AST for the redesigned relational-algebra language.
+(** Surface AST for the relational-algebra language.
 
     The AST is what {!Parser} produces from a line of input. Each node
     corresponds to something the user typed, and {!Lower} turns it into a
@@ -13,9 +13,7 @@
     The AST doesn't separate relations from expressions: [users] is a table in
     [cross(users, orders)] but an attribute in [restrict(orders, users)]. Which
     one a node means depends on where it appears, so {!Lower} decides that too.
-
-    This surface is built alongside the current relational-algebra surface and
-    will replace it. *)
+*)
 
 (** A parsed query. *)
 type t =

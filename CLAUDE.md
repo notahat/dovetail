@@ -12,10 +12,8 @@ still settling — refine this file as cases come up.
   orient before writing code, read those overviews and the navigation docs
   below.
 - `lib/` for library code, organised into seven sub-libraries under
-  their own dune libraries: `core`, `storage`, `plan`,
-  `surface_sql`, `surface_ra_next`, `execution`, `frontend`.
-  `surface_ra_next` is the RA language, due to be renamed `surface_ra`
-  (see `docs/ra-implementation-plan.md`). `bin/` for the executable.
+  their own dune libraries: `core`, `storage`, `plan`, `surface_ra`,
+  `surface_sql`, `execution`, `frontend`. `bin/` for the executable.
   `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
   `test/helpers/` for shared test infrastructure and
   `test/integration/` for end-to-end tests that cross library
@@ -155,7 +153,7 @@ there (`:=` is only allowed in signatures).
 (`Scalar`, `Row`, `Relation`, `Term`, `Catalog`, `Expression`) are
 pervasive enough that a `Core.` prefix on every reference would add
 noise without signal. The localised sublibraries (`storage`, `plan`,
-`surface_ra`, `surface_sql`, `surface_ra_next`, `execution`,
+`surface_ra`, `surface_sql`, `execution`,
 `frontend`) get a library alias, so the prefix keeps group membership
 visible at the call site: `Storage.Engine.X`, `Plan.Logical.X`,
 `Execution.Eval.X`, `Frontend.Cli.X`. Put the `open` in each file that

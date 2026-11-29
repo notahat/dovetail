@@ -17,15 +17,11 @@ order (each depends only on rows above it):
 | `core` | — *(nothing)* | — |
 | `storage` | `core` | lmdb, unix |
 | `plan` | `core` | — |
+| `surface_ra` | `core`, `plan` | angstrom |
 | `surface_sql` | `core`, `plan` | angstrom |
-| `surface_ra_next` | `core`, `plan` | angstrom |
 | `execution` | `core`, `storage`, `plan` | — |
-| `frontend` | `core`, `storage`, `plan`, `surface_sql`, `surface_ra_next`, `execution` | — |
+| `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `execution` | — |
 | `bin` | `frontend`, `storage` | — |
-
-`surface_ra_next` is the RA language. It is due to be renamed
-`surface_ra`, which is the name the rest of this doc uses for it. The plan
-is [`docs/ra-implementation-plan.md`](../ra-implementation-plan.md).
 
 `core` is the foundation everyone shares; `frontend` is the apex that wires
 everything together. Nothing forms a cycle — it's a strict DAG.

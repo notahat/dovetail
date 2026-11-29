@@ -15,8 +15,8 @@ the layering doc.
 | `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations, catalog; expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
 | `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
+| `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR, and result printer. |
 | `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
-| `dovetail_surface_ra_next` (`.surface_ra_next`) | `lib/surface_ra_next/` | RA-surface parser, AST, lowering, and result printer. The REPL's default surface; due to be renamed `surface_ra`. |
 | `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
 | `dovetail_frontend` (`.frontend`) | `lib/frontend/` | REPL loop, CLI, result rendering, demo data. |
 
@@ -119,7 +119,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | SQL parse entry; grammar root | `Surface_sql.Parser.parse`; `statement` (`surface_sql/parser.ml`) |
 | SQL AST (`Select` node) | `Surface_sql.Ast.t` (`surface_sql/ast.ml`) |
 | SQL lower → logical | `Surface_sql.Lower.lower` (`surface_sql/lower.ml`) |
-| RA parse, AST, lower, print | `Surface_ra_next.Parser.parse`, `Surface_ra_next.Ast.t`, `Surface_ra_next.Lower.lower`, `Surface_ra_next.Printer.format` (`surface_ra_next/`) |
+| RA parse, AST, lower, print | `Surface_ra.Parser.parse`, `Surface_ra.Ast.t`, `Surface_ra.Lower.lower`, `Surface_ra.Printer.format` (`surface_ra/`) |
 
 Both parsers use **angstrom** (`open Angstrom`). Both ASTs reference only
 core `Scalar`; all other meaning appears after lowering.
@@ -170,7 +170,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | REPL loop / orchestration | `Repl.run`, `Repl.process_line` (`frontend/repl.ml`) — see flow-spine |
 | Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
 | Result rendering choice (SQL table vs RA canonical vs redesigned RA literal) | `Repl.format_term` |
-| Redesigned RA result printer (relation literals) | `Surface_ra_next.Printer.format` (`surface_ra_next/printer.ml`) |
+| RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
 | psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |
 | `--demo-data` seed script | `Demo_data.script`, `Demo_data.run` (`frontend/demo_data.ml`) |
 | Executable entry point | `bin/main.ml` (`main`) |

@@ -47,14 +47,14 @@ wrapping a `Relation.t`.
 **2. Parse.** Two surfaces, one shared IR. Both use angstrom (`open
 Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
 grammar root `statement`, one `Select` node. RA:
-`lib/surface_ra_next/parser.ml`, which the REPL uses for `` `Ra ``. The two
-ASTs are separate (`surface_sql/ast.ml`, `surface_ra_next/ast.ml`) and
+`lib/surface_ra/parser.ml`, which the REPL uses for `` `Ra ``. The two
+ASTs are separate (`surface_sql/ast.ml`, `surface_ra/ast.ml`) and
 reference only core `Scalar`; all other meaning appears after lowering.
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
 dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
 (`surface_sql/lower.ml`); RA `Join` **desugars to `Restrict(CrossProduct …)`**
-— there is no `Logical.Join` constructor (`surface_ra_next/lower.ml`).
+— there is no `Logical.Join` constructor (`surface_ra/lower.ml`).
 
 **4. Pick transaction.** `required_access` walks the plan: any `Insert`,
 `Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL
@@ -114,7 +114,7 @@ once per row, with that row pushed onto the enclosing rows.
 **8. Render.** `format_term` branches on surface for output style only: SQL
 prints a psql-style aligned table (`Sql_table.format`, does **not**
 round-trip), and RA prints its own literal syntax, which round-trips as RA
-input (`Surface_ra_next.Printer.format`).
+input (`Surface_ra.Printer.format`).
 
 ## Forks off the spine
 

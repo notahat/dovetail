@@ -2,7 +2,7 @@
     corpus, parsing what [Printer.format] prints yields an [Ast.Literal] holding
     the same value. *)
 
-open Dovetail_surface_ra_next
+open Dovetail_surface_ra
 open Dovetail_core
 
 (* Polymorphic equality is safe for [Scalar.value], a plain algebraic data

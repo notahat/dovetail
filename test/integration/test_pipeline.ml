@@ -1,16 +1,16 @@
-(** End-to-end tests for the RA query language, in its redesigned syntax.
+(** End-to-end tests for the RA query language.
 
     Each test runs a textual query through the full parse / lower / translate /
     eval pipeline and asserts on the resulting rows (or on the failure raised at
     resolve time). The grammar-only tests -- parser-to-AST equality and parser
-    rejection cases -- live in [test/surface_ra_next/test_parser.ml]. *)
+    rejection cases -- live in [test/surface_ra/test_parser.ml]. *)
 
 open Test_helpers
 open Dovetail_core
 module Plan = Dovetail_plan
 module Execution = Dovetail_execution
 module Storage = Dovetail_storage
-module Surface_ra_next = Dovetail_surface_ra_next
+module Surface_ra = Dovetail_surface_ra
 
 (* The expected matched (user, order) pairs from an inner equi-join on
    [users.id = orders.user_id]. The fixture has six orders; each names a
@@ -370,13 +370,13 @@ let test_type_over_type_raises_at_lower () =
      [with_query_failure] (whose [check_raises] wraps only the [Eval] call)
      can't catch it. Walk parse and lower by hand instead. *)
   let ast =
-    match Surface_ra_next.Parser.parse "users | type | type" with
+    match Surface_ra.Parser.parse "users | type | type" with
     | Ok plan -> plan
     | Error message -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a type"
     (Failure "type: input is already a type") (fun () ->
-      ignore (Surface_ra_next.Lower.lower ast))
+      ignore (Surface_ra.Lower.lower ast))
 
 let test_restrict_with_ordering_on_bool_raises () =
   with_query_failure ~label:"ordering operator on Bool operands"
@@ -468,13 +468,13 @@ let test_row_literal_type_over_type_raises_at_lower () =
   (* The Lower-time rejection of [type | type] triggers on a row source too.
      Walk parse and lower by hand since the rejection happens before Eval. *)
   let ast =
-    match Surface_ra_next.Parser.parse "{id: 1} | type | type" with
+    match Surface_ra.Parser.parse "{id: 1} | type | type" with
     | Ok plan -> plan
     | Error message -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a row's type"
     (Failure "type: input is already a type") (fun () ->
-      ignore (Surface_ra_next.Lower.lower ast))
+      ignore (Surface_ra.Lower.lower ast))
 
 (* Relation literals with a heading that gives each attribute's type, as in
    [{id: int64}[(1)]]. *)
@@ -538,11 +538,11 @@ let render_query_against_fixture query =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let ast =
-        match Surface_ra_next.Parser.parse query with
+        match Surface_ra.Parser.parse query with
         | Ok plan -> plan
         | Error message -> Alcotest.failf "parse failed: %s" message
       in
-      let logical = Surface_ra_next.Lower.lower ast in
+      let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
       with_captured_formatter @@ fun formatter ->
@@ -568,13 +568,13 @@ let test_scalar_literal_type_over_type_raises_at_lower () =
      too. Walk parse and lower by hand since the rejection happens before
      Eval. *)
   let ast =
-    match Surface_ra_next.Parser.parse "42 | type | type" with
+    match Surface_ra.Parser.parse "42 | type | type" with
     | Ok plan -> plan
     | Error message -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a scalar's type"
     (Failure "type: input is already a type") (fun () ->
-      ignore (Surface_ra_next.Lower.lower ast))
+      ignore (Surface_ra.Lower.lower ast))
 
 let () =
   Alcotest.run "pipeline"

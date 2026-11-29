@@ -1,4 +1,4 @@
-(** Parser for the redesigned relational-algebra language.
+(** Parser for the relational-algebra language.
 
     Built on [angstrom]. A query is an expression: a boolean expression or a
     call without parentheses, optionally followed by pipeline stages.

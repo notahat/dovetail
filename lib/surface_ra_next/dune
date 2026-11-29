@@ -1,4 +1,0 @@
-(library
- (name dovetail_surface_ra_next)
- (public_name dovetail.surface_ra_next)
- (libraries dovetail.core dovetail.plan angstrom))

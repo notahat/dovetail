@@ -1,6 +1,6 @@
 (** Tests for [Printer]. *)
 
-open Dovetail_surface_ra_next
+open Dovetail_surface_ra
 open Dovetail_core
 
 let field ?qualifier name kind : Row.field = { name; kind; qualifier }
@@ -112,7 +112,7 @@ let test_prints_a_scalar_type_by_name () =
   check_prints "scalar type" "int64" (Scalar_kind Int64)
 
 let () =
-  Alcotest.run "ra_next_printer"
+  Alcotest.run "printer"
     [
       ( "relations",
         [

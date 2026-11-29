@@ -269,7 +269,9 @@ steps 28 to 31 needs multi-line input.
        `test_helpers`. **Done.** The scalar round-trip test moved to the
        new surface first, now also covering escaped strings, which the old
        parser couldn't read back.
-    5. Move `lib/surface_ra_next/` into `lib/surface_ra/`.
+    5. Move `lib/surface_ra_next/` into `lib/surface_ra/`. **Done**, along
+       with the navigation docs, CLAUDE.md, and the "redesigned" wording
+       in the library's own comments.
     6. `Requalify`'s qualifier becomes a plain string.
     7. Collapse `Catalog_source` and `Tables` into one leaf.
 31. Finish the navigation docs for the switch-over (the library rename and

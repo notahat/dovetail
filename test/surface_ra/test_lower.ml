@@ -1,6 +1,6 @@
 (** Tests for [Lower]. *)
 
-open Dovetail_surface_ra_next
+open Dovetail_surface_ra
 module Plan = Dovetail_plan
 
 let logical_testable : Plan.Logical.t Alcotest.testable =
@@ -739,7 +739,7 @@ let test_rejects_as_on_a_table_reference () =
        [ positional users; named "into" (As { value = orders; name = "o" }) ])
 
 let () =
-  Alcotest.run "ra_next_lower"
+  Alcotest.run "lower"
     [
       ( "as",
         [
