@@ -151,6 +151,7 @@ cleanups that make `in` and `only` smaller.
       **Done**, as `In of { value; subquery }`.
     - **25b. Typecheck's `in` checks**: exactly one attribute, of the
       value's type, each with an error of its own. Unit tests only.
+      **Done** (`In_subquery_attribute_count`, `In_kind_mismatch`).
     - **25c. The syntax**: the `In` AST node, parsing at comparison
       precedence, `in` in `binary_operator_words`, lowering, and an
       end-to-end test.

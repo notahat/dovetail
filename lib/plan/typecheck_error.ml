@@ -80,6 +80,13 @@ type t =
   | Project_input_wrong_rung of { actual : Plan_kind.rung }
   | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
   | Subquery_writes of { function_name : string }
+  | In_subquery_attribute_count of { count : int }
+  | In_kind_mismatch of {
+      value : Logical.t Expression.t;
+      value_kind : Scalar.kind;
+      attribute : string;
+      attribute_kind : Scalar.kind;
+    }
   | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
   | Cross_product_shared_columns of { columns : string list }
   | Create_table_source_wrong_rung of {
@@ -261,6 +268,14 @@ let render = function
         (render_rung actual)
   | Subquery_writes { function_name } ->
       Printf.sprintf "%s: a subquery can't insert, create or drop" function_name
+  | In_subquery_attribute_count { count } ->
+      Printf.sprintf "in: expected a subquery with one attribute, got %d" count
+  | In_kind_mismatch { value; value_kind; attribute; attribute_kind } ->
+      Format.asprintf "in: can't look for %a (%s) among %s (%s)"
+        Expression.format value
+        (Scalar.kind_to_string value_kind)
+        attribute
+        (Scalar.kind_to_string attribute_kind)
   | Cross_product_input_wrong_rung { actual } ->
       Printf.sprintf "cross: expected a relation input, got %s"
         (render_rung actual)

@@ -308,9 +308,13 @@ and check_expression ~catalog ~operator ~scope
       @ check_boolean_operand ~operator ~logical_operator:"not" ~scope operand
   | Exists subquery ->
       check_subquery ~catalog ~enclosing:scope ~function_name:"exists" subquery
-  | In { value; subquery } ->
-      check_expression value
-      @ check_subquery ~catalog ~enclosing:scope ~function_name:"in" subquery
+  | In { value; subquery } -> (
+      let value_errors = check_expression value in
+      match
+        check_subquery ~catalog ~enclosing:scope ~function_name:"in" subquery
+      with
+      | [] -> value_errors @ check_in_attribute ~catalog ~scope ~value subquery
+      | subquery_errors -> value_errors @ subquery_errors)
 
 (* Errors in a [subquery] held by the function [function_name]: its own
    errors, checked with [enclosing] as the rows around it, then whether it
@@ -328,6 +332,28 @@ and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
     | `Write -> [ Subquery_writes { function_name } ]
   in
   subquery_errors @ rung_errors @ write_errors
+
+(* Errors in what an [in] looks through: its [subquery] must have exactly one
+   attribute, of the same kind as [value]. The subquery must already be free
+   of errors, so its kind is the real one. A [value] of unknown kind has been
+   reported already, so only the attribute count is checked then. *)
+and check_in_attribute ~catalog ~scope ~value subquery : error list =
+  match (Plan_kind.derive_relation ~catalog subquery).row_kind with
+  | [ attribute ] -> (
+      match expression_kind ~scope value with
+      | Some value_kind when value_kind <> attribute.kind ->
+          [
+            In_kind_mismatch
+              {
+                value;
+                value_kind;
+                attribute = attribute.name;
+                attribute_kind = attribute.kind;
+              };
+          ]
+      | Some _ | None -> [])
+  | attributes ->
+      [ In_subquery_attribute_count { count = List.length attributes } ]
 
 let typecheck ~catalog plan =
   match collect_errors ~catalog ~enclosing:[] plan with

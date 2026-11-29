@@ -1640,6 +1640,14 @@ let users_where_in ~value subquery : Logical.t =
   Restrict
     { input = Scan { table = "users" }; predicate = In { value; subquery } }
 
+(* [purchases | project <name>], a one-attribute subquery. *)
+let purchases_projected name : Logical.t =
+  Project
+    {
+      input = Scan { table = "purchases" };
+      columns = [ { attribute = { qualifier = None; name }; new_name = None } ];
+    }
+
 let test_in_over_a_drop_reports_a_write_naming_in () =
   let plan =
     users_where_in
@@ -1658,7 +1666,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
   let plan =
     users_where_in
       ~value:(Column { qualifier = None; name = "bogus" })
-      (Scan { table = "purchases" })
+      (purchases_projected "user_id")
   in
   let expected : Typecheck.error list =
     [
@@ -1674,6 +1682,88 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
   | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
   | Error errors ->
       Alcotest.(check error_list_testable) "value error" expected errors
+
+let test_in_accepts_a_one_attribute_subquery_of_a_matching_type () =
+  let plan =
+    users_where_in
+      ~value:(Column { qualifier = None; name = "id" })
+      (purchases_projected "user_id")
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got: %s"
+        (String.concat " | " (List.map Typecheck.render errors))
+
+let test_in_reports_a_subquery_with_two_attributes () =
+  let plan =
+    users_where_in
+      ~value:(Column { qualifier = None; name = "id" })
+      (Scan { table = "purchases" })
+  in
+  let expected : Typecheck.error list =
+    [ In_subquery_attribute_count { count = 2 } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an In_subquery_attribute_count error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "attribute count" expected errors
+
+let test_in_attribute_count_renders_with_in_prefix () =
+  Alcotest.(check string)
+    "rendered attribute count error"
+    "in: expected a subquery with one attribute, got 2"
+    (Typecheck.render (In_subquery_attribute_count { count = 2 }))
+
+let test_in_reports_a_value_of_another_type () =
+  let value : Logical.t Expression.t =
+    Column { qualifier = None; name = "email" }
+  in
+  let plan = users_where_in ~value (purchases_projected "user_id") in
+  let expected : Typecheck.error list =
+    [
+      In_kind_mismatch
+        {
+          value;
+          value_kind = String;
+          attribute = "user_id";
+          attribute_kind = Int64;
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an In_kind_mismatch error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "kind mismatch" expected errors
+
+let test_in_kind_mismatch_renders_with_in_prefix () =
+  let error : Typecheck.error =
+    In_kind_mismatch
+      {
+        value = Column { qualifier = None; name = "name" };
+        value_kind = String;
+        attribute = "user_id";
+        attribute_kind = Int64;
+      }
+  in
+  Alcotest.(check string)
+    "rendered kind mismatch"
+    "in: can't look for name (string) among user_id (int64)"
+    (Typecheck.render error)
+
+let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
+  let plan =
+    users_where_in
+      ~value:(Column { qualifier = None; name = "id" })
+      (Scan { table = "missing" })
+  in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "missing" } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "subquery error only" expected errors
 
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
@@ -2171,6 +2261,19 @@ let () =
             test_in_over_a_drop_reports_a_write_naming_in;
           Alcotest.test_case "reports an unknown attribute in its value" `Quick
             test_in_reports_an_unknown_attribute_in_its_value;
+          Alcotest.test_case
+            "accepts a one-attribute subquery of the value's type" `Quick
+            test_in_accepts_a_one_attribute_subquery_of_a_matching_type;
+          Alcotest.test_case "reports a subquery with two attributes" `Quick
+            test_in_reports_a_subquery_with_two_attributes;
+          Alcotest.test_case "attribute count renders with in prefix" `Quick
+            test_in_attribute_count_renders_with_in_prefix;
+          Alcotest.test_case "reports a value of another type" `Quick
+            test_in_reports_a_value_of_another_type;
+          Alcotest.test_case "kind mismatch renders with in prefix" `Quick
+            test_in_kind_mismatch_renders_with_in_prefix;
+          Alcotest.test_case "skips its own checks when the subquery has errors"
+            `Quick test_in_skips_its_own_checks_when_the_subquery_has_errors;
         ] );
       ( "project unresolved column",
         [

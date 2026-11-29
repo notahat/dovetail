@@ -219,6 +219,20 @@ type t =
           [function_name] is the function that holds it, such as [exists]. The
           renderer turns it into
           [<function_name>: a subquery can't insert, create or drop]. *)
+  | In_subquery_attribute_count of { count : int }
+      (** An [in]'s subquery has [count] attributes rather than one. Checked
+          only when the subquery has no errors of its own. The renderer turns it
+          into [in: expected a subquery with one attribute, got <count>]. *)
+  | In_kind_mismatch of {
+      value : Logical.t Expression.t;
+      value_kind : Scalar.kind;
+      attribute : string;
+      attribute_kind : Scalar.kind;
+    }
+      (** An [in]'s [value] has a different kind from the subquery's single
+          attribute, named [attribute]. The renderer turns it into
+          [in: can't look for <value> (<value_kind>) among <attribute>
+           (<attribute_kind>)]. *)
   | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
       (** One of a [CrossProduct]'s inputs is not a relation. Emitted once per
           such input, left first. A [join] lowers to a [Restrict] over a
