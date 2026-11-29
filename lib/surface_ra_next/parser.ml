@@ -37,11 +37,18 @@ let word =
   take_while is_name_continuation >>| fun continuation ->
   String.make 1 first_character ^ continuation
 
+(* Words that join two values, as [and] does in [a and b]. *)
+let binary_operator_words = [ "and"; "or" ]
+
+(* Words that follow a value rather than start one: the binary operators,
+   and [as], which names the value before it. *)
+let words_after_a_value = "as" :: binary_operator_words
+
 (* Words with a fixed meaning, which can't be used as names anywhere. Type
    names are reserved so that a type can be told from a value, as in
    [{id: int64}] and [{id: 1}]. *)
 let reserved_words =
-  [ "and"; "or"; "not"; "as"; "true"; "false"; "int64"; "string"; "bool" ]
+  words_after_a_value @ [ "not"; "true"; "false"; "int64"; "string"; "bool" ]
 
 (* A name: a word that isn't reserved. *)
 let name =
@@ -330,10 +337,10 @@ let bracketed_value =
 let starts_value =
   peek_char >>= function
   | Some ('"' | '-' | '(' | '{' | '[' | '0' .. '9') -> return ()
-  | Some character when is_letter character -> (
-      word >>= function
-      | "and" | "or" | "as" -> fail "expected a value"
-      | _ -> return ())
+  | Some character when is_letter character ->
+      word >>= fun word ->
+      if List.mem word words_after_a_value then fail "expected a value"
+      else return ()
   | _ -> fail "expected a value"
 
 (* Something starting with a name: a qualified name, a call, or a bare name.
@@ -426,9 +433,12 @@ let call_without_parentheses boolean_expression =
    next. After a stage's parenthesised arguments, an operator means the user
    probably wanted the parenthesis to group the first argument. *)
 let reject_operator_after_stage_call function_name =
-  let operator =
-    keyword "and" <|> keyword "or" <|> comparison_operator *> return ()
+  let binary_operator_word =
+    word >>= fun word ->
+    if List.mem word binary_operator_words then return ()
+    else fail "expected an operator"
   in
+  let operator = binary_operator_word <|> comparison_operator *> return () in
   whitespace *> operator *> commit
   *> fail
        (Printf.sprintf

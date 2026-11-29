@@ -133,7 +133,9 @@ cleanups that make `in` and `only` smaller.
     and `as` are listed separately in `reserved_words`, `starts_value` and
     `reject_operator_after_stage_call`. Missing `in` from `starts_value`
     would make `restrict author_id in (...)` report "a call inside an
-    argument needs parentheses".
+    argument needs parentheses". **Done**: `binary_operator_words` feeds
+    `words_after_a_value` (adding `as`), which feeds `reserved_words`.
+    `in` goes in `binary_operator_words`.
 
 ## Subqueries that give values
 
