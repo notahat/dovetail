@@ -5,9 +5,9 @@
     empty table of that type; one that yields a relation gives a table of the
     relation's type, seeded with its rows in the same write transaction. The new
     table's columns are qualified by its own name, like every stored table's.
-    Out of scope: checking the type's shape, which [Plan.Typecheck] has done
-    before any create runs, and choosing the transaction kind, which
-    {!Eval.eval_write} has done. *)
+    Out of scope: checking the type's shape and that the name is free, which
+    [Plan.Typecheck] has done before any create runs, and choosing the
+    transaction kind, which {!Eval.eval_write} has done. *)
 
 module Storage := Dovetail_storage
 module Plan := Dovetail_plan
@@ -23,5 +23,4 @@ val evaluate :
   'a
 (** [evaluate ~eval environment write_transaction ~table_name ~source continue]
     creates [table_name] from what [source] yields, handing [continue] the
-    one-row [(created : string)] result. Fails, before any storage mutation,
-    when [table_name] already exists. *)
+    one-row [(created : string)] result. *)

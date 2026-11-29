@@ -35,14 +35,6 @@ let test_drop_table_removes_table_and_reports_dropped () =
         "orders has no catalog entry after drop" None
         (Storage.Table.find environment transaction ~table_name:"orders"))
 
-let test_drop_table_unknown_table_raises () =
-  with_fixture_environment @@ fun environment ->
-  let plan : Plan.Physical.t = Drop_table { table_name = "ghost" } in
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      Alcotest.check_raises "no such table"
-        (Failure "drop: \"ghost\": no such table") (fun () ->
-          Eval.eval_write environment transaction plan (fun _ -> ())))
-
 let () =
   Alcotest.run "eval drop_table"
     [
@@ -51,7 +43,5 @@ let () =
           Alcotest.test_case
             "writes through: removes catalog entry and reports dropped name"
             `Quick test_drop_table_removes_table_and_reports_dropped;
-          Alcotest.test_case "raises a user-facing error on an unknown table"
-            `Quick test_drop_table_unknown_table_raises;
         ] );
     ]

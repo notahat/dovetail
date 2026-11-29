@@ -130,17 +130,6 @@ let test_seeds_a_table_from_a_qualified_scan () =
     "all five fixture user rows were copied" 5
     (List.length (stored_rows environment ~table_name:"users_copy"))
 
-let test_rejects_an_existing_table () =
-  with_fixture_environment @@ fun environment ->
-  let plan : Plan.Physical.t =
-    Create_table
-      { table_name = "orders"; source = Relation_type_literal widgets_kind }
-  in
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      Alcotest.check_raises "orders is in the fixture"
-        (Failure "create: \"orders\": table already exists") (fun () ->
-          Eval.eval_write environment transaction plan (fun _ -> ())))
-
 let () =
   Alcotest.run "eval create_table"
     [
@@ -154,7 +143,5 @@ let () =
             test_seeds_a_table_from_a_relation;
           Alcotest.test_case "seeds a table from a qualified scan" `Quick
             test_seeds_a_table_from_a_qualified_scan;
-          Alcotest.test_case "rejects an existing table" `Quick
-            test_rejects_an_existing_table;
         ] );
     ]

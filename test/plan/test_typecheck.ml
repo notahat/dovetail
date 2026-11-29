@@ -263,6 +263,48 @@ let test_unknown_table_renders_with_scan_prefix () =
     "rendered scan unknown-table error" "scan: unknown table \"ghost\""
     (Typecheck.render error)
 
+let test_drop_of_unknown_table_reports_structured_error () =
+  let plan : Logical.t = Drop_table { table_name = "ghost" } in
+  let expected : Typecheck.error list =
+    [ Drop_table_unknown { table_name = "ghost" } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Drop_table_unknown error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured unknown drop target" expected errors
+
+let test_drop_unknown_table_renders_with_drop_prefix () =
+  Alcotest.(check string)
+    "rendered drop unknown-table error" "drop: \"ghost\": no such table"
+    (Typecheck.render (Drop_table_unknown { table_name = "ghost" }))
+
+let test_create_of_existing_table_reports_structured_error () =
+  let new_table_kind : Relation.kind =
+    {
+      row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
+      refinements = [ Primary_key [ "id" ] ];
+    }
+  in
+  let plan : Logical.t =
+    Create_table
+      { table_name = "orders"; source = Relation_type_literal new_table_kind }
+  in
+  let expected : Typecheck.error list =
+    [ Create_table_already_exists { table_name = "orders" } ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Create_table_already_exists error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured existing create target" expected errors
+
+let test_create_existing_table_renders_with_create_prefix () =
+  Alcotest.(check string)
+    "rendered create existing-table error"
+    "create: \"orders\": table already exists"
+    (Typecheck.render (Create_table_already_exists { table_name = "orders" }))
+
 let test_insert_with_kind_mismatch_reports_structured_error () =
   let plan =
     insert_literal ~table:"orders"
@@ -1868,6 +1910,16 @@ let () =
             test_scan_of_unknown_table_reports_structured_error;
           Alcotest.test_case "Scan unknown-table renders with Scan prefix"
             `Quick test_unknown_table_renders_with_scan_prefix;
+          Alcotest.test_case
+            "Drop of an unknown table produces a structured error" `Quick
+            test_drop_of_unknown_table_reports_structured_error;
+          Alcotest.test_case "Drop unknown-table renders with drop prefix"
+            `Quick test_drop_unknown_table_renders_with_drop_prefix;
+          Alcotest.test_case
+            "Create of an existing table produces a structured error" `Quick
+            test_create_of_existing_table_reports_structured_error;
+          Alcotest.test_case "Create existing-table renders with create prefix"
+            `Quick test_create_existing_table_renders_with_create_prefix;
         ] );
       ( "restrict unresolved column",
         [

@@ -2,16 +2,21 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* Store a new table named [table_name] with [source_kind]'s columns,
-   qualified by the new table's name, and return it. Fails first, leaving the
-   catalog and storage untouched, when [table_name] already exists. *)
+(* Store a new table named [table_name] with [source_kind]'s columns and key,
+   each column qualified by the new table's name to match the rest of the
+   catalog, and return it. *)
 let create_new_table environment write_transaction ~table_name
     (source_kind : Relation.kind) =
-  let target_kind =
-    Table_provisioning.stamp_qualifier_on_kind ~qualifier:table_name source_kind
+  let target_kind : Relation.kind =
+    {
+      source_kind with
+      row_kind =
+        List.map
+          (fun (field : Row.field) ->
+            { field with qualifier = Some table_name })
+          source_kind.row_kind;
+    }
   in
-  Table_provisioning.reject_existing_table environment write_transaction
-    ~table_name;
   Storage.Table.create environment write_transaction ~table_name target_kind
 
 (* Evaluate [source], then create [table_name] from what it yields: an empty

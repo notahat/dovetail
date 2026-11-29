@@ -112,6 +112,12 @@ type error =
           ([{"scan"}] for a source table, [{"insert"}] for an insert target) and
           becomes the renderer's prefix; [table_name] is the missing table's
           name. *)
+  | Drop_table_unknown of { table_name : string }
+      (** A [Drop_table] names a table that does not exist in the catalog
+          snapshot. *)
+  | Create_table_already_exists of { table_name : string }
+      (** A [Create_table] names a table that already exists in the catalog
+          snapshot. Reported alongside any errors in the new table's kind. *)
   | Projection_duplicate_column of {
       operator : string;
       column_reference : Row.column_reference;

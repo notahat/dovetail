@@ -39,6 +39,8 @@ type error =
       actual_kind : Scalar.kind;
     }
   | Unknown_table of { operator : string; table_name : string }
+  | Drop_table_unknown of { table_name : string }
+  | Create_table_already_exists of { table_name : string }
   | Projection_duplicate_column of {
       operator : string;
       column_reference : Row.column_reference;
@@ -198,6 +200,10 @@ let render = function
       Printf.sprintf "insert: into %S: unknown table" table_name
   | Unknown_table { operator; table_name } ->
       Printf.sprintf "%s: unknown table %S" operator table_name
+  | Drop_table_unknown { table_name } ->
+      Printf.sprintf "drop: %S: no such table" table_name
+  | Create_table_already_exists { table_name } ->
+      Printf.sprintf "create: %S: table already exists" table_name
   | Projection_duplicate_column { operator; column_reference } ->
       Printf.sprintf "%s: duplicate column %S" operator
         (Row.format_column_reference column_reference)
@@ -771,11 +777,19 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       check_relation_literal ~kind ~rows
       @ check_relation_literal_key ~kind ~rows
   | Scalar_literal _ | Row_literal _ | Relation_type_literal _
-  | Row_type_literal _ | Drop_table _ | Catalog_source ->
+  | Row_type_literal _ | Catalog_source ->
       []
+  | Drop_table { table_name } ->
+      if List.mem_assoc table_name catalog.relation_kinds then []
+      else [ Drop_table_unknown { table_name } ]
   | Type_op { input } -> collect_errors ~catalog ~enclosing input
   | Create_table { table_name; source } ->
       let source_errors = collect_errors ~catalog ~enclosing source in
+      let existing_table_errors =
+        if List.mem_assoc table_name catalog.relation_kinds then
+          [ Create_table_already_exists { table_name } ]
+        else []
+      in
       (* The new table's kind is a relation source's own kind, or the kind a
          relation type source stands for. A source with errors of its own
          has a degraded kind, so checking it would report false errors. *)
@@ -792,7 +806,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
                 { table_name; actual = rung_of ~catalog source };
             ]
       in
-      source_errors @ create_errors
+      source_errors @ existing_table_errors @ create_errors
   | Tables { input } ->
       let input_errors = collect_errors ~catalog ~enclosing input in
       let rung_errors =

@@ -12,7 +12,7 @@ val evaluate :
   table_name:string ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate environment write_transaction ~table_name continue] fails with
-    [drop: "name": no such table] for an unknown table, and otherwise drops the
-    table and its rows with [Storage.Table.drop]. Hands [continue] the one-row
-    [(dropped : string)] result. *)
+(** [evaluate environment write_transaction ~table_name continue] drops the
+    table and its rows with [Storage.Table.drop], then hands [continue] the
+    one-row [(dropped : string)] result. [Plan.Typecheck] has already rejected a
+    drop of an unknown table. *)
