@@ -2,10 +2,19 @@
 
 open Dovetail_surface_ra_next
 
+let rec describe : Ast.t -> string = function
+  | Name name -> "Name " ^ name
+  | Call { name; arguments } ->
+      Printf.sprintf "Call %s(%s)" name
+        (String.concat ", " (List.map describe_argument arguments))
+
+and describe_argument (argument : Ast.argument) =
+  match argument.label with
+  | None -> describe argument.value
+  | Some label -> label ^ ": " ^ describe argument.value
+
 let ast_testable : Ast.t Alcotest.testable =
-  Alcotest.testable
-    (Fmt.of_to_string (function Ast.Name name -> "Name " ^ name))
-    ( = )
+  Alcotest.testable (Fmt.of_to_string describe) ( = )
 
 let check_parses_to label expected input =
   match Parser.parse input with
@@ -18,6 +27,8 @@ let check_rejects label input =
   | Ok _ -> Alcotest.failf "%s: expected a parse error for %S" label input
   | Error _ -> ()
 
+let positional value : Ast.argument = { label = None; value }
+let named label value : Ast.argument = { label = Some label; value }
 let test_parses_a_bare_name () = check_parses_to "users" (Name "users") "users"
 
 let test_accepts_digits_and_underscores_after_the_first_letter () =
@@ -32,6 +43,74 @@ let test_rejects_a_name_starting_with_a_digit () =
   check_rejects "leading digit" "1users"
 
 let test_rejects_trailing_input () = check_rejects "trailing" "users;"
+
+let test_parses_a_call_with_positional_arguments () =
+  check_parses_to "cross"
+    (Call
+       {
+         name = "cross";
+         arguments = [ positional (Name "users"); positional (Name "orders") ];
+       })
+    "cross(users, orders)"
+
+let test_ignores_whitespace_inside_the_parentheses () =
+  check_parses_to "spaced"
+    (Call
+       {
+         name = "cross";
+         arguments = [ positional (Name "users"); positional (Name "orders") ];
+       })
+    "cross( users ,orders )"
+
+let test_parses_a_named_argument () =
+  check_parses_to "named"
+    (Call
+       {
+         name = "join";
+         arguments =
+           [
+             positional (Name "users");
+             positional (Name "orders");
+             named "on" (Name "matches");
+           ];
+       })
+    "join(users, orders, on: matches)"
+
+let test_parses_a_call_with_no_arguments () =
+  check_parses_to "no arguments"
+    (Call { name = "tables"; arguments = [] })
+    "tables()"
+
+let test_parses_a_call_inside_an_argument () =
+  check_parses_to "nested"
+    (Call
+       {
+         name = "cross";
+         arguments =
+           [
+             positional
+               (Call
+                  {
+                    name = "cross";
+                    arguments =
+                      [ positional (Name "users"); positional (Name "orders") ];
+                  });
+             positional (Name "users");
+           ];
+       })
+    "cross(cross(users, orders), users)"
+
+let test_rejects_a_space_before_the_parenthesis () =
+  check_rejects "space before paren" "cross (users, orders)"
+
+let test_rejects_a_missing_closing_parenthesis () =
+  check_rejects "unclosed" "cross(users, orders"
+
+let test_rejects_a_trailing_comma () =
+  check_rejects "trailing comma" "cross(users, orders,)"
+
+let test_rejects_a_space_before_a_label_colon () =
+  check_rejects "space before colon" "join(users, orders, on : matches)"
 
 let () =
   Alcotest.run "ra_next_parser"
@@ -50,5 +129,26 @@ let () =
             test_rejects_a_name_starting_with_a_digit;
           Alcotest.test_case "rejects trailing input" `Quick
             test_rejects_trailing_input;
+        ] );
+      ( "calls",
+        [
+          Alcotest.test_case "parses a call with positional arguments" `Quick
+            test_parses_a_call_with_positional_arguments;
+          Alcotest.test_case "ignores whitespace inside the parentheses" `Quick
+            test_ignores_whitespace_inside_the_parentheses;
+          Alcotest.test_case "parses a named argument" `Quick
+            test_parses_a_named_argument;
+          Alcotest.test_case "parses a call with no arguments" `Quick
+            test_parses_a_call_with_no_arguments;
+          Alcotest.test_case "parses a call inside an argument" `Quick
+            test_parses_a_call_inside_an_argument;
+          Alcotest.test_case "rejects a space before the parenthesis" `Quick
+            test_rejects_a_space_before_the_parenthesis;
+          Alcotest.test_case "rejects a missing closing parenthesis" `Quick
+            test_rejects_a_missing_closing_parenthesis;
+          Alcotest.test_case "rejects a trailing comma" `Quick
+            test_rejects_a_trailing_comma;
+          Alcotest.test_case "rejects a space before a label's colon" `Quick
+            test_rejects_a_space_before_a_label_colon;
         ] );
     ]

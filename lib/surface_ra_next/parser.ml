@@ -22,6 +22,28 @@ let name =
   take_while is_name_continuation >>| fun continuation ->
   String.make 1 first_character ^ continuation
 
-let query = name >>| fun table_name -> Ast.Name table_name
-let program = whitespace *> query <* whitespace <* end_of_input
+(* A label: a name followed directly by a colon, as in [on:]. *)
+let label = name <* char ':'
+
+(* One argument of a call: an optional label, then a value. [value] parses
+   the argument's value, and is passed in because values contain calls. *)
+let argument value =
+  option None (label <* whitespace >>| Option.some) >>= fun label ->
+  value >>| fun value : Ast.argument -> { label; value }
+
+(* The parenthesised, comma-separated argument list of a call. The opening
+   parenthesis must follow the function's name with no space between. *)
+let argument_list value =
+  char '(' *> whitespace
+  *> sep_by (whitespace *> char ',' *> whitespace) (argument value)
+  <* whitespace <* char ')'
+
+(* A value: a call, or a bare name. *)
+let value =
+  fix (fun value ->
+      name >>= fun name ->
+      option (Ast.Name name)
+        (argument_list value >>| fun arguments -> Ast.Call { name; arguments }))
+
+let program = whitespace *> value <* whitespace <* end_of_input
 let parse input = parse_string ~consume:All program input

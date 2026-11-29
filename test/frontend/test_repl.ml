@@ -398,6 +398,19 @@ let test_ra_next_parse_error_continues_loop () =
   check_contains "ra-next parse error" output "parse error";
   check_contains "loop continues after ra-next parse error" output "Alice"
 
+let test_ra_next_cross_call_prints_combined_rows () =
+  let output = run_with_input ~surface:`Ra_next [ "cross(users, orders)" ] in
+  check_contains "cross heading" output "users.name: string";
+  check_contains "cross heading" output "orders.description: string";
+  check_contains "cross row" output "\"Alice\", \"alice@example.com\", true, 1"
+
+let test_ra_next_unknown_function_reports_error_and_continues () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
+  in
+  check_contains "unknown function" output "error: frobnicate: no such function";
+  check_contains "loop continues after unknown function" output "Alice"
+
 let test_ra_next_unknown_table_reports_error_and_continues () =
   let output = run_with_input ~surface:`Ra_next [ "nonexistent"; "users" ] in
   check_contains "ra-next unknown table" output "error:";
@@ -497,5 +510,10 @@ let () =
           Alcotest.test_case
             "a ra-next unknown table reports an error and continues" `Quick
             test_ra_next_unknown_table_reports_error_and_continues;
+          Alcotest.test_case "a ra-next cross call prints the combined rows"
+            `Quick test_ra_next_cross_call_prints_combined_rows;
+          Alcotest.test_case
+            "a ra-next unknown function reports an error and continues" `Quick
+            test_ra_next_unknown_function_reports_error_and_continues;
         ] );
     ]
