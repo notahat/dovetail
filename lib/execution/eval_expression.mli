@@ -37,10 +37,13 @@ val resolve :
     An [Exists] runs its subquery through [eval_subquery] once per row, with
     that row pushed onto [enclosing], and is true when the subquery yields any
     row. Each run rebuilds the subquery's own closures, as the rule above
-    requires.
+    requires. An [In] runs its subquery the same way, and is true when a row's
+    single value equals the [In]'s value, which is read from the row first. Both
+    stop reading the subquery's rows once the answer is known.
 
     Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} against
     [row_kind]. Every column resolves uniquely, every [Compare]'s operands agree
     on kind (and ordering operators only see ordered kinds), every [And] / [Or]
-    / [Not] operand is [Bool], and the whole expression is [Bool]. The closure
-    fails with [assert false] if a violation reaches it. *)
+    / [Not] operand is [Bool], every [In]'s subquery has one attribute of its
+    value's kind, and the whole expression is [Bool]. The closure fails with
+    [assert false] if a violation reaches it. *)

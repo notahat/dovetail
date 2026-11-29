@@ -434,9 +434,51 @@ let test_exists_keeps_the_enclosing_rows_outside_the_current_row () =
     "every order" orders_rows
     (List.filter evaluator orders_rows)
 
+(* [id in (...)], over users. The stand-in runners ignore the plan. *)
+let id_in_subquery : Plan.Physical.t Expression.t =
+  In { value = expression_column "id"; subquery = FullScan { table = "ids" } }
+
+let test_in_is_true_when_the_subquery_holds_the_value () =
+  let ids_one_and_three _enclosing =
+    [ [| Scalar.Int64 1L |]; [| Int64 3L |] ]
+  in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning ids_one_and_three)
+      ~enclosing:[] users_row_kind id_in_subquery
+  in
+  Alcotest.(check row_list_testable)
+    "Alice and Carol"
+    [ List.nth users_rows 0; List.nth users_rows 2 ]
+    (List.filter evaluator users_rows)
+
+let test_in_runs_its_subquery_inside_the_current_row () =
+  let the_current_id (enclosing : Row.t list) =
+    match enclosing with
+    | current :: _ when current.value.(3) = Scalar.Bool true ->
+        [ [| current.value.(0) |] ]
+    | _ -> []
+  in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning the_current_id)
+      ~enclosing:[] users_row_kind id_in_subquery
+  in
+  Alcotest.(check row_list_testable)
+    "the active users"
+    [ List.nth users_rows 0; List.nth users_rows 2; List.nth users_rows 3 ]
+    (List.filter evaluator users_rows)
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "in",
+        [
+          Alcotest.test_case "is true when the subquery holds the value" `Quick
+            test_in_is_true_when_the_subquery_holds_the_value;
+          Alcotest.test_case "runs its subquery inside the current row" `Quick
+            test_in_runs_its_subquery_inside_the_current_row;
+        ] );
       ( "exists",
         [
           Alcotest.test_case "runs its subquery inside the current row" `Quick

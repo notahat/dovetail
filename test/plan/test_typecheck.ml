@@ -1635,6 +1635,46 @@ let test_exists_subquery_writes_renders_with_exists_prefix () =
     "exists: a subquery can't insert, create or drop"
     (Typecheck.render (Subquery_writes { function_name = "exists" }))
 
+(* [users | restrict <value> in (subquery)]. *)
+let users_where_in ~value subquery : Logical.t =
+  Restrict
+    { input = Scan { table = "users" }; predicate = In { value; subquery } }
+
+let test_in_over_a_drop_reports_a_write_naming_in () =
+  let plan =
+    users_where_in
+      ~value:(Column { qualifier = None; name = "id" })
+      (Drop_table { table_name = "purchases" })
+  in
+  let expected : Typecheck.error list =
+    [ Subquery_writes { function_name = "in" } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "in write" expected errors
+
+let test_in_reports_an_unknown_attribute_in_its_value () =
+  let plan =
+    users_where_in
+      ~value:(Column { qualifier = None; name = "bogus" })
+      (Scan { table = "purchases" })
+  in
+  let expected : Typecheck.error list =
+    [
+      Unresolved_column
+        {
+          column_reference = { qualifier = None; name = "bogus" };
+          scope = [ users_row_kind ];
+          operator = "restrict";
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "value error" expected errors
+
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
@@ -2124,6 +2164,13 @@ let () =
             test_exists_over_a_drop_reports_a_write;
           Alcotest.test_case "write error renders with exists prefix" `Quick
             test_exists_subquery_writes_renders_with_exists_prefix;
+        ] );
+      ( "in",
+        [
+          Alcotest.test_case "over a drop reports a write naming in" `Quick
+            test_in_over_a_drop_reports_a_write_naming_in;
+          Alcotest.test_case "reports an unknown attribute in its value" `Quick
+            test_in_reports_an_unknown_attribute_in_its_value;
         ] );
       ( "project unresolved column",
         [

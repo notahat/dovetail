@@ -110,6 +110,21 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
           (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value)))
       in
       (Scalar.Bool, read)
+  | In { value; subquery } ->
+      (* As for [Exists], the subquery runs afresh for each row and stops at
+         the first match. Typecheck guarantees it has a single attribute. *)
+      let _value_kind, read_value = resolve_value value in
+      let read row =
+        let sought = read_value row in
+        let current : Row.t = { kind = row_kind; value = row } in
+        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) subquery
+          (fun relation ->
+            Scalar.Bool
+              (Seq.exists
+                 (fun (subquery_row : Row.value) -> subquery_row.(0) = sought)
+                 relation.value))
+      in
+      (Scalar.Bool, read)
 
 let resolve ~eval_subquery ~enclosing row_kind expression =
   let _kind, read_value =

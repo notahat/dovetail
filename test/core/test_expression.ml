@@ -39,6 +39,21 @@ let test_subqueries_lists_plans_left_to_right () =
     "plans in order" [ 1; 2; 3 ]
     (Expression.subqueries expression)
 
+let test_map_subqueries_maps_an_in_subquery () =
+  let expression : int Expression.t =
+    In { value = Column { qualifier = None; name = "id" }; subquery = 1 }
+  in
+  let mapped = Expression.map_subqueries string_of_int expression in
+  Alcotest.(check (list string))
+    "mapped plan" [ "1" ]
+    (Expression.subqueries mapped)
+
+let test_subqueries_lists_subqueries_in_the_value_first () =
+  let expression : int Expression.t = In { value = Exists 1; subquery = 2 } in
+  Alcotest.(check (list int))
+    "plans in order" [ 1; 2 ]
+    (Expression.subqueries expression)
+
 let test_subqueries_is_empty_without_subqueries () =
   let expression : int Expression.t =
     Not (Column { qualifier = None; name = "active" })
@@ -54,11 +69,15 @@ let () =
             test_map_subqueries_keeps_an_expression_without_subqueries;
           Alcotest.test_case "maps each subquery plan" `Quick
             test_map_subqueries_maps_each_subquery_plan;
+          Alcotest.test_case "maps an in subquery" `Quick
+            test_map_subqueries_maps_an_in_subquery;
         ] );
       ( "subqueries",
         [
           Alcotest.test_case "lists plans left to right" `Quick
             test_subqueries_lists_plans_left_to_right;
+          Alcotest.test_case "lists an in value's subqueries before its own"
+            `Quick test_subqueries_lists_subqueries_in_the_value_first;
           Alcotest.test_case "is empty without subqueries" `Quick
             test_subqueries_is_empty_without_subqueries;
         ] );

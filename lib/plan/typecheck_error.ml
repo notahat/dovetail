@@ -106,6 +106,7 @@ let describe_expression : Logical.t Expression.t -> string = function
   | Or _ -> "or expression"
   | Not _ -> "not expression"
   | Exists _ -> "exists expression"
+  | In _ -> "in expression"
 
 (* Render a comparison operator the way it appears in source. *)
 let render_comparison_operator : Expression.comparison_operator -> string =

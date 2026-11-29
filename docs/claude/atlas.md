@@ -39,7 +39,7 @@ crosscut.
 | Replace or strip qualifiers (with collision detection) | `Row.requalify_kind` |
 | Resolve a column ref → (position, field) | `Row.find_field` |
 | Resolve a column ref against enclosing rows (bare = innermost only; qualified = innermost row with that qualifier) | `Row.find_in_scope` |
-| Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists` holds a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |
+| Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists` and `In` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |
 | Comparison operators; literal/column leaves; and/or/not | `Expression.{comparison_operator,Literal,Column,And,Or,Not}` |
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |

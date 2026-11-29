@@ -148,6 +148,7 @@ cleanups that make `in` and `only` smaller.
     - **25a. `In` in the expression type and evaluation**, with formatting
       and subquery listing in `Expression`, and typecheck only checking the
       subquery as it does `exists`'s. Unit tests only, with no syntax yet.
+      **Done**, as `In of { value; subquery }`.
     - **25b. Typecheck's `in` checks**: exactly one attribute, of the
       value's type, each with an error of its own. Unit tests only.
     - **25c. The syntax**: the `In` AST node, parsing at comparison

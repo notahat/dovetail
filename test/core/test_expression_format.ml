@@ -207,6 +207,20 @@ let test_format_exists_elides_the_subquery () =
   let rendered = format_to_string (expression_not (Exists "orders")) in
   Alcotest.(check string) "not exists(...)" "not exists(...)" rendered
 
+let test_format_in_elides_the_subquery () =
+  let rendered =
+    format_to_string (In { value = expression_column "id"; subquery = "users" })
+  in
+  Alcotest.(check string) "id in (...)" "id in (...)" rendered
+
+let test_format_not_of_in_omits_parens () =
+  let rendered =
+    format_to_string
+      (expression_not
+         (In { value = expression_column "id"; subquery = "users" }))
+  in
+  Alcotest.(check string) "not id in (...)" "not id in (...)" rendered
+
 let () =
   Alcotest.run "expression_format"
     [
@@ -258,5 +272,9 @@ let () =
             test_format_stacked_not_omits_parens;
           Alcotest.test_case "exists elides its subquery" `Quick
             test_format_exists_elides_the_subquery;
+          Alcotest.test_case "in elides its subquery" `Quick
+            test_format_in_elides_the_subquery;
+          Alcotest.test_case "not of an in binds the in tighter (no parens)"
+            `Quick test_format_not_of_in_omits_parens;
         ] );
     ]

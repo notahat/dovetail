@@ -44,7 +44,7 @@ let expression_kind ~scope (expression : Logical.t Expression.t) :
       match Row.find_in_scope scope reference with
       | Ok { field; _ } -> Some field.kind
       | Error _ -> None)
-  | Compare _ | And _ | Or _ | Not _ | Exists _ -> Some Scalar.Bool
+  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Some Scalar.Bool
 
 (* Errors specific to a single [Compare] node: kind agreement between the
    two operand sub-expressions, then ordering-operator compatibility
@@ -308,6 +308,9 @@ and check_expression ~catalog ~operator ~scope
       @ check_boolean_operand ~operator ~logical_operator:"not" ~scope operand
   | Exists subquery ->
       check_subquery ~catalog ~enclosing:scope ~function_name:"exists" subquery
+  | In { value; subquery } ->
+      check_expression value
+      @ check_subquery ~catalog ~enclosing:scope ~function_name:"in" subquery
 
 (* Errors in a [subquery] held by the function [function_name]: its own
    errors, checked with [enclosing] as the rows around it, then whether it
