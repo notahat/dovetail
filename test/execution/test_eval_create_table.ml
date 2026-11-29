@@ -1,4 +1,4 @@
-(** End-to-end tests for [Eval.eval] on [Physical.Create_table].
+(** End-to-end tests for [Eval.eval_write] on [Physical.Create_table].
 
     Create_table evaluates its source, then creates the table from what the
     source yields: an empty table for a relation type, or a table seeded with
@@ -37,7 +37,7 @@ let widgets_literal_source : Plan.Physical.t =
    [table_name]. *)
 let check_creates ~table_name environment plan =
   Storage.Engine.with_write_transaction environment (fun transaction ->
-      Eval.eval environment transaction plan
+      Eval.eval_write environment transaction plan
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
                "result kind has one (created : string) column" [ "created" ]
@@ -139,7 +139,7 @@ let test_rejects_an_existing_table () =
   Storage.Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "orders is in the fixture"
         (Failure "create: \"orders\": table already exists") (fun () ->
-          Eval.eval environment transaction plan (fun _ -> ())))
+          Eval.eval_write environment transaction plan (fun _ -> ())))
 
 let () =
   Alcotest.run "eval create_table"

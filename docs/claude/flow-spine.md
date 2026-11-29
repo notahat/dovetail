@@ -61,7 +61,10 @@ dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
 **4. Pick transaction.** `required_access` walks the plan: any `Insert`,
 `Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL
 uses this to open the right LMDB transaction *before* translating, so the
-access kind is fixed before any catalog read.
+access kind is fixed before any catalog read, and to pick the evaluator
+for stage 7: `Eval.eval` for read plans, `Eval.eval_write` for write plans.
+Only `eval_write` hands the write operators a write-typed transaction; a
+write operator reached through `eval` is an `assert false`.
 
 **5. Typecheck.** `Plan.Typecheck` accumulates *all* errors (not first-fail),
 resolving predicate kinds (must be `Bool`) and column existence against a

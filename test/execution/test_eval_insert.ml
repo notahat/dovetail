@@ -1,9 +1,8 @@
-(** End-to-end tests for [Eval.eval] on [Physical.Insert].
+(** End-to-end tests for [Eval.eval_write] on [Physical.Insert].
 
-    Insert is a regular operator in [Physical.t] post-collapse, so it runs
-    through the same [Eval.eval] entry as every other operator. These tests
-    construct the Insert plan by hand and call [Eval.eval] inside a write
-    transaction. *)
+    These tests construct the Insert plan by hand, run it with [Eval.eval_write]
+    inside a write transaction, and read the results back with [Eval.eval] in a
+    read transaction. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -82,7 +81,7 @@ let test_insert_writes_row_and_reports_one_affected () =
         ]
   in
   Storage.Engine.with_write_transaction environment (fun transaction ->
-      Eval.eval environment transaction mutation
+      Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
                "result kind has one insert_count column" [ "insert_count" ]
@@ -154,7 +153,7 @@ let test_insert_three_rows_reports_count_of_three () =
         ]
   in
   Storage.Engine.with_write_transaction environment (fun transaction ->
-      Eval.eval environment transaction mutation
+      Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
                "three rows inserted yields insert_count = 3"
@@ -178,7 +177,7 @@ let test_insert_with_existing_primary_key_raises () =
     (Failure "insert: into \"orders\": row with primary key 1 already exists")
     (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
-          Eval.eval environment transaction mutation (fun _ -> ())));
+          Eval.eval_write environment transaction mutation (fun _ -> ())));
   (* The transaction aborted on the raised exception, so the table should
      be unchanged. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -202,7 +201,7 @@ let test_insert_writes_a_qualified_source_by_bare_name () =
         ]
   in
   Storage.Engine.with_write_transaction environment (fun transaction ->
-      Eval.eval environment transaction mutation
+      Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
                "qualified source yields insert_count = 1"
@@ -232,7 +231,7 @@ let test_insert_writes_a_row_source () =
       }
   in
   Storage.Engine.with_write_transaction environment (fun transaction ->
-      Eval.eval environment transaction mutation
+      Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
                "a row source yields insert_count = 1" [ [| Scalar.Int64 1L |] ]

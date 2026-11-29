@@ -80,39 +80,39 @@ let format_term ~surface output term =
   | `Ra_next, _ -> Surface_ra_next.Printer.format output term
   | _ -> Term.format output term
 
-(* Translate [logical_plan] inside [transaction], evaluate the resulting
-   physical plan, and pretty-print the relation to [output]. Insert plans
-   produce a one-row [(insert_count : int64)] relation; query plans produce
-   their result relation; rendering is delegated to [format_term], which picks
-   the surface's result style. *)
-let print_result environment transaction ~output ~show_logical ~show_physical
-    ~surface logical_plan =
+(* Translate [logical_plan] inside [transaction], run the resulting physical
+   plan with [evaluate] ([Eval.eval] or [Eval.eval_write]), and pretty-print
+   the result to [output]. Insert plans produce a one-row
+   [(insert_count : int64)] relation; query plans produce their result
+   relation; rendering is delegated to [format_term], which picks the
+   surface's result style. *)
+let print_result environment transaction ~evaluate ~output ~show_logical
+    ~show_physical ~surface logical_plan =
   let physical_plan =
     translate_in environment transaction ~output ~show_logical ~show_physical
       logical_plan
   in
-  Execution.Eval.eval environment transaction physical_plan (fun term ->
+  evaluate environment transaction physical_plan (fun term ->
       Format.fprintf output "%a@\n" (format_term ~surface) term)
 
 (* Run a single parsed query against [environment] and pretty-print the
    result to [output]. The plan's required access picks the transaction
-   kind (read when nothing writes, write when an [Insert] appears anywhere
-   in the tree); translation happens inside the chosen transaction so the
-   catalog lookup shares scope with evaluation. Two helpers rather than
-   one because [with_read_transaction] and [with_write_transaction] carry
-   different permission tags -- unifying them would need a rank-2 type
-   trick the gain doesn't justify. *)
+   kind and the evaluator that goes with it (read when nothing writes, write
+   when an [Insert], [Create_table] or [Drop_table] appears anywhere in the
+   tree); translation happens inside the chosen transaction so the catalog
+   lookup shares scope with evaluation. *)
 let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
     logical_plan =
   try
     match Plan.Logical.required_access logical_plan with
     | `Read ->
         Storage.Engine.with_read_transaction environment (fun transaction ->
-            print_result environment transaction ~output ~show_logical
-              ~show_physical ~surface logical_plan)
+            print_result environment transaction ~evaluate:Execution.Eval.eval
+              ~output ~show_logical ~show_physical ~surface logical_plan)
     | `Write ->
         Storage.Engine.with_write_transaction environment (fun transaction ->
-            print_result environment transaction ~output ~show_logical
+            print_result environment transaction
+              ~evaluate:Execution.Eval.eval_write ~output ~show_logical
               ~show_physical ~surface logical_plan)
   with
   | Failure message -> Format.fprintf output "error: %s@." message

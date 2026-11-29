@@ -33,21 +33,30 @@ val eval :
     [value] sequence, when present, must be consumed inside [continue]; using it
     after [continue] returns is undefined behaviour.
 
-    [Insert { table; source }] is just another operator in [plan]: the sink
-    evaluates [source] via the same [eval], then for each source row probes the
-    target's storage for a primary-key collision and writes the row, and hands
-    [continue] a [Term.Relation_value] wrapping a one-row relation with kind
-    [(insert_count : int64)] and value equal to the number of writes performed.
-    Insert requires the [transaction] to be a write transaction; callers route
-    to the right transaction kind via {!Logical.required_access} before calling
-    [eval].
+    [plan] must not write: it must be one that [Logical.required_access] reports
+    as [`Read]. A plan holding [Insert], [Create_table] or [Drop_table] goes to
+    {!eval_write} instead; reaching one of those here is an internal invariant
+    violation ([assert false]).
 
     Raises [Failure] if [plan] references a table the catalog has no schema for,
     if a column reference cannot be resolved, on a primary-key collision when an
     [Insert] is reached, or on any other plan-shape or schema mismatch surfaced
     by the operators. Errors are raised eagerly where possible (e.g. predicate
     resolution runs before any rows are pulled), so most failure modes surface
-    before [continue] is called. A raise inside an [Insert] aborts the in-flight
-    write transaction via the standard exception path of
-    {!Storage.Engine.with_write_transaction}, so any earlier writes are
-    discarded -- multi-row inserts commit all-or-nothing. *)
+    before [continue] is called. *)
+
+val eval_write :
+  Storage.Engine.environment ->
+  [ `Read | `Write ] Storage.Engine.transaction ->
+  Plan.Physical.t ->
+  ([ `Set | `Bag ] Term.t -> 'a) ->
+  'a
+(** [eval_write environment transaction plan continue] runs [plan] like {!eval},
+    but in a write transaction, so [plan] may hold [Insert], [Create_table] and
+    [Drop_table]. Callers choose between the two with [Logical.required_access].
+
+    Fails as {!eval} does, and also on a primary-key collision in an [Insert] or
+    a name collision in a [Create_table]. A raise aborts the write transaction
+    via the standard exception path of {!Storage.Engine.with_write_transaction},
+    so any earlier writes in it are discarded: multi-row inserts commit
+    all-or-nothing. *)

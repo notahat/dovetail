@@ -15,19 +15,13 @@ let create_new_table environment write_transaction ~table_name
   Storage.Table.create environment write_transaction ~table_name target_kind
 
 (* Evaluate [source], then create [table_name] from what it yields: an empty
-   table for a relation type, or a seeded one for a relation.
-
-   [transaction] is widened to a write transaction via [Obj.magic]; same
-   upstream invariant as {!Eval_insert}. *)
-let evaluate ~eval environment transaction ~table_name ~source continue =
-  let write_transaction : [ `Read | `Write ] Storage.Engine.transaction =
-    Obj.magic transaction
-  in
+   table for a relation type, or a seeded one for a relation. *)
+let evaluate ~eval environment write_transaction ~table_name ~source continue =
   let created () =
     continue
       (Term.Relation_value (Mutation_result.relation ~verb:"created" table_name))
   in
-  eval environment transaction source (function
+  eval environment write_transaction source (function
     | Term.Relation_kind source_kind ->
         let _target_table =
           create_new_table environment write_transaction ~table_name source_kind

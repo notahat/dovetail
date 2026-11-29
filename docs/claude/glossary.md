@@ -93,8 +93,10 @@ The pipeline has two distinct "lowering" steps — don't conflate them:
   unchanged or errors.
 - **translate** (`Translate.translate`) — `Logical.t` → `Physical.t`. This is
   the **optimizer**, a *different* step from `lower`.
-- **eval / evaluate** — `Eval.eval` is the dispatcher; each operator's worker
-  is `Eval_<op>.evaluate`. "eval" the loop, "evaluate" the per-operator fn.
+- **eval / evaluate** — `Eval.eval` (read plans) and `Eval.eval_write`
+  (plans that write) are the dispatcher's two entry points; each operator's
+  worker is `Eval_<op>.evaluate`. "eval" the loop, "evaluate" the
+  per-operator fn.
 
 ## LMDB terms
 

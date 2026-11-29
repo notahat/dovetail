@@ -1,4 +1,4 @@
-(** End-to-end tests for [Eval.eval] on [Physical.Drop_table].
+(** End-to-end tests for [Eval.eval_write] on [Physical.Drop_table].
 
     Drop_table is a leaf write operator: it takes no relational input, removes a
     table from the catalog and its storage subDB inside the active write
@@ -16,7 +16,7 @@ let test_drop_table_removes_table_and_reports_dropped () =
   with_fixture_environment @@ fun environment ->
   let plan : Plan.Physical.t = Drop_table { table_name = "orders" } in
   Storage.Engine.with_write_transaction environment (fun transaction ->
-      Eval.eval environment transaction plan
+      Eval.eval_write environment transaction plan
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
                "result kind has one (dropped : string) column" [ "dropped" ]
@@ -41,7 +41,7 @@ let test_drop_table_unknown_table_raises () =
   Storage.Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "no such table"
         (Failure "drop: \"ghost\": no such table") (fun () ->
-          Eval.eval environment transaction plan (fun _ -> ())))
+          Eval.eval_write environment transaction plan (fun _ -> ())))
 
 let () =
   Alcotest.run "eval drop_table"

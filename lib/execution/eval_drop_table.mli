@@ -8,12 +8,11 @@ open Dovetail_core
 
 val evaluate :
   Storage.Engine.environment ->
-  [> `Read ] Storage.Engine.transaction ->
+  [ `Read | `Write ] Storage.Engine.transaction ->
   table_name:string ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate environment transaction ~table_name continue] fails with
+(** [evaluate environment write_transaction ~table_name continue] fails with
     [drop: "name": no such table] for an unknown table, and otherwise drops the
     table and its rows with [Storage.Table.drop]. Hands [continue] the one-row
-    [(dropped : string)] result. [transaction] is widened to a write
-    transaction; the caller has routed write plans accordingly. *)
+    [(dropped : string)] result. *)

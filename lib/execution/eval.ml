@@ -12,31 +12,51 @@ module Plan = Dovetail_plan
    continuation's result inside its own body: a subquery runs with a
    continuation of its own, whose result differs from the enclosing plan's.
    Operators other than filter and join get recursors that already carry
-   [enclosing], so they need not know about it. *)
+   [enclosing], so they need not know about it.
+
+   [write_transaction] is [Some transaction] when the caller came through
+   [eval_write], and is the same transaction typed as one that can write. The
+   write operators take it instead of [transaction]. *)
 let rec eval_in :
-    'perm 'a. enclosing:Row.t list -> ('perm, 'a) Eval_recurse.eval =
- fun ~enclosing environment transaction plan continue ->
-  let eval = eval_in ~enclosing in
-  let eval_relation = eval_relation_in ~enclosing in
+    'perm 'a.
+    enclosing:Row.t list ->
+    write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
+    ('perm, 'a) Eval_recurse.eval =
+ fun ~enclosing ~write_transaction environment transaction plan continue ->
+  let eval = eval_in ~enclosing ~write_transaction in
+  let eval_relation = eval_relation_in ~enclosing ~write_transaction in
   let eval_subquery : Eval_recurse.eval_subquery =
     {
       eval_subquery =
         (fun ~enclosing:subquery_enclosing subquery continue ->
-          eval_relation_in ~enclosing:subquery_enclosing environment transaction
-            subquery continue);
+          eval_relation_in ~enclosing:subquery_enclosing ~write_transaction
+            environment transaction subquery continue);
     }
+  in
+  (* A write operator recurses with the write transaction, so it gets its own
+     recursor instance at that transaction's type. *)
+  let eval_writing = eval_in ~enclosing ~write_transaction in
+  let require_write_transaction () =
+    match write_transaction with
+    | Some write_transaction -> write_transaction
+    (* [Logical.required_access] reports [`Write] for every plan holding a
+       write operator, and the caller routes such plans to [eval_write]. *)
+    | None -> assert false
   in
   match (plan : Plan.Physical.t) with
   | Catalog_source ->
       Eval_catalog_source.evaluate environment transaction continue
   | Create_table { table_name; source } ->
-      Eval_create_table.evaluate ~eval environment transaction ~table_name
-        ~source continue
+      Eval_create_table.evaluate ~eval:eval_writing environment
+        (require_write_transaction ())
+        ~table_name ~source continue
   | CrossProduct { left; right } ->
       Eval_cross_product.evaluate ~eval_relation environment transaction ~left
         ~right continue
   | Drop_table { table_name } ->
-      Eval_drop_table.evaluate environment transaction ~table_name continue
+      Eval_drop_table.evaluate environment
+        (require_write_transaction ())
+        ~table_name continue
   | Filter { input; predicate } ->
       Eval_filter.evaluate ~eval_relation ~eval_subquery ~enclosing environment
         transaction ~input ~predicate continue
@@ -50,8 +70,9 @@ let rec eval_in :
   | IndexLookup { table; key } ->
       Eval_index_lookup.evaluate environment transaction ~table ~key continue
   | Insert { table; source } ->
-      Eval_insert.evaluate ~eval environment transaction ~target_table:table
-        ~source continue
+      Eval_insert.evaluate ~eval:eval_writing environment
+        (require_write_transaction ())
+        ~target_table:table ~source continue
   | NestedLoopJoin { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery ~enclosing
         environment transaction ~left ~right ~predicate continue
@@ -77,9 +98,12 @@ let rec eval_in :
    from the [Type_op] operator, which sits at the pipeline root and is never
    the input of another relational operator. *)
 and eval_relation_in :
-    'perm 'a. enclosing:Row.t list -> ('perm, 'a) Eval_recurse.eval_relation =
- fun ~enclosing environment transaction plan continue ->
-  eval_in ~enclosing environment transaction plan (function
+    'perm 'a.
+    enclosing:Row.t list ->
+    write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
+    ('perm, 'a) Eval_recurse.eval_relation =
+ fun ~enclosing ~write_transaction environment transaction plan continue ->
+  eval_in ~enclosing ~write_transaction environment transaction plan (function
     | Term.Relation_value relation -> continue relation
     | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
     | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
@@ -91,4 +115,9 @@ and eval_relation_in :
         assert false)
 
 let eval environment transaction plan continue =
-  eval_in ~enclosing:[] environment transaction plan continue
+  eval_in ~enclosing:[] ~write_transaction:None environment transaction plan
+    continue
+
+let eval_write environment transaction plan continue =
+  eval_in ~enclosing:[] ~write_transaction:(Some transaction) environment
+    transaction plan continue
