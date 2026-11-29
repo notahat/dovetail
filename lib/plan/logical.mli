@@ -25,8 +25,8 @@ type t =
   | Project of { input : t; columns : Projection.t }
       (** [Project { input; columns }] narrows [input] to the named [columns],
           in the order given. Mirrors π in the relational algebra. The output
-          schema's [primary_key] is empty regardless of whether [columns]
-          includes the input's PK; see {!Projection.resolve}. *)
+          keeps the input's primary key when every key column is among
+          [columns], and has none otherwise; see {!Projection.resolve}. *)
   | CrossProduct of { left : t; right : t }
       (** [CrossProduct { left; right }] is the cartesian product (×) of the two
           inputs: every (left, right) row pair. The result schema is [left]'s
@@ -65,8 +65,8 @@ type t =
           [value] itself, with no scan or storage involved. Sits at a pipeline's
           root only; the relational operators (Restrict, Project, …) expect
           relation-typed inputs, so a scalar source flows through rungs that
-          match it ([Type_op] today; row-level operators in later slices).
-          Reports [`Read] from {!required_access}. *)
+          match it (currently only [Type_op]). Reports [`Read] from
+          {!required_access}. *)
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           its storage. A leaf operator with no input. Reports [`Write] from

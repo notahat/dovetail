@@ -92,9 +92,7 @@ type t =
           row pair for which [predicate] holds, executed as a nested loop with
           the right side materialised once and the predicate fused into the
           inner loop. Kind construction matches [CrossProduct]: [left]'s fields
-          followed by [right]'s, qualifiers preserved, [primary_key] empty. The
-          multiplicity tag is preserved -- the join cannot introduce duplicates
-          that weren't already implicit in the cross.
+          followed by [right]'s, qualifiers preserved, [primary_key] empty.
 
           Per-pair work is the same as [Filter (CrossProduct ...)]; the node
           exists so that {!Translate} has a place to emit when it recognises an
@@ -102,11 +100,9 @@ type t =
           merge join) have siblings to slot in next to. *)
   | Project of { input : t; columns : Projection.t }
       (** [Project { input; columns }] yields the rows from [input] narrowed to
-          the named [columns], in the order given. The output schema's
-          [primary_key] is always empty -- derived relations don't carry PK
-          information at this point in the project. The multiplicity tag
-          downgrades to [`Bag] because dropping columns can introduce duplicates
-          that weren't present in the input. *)
+          the named [columns], in the order given. The output keeps the input's
+          primary key when every key column is among [columns], and has none
+          otherwise; see {!Projection.resolve}. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] yields a relation whose row kind is
           declared up front. Each row in [rows] is a list of values in the order
@@ -125,10 +121,10 @@ type t =
           {!Row.t} from [fields] and hands it down the pipe as a
           {!Term.Row_value}; the row's field kinds come from the values' scalar
           kinds, and the qualifiers come from the references. Sits at a plan's
-          root only; {!kind_of} raises [Failure] because the operator's result
-          is a row value, not a relation. The [Type_op] evaluator handles a
-          [Row_literal] input specially, computing the corresponding {!Row.kind}
-          directly. *)
+          root only; {!kind_of} must not be called on it, since the operator's
+          result is a row value, not a relation. The [Type_op] evaluator handles
+          a [Row_literal] input specially, computing the corresponding
+          {!Row.kind} directly. *)
   | Row_type_literal of Row.kind
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
@@ -136,24 +132,24 @@ type t =
   | Scalar_literal of Scalar.value
       (** [Scalar_literal value] yields the literal [value] directly — no
           storage, no cursors. {!Eval} hands it down the pipe as a
-          {!Term.Scalar_value}. Sits at a plan's root only; {!kind_of} raises
-          [Failure] because the operator's result is a scalar value, not a
+          {!Term.Scalar_value}. Sits at a plan's root only; {!kind_of} must not
+          be called on it, since the operator's result is a scalar value, not a
           relation. The [Type_op] evaluator handles a [Scalar_literal] input
           specially, computing the corresponding {!Scalar.kind} directly. *)
   | Tables of { input : t }
       (** [Tables { input }] yields a one-column [(name: string)] relation
           listing every table in the catalog [input] produces. {!Eval}
           pattern-matches [input]'s term: a [Catalog_value] streams one row per
-          table in cursor order; anything else raises a user-facing [Failure].
+          table in cursor order. {!Typecheck} has rejected any other input.
           {!kind_of} reports the static result kind unconditionally, so
           [tables | type] falls out of the default dispatch in
           [Eval_type_op.evaluate]. *)
   | Type_op of { input : t }
       (** [Type_op { input }] yields [input]'s relation kind rather than its
           rows. {!Eval} reads the static kind via {!kind_of} without opening any
-          cursors. The node sits at the root of a plan only; {!kind_of} raises
-          [Failure] if called on a [Type_op] directly, since the operator's
-          evaluation result is a kind, not a relation. *)
+          cursors. The node sits at the root of a plan only; {!kind_of} must not
+          be called on a [Type_op] directly, since the operator's evaluation
+          result is a kind, not a relation. *)
   | Requalify of { input : t; qualifier : string option }
       (** [Requalify { input; qualifier }] replaces the qualifier of every field
           of [input]'s row kind with [qualifier]; [None] strips them. {!Eval}
@@ -171,7 +167,12 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     [catalog] supplies the kind for the [FullScan] / [IndexLookup] /
     [IndexedNestedLoopJoin] cases that reference a stored table; the other
     operators compute their kind from their inputs alone. Raises [Failure] when
-    [catalog] has no kind for a referenced table.
+    [catalog] has no kind for a referenced table, or when a [Requalify] would
+    give two fields the same name.
+
+    [plan] must yield a relation: a [Type_op], a type literal, a row or scalar
+    literal, or a [Catalog_source] has no relation kind, and asking for one is a
+    broken invariant ([assert false]), not a recoverable error.
 
     Used by the [type] operator's evaluator to report the type of its input
     without materialising the input. *)

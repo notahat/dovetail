@@ -22,20 +22,14 @@ val translate :
     [NestedLoopJoin (L, R, pred)]. The [IndexLookup] rewrite on
     [Restrict (Scan t, pk = K)] is why the catalog handle is needed.
 
-    [Insert] looks up the target table in the catalog (failing if absent), then
-    -- when the source is a {!Logical.Relation_literal} -- validates that the
-    literal's declared kind is a permutation of the target schema's column names
-    and that each column's kind matches the target schema. Each error message
-    names the offending columns or column/kind pair so the user can locate the
-    mismatch from the wording alone. Non-literal sources translate without
-    shape-level checks; the sink itself enforces column coverage at eval time
-    (insert-from-query is grammatically legal but currently untested).
+    [Insert], [Create_table] and the other write operators translate
+    structurally. [plan] must already have passed {!Typecheck}, which owns the
+    checks on table existence and on an insert source's columns and kinds, so
+    translation validates nothing and does not fail.
 
-    [catalog] is consulted by rewrites and the [Insert] arm both -- currently
-    the [IndexLookup] rewrite (which needs the primary-key column to recognise
-    the pattern) and [Insert] (which needs the target schema). A callback
-    returning [None] for every name is harmless for queries; for an insert it
-    surfaces as the "unknown table" error.
+    [catalog] is consulted only by the rewrites, which need a table's primary
+    key to recognise their patterns. A callback returning [None] for every name
+    is harmless: the rewrites just don't fire.
 
     The [NestedLoopJoin] rewrite fires on shape alone -- it does not inspect
     which inputs [pred] references. So

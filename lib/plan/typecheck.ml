@@ -113,9 +113,8 @@ let render_comparison_operator : Expression.comparison_operator -> string =
   | Greater -> ">"
   | GreaterEqual -> ">="
 
-(* Ordering operators have a meaningful comparison only on kinds with a
-   natural order. Mirrors [Expression]'s internal definition; duplicated
-   here so [Typecheck] does not depend on private [Expression] helpers. *)
+(* Whether [operator] compares by order rather than by equality. Ordering
+   operators have a meaningful result only on kinds with a natural order. *)
 let is_ordering_operator : Expression.comparison_operator -> bool = function
   | Less | LessEqual | Greater | GreaterEqual -> true
   | Equal | NotEqual -> false

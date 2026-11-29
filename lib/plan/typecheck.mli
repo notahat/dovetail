@@ -6,15 +6,14 @@
     than just the first. The pass owns the kind-discipline, column-resolution,
     catalog-existence, and operator-shape checks enumerated by {!error}, with
     one error constructor per check. Two kinds of check live elsewhere by
-    design: structural checks {!Surface_ra.Lower} can make before a catalog is
-    in hand (relation-literal field names and arity) stay there, and checks that
-    depend on runtime values rather than kinds (primary-key collisions on
-    insert, a seeded table's derived kind) stay in {!Eval}.
+    design: structural checks each surface's [Lower] can make before a catalog
+    is in hand (relation-literal field names and arity) stay there, and checks
+    that depend on runtime values rather than kinds (primary-key collisions on
+    insert) stay in {!Eval}.
 
     The success arm returns the input {!Logical.t} unchanged — the pass
-    validates but does not itself produce a typed IR. The shape stays the same
-    once a typed Logical IR replaces the untyped one in a later slice; the
-    success arm widens to that type then. *)
+    validates but does not itself produce a typed IR. If a typed Logical IR
+    replaces the untyped one, the success arm widens to that type. *)
 
 open Dovetail_core
 

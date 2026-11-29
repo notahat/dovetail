@@ -50,10 +50,9 @@ let column_names (row_kind : Row.kind) =
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Mirrors [Physical.format_at]: one header line per operator, inputs
-   indented one level deeper, [Scan] as the only nullary leaf. The 35-line
-   guideline is treated as the same deliberate exception it is in
-   [Physical.format_at] -- one dispatch over the constructors, each arm a
-   single [fprintf] tailored to its operator's parameters. *)
+   indented one level deeper, [Scan] as the only nullary leaf. Long, like
+   [Physical.format_at], because it is one dispatch over the constructors,
+   each arm a single [fprintf] tailored to its operator's parameters. *)
 let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
