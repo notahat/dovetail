@@ -22,30 +22,38 @@ let prompt_for = function `Ra -> "> " | `Sql -> "sql> "
 
 (* Parse [line] with [parse], then lower the resulting AST with [lower].
    The two stages fail differently: [parse] returns an [Error] for a syntax
-   error, while [lower] raises [Failure] for a validation error the grammar
+   error, with the offset where it failed when the surface's parser knows
+   it, while [lower] raises [Failure] for a validation error the grammar
    can't catch (e.g. a relation literal whose row arity doesn't match its
    declared type). Both are user-reachable, so the failed stage is tagged so
    the caller can label the two kinds distinctly. *)
 let parse_then_lower parse lower line =
   match parse line with
-  | Error message -> Error (`Parse message)
+  | Error (message, offset) -> Error (`Parse (message, offset))
   | Ok ast -> (
       try Ok (lower ast) with Failure message -> Error (`Lower message))
 
 (* Parse and lower [line] with the chosen surface's pair. The two surfaces
    have distinct ASTs but lower to the same {!Plan.Logical.t}, so the [Ok]
-   type unifies here even though the parse/lower pair differs by surface. *)
+   type unifies here even though the parse/lower pair differs by surface.
+   Only the RA parser reports where an error is. *)
 let parse_and_lower surface line =
   match surface with
   | `Ra ->
       let parse line =
         Result.map_error
-          (fun (error : Surface_ra.Parser.error) -> error.message)
+          (fun ({ message; offset } : Surface_ra.Parser.error) ->
+            (message, Some offset))
           (Surface_ra.Parser.parse line)
       in
       parse_then_lower parse Surface_ra.Lower.lower line
   | `Sql ->
-      parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
+      let parse line =
+        Result.map_error
+          (fun message -> (message, None))
+          (Surface_sql.Parser.parse line)
+      in
+      parse_then_lower parse Surface_sql.Lower.lower line
 
 (* Translate [logical_plan] inside [transaction] and, when the matching
    [show_*] flag is true, dump the logical and/or chosen physical plan to
@@ -122,12 +130,18 @@ let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
 
 (* Process one input line: parse and lower with [surface]'s pair, then
    evaluate and print. Parse, lowering, and eval errors all land in [output]
-   as a [parse error: ...] or [error: ...] line; nothing is raised, so the
-   read loop survives any single bad line. *)
+   as a [parse error: ...] or [error: ...] line, and a parse error with an
+   offset is followed by the line it's on, pointing at it. Nothing is
+   raised, so the read loop survives any single bad line. *)
 let process_line environment ~output ~show_logical ~show_physical ~surface line
     =
   match parse_and_lower surface line with
-  | Error (`Parse message) -> Format.fprintf output "parse error: %s@." message
+  | Error (`Parse (message, offset)) ->
+      Format.fprintf output "parse error: %s@\n" message;
+      Option.iter
+        (fun offset -> Error_pointer.format output ~input:line ~offset)
+        offset;
+      Format.pp_print_flush output ()
   | Error (`Lower message) -> Format.fprintf output "error: %s@." message
   | Ok logical_plan ->
       evaluate_and_print environment ~output ~show_logical ~show_physical

@@ -311,7 +311,9 @@ steps 28 to 31 needs multi-line input.
       REPL prints the line holding the offset, indented two spaces, and a
       `^` under the failing column. A small pure module in `frontend` finds
       the line and column, with unit tests; `test_repl`'s parse error
-      expectations gain the two lines.
+      expectations gain the two lines. **Done**, as `Error_pointer`. The
+      existing `test_repl` checks match substrings, so they stayed as they
+      were, and one new test checks the caret.
     - **32c. The unfinished-query check**, a pure function in a new
       `frontend` module: a query is unfinished while more `(`, `[` and `{`
       are open than closed, ignoring those inside strings, or when its last

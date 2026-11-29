@@ -34,9 +34,11 @@ val run :
     [read_line] is responsible for showing it, so a line editor can redraw the
     prompt as the user edits. [output] is flushed before each read. Empty or
     whitespace-only lines are skipped silently; non-empty lines that fail to
-    parse, or that fail during evaluation, produce a one-line error to [output]
-    and the loop continues. Every response to a non-empty line, result or error,
-    is followed by a blank line to set it apart from the next prompt.
+    parse, or that fail during evaluation, produce an error to [output] and the
+    loop continues. An error is one line, except that an RA parse error is
+    followed by the input line, with a caret under where parsing failed. Every
+    response to a non-empty line, result or error, is followed by a blank line
+    to set it apart from the next prompt.
 
     [?surface] selects which parser/lower pair processes each line; it defaults
     to [`Ra], matching the binary's no-flag default.

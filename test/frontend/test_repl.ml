@@ -312,6 +312,11 @@ let test_parse_error_shows_the_message_after_the_prefix () =
   check_contains "parse error message" output
     "parse error: \"and\" is a reserved word"
 
+let test_parse_error_points_at_the_failing_column () =
+  let output = run_with_input [ "users | project (id" ] in
+  check_contains "pointer" output
+    "parse error: expected ')'\n  users | project (id\n                     ^\n"
+
 let test_cross_call_prints_combined_rows () =
   let output = run_with_input [ "cross(users, orders)" ] in
   check_contains "cross heading" output
@@ -813,6 +818,8 @@ let () =
             `Quick test_reports_typecheck_errors_that_used_to_crash;
           Alcotest.test_case "aparse error shows the message after the prefix"
             `Quick test_parse_error_shows_the_message_after_the_prefix;
+          Alcotest.test_case "a parse error points at the failing column" `Quick
+            test_parse_error_points_at_the_failing_column;
           Alcotest.test_case "aunknown table reports an error and continues"
             `Quick test_unknown_table_reports_error_and_continues;
           Alcotest.test_case "across call prints the combined rows" `Quick

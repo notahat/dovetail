@@ -170,6 +170,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
 | Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |
 | RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
+| Parse error caret under the failing column (RA only) | `Error_pointer.format` (`frontend/error_pointer.ml`); offset from `Surface_ra.Parser.error` |
 | psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |
 | `--demo-data` seed script | `Demo_data.script`, `Demo_data.run` (`frontend/demo_data.ml`) |
 | Executable entry point | `bin/main.ml` (`main`) |
