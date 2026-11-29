@@ -11,9 +11,11 @@
     stay there, and checks that depend on runtime values rather than kinds
     (primary-key collisions on insert) stay in {!Eval}.
 
-    The walk learns what each operator's input yields from {!Plan_kind}, and
-    reports errors as {!Typecheck_error.t}s, re-exported here as {!error} along
-    with {!render} so callers need only this module.
+    The walk learns what each operator's input yields from {!Plan_kind}, hands
+    an insert's own checks to {!Insert_check} and the checks on a declared
+    relation kind to {!Relation_kind_check}, and reports errors as
+    {!Typecheck_error.t}s, re-exported here as {!error} along with {!render} so
+    callers need only this module.
 
     The success arm returns the input {!Logical.t} unchanged — the pass
     validates but does not itself produce a typed IR. If a typed Logical IR

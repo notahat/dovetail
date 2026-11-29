@@ -1,0 +1,24 @@
+(** The checks {!Typecheck} makes on an [Insert] node itself.
+
+    An insert writes its source's rows into a stored table, matching columns by
+    bare name, qualifiers ignored. These checks find the target table in the
+    catalog snapshot and compare the source's columns against it. Checking the
+    source sub-plan for errors of its own, and that it yields a relation or a
+    row at all, is the walker's job in {!Typecheck}. *)
+
+open Dovetail_core
+
+val check :
+  catalog:Catalog.kind ->
+  table:string ->
+  source:Logical.t ->
+  is_source_clean:bool ->
+  Typecheck_error.t list
+(** [check ~catalog ~table ~source ~is_source_clean] reports an unknown target
+    [table] or, when the target exists, the source's column mismatches: repeated
+    bare names first, then a differing column set, then per-column kind
+    mismatches, each check running only when the one before it found nothing.
+    The column checks are skipped unless [is_source_clean], since a source with
+    errors of its own has a degraded kind that would produce false mismatches,
+    and for a source that is neither a relation nor a row, whose rung error the
+    walker reports. *)

@@ -16,98 +16,6 @@ let is_ordered_kind : Scalar.kind -> bool = function
   | Int64 | String -> true
   | Bool -> false
 
-(* Symmetric difference of [expected] and [actual] as two lists: the names
-   in [expected] but not in [actual] and the names in [actual] but not in
-   [expected]. Each result preserves the order of its source list. *)
-let multiset_difference ~expected ~actual =
-  let missing = List.filter (fun name -> not (List.mem name actual)) expected in
-  let extra = List.filter (fun name -> not (List.mem name expected)) actual in
-  (missing, extra)
-
-(* The bare names that appear more than once in [row_kind], each once, in
-   order of first appearance. *)
-let rec repeated_bare_names (row_kind : Row.kind) =
-  match row_kind with
-  | [] -> []
-  | field :: rest ->
-      let has_same_name (other : Row.field) = other.name = field.name in
-      let others = List.filter (fun other -> not (has_same_name other)) rest in
-      if List.exists has_same_name rest then
-        field.name :: repeated_bare_names others
-      else repeated_bare_names others
-
-(* Check that no two of [source_row_kind]'s fields share a bare name, since
-   insert matches columns by bare name. Emits one [Insert_repeated_column]
-   per repeated name. *)
-let check_insert_repeated_columns ~table_name ~(source_row_kind : Row.kind) :
-    error list =
-  List.map
-    (fun column -> Insert_repeated_column { table_name; column })
-    (repeated_bare_names source_row_kind)
-
-(* Check that [source_row_kind]'s bare names are a permutation of
-   [target_kind]'s. Emits a single [Insert_column_mismatch] carrying both
-   halves of the symmetric difference, so the renderer can produce one
-   combined message rather than splitting the report into two passes. *)
-let check_insert_columns ~table_name ~(target_kind : Relation.kind)
-    ~(source_row_kind : Row.kind) : error list =
-  let target_column_names =
-    List.map (fun (field : Row.field) -> field.name) target_kind.row_kind
-  in
-  let source_column_names =
-    List.map (fun (field : Row.field) -> field.name) source_row_kind
-  in
-  let missing, extra =
-    multiset_difference ~expected:target_column_names
-      ~actual:source_column_names
-  in
-  if missing = [] && extra = [] then []
-  else [ Insert_column_mismatch { table_name; missing; extra } ]
-
-(* Check that each field in [source_row_kind] has the same scalar kind as
-   the target column with the same bare name. Emits one
-   [Insert_kind_mismatch] per mismatching column, in source row-order.
-
-   Precondition: column names have already agreed via
-   [check_insert_columns], so every source field has a matching target
-   field. *)
-let check_insert_value_kinds ~table_name ~(target_kind : Relation.kind)
-    ~(source_row_kind : Row.kind) : error list =
-  List.filter_map
-    (fun (source_field : Row.field) ->
-      let target_field =
-        List.find
-          (fun (field : Row.field) -> field.name = source_field.name)
-          target_kind.row_kind
-      in
-      if source_field.kind = target_field.kind then None
-      else
-        Some
-          (Insert_kind_mismatch
-             {
-               table_name;
-               column = source_field.name;
-               expected = target_field.kind;
-               actual = source_field.kind;
-             }))
-    source_row_kind
-
-(* Errors from matching [source_row_kind] against [target_kind] by bare
-   name, qualifiers ignored: repeated bare names first, then the column set,
-   then per-column kinds. Each check runs only when the one before it
-   passed, since comparing mismatched names produces noise. *)
-let check_insert_source_columns ~table_name ~target_kind ~source_row_kind =
-  let repeated_errors =
-    check_insert_repeated_columns ~table_name ~source_row_kind
-  in
-  if repeated_errors <> [] then repeated_errors
-  else
-    let column_errors =
-      check_insert_columns ~table_name ~target_kind ~source_row_kind
-    in
-    if column_errors <> [] then column_errors
-    else check_insert_value_kinds ~table_name ~target_kind ~source_row_kind
-
 (* A cross product's two sides must not share a column: the result would
    have two columns with the same qualifier and name, which no reference
    could tell apart. *)
@@ -220,190 +128,6 @@ let check_column_references ~operator ~row_kind references : error list =
                { column_reference = reference; scope = [ row_kind ]; operator }))
     references
 
-(* Walk one row of a [Relation_literal], pairing each cell's value with the
-   declared kind's field at the same position and emitting one
-   [Relation_literal_kind_mismatch] per cell whose scalar kind disagrees.
-   [row_index] is quoted into each error so the user can locate the offending
-   row in source order.
-
-   Precondition: [row] has the same length as [row_kind]. Lower's
-   alignment step has already established this; a length mismatch here
-   would be an internal invariant violation. *)
-let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
-    (row : Scalar.value list) : error list =
-  List.mapi
-    (fun column_index value ->
-      let field = List.nth row_kind column_index in
-      let actual_kind = Scalar.kind_of value in
-      if actual_kind = field.kind then None
-      else
-        Some
-          (Relation_literal_kind_mismatch
-             {
-               row_index;
-               column = field.name;
-               expected = field.kind;
-               actual = actual_kind;
-             }))
-    row
-  |> List.filter_map (fun result -> result)
-
-(* Walk every row of a [Relation_literal] in source order, accumulating
-   per-cell kind mismatches across all rows. *)
-let check_relation_literal ~(kind : Relation.kind)
-    ~(rows : Scalar.value list list) : error list =
-  List.concat
-    (List.mapi
-       (fun row_index row ->
-         check_relation_literal_row ~row_index ~row_kind:kind.row_kind row)
-       rows)
-
-(* Walk [items] left-to-right and return the names that appear more than
-   once, in order of second appearance. The result has one entry per
-   duplicate occurrence beyond the first, mirroring the per-occurrence
-   error policy used elsewhere in this module. *)
-let duplicates_in_order items =
-  let rec walk seen duplicates = function
-    | [] -> List.rev duplicates
-    | item :: rest ->
-        if List.mem item seen then walk seen (item :: duplicates) rest
-        else walk (item :: seen) duplicates rest
-  in
-  walk [] [] items
-
-(* Errors in a [Relation_literal]'s key: each key column that isn't a
-   declared column, or else one error per key value that more than one row
-   has, in order of first repeat. A literal with no key has no key errors.
-
-   Precondition: every row has one value per declared column, as Lower
-   guarantees. *)
-let check_relation_literal_key ~(kind : Relation.kind)
-    ~(rows : Scalar.value list list) : error list =
-  let field_names =
-    List.map (fun (field : Row.field) -> field.name) kind.row_kind
-  in
-  let key_names = Relation.primary_key_names kind in
-  let unknown_key_names =
-    List.filter (fun name -> not (List.mem name field_names)) key_names
-  in
-  let key_of row =
-    let named_values = List.combine field_names row in
-    List.map (fun name -> (name, List.assoc name named_values)) key_names
-  in
-  match (key_names, unknown_key_names) with
-  | [], _ -> []
-  | _, [] ->
-      let add_if_new found key =
-        if List.mem key found then found else found @ [ key ]
-      in
-      let repeated_keys =
-        List.fold_left add_if_new []
-          (duplicates_in_order (List.map key_of rows))
-      in
-      List.map (fun key -> Relation_literal_repeated_key { key }) repeated_keys
-  | _, unknown ->
-      List.map
-        (fun column -> Relation_literal_unknown_key_column { column })
-        unknown
-
-(* Check that storage can key a table of [kind]: by a single [Int64] column.
-   A key column named twice counts once, since that is reported as a
-   duplicate. An unknown key column is reported elsewhere, so its kind isn't
-   checked here. *)
-let check_key_storable ~table_name (kind : Relation.kind) : error list =
-  let add_if_new columns column =
-    if List.mem column columns then columns else columns @ [ column ]
-  in
-  let columns =
-    List.fold_left add_if_new [] (Relation.primary_key_names kind)
-  in
-  match columns with
-  | [] -> []
-  | [ column ] -> (
-      match
-        List.find_opt
-          (fun (field : Row.field) -> field.name = column)
-          kind.row_kind
-      with
-      | None | Some { kind = Int64; _ } -> []
-      | Some field ->
-          [
-            Create_table_unsupported_key_kind
-              { table_name; column; kind = field.kind };
-          ])
-  | columns ->
-      (* TODO(composite-pk): accept a composite key once storage can hold
-         one. *)
-      [ Create_table_composite_key { table_name; columns } ]
-
-(* Run the static-shape checks on the [kind] a create gives its new
-   table, whether declared or taken from a seed source: non-empty fields;
-   no two fields with the same bare name; a key; key columns drawn from the
-   field list; no duplicate key columns; a key storage can hold. Errors
-   accumulate so a kind with
-   several flaws reports all of them in one pass. *)
-let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
-  let field_names =
-    List.map (fun (field : Row.field) -> field.name) kind.row_kind
-  in
-  let no_fields_errors =
-    if field_names = [] then [ Create_table_no_fields { table_name } ] else []
-  in
-  let repeated_column_errors =
-    List.map
-      (fun column -> Create_table_repeated_column { table_name; column })
-      (repeated_bare_names kind.row_kind)
-  in
-  let primary_key = Relation.primary_key_names kind in
-  let no_key_errors =
-    if primary_key = [] then [ Create_table_no_key { table_name } ] else []
-  in
-  (* Skip the PK-membership check when the field list is empty: every PK
-     column would trivially be "unknown", which is just noise atop the
-     no-fields error. *)
-  let primary_key_unknown_errors =
-    if field_names = [] then []
-    else
-      List.filter_map
-        (fun column ->
-          if List.mem column field_names then None
-          else
-            Some
-              (Create_table_primary_key_unknown_column { table_name; column }))
-        primary_key
-  in
-  let primary_key_duplicate_errors =
-    List.map
-      (fun column ->
-        Create_table_primary_key_duplicate_column { table_name; column })
-      (duplicates_in_order primary_key)
-  in
-  no_fields_errors @ repeated_column_errors @ no_key_errors
-  @ primary_key_unknown_errors @ primary_key_duplicate_errors
-  @ check_key_storable ~table_name kind
-
-(* Errors specific to an [Insert] node: the target table's existence, then
-   the source's columns matched against the target's by bare name. The
-   column checks run only when [is_source_clean], since a source with
-   errors of its own has a degraded kind that would produce false
-   mismatches, and only for a relation or row source, since any other rung
-   has already been reported as a rung error. *)
-let check_insert ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
-    ~is_source_clean : error list =
-  match List.assoc_opt table catalog.relation_kinds with
-  | None -> [ Unknown_table { operator = "insert"; table_name = table } ]
-  | Some target_kind -> (
-      let check_source_row_kind source_row_kind =
-        if is_source_clean then
-          check_insert_source_columns ~table_name:table ~target_kind
-            ~source_row_kind
-        else []
-      in
-      match Plan_kind.derive ~catalog source with
-      | Relation source_kind -> check_source_row_kind source_kind.row_kind
-      | Row source_row_kind -> check_source_row_kind source_row_kind
-      | Scalar _ | Catalog _ | Kind _ -> [])
-
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. [enclosing] holds the row kinds around
    [plan], innermost first, when [plan] is a subquery; names in [plan]'s
@@ -416,8 +140,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       | Some _ -> []
       | None -> [ Unknown_table { operator = "scan"; table_name = table } ])
   | Relation_literal { kind; rows } ->
-      check_relation_literal ~kind ~rows
-      @ check_relation_literal_key ~kind ~rows
+      Relation_kind_check.check_relation_literal ~kind ~rows
   | Scalar_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Catalog_source ->
       []
@@ -439,7 +162,8 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         match Plan_kind.derive ~catalog source with
         | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
-              check_new_table_kind ~table_name new_table_kind
+              Relation_kind_check.check_new_table_kind ~table_name
+                new_table_kind
             else []
         | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
         | Scalar _ | Row _ | Catalog _ | Kind _ ->
@@ -464,7 +188,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       let repeated_column_errors row_kind =
         List.map
           (fun column -> Requalify_repeated_column { qualifier; column })
-          (repeated_bare_names row_kind)
+          (Row.repeated_bare_names row_kind)
       in
       let requalify_errors =
         match Plan_kind.derive ~catalog input with
@@ -536,7 +260,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         | actual -> [ Insert_source_wrong_rung { table_name = table; actual } ]
       in
       let insert_errors =
-        check_insert ~catalog ~table ~source
+        Insert_check.check ~catalog ~table ~source
           ~is_source_clean:(source_errors = [])
       in
       source_errors @ rung_errors @ insert_errors

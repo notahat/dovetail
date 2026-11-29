@@ -61,6 +61,12 @@ val kind_of_fields : (column_reference * Scalar.value) list -> kind
     [qualifier = None] and [(users.id = 1)] one with [qualifier = Some "users"].
 *)
 
+val repeated_bare_names : kind -> string list
+(** [repeated_bare_names row_kind] lists each bare name that more than one of
+    [row_kind]'s fields has, whatever their qualifiers, once each, in order of
+    first appearance. Empty when every bare name is unique. Operators that match
+    or requalify columns by bare name report these as collisions. *)
+
 val requalify_kind : qualifier:string option -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier row_kind] returns [row_kind] with every field's
     qualifier replaced by [qualifier], so [None] strips them. Returns

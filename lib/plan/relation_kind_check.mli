@@ -1,0 +1,27 @@
+(** The checks {!Typecheck} makes on a relation kind a query declares, rather
+    than one it reads from the catalog.
+
+    Two operators bring a kind of their own: a relation literal, whose rows must
+    fit the kind it declares, and a [Create_table], whose new table's kind must
+    be one storage can hold. Neither check consults the catalog; whether the new
+    table's name is free is the walker's job in {!Typecheck}. *)
+
+open Dovetail_core
+
+val check_relation_literal :
+  kind:Relation.kind -> rows:Scalar.value list list -> Typecheck_error.t list
+(** [check_relation_literal ~kind ~rows] reports each cell whose scalar kind
+    differs from [kind]'s field at that position, row by row in source order,
+    then the key's errors: each key column that isn't a declared column, or else
+    one error per key value that more than one row has.
+
+    Pre: every row has one value per declared field, as each surface's [Lower]
+    guarantees. *)
+
+val check_new_table_kind :
+  table_name:string -> Relation.kind -> Typecheck_error.t list
+(** [check_new_table_kind ~table_name kind] reports every flaw in the [kind] a
+    create gives its new table, whether declared or taken from a seed source: no
+    fields, two fields with the same bare name, no key, a key column not among
+    the fields, a key column named twice, and a key storage can't hold (more
+    than one column, or a column other than [int64]). *)

@@ -62,6 +62,16 @@ let find_bare_name_collision (row_kind : kind) =
   in
   scan row_kind
 
+let rec repeated_bare_names (row_kind : kind) =
+  match row_kind with
+  | [] -> []
+  | field :: rest ->
+      let has_same_name (other : field) = other.name = field.name in
+      let others = List.filter (fun other -> not (has_same_name other)) rest in
+      if List.exists has_same_name rest then
+        field.name :: repeated_bare_names others
+      else repeated_bare_names others
+
 let kind_of_fields fields : kind =
   List.map
     (fun ((reference : column_reference), value) : field ->

@@ -269,9 +269,42 @@ let test_format_preserves_qualifiers () =
     "(users.id = 1, users.name = \"Alice\")"
     (format_value_to_string row)
 
+let test_repeated_bare_names_is_empty_when_names_are_unique () =
+  Alcotest.(check (list string))
+    "no repeats" []
+    (Row.repeated_bare_names users_row_kind)
+
+let test_repeated_bare_names_ignores_qualifiers () =
+  Alcotest.(check (list string))
+    "users.id and orders.id share a bare name" [ "id" ]
+    (Row.repeated_bare_names cross_product_row_kind)
+
+let test_repeated_bare_names_lists_each_name_once_in_first_order () =
+  let row_kind : Row.kind =
+    [
+      { name = "b"; kind = Int64; qualifier = None };
+      { name = "a"; kind = Int64; qualifier = None };
+      { name = "b"; kind = Int64; qualifier = Some "t" };
+      { name = "a"; kind = Int64; qualifier = Some "t" };
+      { name = "b"; kind = Int64; qualifier = Some "u" };
+    ]
+  in
+  Alcotest.(check (list string))
+    "b then a, once each" [ "b"; "a" ]
+    (Row.repeated_bare_names row_kind)
+
 let () =
   Alcotest.run "row"
     [
+      ( "repeated_bare_names",
+        [
+          Alcotest.test_case "is empty when names are unique" `Quick
+            test_repeated_bare_names_is_empty_when_names_are_unique;
+          Alcotest.test_case "ignores qualifiers" `Quick
+            test_repeated_bare_names_ignores_qualifiers;
+          Alcotest.test_case "lists each name once, in first-appearance order"
+            `Quick test_repeated_bare_names_lists_each_name_once_in_first_order;
+        ] );
       ( "find_field",
         [
           Alcotest.test_case
