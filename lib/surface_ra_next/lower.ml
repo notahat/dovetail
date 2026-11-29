@@ -1,6 +1,7 @@
 module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 module Row = Dovetail_core.Row
+module Scalar = Dovetail_core.Scalar
 
 (* The values of [arguments], which must all be positional. Fails, naming
    [function_name], on a named argument. *)
@@ -31,23 +32,78 @@ let lower_attribute (ast : Ast.t) : Row.column_reference =
   match ast with
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
-  | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ | Row _ ->
+  | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ | Row _ | Relation _
+    ->
       failwith "project: expected an attribute name"
 
-(* The row literal with [fields]. Fails on an attribute that appears twice,
+(* Fails on an attribute that appears twice in a row literal's [fields],
    qualifier and name alike. *)
+let rec check_for_repeated_attributes (fields : Ast.field list) =
+  match fields with
+  | [] -> ()
+  | (attribute, _) :: rest ->
+      if List.mem_assoc attribute rest then
+        failwith
+          (Printf.sprintf "Row: attribute %s appears twice"
+             (Row.format_column_reference attribute));
+      check_for_repeated_attributes rest
+
 let lower_row fields : Plan.Logical.t =
-  let rec check_for_repeats = function
-    | [] -> ()
-    | (attribute, _) :: rest ->
-        if List.mem_assoc attribute rest then
-          failwith
-            (Printf.sprintf "Row: attribute %s appears twice"
-               (Row.format_column_reference attribute));
-        check_for_repeats rest
-  in
-  check_for_repeats fields;
+  check_for_repeated_attributes fields;
   Row_literal { fields }
+
+(* [fields]' attributes in braces, as in [{id, users.name}]. *)
+let describe_attributes (fields : Ast.field list) =
+  let names =
+    List.map
+      (fun (attribute, _) -> Row.format_column_reference attribute)
+      fields
+  in
+  "{" ^ String.concat ", " names ^ "}"
+
+(* [row]'s values in the order of [first_row]'s attributes. Fails unless the
+   two rows have the same attributes. Neither row may repeat an attribute. *)
+let values_in_order_of ~first_row (row : Ast.field list) =
+  let has_attribute_of_first_row (attribute, _) =
+    List.mem_assoc attribute row
+  in
+  if
+    List.length row <> List.length first_row
+    || not (List.for_all has_attribute_of_first_row first_row)
+  then
+    failwith
+      (Printf.sprintf
+         "Relation literal: rows have different attributes: %s and %s"
+         (describe_attributes first_row)
+         (describe_attributes row));
+  List.map (fun (attribute, _) -> List.assoc attribute row) first_row
+
+(* The heading field for a row literal's [field]: its attribute, with the
+   type of its value. *)
+let heading_field ((attribute : Row.column_reference), value) : Row.field =
+  {
+    qualifier = attribute.qualifier;
+    name = attribute.name;
+    kind = Scalar.kind_of value;
+  }
+
+(* The relation literal with [rows]. Its type comes from the first row: each
+   attribute, in that row's order, with the type of its value. Every other
+   row must have the same attributes, in any order, and its values are put in
+   the first row's order. The relation has no key, since nothing marks one.
+   Fails on rows with different attributes, or a repeated attribute within a
+   row. Whether the values' types agree is checked later, by typecheck. *)
+let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
+  List.iter check_for_repeated_attributes rows;
+  match rows with
+  | [] -> assert false (* the parser requires at least one row *)
+  | first_row :: _ ->
+      Relation_literal
+        {
+          kind =
+            { row_kind = List.map heading_field first_row; refinements = [] };
+          rows = List.map (values_in_order_of ~first_row) rows;
+        }
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table. [context] names
@@ -76,6 +132,9 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
            name)
   | Row _ ->
       failwith (Printf.sprintf "%s: expected an expression, got a row" context)
+  | Relation _ ->
+      failwith
+        (Printf.sprintf "%s: expected an expression, got a relation" context)
 
 (* The plan [ast] means in a relation position. [context] names the function
    whose argument this is, or ["Query"] for a whole query, for the error on
@@ -90,6 +149,7 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
+  | Relation rows -> lower_relation_literal rows
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
         (Printf.sprintf "%s: expected a relation, got an expression" context)

@@ -248,6 +248,72 @@ let test_rejects_a_row_where_an_expression_is_expected () =
          positional (Row [ ({ qualifier = None; name = "id" }, Int64 1L) ]);
        ])
 
+let id : Dovetail_core.Row.column_reference = { qualifier = None; name = "id" }
+
+let name : Dovetail_core.Row.column_reference =
+  { qualifier = None; name = "name" }
+
+let test_lowers_a_relation_inferring_its_type_from_the_first_row () =
+  Alcotest.check logical_testable "[{id: 1, name: \"Alice\"}, ...]"
+    (Relation_literal
+       {
+         kind =
+           {
+             row_kind =
+               [
+                 { qualifier = None; name = "id"; kind = Int64 };
+                 { qualifier = None; name = "name"; kind = String };
+               ];
+             refinements = [];
+           };
+         rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
+       })
+    (Lower.lower
+       (Relation
+          [
+            [ (id, Int64 1L); (name, String "Alice") ];
+            [ (id, Int64 2L); (name, String "Bob") ];
+          ]))
+
+let test_puts_each_rows_values_in_the_first_rows_order () =
+  match
+    Lower.lower
+      (Relation
+         [
+           [ (id, Int64 1L); (name, String "Alice") ];
+           [ (name, String "Bob"); (id, Int64 2L) ];
+         ])
+  with
+  | Relation_literal { rows; _ } ->
+      Alcotest.(check bool)
+        "second row reordered" true
+        (rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ])
+  | _ -> Alcotest.fail "expected a relation literal"
+
+let test_rejects_rows_with_different_attributes () =
+  let message =
+    "Relation literal: rows have different attributes: {id, name} and {id}"
+  in
+  check_lowering_fails "missing attribute" message
+    (Relation [ [ (id, Int64 1L); (name, String "Alice") ]; [ (id, Int64 2L) ] ]);
+  check_lowering_fails "different attribute"
+    "Relation literal: rows have different attributes: {id} and {users.id}"
+    (Relation
+       [
+         [ (id, Int64 1L) ];
+         [ ({ qualifier = Some "users"; name = "id" }, Int64 2L) ];
+       ])
+
+let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
+  check_lowering_fails "repeated" "Row: attribute id appears twice"
+    (Relation [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ])
+
+let test_rejects_a_relation_where_an_expression_is_expected () =
+  check_lowering_fails "relation predicate"
+    "restrict: expected an expression, got a relation"
+    (call "restrict"
+       [ positional users; positional (Relation [ [ (id, Int64 1L) ] ]) ])
+
 let () =
   Alcotest.run "ra_next_lower"
     [
@@ -317,5 +383,18 @@ let () =
             test_rejects_a_row_with_a_repeated_attribute;
           Alcotest.test_case "rejects a row where an expression is expected"
             `Quick test_rejects_a_row_where_an_expression_is_expected;
+          Alcotest.test_case
+            "lowers a relation, inferring its type from the first row" `Quick
+            test_lowers_a_relation_inferring_its_type_from_the_first_row;
+          Alcotest.test_case "puts each row's values in the first row's order"
+            `Quick test_puts_each_rows_values_in_the_first_rows_order;
+          Alcotest.test_case "rejects rows with different attributes" `Quick
+            test_rejects_rows_with_different_attributes;
+          Alcotest.test_case
+            "rejects a relation with a repeated attribute in a row" `Quick
+            test_rejects_a_relation_with_a_repeated_attribute_in_a_row;
+          Alcotest.test_case
+            "rejects a relation where an expression is expected" `Quick
+            test_rejects_a_relation_where_an_expression_is_expected;
         ] );
     ]

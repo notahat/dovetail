@@ -526,6 +526,28 @@ let test_ra_next_type_of_a_row_is_a_row_type () =
   let output = run_with_input ~surface:`Ra_next [ "{id: 1} | type" ] in
   check_contains "row type" output "{id: int64}"
 
+let test_ra_next_prints_named_rows_as_a_positional_relation () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "[{id: 1, name: \"Alice\"}, {name: \"Bob\", id: 2}]" ]
+  in
+  check_contains "positional relation" output
+    "{id, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
+
+let test_ra_next_restricts_a_relation_literal () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "[{id: 1}, {id: 2}, {id: 3}] | restrict id >= 2" ]
+  in
+  check_contains "kept rows" output "{id}[\n  (2),\n  (3)\n]"
+
+let test_ra_next_reports_a_type_mismatch_between_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "[{id: 1}, {id: \"two\"}]" ]
+  in
+  check_contains "type mismatch" output
+    "error: Relation literal: row 1: column \"id\" expects int64, got string"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -672,5 +694,12 @@ let () =
             test_ra_next_prints_a_row_literal_as_written;
           Alcotest.test_case "ra-next type of a row is a row type" `Quick
             test_ra_next_type_of_a_row_is_a_row_type;
+          Alcotest.test_case
+            "ra-next prints named rows as a positional relation" `Quick
+            test_ra_next_prints_named_rows_as_a_positional_relation;
+          Alcotest.test_case "ra-next restricts a relation literal" `Quick
+            test_ra_next_restricts_a_relation_literal;
+          Alcotest.test_case "ra-next reports a type mismatch between rows"
+            `Quick test_ra_next_reports_a_type_mismatch_between_rows;
         ] );
     ]

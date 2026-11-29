@@ -202,6 +202,13 @@ can bring their own data.
      expressions in a row yet. A row needs at least one attribute, and an
      attribute written twice is an error. A qualified attribute prints bare
      unless it collides, so `{users.id: 1}` prints as `{id: 1}`.
+   - **Relations with named rows.** **Done**: `[{id: 1}, {id: 2}]` lowers
+     to the existing `Relation_literal`, with its type taken from the first
+     row and no key. The other rows may list the same attributes in any
+     order. `[]` is a parse error until step 9 gives empty relations a
+     type. Two rough edges come from `Relation_literal` itself: duplicate
+     rows are kept, as in `[{id: 1}, {id: 1}]`, and typecheck's type
+     mismatch message counts rows from 0, so the second row is "row 1".
 9. **Type literals**: row and relation types, `key`, and empty relations.
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names

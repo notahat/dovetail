@@ -34,11 +34,16 @@ type t =
   | Not of t  (** [not operand]. *)
   | Call of { name : string; arguments : argument list }
       (** A function call, such as [cross(users, orders)]. *)
-  | Row of
-      (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list
+  | Row of field list
       (** A row literal, such as [{id: 1, name: "Alice"}]: one or more
           attributes, each with a constant value, in the order written. *)
+  | Relation of field list list
+      (** A relation literal with named rows, such as [[{id: 1}, {id: 2}]]: one
+          or more rows, in the order written. *)
 
 and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written
     [on: value], and [None] for a positional one. *)
+
+and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
+(** One attribute of a row literal, with its value. *)

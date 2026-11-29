@@ -143,19 +143,27 @@ let argument_list expression =
   | _ -> comma_separated (argument expression) )
   <* whitespace <* expect ')'
 
-(* A row literal: one or more comma-separated fields in braces, as in
-   [{id: 1, name: "Alice"}]. *)
-let row =
-  char '{' *> commit *> whitespace *> comma_separated row_field
+(* The fields of a row literal: one or more, comma-separated, in braces, as
+   in [{id: 1, name: "Alice"}]. *)
+let row_fields =
+  expect '{' *> commit *> whitespace *> comma_separated row_field
   <* whitespace <* expect '}'
-  >>| fun fields -> Ast.Row fields
+
+let row = row_fields >>| fun fields -> Ast.Row fields
+
+(* A relation literal with named rows: one or more comma-separated rows in
+   brackets, as in [[{id: 1}, {id: 2}]]. *)
+let relation =
+  char '[' *> commit *> whitespace *> comma_separated row_fields
+  <* whitespace <* expect ']'
+  >>| fun rows -> Ast.Relation rows
 
 (* Succeeds when the input starts a value, rather than an operator, a comma,
    a closing parenthesis or the end of the input. Consumes input when it
    succeeds, so it only suits deciding which error to report. *)
 let starts_value =
   peek_char >>= function
-  | Some ('"' | '-' | '(' | '{' | '0' .. '9') -> return ()
+  | Some ('"' | '-' | '(' | '{' | '[' | '0' .. '9') -> return ()
   | Some character when is_letter character -> (
       word >>= function
       | "and" | "or" -> fail "expected a value"
@@ -177,15 +185,16 @@ let named_value argument_expression =
       *> fail "a call inside an argument needs parentheses"
   <|> return (Ast.Name first)
 
-(* A single value: a constant, a row, a parenthesised expression, or
-   something starting with a name. Parentheses only group, so they leave no
-   node. [expression] parses the expression inside grouping parentheses, and
-   [argument_expression] each argument of a call. *)
+(* A single value: a constant, a row, a relation, a parenthesised
+   expression, or something starting with a name. Parentheses only group, so
+   they leave no node. [expression] parses the expression inside grouping
+   parentheses, and [argument_expression] each argument of a call. *)
 let value ~expression ~argument_expression =
   let literal = scalar >>| fun value -> Ast.Literal value in
   peek_char >>= function
   | Some ('"' | '-' | '0' .. '9') -> literal
   | Some '{' -> row
+  | Some '[' -> relation
   | Some '(' ->
       char '(' *> commit *> whitespace *> expression <* whitespace <* expect ')'
   | Some character when is_letter character ->

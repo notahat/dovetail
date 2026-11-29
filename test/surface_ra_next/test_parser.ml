@@ -32,9 +32,13 @@ let rec describe : Ast.t -> string = function
   | Call { name; arguments } ->
       Printf.sprintf "Call %s(%s)" name
         (String.concat ", " (List.map describe_argument arguments))
-  | Row fields ->
-      Printf.sprintf "Row {%s}"
-        (String.concat ", " (List.map describe_field fields))
+  | Row fields -> "Row " ^ describe_fields fields
+  | Relation rows ->
+      Printf.sprintf "Relation [%s]"
+        (String.concat ", " (List.map describe_fields rows))
+
+and describe_fields fields =
+  Printf.sprintf "{%s}" (String.concat ", " (List.map describe_field fields))
 
 and describe_field (attribute, value) =
   Row.format_column_reference attribute ^ ": " ^ describe (Literal value)
@@ -508,6 +512,25 @@ let test_reports_a_missing_closing_brace () =
 let test_rejects_an_empty_row () =
   check_rejects_with "empty" "expected a name" "{}"
 
+let test_parses_a_relation_of_named_rows () =
+  check_parses_to "relation"
+    (Relation [ [ (bare "id", Int64 1L) ]; [ (bare "id", Int64 2L) ] ])
+    "[{id: 1}, {id: 2}]"
+
+let test_ignores_whitespace_inside_a_relation () =
+  check_parses_to "spaced"
+    (Relation [ [ (bare "id", Int64 1L) ]; [ (bare "id", Int64 2L) ] ])
+    "[ {id: 1} ,{id: 2} ]"
+
+let test_reports_a_relation_element_that_is_not_a_row () =
+  check_rejects_with "scalar element" "expected '{'" "[1]"
+
+let test_reports_a_missing_closing_bracket () =
+  check_rejects_with "unclosed" "expected ']'" "[{id: 1}"
+
+let test_rejects_an_empty_relation_without_a_type () =
+  check_rejects_with "empty" "expected '{'" "[]"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -707,5 +730,18 @@ let () =
             test_reports_a_missing_closing_brace;
           Alcotest.test_case "rejects an empty row" `Quick
             test_rejects_an_empty_row;
+        ] );
+      ( "relations",
+        [
+          Alcotest.test_case "parses a relation of named rows" `Quick
+            test_parses_a_relation_of_named_rows;
+          Alcotest.test_case "ignores whitespace inside a relation" `Quick
+            test_ignores_whitespace_inside_a_relation;
+          Alcotest.test_case "reports a relation element that is not a row"
+            `Quick test_reports_a_relation_element_that_is_not_a_row;
+          Alcotest.test_case "reports a missing closing bracket" `Quick
+            test_reports_a_missing_closing_bracket;
+          Alcotest.test_case "rejects an empty relation without a type" `Quick
+            test_rejects_an_empty_relation_without_a_type;
         ] );
     ]
