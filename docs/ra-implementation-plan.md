@@ -306,7 +306,7 @@ Smaller findings from the same review:
   `key` markers as one composite key (`TODO(composite-pk)`), but the design
   has no syntax for one, and storage supports only a single `int64` key.
   Settling that needs a wider look at what a relation's type carries. Until
-  then, step 11 must reject a type whose key storage can't hold.
+  then, `create` rejects a type whose key storage can't hold.
 - **Reserved type names.** Each new scalar type, such as `date`, becomes a
   reserved word and can break existing attribute names. The design doc
   should say this on purpose.
@@ -391,7 +391,16 @@ Smaller findings from the same review:
         `users | create t` and the old syntax's `users | create table t`
         work without `unqualify`. The no-key hint names the new syntax's
         `key` marker in the old syntax too.
-      - **A key storage can't hold, and built-in names.**
+      - **A key storage can't hold, and built-in names.** **Done**.
+        Typecheck rejects a composite key ("the key is id, name; only a
+        key of one attribute is supported", marked `TODO(composite-pk)`)
+        and a key that isn't `int64` ("key name is string; only an int64
+        key is supported"), in both syntaxes. Before this, such a create
+        succeeded and the first insert failed in `Row_codec`. The design
+        doc has no wording for these. Lowering rejects `tables` as a new
+        table's name ("create: `tables` is a built-in name"), from a
+        `built_in_names` list that step 12 can reuse. The old syntax has
+        no such check, since its catalog is `catalog | tables`.
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
     `Catalog_source` and `Tables` go when the old surface does.
 13. **Keys survive where provable**: `project` keeps the key if the key

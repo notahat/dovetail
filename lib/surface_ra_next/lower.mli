@@ -40,8 +40,9 @@ val lower : Ast.t -> Plan.Logical.t
     doesn't take or lacks, an expression where it takes a relation, a call, row,
     relation or type where it takes an expression, or anything but a name where
     it takes an attribute name or a table reference. [type] of a [type] or of a
-    type literal fails too, as does a row, heading or type with an attribute
-    written twice, a relation literal whose named rows have different
-    attributes, a positional row whose length differs from its heading's, or an
-    empty relation with an untyped attribute. Also raises [Failure] when the
-    whole query is an expression rather than a relation. *)
+    type literal fails too, as does [create] with a built-in name such as
+    [tables], and a row, heading or type with an attribute written twice, a
+    relation literal whose named rows have different attributes, a positional
+    row whose length differs from its heading's, or an empty relation with an
+    untyped attribute. Also raises [Failure] when the whole query is an
+    expression rather than a relation. *)

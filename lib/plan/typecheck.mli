@@ -160,6 +160,16 @@ type error =
   | Create_table_row_type_source of { table_name : string }
       (** A [Create_table]'s source is a row type, which can't carry a key. The
           renderer suggests wrapping it in [[ ]] to make a relation type. *)
+  | Create_table_composite_key of { table_name : string; columns : string list }
+      (** The new table's key has more than one column, listed in key order.
+          Storage keys a table by a single column. *)
+  | Create_table_unsupported_key_kind of {
+      table_name : string;
+      column : string;
+      kind : Scalar.kind;
+    }
+      (** The new table's single key column [column] has a kind other than
+          [Int64], the only kind storage can key a table by. *)
   | Create_table_primary_key_unknown_column of {
       table_name : string;
       column : string;

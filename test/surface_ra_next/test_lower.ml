@@ -261,6 +261,10 @@ let test_rejects_create_with_a_relation_for_a_name () =
          positional (call "cross" [ positional users; positional orders ]);
        ])
 
+let test_rejects_create_with_a_built_in_name () =
+  check_lowering_fails "built-in name" "create: `tables` is a built-in name"
+    (call "create" [ positional users; positional (Name "tables") ])
+
 let test_rejects_create_with_one_argument () =
   check_lowering_fails "one argument" "create: expected 2 arguments, got 1"
     (call "create" [ positional users ])
@@ -620,6 +624,8 @@ let () =
             test_lowers_create_to_a_create_table;
           Alcotest.test_case "rejects create with a relation for a name" `Quick
             test_rejects_create_with_a_relation_for_a_name;
+          Alcotest.test_case "rejects create with a built-in name" `Quick
+            test_rejects_create_with_a_built_in_name;
           Alcotest.test_case "rejects create with one argument" `Quick
             test_rejects_create_with_one_argument;
           Alcotest.test_case "lowers drop to a drop table" `Quick

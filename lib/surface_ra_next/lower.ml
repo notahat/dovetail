@@ -240,6 +240,9 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
   | Row_type _ | Relation_type _ ->
       failwith (Printf.sprintf "%s: expected an expression, got a type" context)
 
+(* Names the language gives a value of its own, which a table can't take. *)
+let built_in_names = [ "tables" ]
+
 (* The name of the table [ast] refers to, for an operator such as [insert]
    that changes a table. Only a bare name is a table reference; anything else
    fails, naming [context] and what [ast] is instead. Whether the table
@@ -355,15 +358,16 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   | _ -> failwith "insert: expected insert(source, into: table)"
 
 (* A create from a relation or a relation type. Typecheck works out the new
-   table's type from either, so lowering doesn't tell them apart. *)
+   table's type from either, so lowering doesn't tell them apart. Fails on a
+   built-in name, which a table would be unreachable under. *)
 and lower_create arguments : Plan.Logical.t =
   match positional_arguments ~function_name:"create" ~count:2 arguments with
   | [ source; target ] ->
+      let table_name = lower_table_reference ~context:"create" target in
+      if List.mem table_name built_in_names then
+        failwith (Printf.sprintf "create: `%s` is a built-in name" table_name);
       Create_table
-        {
-          table_name = lower_table_reference ~context:"create" target;
-          source = lower_relation ~context:"create" source;
-        }
+        { table_name; source = lower_relation ~context:"create" source }
   | _ -> assert false (* positional_arguments checked the count *)
 
 and lower_drop arguments : Plan.Logical.t =

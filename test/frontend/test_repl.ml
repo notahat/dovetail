@@ -677,6 +677,21 @@ let test_ra_next_create_without_a_key_reports_error () =
   check_contains "no key" output
     "error: create: \"archive\": the type has no key; mark one attribute `key`"
 
+let test_ra_next_create_with_a_string_key_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "[{name: string key}] | create archive"; "archive" ]
+  in
+  check_contains "string key" output
+    "error: create: \"archive\": key name is string; only an int64 key is \
+     supported";
+  check_contains "nothing created" output "unknown table \"archive\""
+
+let test_ra_next_create_named_tables_reports_error () =
+  let output = run_with_input ~surface:`Ra_next [ "users | create tables" ] in
+  check_contains "built-in name" output
+    "error: create: `tables` is a built-in name"
+
 let test_ra_next_create_from_a_type_makes_an_empty_table () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -881,6 +896,10 @@ let () =
             `Quick test_ra_next_create_from_a_relation_copies_the_rows;
           Alcotest.test_case "ra-next create from a type makes an empty table"
             `Quick test_ra_next_create_from_a_type_makes_an_empty_table;
+          Alcotest.test_case "ra-next create with a string key reports an error"
+            `Quick test_ra_next_create_with_a_string_key_reports_error;
+          Alcotest.test_case "ra-next create named tables reports an error"
+            `Quick test_ra_next_create_named_tables_reports_error;
           Alcotest.test_case "ra-next create from a table copies its rows"
             `Quick test_ra_next_create_from_a_table_copies_its_rows;
           Alcotest.test_case "ra-next create from a row type reports an error"

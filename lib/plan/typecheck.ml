@@ -60,6 +60,12 @@ type error =
   | Create_table_repeated_column of { table_name : string; column : string }
   | Create_table_no_key of { table_name : string }
   | Create_table_row_type_source of { table_name : string }
+  | Create_table_composite_key of { table_name : string; columns : string list }
+  | Create_table_unsupported_key_kind of {
+      table_name : string;
+      column : string;
+      kind : Scalar.kind;
+    }
   | Create_table_primary_key_unknown_column of {
       table_name : string;
       column : string;
@@ -216,6 +222,15 @@ let render = function
       Printf.sprintf
         "create: %S: expected a relation type, got a row type; wrap it in `[ ]`"
         table_name
+  | Create_table_composite_key { table_name; columns } ->
+      Printf.sprintf
+        "create: %S: the key is %s; only a key of one attribute is supported"
+        table_name
+        (String.concat ", " columns)
+  | Create_table_unsupported_key_kind { table_name; column; kind } ->
+      Printf.sprintf "create: %S: key %s is %s; only an int64 key is supported"
+        table_name column
+        (Scalar.kind_to_string kind)
   | Create_table_primary_key_unknown_column { table_name; column } ->
       Printf.sprintf "create: %S: primary key column %S not in column list"
         table_name column
@@ -690,10 +705,41 @@ let check_relation_literal_key ~(kind : Relation.kind)
         (fun column -> Relation_literal_unknown_key_column { column })
         unknown
 
-(* Run the five static-shape checks on the [kind] a create gives its new
+(* Check that storage can key a table of [kind]: by a single [Int64] column.
+   A key column named twice counts once, since that is reported as a
+   duplicate. An unknown key column is reported elsewhere, so its kind isn't
+   checked here. *)
+let check_key_storable ~table_name (kind : Relation.kind) : error list =
+  let add_if_new columns column =
+    if List.mem column columns then columns else columns @ [ column ]
+  in
+  let columns =
+    List.fold_left add_if_new [] (Relation.primary_key_names kind)
+  in
+  match columns with
+  | [] -> []
+  | [ column ] -> (
+      match
+        List.find_opt
+          (fun (field : Row.field) -> field.name = column)
+          kind.row_kind
+      with
+      | None | Some { kind = Int64; _ } -> []
+      | Some field ->
+          [
+            Create_table_unsupported_key_kind
+              { table_name; column; kind = field.kind };
+          ])
+  | columns ->
+      (* TODO(composite-pk): accept a composite key once storage can hold
+         one. *)
+      [ Create_table_composite_key { table_name; columns } ]
+
+(* Run the static-shape checks on the [kind] a create gives its new
    table, whether declared or taken from a seed source: non-empty fields;
    no two fields with the same bare name; a key; key columns drawn from the
-   field list; no duplicate key columns. Errors accumulate so a kind with
+   field list; no duplicate key columns; a key storage can hold. Errors
+   accumulate so a kind with
    several flaws reports all of them in one pass. *)
 let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
   let field_names =
@@ -733,6 +779,7 @@ let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
   in
   no_fields_errors @ repeated_column_errors @ no_key_errors
   @ primary_key_unknown_errors @ primary_key_duplicate_errors
+  @ check_key_storable ~table_name kind
 
 (* Which rung [plan] sits at: a relation, a row, a catalog, and so on. Used
    by the operator-shape preconditions to know whether an operator's input

@@ -1489,6 +1489,57 @@ let test_create_table_empty_primary_key_duplicate_column_renders_with_create_tab
     "create: \"widgets\": primary key column \"id\" appears twice"
     (Typecheck.render error)
 
+let typecheck_create_errors (kind : Relation.kind) =
+  let plan : Logical.t =
+    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> []
+  | Error errors -> errors
+
+let test_create_table_with_a_composite_key_reports_it () =
+  let kind =
+    { widgets_kind with refinements = [ Primary_key [ "id"; "name" ] ] }
+  in
+  Alcotest.(check error_list_testable)
+    "structured composite key"
+    [
+      Create_table_composite_key
+        { table_name = "widgets"; columns = [ "id"; "name" ] };
+    ]
+    (typecheck_create_errors kind)
+
+let test_create_table_composite_key_renders_its_columns () =
+  let error : Typecheck.error =
+    Create_table_composite_key
+      { table_name = "widgets"; columns = [ "id"; "name" ] }
+  in
+  Alcotest.(check string)
+    "rendered composite key"
+    "create: \"widgets\": the key is id, name; only a key of one attribute is \
+     supported"
+    (Typecheck.render error)
+
+let test_create_table_with_a_string_key_reports_its_type () =
+  let kind = { widgets_kind with refinements = [ Primary_key [ "name" ] ] } in
+  Alcotest.(check error_list_testable)
+    "structured key type"
+    [
+      Create_table_unsupported_key_kind
+        { table_name = "widgets"; column = "name"; kind = String };
+    ]
+    (typecheck_create_errors kind)
+
+let test_create_table_unsupported_key_kind_renders_the_type () =
+  let error : Typecheck.error =
+    Create_table_unsupported_key_kind
+      { table_name = "widgets"; column = "name"; kind = String }
+  in
+  Alcotest.(check string)
+    "rendered key type"
+    "create: \"widgets\": key name is string; only an int64 key is supported"
+    (Typecheck.render error)
+
 let test_create_table_empty_with_well_formed_kind_passes () =
   let plan : Logical.t =
     Create_table
@@ -1746,6 +1797,14 @@ let () =
             "duplicate primary key column renders with Create table prefix"
             `Quick
             test_create_table_empty_primary_key_duplicate_column_renders_with_create_table_prefix;
+          Alcotest.test_case "composite key produces a structured error" `Quick
+            test_create_table_with_a_composite_key_reports_it;
+          Alcotest.test_case "composite key renders its columns" `Quick
+            test_create_table_composite_key_renders_its_columns;
+          Alcotest.test_case "string key produces a structured error" `Quick
+            test_create_table_with_a_string_key_reports_its_type;
+          Alcotest.test_case "unsupported key type renders the type" `Quick
+            test_create_table_unsupported_key_kind_renders_the_type;
           Alcotest.test_case "well-formed kind passes" `Quick
             test_create_table_empty_with_well_formed_kind_passes;
         ] );
