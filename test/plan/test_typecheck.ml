@@ -1766,22 +1766,24 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
 
-(* [users | restrict id = only(subquery)]. *)
-let users_where_id_is_only subquery : Logical.t =
+(* [users | restrict <name> = only(subquery)]. *)
+let users_where_equals_only name subquery : Logical.t =
   Restrict
     {
       input = Scan { table = "users" };
       predicate =
         Compare
           {
-            left = Column { qualifier = None; name = "id" };
+            left = Column { qualifier = None; name };
             operator = Equal;
             right = Only subquery;
           };
     }
 
 let test_only_over_a_drop_reports_a_write_naming_only () =
-  let plan = users_where_id_is_only (Drop_table { table_name = "purchases" }) in
+  let plan =
+    users_where_equals_only "id" (Drop_table { table_name = "purchases" })
+  in
   let expected : Typecheck.error list =
     [ Subquery_writes { function_name = "only" } ]
   in
@@ -1789,6 +1791,53 @@ let test_only_over_a_drop_reports_a_write_naming_only () =
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
   | Error errors ->
       Alcotest.(check error_list_testable) "only write" expected errors
+
+let test_only_accepts_a_one_attribute_subquery () =
+  let plan = users_where_equals_only "id" (purchases_projected "user_id") in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got: %s"
+        (String.concat " | " (List.map Typecheck.render errors))
+
+let test_only_reports_a_subquery_with_two_attributes () =
+  let plan = users_where_equals_only "id" (Scan { table = "purchases" }) in
+  let expected : Typecheck.error list =
+    [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "attribute count" expected errors
+
+let test_only_has_the_type_of_its_attribute () =
+  let plan = users_where_equals_only "email" (purchases_projected "user_id") in
+  let expected : Typecheck.error list =
+    [
+      Compare_kind_mismatch
+        {
+          operator = "restrict";
+          left = Column { qualifier = None; name = "email" };
+          left_kind = String;
+          right = Only (purchases_projected "user_id");
+          right_kind = Int64;
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Compare_kind_mismatch error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "kind mismatch" expected errors
+
+let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
+  let plan = users_where_equals_only "id" (Scan { table = "missing" }) in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "missing" } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "subquery error only" expected errors
 
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
@@ -2304,6 +2353,14 @@ let () =
         [
           Alcotest.test_case "over a drop reports a write naming only" `Quick
             test_only_over_a_drop_reports_a_write_naming_only;
+          Alcotest.test_case "accepts a one-attribute subquery" `Quick
+            test_only_accepts_a_one_attribute_subquery;
+          Alcotest.test_case "reports a subquery with two attributes" `Quick
+            test_only_reports_a_subquery_with_two_attributes;
+          Alcotest.test_case "has the type of its attribute" `Quick
+            test_only_has_the_type_of_its_attribute;
+          Alcotest.test_case "skips its own checks when the subquery has errors"
+            `Quick test_only_skips_its_own_checks_when_the_subquery_has_errors;
         ] );
       ( "project unresolved column",
         [

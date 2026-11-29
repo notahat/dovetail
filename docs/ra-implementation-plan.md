@@ -177,7 +177,9 @@ cleanups that make `in` and `only` smaller.
     - **26d. Typecheck's `only` checks**: exactly one attribute, and that
       attribute's type as `only`'s type, so `year > only(...)` is checked
       like any comparison. `expression_kind` takes the catalog here, since
-      `only` is the first case to read it. Unit tests only.
+      `only` is the first case to read it. Unit tests only. **Done.** A
+      subquery that writes gives `only` no known type, so `id =
+      only(drop t)` reports only the write, not `drop`'s string result.
     - **26e. The syntax**: lowering an `only(r)` call, which the parser
       already reads, `describe` calling it an expression, and an
       end-to-end test.

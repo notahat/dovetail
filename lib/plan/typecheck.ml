@@ -35,9 +35,12 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
    determined cleanly (currently: an unresolved [Column] reference).
    [Compare] / [And] / [Or] / [Not] structurally return [Bool] regardless of
    whether their own validation passes, so kind-derivation for those nodes
-   never cascades a [None] upward. An [Only]'s kind is currently always
-   [None], since working it out needs the catalog. *)
-let expression_kind ~scope (expression : Logical.t Expression.t) :
+   never cascades a [None] upward. An [Only]'s kind is its subquery's single
+   attribute's, looked up in [catalog], and [None] when the subquery doesn't
+   have exactly one attribute. A subquery that writes is an error reported on
+   its own, and its result kind, such as [drop]'s [dropped], isn't a value
+   the query meant to read, so its kind is [None] too. *)
+let expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
     Scalar.kind option =
   match expression with
   | Literal value -> Some (Scalar.kind_of value)
@@ -46,15 +49,23 @@ let expression_kind ~scope (expression : Logical.t Expression.t) :
       | Ok { field; _ } -> Some field.kind
       | Error _ -> None)
   | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Some Scalar.Bool
-  | Only _ -> None
+  | Only subquery -> (
+      match
+        ( Logical.required_access subquery,
+          (Plan_kind.derive_relation ~catalog subquery).row_kind )
+      with
+      | `Read, [ attribute ] -> Some attribute.kind
+      | `Read, _ | `Write, _ -> None)
 
 (* Errors specific to a single [Compare] node: kind agreement between the
    two operand sub-expressions, then ordering-operator compatibility
    against the agreed kind. Skips the ordering check when the mismatch
    error has already fired, to avoid noise atop noise. *)
-let check_compare ~operator ~scope ~left ~comparison_operator ~right :
+let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
     error list =
-  match (expression_kind ~scope left, expression_kind ~scope right) with
+  match
+    (expression_kind ~catalog ~scope left, expression_kind ~catalog ~scope right)
+  with
   | Some left_kind, Some right_kind when left_kind <> right_kind ->
       [ Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ]
   | Some shared_kind, Some _
@@ -71,9 +82,9 @@ let check_compare ~operator ~scope ~left ~comparison_operator ~right :
    operand's kind cannot be determined (currently: an unresolved [Column]),
    skips the check -- the unresolved-column error already covers it and
    speculating about the missing kind would be noise. *)
-let check_boolean_operand ~operator ~logical_operator ~scope operand :
+let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
     error list =
-  match expression_kind ~scope operand with
+  match expression_kind ~catalog ~scope operand with
   | Some Scalar.Bool | None -> []
   | Some operand_kind ->
       [
@@ -85,8 +96,8 @@ let check_boolean_operand ~operator ~logical_operator ~scope operand :
    [Bool]. Emits at most one [Predicate_not_boolean]. As with
    {!check_boolean_operand}, an unknown kind (unresolved column at the top
    level) skips the check. *)
-let check_predicate_kind ~operator ~scope expression : error list =
-  match expression_kind ~scope expression with
+let check_predicate_kind ~catalog ~operator ~scope expression : error list =
+  match expression_kind ~catalog ~scope expression with
   | Some Scalar.Bool | None -> []
   | Some actual_kind ->
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
@@ -241,7 +252,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
             check_expression ~catalog ~operator:"restrict" ~scope predicate
           in
           let predicate_kind_errors =
-            check_predicate_kind ~operator:"restrict" ~scope predicate
+            check_predicate_kind ~catalog ~operator:"restrict" ~scope predicate
           in
           input_errors @ predicate_errors @ predicate_kind_errors
       | actual -> input_errors @ [ Restrict_input_wrong_rung { actual } ])
@@ -281,6 +292,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
 and check_expression ~catalog ~operator ~scope
     (expression : Logical.t Expression.t) : error list =
   let check_expression = check_expression ~catalog ~operator ~scope in
+  let check_boolean_operand = check_boolean_operand ~catalog ~operator ~scope in
   match expression with
   | Literal _ -> []
   | Column reference -> (
@@ -294,20 +306,21 @@ and check_expression ~catalog ~operator ~scope
       let left_errors = check_expression left in
       let right_errors = check_expression right in
       let compare_errors =
-        check_compare ~operator ~scope ~left ~comparison_operator ~right
+        check_compare ~catalog ~operator ~scope ~left ~comparison_operator
+          ~right
       in
       left_errors @ right_errors @ compare_errors
   | And (left, right) ->
       check_expression left @ check_expression right
-      @ check_boolean_operand ~operator ~logical_operator:"and" ~scope left
-      @ check_boolean_operand ~operator ~logical_operator:"and" ~scope right
+      @ check_boolean_operand ~logical_operator:"and" left
+      @ check_boolean_operand ~logical_operator:"and" right
   | Or (left, right) ->
       check_expression left @ check_expression right
-      @ check_boolean_operand ~operator ~logical_operator:"or" ~scope left
-      @ check_boolean_operand ~operator ~logical_operator:"or" ~scope right
+      @ check_boolean_operand ~logical_operator:"or" left
+      @ check_boolean_operand ~logical_operator:"or" right
   | Not operand ->
       check_expression operand
-      @ check_boolean_operand ~operator ~logical_operator:"not" ~scope operand
+      @ check_boolean_operand ~logical_operator:"not" operand
   | Exists subquery ->
       check_subquery ~catalog ~enclosing:scope ~function_name:"exists" subquery
   | In { value; subquery } -> (
@@ -317,8 +330,12 @@ and check_expression ~catalog ~operator ~scope
       with
       | [] -> value_errors @ check_in_attribute ~catalog ~scope ~value subquery
       | subquery_errors -> value_errors @ subquery_errors)
-  | Only subquery ->
-      check_subquery ~catalog ~enclosing:scope ~function_name:"only" subquery
+  | Only subquery -> (
+      match
+        check_subquery ~catalog ~enclosing:scope ~function_name:"only" subquery
+      with
+      | [] -> check_only_attribute ~catalog subquery
+      | subquery_errors -> subquery_errors)
 
 (* Errors in a [subquery] held by the function [function_name]: its own
    errors, checked with [enclosing] as the rows around it, then whether it
@@ -344,7 +361,7 @@ and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
 and check_in_attribute ~catalog ~scope ~value subquery : error list =
   match (Plan_kind.derive_relation ~catalog subquery).row_kind with
   | [ attribute ] -> (
-      match expression_kind ~scope value with
+      match expression_kind ~catalog ~scope value with
       | Some value_kind when value_kind <> attribute.kind ->
           [
             In_kind_mismatch
@@ -360,6 +377,18 @@ and check_in_attribute ~catalog ~scope ~value subquery : error list =
       [
         Subquery_attribute_count
           { function_name = "in"; count = List.length attributes };
+      ]
+
+(* Errors in what an [only] reads its value from: its [subquery] must have
+   exactly one attribute. The subquery must already be free of errors, so
+   its kind is the real one. *)
+and check_only_attribute ~catalog subquery : error list =
+  match (Plan_kind.derive_relation ~catalog subquery).row_kind with
+  | [ _ ] -> []
+  | attributes ->
+      [
+        Subquery_attribute_count
+          { function_name = "only"; count = List.length attributes };
       ]
 
 let typecheck ~catalog plan =
