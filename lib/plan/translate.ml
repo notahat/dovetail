@@ -170,11 +170,11 @@ let try_join_pk_column_equality ~table ~primary_key_name
   | _ -> None
 
 (* Everything the indexed-join rewrite needs in order to emit the operator:
-   the chosen outer's logical sub-plan, the inner table, the outer's probe
+   the chosen outer's physical sub-plan, the inner table, the outer's probe
    column, the inner's position in the original [CrossProduct], and the
    conjuncts left over after the equality has been absorbed. *)
 type indexed_join_match = {
-  outer_logical : Logical.t;
+  outer : Physical.t;
   inner_table : string;
   outer_key_column : Row.column_reference;
   inner_position : [ `Left | `Right ];
@@ -183,7 +183,8 @@ type indexed_join_match = {
 
 (* Match a single conjunct against the left/right candidates, applying
    the "both sides of the equality match" tiebreaker (prefer right as
-   inner). Returns the chosen outer's logical sub-plan, the inner
+   inner). [left] and [right] are the two sides already translated.
+   Returns the chosen outer's physical sub-plan, the inner
    table, the outer's probe column, and the inner's logical position --
    the match-without-residual that the partition walker assembles into
    the full [indexed_join_match] record.
@@ -230,10 +231,10 @@ let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
           try_match_conjunct ~left ~right ~left_candidate ~right_candidate
             ~has_column conjunct
         with
-        | Some (outer_logical, inner_table, outer_key_column, inner_position) ->
+        | Some (outer, inner_table, outer_key_column, inner_position) ->
             Some
               {
-                outer_logical;
+                outer;
                 inner_table;
                 outer_key_column;
                 inner_position;
@@ -257,25 +258,28 @@ let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
    names both candidates' PKs (e.g. [a.id = b.id] with both having PK
    [id]), the tiebreaker prefers the right side as the inner so the
    outer side preserves the logical [CrossProduct]'s column order.
-   [translate_outer] and [translate_predicate] turn the outer side and the
-   residual conjuncts into their physical forms. *)
-let rewrite_indexed_nested_loop_join ~translate_outer ~translate_predicate
-    ~catalog ~left ~right ~predicate =
+   [left] and [right] are the logical sides, which say which side could be
+   the inner; [translated_left] and [translated_right] are their physical
+   forms, so each side is translated only once however the match goes.
+   [translate_predicate] turns the residual conjuncts into their physical
+   form. *)
+let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
+    ~translated_left ~translated_right ~predicate =
   let left_candidate = inner_candidate ~catalog left in
   let right_candidate = inner_candidate ~catalog right in
   let has_column side reference =
-    let side_kind = Physical.kind_of ~catalog (translate_outer side) in
+    let side_kind = Physical.kind_of ~catalog side in
     Result.is_ok (Row.find_field side_kind.row_kind reference)
   in
   let conjuncts = flatten_conjunction predicate in
   match
-    partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
-      ~has_column conjuncts
+    partition_join_pk_conjunct ~left:translated_left ~right:translated_right
+      ~left_candidate ~right_candidate ~has_column conjuncts
   with
   | None -> None
   | Some
       {
-        outer_logical;
+        outer;
         inner_table;
         outer_key_column;
         inner_position;
@@ -283,12 +287,7 @@ let rewrite_indexed_nested_loop_join ~translate_outer ~translate_predicate
       } -> (
       let join =
         Physical.IndexedNestedLoopJoin
-          {
-            outer = translate_outer outer_logical;
-            inner_table;
-            outer_key_column;
-            inner_position;
-          }
+          { outer; inner_table; outer_key_column; inner_position }
       in
       match build_conjunction residual_conjuncts with
       | None -> Some join
@@ -307,17 +306,18 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
      Try the indexed strategy first; fall through to [NestedLoopJoin]
      when no side has a PK-equality match against the predicate. *)
   | Restrict { input = CrossProduct { left; right }; predicate } -> (
+      let translated_left = translate_relation ~catalog left in
+      let translated_right = translate_relation ~catalog right in
       match
-        rewrite_indexed_nested_loop_join
-          ~translate_outer:(translate_relation ~catalog)
-          ~translate_predicate ~catalog ~left ~right ~predicate
+        rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left
+          ~right ~translated_left ~translated_right ~predicate
       with
       | Some plan -> plan
       | None ->
           NestedLoopJoin
             {
-              left = translate_relation ~catalog left;
-              right = translate_relation ~catalog right;
+              left = translated_left;
+              right = translated_right;
               predicate = translate_predicate predicate;
             })
   (* PK point-lookup rewrite: fires when [predicate] is a bare equality
