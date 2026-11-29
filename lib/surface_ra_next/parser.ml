@@ -17,11 +17,31 @@ let is_whitespace = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
 (* Zero or more whitespace characters. *)
 let whitespace = skip_while is_whitespace
 
-(* A name: one letter, then any number of letters, digits or underscores. *)
-let name =
+(* A word: one letter, then any number of letters, digits or underscores.
+   Reading the whole word before looking at it means [android] is never
+   mistaken for [and]. *)
+let word =
   satisfy is_letter >>= fun first_character ->
   take_while is_name_continuation >>| fun continuation ->
   String.make 1 first_character ^ continuation
+
+(* Words with a fixed meaning inside expressions, which can't be used as
+   names anywhere. *)
+let reserved_words = [ "and"; "or"; "not"; "true"; "false" ]
+
+(* A name: a word that isn't reserved. *)
+let name =
+  word >>= fun word ->
+  if List.mem word reserved_words then
+    fail (Printf.sprintf "%S is a reserved word" word)
+  else return word
+
+(* [true] or [false]. *)
+let boolean =
+  word >>= function
+  | "true" -> return (Ast.Literal (Bool true))
+  | "false" -> return (Ast.Literal (Bool false))
+  | _ -> fail "expected true or false"
 
 (* A signed integer: an optional minus sign, then digits. Fails on a value
    that doesn't fit in an int64, rather than wrapping. *)
@@ -90,7 +110,7 @@ let value expression =
   peek_char >>= function
   | Some '"' -> string_literal
   | Some ('-' | '0' .. '9') -> integer
-  | _ -> named_value expression
+  | _ -> boolean <|> named_value expression
 
 (* A value, optionally compared with a second value. Only one comparison is
    allowed, so [1 < id < 3] is an error rather than meaning something

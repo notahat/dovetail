@@ -201,6 +201,26 @@ let test_parses_escapes_in_a_string () =
     "\"say \\\"hi\\\" \\\\ bye\""
 
 let test_rejects_an_unknown_escape () = check_rejects "escape" "\"a\\nb\""
+
+let test_parses_true_and_false () =
+  check_parses_to "true" (Literal (Bool true)) "true";
+  check_parses_to "false" (Literal (Bool false)) "false"
+
+let test_parses_a_name_that_starts_with_a_reserved_word () =
+  check_parses_to "android" (Name "android") "android";
+  check_parses_to "order_id" (Name "order_id") "order_id";
+  check_parses_to "trueish" (Name "trueish") "trueish"
+
+let test_rejects_a_reserved_word_as_a_name () =
+  List.iter (fun word -> check_rejects word word) [ "and"; "or"; "not" ]
+
+let test_rejects_a_reserved_word_in_a_qualified_name () =
+  check_rejects "qualifier" "and.id";
+  check_rejects "attribute" "users.not"
+
+let test_rejects_a_reserved_word_as_a_function_name () =
+  check_rejects "call" "not(users)"
+
 let compare left operator right : Ast.t = Compare { left; operator; right }
 
 let test_parses_each_comparison_operator () =
@@ -313,6 +333,16 @@ let () =
             test_parses_escapes_in_a_string;
           Alcotest.test_case "rejects an unknown escape" `Quick
             test_rejects_an_unknown_escape;
+          Alcotest.test_case "parses true and false" `Quick
+            test_parses_true_and_false;
+          Alcotest.test_case "parses a name that starts with a reserved word"
+            `Quick test_parses_a_name_that_starts_with_a_reserved_word;
+          Alcotest.test_case "rejects a reserved word as a name" `Quick
+            test_rejects_a_reserved_word_as_a_name;
+          Alcotest.test_case "rejects a reserved word in a qualified name"
+            `Quick test_rejects_a_reserved_word_in_a_qualified_name;
+          Alcotest.test_case "rejects a reserved word as a function name" `Quick
+            test_rejects_a_reserved_word_as_a_function_name;
           Alcotest.test_case "parses each comparison operator" `Quick
             test_parses_each_comparison_operator;
           Alcotest.test_case "needs no whitespace around a comparison" `Quick

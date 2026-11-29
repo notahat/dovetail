@@ -6,10 +6,12 @@
     - A value is a bare name, a qualified name, a literal or a call.
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
-      [users.id].
-    - A literal is an int64, with an optional leading minus sign, or a
-      double-quoted string. The only escapes in a string are a backslash before
-      a double quote or before another backslash.
+      [users.id]. The reserved words [and], [or], [not], [true] and [false]
+      can't be names, though a longer name can start with one, as [android]
+      does.
+    - A literal is an int64, with an optional leading minus sign, [true] or
+      [false], or a double-quoted string. The only escapes in a string are a
+      backslash before a double quote or before another backslash.
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
       Comparisons don't chain, so [1 < id < 3] is an error.
     - A call is a name followed directly by a parenthesised, comma-separated

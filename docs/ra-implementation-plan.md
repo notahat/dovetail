@@ -143,11 +143,18 @@ end-to-end tests get their data from the existing test fixtures.
    - **Lowercase type names in errors.** **Done.** Errors spelled types
      with capitals (`Int64`) while headings used the surface keywords
      (`int64`). Every user-facing message now uses the keywords.
-   - **`true`, `false` and reserved words.**
+   - **`true`, `false` and reserved words.** **Done**: `and`, `or`, `not`,
+     `true` and `false` are reserved. Type names wait for type literals.
+     Using a reserved word as a name is rejected, but only a bare `not`
+     gets the "reserved word" message; inside a call, angstrom backtracks
+     and reports `end_of_input`. Step 6 should fix this.
    - **`and`, `or`, `not` and grouping parentheses.**
 6. **Calls without parentheses**: the whitespace rule, bare names after `|`,
    and their parse errors ("a call inside an argument needs parentheses",
-   and the "`restrict(` with no space" message).
+   and the "`restrict(` with no space" message). Also make parse errors
+   report the failure that matters rather than angstrom's last one, such
+   as a reserved word used as a name inside a call, and drop the stray
+   `: ` from "parse error: : ...".
 7. **The remaining query operators**: `project`, `join` and `type`.
 
 ## Phase 3: Features, one at a time
