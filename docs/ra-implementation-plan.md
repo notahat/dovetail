@@ -557,7 +557,21 @@ Smaller findings from the same review:
 19. **`exists`**, re-evaluated once per outer row. No optimization.
     Includes the typecheck error for a write inside a subquery, since this
     is where subqueries first appear, and plan printing that shows the
-    subquery's plan.
+    subquery's plan. In five parts:
+    - **The `Exists` case** in `Expression`, with `Expression.subqueries`
+      and plan printing. **Done**: the expression prints as `exists(...)`,
+      and `Logical` and `Physical` print each subquery's plan under a
+      `subquery:` line after the operator's inputs. Typecheck and
+      evaluation have `assert false` arms until their parts land.
+    - **Typecheck**: `collect_errors` takes the enclosing rows, a subquery
+      is checked with its operator's scope as its enclosing rows, and a
+      write inside a subquery is an error.
+    - **Evaluation**: `Eval` threads the enclosing rows, and
+      `Eval_expression` runs a subquery once per row.
+    - **Lowering** `exists(...)` in the new syntax, with REPL tests.
+    - **Guarding the indexed-join rewrite** so it fires only when the
+      outer key column belongs to the join's outer side, not to an
+      enclosing row.
 20. **`in`**, which needs exactly one attribute. Adds `in` to the expression
     parser as an infix operator.
 21. **`only`**, which needs one attribute and gives a runtime error unless

@@ -3,9 +3,10 @@
     An [Expression.t] is an algebraic expression that produces a {!Scalar.value}
     when evaluated against a {!Row.value}. The tree's leaves are literals and
     column references; its internal nodes are comparisons and boolean
-    composition ([and], [or], [not]). Column references carry a
-    {!Row.column_reference} so a qualifier (set when a cross product or join
-    exposes same-named columns from different inputs) is preserved end to end.
+    composition ([and], [or], [not]), plus [exists], which holds a subquery's
+    plan. Column references carry a {!Row.column_reference} so a qualifier (set
+    when a cross product or join exposes same-named columns from different
+    inputs) is preserved end to end.
 
     Both {!Logical.Restrict} and {!Physical.Filter} carry an [Expression.t];
     expressions refer to columns by name so they stay human-readable for
@@ -57,17 +58,28 @@ type 'plan t =
   | Not of 'plan t
       (** Boolean negation of a sub-expression. The operand must be of kind
           {!Scalar.Bool}. *)
+  | Exists of 'plan
+      (** Whether a subquery returns any rows. The subquery is a relation plan
+          evaluated once per row the expression is evaluated against, and its
+          names can refer to that row by qualifier. The kind is {!Scalar.Bool}.
+      *)
 
 val map_subqueries : ('a -> 'b) -> 'a t -> 'b t
 (** [map_subqueries map_plan expression] rebuilds [expression] with every
     subquery plan passed through [map_plan], as translating a logical plan to a
-    physical one does. No expression holds a subquery yet, so today the result
-    has the same shape and [map_plan] is never called. *)
+    physical one does. *)
+
+val subqueries : 'plan t -> 'plan list
+(** [subqueries expression] lists the subquery plans [expression] holds, left to
+    right, as plan printing shows them. Subqueries nested inside a subquery's
+    own plan are not included. *)
 
 val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
     [expression] to [formatter]. Column references render in the dotted form
     when qualified ([users.id]) and bare otherwise; string literals are
     double-quoted (no escape handling); comparisons render as [left <op> right].
-    The output is meant for EXPLAIN-style debug printing, not for round-tripping
-    back through the parser. *)
+    A subquery renders as [exists(...)], since [core] can't print a plan; plan
+    printing shows the subquery's plan separately. The output is meant for
+    EXPLAIN-style debug printing, not for round-tripping back through the
+    parser. *)

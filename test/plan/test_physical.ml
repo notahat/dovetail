@@ -81,6 +81,42 @@ let test_nested_loop_join_renders_predicate_and_both_inputs () =
     \  FullScan(orders)\n"
     (format_to_string plan)
 
+let orders_for_the_user : Physical.t =
+  Filter
+    { input = orders_full_scan; predicate = users_id_equals_orders_user_id }
+
+let test_filter_renders_each_subquery_after_its_input () =
+  let plan : Physical.t =
+    Filter { input = users_full_scan; predicate = Exists orders_for_the_user }
+  in
+  Alcotest.(check string)
+    "subquery under a labelled child"
+    "Filter(exists(...))\n\
+    \  FullScan(users)\n\
+    \  subquery:\n\
+    \    Filter(users.id = orders.user_id)\n\
+    \      FullScan(orders)\n"
+    (format_to_string plan)
+
+let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
+  let plan : Physical.t =
+    NestedLoopJoin
+      {
+        left = users_full_scan;
+        right = orders_full_scan;
+        predicate = Exists orders_for_the_user;
+      }
+  in
+  Alcotest.(check string)
+    "subquery after both inputs"
+    "NestedLoopJoin(exists(...))\n\
+    \  FullScan(users)\n\
+    \  FullScan(orders)\n\
+    \  subquery:\n\
+    \    Filter(users.id = orders.user_id)\n\
+    \      FullScan(orders)\n"
+    (format_to_string plan)
+
 let test_index_lookup_renders_with_table_and_key () =
   let plan : Physical.t = IndexLookup { table = "users"; key = 3L } in
   Alcotest.(check string)
@@ -237,6 +273,11 @@ let () =
             test_cross_product_renders_both_inputs_indented;
           Alcotest.test_case "NestedLoopJoin renders predicate and both inputs"
             `Quick test_nested_loop_join_renders_predicate_and_both_inputs;
+          Alcotest.test_case "Filter renders each subquery after its input"
+            `Quick test_filter_renders_each_subquery_after_its_input;
+          Alcotest.test_case
+            "NestedLoopJoin renders each subquery after its inputs" `Quick
+            test_nested_loop_join_renders_each_subquery_after_its_inputs;
           Alcotest.test_case "IndexLookup renders table and key" `Quick
             test_index_lookup_renders_with_table_and_key;
           Alcotest.test_case

@@ -102,6 +102,7 @@ let describe_expression : Logical.t Expression.t -> string = function
   | And _ -> "and expression"
   | Or _ -> "or expression"
   | Not _ -> "not expression"
+  | Exists _ -> "exists expression"
 
 (* Render a comparison operator the way it appears in source. *)
 let render_comparison_op : Expression.comparison_op -> string = function
@@ -507,7 +508,7 @@ let expression_kind ~scope (expression : Logical.t Expression.t) :
       match Row.find_in_scope scope reference with
       | Ok { field; _ } -> Some field.kind
       | Error _ -> None)
-  | Compare _ | And _ | Or _ | Not _ -> Some Scalar.Bool
+  | Compare _ | And _ | Or _ | Not _ | Exists _ -> Some Scalar.Bool
 
 (* Errors specific to a single [Compare] node: kind agreement between the
    two operand sub-expressions, then ordering-operator compatibility
@@ -572,6 +573,9 @@ let rec check_expression ~operator ~scope (expression : Logical.t Expression.t)
   | Not operand ->
       check_expression ~operator ~scope operand
       @ check_boolean_operand ~operator ~logical_op:"not" ~scope operand
+  (* No lowering produces [Exists] yet, so no plan holding one reaches
+     typecheck. *)
+  | Exists _ -> assert false
 
 (* Check that the top expression in a predicate position has scalar kind
    [Bool]. Emits at most one [Predicate_not_boolean]. As with

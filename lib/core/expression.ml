@@ -13,11 +13,10 @@ type 'plan t =
   | And of 'plan t * 'plan t
   | Or of 'plan t * 'plan t
   | Not of 'plan t
+  | Exists of 'plan
 
-(* No case holds a subquery yet, so [_map_plan] is unused until [Exists]
-   arrives. *)
-let rec map_subqueries _map_plan expression =
-  let map = map_subqueries _map_plan in
+let rec map_subqueries map_plan expression =
+  let map = map_subqueries map_plan in
   match expression with
   | Literal value -> Literal value
   | Column reference -> Column reference
@@ -26,6 +25,14 @@ let rec map_subqueries _map_plan expression =
   | And (left, right) -> And (map left, map right)
   | Or (left, right) -> Or (map left, map right)
   | Not operand -> Not (map operand)
+  | Exists plan -> Exists (map_plan plan)
+
+let rec subqueries = function
+  | Literal _ | Column _ -> []
+  | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
+      subqueries left @ subqueries right
+  | Not operand -> subqueries operand
+  | Exists plan -> [ plan ]
 
 let render_op = function
   | Equal -> "="
@@ -46,7 +53,7 @@ let precedence_compare = 4
 let precedence_atom = 5
 
 let precedence_of = function
-  | Literal _ | Column _ -> precedence_atom
+  | Literal _ | Column _ | Exists _ -> precedence_atom
   | Compare _ -> precedence_compare
   | Not _ -> precedence_not
   | And _ -> precedence_and
@@ -85,5 +92,6 @@ let rec format_at min_precedence formatter expression =
           right
     | Not operand ->
         Format.fprintf formatter "not %a" (format_at precedence_not) operand
+    | Exists _ -> Format.pp_print_string formatter "exists(...)"
 
 let format formatter expression = format_at 0 formatter expression

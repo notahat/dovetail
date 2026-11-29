@@ -59,7 +59,8 @@ let rec format_at formatter indent plan =
   | Filter { input; predicate } ->
       Format.fprintf formatter "%sFilter(%a)@\n" prefix Expression.format
         predicate;
-      format_at formatter (indent + 1) input
+      format_at formatter (indent + 1) input;
+      format_subqueries formatter (indent + 1) predicate
   | FullScan { table } ->
       Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
   | IndexedNestedLoopJoin
@@ -82,7 +83,8 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sNestedLoopJoin(%a)@\n" prefix
         Expression.format predicate;
       format_at formatter (indent + 1) left;
-      format_at formatter (indent + 1) right
+      format_at formatter (indent + 1) right;
+      format_subqueries formatter (indent + 1) predicate
   | Project { input; columns } ->
       Format.fprintf formatter "%sProject(%a)@\n" prefix Projection.format
         columns;
@@ -126,6 +128,17 @@ let rec format_at formatter indent plan =
   | Requalify { input; qualifier = Some qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
       format_at formatter (indent + 1) input
+
+(* Print each subquery in [expression] as a [subquery:] line at [indent],
+   with its plan one level deeper, so an operator's subqueries follow its
+   inputs. *)
+and format_subqueries formatter indent expression =
+  let prefix = String.make (indent * 2) ' ' in
+  List.iter
+    (fun subquery ->
+      Format.fprintf formatter "%ssubquery:@\n" prefix;
+      format_at formatter (indent + 1) subquery)
+    (Expression.subqueries expression)
 
 let format formatter plan = format_at formatter 0 plan
 

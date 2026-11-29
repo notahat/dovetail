@@ -64,7 +64,8 @@ let rec format_at formatter indent plan =
   | Restrict { input; predicate } ->
       Format.fprintf formatter "%sRestrict(%a)@\n" prefix Expression.format
         predicate;
-      format_at formatter (indent + 1) input
+      format_at formatter (indent + 1) input;
+      format_subqueries formatter (indent + 1) predicate
   | Project { input; columns } ->
       Format.fprintf formatter "%sProject(%a)@\n" prefix Projection.format
         columns;
@@ -121,5 +122,16 @@ let rec format_at formatter indent plan =
   | Tables { input } ->
       Format.fprintf formatter "%sTables@\n" prefix;
       format_at formatter (indent + 1) input
+
+(* Print each subquery in [expression] as a [subquery:] line at [indent],
+   with its plan one level deeper, so an operator's subqueries follow its
+   inputs. *)
+and format_subqueries formatter indent expression =
+  let prefix = String.make (indent * 2) ' ' in
+  List.iter
+    (fun subquery ->
+      Format.fprintf formatter "%ssubquery:@\n" prefix;
+      format_at formatter (indent + 1) subquery)
+    (Expression.subqueries expression)
 
 let format formatter plan = format_at formatter 0 plan

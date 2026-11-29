@@ -202,6 +202,10 @@ let test_format_qualified_columns_use_dot_form () =
     "qualified column references render in dotted form"
     "users.id = orders.user_id" rendered
 
+let test_format_exists_elides_the_subquery () =
+  let rendered = format_to_string (expression_not (Exists "orders")) in
+  Alcotest.(check string) "not exists(...)" "not exists(...)" rendered
+
 let () =
   Alcotest.run "expression_format"
     [
@@ -251,5 +255,7 @@ let () =
             `Quick test_format_not_of_and_uses_parens;
           Alcotest.test_case "stacked not omits parens" `Quick
             test_format_stacked_not_omits_parens;
+          Alcotest.test_case "exists elides its subquery" `Quick
+            test_format_exists_elides_the_subquery;
         ] );
     ]

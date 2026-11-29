@@ -103,6 +103,22 @@ let test_restrict_renders_predicate_and_indents_input () =
     "Restrict wraps its input two spaces in" "Restrict(id = 3)\n  Scan(users)\n"
     (format_to_string plan)
 
+let test_restrict_renders_each_subquery_after_its_input () =
+  let subquery : Logical.t =
+    Restrict { input = orders_scan; predicate = users_id_equals_orders_user_id }
+  in
+  let plan : Logical.t =
+    Restrict { input = users_scan; predicate = Exists subquery }
+  in
+  Alcotest.(check string)
+    "subquery under a labelled child"
+    "Restrict(exists(...))\n\
+    \  Scan(users)\n\
+    \  subquery:\n\
+    \    Restrict(users.id = orders.user_id)\n\
+    \      Scan(orders)\n"
+    (format_to_string plan)
+
 let test_project_renders_columns_in_order () =
   let plan : Logical.t =
     Project
@@ -407,6 +423,8 @@ let () =
             test_scan_renders_with_table_name;
           Alcotest.test_case "Restrict renders predicate and indents input"
             `Quick test_restrict_renders_predicate_and_indents_input;
+          Alcotest.test_case "Restrict renders each subquery after its input"
+            `Quick test_restrict_renders_each_subquery_after_its_input;
           Alcotest.test_case "Project renders columns in order" `Quick
             test_project_renders_columns_in_order;
           Alcotest.test_case "CrossProduct renders both inputs indented" `Quick

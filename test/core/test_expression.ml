@@ -1,4 +1,4 @@
-(** Tests for [Expression.map_subqueries]. *)
+(** Tests for [Expression.map_subqueries] and [Expression.subqueries]. *)
 
 open Test_helpers
 
@@ -23,6 +23,27 @@ let test_map_subqueries_keeps_an_expression_without_subqueries () =
   Alcotest.(check string)
     "same expression" "users.id = 1 and not active" (format_to_string mapped)
 
+let test_map_subqueries_maps_each_subquery_plan () =
+  let expression : int Expression.t = Or (Exists 1, Not (Exists 2)) in
+  let mapped = Expression.map_subqueries string_of_int expression in
+  Alcotest.(check (list string))
+    "mapped plans" [ "1"; "2" ]
+    (Expression.subqueries mapped)
+
+let test_subqueries_lists_plans_left_to_right () =
+  let expression : int Expression.t =
+    And (Not (Exists 1), Or (Exists 2, Exists 3))
+  in
+  Alcotest.(check (list int))
+    "plans in order" [ 1; 2; 3 ]
+    (Expression.subqueries expression)
+
+let test_subqueries_is_empty_without_subqueries () =
+  let expression : int Expression.t =
+    Not (Column { qualifier = None; name = "active" })
+  in
+  Alcotest.(check (list int)) "no plans" [] (Expression.subqueries expression)
+
 let () =
   Alcotest.run "expression"
     [
@@ -30,5 +51,14 @@ let () =
         [
           Alcotest.test_case "keeps an expression without subqueries" `Quick
             test_map_subqueries_keeps_an_expression_without_subqueries;
+          Alcotest.test_case "maps each subquery plan" `Quick
+            test_map_subqueries_maps_each_subquery_plan;
+        ] );
+      ( "subqueries",
+        [
+          Alcotest.test_case "lists plans left to right" `Quick
+            test_subqueries_lists_plans_left_to_right;
+          Alcotest.test_case "is empty without subqueries" `Quick
+            test_subqueries_is_empty_without_subqueries;
         ] );
     ]

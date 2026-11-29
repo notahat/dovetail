@@ -102,6 +102,9 @@ let rec resolve_value ~enclosing row_kind :
         | _ -> assert false
       in
       (Scalar.Bool, read)
+  (* No lowering produces [Exists] yet, so no plan holding one reaches
+     evaluation. *)
+  | Exists _ -> assert false
 
 let resolve ~enclosing row_kind expression =
   let _kind, read_value = resolve_value ~enclosing row_kind expression in
