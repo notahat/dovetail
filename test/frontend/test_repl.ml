@@ -303,7 +303,7 @@ let test_reports_typecheck_errors_that_used_to_crash () =
       ]
   in
   check_contains "unknown projected column" output
-    "error: project: unknown column \"nosuch\"";
+    "error: project: unknown attribute \"nosuch\"";
   check_contains "duplicate projected column" output
     "error: project: duplicate column \"users.id\"";
   check_contains "row on the right of cross" output
@@ -524,7 +524,8 @@ let test_type_of_an_expression_is_its_scalar_type () =
 
 let test_reports_an_attribute_in_a_whole_query_expression () =
   let output = run_with_input [ "x = 1" ] in
-  check_contains "nothing in scope" output "error: query: unknown column \"x\""
+  check_contains "nothing in scope" output
+    "error: query: unknown attribute \"x\""
 
 let test_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =

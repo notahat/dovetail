@@ -75,6 +75,10 @@ let requalify_kind ~qualifier (row_kind : kind) =
            (fun (field : field) -> { field with qualifier = Some qualifier })
            row_kind)
 
+(* The message for a [reference] that names no field. *)
+let unknown_attribute_message reference =
+  Printf.sprintf "unknown attribute %S" (format_column_reference reference)
+
 let find_field (row_kind : kind) reference =
   let name_matches =
     fields_with_position_matching_name row_kind reference.name
@@ -90,9 +94,7 @@ let find_field (row_kind : kind) reference =
   in
   match matching with
   | [ result ] -> Ok result
-  | [] ->
-      Error
-        (Printf.sprintf "unknown column %S" (format_column_reference reference))
+  | [] -> Error (unknown_attribute_message reference)
   | _ :: _ :: _ -> (
       match reference.qualifier with
       | Some _ ->
@@ -106,14 +108,10 @@ let find_field (row_kind : kind) reference =
       | None ->
           let qualified_names =
             List.map
-              (fun (_position, field) ->
-                Printf.sprintf "%S" (format_field_name field))
+              (fun (_position, field) -> format_field_name field)
               matching
           in
-          Error
-            (Printf.sprintf "ambiguous column reference %S: matches %s"
-               reference.name
-               (String.concat " and " qualified_names)))
+          Error ("ambiguous: " ^ String.concat " or " qualified_names))
 
 type scoped_field = { depth : int; position : int; field : field }
 
@@ -149,10 +147,7 @@ let find_bare_in_scope ~innermost ~enclosing reference =
    row of [scope] that has that qualifier. *)
 let find_qualified_in_scope ~qualifier scope reference =
   let rec walk depth = function
-    | [] ->
-        Error
-          (Printf.sprintf "unknown column %S"
-             (format_column_reference reference))
+    | [] -> Error (unknown_attribute_message reference)
     | row_kind :: enclosing ->
         if has_qualifier qualifier row_kind then
           find_at_depth ~depth row_kind reference
@@ -164,5 +159,5 @@ let find_in_scope scope reference =
   match (reference.qualifier, scope) with
   | None, innermost :: enclosing ->
       find_bare_in_scope ~innermost ~enclosing reference
-  | None, [] -> Error (Printf.sprintf "unknown column %S" reference.name)
+  | None, [] -> Error (unknown_attribute_message reference)
   | Some qualifier, _ -> find_qualified_in_scope ~qualifier scope reference

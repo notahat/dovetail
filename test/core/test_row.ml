@@ -50,7 +50,7 @@ let test_unqualified_lookup_unknown_returns_error () =
   | Ok _ -> Alcotest.fail "expected an error for missing column"
   | Error message ->
       Alcotest.(check string)
-        "error names the column" "unknown column \"missing\"" message
+        "error names the column" "unknown attribute \"missing\"" message
 
 let test_qualified_lookup_unknown_returns_error () =
   match
@@ -60,7 +60,7 @@ let test_qualified_lookup_unknown_returns_error () =
   | Ok _ -> Alcotest.fail "expected an error for orders.id against users"
   | Error message ->
       Alcotest.(check string)
-        "error names the qualified column" "unknown column \"orders.id\""
+        "error names the qualified column" "unknown attribute \"orders.id\""
         message
 
 let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
@@ -68,10 +68,7 @@ let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
   | Ok _ -> Alcotest.fail "expected an ambiguity error"
   | Error message ->
       Alcotest.(check string)
-        "error names both qualifiers"
-        "ambiguous column reference \"id\": matches \"users.id\" and \
-         \"orders.id\""
-        message
+        "error names both qualifiers" "ambiguous: users.id or orders.id" message
 
 let test_qualified_lookup_disambiguates_in_cross_product_kind () =
   match
@@ -120,13 +117,12 @@ let test_scope_rejects_a_bare_name_only_in_an_enclosing_row () =
     (row_column_reference "email")
 
 let test_scope_reports_an_unknown_bare_name () =
-  check_not_found_in_scope "missing" "unknown column \"missing\""
+  check_not_found_in_scope "missing" "unknown attribute \"missing\""
     orders_in_users_scope
     (row_column_reference "missing")
 
 let test_scope_reports_an_ambiguous_bare_name_in_the_innermost_row () =
-  check_not_found_in_scope "id"
-    "ambiguous column reference \"id\": matches \"users.id\" and \"orders.id\""
+  check_not_found_in_scope "id" "ambiguous: users.id or orders.id"
     [ cross_product_row_kind; users_row_kind ]
     (row_column_reference "id")
 
@@ -143,12 +139,12 @@ let test_scope_does_not_look_past_the_innermost_row_with_the_qualifier () =
   let users_ids : Row.kind =
     [ { name = "id"; kind = Int64; qualifier = Some "users" } ]
   in
-  check_not_found_in_scope "users.email" "unknown column \"users.email\""
+  check_not_found_in_scope "users.email" "unknown attribute \"users.email\""
     [ users_ids; users_row_kind ]
     (qualified_row_column_reference ~qualifier:"users" ~name:"email")
 
 let test_scope_reports_an_unknown_qualifier () =
-  check_not_found_in_scope "products.id" "unknown column \"products.id\""
+  check_not_found_in_scope "products.id" "unknown attribute \"products.id\""
     orders_in_users_scope
     (qualified_row_column_reference ~qualifier:"products" ~name:"id")
 

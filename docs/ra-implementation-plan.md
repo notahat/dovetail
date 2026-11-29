@@ -396,8 +396,15 @@ A review of the finished code against the design doc found these.
     "books.id"`, where the design asks for "ambiguous: authors.id or
     books.id". Typecheck's other messages also say "column" ("unknown
     column", "missing column(s)", `column "name" expects ...`), while the
-    design and the lowering's errors say "attribute". The insert wording
-    under "Error wording" below may fold into this step.
+    design and the lowering's errors say "attribute". SQL shares these
+    messages, so its errors change too. In two commits:
+    - **36a. Names that don't resolve**, whose messages come from `Row`:
+      "unknown attribute ..." and "ambiguous: authors.id or books.id".
+      **Done.**
+    - **36b. `Typecheck_error`'s own messages.** Only the word changes, so
+      the insert wording under "Error wording" below stays a rough edge.
+      The `as` and `insert` errors for the wrong kind of input also drop the
+      word "input", to match step 35's.
 
 ## Known rough edges
 

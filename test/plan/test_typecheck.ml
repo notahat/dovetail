@@ -403,7 +403,7 @@ let test_restrict_unknown_column_renders_with_restrict_prefix () =
       }
   in
   Alcotest.(check string)
-    "rendered unknown column" "restrict: unknown column \"missing\""
+    "rendered unknown column" "restrict: unknown attribute \"missing\""
     (Typecheck.render error)
 
 let test_restrict_qualified_unknown_renders_dotted () =
@@ -416,7 +416,7 @@ let test_restrict_qualified_unknown_renders_dotted () =
       }
   in
   Alcotest.(check string)
-    "rendered qualified unknown" "restrict: unknown column \"users.id\""
+    "rendered qualified unknown" "restrict: unknown attribute \"users.id\""
     (Typecheck.render error)
 
 let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
@@ -866,7 +866,7 @@ let test_project_unknown_column_renders_with_project_prefix () =
       }
   in
   Alcotest.(check string)
-    "rendered project unknown" "project: unknown column \"missing\""
+    "rendered project unknown" "project: unknown attribute \"missing\""
     (Typecheck.render error)
 
 let test_relation_literal_with_kind_mismatch_reports_structured_error () =
@@ -1465,9 +1465,7 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
       }
   in
   Alcotest.(check string)
-    "rendered ambiguous"
-    "restrict: ambiguous column reference \"id\": matches \"left.id\" and \
-     \"right.id\""
+    "rendered ambiguous" "restrict: ambiguous: left.id or right.id"
     (Typecheck.render error)
 
 let test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint () =
@@ -1857,7 +1855,7 @@ let test_expression_unknown_attribute_renders_with_query_prefix () =
   | Error errors ->
       Alcotest.(check (list string))
         "rendered unknown x"
-        [ "query: unknown column \"x\"" ]
+        [ "query: unknown attribute \"x\"" ]
         (List.map Typecheck.render errors)
 
 let test_expression_checks_its_subqueries () =
