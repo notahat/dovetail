@@ -299,7 +299,39 @@ steps 28 to 31 needs multi-line input.
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.
     Parse errors carry no position today, which hurts more once a query
-    spans lines, so add positions first, using angstrom's `pos`.
+    spans lines, so add positions first. Only the RA surface gets
+    multi-line input; SQL keeps one line per query. In six commits:
+    - **32a. Parse errors carry an offset.** `Parser.error` becomes
+      `{ message; offset }`, the byte offset where parsing failed, read from
+      angstrom's `Unbuffered` failure state rather than `Buffered`'s. The
+      REPL still prints only the message. Unit tests only.
+    - **32b. The REPL points at the error.** After `parse error: ...`, the
+      REPL prints the line holding the offset, indented two spaces, and a
+      `^` under the failing column. A small pure module in `frontend` finds
+      the line and column, with unit tests; `test_repl`'s parse error
+      expectations gain the two lines.
+    - **32c. The unfinished-query check**, a pure function in a new
+      `frontend` module: a query is unfinished while more `(`, `[` and `{`
+      are open than closed, ignoring those inside strings, or when its last
+      non-blank character is `|` or `,`. Unit tests only.
+    - **32d. The reader reports an interrupt** (refactor, covered by the
+      existing tests). `read_line` returns `Line of string | Interrupted |
+      End_of_input` rather than `string option`, so the REPL can tell
+      Ctrl-C from a blank line. Today Ctrl-C returns an empty line, which
+      can't abandon a query that spans lines.
+    - **32e. `Repl.run` reads multi-line queries** on the RA surface: it
+      keeps reading with the `.. ` prompt while the query is unfinished,
+      joining lines with newlines. Ctrl-C drops the partial query. End of
+      input mid-query parses what was read, so the parse error is
+      reported rather than the query vanishing. `test_repl` tests, and a
+      multi-line query in the tutorial, which the doctests run.
+    - **32f. One history entry per query.** `Repl.run` takes a callback
+      that it calls with each complete, non-blank query, and the binary
+      adds that to linenoise's history in place of each line. linenoise's
+      history file holds one entry per line, so the binary joins a
+      multi-line query's lines with spaces; a string literal holding a line
+      break is the one case that changes meaning. Also the navigation docs
+      and both RA docs' status lines.
 
 ## Known rough edges
 
