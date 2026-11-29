@@ -1,23 +1,37 @@
 module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 
-(* The values of [arguments], which must be [count] positional arguments.
-   Fails, naming [function_name], on a named argument or a wrong count. *)
-let positional_arguments ~function_name ~count (arguments : Ast.argument list) =
-  List.iter
+(* The values of [arguments], which must all be positional. Fails, naming
+   [function_name], on a named argument. *)
+let unlabelled_arguments ~function_name (arguments : Ast.argument list) =
+  List.map
     (fun (argument : Ast.argument) ->
       Option.iter
         (fun label ->
           failwith
             (Printf.sprintf "%s: unexpected argument %s:" function_name label))
-        argument.label)
-    arguments;
-  let actual_count = List.length arguments in
+        argument.label;
+      argument.value)
+    arguments
+
+(* The values of [arguments], which must be [count] positional arguments.
+   Fails, naming [function_name], on a named argument or a wrong count. *)
+let positional_arguments ~function_name ~count arguments =
+  let values = unlabelled_arguments ~function_name arguments in
+  let actual_count = List.length values in
   if actual_count <> count then
     failwith
       (Printf.sprintf "%s: expected %d arguments, got %d" function_name count
          actual_count);
-  List.map (fun (argument : Ast.argument) -> argument.value) arguments
+  values
+
+(* The attribute [ast] names, in [project]'s list. *)
+let lower_attribute (ast : Ast.t) : Dovetail_core.Row.column_reference =
+  match ast with
+  | Name name -> { qualifier = None; name }
+  | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
+  | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ ->
+      failwith "project: expected an attribute name"
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table. [context] names
@@ -53,6 +67,9 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Name table_name -> Scan { table = table_name }
   | Call { name = "cross"; arguments } -> lower_cross arguments
   | Call { name = "restrict"; arguments } -> lower_restrict arguments
+  | Call { name = "project"; arguments } -> lower_project arguments
+  | Call { name = "join"; arguments } -> lower_join arguments
+  | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
@@ -76,6 +93,43 @@ and lower_restrict arguments : Plan.Logical.t =
           input = lower_relation ~context:"restrict" input;
           predicate = lower_expression ~context:"restrict" predicate;
         }
+  | _ -> assert false (* positional_arguments checked the count *)
+
+and lower_project arguments : Plan.Logical.t =
+  match unlabelled_arguments ~function_name:"project" arguments with
+  | [] | [ _ ] -> failwith "project: expected at least one attribute"
+  | input :: attributes ->
+      Project
+        {
+          input = lower_relation ~context:"project" input;
+          columns = List.map lower_attribute attributes;
+        }
+
+(* A join is a cross product restricted by the [on:] predicate, as the
+   plan has no join of its own. *)
+and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
+  match arguments with
+  | [
+   { label = None; value = left };
+   { label = None; value = right };
+   { label = Some "on"; value = predicate };
+  ] ->
+      Restrict
+        {
+          input =
+            CrossProduct
+              {
+                left = lower_relation ~context:"join" left;
+                right = lower_relation ~context:"join" right;
+              };
+          predicate = lower_expression ~context:"join" predicate;
+        }
+  | _ -> failwith "join: expected join(left, right, on: predicate)"
+
+and lower_type arguments : Plan.Logical.t =
+  match positional_arguments ~function_name:"type" ~count:1 arguments with
+  | [ Call { name = "type"; _ } ] -> failwith "type: input is already a type"
+  | [ input ] -> Type_op { input = lower_relation ~context:"type" input }
   | _ -> assert false (* positional_arguments checked the count *)
 
 let lower ast = lower_relation ~context:"Query" ast

@@ -141,6 +141,83 @@ let test_rejects_a_call_where_an_expression_is_expected () =
               [ positional (Name "users"); positional (Name "orders") ]);
        ])
 
+let users : Ast.t = Name "users"
+let orders : Ast.t = Name "orders"
+
+let test_lowers_project_to_a_projection () =
+  Alcotest.check logical_testable "project(users, name, users.id)"
+    (Project
+       {
+         input = Scan { table = "users" };
+         columns =
+           [
+             { qualifier = None; name = "name" };
+             { qualifier = Some "users"; name = "id" };
+           ];
+       })
+    (Lower.lower
+       (call "project"
+          [
+            positional users;
+            positional (Name "name");
+            positional (Qualified_name { qualifier = "users"; name = "id" });
+          ]))
+
+let test_rejects_project_with_no_attributes () =
+  check_lowering_fails "no attributes"
+    "project: expected at least one attribute"
+    (call "project" [ positional users ])
+
+let test_rejects_an_expression_as_a_projected_attribute () =
+  check_lowering_fails "comparison" "project: expected an attribute name"
+    (call "project" [ positional users; positional users_name_is_bob ])
+
+let test_rejects_a_named_argument_project_does_not_take () =
+  check_lowering_fails "named" "project: unexpected argument as:"
+    (call "project" [ positional users; named "as" (Name "x") ])
+
+let test_lowers_join_to_a_restricted_cross_product () =
+  Alcotest.check logical_testable
+    "join(users, orders, on: users.name = \"Bob\")"
+    (Restrict
+       {
+         input =
+           CrossProduct
+             {
+               left = Scan { table = "users" };
+               right = Scan { table = "orders" };
+             };
+         predicate =
+           Compare
+             {
+               left = Column { qualifier = Some "users"; name = "name" };
+               op = Equal;
+               right = Literal (String "Bob");
+             };
+       })
+    (Lower.lower
+       (call "join"
+          [ positional users; positional orders; named "on" users_name_is_bob ]))
+
+let test_rejects_join_without_on () =
+  check_lowering_fails "no on" "join: expected join(left, right, on: predicate)"
+    (call "join" [ positional users; positional orders ])
+
+let test_rejects_join_with_on_unlabelled () =
+  check_lowering_fails "unlabelled"
+    "join: expected join(left, right, on: predicate)"
+    (call "join"
+       [ positional users; positional orders; positional users_name_is_bob ])
+
+let test_lowers_type_to_a_type_operation () =
+  Alcotest.check logical_testable "type(users)"
+    (Type_op { input = Scan { table = "users" } })
+    (Lower.lower (call "type" [ positional users ]))
+
+let test_rejects_the_type_of_a_type () =
+  check_lowering_fails "type of a type" "type: input is already a type"
+    (call "type" [ positional (call "type" [ positional users ]) ])
+
 let () =
   Alcotest.run "ra_next_lower"
     [
@@ -180,5 +257,26 @@ let () =
             test_rejects_an_expression_as_the_whole_query;
           Alcotest.test_case "rejects a call where an expression is expected"
             `Quick test_rejects_a_call_where_an_expression_is_expected;
+        ] );
+      ( "operators",
+        [
+          Alcotest.test_case "lowers project to a projection" `Quick
+            test_lowers_project_to_a_projection;
+          Alcotest.test_case "rejects project with no attributes" `Quick
+            test_rejects_project_with_no_attributes;
+          Alcotest.test_case "rejects an expression as a projected attribute"
+            `Quick test_rejects_an_expression_as_a_projected_attribute;
+          Alcotest.test_case "rejects a named argument project doesn't take"
+            `Quick test_rejects_a_named_argument_project_does_not_take;
+          Alcotest.test_case "lowers join to a restricted cross product" `Quick
+            test_lowers_join_to_a_restricted_cross_product;
+          Alcotest.test_case "rejects join without on" `Quick
+            test_rejects_join_without_on;
+          Alcotest.test_case "rejects join with on unlabelled" `Quick
+            test_rejects_join_with_on_unlabelled;
+          Alcotest.test_case "lowers type to a type operation" `Quick
+            test_lowers_type_to_a_type_operation;
+          Alcotest.test_case "rejects the type of a type" `Quick
+            test_rejects_the_type_of_a_type;
         ] );
     ]

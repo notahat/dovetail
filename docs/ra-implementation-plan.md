@@ -178,6 +178,10 @@ end-to-end tests get their data from the existing test fixtures.
      `users | restrict(a or b) and c`, reports "`restrict(` with no space
      opens an argument list; add a space to group the first argument".
 7. **The remaining query operators**: `project`, `join` and `type`.
+   **Done**: `join(a, b, on: p)` lowers to a restricted cross product, as
+   the old syntax's does. `project` keeps qualifiers in its output, so
+   `users | project name` still prints `users.name` until the new printer
+   in step 22. `as` in `project`'s list waits for step 14.
 
 ## Phase 3: Features, one at a time
 

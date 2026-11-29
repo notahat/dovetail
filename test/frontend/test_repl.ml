@@ -473,6 +473,35 @@ let test_ra_next_runs_stages_without_parentheses () =
   check_contains "Bob's order" output "Tea";
   Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
 
+let test_ra_next_project_keeps_only_the_named_attributes () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project name, users.id" ]
+  in
+  check_contains "projected heading" output "users.name: string";
+  check_contains "projected row" output "(\"Alice\", 1)";
+  Alcotest.(check bool)
+    "drops email" false
+    (contains_substring output "alice@example.com")
+
+let test_ra_next_join_keeps_matching_pairs () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "users | join orders, on: users.id = orders.user_id | project name, \
+         description";
+      ]
+  in
+  check_contains "Alice's order" output "(\"Alice\", \"Coffee\")";
+  Alcotest.(check bool)
+    "drops mismatched pairs" false
+    (contains_substring output "(\"Bob\", \"Coffee\")")
+
+let test_ra_next_type_prints_the_relation_type () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project name | type" ]
+  in
+  check_contains "relation type" output "users.name: string"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -605,5 +634,11 @@ let () =
             test_ra_next_restrict_reports_a_comparison_type_mismatch;
           Alcotest.test_case "ra-next runs stages without parentheses" `Quick
             test_ra_next_runs_stages_without_parentheses;
+          Alcotest.test_case "ra-next project keeps only the named attributes"
+            `Quick test_ra_next_project_keeps_only_the_named_attributes;
+          Alcotest.test_case "ra-next join keeps matching pairs" `Quick
+            test_ra_next_join_keeps_matching_pairs;
+          Alcotest.test_case "ra-next type prints the relation type" `Quick
+            test_ra_next_type_prints_the_relation_type;
         ] );
     ]
