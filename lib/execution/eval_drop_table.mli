@@ -4,7 +4,7 @@
     dependent objects — there are none in the model today. *)
 
 module Storage = Dovetail_storage
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 val evaluate :
   Storage.Engine.environment ->

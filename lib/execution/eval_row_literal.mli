@@ -4,9 +4,7 @@
     from the values' scalar kinds with {!Row.kind_of_fields}. Out of scope:
     multi-row literals — those are [Relation_literal]. *)
 
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 val evaluate :
   (Row.column_reference * Scalar.value) list -> (_ Term.t -> 'a) -> 'a

@@ -1,9 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* The static row shape [tables] reports: a one-column [name : string] row,
    one row per table in the input catalog. *)

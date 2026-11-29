@@ -14,7 +14,7 @@
     Filter / Project) stream end-to-end at O(1) memory per cursor; joins still
     materialise their right input because the outer loop re-iterates it. *)
 
-module Term = Dovetail_core.Term
+open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 

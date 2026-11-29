@@ -1,5 +1,4 @@
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Surface_ra = Dovetail_surface_ra

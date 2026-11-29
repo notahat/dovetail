@@ -7,9 +7,7 @@
    failure is reported as it is. *)
 
 open Angstrom
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 type error = string
 

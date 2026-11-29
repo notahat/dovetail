@@ -1,5 +1,4 @@
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 type item = { attribute : Row.column_reference; new_name : string option }
 type t = item list

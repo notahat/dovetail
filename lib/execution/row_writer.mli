@@ -9,7 +9,7 @@
 *)
 
 module Storage = Dovetail_storage
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 val write_source_rows_into_table :
   error_prefix:string ->

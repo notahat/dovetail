@@ -1,6 +1,4 @@
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Expression = Dovetail_core.Expression
+open Dovetail_core
 
 (* Match a column reference against the scanned table's primary-key column.
    A bare reference ([{ qualifier = None; name }]) matches if [name] is the

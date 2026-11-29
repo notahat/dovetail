@@ -1,6 +1,5 @@
 module Storage = Dovetail_storage
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* Stamp [Some qualifier] onto every field of [kind]'s row kind, leaving
    refinements untouched. Used by the seeded create_table evaluator to

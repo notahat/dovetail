@@ -1,4 +1,4 @@
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (* Map an int64 between signed-comparison order and unsigned-comparison
    order. Big-endian bytes of an unsigned 64-bit value sort under memcmp the

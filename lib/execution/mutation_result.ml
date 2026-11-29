@@ -1,5 +1,4 @@
-module Scalar = Dovetail_core.Scalar
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* The static row shape that drop table and create table report: a
    one-column [(<verb> : string)] row carrying the affected table's

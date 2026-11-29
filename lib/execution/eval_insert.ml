@@ -1,8 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Scalar = Dovetail_core.Scalar
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* The static row shape an insert reports: a one-column [insert_count : int64]
    row. The kind has no refinements -- the relation describes an evaluation

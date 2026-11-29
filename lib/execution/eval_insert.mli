@@ -9,7 +9,7 @@
 
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 val evaluate :
   eval:('perm, 'a) Eval_recurse.eval ->

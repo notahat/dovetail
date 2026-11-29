@@ -1,7 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* Register [table_name] with [source_kind]'s columns, qualified by the new
    table's name, and provision its storage. Fails first, leaving the catalog

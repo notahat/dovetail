@@ -1,6 +1,4 @@
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* TODO(composite-pk): lift the single-column restriction once the binary
    key encoding handles multi-column keys. The [Relation.split_row] /

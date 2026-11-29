@@ -9,7 +9,7 @@
     without an extra dependency. Out of scope: the insert operator's own
     [(insert_count : int64)] result, which has a different shape. *)
 
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 val relation : verb:string -> string -> [ `Set | `Bag ] Relation.t
 (** [relation ~verb table_name] wraps [table_name] as the one-row

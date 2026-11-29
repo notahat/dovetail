@@ -1,6 +1,5 @@
 module Plan = Dovetail_plan
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 let lower_column_reference (reference : Ast.column_reference) :
     Row.column_reference =

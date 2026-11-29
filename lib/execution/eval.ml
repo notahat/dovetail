@@ -1,5 +1,4 @@
-module Term = Dovetail_core.Term
-module Row = Dovetail_core.Row
+open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 

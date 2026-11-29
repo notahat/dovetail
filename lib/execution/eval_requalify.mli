@@ -9,8 +9,7 @@
 
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Row = Dovetail_core.Row
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 val requalify_row_kind : qualifier:string option -> Row.kind -> Row.kind
 (** [requalify_row_kind ~qualifier row_kind] replaces the qualifier of every

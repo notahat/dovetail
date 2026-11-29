@@ -12,8 +12,7 @@
     module lives in [execution] because evaluating a subquery runs a plan. *)
 
 module Plan = Dovetail_plan
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 val resolve :
   eval_subquery:Eval_recurse.eval_subquery ->

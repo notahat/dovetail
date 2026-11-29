@@ -1,9 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Relation = Dovetail_core.Relation
-module Expression = Dovetail_core.Expression
-module Term = Dovetail_core.Term
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 (* CPS bind; see [Table_access] for the rationale. *)
 let ( let* ) action continue = action continue

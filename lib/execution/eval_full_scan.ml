@@ -1,5 +1,4 @@
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 module Storage = Dovetail_storage
 
 (* CPS bind; see [Table_access] for the rationale. *)

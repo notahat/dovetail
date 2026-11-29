@@ -1,7 +1,5 @@
 module Plan = Dovetail_plan
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (* The kind of the column [reference] names, with a closure reading its
    value. A column of the row being evaluated, of kind [row_kind], is read

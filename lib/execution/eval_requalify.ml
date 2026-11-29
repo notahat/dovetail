@@ -1,8 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* [input_row_kind] with every qualifier replaced by [qualifier], by
    [Row.requalify_kind]'s rule. *)

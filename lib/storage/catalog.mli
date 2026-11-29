@@ -17,8 +17,7 @@
       version tag and no migration path; the working assumption is that the
       catalog format is replaced wholesale once a hand-rolled encoding lands. *)
 
-module Relation = Dovetail_core.Relation
-module Catalog = Dovetail_core.Catalog
+open Dovetail_core
 
 val get :
   Engine.environment ->

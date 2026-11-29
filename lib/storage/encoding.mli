@@ -9,7 +9,7 @@
     OCaml's runtime representation is accepted for now and will be replaced with
     hand-rolled binary alongside composite-key encoding. *)
 
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 val encode_int64_key : int64 -> string
 (** Encode an [int64] as 8 bytes, big-endian with the sign bit flipped, so that

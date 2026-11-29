@@ -140,22 +140,23 @@ boundaries to use modules from sibling sub-libraries. Two styles:
 
 - **Library alias.** `module Plan = Dovetail_plan` at the top of the file;
   references become `Plan.Logical.t`. The prefix keeps group membership
-  visible at the call site — "this is the plan vocabulary" — which is
+  visible at the call site ("this is the plan vocabulary"), which is
   worth signal when the sibling library names a localised concern.
-- **Per-module alias.** `module Scalar = Dovetail_core.Scalar` for each
-  used module; references stay unqualified (`Scalar.value`). Smaller
-  per-file diff and no prefix noise at every type signature and pattern
-  match.
+- **Open.** `open Dovetail_core` at the top of the file; references stay
+  unqualified (`Scalar.value`). One line per file, and unlike a
+  `module X = ...` alias in a `.mli`, an `open` adds nothing to the
+  module's exported signature.
 
-**Rule of thumb:** library alias by default; per-module alias for
-`core` (and any future library where the prefix would be noise rather
-than signal). `core` types — `Scalar`, `Row`, `Relation`, `Expression`,
-`Relation_literal` — are pervasive enough that a `Core.`
-prefix on every reference would add noise without signal. Localised
-sublibraries (`storage`, `plan`, `surface_ra`, `surface_sql`,
-`surface_ra_next`, `execution`, `frontend`) carry meaningful prefixes, so the library-alias form is
-the default — `Storage.Engine.X`, `Plan.Logical.X`,
-`Execution.Eval.X`, `Frontend.Cli.X`.
+**Rule of thumb:** library alias by default; `open Dovetail_core` for
+`core`. Its types (`Scalar`, `Row`, `Relation`, `Term`, `Catalog`,
+`Expression`) are pervasive enough that a `Core.` prefix on every
+reference would add noise without signal. Localised sublibraries
+(`storage`, `plan`, `surface_ra`, `surface_sql`, `surface_ra_next`,
+`execution`, `frontend`) carry meaningful prefixes, so they get the
+library-alias form: `Storage.Engine.X`, `Plan.Logical.X`,
+`Execution.Eval.X`, `Frontend.Cli.X`. Put the `open` in each `.ml` and
+`.mli` that uses core, not in the dune `flags`, so a reader can see
+where the names come from.
 
 **Tests open the library under test; everything else gets the
 normal aliases.** A test that exercises `Logical.classify` opens

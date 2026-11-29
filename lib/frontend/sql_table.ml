@@ -1,6 +1,4 @@
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* Render a single cell as bare display text: digits for Int64, the unquoted
    string for String, and the lowercase keyword for Bool. Diverges from

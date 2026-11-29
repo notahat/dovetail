@@ -4,7 +4,7 @@
     matching row or none. Out of scope: range scans and multi-key lookups. *)
 
 module Storage = Dovetail_storage
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 val evaluate :
   Storage.Engine.environment ->

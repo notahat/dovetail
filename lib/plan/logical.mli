@@ -10,10 +10,7 @@
     [Project], × → [CrossProduct]) rather than SQL keywords, leaving room for a
     SQL front end to map its vocabulary onto the same IR. *)
 
-module Scalar = Dovetail_core.Scalar
-module Expression = Dovetail_core.Expression
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 type t =
   | Scan of { table : string }

@@ -1,6 +1,4 @@
-module Relation = Dovetail_core.Relation
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* Materialise a [Relation_literal] as a [Relation.t] using the kind declared
    up front. The empty form ([rows = []]) is valid because the kind doesn't

@@ -16,10 +16,7 @@
     once a typed Logical IR replaces the untyped one in a later slice; the
     success arm widens to that type then. *)
 
-module Catalog = Dovetail_core.Catalog
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (** Coarse classification of what a [Logical.t] subtree yields. Used by the
     operator-shape preconditions (the [*_wrong_rung] errors) to describe what

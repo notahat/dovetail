@@ -1,9 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Catalog = Dovetail_core.Catalog
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* The row kind [plan] yields when it is a row literal, possibly wrapped in
    [Requalify]s, or [None] when [plan] yields something other than a row.

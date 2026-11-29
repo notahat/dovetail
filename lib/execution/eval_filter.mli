@@ -9,9 +9,7 @@
 
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Expression = Dovetail_core.Expression
-module Term = Dovetail_core.Term
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 val evaluate :
   eval_relation:('perm, 'a) Eval_recurse.eval_relation ->

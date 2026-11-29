@@ -6,8 +6,7 @@
     the IR stays human-readable for debugging. Mapping references to row
     positions is an executor concern, handled by {!resolve}. *)
 
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 type item = {
   attribute : Row.column_reference;  (** The input attribute to keep. *)

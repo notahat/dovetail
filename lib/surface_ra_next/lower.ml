@@ -1,8 +1,5 @@
 module Plan = Dovetail_plan
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* The values of [arguments], which must all be positional. Fails, naming
    [function_name], on a named argument. *)

@@ -1,5 +1,5 @@
 module Storage = Dovetail_storage
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* Drop [table_name] from the catalog and storage: rejects an unknown
    table first, then drops the storage subDB before the catalog entry so

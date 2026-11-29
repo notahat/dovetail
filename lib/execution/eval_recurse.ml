@@ -1,8 +1,6 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Term = Dovetail_core.Term
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 type ('perm, 'a) eval =
   Storage.Engine.environment ->

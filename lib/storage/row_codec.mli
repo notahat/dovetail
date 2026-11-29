@@ -11,8 +11,7 @@
     Currently only handles a single int64 primary-key column. Composite keys and
     other key kinds will arrive alongside the hand-rolled binary encoding. *)
 
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 val decode_row : Relation.kind -> string * string -> Row.value
 (** [decode_row kind (key_bytes, value_bytes)] reconstructs a row in field

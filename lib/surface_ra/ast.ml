@@ -2,7 +2,7 @@
    references. Scalar kinds and values are primitive tags and payloads carried
    verbatim from the surface; every other semantic type lives on the far side
    of Lower and the AST has no business naming them here. *)
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 type column_reference = { qualifier : string option; name : string }
 

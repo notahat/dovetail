@@ -1,6 +1,6 @@
 open Angstrom
 module StringSet = Set.Make (String)
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 type error = string
 

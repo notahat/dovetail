@@ -7,7 +7,7 @@
     {!Mutation_result}). *)
 
 module Storage = Dovetail_storage
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 val stamp_qualifier_on_kind : qualifier:string -> Relation.kind -> Relation.kind
 (** [stamp_qualifier_on_kind ~qualifier kind] stamps [Some qualifier] onto every

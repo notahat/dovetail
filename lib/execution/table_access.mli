@@ -8,7 +8,7 @@
     Out of scope: any operator logic, and any recursion into sub-plans — that
     lives in the operator modules and {!Eval}. *)
 
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 module Storage = Dovetail_storage
 
 val lookup_table_resources :

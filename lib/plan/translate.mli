@@ -10,7 +10,7 @@
     the join is on a primary key). Future rules -- predicate pushdown,
     projection pushdown -- will sit alongside these. *)
 
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 val translate :
   catalog:(string -> Relation.kind option) -> Logical.t -> Physical.t

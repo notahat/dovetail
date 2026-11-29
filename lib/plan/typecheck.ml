@@ -1,9 +1,4 @@
-module Catalog = Dovetail_core.Catalog
-module Expression = Dovetail_core.Expression
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 type rung = Scalar | Row | Relation | Catalog | Kind
 

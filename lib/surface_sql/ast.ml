@@ -1,4 +1,4 @@
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 type column_reference = { qualifier : string option; name : string }
 

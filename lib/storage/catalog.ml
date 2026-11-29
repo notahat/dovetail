@@ -1,5 +1,4 @@
-module Relation = Dovetail_core.Relation
-module Catalog = Dovetail_core.Catalog
+open Dovetail_core
 
 (* TODO(catalog-format): replace the Marshal round-trip with a hand-rolled
    encoding that does not depend on OCaml's runtime representation and that

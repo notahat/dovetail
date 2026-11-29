@@ -1,5 +1,5 @@
 open Angstrom
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 type error = string
 

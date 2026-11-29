@@ -1,7 +1,5 @@
 module Storage = Dovetail_storage
-module Catalog = Dovetail_core.Catalog
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* CPS bind; see [Table_access] for the rationale. *)
 let ( let* ) action continue = action continue

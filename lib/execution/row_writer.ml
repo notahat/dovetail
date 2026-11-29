@@ -1,7 +1,5 @@
 module Storage = Dovetail_storage
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* For each target field, find the position in [source_row_kind] of the field
    with the same bare name, which supplies its value. [Plan.Typecheck]

@@ -5,10 +5,7 @@
     lookups, and so on. The earlier IRs ({!Logical}, {!Ast}) are progressively
     translated down into this one. *)
 
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Expression = Dovetail_core.Expression
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 type t =
   | Catalog_source

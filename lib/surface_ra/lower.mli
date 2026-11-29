@@ -6,9 +6,7 @@
     query, so later stages can reason in algebraic terms. *)
 
 module Plan = Dovetail_plan
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Expression = Dovetail_core.Expression
+open Dovetail_core
 
 val lower_column_reference : Ast.column_reference -> Row.column_reference
 (** [lower_column_reference reference] is the AST-to-logical translation for a

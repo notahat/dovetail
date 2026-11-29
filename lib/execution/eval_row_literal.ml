@@ -1,6 +1,4 @@
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* Materialise a row literal as a [Row.t] and hand [continue] the
    [Term.Row_value] arm. The kind is derived eagerly from the values'

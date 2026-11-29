@@ -12,7 +12,7 @@
     is duplicated rather than shared until a third surface or real drift makes
     extraction pay. *)
 
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 type column_reference = { qualifier : string option; name : string }
 (** A reference to a column. [qualifier] is always [None] in the current slice:

@@ -1,4 +1,4 @@
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 module Storage = Dovetail_storage
 
 (* A binding operator for CPS-shaped actions. [let* x = action in body]

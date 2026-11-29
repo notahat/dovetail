@@ -4,9 +4,7 @@
     of scope: deriving the kind from the rows — the kind is declared up front,
     which is what lets the empty relation carry a shape. *)
 
-module Relation = Dovetail_core.Relation
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 val evaluate :
   kind:Relation.kind ->

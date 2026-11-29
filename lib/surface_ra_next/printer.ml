@@ -1,7 +1,4 @@
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* [text] as a string literal: in double quotes, with a backslash before each
    double quote or backslash inside it. *)

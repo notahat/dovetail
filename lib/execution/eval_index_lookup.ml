@@ -1,6 +1,5 @@
 module Storage = Dovetail_storage
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 (* Encode [key], probe the table's storage subDB with [Storage.Engine.get], and
    hand [continue] a relation whose [value] seq has either one element

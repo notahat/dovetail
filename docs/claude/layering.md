@@ -88,8 +88,8 @@ every stage?"
 
 ## Cross-library aliasing
 
-Convention (also in `CLAUDE.md`, always loaded): alias `core` per-module
-(`module Scalar = Dovetail_core.Scalar`) because its types are pervasive and
-a prefix would be noise; alias every other library whole (`module Plan =
+Convention (also in `CLAUDE.md`, always loaded): `open Dovetail_core` in each
+file that uses `core`, because its types are pervasive and a prefix would be
+noise; alias every other library whole (`module Plan =
 Dovetail_plan`) so the call site keeps the prefix as signal. Tests open the
 library under test and alias the rest.
