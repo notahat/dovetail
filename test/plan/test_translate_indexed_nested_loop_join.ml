@@ -237,7 +237,8 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                 Project
                   {
                     input = Scan { table = "users" };
-                    columns = [ row_column_reference "id" ];
+                    columns =
+                      Projection.of_references [ row_column_reference "id" ];
                   };
               right = Scan { table = "orders" };
             };
@@ -255,7 +256,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
            Physical.Project
              {
                input = Physical.FullScan { table = "users" };
-               columns = [ row_column_reference "id" ];
+               columns = Projection.of_references [ row_column_reference "id" ];
              };
          right = Physical.FullScan { table = "orders" };
          predicate = users_id_equals_orders_user_id;

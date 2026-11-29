@@ -18,9 +18,10 @@ module Storage = Dovetail_storage
    bodies don't need qualifiers here. *)
 let evaluate_users_project ~input_plan column_names =
   let columns =
-    List.map
-      (fun name : Row.column_reference -> { qualifier = None; name })
-      column_names
+    Plan.Projection.of_references
+      (List.map
+         (fun name : Row.column_reference -> { qualifier = None; name })
+         column_names)
   in
   with_temp_dir @@ fun dir ->
   with_environment dir @@ fun environment ->
@@ -90,10 +91,11 @@ let test_project_then_filter () =
                 {
                   input = users_full_scan;
                   columns =
-                    [
-                      { qualifier = None; name = "name" };
-                      { qualifier = None; name = "active" };
-                    ];
+                    Plan.Projection.of_references
+                      [
+                        { qualifier = None; name = "name" };
+                        { qualifier = None; name = "active" };
+                      ];
                 };
             predicate =
               expression_compare

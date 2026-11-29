@@ -155,10 +155,11 @@ let test_lowers_project_to_a_projection () =
        {
          input = Scan { table = "users" };
          columns =
-           [
-             { qualifier = None; name = "name" };
-             { qualifier = Some "users"; name = "id" };
-           ];
+           Plan.Projection.of_references
+             [
+               { qualifier = None; name = "name" };
+               { qualifier = Some "users"; name = "id" };
+             ];
        })
     (Lower.lower
        (call "project"

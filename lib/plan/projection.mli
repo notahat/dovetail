@@ -1,7 +1,7 @@
 (** Projection sublanguage shared across the IRs.
 
-    A projection is an ordered list of column references to keep from the input
-    relation. Both {!Logical.Project} and {!Physical.Project} carry a
+    A projection is an ordered list of input attributes to keep, each with an
+    optional new name. Both {!Logical.Project} and {!Physical.Project} carry a
     [Projection.t]; columns are referred to by name (and optional qualifier) so
     the IR stays human-readable for debugging. Mapping references to row
     positions is an executor concern, handled by {!resolve}. *)
@@ -9,9 +9,26 @@
 module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 
-type t = Row.column_reference list
-(** The ordered list of column references to project. Order is preserved in the
-    output row kind and rows. *)
+type item = {
+  attribute : Row.column_reference;  (** The input attribute to keep. *)
+  new_name : string option;
+      (** The name the attribute takes in the result, or [None] to keep its own.
+          Every caller passes [None] for now, and {!resolve} and {!format} don't
+          read it yet. *)
+}
+(** One attribute of a projection. *)
+
+type t = item list
+(** The ordered list of attributes to project. Order is preserved in the output
+    row kind and rows. *)
+
+val of_references : Row.column_reference list -> t
+(** [of_references references] projects [references] in order, each keeping its
+    own name. *)
+
+val references : t -> Row.column_reference list
+(** [references projection] is the input attribute each item of [projection]
+    refers to, in order. *)
 
 val format : Format.formatter -> t -> unit
 (** [format formatter projection] writes [projection] as a comma-separated list

@@ -1,7 +1,13 @@
 module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 
-type t = Row.column_reference list
+type item = { attribute : Row.column_reference; new_name : string option }
+type t = item list
+
+let of_references references =
+  List.map (fun attribute -> { attribute; new_name = None }) references
+
+let references projection = List.map (fun item -> item.attribute) projection
 
 (* Look up [reference] in [input_row_kind] and return its (position, field).
    Pre: [Plan.Typecheck] has validated [reference] -- the lookup never
@@ -13,7 +19,9 @@ let resolve_column input_row_kind reference =
 
 let format formatter columns =
   let rendered =
-    columns |> List.map Row.format_column_reference |> String.concat ", "
+    columns |> references
+    |> List.map Row.format_column_reference
+    |> String.concat ", "
   in
   Format.pp_print_string formatter rendered
 
@@ -34,7 +42,7 @@ let resolve (input_kind : Relation.kind) columns =
   let resolved =
     List.map
       (fun reference -> resolve_column input_kind.row_kind reference)
-      columns
+      (references columns)
   in
   let projected_row_kind =
     List.map (fun (_position, field) -> field) resolved

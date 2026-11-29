@@ -108,7 +108,9 @@ let test_project_renders_columns_in_order () =
     Project
       {
         input = users_scan;
-        columns = [ row_column_reference "name"; row_column_reference "email" ];
+        columns =
+          Projection.of_references
+            [ row_column_reference "name"; row_column_reference "email" ];
       }
   in
   Alcotest.(check string)

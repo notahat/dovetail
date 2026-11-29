@@ -23,9 +23,14 @@ let users_kind : Relation.kind =
 
 let users_rows = expected_users_rows
 
+(* Resolve a projection of [references], each keeping its name, against the
+   [users] kind. *)
+let resolve_users references =
+  Projection.resolve users_kind (Projection.of_references references)
+
 (* Apply [projection] to every fixture row and return the projected rows. *)
 let project_users projection =
-  let _projected_kind, project_row = Projection.resolve users_kind projection in
+  let _projected_kind, project_row = resolve_users projection in
   List.map project_row users_rows
 
 let test_single_column_projection () =
@@ -107,8 +112,7 @@ let test_projection_accepts_qualified_column () =
 
 let test_projected_kind_has_requested_fields () =
   let projected_kind, _project_row =
-    Projection.resolve users_kind
-      [ row_column_reference "email"; row_column_reference "id" ]
+    resolve_users [ row_column_reference "email"; row_column_reference "id" ]
   in
   let field_names =
     List.map (fun (field : Row.field) -> field.name) projected_kind.row_kind
@@ -124,7 +128,7 @@ let test_projected_kind_has_requested_fields () =
 
 let test_projected_kind_preserves_qualifiers () =
   let projected_kind, _project_row =
-    Projection.resolve users_kind [ row_column_reference "name" ]
+    resolve_users [ row_column_reference "name" ]
   in
   let qualifiers =
     List.map
@@ -136,8 +140,7 @@ let test_projected_kind_preserves_qualifiers () =
 
 let test_keeps_the_key_when_the_key_attribute_is_projected () =
   let projected_kind, _project_row =
-    Projection.resolve users_kind
-      [ row_column_reference "id"; row_column_reference "name" ]
+    resolve_users [ row_column_reference "id"; row_column_reference "name" ]
   in
   Alcotest.(check (list string))
     "key kept" [ "id" ]
@@ -145,8 +148,7 @@ let test_keeps_the_key_when_the_key_attribute_is_projected () =
 
 let test_keeps_the_key_when_the_projection_reorders_attributes () =
   let projected_kind, _project_row =
-    Projection.resolve users_kind
-      [ row_column_reference "email"; row_column_reference "id" ]
+    resolve_users [ row_column_reference "email"; row_column_reference "id" ]
   in
   Alcotest.(check (list string))
     "key kept" [ "id" ]
@@ -154,17 +156,17 @@ let test_keeps_the_key_when_the_projection_reorders_attributes () =
 
 let test_drops_the_key_when_the_key_attribute_is_left_out () =
   let projected_kind, _project_row =
-    Projection.resolve users_kind [ row_column_reference "name" ]
+    resolve_users [ row_column_reference "name" ]
   in
   Alcotest.(check int)
     "no refinements" 0
     (List.length projected_kind.refinements)
 
-(* Render a [Projection.t] to a string via [Projection.format]. *)
-let format_to_string projection =
+(* Render a projection of [references] to a string via [Projection.format]. *)
+let format_to_string references =
   let buffer = Buffer.create 64 in
   let formatter = Format.formatter_of_buffer buffer in
-  Projection.format formatter projection;
+  Projection.format formatter (Projection.of_references references);
   Format.pp_print_flush formatter ();
   Buffer.contents buffer
 

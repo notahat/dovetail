@@ -870,12 +870,13 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       match rung_of ~catalog input with
       | Relation ->
           let input_row_kind = (relation_kind_of ~catalog input).row_kind in
+          let references = Projection.references columns in
           let column_errors =
             check_column_references ~operator:"project" ~row_kind:input_row_kind
-              columns
+              references
           in
           let duplicate_errors =
-            check_duplicate_columns ~operator:"project" columns
+            check_duplicate_columns ~operator:"project" references
           in
           input_errors @ column_errors @ duplicate_errors
       | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])

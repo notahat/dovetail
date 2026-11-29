@@ -37,7 +37,8 @@ let id_equals_three =
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let name_then_email : Projection.t =
-  [ row_column_reference "name"; row_column_reference "email" ]
+  Projection.of_references
+    [ row_column_reference "name"; row_column_reference "email" ]
 
 let test_restrict_translates_to_filter () =
   let logical =

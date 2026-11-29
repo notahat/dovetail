@@ -77,12 +77,13 @@ let test_unqualify_rejects_collision_on_bare_name () =
                         right = FullScan { table = "orders" };
                       };
                   columns =
-                    [
-                      qualified_row_column_reference ~qualifier:"users"
-                        ~name:"id";
-                      qualified_row_column_reference ~qualifier:"orders"
-                        ~name:"id";
-                    ];
+                    Plan.Projection.of_references
+                      [
+                        qualified_row_column_reference ~qualifier:"users"
+                          ~name:"id";
+                        qualified_row_column_reference ~qualifier:"orders"
+                          ~name:"id";
+                      ];
                 };
           }
       in

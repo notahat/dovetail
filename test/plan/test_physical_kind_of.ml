@@ -72,7 +72,9 @@ let test_project_narrows_to_named_columns () =
     Project
       {
         input = FullScan { table = "users" };
-        columns = [ row_column_reference "name"; row_column_reference "active" ];
+        columns =
+          Projection.of_references
+            [ row_column_reference "name"; row_column_reference "active" ];
       }
   in
   let expected : Relation.kind =
@@ -289,10 +291,12 @@ let test_unqualify_rejects_collision_on_bare_name () =
                     right = FullScan { table = "orders" };
                   };
               columns =
-                [
-                  qualified_row_column_reference ~qualifier:"users" ~name:"id";
-                  qualified_row_column_reference ~qualifier:"orders" ~name:"id";
-                ];
+                Projection.of_references
+                  [
+                    qualified_row_column_reference ~qualifier:"users" ~name:"id";
+                    qualified_row_column_reference ~qualifier:"orders"
+                      ~name:"id";
+                  ];
             };
       }
   in

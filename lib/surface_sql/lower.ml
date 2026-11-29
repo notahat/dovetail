@@ -7,7 +7,7 @@ let lower_column_reference (reference : Ast.column_reference) :
   { qualifier = reference.qualifier; name = reference.name }
 
 let lower_projection (columns : Ast.column_reference list) : Plan.Projection.t =
-  List.map lower_column_reference columns
+  Plan.Projection.of_references (List.map lower_column_reference columns)
 
 let lower_comparison_op (op : Ast.comparison_op) : Expression.comparison_op =
   match op with

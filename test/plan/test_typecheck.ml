@@ -668,7 +668,8 @@ let test_project_with_unresolved_column_reports_structured_error () =
     Project
       {
         input = two_column_literal;
-        columns = [ { qualifier = None; name = "missing" } ];
+        columns =
+          Projection.of_references [ { qualifier = None; name = "missing" } ];
       }
   in
   let expected : Typecheck.error list =
@@ -693,11 +694,12 @@ let test_project_emits_one_error_per_unresolved_column () =
       {
         input = two_column_literal;
         columns =
-          [
-            { qualifier = None; name = "id" };
-            { qualifier = None; name = "missing_one" };
-            { qualifier = None; name = "missing_two" };
-          ];
+          Projection.of_references
+            [
+              { qualifier = None; name = "id" };
+              { qualifier = None; name = "missing_one" };
+              { qualifier = None; name = "missing_two" };
+            ];
       }
   in
   let expected : Typecheck.error list =
@@ -728,9 +730,11 @@ let test_project_with_duplicate_column_reports_structured_error () =
       {
         input = two_column_literal;
         columns =
-          [
-            { qualifier = None; name = "id" }; { qualifier = None; name = "id" };
-          ];
+          Projection.of_references
+            [
+              { qualifier = None; name = "id" };
+              { qualifier = None; name = "id" };
+            ];
       }
   in
   let expected : Typecheck.error list =
@@ -1084,7 +1088,7 @@ let test_project_over_scalar_input_reports_structured_error () =
     Project
       {
         input = Scalar_literal (Scalar.Int64 42L);
-        columns = [ { qualifier = None; name = "id" } ];
+        columns = Projection.of_references [ { qualifier = None; name = "id" } ];
       }
   in
   let expected : Typecheck.error list =

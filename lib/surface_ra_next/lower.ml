@@ -315,7 +315,8 @@ and lower_project arguments : Plan.Logical.t =
       Project
         {
           input = lower_relation ~context:"project" input;
-          columns = List.map lower_attribute attributes;
+          columns =
+            Plan.Projection.of_references (List.map lower_attribute attributes);
         }
 
 (* A join is a cross product restricted by the [on:] predicate, as the

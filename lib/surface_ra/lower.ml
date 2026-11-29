@@ -35,7 +35,7 @@ let lower_refinement (refinement : Ast.refinement) : Relation.refinement =
       Relation.Primary_key (List.map column_name references)
 
 let lower_projection (projection : Ast.projection) : Plan.Projection.t =
-  List.map lower_column_reference projection
+  Plan.Projection.of_references (List.map lower_column_reference projection)
 
 let lower_comparison_op (op : Ast.comparison_op) : Expression.comparison_op =
   match op with

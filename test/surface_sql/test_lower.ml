@@ -104,7 +104,9 @@ let test_column_list_lowers_to_project_preserving_order () =
     (Project
        {
          input = Scan { table = "users" };
-         columns = [ ir_column_ref "name"; ir_column_ref "id" ];
+         columns =
+           Plan.Projection.of_references
+             [ ir_column_ref "name"; ir_column_ref "id" ];
        })
     (Lower.lower ast)
 
@@ -127,7 +129,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
                input = Scan { table = "users" };
                predicate = ir_column "active";
              };
-         columns = [ ir_column_ref "id" ];
+         columns = Plan.Projection.of_references [ ir_column_ref "id" ];
        })
     (Lower.lower ast)
 
