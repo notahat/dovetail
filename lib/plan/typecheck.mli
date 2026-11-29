@@ -149,14 +149,17 @@ type error =
           source, has no columns. The user typed a type expression like
           [() | create table foo]; the renderer turns this into
           [create: "foo": column list is empty]. *)
-  | Create_table_duplicate_field of { table_name : string; column : string }
-      (** The new table's row kind names the same column twice. [column] is the
-          duplicated name. One error per duplicate occurrence beyond the first.
-      *)
-  | Create_table_primary_key_empty of { table_name : string }
-      (** The new table's kind has no primary key. Either no [Primary_key]
-          refinement is present, or one is present but carries an empty column
-          list. *)
+  | Create_table_repeated_column of { table_name : string; column : string }
+      (** Two of the new table's columns share the bare name [column], whatever
+          their qualifiers, as in a join of two tables that both have an [id].
+          The new table qualifies every column with its own name, so they would
+          collide. One error per repeated name. *)
+  | Create_table_no_key of { table_name : string }
+      (** The new table's kind has no key. Either no [Primary_key] refinement is
+          present, or one is present but carries an empty column list. *)
+  | Create_table_row_type_source of { table_name : string }
+      (** A [Create_table]'s source is a row type, which can't carry a key. The
+          renderer suggests wrapping it in [[ ]] to make a relation type. *)
   | Create_table_primary_key_unknown_column of {
       table_name : string;
       column : string;

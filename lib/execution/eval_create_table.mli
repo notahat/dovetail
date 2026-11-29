@@ -22,7 +22,6 @@ val evaluate :
   'a
 (** [evaluate ~eval environment transaction ~table_name ~source continue]
     creates [table_name] from what [source] yields, handing [continue] the
-    one-row [(created : string)] result. Fails, before any storage mutation, on
-    a relation source with qualified fields (pointing at [unqualify]) or when
-    [table_name] already exists. [transaction] is widened to a write
+    one-row [(created : string)] result. Fails, before any storage mutation,
+    when [table_name] already exists. [transaction] is widened to a write
     transaction; the caller has routed write plans accordingly. *)

@@ -57,8 +57,9 @@ type error =
   | Relation_literal_unknown_key_column of { column : string }
   | Relation_literal_repeated_key of { key : (string * Scalar.value) list }
   | Create_table_no_fields of { table_name : string }
-  | Create_table_duplicate_field of { table_name : string; column : string }
-  | Create_table_primary_key_empty of { table_name : string }
+  | Create_table_repeated_column of { table_name : string; column : string }
+  | Create_table_no_key of { table_name : string }
+  | Create_table_row_type_source of { table_name : string }
   | Create_table_primary_key_unknown_column of {
       table_name : string;
       column : string;
@@ -204,10 +205,17 @@ let render = function
         (String.concat ", " (List.map describe_key_column key))
   | Create_table_no_fields { table_name } ->
       Printf.sprintf "create: %S: column list is empty" table_name
-  | Create_table_duplicate_field { table_name; column } ->
-      Printf.sprintf "create: %S: column %S appears twice" table_name column
-  | Create_table_primary_key_empty { table_name } ->
-      Printf.sprintf "create: %S: primary key is empty" table_name
+  | Create_table_repeated_column { table_name; column } ->
+      Printf.sprintf
+        "create: %S: two attributes named %S; project or rename one" table_name
+        column
+  | Create_table_no_key { table_name } ->
+      Printf.sprintf "create: %S: the type has no key; mark one attribute `key`"
+        table_name
+  | Create_table_row_type_source { table_name } ->
+      Printf.sprintf
+        "create: %S: expected a relation type, got a row type; wrap it in `[ ]`"
+        table_name
   | Create_table_primary_key_unknown_column { table_name; column } ->
       Printf.sprintf "create: %S: primary key column %S not in column list"
         table_name column
@@ -684,10 +692,9 @@ let check_relation_literal_key ~(kind : Relation.kind)
 
 (* Run the five static-shape checks on the [kind] a create gives its new
    table, whether declared or taken from a seed source: non-empty fields;
-   no duplicate field names; non-empty primary key; primary-key columns
-   drawn from the field list; no duplicate primary-key columns. Errors
-   accumulate so a kind with several flaws reports all of them in one
-   pass. *)
+   no two fields with the same bare name; a key; key columns drawn from the
+   field list; no duplicate key columns. Errors accumulate so a kind with
+   several flaws reports all of them in one pass. *)
 let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
   let field_names =
     List.map (fun (field : Row.field) -> field.name) kind.row_kind
@@ -695,15 +702,14 @@ let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
   let no_fields_errors =
     if field_names = [] then [ Create_table_no_fields { table_name } ] else []
   in
-  let duplicate_field_errors =
+  let repeated_column_errors =
     List.map
-      (fun column -> Create_table_duplicate_field { table_name; column })
-      (duplicates_in_order field_names)
+      (fun column -> Create_table_repeated_column { table_name; column })
+      (repeated_bare_names kind.row_kind)
   in
   let primary_key = Relation.primary_key_names kind in
-  let primary_key_empty_errors =
-    if primary_key = [] then [ Create_table_primary_key_empty { table_name } ]
-    else []
+  let no_key_errors =
+    if primary_key = [] then [ Create_table_no_key { table_name } ] else []
   in
   (* Skip the PK-membership check when the field list is empty: every PK
      column would trivially be "unknown", which is just noise atop the
@@ -725,7 +731,7 @@ let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
         Create_table_primary_key_duplicate_column { table_name; column })
       (duplicates_in_order primary_key)
   in
-  no_fields_errors @ duplicate_field_errors @ primary_key_empty_errors
+  no_fields_errors @ repeated_column_errors @ no_key_errors
   @ primary_key_unknown_errors @ primary_key_duplicate_errors
 
 (* Which rung [plan] sits at: a relation, a row, a catalog, and so on. Used
@@ -788,6 +794,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
             if source_errors = [] then
               check_new_table_kind ~table_name new_table_kind
             else []
+        | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
         | Scalar _ | Row _ | Catalog _ | Kind _ ->
             [
               Create_table_source_wrong_rung

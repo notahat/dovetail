@@ -3,34 +3,6 @@ module Scalar = Dovetail_core.Scalar
 module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 
-(* Reject any source row whose fields carry qualifiers. Seeded create table
-   stores rows under bare names, so a qualified source -- typically the
-   output of a join -- is ambiguous: we won't silently drop the qualifier.
-   The error names every offending field and points at the [unqualify]
-   operator as the explicit strip. [error_prefix] is the already-formatted
-   operator-named prefix (e.g. [create: "orders"]) the caller
-   supplies. *)
-let reject_qualified_source_for_target ~error_prefix ~source_row_kind =
-  let qualified_fields =
-    List.filter
-      (fun (field : Row.field) -> field.qualifier <> None)
-      source_row_kind
-  in
-  match qualified_fields with
-  | [] -> ()
-  | _ ->
-      let formatted_names =
-        List.map
-          (fun field -> Printf.sprintf "%S" (Row.format_field_name field))
-          qualified_fields
-        |> String.concat ", "
-      in
-      failwith
-        (Printf.sprintf
-           "%s: source has qualified field(s) %s; pipe through unqualify to \
-            drop qualifiers"
-           error_prefix formatted_names)
-
 (* For each target field, find the position in [source_row_kind] of the field
    with the same bare name, which supplies its value. [Plan.Typecheck]
    rejects an insert whose source is missing a target column or repeats a

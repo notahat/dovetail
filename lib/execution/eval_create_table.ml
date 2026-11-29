@@ -44,8 +44,6 @@ let evaluate ~eval environment transaction ~table_name ~source continue =
         created ()
     | Term.Relation_value source_relation ->
         let error_prefix = Printf.sprintf "create: %S" table_name in
-        Row_writer.reject_qualified_source_for_target ~error_prefix
-          ~source_row_kind:source_relation.kind.row_kind;
         let target_kind, target_map =
           provision_new_table environment write_transaction ~table_name
             source_relation.kind

@@ -654,6 +654,29 @@ let test_ra_next_create_from_a_relation_copies_the_rows () =
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied row" output "{id key, name}[\n  (1, \"Alice\")\n]"
 
+let test_ra_next_create_from_a_table_copies_its_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | create archive"; "archive" ]
+  in
+  check_contains "create result" output "{created}[\n  (\"archive\")\n]";
+  check_contains "copied row" output "\"Alice\""
+
+let test_ra_next_create_from_a_row_type_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "{id: int64} | create archive" ]
+  in
+  check_contains "row type rejected" output
+    "error: create: \"archive\": expected a relation type, got a row type; \
+     wrap it in `[ ]`"
+
+let test_ra_next_create_without_a_key_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "{id, name}[(1, \"a\")] | create archive" ]
+  in
+  check_contains "no key" output
+    "error: create: \"archive\": the type has no key; mark one attribute `key`"
+
 let test_ra_next_create_from_a_type_makes_an_empty_table () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -858,6 +881,12 @@ let () =
             `Quick test_ra_next_create_from_a_relation_copies_the_rows;
           Alcotest.test_case "ra-next create from a type makes an empty table"
             `Quick test_ra_next_create_from_a_type_makes_an_empty_table;
+          Alcotest.test_case "ra-next create from a table copies its rows"
+            `Quick test_ra_next_create_from_a_table_copies_its_rows;
+          Alcotest.test_case "ra-next create from a row type reports an error"
+            `Quick test_ra_next_create_from_a_row_type_reports_error;
+          Alcotest.test_case "ra-next create without a key reports an error"
+            `Quick test_ra_next_create_without_a_key_reports_error;
           Alcotest.test_case "ra-next drop removes the table" `Quick
             test_ra_next_drop_removes_the_table;
           Alcotest.test_case "ra-next drop of an expression reports an error"

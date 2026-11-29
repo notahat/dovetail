@@ -113,34 +113,24 @@ let test_seeds_a_table_from_a_relation () =
     [ [| Scalar.Int64 1L; Scalar.String "alice" |] ]
     (stored_rows environment ~table_name:"widgets")
 
-let test_seeds_a_table_from_an_unqualified_scan () =
-  (* The fixture's [users] table qualifies every field with [Some "users"],
-     so a bare scan would fail the qualifier check. [Unqualify] strips
-     them. *)
+let test_seeds_a_table_from_a_qualified_scan () =
+  (* The fixture's [users] table qualifies every field with [Some "users"].
+     The new table restamps them with its own name. *)
   with_fixture_environment @@ fun environment ->
   check_creates ~table_name:"users_copy" environment
     (Create_table
-       {
-         table_name = "users_copy";
-         source = Unqualify { input = FullScan { table = "users" } };
-       });
+       { table_name = "users_copy"; source = FullScan { table = "users" } });
+  Alcotest.(check (list (option string)))
+    "every stored field is qualified by the new table name"
+    [
+      Some "users_copy"; Some "users_copy"; Some "users_copy"; Some "users_copy";
+    ]
+    (List.map
+       (fun (field : Row.field) -> field.qualifier)
+       (stored_kind environment ~table_name:"users_copy").row_kind);
   Alcotest.(check int)
     "all five fixture user rows were copied" 5
     (List.length (stored_rows environment ~table_name:"users_copy"))
-
-let test_rejects_a_qualified_relation_source () =
-  with_fixture_environment @@ fun environment ->
-  let plan : Plan.Physical.t =
-    Create_table
-      { table_name = "users_copy"; source = FullScan { table = "users" } }
-  in
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      Alcotest.check_raises "qualified source"
-        (Failure
-           "create: \"users_copy\": source has qualified field(s) \
-            \"users.id\", \"users.name\", \"users.email\", \"users.active\"; \
-            pipe through unqualify to drop qualifiers") (fun () ->
-          Eval.eval environment transaction plan (fun _ -> ())))
 
 let test_rejects_an_existing_table () =
   with_fixture_environment @@ fun environment ->
@@ -164,11 +154,8 @@ let () =
             test_creates_a_table_from_the_type_of_a_table;
           Alcotest.test_case "seeds a table from a relation" `Quick
             test_seeds_a_table_from_a_relation;
-          Alcotest.test_case "seeds a table from an unqualified scan" `Quick
-            test_seeds_a_table_from_an_unqualified_scan;
-          Alcotest.test_case
-            "rejects a qualified relation source and points at unqualify" `Quick
-            test_rejects_a_qualified_relation_source;
+          Alcotest.test_case "seeds a table from a qualified scan" `Quick
+            test_seeds_a_table_from_a_qualified_scan;
           Alcotest.test_case "rejects an existing table" `Quick
             test_rejects_an_existing_table;
         ] );

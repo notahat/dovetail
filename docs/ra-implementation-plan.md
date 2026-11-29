@@ -380,7 +380,18 @@ Smaller findings from the same review:
       only an unqualified source, such as a literal, seeds a table until the
       next part. The arity error now says "expected 1 argument" rather than
       "1 arguments".
-    - **The new errors.**
+    - **The new errors.** In two parts:
+      - **No key, a row type, and repeated bare names.** **Done**, in
+        typecheck, so both syntaxes get them: "the type has no key; mark
+        one attribute `key`", "expected a relation type, got a row type;
+        wrap it in `[ ]`", and "two attributes named \"id\"; project or
+        rename one". Each keeps the table name after the prefix
+        (`create: "t": ...`), which the design doc's versions leave out.
+        The eval-time qualified-source rejection is gone, so
+        `users | create t` and the old syntax's `users | create table t`
+        work without `unqualify`. The no-key hint names the new syntax's
+        `key` marker in the old syntax too.
+      - **A key storage can't hold, and built-in names.**
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
     `Catalog_source` and `Tables` go when the old surface does.
 13. **Keys survive where provable**: `project` keeps the key if the key
