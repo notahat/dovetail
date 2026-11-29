@@ -129,8 +129,8 @@ let test_parses_a_call_inside_an_argument () =
        })
     "cross(cross(users, orders), users)"
 
-let test_rejects_a_space_before_the_parenthesis () =
-  check_rejects "space before paren" "cross (users, orders)"
+let test_rejects_a_tuple_as_the_first_argument () =
+  check_rejects "tuple" "cross (users, orders)"
 
 let test_rejects_a_missing_closing_parenthesis () =
   check_rejects "unclosed" "cross(users, orders"
@@ -370,6 +370,96 @@ let test_reports_an_unterminated_string () =
 let test_reports_a_minus_sign_without_digits () =
   check_rejects_with "minus" "expected a digit" "users | restrict(id = -x)"
 
+let call name arguments : Ast.t =
+  Call { name; arguments = List.map positional arguments }
+
+let test_reads_a_bare_name_after_a_pipe_as_a_call () =
+  check_parses_to "bare stage" (call "type" [ Name "users" ]) "users | type"
+
+let test_parses_a_stage_without_parentheses () =
+  check_parses_to "stage"
+    (call "restrict" [ Name "users"; Name "active" ])
+    "users | restrict active"
+
+let test_runs_stage_arguments_to_the_next_pipe () =
+  check_parses_to "two stages"
+    (call "restrict" [ cross (Name "users") (Name "orders"); Name "active" ])
+    "users | cross orders | restrict active"
+
+let test_separates_stage_arguments_with_commas () =
+  check_parses_to "join"
+    (Call
+       {
+         name = "join";
+         arguments =
+           [
+             positional (Name "users");
+             positional (Name "orders");
+             named "on" (Name "matches");
+           ];
+       })
+    "users | join orders, on: matches"
+
+let test_takes_a_whole_boolean_expression_as_a_stage_argument () =
+  check_parses_to "boolean"
+    (call "restrict"
+       [ Name "users"; Or (And (Name "a", Name "b"), Not (Name "c")) ])
+    "users | restrict a and b or not c"
+
+let test_groups_the_first_argument_after_a_space () =
+  check_parses_to "grouped first argument"
+    (call "restrict" [ Name "users"; And (Or (Name "a", Name "b"), Name "c") ])
+    "users | restrict (a or b) and c"
+
+let test_parses_a_whole_query_as_a_call_without_parentheses () =
+  check_parses_to "whole query"
+    (call "restrict" [ Name "users"; Name "active" ])
+    "restrict users, active"
+
+let test_pipes_a_call_without_parentheses () =
+  check_parses_to "piped"
+    (call "type" [ call "restrict" [ Name "users"; Name "active" ] ])
+    "restrict users, active | type"
+
+let test_keeps_a_call_with_parentheses_at_the_start_of_an_expression () =
+  check_parses_to "call then and"
+    (And (call "f" [ Name "a" ], Name "b"))
+    "f(a) and b"
+
+let test_allows_a_stage_without_parentheses_inside_parentheses () =
+  check_parses_to "inside a call"
+    (call "exists"
+       [
+         call "restrict" [ Name "orders"; compare (Name "a") Equal (Name "b") ];
+       ])
+    "exists(orders | restrict a = b)";
+  check_parses_to "inside a group"
+    (call "type" [ call "restrict" [ Name "users"; Name "active" ] ])
+    "(restrict users, active) | type"
+
+let test_ignores_a_space_before_the_parenthesis_inside_an_argument () =
+  check_parses_to "spaced call"
+    (call "restrict" [ Name "users"; call "exists" [ Name "orders" ] ])
+    "users | restrict exists (orders)"
+
+let test_rejects_a_call_without_parentheses_inside_an_argument () =
+  let message = "a call inside an argument needs parentheses" in
+  check_rejects_with "stage argument" message "users | restrict exists orders";
+  check_rejects_with "call argument" message "cross(restrict users, orders)";
+  check_rejects_with "later argument" message
+    "join users, restrict orders, active"
+
+let test_suggests_a_space_when_an_operator_follows_a_stage_call () =
+  let message name =
+    Printf.sprintf
+      "`%s(` with no space opens an argument list; add a space to group the \
+       first argument"
+      name
+  in
+  check_rejects_with "and" (message "restrict") "users | restrict(a or b) and c";
+  check_rejects_with "or" (message "restrict") "users | restrict(a) or b";
+  check_rejects_with "comparison" (message "f") "users | f(id) = 1"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -400,8 +490,8 @@ let () =
             test_parses_a_call_with_no_arguments;
           Alcotest.test_case "parses a call inside an argument" `Quick
             test_parses_a_call_inside_an_argument;
-          Alcotest.test_case "rejects a space before the parenthesis" `Quick
-            test_rejects_a_space_before_the_parenthesis;
+          Alcotest.test_case "rejects a tuple as the first argument" `Quick
+            test_rejects_a_tuple_as_the_first_argument;
           Alcotest.test_case "rejects a missing closing parenthesis" `Quick
             test_rejects_a_missing_closing_parenthesis;
           Alcotest.test_case "rejects a trailing comma" `Quick
@@ -515,5 +605,41 @@ let () =
             test_reports_an_unterminated_string;
           Alcotest.test_case "reports a minus sign without digits" `Quick
             test_reports_a_minus_sign_without_digits;
+        ] );
+      ( "calls without parentheses",
+        [
+          Alcotest.test_case "reads a bare name after a pipe as a call" `Quick
+            test_reads_a_bare_name_after_a_pipe_as_a_call;
+          Alcotest.test_case "parses a stage without parentheses" `Quick
+            test_parses_a_stage_without_parentheses;
+          Alcotest.test_case "runs stage arguments to the next pipe" `Quick
+            test_runs_stage_arguments_to_the_next_pipe;
+          Alcotest.test_case "separates stage arguments with commas" `Quick
+            test_separates_stage_arguments_with_commas;
+          Alcotest.test_case
+            "takes a whole boolean expression as a stage argument" `Quick
+            test_takes_a_whole_boolean_expression_as_a_stage_argument;
+          Alcotest.test_case "groups the first argument after a space" `Quick
+            test_groups_the_first_argument_after_a_space;
+          Alcotest.test_case
+            "parses a whole query as a call without parentheses" `Quick
+            test_parses_a_whole_query_as_a_call_without_parentheses;
+          Alcotest.test_case "pipes a call without parentheses" `Quick
+            test_pipes_a_call_without_parentheses;
+          Alcotest.test_case
+            "keeps a call with parentheses at the start of an expression" `Quick
+            test_keeps_a_call_with_parentheses_at_the_start_of_an_expression;
+          Alcotest.test_case
+            "allows a stage without parentheses inside parentheses" `Quick
+            test_allows_a_stage_without_parentheses_inside_parentheses;
+          Alcotest.test_case
+            "ignores a space before the parenthesis inside an argument" `Quick
+            test_ignores_a_space_before_the_parenthesis_inside_an_argument;
+          Alcotest.test_case
+            "rejects a call without parentheses inside an argument" `Quick
+            test_rejects_a_call_without_parentheses_inside_an_argument;
+          Alcotest.test_case
+            "suggests a space when an operator follows a stage call" `Quick
+            test_suggests_a_space_when_an_operator_follows_a_stage_call;
         ] );
     ]

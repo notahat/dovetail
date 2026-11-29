@@ -1,7 +1,7 @@
 (** Parser for the redesigned relational-algebra language.
 
-    Built on [angstrom]. A query is an expression: a boolean expression,
-    optionally followed by pipeline stages.
+    Built on [angstrom]. A query is an expression: a boolean expression or a
+    call without parentheses, optionally followed by pipeline stages.
 
     - A value is a bare name, a qualified name, a literal, a call, or an
       expression in parentheses. The parentheses only group, so they leave no
@@ -20,15 +20,28 @@
       [and] and [or]. From tightest to loosest: comparisons, then [not], then
       [and], then [or], so [not a = 1 or b and c] means
       [(not (a = 1)) or (b and c)]. [and] and [or] group from the left.
-    - A call is a name followed directly by a parenthesised, comma-separated
-      list of arguments, as in [cross(users, orders)]. A space between the name
-      and the parenthesis is an error, as is a trailing comma. The list may be
-      empty.
+    - A call is a name followed by a parenthesised, comma-separated list of
+      arguments, as in [cross(users, orders)]. A trailing comma is an error. The
+      list may be empty.
     - An argument is an expression, optionally preceded by a label: a name
       followed directly by a colon, as in [on: matches].
-    - A stage is [|] followed by a call. The pipe passes the value on its left
-      as the call's first argument, so [a | f(b)] parses exactly as [f(a, b)].
-      No pipe node appears in the AST.
+    - A call without parentheses is a name, whitespace, then comma-separated
+      arguments running to the next [|], the closing parenthesis, or the end of
+      the input, as in [restrict users, active]. It can only start a query, the
+      inside of grouping parentheses, or a stage. Anywhere else, a bare name
+      followed by a value is the error "a call inside an argument needs
+      parentheses", and a space before a call's parenthesis doesn't matter.
+    - A stage is [|] followed by a call, a call without parentheses, or a bare
+      name, which is a call with no other arguments. The pipe passes the value
+      on its left as the call's first argument, so [a | f(b)] and [a | f b] both
+      parse exactly as [f(a, b)], and [a | f] as [f(a)]. No pipe node appears in
+      the AST.
+    - At the start of a query or a stage, spacing decides what a parenthesis
+      after a name means. [f(a) and b] calls [f] with [a], while [f (a) and b]
+      is a call without parentheses whose one argument is [(a) and b]. In a
+      stage, a boolean or comparison operator straight after a call's
+      parentheses is an error suggesting the space, since [a | f(b) and c] can't
+      mean anything else.
 
     Whitespace around the input, and around arguments, commas, pipes and
     operators, is ignored. The parser doesn't know which functions exist;

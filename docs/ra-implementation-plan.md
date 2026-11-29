@@ -157,7 +157,7 @@ end-to-end tests get their data from the existing test fixtures.
    and the "`restrict(` with no space" message). Also make parse errors
    report the failure that matters rather than angstrom's last one, such
    as a reserved word used as a name inside a call, and drop the stray
-   `: ` from "parse error: : ...".
+   `: ` from "parse error: : ...". **Done**, in three parts:
    - **Parse errors that matter.** **Done.** The parser commits after a
      token that leaves only one way forward, such as `(`, `,`, `|` or
      `and`, so angstrom no longer backtracks past the real failure. The
@@ -165,6 +165,18 @@ end-to-end tests get their data from the existing test fixtures.
      ("not enough input", "satisfy: ')'", "end_of_input") is replaced with
      "expected ')'", "expected a value", "unexpected ';'" and so on. Errors
      still carry no position.
+   - **Calls without parentheses.** **Done**: `users | type`,
+     `users | restrict active`, and `restrict users, active` as a whole
+     query or inside grouping parentheses. A bare name followed by a value
+     anywhere else is "a call inside an argument needs parentheses", which
+     is slightly off when the name isn't in an argument, as in
+     `a and b c`. A tuple after a call without parentheses,
+     `cross (users, orders)`, reports "expected ')'" rather than anything
+     about tuples.
+   - **The `restrict(` with no space message.** **Done.** An operator
+     straight after a stage's parenthesised arguments, as in
+     `users | restrict(a or b) and c`, reports "`restrict(` with no space
+     opens an argument list; add a space to group the first argument".
 7. **The remaining query operators**: `project`, `join` and `type`.
 
 ## Phase 3: Features, one at a time

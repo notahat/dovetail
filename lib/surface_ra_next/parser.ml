@@ -122,35 +122,55 @@ let argument_list expression =
   | _ -> comma_separated (argument expression) )
   <* whitespace <* expect ')'
 
-(* Something starting with a name: a qualified name, a call, or a bare name. *)
-let named_value expression =
+(* Succeeds when the input starts a value, rather than an operator, a comma,
+   a closing parenthesis or the end of the input. Consumes input when it
+   succeeds, so it only suits deciding which error to report. *)
+let starts_value =
+  peek_char >>= function
+  | Some ('"' | '-' | '(' | '0' .. '9') -> return ()
+  | Some character when is_letter character -> (
+      word >>= function
+      | "and" | "or" -> fail "expected a value"
+      | _ -> return ())
+  | _ -> fail "expected a value"
+
+(* Something starting with a name: a qualified name, a call, or a bare name.
+   Spacing before a call's parenthesis doesn't matter here. A bare name
+   followed by another value would be a call without parentheses, which can
+   only start a query or a stage, so it is an error. [argument_expression]
+   parses each argument of a call. *)
+let named_value argument_expression =
   name >>= fun first ->
   char '.' *> commit *> name
   >>| (fun name -> Ast.Qualified_name { qualifier = first; name })
-  <|> ( argument_list expression >>| fun arguments ->
+  <|> ( whitespace *> argument_list argument_expression >>| fun arguments ->
         Ast.Call { name = first; arguments } )
+  <|> take_while1 is_whitespace *> starts_value *> commit
+      *> fail "a call inside an argument needs parentheses"
   <|> return (Ast.Name first)
 
 (* A single value: a literal, a parenthesised expression, or something
-   starting with a name. Parentheses only group, so they leave no node. *)
-let value expression =
+   starting with a name. Parentheses only group, so they leave no node.
+   [expression] parses the expression inside grouping parentheses, and
+   [argument_expression] each argument of a call. *)
+let value ~expression ~argument_expression =
   peek_char >>= function
   | Some '"' -> string_literal
   | Some ('-' | '0' .. '9') -> integer
   | Some '(' ->
       char '(' *> commit *> whitespace *> expression <* whitespace <* expect ')'
   | Some character when is_letter character ->
-      boolean <|> named_value expression
+      boolean <|> named_value argument_expression
   | _ -> fail "expected a value"
 
-(* A value, optionally compared with a second value. Only one comparison is
+(* A [value], optionally compared with a second one. Only one comparison is
    allowed, so [1 < id < 3] is an error rather than meaning something
    surprising. *)
-let comparison expression =
-  value expression >>= fun left ->
+let comparison value =
+  value >>= fun left ->
   option left
     ( whitespace *> comparison_operator >>= fun operator ->
-      commit *> whitespace *> value expression >>| fun right ->
+      commit *> whitespace *> value >>| fun right ->
       Ast.Compare { left; operator; right } )
 
 (* The reserved word [expected], as a whole word. *)
@@ -161,11 +181,11 @@ let keyword expected =
 
 (* A comparison, preceded by any number of [not]s. [not] binds more loosely
    than a comparison, so [not id = 1] means [not (id = 1)]. *)
-let negation expression =
+let negation value =
   fix (fun negation ->
       keyword "not" *> commit *> whitespace *> negation
       >>| (fun operand -> Ast.Not operand)
-      <|> comparison expression)
+      <|> comparison value)
 
 (* One or more [operand]s joined by the reserved word [operator_word],
    grouped from the left, so [a and b and c] is [(a and b) and c]. *)
@@ -174,33 +194,99 @@ let chain operand ~operator_word ~combine =
   many (whitespace *> keyword operator_word *> commit *> whitespace *> operand)
   >>| fun rest -> List.fold_left combine first rest
 
-(* A boolean expression. [and] binds more tightly than [or], so
+(* A boolean expression over [value]s. [and] binds more tightly than [or], so
    [a or b and c] means [a or (b and c)]. *)
-let disjunction expression =
+let disjunction value =
   let conjunction =
-    chain (negation expression) ~operator_word:"and" ~combine:(fun left right ->
+    chain (negation value) ~operator_word:"and" ~combine:(fun left right ->
         Ast.And (left, right))
   in
   chain conjunction ~operator_word:"or" ~combine:(fun left right ->
       Ast.Or (left, right))
 
-(* A pipeline stage: a call whose first argument will be the piped value.
-   Returns a function that builds the call once that value is known. *)
-let stage expression =
+(* The arguments of a call without parentheses: whitespace after the
+   function's name, then comma-separated arguments running to the next pipe,
+   closing parenthesis or the end of the input. [boolean_expression] parses
+   each argument, so an argument can't contain a pipe. Fails without
+   committing when no value follows the name, so the name can be read
+   another way. *)
+let arguments_without_parentheses boolean_expression =
+  take_while1 is_whitespace *> comma_separated (argument boolean_expression)
+
+(* A call without parentheses at the start of a whole expression, as in
+   [restrict users, active]. Fails without committing when no value follows
+   the name, as in [active and b] or [users | type], so the input can be read
+   as a boolean expression instead. *)
+let call_without_parentheses boolean_expression =
   name >>= fun name ->
-  argument_list expression >>| fun arguments piped : Ast.t ->
+  arguments_without_parentheses boolean_expression >>| fun arguments ->
+  Ast.Call { name; arguments }
+
+(* Fails, naming [function_name], when a boolean or comparison operator comes
+   next. After a stage's parenthesised arguments, an operator means the user
+   probably wanted the parenthesis to group the first argument. *)
+let reject_operator_after_stage_call function_name =
+  let operator =
+    keyword "and" <|> keyword "or" <|> comparison_operator *> return ()
+  in
+  whitespace *> operator *> commit
+  *> fail
+       (Printf.sprintf
+          "`%s(` with no space opens an argument list; add a space to group \
+           the first argument"
+          function_name)
+  <|> return ()
+
+(* A pipeline stage: a call whose first argument will be the piped value. Its
+   other arguments are in parentheses straight after its name, follow the
+   name without parentheses, or are absent, as in [users | type]. A space
+   before a parenthesis matters here: [restrict (a or b) and c] passes
+   [(a or b) and c] as one argument, while [restrict(a or b) and c] is an
+   error. Returns a function that builds the call once the piped value is
+   known. *)
+let stage ~boolean_expression ~argument_expression =
+  name >>= fun name ->
+  argument_list argument_expression
+  <* reject_operator_after_stage_call name
+  <|> arguments_without_parentheses boolean_expression
+  <|> return []
+  >>| fun arguments piped : Ast.t ->
   Call { name; arguments = { label = None; value = piped } :: arguments }
 
 let pipe = whitespace *> char '|' *> commit *> whitespace
 
-(* An expression: a boolean expression (or a single value) followed by any
-   number of piped stages. The pipe binds most loosely of all. The pipe is
-   removed here, so [a | f(b) | g(c)] becomes [g(f(a, b), c)]. *)
+(* [head] followed by any number of piped stages. The pipe binds most loosely
+   of all, and is removed here, so [a | f(b) | g(c)] becomes
+   [g(f(a, b), c)]. *)
+let pipeline head ~stage =
+  head >>= fun first ->
+  many (pipe *> stage) >>| fun stages ->
+  List.fold_left (fun piped build_call -> build_call piped) first stages
+
+(* A whole expression: the query itself, or the inside of grouping
+   parentheses. It may start with a call without parentheses.
+
+   Inside a call's parentheses, an argument expression may not, since that
+   call's arguments would run on into the next argument. An argument
+   expression can still pipe into stages without parentheses. Each form
+   contains the other, through groups and calls, so they're defined
+   together. *)
 let expression =
   fix (fun expression ->
-      disjunction expression >>= fun first ->
-      many (pipe *> stage expression) >>| fun stages ->
-      List.fold_left (fun piped build_call -> build_call piped) first stages)
+      let argument_expression =
+        fix (fun argument_expression ->
+            let boolean_expression =
+              disjunction (value ~expression ~argument_expression)
+            in
+            pipeline boolean_expression
+              ~stage:(stage ~boolean_expression ~argument_expression))
+      in
+      let boolean_expression =
+        disjunction (value ~expression ~argument_expression)
+      in
+      pipeline
+        (call_without_parentheses boolean_expression <|> boolean_expression)
+        ~stage:(stage ~boolean_expression ~argument_expression))
 
 (* The end of the input, or a failure naming the first character left over. *)
 let end_of_query =

@@ -461,6 +461,18 @@ let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
   check_contains "comparison type mismatch" output
     "error: Restrict: can't compare name (string) with 1 (int64)"
 
+let test_ra_next_runs_stages_without_parentheses () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "users | restrict id <= 2 | cross orders | restrict users.id = \
+         orders.user_id";
+      ]
+  in
+  check_contains "Alice's order" output "Coffee";
+  check_contains "Bob's order" output "Tea";
+  Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -591,5 +603,7 @@ let () =
           Alcotest.test_case
             "ra-next restrict reports a comparison type mismatch" `Quick
             test_ra_next_restrict_reports_a_comparison_type_mismatch;
+          Alcotest.test_case "ra-next runs stages without parentheses" `Quick
+            test_ra_next_runs_stages_without_parentheses;
         ] );
     ]
