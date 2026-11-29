@@ -33,14 +33,32 @@ let reject_as ~context =
     (Printf.sprintf
        "%s: `as` is only allowed in project's list or on a relation" context)
 
+(* What [ast] is, with its article, as in "a row", for an error naming what
+   was found where something else was expected. A call is what its function
+   gives: [exists] gives an expression, [type] a type, and any other function
+   a relation. [value as name] is whatever [value] is. *)
+let rec describe (ast : Ast.t) =
+  match ast with
+  | Name _ | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _
+  | Call { name = "exists"; _ } ->
+      "an expression"
+  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> "a type"
+  | Call _ | Relation _ | Positional_relation _ -> "a relation"
+  | Row _ -> "a row"
+  | As { value; _ } -> describe value
+
+(* Fails because [ast] isn't [expected], as in "a relation", naming
+   [context], the function whose argument [ast] is. *)
+let fail_expected ~context ~expected ast =
+  failwith
+    (Printf.sprintf "%s: expected %s, got %s" context expected (describe ast))
+
 (* The attribute [ast] names, in [project]'s list. *)
 let lower_attribute (ast : Ast.t) : Row.column_reference =
   match ast with
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
-  | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ | Row _ | Relation _
-  | Positional_relation _ | Row_type _ | Relation_type _ | As _ ->
-      failwith "project: expected an attribute name"
+  | _ -> failwith "project: expected an attribute name"
 
 (* One item of [project]'s list: an attribute, optionally renamed with [as]. *)
 let lower_projection_item (ast : Ast.t) : Plan.Projection.item =
@@ -226,20 +244,10 @@ let built_in_names = [ "tables" ]
    fails, naming [context] and what [ast] is instead. Whether the table
    exists is checked later, by typecheck. *)
 let lower_table_reference ~context (ast : Ast.t) =
-  let got description =
-    failwith
-      (Printf.sprintf "%s: expected a table reference, got %s" context
-         description)
-  in
   match ast with
   | Name table_name -> table_name
-  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> got "a type"
-  | Call { name = "exists"; _ } -> got "an expression"
-  | Call _ | Relation _ | Positional_relation _ -> got "a relation"
-  | Row _ -> got "a row"
-  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
-      got "an expression"
   | As _ -> reject_as ~context
+  | _ -> fail_expected ~context ~expected:"a table reference" ast
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table, while
@@ -268,14 +276,8 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
       failwith
         (Printf.sprintf "%s: expected an expression, got a call to %s" context
            name)
-  | Row _ ->
-      failwith (Printf.sprintf "%s: expected an expression, got a row" context)
-  | Relation _ | Positional_relation _ ->
-      failwith
-        (Printf.sprintf "%s: expected an expression, got a relation" context)
-  | Row_type _ | Relation_type _ ->
-      failwith (Printf.sprintf "%s: expected an expression, got a type" context)
   | As _ -> reject_as ~context
+  | _ -> fail_expected ~context ~expected:"an expression" ast
 
 (* A subquery, true when its relation has any rows. Whether the argument is
    read-only is checked later, by typecheck. *)
@@ -301,8 +303,7 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "create"; arguments } -> lower_create arguments
   | Call { name = "drop"; arguments } -> lower_drop arguments
   | Call { name = "exists"; _ } ->
-      failwith
-        (Printf.sprintf "%s: expected a relation, got an expression" context)
+      fail_expected ~context ~expected:"a relation" ast
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
   | Relation rows -> lower_relation_literal rows
@@ -311,11 +312,9 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Row_type attribute_types -> lower_row_type attribute_types
   | Relation_type { attribute_types; key } ->
       lower_relation_type ~attribute_types ~key
-  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
-      failwith
-        (Printf.sprintf "%s: expected a relation, got an expression" context)
   | As { value; name } ->
       Requalify { input = lower_relation ~context value; qualifier = Some name }
+  | _ -> fail_expected ~context ~expected:"a relation" ast
 
 and lower_cross arguments : Plan.Logical.t =
   match positional_arguments ~function_name:"cross" ~count:2 arguments with

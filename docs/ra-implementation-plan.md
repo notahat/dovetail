@@ -116,7 +116,9 @@ cleanups that make `in` and `only` smaller.
     lets each lowering list only the cases it accepts, so `in` and `only`
     don't need adding to every list. Also restructure `Lower.lower`'s doc
     comment, one long paragraph today, so it doesn't grow with every
-    operator.
+    operator. **Done**: `describe` names a node, `fail_expected` words the
+    error, and the doc comment is now lists. `lower_type` already listed
+    only the type cases it rejects, so it is unchanged.
 22. **Argument helpers that return values** (refactor). Replace
     `positional_arguments`, and its six `assert false` arms, with helpers
     returning one value or a pair.
