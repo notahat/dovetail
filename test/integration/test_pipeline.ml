@@ -11,6 +11,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Execution = Dovetail_execution
 module Storage = Dovetail_storage
+module Surface_ra = Dovetail_surface_ra
 
 (* The expected matched (user, order) pairs from an inner equi-join on
    [users.id = orders.user_id]. The fixture has six orders; each names a
