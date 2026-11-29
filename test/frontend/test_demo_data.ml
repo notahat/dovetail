@@ -14,8 +14,7 @@ let test_populates_expected_tables () =
   Demo_data.run environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let has_table table_name =
-        Option.is_some
-          (Storage.Catalog_store.get environment transaction ~table_name)
+        Option.is_some (Storage.Table.find environment transaction ~table_name)
       in
       Alcotest.(check bool) "users in catalog" true (has_table "users");
       Alcotest.(check bool) "orders in catalog" true (has_table "orders"))
@@ -27,8 +26,7 @@ let test_is_idempotent () =
   Demo_data.run environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let has_table table_name =
-        Option.is_some
-          (Storage.Catalog_store.get environment transaction ~table_name)
+        Option.is_some (Storage.Table.find environment transaction ~table_name)
       in
       Alcotest.(check bool) "users still present" true (has_table "users");
       Alcotest.(check bool) "orders still present" true (has_table "orders"))

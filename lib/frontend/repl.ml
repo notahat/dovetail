@@ -54,16 +54,15 @@ let parse_and_lower surface line =
 let translate_in environment transaction ~output ~show_logical ~show_physical
     logical_plan =
   if show_logical then Plan.Logical.format output logical_plan;
-  let catalog_snapshot =
-    Storage.Catalog_store.snapshot_kind environment transaction
-  in
+  let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
   let logical_plan =
     match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical_plan with
     | Ok plan -> plan
     | Error errors -> raise (Typecheck_failed errors)
   in
   let catalog table_name =
-    Storage.Catalog_store.get environment transaction ~table_name
+    Storage.Table.find environment transaction ~table_name
+    |> Option.map Storage.Table.kind
   in
   let physical_plan = Plan.Translate.translate ~catalog logical_plan in
   if show_physical then Plan.Physical.format output physical_plan;

@@ -21,6 +21,8 @@ let find environment transaction ~table_name =
                table_name))
 
 let kind table = table.kind
+let list_names = Catalog_store.list_table_names
+let catalog_kind = Catalog_store.snapshot_kind
 
 let with_rows table transaction continue =
   Engine.with_iter_seq table.rows transaction (fun pairs ->

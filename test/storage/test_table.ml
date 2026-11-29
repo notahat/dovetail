@@ -172,6 +172,46 @@ let test_drop_rejects_an_unknown_table () =
         (fun () ->
           Table.drop environment transaction ~table_name:"never-created"))
 
+let catalog_kind_testable =
+  Alcotest.testable (Fmt.of_to_string (fun _ -> "<catalog kind>")) ( = )
+
+let test_list_names_is_empty_for_a_fresh_environment () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check (list string))
+        "names" []
+        (Table.list_names environment transaction))
+
+let test_list_names_returns_names_in_byte_order () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check (list string))
+        "names" [ "orders"; "users" ]
+        (Table.list_names environment transaction))
+
+let test_catalog_kind_is_empty_for_a_fresh_environment () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.check catalog_kind_testable "catalog kind"
+        ({ relation_kinds = [] } : Catalog.kind)
+        (Table.catalog_kind environment transaction))
+
+let test_catalog_kind_pairs_each_table_with_its_kind () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      let kind_of table_name =
+        Table.kind (Option.get (Table.find environment transaction ~table_name))
+      in
+      Alcotest.check catalog_kind_testable "catalog kind"
+        ({
+           relation_kinds =
+             [ ("orders", kind_of "orders"); ("users", kind_of "users") ];
+         }
+          : Catalog.kind)
+        (Table.catalog_kind environment transaction))
+
 let () =
   Alcotest.run "table"
     [
@@ -221,5 +261,19 @@ let () =
             test_drop_removes_the_rows;
           Alcotest.test_case "rejects an unknown table" `Quick
             test_drop_rejects_an_unknown_table;
+        ] );
+      ( "list_names",
+        [
+          Alcotest.test_case "is empty for a fresh environment" `Quick
+            test_list_names_is_empty_for_a_fresh_environment;
+          Alcotest.test_case "returns names in byte order" `Quick
+            test_list_names_returns_names_in_byte_order;
+        ] );
+      ( "catalog_kind",
+        [
+          Alcotest.test_case "is empty for a fresh environment" `Quick
+            test_catalog_kind_is_empty_for_a_fresh_environment;
+          Alcotest.test_case "pairs each table with its kind" `Quick
+            test_catalog_kind_pairs_each_table_with_its_kind;
         ] );
     ]

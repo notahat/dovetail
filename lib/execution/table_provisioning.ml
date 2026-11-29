@@ -18,7 +18,7 @@ let stamp_qualifier_on_kind ~qualifier (kind : Relation.kind) : Relation.kind =
    already binds [table_name]. Shared between the empty and seeded
    create_table evaluators. *)
 let reject_existing_table environment transaction ~table_name =
-  match Storage.Catalog_store.get environment transaction ~table_name with
+  match Storage.Table.find environment transaction ~table_name with
   | None -> ()
   | Some _ ->
       failwith (Printf.sprintf "create: %S: table already exists" table_name)

@@ -3,15 +3,16 @@
     A table lives in two places in storage: its kind in {!Catalog_store}, and
     its rows in a sub-database of their own, keyed by encoded primary key. This
     module keeps the two together, so callers deal in tables and rows rather
-    than in sub-database names, byte encodings and map handles.
+    than in sub-database names, byte encodings and map handles. It is also how
+    code outside storage asks about tables as a whole: {!list_names} and
+    {!catalog_kind} answer from the catalog without touching any rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
     transaction. It holds the table's kind as the catalog had it when the handle
     was found.
 
     Out of scope: user-facing errors. A caller that needs "no such table" in its
-    own words checks {!find} first. Kind-only questions (listing tables,
-    snapshotting every table's kind) go to {!Catalog_store} directly.
+    own words checks {!find} first.
 
     Currently a table's primary key is a single [int64] column, the one key
     shape {!Row_codec} supports. *)
@@ -33,6 +34,17 @@ val find :
 
 val kind : t -> Relation.kind
 (** [kind table] is the table's kind, as recorded in the catalog. *)
+
+val list_names :
+  Engine.environment -> [> `Read ] Engine.transaction -> string list
+(** [list_names environment transaction] returns the name of every table, in
+    byte-sorted order. Empty when no table has ever been created. *)
+
+val catalog_kind :
+  Engine.environment -> [> `Read ] Engine.transaction -> Catalog.kind
+(** [catalog_kind environment transaction] pairs every table's name with its
+    kind, in the same order as {!list_names}. This is the catalog snapshot the
+    typechecker checks plans against. *)
 
 val with_rows :
   t -> [> `Read ] Engine.transaction -> (Row.value Seq.t -> 'a) -> 'a

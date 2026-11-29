@@ -33,7 +33,7 @@ let test_drop_table_removes_table_and_reports_dropped () =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Alcotest.(check (option pass))
         "orders has no catalog entry after drop" None
-        (Storage.Catalog_store.get environment transaction ~table_name:"orders"))
+        (Storage.Table.find environment transaction ~table_name:"orders"))
 
 let test_drop_table_unknown_table_raises () =
   with_fixture_environment @@ fun environment ->

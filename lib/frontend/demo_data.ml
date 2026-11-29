@@ -46,7 +46,7 @@ let already_seeded environment =
       List.for_all
         (fun table_name ->
           Option.is_some
-            (Storage.Catalog_store.get environment transaction ~table_name))
+            (Storage.Table.find environment transaction ~table_name))
         demo_tables)
 
 (* A {!Repl.run} reader that yields successive entries of [lines] and

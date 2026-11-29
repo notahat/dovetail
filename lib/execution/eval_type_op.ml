@@ -21,7 +21,7 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
    every other shape is a relation, so the kind comes from
    {!Plan.Physical.kind_of}. No cursors
    are opened in any case. The catalog callback reads from the live
-   [Storage.Catalog_store], so a missing-table reference inside [input] surfaces
+   [Storage.Table], so a missing-table reference inside [input] surfaces
    with the same wording the relational cases produce at scan time.
 
    TODO(kind-of-uniform): the kind_of family is split per rung -- scalar
@@ -35,25 +35,15 @@ let evaluate environment transaction ~input continue =
   | Plan.Physical.Scalar_literal value ->
       continue (Term.Scalar_kind (Scalar.kind_of value))
   | Plan.Physical.Catalog_source ->
-      let relation_kinds =
-        Storage.Catalog_store.list_table_names environment transaction
-        |> List.map (fun table_name ->
-            match
-              Storage.Catalog_store.get environment transaction ~table_name
-            with
-            | Some kind -> (table_name, kind)
-            (* [list_table_names] enumerated this name from the same
-                  catalog subDB under the same read transaction; a missing
-                  entry would be an invariant violation. *)
-            | None -> assert false)
-      in
-      continue (Term.Catalog_kind ({ relation_kinds } : Catalog.kind))
+      continue
+        (Term.Catalog_kind (Storage.Table.catalog_kind environment transaction))
   | _ -> (
       match row_kind_of input with
       | Some row_kind -> continue (Term.Row_kind row_kind)
       | None ->
           let catalog table_name =
-            Storage.Catalog_store.get environment transaction ~table_name
+            Storage.Table.find environment transaction ~table_name
+            |> Option.map Storage.Table.kind
           in
           let kind = Plan.Physical.kind_of ~catalog input in
           continue (Term.Relation_kind kind))
