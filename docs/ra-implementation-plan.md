@@ -402,7 +402,14 @@ Smaller findings from the same review:
         `built_in_names` list that step 12 can reuse. The old syntax has
         no such check, since its catalog is `catalog | tables`.
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
-    `Catalog_source` and `Tables` go when the old surface does.
+    `Catalog_source` and `Tables` go when the old surface does. **Done**,
+    without a new leaf: the bare name `tables` lowers to
+    `Tables { input = Catalog_source }`, the plan the old syntax's
+    `catalog | tables` already builds, so it composes with the other
+    operators unchanged. A leaf would duplicate those two nodes until the
+    switch-over, which can collapse them into one. `insert into: tables`
+    and `drop tables` report an unknown table rather than a built-in name,
+    since the design doc only asks `create` for that message.
 13. **Keys survive where provable**: `project` keeps the key if the key
     attribute survives, and `restrict` keeps it. `Projection.resolve`
     empties the key today. This changes the old syntax's behaviour too, so

@@ -21,6 +21,11 @@ let test_lowers_a_name_to_a_scan_of_that_table () =
     (Scan { table = "users" })
     (Lower.lower (Name "users"))
 
+let test_lowers_tables_to_the_list_of_tables () =
+  Alcotest.check logical_testable "tables -> Tables of the catalog"
+    (Tables { input = Catalog_source })
+    (Lower.lower (Name "tables"))
+
 let test_lowers_cross_to_a_cross_product () =
   Alcotest.check logical_testable "cross(users, orders)"
     (CrossProduct
@@ -553,6 +558,8 @@ let () =
         [
           Alcotest.test_case "lowers a name to a scan of that table" `Quick
             test_lowers_a_name_to_a_scan_of_that_table;
+          Alcotest.test_case "lowers tables to the list of tables" `Quick
+            test_lowers_tables_to_the_list_of_tables;
         ] );
       ( "calls",
         [

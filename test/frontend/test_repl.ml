@@ -692,6 +692,18 @@ let test_ra_next_create_named_tables_reports_error () =
   check_contains "built-in name" output
     "error: create: `tables` is a built-in name"
 
+let test_ra_next_tables_lists_the_tables () =
+  let output = run_with_input ~surface:`Ra_next [ "tables" ] in
+  check_contains "tables heading" output "{name}[";
+  check_contains "orders listed" output "(\"orders\")";
+  check_contains "users listed" output "(\"users\")"
+
+let test_ra_next_tables_composes_with_restrict () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "tables | restrict name = \"users\"" ]
+  in
+  check_contains "only users" output "{name}[\n  (\"users\")\n]"
+
 let test_ra_next_create_from_a_type_makes_an_empty_table () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -896,6 +908,10 @@ let () =
             `Quick test_ra_next_create_from_a_relation_copies_the_rows;
           Alcotest.test_case "ra-next create from a type makes an empty table"
             `Quick test_ra_next_create_from_a_type_makes_an_empty_table;
+          Alcotest.test_case "ra-next tables lists the tables" `Quick
+            test_ra_next_tables_lists_the_tables;
+          Alcotest.test_case "ra-next tables composes with restrict" `Quick
+            test_ra_next_tables_composes_with_restrict;
           Alcotest.test_case "ra-next create with a string key reports an error"
             `Quick test_ra_next_create_with_a_string_key_reports_error;
           Alcotest.test_case "ra-next create named tables reports an error"

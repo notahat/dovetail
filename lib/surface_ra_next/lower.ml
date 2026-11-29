@@ -266,6 +266,7 @@ let lower_table_reference ~context (ast : Ast.t) =
    an expression. *)
 let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   match ast with
+  | Name "tables" -> Tables { input = Catalog_source }
   | Name table_name -> Scan { table = table_name }
   | Call { name = "cross"; arguments } -> lower_cross arguments
   | Call { name = "restrict"; arguments } -> lower_restrict arguments
