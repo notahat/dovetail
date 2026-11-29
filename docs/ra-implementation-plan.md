@@ -159,20 +159,25 @@ cleanups that make `in` and `only` smaller.
     the runtime error "only: expected one row, got 3". Typecheck's
     `expression_kind` can't work out a subquery's type today, since it
     doesn't see the catalog, so it first needs to, through
-    `Plan_kind.derive`. In four commits:
-    - **26a. `Only` in the expression type and evaluation**, with formatting
+    `Plan_kind.derive`. In five commits:
+    - **26a. Evaluation drops the static kind** (refactor, covered by the
+      existing tests). `Eval_expression.resolve_value` pairs each closure
+      with its expression's kind, which nothing reads. `only`'s kind is its
+      subquery's attribute's, which evaluation can't work out without the
+      catalog, so the closure alone is returned. **Done.**
+    - **26b. `Only` in the expression type and evaluation**, with formatting
       and subquery listing in `Expression`. Evaluation counts the subquery's
       rows and fails unless there is exactly one. Typecheck only checks the
       subquery as it does `exists`'s, and gives `only` no known type yet.
       Unit tests only, with no syntax yet.
-    - **26b. Typecheck refactor** (no change in behaviour, covered by the
+    - **26c. Typecheck refactor** (no change in behaviour, covered by the
       existing tests): `expression_kind` takes the catalog, and
       `In_subquery_attribute_count` becomes `Subquery_attribute_count
       { function_name; count }`, so `only` can reuse it.
-    - **26c. Typecheck's `only` checks**: exactly one attribute, and that
+    - **26d. Typecheck's `only` checks**: exactly one attribute, and that
       attribute's type as `only`'s type, so `year > only(...)` is checked
       like any comparison. Unit tests only.
-    - **26d. The syntax**: lowering an `only(r)` call, which the parser
+    - **26e. The syntax**: lowering an `only(r)` call, which the parser
       already reads, `describe` calling it an expression, and an
       end-to-end test.
 
