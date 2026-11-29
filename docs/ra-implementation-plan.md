@@ -184,26 +184,54 @@ cleanups that make `in` and `only` smaller.
       already reads, `describe` calling it an expression, and an
       end-to-end test. **Done**, so step 26 is done.
 
+## A whole query that is an expression
+
+27. **Expressions at the top level**, as in `1 = 1`, `exists(orders)` or
+    `only(orders | restrict id = 1 | project amount)`, which the design
+    doc's "a query is just an expression" asks for. Today a query must be a
+    relation, a row or a type: `Logical.t` holds expressions only inside
+    operators such as `restrict`, so lowering rejects any other query with
+    "query: expected a relation, got an expression". The old syntax prints
+    a bare literal such as `1` through `Logical.Scalar_literal`, which the
+    new syntax never produces, so the switch-over would lose that without
+    this step. A bare name at the top level stays a table. In three
+    commits:
+    - **27a. `expression_kind` moves into `Plan_kind`** (refactor, covered
+      by the existing tests), since it now depends only on
+      `Plan_kind.derive_relation`, and deriving a top-level expression's
+      kind will need it.
+    - **27b. A plan node for an expression**, in `Logical` and `Physical`,
+      replacing `Scalar_literal`, since a literal is one kind of
+      expression. Typecheck checks it with an empty scope, so `x = 1`
+      reports an unknown attribute. `Plan_kind.derive` needs a kind even
+      when the expression's is unknown, which typecheck's errors then
+      cover. Evaluation reads the expression against an empty row and
+      gives a `Term.Scalar_value`, through a new `Eval_expression` entry
+      point beside `resolve`, which narrows to a bool. Unit tests only.
+    - **27c. Lowering**: a query that is a literal, comparison, `and`, `or`,
+      `not`, `in`, `exists` or `only` lowers to the new node, with an
+      end-to-end test.
+
 ## Switching over
 
 The switch-over comes before multi-line input: until it happens, every
 change to shared code has to keep the old syntax working, and nothing in
-steps 27 to 30 needs multi-line input.
+steps 28 to 31 needs multi-line input.
 
-27. Move `test_pipeline`, `test_repl` and `test_dovetail` to the new syntax,
+28. Move `test_pipeline`, `test_repl` and `test_dovetail` to the new syntax,
     a few at a time.
-28. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
-    honest. If its queries get too long for one line, do step 31 first.
-29. Make the new syntax the default. Delete the old AST, parser and
+29. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
+    honest. If its queries get too long for one line, do step 32 first.
+30. Make the new syntax the default. Delete the old AST, parser and
     lowering, `Requalify`'s `qualifier = None` case (the old syntax's
     `unqualify`), and collapse `Catalog_source` and `Tables` into one leaf.
     Move `lib/surface_ra_next/` into `lib/surface_ra/`.
-30. Finish the navigation docs for the switch-over (the library rename and
+31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
 
 ## Multi-line input
 
-31. **Multi-line input**: count brackets while ignoring strings, continue
+32. **Multi-line input**: count brackets while ignoring strings, continue
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.
     Parse errors carry no position today, which hurts more once a query
