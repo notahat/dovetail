@@ -188,17 +188,28 @@ type indexed_join_match = {
    inner). Returns the chosen outer's logical sub-plan, the inner
    table, the outer's probe column, and the inner's logical position --
    the match-without-residual that the partition walker assembles into
-   the full [indexed_join_match] record. *)
-let try_match_conjunct ~left ~right ~left_candidate ~right_candidate conjunct =
-  let try_candidate candidate =
+   the full [indexed_join_match] record.
+
+   A candidate matches only when the probe column is one of the other
+   side's own columns, as [has_column] reports. The column could instead
+   belong to the inner table itself ([orders.id = orders.user_id]) or, in
+   a subquery, to an enclosing row; the outer side has no value for it
+   either way. *)
+let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
+    conjunct =
+  let try_candidate candidate ~outer =
     match candidate with
     | None -> None
     | Some (table, primary_key_name) -> (
         match try_join_pk_column_equality ~table ~primary_key_name conjunct with
-        | Some outer_key_column -> Some (table, outer_key_column)
-        | None -> None)
+        | Some outer_key_column when has_column outer outer_key_column ->
+            Some (table, outer_key_column)
+        | Some _ | None -> None)
   in
-  match (try_candidate left_candidate, try_candidate right_candidate) with
+  match
+    ( try_candidate left_candidate ~outer:right,
+      try_candidate right_candidate ~outer:left )
+  with
   | Some _, Some (table, outer_key_column) ->
       Some (left, table, outer_key_column, `Right)
   | Some (table, outer_key_column), None ->
@@ -213,13 +224,13 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate conjunct =
    to [partition_primary_key_conjunct] -- the structure is identical;
    only the per-conjunct match predicate differs. *)
 let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
-    conjuncts =
+    ~has_column conjuncts =
   let rec walk before = function
     | [] -> None
     | conjunct :: after -> (
         match
           try_match_conjunct ~left ~right ~left_candidate ~right_candidate
-            conjunct
+            ~has_column conjunct
         with
         | Some (outer_logical, inner_table, outer_key_column, inner_position) ->
             Some
@@ -238,7 +249,8 @@ let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is a [Scan] of a table with a
    single-column [Int64] PK and [predicate] contains a column-on-column
-   equality naming that PK. Returns [None] when no such match is found;
+   equality naming that PK and one of the other side's columns. Returns
+   [None] when no such match is found;
    the caller then falls back to [NestedLoopJoin] with the original
    predicate.
 
@@ -253,10 +265,14 @@ let rewrite_indexed_nested_loop_join ~translate_outer ~translate_predicate
     ~catalog ~left ~right ~predicate =
   let left_candidate = inner_candidate ~catalog left in
   let right_candidate = inner_candidate ~catalog right in
+  let has_column side reference =
+    let side_kind = Physical.kind_of ~catalog (translate_outer side) in
+    Result.is_ok (Row.find_field side_kind.row_kind reference)
+  in
   let conjuncts = flatten_conjunction predicate in
   match
     partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
-      conjuncts
+      ~has_column conjuncts
   with
   | None -> None
   | Some

@@ -661,6 +661,85 @@ let test_inner_table_catalog_miss_falls_back () =
        })
     physical
 
+(* [Restrict (CrossProduct (users, orders), predicate)]. *)
+let users_cross_orders_where predicate : Logical.t =
+  Restrict
+    {
+      input =
+        CrossProduct
+          { left = Scan { table = "users" }; right = Scan { table = "orders" } };
+      predicate;
+    }
+
+let orders_id_equals_orders_user_id =
+  expression_compare
+    ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
+    ~op:Equal ~right:(Column orders_user_id_column)
+
+let test_an_equality_within_the_inner_side_falls_back () =
+  (* [orders.id = orders.user_id] names orders' key, but the other column is
+     orders' too, so the outer side has nothing to probe with. *)
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (users_cross_orders_where orders_id_equals_orders_user_id)
+  in
+  Alcotest.(check physical_testable)
+    "equality within orders -> NestedLoopJoin fallback"
+    (Physical.NestedLoopJoin
+       {
+         left = Physical.FullScan { table = "users" };
+         right = Physical.FullScan { table = "orders" };
+         predicate = orders_id_equals_orders_user_id;
+       })
+    physical
+
+let test_an_equality_with_an_enclosing_row_falls_back () =
+  (* Inside a subquery, [customers.order_id] can belong to an enclosing
+     row, which neither side of the cross product holds. *)
+  let predicate =
+    expression_compare
+      ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
+      ~op:Equal
+      ~right:
+        (expression_qualified_column ~qualifier:"customers" ~name:"order_id")
+  in
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (users_cross_orders_where predicate)
+  in
+  Alcotest.(check physical_testable)
+    "equality with an enclosing row -> NestedLoopJoin fallback"
+    (Physical.NestedLoopJoin
+       {
+         left = Physical.FullScan { table = "users" };
+         right = Physical.FullScan { table = "orders" };
+         predicate;
+       })
+    physical
+
+let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (users_cross_orders_where
+         (expression_and ~left:orders_id_equals_orders_user_id
+            ~right:users_id_equals_orders_user_id))
+  in
+  Alcotest.(check physical_testable)
+    "first conjunct stays as the residual"
+    (Physical.Filter
+       {
+         input =
+           Physical.IndexedNestedLoopJoin
+             {
+               outer = Physical.FullScan { table = "orders" };
+               inner_table = "users";
+               outer_key_column = orders_user_id_column;
+               inner_position = `Left;
+             };
+         predicate = orders_id_equals_orders_user_id;
+       })
+    physical
+
 let () =
   Alcotest.run "translate_indexed_nested_loop_join"
     [
@@ -696,6 +775,10 @@ let () =
           Alcotest.test_case
             "on-clause [and] and trailing [| restrict] produce the same plan"
             `Quick test_on_clause_and_trailing_restrict_produce_the_same_plan;
+          Alcotest.test_case
+            "a later conjunct folds past an equality within the inner side"
+            `Quick
+            test_a_later_conjunct_folds_past_an_equality_within_the_inner_side;
         ] );
       ( "no fold",
         [
@@ -714,5 +797,9 @@ let () =
             test_conjunction_with_no_pk_equality_falls_back;
           Alcotest.test_case "inner table catalog miss falls back" `Quick
             test_inner_table_catalog_miss_falls_back;
+          Alcotest.test_case "an equality within the inner side falls back"
+            `Quick test_an_equality_within_the_inner_side_falls_back;
+          Alcotest.test_case "an equality with an enclosing row falls back"
+            `Quick test_an_equality_with_an_enclosing_row_falls_back;
         ] );
     ]

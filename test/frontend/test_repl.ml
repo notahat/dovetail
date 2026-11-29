@@ -477,6 +477,25 @@ let test_ra_next_exists_rejects_a_subquery_that_writes () =
   check_contains "write in a subquery" output
     "error: exists: a subquery can't insert, create or drop"
 
+let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "cross(users, orders) | restrict orders.id = orders.user_id" ]
+  in
+  check_contains "order 1 belongs to user 1" output "\"Coffee\"";
+  Alcotest.(check bool) "no error" false (contains_substring output "error:")
+
+let test_ra_next_exists_joins_against_an_enclosing_row () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "users | restrict exists(cross(orders, users as other) | restrict \
+         orders.id = users.id) | project name";
+      ]
+  in
+  check_contains "every user has an order with their id" output "\"Dave\"";
+  Alcotest.(check bool) "no error" false (contains_substring output "error:")
+
 let test_ra_next_pipe_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
   check_contains "pipe heading" output "description, amount}[";
@@ -958,6 +977,11 @@ let () =
             test_ra_next_exists_asks_to_qualify_an_enclosing_attribute;
           Alcotest.test_case "ra-next exists rejects a subquery that writes"
             `Quick test_ra_next_exists_rejects_a_subquery_that_writes;
+          Alcotest.test_case
+            "ra-next restrict on an equality within one side of a cross" `Quick
+            test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross;
+          Alcotest.test_case "ra-next exists joins against an enclosing row"
+            `Quick test_ra_next_exists_joins_against_an_enclosing_row;
           Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick
             test_ra_next_pipe_prints_combined_rows;
           Alcotest.test_case "ra-next restrict keeps only matching rows" `Quick

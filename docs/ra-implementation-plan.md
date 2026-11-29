@@ -557,7 +557,7 @@ Smaller findings from the same review:
 19. **`exists`**, re-evaluated once per outer row. No optimization.
     Includes the typecheck error for a write inside a subquery, since this
     is where subqueries first appear, and plan printing that shows the
-    subquery's plan. In five parts:
+    subquery's plan. **Done**, in five parts:
     - **The `Exists` case** in `Expression`, with `Expression.subqueries`
       and plan printing. **Done**: the expression prints as `exists(...)`,
       and `Logical` and `Physical` print each subquery's plan under a
@@ -579,7 +579,11 @@ Smaller findings from the same review:
       table is expected reports that it got an expression.
     - **Guarding the indexed-join rewrite** so it fires only when the
       outer key column belongs to the join's outer side, not to an
-      enclosing row.
+      enclosing row. **Done**: the guard also fixed a crash that needed no
+      subquery. `cross(users, orders) | restrict orders.id = orders.user_id`
+      was rewritten to probe `users` with `orders.user_id`, a column the
+      outer side doesn't have; it now falls back to a nested-loop join. The
+      demo data reproduces both cases, so no hand-built catalog was needed.
 20. **`in`**, which needs exactly one attribute. Adds `in` to the expression
     parser as an infix operator.
 21. **`only`**, which needs one attribute and gives a runtime error unless
