@@ -204,12 +204,13 @@ let test_relation_literal_translates_through () =
        { kind; rows = [ [ Scalar.Int64 7L; Scalar.String "Pretzel" ] ] })
     physical
 
-let test_scalar_literal_translates_to_an_expression () =
-  let logical : Logical.t = Scalar_literal (Scalar.Int64 42L) in
+let test_expression_translates_its_subqueries () =
+  let logical : Logical.t = Expression (Only (Scan { table = "users" })) in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.Scalar_literal -> Physical.Expression holding the literal"
-    (Physical.Expression (Literal (Scalar.Int64 42L))) physical
+    "the subquery's scan becomes a full scan"
+    (Physical.Expression (Only (FullScan { table = "users" })))
+    physical
 
 let test_row_literal_translates_through () =
   let fields =
@@ -486,9 +487,8 @@ let () =
         ] );
       ( "scalar literal",
         [
-          Alcotest.test_case
-            "translates Logical.Scalar_literal to an expression" `Quick
-            test_scalar_literal_translates_to_an_expression;
+          Alcotest.test_case "translates an expression's subqueries" `Quick
+            test_expression_translates_its_subqueries;
         ] );
       ( "row literal",
         [

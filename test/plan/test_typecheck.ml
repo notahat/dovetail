@@ -1033,9 +1033,11 @@ let test_relation_literal_unknown_key_column_renders_the_column () =
     (Typecheck.render error)
 
 let test_tables_over_non_catalog_input_reports_structured_error () =
-  (* [Scalar_literal] sits at the scalar rung. [Tables] requires a catalog
+  (* An [Expression] sits at the scalar rung. [Tables] requires a catalog
      input, so this is a rung mismatch the typechecker should catch. *)
-  let plan : Logical.t = Tables { input = Scalar_literal (Scalar.Int64 42L) } in
+  let plan : Logical.t =
+    Tables { input = Expression (Literal (Scalar.Int64 42L)) }
+  in
   let expected : Typecheck.error list =
     [ Tables_input_wrong_rung { actual = Scalar } ]
   in
@@ -1157,7 +1159,7 @@ let test_attributes_resolve_under_the_new_qualifier () =
 
 let test_insert_from_scalar_input_reports_structured_error () =
   let plan : Logical.t =
-    Insert { table = "orders"; source = Scalar_literal (Scalar.Int64 9L) }
+    Insert { table = "orders"; source = Expression (Literal (Scalar.Int64 9L)) }
   in
   let expected : Typecheck.error list =
     [ Insert_source_wrong_rung { table_name = "orders"; actual = Scalar } ]
@@ -1266,7 +1268,7 @@ let test_project_over_scalar_input_reports_structured_error () =
   let plan : Logical.t =
     Project
       {
-        input = Scalar_literal (Scalar.Int64 42L);
+        input = Expression (Literal (Scalar.Int64 42L));
         columns = Projection.of_references [ { qualifier = None; name = "id" } ];
       }
   in
@@ -1839,6 +1841,89 @@ let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
 
+(* [x = 1], where nothing is in scope for [x]. *)
+let unknown_x_equals_one : Logical.t Expression.t =
+  Compare
+    {
+      left = Column { qualifier = None; name = "x" };
+      operator = Equal;
+      right = Literal (Int64 1L);
+    }
+
+let test_expression_accepts_a_comparison_of_literals () =
+  let plan : Logical.t =
+    Expression
+      (Compare
+         {
+           left = Literal (Int64 1L);
+           operator = Equal;
+           right = Literal (Int64 1L);
+         })
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got: %s"
+        (String.concat " | " (List.map Typecheck.render errors))
+
+let test_expression_has_no_attributes_in_scope () =
+  let plan : Logical.t = Expression unknown_x_equals_one in
+  let expected : Typecheck.error list =
+    [
+      Unresolved_column
+        {
+          column_reference = { qualifier = None; name = "x" };
+          scope = [];
+          operator = "query";
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "unknown x" expected errors
+
+let test_expression_unknown_attribute_renders_with_query_prefix () =
+  let plan : Logical.t = Expression unknown_x_equals_one in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Error errors ->
+      Alcotest.(check (list string))
+        "rendered unknown x"
+        [ "query: unknown column \"x\"" ]
+        (List.map Typecheck.render errors)
+
+let test_expression_checks_its_subqueries () =
+  let plan : Logical.t = Expression (Only (Scan { table = "purchases" })) in
+  let expected : Typecheck.error list =
+    [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "attribute count" expected errors
+
+let test_expression_of_unknown_type_is_still_a_scalar () =
+  let plan : Logical.t =
+    Tables { input = Expression (Column { qualifier = None; name = "x" }) }
+  in
+  let expected : Typecheck.error list =
+    [
+      Unresolved_column
+        {
+          column_reference = { qualifier = None; name = "x" };
+          scope = [];
+          operator = "query";
+        };
+      Tables_input_wrong_rung { actual = Scalar };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected errors"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "unknown x, then rung" expected errors
+
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
@@ -2361,6 +2446,19 @@ let () =
             test_only_has_the_type_of_its_attribute;
           Alcotest.test_case "skips its own checks when the subquery has errors"
             `Quick test_only_skips_its_own_checks_when_the_subquery_has_errors;
+        ] );
+      ( "whole query expression",
+        [
+          Alcotest.test_case "accepts a comparison of literals" `Quick
+            test_expression_accepts_a_comparison_of_literals;
+          Alcotest.test_case "has no attributes in scope" `Quick
+            test_expression_has_no_attributes_in_scope;
+          Alcotest.test_case "unknown attribute renders with query prefix"
+            `Quick test_expression_unknown_attribute_renders_with_query_prefix;
+          Alcotest.test_case "checks its subqueries" `Quick
+            test_expression_checks_its_subqueries;
+          Alcotest.test_case "of unknown type is still a scalar" `Quick
+            test_expression_of_unknown_type_is_still_a_scalar;
         ] );
       ( "project unresolved column",
         [

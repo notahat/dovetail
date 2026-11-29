@@ -217,7 +217,9 @@ cleanups that make `in` and `only` smaller.
         scope, so `x = 1` reports an unknown attribute.
         `Plan_kind.derive` needs a kind even when the expression's is
         unknown, which typecheck's errors then cover. The old lowering
-        makes the node from a literal.
+        makes the node from a literal. **Done**, as `Logical.Expression`,
+        with `Bool` standing in for an unknown kind and errors prefixed
+        `query:`.
     - **27e. Lowering**: a query that is a literal, comparison, `and`, `or`,
       `not`, `in`, `exists` or `only` lowers to the new node, with an
       end-to-end test.

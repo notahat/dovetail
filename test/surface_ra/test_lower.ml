@@ -462,8 +462,8 @@ let test_scalar_literal_lowers_through () =
   let ast : Ast.t = Scalar_literal (Scalar.Int64 42L) in
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
-    "Ast.Scalar_literal -> Logical.Scalar_literal with same value"
-    (Scalar_literal (Scalar.Int64 42L)) logical
+    "Ast.Scalar_literal -> Logical.Expression holding the literal"
+    (Expression (Literal (Scalar.Int64 42L))) logical
 
 let test_row_literal_lowers_through () =
   let ast_fields =

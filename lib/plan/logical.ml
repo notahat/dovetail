@@ -9,7 +9,7 @@ type t =
   | Insert of { table : string; source : t }
   | Requalify of { input : t; qualifier : string option }
   | Type_op of { input : t }
-  | Scalar_literal of Scalar.value
+  | Expression of t Expression.t
   | Drop_table of { table_name : string }
   | Create_table of { table_name : string; source : t }
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
@@ -33,7 +33,7 @@ let rec required_access = function
   | Insert { source; _ } -> access_max `Write (required_access source)
   | Requalify { input; _ } -> required_access input
   | Type_op { input } -> required_access input
-  | Scalar_literal _ -> `Read
+  | Expression _ -> `Read
   | Row_literal _ -> `Read
   | Relation_type_literal _ | Row_type_literal _ -> `Read
   | Drop_table _ -> `Write
@@ -90,9 +90,10 @@ let rec format_at formatter indent plan =
   | Type_op { input } ->
       Format.fprintf formatter "%sType@\n" prefix;
       format_at formatter (indent + 1) input
-  | Scalar_literal value ->
-      Format.fprintf formatter "%sScalarLiteral(%a)@\n" prefix Scalar.format
-        value
+  | Expression expression ->
+      Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
+        expression;
+      format_subqueries formatter (indent + 1) expression
   | Row_literal { fields } ->
       let format_field formatter (reference, value) =
         Format.fprintf formatter "%s=%a"

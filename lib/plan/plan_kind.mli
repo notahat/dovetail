@@ -27,7 +27,8 @@ val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
 (** [derive ~catalog plan] is the static kind of the term [plan] hands its
     continuation, degraded as the module overview describes when [plan] has
     errors. A scan of a table missing from [catalog] yields an empty relation
-    kind. *)
+    kind, and a whole query that is an expression of unknown kind (see
+    {!expression_kind}) yields [Bool]. *)
 
 val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
 (** [derive_relation ~catalog plan] is [plan]'s relation kind, or the empty

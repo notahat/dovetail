@@ -59,7 +59,13 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   | Drop_table _ -> Relation Result_kind.drop_table
   | Create_table _ -> Relation Result_kind.create_table
   | Tables _ -> Relation Result_kind.tables
-  | Scalar_literal value -> Scalar (Scalar.kind_of value)
+  (* An expression whose kind is unknown has an error of its own, so the
+     [Bool] stand-in only keeps it at the scalar rung. *)
+  | Expression expression ->
+      Scalar
+        (Option.value
+           (expression_kind ~catalog ~scope:[] expression)
+           ~default:Scalar.Bool)
   | Row_literal { fields } -> Row (Row.kind_of_fields fields)
   | Catalog_source -> Catalog catalog
   | Relation_type_literal kind -> Kind (Relation kind)
@@ -95,15 +101,7 @@ and derive_projection ~catalog ~input ~columns : Relation.kind =
       row_kind = List.fold_left add_if_new [] projected_kind.row_kind;
     }
 
-let classify ~catalog plan : rung =
-  match derive ~catalog plan with
-  | Scalar _ -> Scalar
-  | Row _ -> Row
-  | Relation _ -> Relation
-  | Catalog _ -> Catalog
-  | Kind _ -> Kind
-
-let expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
+and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
     Scalar.kind option =
   match expression with
   | Literal value -> Some (Scalar.kind_of value)
@@ -119,3 +117,11 @@ let expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
       with
       | `Read, [ attribute ] -> Some attribute.kind
       | `Read, _ | `Write, _ -> None)
+
+let classify ~catalog plan : rung =
+  match derive ~catalog plan with
+  | Scalar _ -> Scalar
+  | Row _ -> Row
+  | Relation _ -> Relation
+  | Catalog _ -> Catalog
+  | Kind _ -> Kind

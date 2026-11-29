@@ -60,13 +60,16 @@ type t =
           [Type_op { input = Type_op _ }] with a user-facing error.
           {!required_access} recurses into [input], so a [Type_op] over a
           read-only sub-plan stays read-only. *)
-  | Scalar_literal of Scalar.value
-      (** [Scalar_literal value] is a pipeline whose source is the literal
-          [value] itself, with no scan or storage involved. Sits at a pipeline's
-          root only; the relational operators (Restrict, Project, …) expect
-          relation-typed inputs, so a scalar source flows through rungs that
-          match it (currently only [Type_op]). Reports [`Read] from
-          {!required_access}. *)
+  | Expression of t Expression.t
+      (** [Expression expression] is a whole query that is an expression, such
+          as [1], [1 = 1] or [only(r)], yielding the expression's value.
+          {!Typecheck} checks it with no rows in scope, so a name in it is an
+          unknown attribute. Sits at a pipeline's root only; the relational
+          operators (Restrict, Project, …) expect relation-typed inputs, so a
+          scalar source flows through rungs that match it (currently only
+          [Type_op]). Reports [`Read] from {!required_access}, as [Restrict]
+          does whatever its predicate's subqueries need: {!Typecheck} rejects a
+          subquery that writes. *)
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           its storage. A leaf operator with no input. Reports [`Write] from

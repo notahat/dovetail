@@ -127,9 +127,13 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       | None -> [ Unknown_table { operator = "scan"; table_name = table } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
-  | Scalar_literal _ | Row_literal _ | Relation_type_literal _
-  | Row_type_literal _ | Catalog_source ->
+  | Row_literal _ | Relation_type_literal _ | Row_type_literal _
+  | Catalog_source ->
       []
+  (* Evaluation reads a whole query that is an expression outside any row,
+     so no names are in scope. *)
+  | Expression expression ->
+      check_expression ~catalog ~operator:"query" ~scope:[] expression
   | Drop_table { table_name } ->
       if List.mem_assoc table_name catalog.relation_kinds then []
       else [ Drop_table_unknown { table_name } ]

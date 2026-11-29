@@ -56,7 +56,8 @@ crosscut.
 **Logical IR** — `Plan.Logical.t` (`plan/logical.ml`), 16 constructors,
 describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 `Relation_literal`, `Insert`, `Requalify`, `Type_op` (kind-of input),
-`Scalar_literal`, `Row_literal`, `Relation_type_literal`,
+`Expression` (a whole query that is an expression), `Row_literal`,
+`Relation_type_literal`,
 `Row_type_literal` (a type written as a literal), `Drop_table`,
 `Create_table` (from a relation type or a relation), `Catalog_source`,
 `Tables`. **No `Join`** — a join is
@@ -81,7 +82,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `Catalog_source` | `eval_catalog_source.ml` | |
 | `Relation_literal` | `eval_relation_literal.ml` | |
 | `Row_literal` | `eval_row_literal.ml` | |
-| `Expression` | *(inline in `eval.ml`)* | a whole query that is an expression, read by `Eval_expression.evaluate`; translated from `Logical.Scalar_literal` |
+| `Expression` | *(inline in `eval.ml`)* | a whole query that is an expression, read by `Eval_expression.evaluate` |
 | `Relation_type_literal`, `Row_type_literal` | *(inline in `eval.ml`)* | yield the type they hold |
 | `Insert` | `eval_insert.ml` | |
 | `Create_table` | `eval_create_table.ml` | empty from a type, seeded from a relation |
