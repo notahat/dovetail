@@ -73,8 +73,7 @@ type t =
           [CrossProduct]. *)
   | IndexLookup of { table : string; key : int64 }
       (** [IndexLookup { table; key }] fetches the single row in [table] whose
-          primary key equals [key], by encoding [key] and calling
-          [Storage.Engine.get] on the table's storage subDB. The result is a
+          primary key equals [key], via [Storage.Table.lookup]. The result is a
           relation with the table's full schema and either zero or one rows.
           Always cheaper than a [FullScan] when the predicate fixes the primary
           key.

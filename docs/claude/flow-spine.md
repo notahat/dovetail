@@ -100,9 +100,11 @@ once per row, with that row pushed onto the enclosing rows.
   "Which stage owns ordering?" has no answer; adding `ORDER BY` is a full
   cross-stage feature (new constructor in `Logical`/`Physical`, new
   `eval_sort.ml`), not a parse-and-lower change.
-- **Storage access** funnels through `Table_access` (`lib/execution/
-  table_access.ml`): `lookup_table_resources` (catalog → kind + map),
-  `build_table_relation` (cursor → decoded row stream). Writes go through
+- **Storage access** reads go through `Storage.Table`
+  (`lib/storage/table.ml`): `find`, then `with_rows` (cursor → decoded row
+  stream) or `lookup` (by primary key). `Table_access.find_table` and
+  `build_table_relation` wrap those for the operators; `Eval_insert` still
+  uses `Table_access.lookup_table_resources` (catalog → kind + map). Writes go through
   `Row_writer.write_one_row`, where a PK **collision is detected by a
   read-before-write probe** (`Storage.Engine.get` returns `Some _` before
   the `put`) — that probe is the collision logic, not the `put`.

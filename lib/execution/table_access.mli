@@ -11,6 +11,16 @@
 open Dovetail_core
 module Storage := Dovetail_storage
 
+val find_table :
+  Storage.Engine.environment ->
+  [> `Read ] Storage.Engine.transaction ->
+  string ->
+  Storage.Table.t
+(** [find_table environment transaction table_name] returns the stored table
+    named [table_name]. [Plan.Typecheck] guarantees the catalog has every
+    referenced table, so a missing one is an internal invariant violation
+    (raises via [assert false]). *)
+
 val lookup_table_resources :
   Storage.Engine.environment ->
   [> `Read ] Storage.Engine.transaction ->

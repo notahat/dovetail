@@ -151,6 +151,7 @@ core `Scalar`; all other meaning appears after lowering.
 | KV ops; ordered cursor scan | `Engine.put`/`get`/`delete`; `Engine.with_iter_seq` |
 | Table-metadata catalog (subDB `"catalog"`) | `Catalog` (`storage/catalog.ml`) |
 | Catalog snapshot for typecheck/translate | `Catalog.snapshot_kind` |
+| A stored table (catalog entry + rows): find, scan, PK lookup | `Table.find` / `with_rows` / `lookup` (`storage/table.ml`) |
 | **Table rows live in subDB `table:<name>`** | `Catalog.table_subdb_name` (single source of truth) |
 | **PK index = the LMDB key itself** (no separate index) | int64 key via `Encoding.encode_int64_key` |
 | Order-preserving int64 key encoding | `Encoding.encode_int64_key` / `decode_int64_key` (`storage/encoding.ml`) |

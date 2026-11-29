@@ -32,9 +32,10 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
    [`Left] puts inner first, [`Right] puts outer first. *)
 let evaluate ~eval_relation environment transaction ~outer ~inner_table
     ~outer_key_column ~inner_position continue =
-  let inner_kind, inner_table_map =
-    Table_access.lookup_table_resources environment transaction inner_table
+  let inner_stored_table =
+    Table_access.find_table environment transaction inner_table
   in
+  let inner_kind = Storage.Table.kind inner_stored_table in
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation environment transaction outer
   in
@@ -57,17 +58,9 @@ let evaluate ~eval_relation environment transaction ~outer ~inner_table
   in
   let probe_outer_row outer_row =
     match outer_row.(outer_key_position) with
-    | Scalar.Int64 key -> (
-        let encoded_key = Storage.Encoding.encode_int64_key key in
-        match
-          Storage.Engine.get inner_table_map transaction ~key:encoded_key
-        with
-        | None -> None
-        | Some value_bytes ->
-            let inner_row =
-              Storage.Row_codec.decode_row inner_kind (encoded_key, value_bytes)
-            in
-            Some (combine_rows ~inner_row ~outer_row))
+    | Scalar.Int64 key ->
+        Storage.Table.lookup inner_stored_table transaction key
+        |> Option.map (fun inner_row -> combine_rows ~inner_row ~outer_row)
     | _ ->
         (* [resolve_int64_outer_key_position] has already checked that the
            column's static kind is [Int64], so a row value of any other

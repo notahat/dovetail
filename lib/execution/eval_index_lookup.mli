@@ -13,8 +13,8 @@ val evaluate :
   key:int64 ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate environment transaction ~table ~key continue] encodes [key],
-    probes [table]'s storage with it, and hands [continue] a
-    [Term.Relation_value] whose [value] seq has one element (the decoded row) or
-    zero (no row at that key). The seq is a plain OCaml seq, not a live cursor,
-    so it stays valid after [continue] returns. *)
+(** [evaluate environment transaction ~table ~key continue] looks [key] up in
+    [table] with [Storage.Table.lookup] and hands [continue] a
+    [Term.Relation_value] whose [value] seq has one element (the row) or zero
+    (no row at that key). The seq is a plain OCaml seq, not a live cursor, so it
+    stays valid after [continue] returns. *)

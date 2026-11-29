@@ -34,16 +34,17 @@ let lookup_table_resources environment transaction table_name =
   in
   (kind, table_map)
 
-(* Build a [Relation.t] for [table_name] from its catalog entry and storage
-   subDB, opening a cursor for the duration of [continue]. The relation's
-   [value] seq pulls key-value pairs directly from the live cursor, so it
+let find_table environment transaction table_name =
+  match Storage.Table.find environment transaction ~table_name with
+  | Some table -> table
+  (* Typecheck has validated every table reference. *)
+  | None -> assert false
+
+(* The relation's [value] seq pulls rows directly from the live cursor, so it
    is valid only while [continue] runs. The multiplicity tag is left
    polymorphic; callers commit to [`Bag] (the full-scan source) or [`Set]
    (the catalog source) at the call site. *)
 let build_table_relation environment transaction ~table_name continue =
-  let kind, table_map =
-    lookup_table_resources environment transaction table_name
-  in
-  let* pairs = Storage.Engine.with_iter_seq table_map transaction in
-  let value = Seq.map (Storage.Row_codec.decode_row kind) pairs in
-  continue ({ kind; value } : _ Relation.t)
+  let table = find_table environment transaction table_name in
+  let* value = Storage.Table.with_rows table transaction in
+  continue ({ kind = Storage.Table.kind table; value } : _ Relation.t)

@@ -1,0 +1,46 @@
+(** A stored table: its catalog entry and the sub-database that holds its rows.
+
+    A table lives in two places in storage: its kind in {!Catalog}, and its rows
+    in a sub-database of their own, keyed by encoded primary key. This module
+    keeps the two together, so callers deal in tables and rows rather than in
+    sub-database names, byte encodings and map handles.
+
+    A {!t} is a handle found inside a transaction and is valid only inside that
+    transaction. It holds the table's kind as the catalog had it when the handle
+    was found.
+
+    Out of scope: user-facing errors. A caller that needs "no such table" in its
+    own words checks {!find} first. Kind-only questions (listing tables,
+    snapshotting every table's kind) go to {!Catalog} directly.
+
+    Currently a table's primary key is a single [int64] column, the one key
+    shape {!Row_codec} supports. *)
+
+open Dovetail_core
+
+type t
+(** A handle on one stored table. *)
+
+val find :
+  Engine.environment ->
+  [> `Read ] Engine.transaction ->
+  table_name:string ->
+  t option
+(** [find environment transaction ~table_name] returns the table named
+    [table_name], or [None] when the catalog has no such table. Raises [Failure]
+    when the catalog has the table but its rows sub-database is missing, which
+    means storage has been corrupted. *)
+
+val kind : t -> Relation.kind
+(** [kind table] is the table's kind, as recorded in the catalog. *)
+
+val with_rows :
+  t -> [> `Read ] Engine.transaction -> (Row.value Seq.t -> 'a) -> 'a
+(** [with_rows table transaction continue] opens a cursor over [table]'s rows
+    and hands [continue] a sequence of them in primary-key order, decoded as
+    they are pulled. The sequence is one-shot and valid only while [continue]
+    runs; the cursor closes when [continue] returns or raises. *)
+
+val lookup : t -> [> `Read ] Engine.transaction -> int64 -> Row.value option
+(** [lookup table transaction key] returns the row whose primary key is [key],
+    or [None] when there is no such row. *)
