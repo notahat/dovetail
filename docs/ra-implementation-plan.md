@@ -444,7 +444,15 @@ Smaller findings from the same review:
       When the key attribute is projected twice, the key takes the name of
       its first occurrence.
     - **Parsing `as`**: a reserved word, and an `As` node in argument
-      position.
+      position. **Done**: `as` and a name may follow any argument's
+      expression, with or without parentheses, so it binds more loosely
+      than comparisons and `and`, and more tightly than `,` and `|`.
+      `restrict year as y > 1980` is a parse error ("unexpected '>'"), as
+      the design doc asks. Lowering rejects every `As` for now
+      ("restrict: `as` is only allowed in project's list"), and
+      `project`'s list reports "expected an attribute name" until the next
+      part. Not yet parsed: `as` inside grouping parentheses, which step 15
+      needs for `join (employees as manager), ...`, and on a whole query.
     - **Lowering `as`**: `project` accepts `attribute as name`, and `as`
       anywhere else is a lowering error rather than the design doc's parse
       error, since the parser doesn't know which call is `project`.

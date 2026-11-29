@@ -22,6 +22,7 @@ type t =
       attribute_types : attribute_type list;
       key : Dovetail_core.Row.column_reference list;
     }
+  | As of { value : t; name : string }
 
 and argument = { label : string option; value : t }
 and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value

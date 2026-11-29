@@ -45,6 +45,7 @@ let rec describe : Ast.t -> string = function
       Printf.sprintf "Relation_type %s key {%s}"
         (describe_types attribute_types)
         (String.concat ", " (List.map Row.format_column_reference key))
+  | As { value; name } -> Printf.sprintf "As(%s, %s)" (describe value) name
 
 and describe_types attribute_types =
   let describe_type (attribute, kind) =
@@ -414,6 +415,48 @@ let test_reports_a_minus_sign_without_digits () =
 
 let call name arguments : Ast.t =
   Call { name; arguments = List.map positional arguments }
+
+let test_parses_as_on_a_call_argument () =
+  check_parses_to "as"
+    (call "project"
+       [ Name "users"; As { value = Name "name"; name = "full_name" } ])
+    "project(users, name as full_name)"
+
+let test_parses_as_on_a_stage_argument_without_parentheses () =
+  check_parses_to "as"
+    (call "project"
+       [
+         Name "users"; Name "id"; As { value = Name "name"; name = "full_name" };
+       ])
+    "users | project id, name as full_name"
+
+let test_as_binds_more_loosely_than_a_comparison () =
+  check_parses_to "as"
+    (call "restrict"
+       [
+         Name "users";
+         As
+           {
+             value =
+               Compare
+                 {
+                   left = Name "id";
+                   operator = Equal;
+                   right = Literal (Int64 1L);
+                 };
+             name = "matched";
+           };
+       ])
+    "restrict(users, id = 1 as matched)"
+
+let test_rejects_as_inside_a_comparison () =
+  check_rejects_with "as" "unexpected '>'" "users | restrict year as y > 1980"
+
+let test_reports_a_missing_name_after_as () =
+  check_rejects_with "as" "expected a name" "project(users, name as)"
+
+let test_rejects_as_as_a_name () =
+  check_rejects_with "as" "\"as\" is a reserved word" "project(users, as)"
 
 let test_reads_a_bare_name_after_a_pipe_as_a_call () =
   check_parses_to "bare stage" (call "type" [ Name "users" ]) "users | type"
@@ -837,6 +880,21 @@ let () =
             test_reports_an_unterminated_string;
           Alcotest.test_case "reports a minus sign without digits" `Quick
             test_reports_a_minus_sign_without_digits;
+        ] );
+      ( "as",
+        [
+          Alcotest.test_case "parses as on a call argument" `Quick
+            test_parses_as_on_a_call_argument;
+          Alcotest.test_case "parses as on a stage argument without parentheses"
+            `Quick test_parses_as_on_a_stage_argument_without_parentheses;
+          Alcotest.test_case "as binds more loosely than a comparison" `Quick
+            test_as_binds_more_loosely_than_a_comparison;
+          Alcotest.test_case "rejects as inside a comparison" `Quick
+            test_rejects_as_inside_a_comparison;
+          Alcotest.test_case "reports a missing name after as" `Quick
+            test_reports_a_missing_name_after_as;
+          Alcotest.test_case "rejects as as a name" `Quick
+            test_rejects_as_as_a_name;
         ] );
       ( "calls without parentheses",
         [

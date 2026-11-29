@@ -43,7 +43,7 @@ let word =
    names are reserved so that a type can be told from a value, as in
    [{id: int64}] and [{id: 1}]. *)
 let reserved_words =
-  [ "and"; "or"; "not"; "true"; "false"; "int64"; "string"; "bool" ]
+  [ "and"; "or"; "not"; "as"; "true"; "false"; "int64"; "string"; "bool" ]
 
 (* A name: a word that isn't reserved. *)
 let name =
@@ -175,12 +175,20 @@ let comparison_operator : Expression.comparison_op t =
 (* A label: a name followed directly by a colon, as in [on:]. *)
 let label = name <* char ':' <* commit
 
-(* One argument of a call: an optional label, then an expression.
-   [expression] parses the argument's expression, and is passed in because
-   expressions contain calls. *)
+(* [value], optionally followed by [as] and a new name. [as] comes after the
+   whole expression, so it binds more loosely than any operator in it. *)
+let optionally_named value =
+  option value
+    ( take_while1 is_whitespace *> keyword "as" *> commit *> whitespace *> name
+    >>| fun name -> Ast.As { value; name } )
+
+(* One argument of a call: an optional label, then an expression, optionally
+   named with [as]. [expression] parses the argument's expression, and is
+   passed in because expressions contain calls. *)
 let argument expression =
   option None (label <* whitespace >>| Option.some) >>= fun label ->
-  expression >>| fun value : Ast.argument -> { label; value }
+  expression >>= optionally_named >>| fun value : Ast.argument ->
+  { label; value }
 
 (* One or more [item]s separated by commas. An item must follow each comma,
    so a trailing comma is an error. *)
@@ -326,7 +334,7 @@ let starts_value =
   | Some ('"' | '-' | '(' | '{' | '[' | '0' .. '9') -> return ()
   | Some character when is_letter character -> (
       word >>= function
-      | "and" | "or" -> fail "expected a value"
+      | "and" | "or" | "as" -> fail "expected a value"
       | _ -> return ())
   | _ -> fail "expected a value"
 

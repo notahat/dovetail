@@ -45,5 +45,6 @@ val lower : Ast.t -> Plan.Logical.t
     [tables], and a row, heading or type with an attribute written twice, a
     relation literal whose named rows have different attributes, a positional
     row whose length differs from its heading's, or an empty relation with an
-    untyped attribute. Also raises [Failure] when the whole query is an
-    expression rather than a relation. *)
+    untyped attribute. [as] fails wherever it appears, since no position takes a
+    new name yet. Also raises [Failure] when the whole query is an expression
+    rather than a relation. *)
