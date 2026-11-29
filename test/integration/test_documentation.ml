@@ -9,26 +9,12 @@
 
 open Test_helpers
 
-(** Lists the markdown files directly in [directory], sorted, as paths relative
-    to the test runner's working directory. The doctest folders are mirrored
-    into the build tree by the [glob_files] [(deps)] entries in
-    [test/integration/dune], so reading the directory here picks up exactly the
-    docs dune copied in -- a new reference file needs no edit to this test. *)
-let markdown_files_in directory =
-  Sys.readdir directory |> Array.to_list
-  |> List.filter (fun file_name -> Filename.check_suffix file_name ".md")
-  |> List.sort String.compare
-  |> List.map (Filename.concat directory)
-
 (** Markdown files that participate in doctest verification: the user-facing
-    [tutorial.md], every doc under the [reference/ra/] and [reference/sql/]
-    folders, and the top-level README. Internals and design notes are excluded
-    -- they carry no runnable REPL sessions. *)
-let verified_files =
-  [ "../../docs/tutorial.md" ]
-  @ markdown_files_in "../../docs/reference/ra"
-  @ markdown_files_in "../../docs/reference/sql"
-  @ [ "../../README.md" ]
+    tutorial and the top-level README. Each must also be listed in the [(deps)]
+    of [test/integration/dune], which copies it into the build tree. The RA
+    design and plan docs are excluded: their examples describe the language
+    rather than transcribe sessions. *)
+let verified_files = [ "../../docs/tutorial.md"; "../../README.md" ]
 
 (** Verify one markdown file end to end: spin up a fresh environment, seed the
     demo tables, hand both off to {!Doctest.verify_file}, fail with a

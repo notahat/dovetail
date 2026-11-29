@@ -11,16 +11,10 @@
 
 module Storage := Dovetail_storage
 
-val script : string list
-(** The example-table creation and row-insertion statements, one per element, in
-    the order they must execute. Each element is a single REPL line in the RA
-    syntax: a [<relation-type> | create <name>] sink or a
-    [<relation-literal> | insert into: <table>] pipeline. *)
-
 val run : Storage.Engine.environment -> unit
-(** [run environment] seeds the example tables into [environment] by feeding
-    {!script} through {!Repl.run} with a discarding formatter. Idempotent at the
-    table level: if every table named in {!script} is already in the catalog,
+(** [run environment] seeds the example tables into [environment] by feeding the
+    script through {!Repl.run} with a discarding formatter. Idempotent at the
+    table level: if every table the script creates is already in the catalog,
     [run] returns without writes. Otherwise it runs the whole script and raises
     [Failure] if any statement produces an error line, so a script bug surfaces
     loudly instead of being absorbed by the REPL's per-line error guard. *)

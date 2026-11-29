@@ -4,6 +4,5 @@
   alcotest
   dovetail.core
   dovetail.storage
-  dovetail.plan
   dovetail.frontend
   test_helpers))

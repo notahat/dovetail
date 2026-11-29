@@ -6,6 +6,10 @@ module Storage = Dovetail_storage
    must grow with it. *)
 let demo_tables = [ "users"; "orders" ]
 
+(* The example-table creation and row-insertion statements, one per element,
+   in the order they must execute. Each element is a single REPL line in the
+   RA syntax: a [<relation-type> | create <name>] sink or a
+   [<relation-literal> | insert into: <table>] pipeline. *)
 let script =
   [
     "[{id: int64 key, name: string, email: string, active: bool}] | create \
