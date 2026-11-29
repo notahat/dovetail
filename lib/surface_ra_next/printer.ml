@@ -32,38 +32,67 @@ let attribute_name row_kind (field : Row.field) =
   if List.length fields_with_the_name > 1 then Row.format_field_name field
   else field.name
 
-(* The heading of a relation of [kind], in braces, with each attribute's type
-   when [is_typed]. *)
-let heading ~is_typed (kind : Relation.kind) =
-  (* TODO(composite-pk): every attribute of a composite key is marked, which
-     reads as several keys. The design has no syntax for a composite key. *)
-  let key = Relation.primary_key_names kind in
+let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
+
+(* The attributes of [row_kind] in braces, each with its type when
+   [is_typed], and marked [key] when its name is in [key]. This is the
+   heading of a relation literal, or with types and no key, a row type.
+
+   TODO(composite-pk): every attribute of a composite key is marked, which
+   reads as several keys. The design has no syntax for a composite key. *)
+let heading ~is_typed ~key row_kind =
   let entry (field : Row.field) =
-    let name = attribute_name kind.row_kind field in
+    let name = attribute_name row_kind field in
     let typed =
       if is_typed then name ^ ": " ^ Scalar.kind_to_string field.kind else name
     in
     if List.mem field.name key then typed ^ " key" else typed
   in
-  "{" ^ String.concat ", " (List.map entry kind.row_kind) ^ "}"
+  in_braces (List.map entry row_kind)
 
-let row_literal row =
+let relation_type_literal (kind : Relation.kind) =
+  let key = Relation.primary_key_names kind in
+  "[" ^ heading ~is_typed:true ~key kind.row_kind ^ "]"
+
+let row_type_literal row_kind = heading ~is_typed:true ~key:[] row_kind
+
+(* [row] as a row literal, naming each value's attribute. *)
+let row_literal (row : Row.t) =
+  let entry field value =
+    attribute_name row.kind field ^ ": " ^ scalar_literal value
+  in
+  in_braces (List.map2 entry row.kind (Array.to_list row.value))
+
+(* One row of a positional relation literal: its values in parentheses. *)
+let positional_row row =
   "(" ^ String.concat ", " (Array.to_list (Array.map scalar_literal row)) ^ ")"
 
 (* [relation] as a positional relation literal, one row per line. An empty
    relation has no rows to show its types, so its heading gives them. *)
 let relation_literal (relation : _ Relation.t) =
+  let key = Relation.primary_key_names relation.kind in
+  let row_kind = relation.kind.row_kind in
   match List.of_seq relation.value with
-  | [] -> heading ~is_typed:true relation.kind ^ "[]"
+  | [] -> heading ~is_typed:true ~key row_kind ^ "[]"
   | rows ->
-      let row_lines = List.map (fun row -> "  " ^ row_literal row) rows in
-      heading ~is_typed:false relation.kind
+      let row_lines = List.map (fun row -> "  " ^ positional_row row) rows in
+      heading ~is_typed:false ~key row_kind
       ^ "[\n"
       ^ String.concat ",\n" row_lines
       ^ "\n]"
 
 let format formatter (term : _ Term.t) =
-  match term with
-  | Relation_value relation ->
-      Format.pp_print_string formatter (relation_literal relation)
-  | _ -> Term.format formatter term
+  let text =
+    match term with
+    | Relation_value relation -> relation_literal relation
+    | Relation_kind kind -> relation_type_literal kind
+    | Row_value row -> row_literal row
+    | Row_kind row_kind -> row_type_literal row_kind
+    | Scalar_value value -> scalar_literal value
+    | Scalar_kind kind -> Scalar.kind_to_string kind
+    | Catalog_value _ | Catalog_kind _ ->
+        (* The redesigned surface has no way to reach the catalog value, which
+           the [tables] value will replace. *)
+        assert false
+  in
+  Format.pp_print_string formatter text

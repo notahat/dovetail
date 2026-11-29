@@ -261,6 +261,10 @@ can bring their own data.
       except where they collide, the key marked, and types only for an empty
       relation. Strings are escaped as the parser expects, which the old
       printer doesn't do.
+    - **Types and other values.** **Done**: relation types in brackets, row
+      types and rows in braces, scalars and scalar types, all with the same
+      rules for names and keys. Only types can be reached from a query
+      until literals arrive, but rows and scalars are unit tested.
 23. **Multi-line input**: count brackets while ignoring strings, continue
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.

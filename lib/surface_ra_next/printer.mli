@@ -21,8 +21,16 @@
     - Strings print in double quotes, with a backslash before any double quote
       or backslash inside them, as the parser expects.
 
-    Results other than relations print in the old syntax for now. *)
+    Other results print as their own literals, following the same rules for
+    names and keys:
+
+    - a relation type in brackets: [[{id: int64 key, name: string}]];
+    - a row type in braces alone: [{id: int64, name: string}];
+    - a row with each value named: [{id: 1, name: "Alice"}];
+    - a scalar as its literal, and a scalar type by name, as in [int64]. *)
 
 val format : Format.formatter -> _ Dovetail_core.Term.t -> unit
 (** [format formatter term] writes [term] to [formatter] as described above,
-    with no trailing newline. Materialises a relation's rows. *)
+    with no trailing newline. Materialises a relation's rows. [term] must not be
+    a catalog value or catalog type, which the redesigned surface can't produce.
+*)

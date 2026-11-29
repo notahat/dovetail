@@ -513,7 +513,7 @@ let test_ra_next_type_prints_the_relation_type () =
   let output =
     run_with_input ~surface:`Ra_next [ "users | project name | type" ]
   in
-  check_contains "relation type" output "users.name: string"
+  check_contains "relation type" output "[{name: string}]"
 
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =

@@ -57,6 +57,39 @@ let test_escapes_quotes_and_backslashes_in_strings () =
   check_prints "escapes" "{text}[\n  (\"say \\\"hi\\\" \\\\\")\n]"
     (relation [ field "text" String ] [ [ String "say \"hi\" \\" ] ])
 
+let relation_type ?(key = []) fields : [ `Bag ] Term.t =
+  let refinements = if key = [] then [] else [ Relation.Primary_key key ] in
+  Relation_kind { row_kind = fields; refinements }
+
+let test_prints_a_relation_type_in_brackets () =
+  check_prints "relation type" "[{id: int64 key, name: string}]"
+    (relation_type ~key:[ "id" ] id_and_name)
+
+let test_qualifies_only_colliding_names_in_a_relation_type () =
+  check_prints "collision" "[{users.id: int64, name: string, orders.id: int64}]"
+    (relation_type
+       [
+         field ~qualifier:"users" "id" Int64;
+         field ~qualifier:"users" "name" String;
+         field ~qualifier:"orders" "id" Int64;
+       ])
+
+let test_prints_a_row_type_in_braces () =
+  check_prints "row type" "{id: int64, name: string}" (Row_kind id_and_name)
+
+let test_prints_a_row_with_named_values () =
+  check_prints "row" "{id: 1, name: \"Alice\"}"
+    (Row_value { kind = id_and_name; value = [| Int64 1L; String "Alice" |] })
+
+let test_prints_a_scalar_as_a_literal () =
+  check_prints "string" "\"say \\\"hi\\\"\""
+    (Scalar_value (String "say \"hi\""));
+  check_prints "integer" "-7" (Scalar_value (Int64 (-7L)));
+  check_prints "boolean" "false" (Scalar_value (Bool false))
+
+let test_prints_a_scalar_type_by_name () =
+  check_prints "scalar type" "int64" (Scalar_kind Int64)
+
 let () =
   Alcotest.run "ra_next_printer"
     [
@@ -73,5 +106,20 @@ let () =
             test_prints_negative_integers_and_booleans;
           Alcotest.test_case "escapes quotes and backslashes in strings" `Quick
             test_escapes_quotes_and_backslashes_in_strings;
+        ] );
+      ( "types and other values",
+        [
+          Alcotest.test_case "prints a relation type in brackets" `Quick
+            test_prints_a_relation_type_in_brackets;
+          Alcotest.test_case "qualifies only colliding names in a relation type"
+            `Quick test_qualifies_only_colliding_names_in_a_relation_type;
+          Alcotest.test_case "prints a row type in braces" `Quick
+            test_prints_a_row_type_in_braces;
+          Alcotest.test_case "prints a row with named values" `Quick
+            test_prints_a_row_with_named_values;
+          Alcotest.test_case "prints a scalar as a literal" `Quick
+            test_prints_a_scalar_as_a_literal;
+          Alcotest.test_case "prints a scalar type by name" `Quick
+            test_prints_a_scalar_type_by_name;
         ] );
     ]
