@@ -93,7 +93,7 @@ let test_type_op_over_unqualified_row_yields_unqualified_row_kind () =
         Type_op
           {
             input =
-              Unqualify
+              Requalify
                 {
                   input =
                     Row_literal
@@ -104,6 +104,7 @@ let test_type_op_over_unqualified_row_yields_unqualified_row_kind () =
                               Scalar.Int64 1L );
                           ];
                       };
+                  qualifier = None;
                 };
           }
       in

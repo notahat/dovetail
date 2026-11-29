@@ -36,7 +36,7 @@ crosscut.
 | Row shape / row cells / paired | `Row.kind` / `Row.value` (array) / `Row.t` |
 | Column reference (`q.name` vs bare) | `Row.column_reference` |
 | Qualifier (disambiguates joins) | `qualifier : string option` on `Row.field` / `column_reference` |
-| Strip qualifiers (with collision detection) | `Row.unqualify_kind` |
+| Replace or strip qualifiers (with collision detection) | `Row.requalify_kind` |
 | Resolve a column ref → (position, field) | `Row.find_field` |
 | Predicate expression tree | `Expression.t` (`core/expression.ml`) |
 | Comparison ops; literal/column leaves; and/or/not | `Expression.{comparison_op,Literal,Column,And,Or,Not}` |
@@ -53,7 +53,7 @@ crosscut.
 
 **Logical IR** — `Plan.Logical.t` (`plan/logical.ml`), 16 constructors,
 describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
-`Relation_literal`, `Insert`, `Unqualify`, `Type_op` (kind-of input),
+`Relation_literal`, `Insert`, `Requalify`, `Type_op` (kind-of input),
 `Scalar_literal`, `Row_literal`, `Relation_type_literal`,
 `Row_type_literal` (a type written as a literal), `Drop_table`,
 `Create_table` (from a relation type or a relation), `Catalog_source`,
@@ -73,7 +73,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `CrossProduct` | `eval_cross_product.ml` | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row |
-| `Unqualify` | `eval_unqualify.ml` | |
+| `Requalify` | `eval_requalify.ml` | `qualifier = None` strips (old `unqualify`) |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
 | `Tables` | `eval_tables.ml` | |
 | `Catalog_source` | `eval_catalog_source.ml` | |
@@ -104,8 +104,8 @@ High-frequency dead ends — none of these are constructors in either IR:
 **Sort / Order By** (row order is unspecified, emergent from cursor order),
 **Aggregate / GroupBy / count / sum**, **Union / Intersect / Except**,
 **Distinct / dedup** (multiplicity is a runtime tag, not an operator),
-**Limit / Offset / Top-N**, **Rename** (only `Unqualify` exists, no
-qualify), **outer joins** (inner only), **recursion / fixpoint**, and the
+**Limit / Offset / Top-N**, **Rename** (attributes are renamed only inside
+a projection's items; `Requalify` changes qualifiers), **outer joins** (inner only), **recursion / fixpoint**, and the
 logical **`Join`** (it desugars to `Restrict(CrossProduct …)`). Adding any of
 these is a full cross-stage feature, not a parse-and-lower change.
 

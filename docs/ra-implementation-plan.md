@@ -462,6 +462,26 @@ Smaller findings from the same review:
       `duplicate column "users.id"`. The old syntax has no `as`.
 15. **`as` on a relation**: a `Requalify` operator, for self-joins. The
     "both sides have ..." cross product error gains a hint to use `as`.
+    Changed at the start of the step: rather than a second operator beside
+    `Unqualify`, `Unqualify` generalises into
+    `Requalify { input; qualifier : string option }`, since stripping
+    qualifiers is requalifying with none. In three parts:
+    - **Rename `Unqualify` to `Requalify`** (preparatory refactor).
+      **Done**: the old syntax's `unqualify` lowers to
+      `qualifier = None`, `Eval_unqualify` becomes `Eval_requalify`, and
+      `Row.unqualify_kind` becomes `Row.requalify_kind`. Plan printing still
+      says `Unqualify` for `None`, and `Requalify(q)` otherwise. Found on
+      the way, older than this step: `users | project bogus | restrict
+      id = 1` crashes the REPL with an assertion failure in
+      `Projection.resolve`, in both syntaxes. Typecheck's `term_kind_of`
+      catches only `Failure` around `Projection.resolve`, which fails with
+      `assert false` on an attribute that doesn't resolve, so any operator
+      above a `project` with an unknown attribute hits it.
+    - **Setting a qualifier**, with the collision check moving from eval
+      time into typecheck for both forms.
+    - **`as` on a relation in the new syntax**: `as` inside grouping
+      parentheses, lowering to `Requalify`, and the hint on the cross
+      product error.
 16. **Move expression evaluation into `execution`** (preparatory refactor,
     no behaviour change, covered by the existing tests).
     `Expression.resolve` moves from `core` into a new
@@ -525,7 +545,8 @@ Smaller findings from the same review:
 25. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
     honest.
 26. Make the new syntax the default. Delete the old AST, parser and
-    lowering, `Unqualify`, `Catalog_source` and `Tables`. Move
+    lowering, `Requalify`'s `qualifier = None` case (the old syntax's
+    `unqualify`), `Catalog_source` and `Tables`. Move
     `lib/surface_ra_next/` into `lib/surface_ra/`.
 27. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.

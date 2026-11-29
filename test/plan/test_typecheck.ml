@@ -1008,7 +1008,9 @@ let test_tables_input_wrong_rung_renders_with_tables_prefix () =
 let test_unqualify_over_catalog_input_reports_structured_error () =
   (* [Catalog_source] is the catalog rung. [Unqualify] only makes sense on
      a relation or row input. *)
-  let plan : Logical.t = Unqualify { input = Catalog_source } in
+  let plan : Logical.t =
+    Requalify { input = Catalog_source; qualifier = None }
+  in
   let expected : Typecheck.error list =
     [ Unqualify_input_wrong_rung { actual = Catalog } ]
   in

@@ -60,12 +60,13 @@ val kind_of_fields : (column_reference * Scalar.value) list -> kind
     [qualifier = None] and [(users.id = 1)] one with [qualifier = Some "users"].
 *)
 
-val unqualify_kind : kind -> (kind, string) result
-(** [unqualify_kind row_kind] returns [row_kind] with every field's qualifier
-    stripped to [None]. Returns [Error message] if two fields would collide on
-    their bare name after stripping; the message names the colliding bare name
-    and the two original qualified spellings, so the caller can wrap it with its
-    own operator prefix. *)
+val requalify_kind : qualifier:string option -> kind -> (kind, string) result
+(** [requalify_kind ~qualifier row_kind] returns [row_kind] with every field's
+    qualifier replaced by [qualifier], so [None] strips them. Returns
+    [Error message] if two fields share a bare name, since they would then
+    collide; the message names the colliding bare name and the two original
+    qualified spellings, so the caller can wrap it with its own operator prefix.
+*)
 
 val find_field : kind -> column_reference -> (int * field, string) result
 (** [find_field row_kind reference] resolves [reference] against [row_kind] and

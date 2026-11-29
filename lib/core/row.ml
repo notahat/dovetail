@@ -49,7 +49,7 @@ let fields_with_position_matching_name (row_kind : kind) name =
 (* Find the first pair of fields in [row_kind] that share a bare [name] but
    carry different qualifiers. Returns [Some (name, first, second)] for the
    earliest such pair in source order, or [None] when every bare name is
-   unique. The pair is what [unqualify_kind] needs to report a collision. *)
+   unique. The pair is what [requalify_kind] needs to report a collision. *)
 let find_bare_name_collision (row_kind : kind) =
   let rec scan = function
     | [] -> None
@@ -72,17 +72,14 @@ let kind_of_fields fields : kind =
       })
     fields
 
-let unqualify_kind (row_kind : kind) =
+let requalify_kind ~qualifier (row_kind : kind) =
   match find_bare_name_collision row_kind with
   | Some (name, first, second) ->
       Error
         (Printf.sprintf "collision on %S: fields %S and %S" name
            (format_field_name first) (format_field_name second))
   | None ->
-      Ok
-        (List.map
-           (fun (field : field) -> { field with qualifier = None })
-           row_kind)
+      Ok (List.map (fun (field : field) -> { field with qualifier }) row_kind)
 
 let find_field (row_kind : kind) reference =
   let name_matches =

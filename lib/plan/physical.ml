@@ -27,7 +27,7 @@ type t =
   | Scalar_literal of Scalar.value
   | Tables of { input : t }
   | Type_op of { input : t }
-  | Unqualify of { input : t }
+  | Requalify of { input : t; qualifier : string option }
 
 (* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =
@@ -120,8 +120,11 @@ let rec format_at formatter indent plan =
   | Type_op { input } ->
       Format.fprintf formatter "%sType@\n" prefix;
       format_at formatter (indent + 1) input
-  | Unqualify { input } ->
+  | Requalify { input; qualifier = None } ->
       Format.fprintf formatter "%sUnqualify@\n" prefix;
+      format_at formatter (indent + 1) input
+  | Requalify { input; qualifier = Some qualifier } ->
+      Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
       format_at formatter (indent + 1) input
 
 let format formatter plan = format_at formatter 0 plan
@@ -208,7 +211,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. The [Type_op] evaluator handles a row
-         input itself, including one wrapped in [Unqualify]s, and
+         input itself, including one wrapped in [Requalify]s, and
          [Typecheck] rejects a row input to every other operator, so no
          plan reaches this arm. *)
       assert false
@@ -224,9 +227,9 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          [Typecheck] rejects a type input to every other operator, so no
          plan reaches this arm. *)
       assert false
-  | Unqualify { input } -> (
+  | Requalify { input; qualifier } -> (
       let input_kind = kind_of ~catalog input in
-      match Row.unqualify_kind input_kind.row_kind with
+      match Row.requalify_kind ~qualifier input_kind.row_kind with
       | Ok row_kind -> { row_kind; refinements = input_kind.refinements }
       | Error detail ->
-          failwith (Printf.sprintf "Physical.kind_of: unqualify: %s" detail))
+          failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail))

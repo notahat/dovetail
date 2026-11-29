@@ -99,7 +99,7 @@ let rec lower (ast : Ast.t) : Plan.Logical.t =
           predicate = lower_expression predicate;
         }
   | Insert { table; source } -> Insert { table; source = lower source }
-  | Unqualify { input } -> Unqualify { input = lower input }
+  | Unqualify { input } -> Requalify { input = lower input; qualifier = None }
   | Type { input = Type _ } -> failwith "type: input is already a type"
   | Type { input } -> Type_op { input = lower input }
   | Scalar_literal value -> Scalar_literal value

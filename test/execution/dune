@@ -12,7 +12,7 @@
   test_eval_drop_table
   test_eval_create_table
   test_eval_type_op
-  test_eval_unqualify
+  test_eval_requalify
   test_eval_scalar_literal
   test_eval_row_literal
   test_eval_catalog_source

@@ -1,9 +1,10 @@
-(** End-to-end tests for [Eval] on [Physical.Unqualify].
+(** End-to-end tests for [Eval] on [Physical.Requalify].
 
-    Unqualify is a row-shape rewriter that strips the qualifier from every field
-    of its input's row kind. The tests cover the two input shapes ([`Bag]
-    relation and bare row), the collision-on-bare-name failure path, and the
-    no-op when the input already has no qualifiers. *)
+    Requalify is a row-shape rewriter that replaces the qualifier of every field
+    of its input's row kind; with no qualifier it strips them. The tests cover
+    the two input shapes ([`Bag] relation and bare row), the
+    collision-on-bare-name failure path, and the no-op when the input already
+    has no qualifiers. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -31,7 +32,7 @@ let test_unqualify_strips_qualifiers_from_relation () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
-        Unqualify { input = FullScan { table = "users" } }
+        Requalify { input = FullScan { table = "users" }; qualifier = None }
       in
       Eval.eval environment transaction plan
         (expect_relation (fun relation ->
@@ -52,7 +53,9 @@ let test_unqualify_is_identity_on_already_unqualified_relation () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let inner = Plan.Physical.FullScan { table = "users" } in
-      let plan : Plan.Physical.t = Unqualify { input = inner } in
+      let plan : Plan.Physical.t =
+        Requalify { input = inner; qualifier = None }
+      in
       Eval.eval environment transaction inner
         (expect_relation (fun before ->
              Eval.eval environment transaction plan
@@ -65,7 +68,7 @@ let test_unqualify_rejects_collision_on_bare_name () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
-        Unqualify
+        Requalify
           {
             input =
               Project
@@ -85,6 +88,7 @@ let test_unqualify_rejects_collision_on_bare_name () =
                           ~name:"id";
                       ];
                 };
+            qualifier = None;
           }
       in
       Alcotest.check_raises "collision on bare \"id\""
@@ -96,7 +100,7 @@ let test_unqualify_rejects_collision_on_bare_name () =
 let test_unqualify_strips_qualifiers_from_row () =
   with_environment_and_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t =
-    Unqualify
+    Requalify
       {
         input =
           Row_literal
@@ -110,6 +114,7 @@ let test_unqualify_strips_qualifiers_from_row () =
                     Scalar.String "alice" );
                 ];
             };
+        qualifier = None;
       }
   in
   let expected : Row.t =
@@ -128,9 +133,9 @@ let test_unqualify_strips_qualifiers_from_row () =
            "row literal becomes the same row with bare names" expected row))
 
 let () =
-  Alcotest.run "eval_unqualify"
+  Alcotest.run "eval_requalify"
     [
-      ( "unqualify",
+      ( "no qualifier",
         [
           Alcotest.test_case
             "strips qualifiers from every field of a relation input" `Quick

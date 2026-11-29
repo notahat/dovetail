@@ -66,8 +66,11 @@ the wrong stage's name finds nothing.
   operator that flips it.
 - **Qualified vs unqualified.** A `column_reference` is qualified (`users.id`)
   or bare (`id`); the `qualifier : string option` lives on `Row.field` and
-  `Row.column_reference`. `Unqualify` (operator) / `Row.unqualify_kind`
-  (logic) strips qualifiers. There is no "qualify"/rename operator.
+  `Row.column_reference`. `Requalify` (operator) / `Row.requalify_kind`
+  (logic) replaces every qualifier; with `qualifier = None` it strips them,
+  which is what the old syntax's `unqualify` lowers to. Renaming an attribute
+  happens only inside a projection (`Projection.item.new_name`, written
+  `project ... as`); there is no standalone rename operator.
 
 ## Stage verbs
 

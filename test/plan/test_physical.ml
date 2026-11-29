@@ -163,7 +163,9 @@ let test_row_literal_renders_fields () =
     (format_to_string empty_plan)
 
 let test_unqualify_renders_header_with_indented_input () =
-  let plan : Physical.t = Unqualify { input = users_full_scan } in
+  let plan : Physical.t =
+    Requalify { input = users_full_scan; qualifier = None }
+  in
   Alcotest.(check string)
     "Unqualify prints a bare header with its input indented one level"
     "Unqualify\n  FullScan(users)\n" (format_to_string plan)

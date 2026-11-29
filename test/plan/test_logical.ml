@@ -212,13 +212,15 @@ let test_row_literal_renders_fields () =
     (format_to_string empty_plan)
 
 let test_unqualify_required_access_passes_through () =
-  let plan : Logical.t = Unqualify { input = Scan { table = "users" } } in
+  let plan : Logical.t =
+    Requalify { input = Scan { table = "users" }; qualifier = None }
+  in
   Alcotest.(check bool)
     "Unqualify over a read-only input is read-only" true
     (Logical.required_access plan = `Read)
 
 let test_unqualify_renders_header_with_indented_input () =
-  let plan : Logical.t = Unqualify { input = users_scan } in
+  let plan : Logical.t = Requalify { input = users_scan; qualifier = None } in
   Alcotest.(check string)
     "Unqualify prints a bare header with its input indented one level"
     "Unqualify\n  Scan(users)\n" (format_to_string plan)

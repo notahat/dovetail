@@ -191,7 +191,7 @@ type error =
           turns it into [tables: expected a catalog input, got <actual>], with
           [<actual>] as in "a scalar". *)
   | Unqualify_input_wrong_rung of { actual : rung }
-      (** An [Unqualify] operator's input is neither a relation nor a row.
+      (** A [Requalify] operator's input is neither a relation nor a row.
           [actual] is the best-effort rung classification of the input subtree.
           The renderer turns it into
           [unqualify: expected a relation or row input, got <actual>]. *)

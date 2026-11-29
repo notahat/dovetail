@@ -399,18 +399,18 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
 
 let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
 
-(* [row_kind] with its qualifiers stripped, or [row_kind] unchanged when
-   stripping would make two fields collide. [Unqualify]'s own check
-   reports the collision. *)
-let unqualify_or_keep row_kind =
-  Result.value (Row.unqualify_kind row_kind) ~default:row_kind
+(* [row_kind] with every qualifier replaced by [qualifier], or [row_kind]
+   unchanged when that would make two fields collide. [Requalify]'s own
+   check reports the collision. *)
+let requalify_or_keep ~qualifier row_kind =
+  Result.value (Row.requalify_kind ~qualifier row_kind) ~default:row_kind
 
 (* Best-effort static kind of the term [plan] hands its continuation, used
    by the walker to know what each operator's input is: a scalar, row,
    relation or catalog, or a type, along with its shape.
 
    Errors in the subtree are accepted: when an operator's kind cannot be
-   computed cleanly (an [Unqualify] that would collide on stripping, a
+   computed cleanly (a [Requalify] that would make two fields collide, a
    [Project] referring to an unknown column, a [Scan] of a missing
    table), [term_kind_of] returns a degraded but well-shaped kind rather
    than raising, so the walker can still report any further errors below.
@@ -418,7 +418,7 @@ let unqualify_or_keep row_kind =
    any reference resolved against it will either match a real available
    column or surface its own [Unresolved_column] error.
 
-   An [Unqualify] over something other than a relation or row degrades to
+   A [Requalify] over something other than a relation or row degrades to
    an empty relation, after reporting its own rung error. A [CrossProduct]
    whose sides share columns degrades by dropping the right side's
    copies, so later column lookups still find each column exactly once. *)
@@ -449,15 +449,15 @@ let rec term_kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
         { row_kind = left_row_kind @ right_only_fields; refinements = [] }
   | Relation_literal { kind; rows = _ } -> Relation kind
   | Insert _ -> Relation insert_result_kind
-  | Unqualify { input } -> (
+  | Requalify { input; qualifier } -> (
       match term_kind_of ~catalog input with
       | Relation input_kind ->
           Relation
             {
-              row_kind = unqualify_or_keep input_kind.row_kind;
+              row_kind = requalify_or_keep ~qualifier input_kind.row_kind;
               refinements = input_kind.refinements;
             }
-      | Row row_kind -> Row (unqualify_or_keep row_kind)
+      | Row row_kind -> Row (requalify_or_keep ~qualifier row_kind)
       | Scalar _ | Catalog _ | Kind _ -> Relation empty_relation_kind)
   | Drop_table _ -> Relation drop_table_result_kind
   | Create_table _ -> Relation create_table_result_kind
@@ -855,7 +855,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
         | actual -> [ Tables_input_wrong_rung { actual } ]
       in
       input_errors @ rung_errors
-  | Unqualify { input } ->
+  | Requalify { input; qualifier = _ } ->
       let input_errors = collect_errors ~catalog input in
       let rung_errors =
         match rung_of ~catalog input with

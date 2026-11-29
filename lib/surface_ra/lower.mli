@@ -67,4 +67,5 @@ val lower : Ast.t -> Plan.Logical.t
     {!Translate} is responsible for collapsing the
     [Restrict]-over-[CrossProduct] shape into [Physical.NestedLoopJoin].
     [Ast.Insert] maps to [Logical.Insert] with the source lowered in place;
-    [Ast.Unqualify] maps to [Logical.Unqualify] the same way. *)
+    [Ast.Unqualify] maps to [Logical.Requalify] with no qualifier, its input
+    lowered the same way. *)

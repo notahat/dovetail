@@ -49,8 +49,9 @@ let rec eval environment transaction plan continue =
       Eval_tables.evaluate ~eval environment transaction ~input continue
   | Type_op { input } ->
       Eval_type_op.evaluate environment transaction ~input continue
-  | Unqualify { input } ->
-      Eval_unqualify.evaluate ~eval environment transaction ~input continue
+  | Requalify { input; qualifier } ->
+      Eval_requalify.evaluate ~eval environment transaction ~input ~qualifier
+        continue
 
 (* CPS helper for internal recursion: a relational operator's sub-plan always
    produces a [Term.Relation_value]. The [Term.Relation_kind] arm only arises

@@ -263,7 +263,9 @@ let test_create_table_returns_created_kind_not_source_kind () =
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_unqualify_strips_qualifiers_from_input_kind () =
-  let plan : Physical.t = Unqualify { input = FullScan { table = "users" } } in
+  let plan : Physical.t =
+    Requalify { input = FullScan { table = "users" }; qualifier = None }
+  in
   let strip_qualifier (field : Dovetail_core.Row.field) =
     { field with qualifier = None }
   in
@@ -279,7 +281,7 @@ let test_unqualify_strips_qualifiers_from_input_kind () =
 
 let test_unqualify_rejects_collision_on_bare_name () =
   let plan : Physical.t =
-    Unqualify
+    Requalify
       {
         input =
           Project
@@ -298,11 +300,12 @@ let test_unqualify_rejects_collision_on_bare_name () =
                       ~name:"id";
                   ];
             };
+        qualifier = None;
       }
   in
   Alcotest.check_raises "Unqualify collision on bare \"id\""
     (Failure
-       "Physical.kind_of: unqualify: collision on \"id\": fields \"users.id\" \
+       "Physical.kind_of: requalify: collision on \"id\": fields \"users.id\" \
         and \"orders.id\"") (fun () ->
       ignore (Physical.kind_of ~catalog:fixture_catalog plan))
 

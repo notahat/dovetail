@@ -263,7 +263,7 @@ let test_unqualify_lowers_through () =
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
     "Ast.Unqualify -> Logical.Unqualify wrapping the lowered input"
-    (Unqualify { input = Scan { table = "users" } })
+    (Requalify { input = Scan { table = "users" }; qualifier = None })
     logical
 
 let test_catalog_source_lowers_through () =

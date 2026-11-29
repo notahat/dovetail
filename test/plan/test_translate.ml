@@ -228,12 +228,15 @@ let test_row_literal_translates_through () =
     physical
 
 let test_unqualify_translates_through () =
-  let logical : Logical.t = Unqualify { input = Scan { table = "users" } } in
+  let logical : Logical.t =
+    Requalify { input = Scan { table = "users" }; qualifier = None }
+  in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "Logical.Unqualify translates to Physical.Unqualify with the input \
      translated"
-    (Physical.Unqualify { input = Physical.FullScan { table = "users" } })
+    (Physical.Requalify
+       { input = Physical.FullScan { table = "users" }; qualifier = None })
     physical
 
 let users_kind_no_qualifier : Relation.kind =

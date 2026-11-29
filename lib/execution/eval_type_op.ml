@@ -6,14 +6,16 @@ module Scalar = Dovetail_core.Scalar
 module Term = Dovetail_core.Term
 
 (* The row kind [plan] yields when it is a row literal, possibly wrapped in
-   [Unqualify]s, or [None] when [plan] yields something other than a row.
-   Raises [Failure] as [Unqualify] does when stripping qualifiers makes two
-   fields collide. *)
+   [Requalify]s, or [None] when [plan] yields something other than a row.
+   Raises [Failure] as [Requalify] does when requalifying makes two fields
+   collide. *)
 let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
   match plan with
   | Row_literal { fields } -> Some (Row.kind_of_fields fields)
-  | Unqualify { input } ->
-      Option.map Eval_unqualify.unqualify_row_kind (row_kind_of input)
+  | Requalify { input; qualifier } ->
+      Option.map
+        (Eval_requalify.requalify_row_kind ~qualifier)
+        (row_kind_of input)
   | _ -> None
 
 (* Compute [input]'s static kind and hand [continue] the corresponding
