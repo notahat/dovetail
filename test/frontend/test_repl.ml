@@ -432,6 +432,13 @@ let test_ra_next_restrict_keeps_only_matching_rows () =
     "restrict drops Carol" false
     (contains_substring output "Carol")
 
+let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | restrict(name = 1)" ]
+  in
+  check_contains "comparison type mismatch" output
+    "error: Restrict: can't compare name (String) with 1 (Int64)"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -552,5 +559,8 @@ let () =
             test_ra_next_pipe_prints_combined_rows;
           Alcotest.test_case "ra-next restrict keeps only matching rows" `Quick
             test_ra_next_restrict_keeps_only_matching_rows;
+          Alcotest.test_case
+            "ra-next restrict reports a comparison type mismatch" `Quick
+            test_ra_next_restrict_reports_a_comparison_type_mismatch;
         ] );
     ]

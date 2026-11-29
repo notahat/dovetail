@@ -73,9 +73,9 @@ type error =
       (** The two operands of a [Compare] inside an expression disagree on
           scalar kind. [operator] names the user-facing operator the expression
           appears in (for example ["Restrict"]); [left] / [right] are the
-          operand sub-expressions, included so the renderer can describe them in
-          the same source-flavoured wording the legacy resolve-time message
-          uses. *)
+          operand sub-expressions, included so the renderer can show them as
+          source text, as in
+          [Restrict: can't compare name (String) with 1 (Int64)]. *)
   | Boolean_operand_required of {
       operator : string;
       logical_op : string;

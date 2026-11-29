@@ -137,6 +137,9 @@ end-to-end tests get their data from the existing test fixtures.
      nodes rather than calls. Lowering decides whether an argument is a
      relation or an expression from the operator it belongs to, and reports
      the wrong kind ("cross: expected a relation, got an expression").
+   - **A clearer comparison type error.** **Done.** Both syntaxes now say
+     "Restrict: can't compare name (String) with 1 (Int64)", showing each
+     operand as written.
    - **`true`, `false` and reserved words.**
    - **`and`, `or`, `not` and grouping parentheses.**
 6. **Calls without parentheses**: the whitespace rule, bare names after `|`,

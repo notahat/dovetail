@@ -84,12 +84,9 @@ type error =
     }
 
 (* Source-flavoured description of an expression node, used inside the
-   renderer for [Compare_kind_mismatch]. Mirrors the wording the legacy
-   [Expression.resolve]-time message used, so users see the same phrasing
-   ("column %S", "literal %s") regardless of which layer reported the
-   error. Compound arms fall back to a generic label -- today's grammar
-   doesn't nest [Compare]/[And]/[Or]/[Not] under a [Compare]'s operand
-   position, so they are not exercised in practice. *)
+   renderer for [Boolean_operand_required]: "column %S" or "literal %s",
+   naming a literal by its kind. Compound arms fall back to a generic
+   label. *)
 let describe_expression : Expression.t -> string = function
   | Column reference ->
       Printf.sprintf "column %S" (Row.format_column_reference reference)
@@ -165,10 +162,10 @@ let render = function
       in
       Printf.sprintf "%s: %s" operator detail
   | Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ->
-      Printf.sprintf "%s: type mismatch: %s is %s, %s is %s" operator
-        (describe_expression left)
+      Format.asprintf "%s: can't compare %a (%s) with %a (%s)" operator
+        Expression.format left
         (Scalar.kind_to_string left_kind)
-        (describe_expression right)
+        Expression.format right
         (Scalar.kind_to_string right_kind)
   | Boolean_operand_required { operator; logical_op; operand; operand_kind } ->
       let operand_description = describe_expression operand in

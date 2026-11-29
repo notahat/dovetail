@@ -385,8 +385,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered compare mismatch"
-    "Restrict: type mismatch: column \"description\" is String, literal Int64 \
-     is Int64"
+    "Restrict: can't compare description (String) with 1 (Int64)"
     (Typecheck.render error)
 
 let test_restrict_with_ordering_on_bool_reports_structured_error () =
