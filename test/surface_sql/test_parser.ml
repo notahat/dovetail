@@ -28,16 +28,16 @@ let select_where table predicate =
   Ast.Select { select_list = Ast.All; from = table; where = Some predicate }
 
 (* Build a bare (unqualified) column reference in expression position. *)
-let column name : Ast.expression = Ast.Column { qualifier = None; name }
+let column name : Ast.expression = Ast.Column { name }
 
 (* A bare column reference for a select list. *)
-let column_ref name : Ast.column_reference = { qualifier = None; name }
+let select_column name : Ast.column_reference = { name }
 
 (* A [SELECT <columns> FROM <table>] expectation with a column-list select. *)
 let select_columns table names =
   Ast.Select
     {
-      select_list = Ast.Columns (List.map column_ref names);
+      select_list = Ast.Columns (List.map select_column names);
       from = table;
       where = None;
     }
@@ -201,7 +201,7 @@ let test_parses_column_list_with_where () =
   parses "SELECT id, name FROM users WHERE active"
     (Ast.Select
        {
-         select_list = Ast.Columns [ column_ref "id"; column_ref "name" ];
+         select_list = Ast.Columns [ select_column "id"; select_column "name" ];
          from = "users";
          where = Some (column "active");
        })

@@ -534,7 +534,7 @@ let test_relation_literal_rejects_row_with_too_many_values () =
   in
   Alcotest.check_raises "row with too many values is rejected"
     (Failure
-       "Relation literal: row has 3 value(s) but the type declares 2 column(s)")
+       "relation literal: row has 3 value(s) but the type declares 2 column(s)")
     (fun () -> ignore (Lower.lower ast))
 
 let test_relation_literal_rejects_row_with_too_few_values () =
@@ -544,7 +544,7 @@ let test_relation_literal_rejects_row_with_too_few_values () =
   in
   Alcotest.check_raises "row with too few values is rejected"
     (Failure
-       "Relation literal: row has 1 value(s) but the type declares 2 column(s)")
+       "relation literal: row has 1 value(s) but the type declares 2 column(s)")
     (fun () -> ignore (Lower.lower ast))
 
 let test_relation_literal_typed_empty_rows_lowers_to_empty_rows () =

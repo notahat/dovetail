@@ -14,11 +14,9 @@
 
 open Dovetail_core
 
-type column_reference = { qualifier : string option; name : string }
-(** A reference to a column. [qualifier] is always [None] in the current slice:
-    only bare column names are accepted, and [users.id] is a parse error. The
-    field is carried so the shape is ready for qualified references when joins
-    arrive. *)
+type column_reference = { name : string }
+(** A reference to a column by its bare name. Only bare names are currently
+    accepted: [users.id] is a parse error. *)
 
 (** A comparison operator in a predicate. [NotEqual] is produced by both the
     [<>] and [!=] surface spellings. *)
@@ -54,7 +52,7 @@ type select_list =
           natural order. *)
   | Columns of column_reference list
       (** A [a, b, c] select list: keep the named columns, in the order written.
-          Columns are bare-only in the current slice; the list is non-empty. *)
+          Columns are bare names only; the list is non-empty. *)
 
 type t =
   | Select of {
@@ -64,5 +62,5 @@ type t =
     }
       (** [Select { select_list; from; where }] is the surface form
           [SELECT <select_list> FROM <from> [WHERE <where>]]. [from] is the bare
-          table name as written; qualified names and multiple tables arrive with
-          joins. [where] is [None] when no WHERE clause is present. *)
+          table name as written; a single table is currently the only FROM
+          shape. [where] is [None] when no WHERE clause is present. *)

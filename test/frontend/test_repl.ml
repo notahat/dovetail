@@ -304,7 +304,7 @@ let test_relation_literal_arity_mismatch_reports_error_and_continues () =
     run_with_input [ "relation (id: int64, name: string) { (1) }"; "users" ]
   in
   check_contains "arity error reported with the error prefix" output
-    "error: Relation literal: row has 1 value(s) but the type declares 2 \
+    "error: relation literal: row has 1 value(s) but the type declares 2 \
      column(s)";
   check_contains "loop continues after the lowering error" output "Alice"
 

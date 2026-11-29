@@ -8,8 +8,8 @@
       leave no node in the AST.
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
-      [users.id]. The reserved words [and], [or], [not], [true], [false] and
-      the type names [int64], [string] and [bool] can't be names, though a
+      [users.id]. The reserved words [and], [or], [not], [as], [true], [false]
+      and the type names [int64], [string] and [bool] can't be names, though a
       longer name can start with one, as [android] does.
     - A literal is an int64, with an optional leading minus sign, [true] or
       [false], or a double-quoted string. The only escapes in a string are a

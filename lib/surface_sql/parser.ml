@@ -75,11 +75,11 @@ let string_literal =
   char '\'' *> take_while (fun character -> character <> '\'') <* char '\''
   >>| fun text -> Scalar.String text
 
-(* A bare column reference: a single identifier, always unqualified. The dotted
-   [qualifier.name] form is deferred to the joins slice; a leftover [.] after
-   the identifier is rejected by the statement's [end_of_input]. *)
+(* A bare column reference: a single identifier. The dotted [qualifier.name]
+   form is not currently accepted; a leftover [.] after the identifier is
+   rejected by the statement's [end_of_input]. *)
 let column_reference =
-  identifier >>| fun name -> ({ qualifier = None; name } : Ast.column_reference)
+  identifier >>| fun name -> ({ name } : Ast.column_reference)
 
 (* The six comparison operators. Dispatched by lookahead on the leading
    character, with a second lookahead disambiguating [<]/[<=]/[<>] and
@@ -104,8 +104,7 @@ let comparison_operator =
    [or], [and], [not], comparison, then the atomic [term]. The five tiers live
    as nested [let]s inside one [fix] so the precedence chain reads top-to-bottom
    in one place, matching the relational-algebra surface's expression parser.
-   The 35-line guideline is treated as a deliberate exception here for that
-   parity. *)
+   That makes the function long, deliberately. *)
 let expression =
   fix (fun expression ->
       (* A single atom: a literal, a bare column reference, or a parenthesised
@@ -188,9 +187,8 @@ let select_list =
         many (whitespace *> char ',' *> whitespace *> column_reference)
         >>| fun more_columns -> Ast.Columns (first_column :: more_columns) )
 
-(* A [SELECT <select-list> FROM <table> [WHERE <predicate>]] statement. The
-   bare table name is the only FROM shape today; joins and qualified names
-   arrive in a later slice. *)
+(* A [SELECT <select-list> FROM <table> [WHERE <predicate>]] statement. A
+   bare table name is currently the only FROM shape. *)
 let select_statement =
   keyword "select" *> whitespace *> select_list >>= fun select_list ->
   whitespace *> keyword "from" *> whitespace *> identifier >>= fun from ->

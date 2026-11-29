@@ -47,5 +47,6 @@ val lower : Ast.t -> Plan.Logical.t
     relation literal whose named rows have different attributes, a positional
     row whose length differs from its heading's, or an empty relation with an
     untyped attribute. [as] fails anywhere but on an attribute in [project]'s
-    list. Also raises [Failure] when the whole query is an expression rather
-    than a relation. *)
+    list, where it renames the attribute, or on a relation, where it gives every
+    attribute the new qualifier. Also raises [Failure] when the whole query is
+    an expression rather than a relation. *)

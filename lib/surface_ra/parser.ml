@@ -373,8 +373,7 @@ let comparison_operator =
    body would shrink considerably -- but the trade-off (parameter
    threading, five separate bindings to read in reverse precedence order
    to follow the chain) doesn't earn its keep until another tier or two
-   of complexity arrives. The 35-line guideline is treated as a deliberate
-   exception here, matching the precedent set by {!Physical.format_at}. *)
+   of complexity arrives, so the function is deliberately long. *)
 let expression =
   fix (fun expression ->
       (* A single atom: a literal, a column reference, or a parenthesised

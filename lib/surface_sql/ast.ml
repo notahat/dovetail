@@ -1,6 +1,6 @@
 open Dovetail_core
 
-type column_reference = { qualifier : string option; name : string }
+type column_reference = { name : string }
 
 type comparison_operator =
   | Equal

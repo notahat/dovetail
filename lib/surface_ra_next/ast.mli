@@ -59,8 +59,9 @@ type t =
           when none is marked. *)
   | As of { value : t; name : string }
       (** [value as name], giving [value] a new name, as in
-          [project(books, year as published)]. Only a call's argument can be
-          named this way. *)
+          [project(books, year as published)] or [(users as u)]. Only a call's
+          argument or the inside of grouping parentheses can be named this way.
+      *)
 
 and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written

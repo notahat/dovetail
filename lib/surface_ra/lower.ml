@@ -78,7 +78,7 @@ let check_row_arity (kind : Relation.kind) (row : Scalar.value list) : unit =
   if value_count <> column_count then
     failwith
       (Printf.sprintf
-         "Relation literal: row has %d value(s) but the type declares %d \
+         "relation literal: row has %d value(s) but the type declares %d \
           column(s)"
          value_count column_count)
 

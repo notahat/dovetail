@@ -12,20 +12,20 @@ let select_where table predicate =
   Ast.Select { select_list = Ast.All; from = table; where = Some predicate }
 
 (* A bare (unqualified) column reference, in the surface AST and in the IR. *)
-let ast_column name : Ast.expression = Ast.Column { qualifier = None; name }
+let ast_column name : Ast.expression = Ast.Column { name }
 
 let ir_column name : _ Expression.t =
   Expression.Column { qualifier = None; name }
 
 (* A bare column reference for a select list, surface and IR. *)
-let ast_column_ref name : Ast.column_reference = { qualifier = None; name }
-let ir_column_ref name : Row.column_reference = { qualifier = None; name }
+let ast_select_column name : Ast.column_reference = { name }
+let ir_column_reference name : Row.column_reference = { qualifier = None; name }
 
 (* A [SELECT <columns> FROM <table>] AST with a column-list select. *)
 let select_columns table names =
   Ast.Select
     {
-      select_list = Ast.Columns (List.map ast_column_ref names);
+      select_list = Ast.Columns (List.map ast_select_column names);
       from = table;
       where = None;
     }
@@ -106,7 +106,7 @@ let test_column_list_lowers_to_project_preserving_order () =
          input = Scan { table = "users" };
          columns =
            Plan.Projection.of_references
-             [ ir_column_ref "name"; ir_column_ref "id" ];
+             [ ir_column_reference "name"; ir_column_reference "id" ];
        })
     (Lower.lower ast)
 
@@ -114,7 +114,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
   let ast =
     Ast.Select
       {
-        select_list = Ast.Columns [ ast_column_ref "id" ];
+        select_list = Ast.Columns [ ast_select_column "id" ];
         from = "users";
         where = Some (ast_column "active");
       }
@@ -129,7 +129,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
                input = Scan { table = "users" };
                predicate = ir_column "active";
              };
-         columns = Plan.Projection.of_references [ ir_column_ref "id" ];
+         columns = Plan.Projection.of_references [ ir_column_reference "id" ];
        })
     (Lower.lower ast)
 
