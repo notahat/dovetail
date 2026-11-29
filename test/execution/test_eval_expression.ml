@@ -34,12 +34,16 @@ let orders_rows = expected_orders_rows
 
 (* Apply [predicate] to every users fixture row and return the survivors. *)
 let filter_users predicate =
-  let evaluator = Eval_expression.resolve users_row_kind predicate in
+  let evaluator =
+    Eval_expression.resolve ~enclosing:[] users_row_kind predicate
+  in
   List.filter evaluator users_rows
 
 (* Apply [predicate] to every orders fixture row and return the survivors. *)
 let filter_orders predicate =
-  let evaluator = Eval_expression.resolve orders_row_kind predicate in
+  let evaluator =
+    Eval_expression.resolve ~enclosing:[] orders_row_kind predicate
+  in
   List.filter evaluator orders_rows
 
 let test_equality_on_int64_column () =
@@ -211,7 +215,8 @@ let test_bare_bool_column_resolves_as_predicate () =
      resolves directly as a predicate; each row's verdict equals its
      [active] flag. *)
   let evaluator =
-    Eval_expression.resolve users_row_kind (expression_column "active")
+    Eval_expression.resolve ~enclosing:[] users_row_kind
+      (expression_column "active")
   in
   let verdicts = List.map evaluator users_rows in
   Alcotest.(check (list bool))
@@ -223,7 +228,7 @@ let test_bare_bool_literal_resolves_as_predicate () =
   (* A standalone Bool literal is a valid (degenerate) predicate; the
      verdict is constant across all rows. *)
   let always_true =
-    Eval_expression.resolve users_row_kind
+    Eval_expression.resolve ~enclosing:[] users_row_kind
       (expression_literal (Scalar.Bool true))
   in
   Alcotest.(check bool)
@@ -287,7 +292,9 @@ let test_and_short_circuits_on_false_left () =
       ~left:(expression_literal (Scalar.Bool false))
       ~right:(expression_column "active")
   in
-  let evaluator = Eval_expression.resolve users_row_kind predicate in
+  let evaluator =
+    Eval_expression.resolve ~enclosing:[] users_row_kind predicate
+  in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
   Alcotest.(check bool)
     "short-circuits to false without reading right operand" false
@@ -301,7 +308,9 @@ let test_or_short_circuits_on_true_left () =
       ~left:(expression_literal (Scalar.Bool true))
       ~right:(expression_column "active")
   in
-  let evaluator = Eval_expression.resolve users_row_kind predicate in
+  let evaluator =
+    Eval_expression.resolve ~enclosing:[] users_row_kind predicate
+  in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
   Alcotest.(check bool)
     "short-circuits to true without reading right operand" true
@@ -323,9 +332,50 @@ let test_double_not_is_identity () =
     [ List.nth users_rows 0; List.nth users_rows 2; List.nth users_rows 3 ]
     matched
 
+(* Alice's row, as an enclosing row for the orders predicates below. *)
+let alice : Row.t = { kind = users_row_kind; value = List.nth users_rows 0 }
+
+(* Apply [predicate] to every orders fixture row, inside Alice's row. *)
+let filter_orders_inside_alice predicate =
+  let evaluator =
+    Eval_expression.resolve ~enclosing:[ alice ] orders_row_kind predicate
+  in
+  List.filter evaluator orders_rows
+
+let test_a_qualified_name_reads_an_enclosing_row () =
+  let matched =
+    filter_orders_inside_alice
+      (expression_compare
+         ~left:(expression_column "user_id")
+         ~op:Equal
+         ~right:(expression_qualified_column ~qualifier:"users" ~name:"id"))
+  in
+  let alices_orders =
+    List.filter (fun row -> row.(1) = Scalar.Int64 1L) orders_rows
+  in
+  Alcotest.(check row_list_testable) "Alice's orders" alices_orders matched
+
+let test_a_bare_name_reads_the_innermost_row () =
+  let matched =
+    filter_orders_inside_alice
+      (expression_compare ~left:(expression_column "id") ~op:Equal
+         ~right:(expression_literal (Scalar.Int64 2L)))
+  in
+  Alcotest.(check row_list_testable)
+    "order 2, not Alice's id"
+    [ List.nth orders_rows 1 ]
+    matched
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "scope",
+        [
+          Alcotest.test_case "a qualified name reads an enclosing row" `Quick
+            test_a_qualified_name_reads_an_enclosing_row;
+          Alcotest.test_case "a bare name reads the innermost row" `Quick
+            test_a_bare_name_reads_the_innermost_row;
+        ] );
       ( "compare",
         [
           Alcotest.test_case "equality on int64 column" `Quick

@@ -16,7 +16,7 @@ let evaluate ~eval_relation environment transaction ~input ~predicate continue =
     eval_relation environment transaction input
   in
   let evaluate_predicate =
-    Eval_expression.resolve input_relation.kind.row_kind predicate
+    Eval_expression.resolve ~enclosing:[] input_relation.kind.row_kind predicate
   in
   continue
     (Term.Relation_value

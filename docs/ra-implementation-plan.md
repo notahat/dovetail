@@ -552,6 +552,8 @@ Smaller findings from the same review:
       two-row scope.
     - **`Eval_expression.resolve`** takes the enclosing rows, read once
       when the closure is built. Its callers pass none until step 19.
+      **Done**: the enclosing rows are `Row.t`s, innermost first, so no new
+      type was needed.
 19. **`exists`**, re-evaluated once per outer row. No optimization.
     Includes the typecheck error for a write inside a subquery, since this
     is where subqueries first appear, and plan printing that shows the
