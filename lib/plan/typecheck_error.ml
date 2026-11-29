@@ -134,6 +134,17 @@ let render_rung : Plan_kind.rung -> string = function
   | Relation -> "a relation"
   | Kind -> "a type"
 
+(* Says that [actual] was found where only a relation will do, for an error
+   to put its prefix in front of. A row gets a hint, since brackets make it
+   into a relation. *)
+let render_relation_expected (actual : Plan_kind.rung) =
+  let hint =
+    match actual with
+    | Row -> "; wrap it in `[ ]` to make a one-row relation"
+    | Scalar | Relation | Kind -> ""
+  in
+  Printf.sprintf "expected a relation, got %s%s" (render_rung actual) hint
+
 (* The prefix for a [Requalify] error, naming what the user wrote: [as] and
    the new qualifier. *)
 let requalify_prefix qualifier = Printf.sprintf "as: %S" qualifier
@@ -254,14 +265,11 @@ let render = function
       Printf.sprintf "insert: into %S: expected a relation or row input, got %s"
         table_name (render_rung actual)
   | Restrict_input_wrong_rung { actual } ->
-      Printf.sprintf "restrict: expected a relation input, got %s"
-        (render_rung actual)
+      "restrict: " ^ render_relation_expected actual
   | Project_input_wrong_rung { actual } ->
-      Printf.sprintf "project: expected a relation input, got %s"
-        (render_rung actual)
+      "project: " ^ render_relation_expected actual
   | Subquery_wrong_rung { function_name; actual } ->
-      Printf.sprintf "%s: expected a relation input, got %s" function_name
-        (render_rung actual)
+      function_name ^ ": " ^ render_relation_expected actual
   | Subquery_writes { function_name } ->
       Printf.sprintf "%s: a subquery can't insert, create or drop" function_name
   | Subquery_attribute_count { function_name; count } ->
@@ -274,15 +282,14 @@ let render = function
         attribute
         (Scalar.kind_to_string attribute_kind)
   | Cross_product_input_wrong_rung { actual } ->
-      Printf.sprintf "cross: expected a relation input, got %s"
-        (render_rung actual)
+      "cross: " ^ render_relation_expected actual
   | Cross_product_shared_columns { columns } ->
       Printf.sprintf
         "cross: both sides have %s; use `as` to give one side another qualifier"
         (String.concat ", " (List.map (Printf.sprintf "%S") columns))
   | Create_table_source_wrong_rung { table_name; actual } ->
-      Printf.sprintf "create: %S: expected a relation input, got %s" table_name
-        (render_rung actual)
+      Printf.sprintf "create: %S: %s" table_name
+        (render_relation_expected actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_operator; kind }
     ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator

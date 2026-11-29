@@ -200,15 +200,17 @@ type t =
       (** A [Restrict]'s input is not a relation. The predicate's column checks
           are skipped, since a non-relation input has no columns to check them
           against. The renderer turns it into
-          [restrict: expected a relation input, got <actual>]. *)
+          [restrict: expected a relation, got <actual>]. For a row, it adds a
+          hint to wrap it in [[ ]], as it does for every error below that
+          expects a relation. *)
   | Project_input_wrong_rung of { actual : Plan_kind.rung }
       (** A [Project]'s input is not a relation. The column-list checks are
           skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
-          into [project: expected a relation input, got <actual>]. *)
+          into [project: expected a relation, got <actual>]. *)
   | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
       (** A subquery is not a relation. [function_name] is the function that
           holds it, such as [exists]. The renderer turns it into
-          [<function_name>: expected a relation input, got <actual>]. *)
+          [<function_name>: expected a relation, got <actual>]. *)
   | Subquery_writes of { function_name : string }
       (** A subquery inserts, creates or drops a table. Subqueries are
           read-only, since one runs once per row of its operator's input.
@@ -237,7 +239,7 @@ type t =
           such input, left first. A [join] lowers to a [Restrict] over a
           [CrossProduct], so a non-relation piped into [join] reports this
           error. The renderer turns it into
-          [cross: expected a relation input, got <actual>]. *)
+          [cross: expected a relation, got <actual>]. *)
   | Cross_product_shared_columns of { columns : string list }
       (** A [CrossProduct]'s two inputs share columns: the same qualifier and
           name on both sides, as in a table crossed with itself. The result
@@ -253,7 +255,7 @@ type t =
     }
       (** A [Create_table]'s source is neither a relation nor a relation type,
           so it gives no type for the new table. The renderer turns it into
-          [create: "<table_name>": expected a relation input, got <actual>]. *)
+          [create: "<table_name>": expected a relation, got <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_operator : Expression.comparison_operator;

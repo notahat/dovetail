@@ -154,7 +154,8 @@ let test_insert_from_join_with_a_repeated_name_is_rejected () =
 let test_restrict_over_row_literal_reports_error_and_continues () =
   let output = run_with_input [ "{id: 1} | restrict id = 1"; "users" ] in
   check_contains "rejects the row input" output
-    "error: restrict: expected a relation input, got a row";
+    "error: restrict: expected a relation, got a row; wrap it in `[ ]` to make \
+     a one-row relation";
   check_contains "loop continues after the error" output "Alice"
 
 (* A join lowers to a cross product, so a row piped into [join] is reported
@@ -164,7 +165,8 @@ let test_join_over_row_literal_reports_error_and_continues () =
     run_with_input [ "{id: 1} | join orders, on: orders.user_id = id"; "users" ]
   in
   check_contains "rejects the row input" output
-    "error: cross: expected a relation input, got a row";
+    "error: cross: expected a relation, got a row; wrap it in `[ ]` to make a \
+     one-row relation";
   check_contains "loop continues after the error" output "Alice"
 
 (* A row literal is not a relation, so [create] rejects it as a seed, naming
@@ -172,7 +174,8 @@ let test_join_over_row_literal_reports_error_and_continues () =
 let test_create_table_from_row_literal_reports_error_and_continues () =
   let output = run_with_input [ "{id: 1} | create widgets"; "users" ] in
   check_contains "rejects the row input" output
-    "error: create: \"widgets\": expected a relation input, got a row";
+    "error: create: \"widgets\": expected a relation, got a row; wrap it in `[ \
+     ]` to make a one-row relation";
   check_contains "loop continues after the error" output "Alice"
 
 (* The full join | project | insert into chain: the sink matches the
@@ -304,7 +307,8 @@ let test_reports_typecheck_errors_that_used_to_crash () =
   check_contains "duplicate projected column" output
     "error: project: duplicate column \"users.id\"";
   check_contains "row on the right of cross" output
-    "error: cross: expected a relation input, got a row";
+    "error: cross: expected a relation, got a row; wrap it in `[ ]` to make a \
+     one-row relation";
   check_contains "loop continues" output "Alice"
 
 let test_parse_error_shows_the_message_after_the_prefix () =

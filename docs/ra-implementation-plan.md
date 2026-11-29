@@ -2,7 +2,7 @@
 
 Status: done, through step 32: the new syntax is the REPL's only RA
 language, the old surface is deleted, and queries can span lines. What's
-left is steps 35 and 36, from a review against the design doc, and the rough
+left is step 36, from a review against the design doc, and the rough
 edges listed at the end. Steps marked **Done** are
 complete. This plans how to build
 the language described in [`ra-language-design.md`](ra-language-design.md),
@@ -389,7 +389,8 @@ A review of the finished code against the design doc found these.
     > 2` reports "restrict: expected a relation input, got a row", where the
     design asks for "restrict: expected a relation, got a row; wrap it in
     `[ ]` to make a one-row relation". `create` with a row subject gives the
-    same message and needs the same fix.
+    same message and needs the same fix. **Done**, for `project`, `cross`
+    and subqueries too, which shared the wording.
 36. **Attribute, not column, in typecheck's messages.** An ambiguous name
     reports `ambiguous column reference "id": matches "authors.id" and
     "books.id"`, where the design asks for "ambiguous: authors.id or

@@ -1215,13 +1215,15 @@ let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
   let error : Typecheck.error = Restrict_input_wrong_rung { actual = Row } in
   Alcotest.(check string)
     "rendered restrict rung error"
-    "restrict: expected a relation input, got a row" (Typecheck.render error)
+    "restrict: expected a relation, got a row; wrap it in `[ ]` to make a \
+     one-row relation"
+    (Typecheck.render error)
 
 let test_wrong_rung_error_calls_a_kind_a_type () =
   let error : Typecheck.error = Restrict_input_wrong_rung { actual = Kind } in
   Alcotest.(check string)
-    "rendered restrict rung error"
-    "restrict: expected a relation input, got a type" (Typecheck.render error)
+    "rendered restrict rung error" "restrict: expected a relation, got a type"
+    (Typecheck.render error)
 
 let test_project_over_scalar_input_reports_structured_error () =
   let plan : Logical.t =
@@ -1243,8 +1245,8 @@ let test_project_over_scalar_input_reports_structured_error () =
 let test_project_input_wrong_rung_renders_with_project_prefix () =
   let error : Typecheck.error = Project_input_wrong_rung { actual = Scalar } in
   Alcotest.(check string)
-    "rendered project rung error"
-    "project: expected a relation input, got a scalar" (Typecheck.render error)
+    "rendered project rung error" "project: expected a relation, got a scalar"
+    (Typecheck.render error)
 
 let test_cross_product_over_row_input_reports_structured_error () =
   let plan : Logical.t =
@@ -1265,7 +1267,9 @@ let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
   in
   Alcotest.(check string)
     "rendered cross product rung error"
-    "cross: expected a relation input, got a row" (Typecheck.render error)
+    "cross: expected a relation, got a row; wrap it in `[ ]` to make a one-row \
+     relation"
+    (Typecheck.render error)
 
 let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
   let plan : Logical.t =
@@ -1432,7 +1436,8 @@ let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
   in
   Alcotest.(check string)
     "rendered create table rung error"
-    "create: \"widgets\": expected a relation input, got a row"
+    "create: \"widgets\": expected a relation, got a row; wrap it in `[ ]` to \
+     make a one-row relation"
     (Typecheck.render error)
 
 let test_insert_source_wrong_rung_renders_with_insert_prefix () =
@@ -1578,7 +1583,9 @@ let test_exists_input_wrong_rung_renders_with_exists_prefix () =
     Subquery_wrong_rung { function_name = "exists"; actual = Row }
   in
   Alcotest.(check string)
-    "rendered exists rung error" "exists: expected a relation input, got a row"
+    "rendered exists rung error"
+    "exists: expected a relation, got a row; wrap it in `[ ]` to make a \
+     one-row relation"
     (Typecheck.render error)
 
 let test_exists_over_a_drop_reports_a_write () =
