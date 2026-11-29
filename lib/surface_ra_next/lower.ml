@@ -239,6 +239,24 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
   | Row_type _ | Relation_type _ ->
       failwith (Printf.sprintf "%s: expected an expression, got a type" context)
 
+(* The name of the table [ast] refers to, for an operator such as [insert]
+   that changes a table. Only a bare name is a table reference; anything else
+   fails, naming [context] and what [ast] is instead. Whether the table
+   exists is checked later, by typecheck. *)
+let lower_table_reference ~context (ast : Ast.t) =
+  let got description =
+    failwith
+      (Printf.sprintf "%s: expected a table reference, got %s" context
+         description)
+  in
+  match ast with
+  | Name table_name -> table_name
+  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> got "a type"
+  | Call _ | Relation _ | Positional_relation _ -> got "a relation"
+  | Row _ -> got "a row"
+  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
+      got "an expression"
+
 (* The plan [ast] means in a relation position. [context] names the function
    whose argument this is, or ["query"] for a whole query, for the error on
    an expression. *)
@@ -250,6 +268,7 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "project"; arguments } -> lower_project arguments
   | Call { name = "join"; arguments } -> lower_join arguments
   | Call { name = "type"; arguments } -> lower_type arguments
+  | Call { name = "insert"; arguments } -> lower_insert arguments
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
   | Relation rows -> lower_relation_literal rows
@@ -319,5 +338,17 @@ and lower_type arguments : Plan.Logical.t =
       failwith "type: input is already a type"
   | [ input ] -> Type_op { input = lower_relation ~context:"type" input }
   | _ -> assert false (* positional_arguments checked the count *)
+
+and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
+  match arguments with
+  | [
+   { label = None; value = source }; { label = Some "into"; value = target };
+  ] ->
+      Insert
+        {
+          table = lower_table_reference ~context:"insert" target;
+          source = lower_relation ~context:"insert" source;
+        }
+  | _ -> failwith "insert: expected insert(source, into: table)"
 
 let lower ast = lower_relation ~context:"query" ast

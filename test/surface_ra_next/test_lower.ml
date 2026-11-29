@@ -218,6 +218,34 @@ let test_rejects_the_type_of_a_type () =
   check_lowering_fails "type of a type" "type: input is already a type"
     (call "type" [ positional (call "type" [ positional users ]) ])
 
+let test_lowers_insert_to_an_insert () =
+  Alcotest.check logical_testable "insert(users, into: orders)"
+    (Insert { table = "orders"; source = Scan { table = "users" } })
+    (Lower.lower (call "insert" [ positional users; named "into" orders ]))
+
+let test_rejects_insert_into_a_relation_expression () =
+  check_lowering_fails "relation target"
+    "insert: expected a table reference, got a relation"
+    (call "insert"
+       [
+         positional users;
+         named "into"
+           (call "restrict" [ positional orders; positional (Name "x") ]);
+       ])
+
+let test_rejects_insert_into_a_row () =
+  check_lowering_fails "row target"
+    "insert: expected a table reference, got a row"
+    (call "insert"
+       [
+         positional users;
+         named "into" (Row [ ({ qualifier = None; name = "id" }, Int64 1L) ]);
+       ])
+
+let test_rejects_insert_without_into () =
+  check_lowering_fails "no into" "insert: expected insert(source, into: table)"
+    (call "insert" [ positional users; positional orders ])
+
 let test_lowers_a_row_to_a_row_literal () =
   let fields :
       (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list =
@@ -540,6 +568,17 @@ let () =
             test_lowers_type_to_a_type_operation;
           Alcotest.test_case "rejects the type of a type" `Quick
             test_rejects_the_type_of_a_type;
+        ] );
+      ( "insert",
+        [
+          Alcotest.test_case "lowers insert to an insert" `Quick
+            test_lowers_insert_to_an_insert;
+          Alcotest.test_case "rejects insert into a relation expression" `Quick
+            test_rejects_insert_into_a_relation_expression;
+          Alcotest.test_case "rejects insert into a row" `Quick
+            test_rejects_insert_into_a_row;
+          Alcotest.test_case "rejects insert without into" `Quick
+            test_rejects_insert_without_into;
         ] );
       ( "literals",
         [

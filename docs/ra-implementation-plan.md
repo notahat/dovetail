@@ -334,7 +334,13 @@ Smaller findings from the same review:
       rejects one, until step 11. The hint mentions renaming before step 14
       makes it possible.
     - **`insert into:` with a relation subject**, and the "expected a table
-      reference" check.
+      reference" check. **Done**: `r | insert into: t` and
+      `insert(r, into: t)`, with no parser change. The `into:` argument
+      must be a bare name, and anything else reports what it is instead
+      ("insert: expected a table reference, got a relation"). Lowering
+      decides that from the syntax alone. Typecheck's insert messages still
+      differ from the design doc's: "missing column(s): ..." rather than
+      "orders has no attribute `isbn`".
     - **A row subject.**
 11. **`create` and `drop`**: `create` from a relation or a relation type,
     including `x | type | create t`, whose type typecheck works out before

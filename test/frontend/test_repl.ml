@@ -614,6 +614,28 @@ let test_ra_next_rejects_a_repeated_key_value () =
   check_contains "repeated key" output
     "error: relation literal: more than one row has id = 1"
 
+(* The insert reports its count, and a later read in the same session sees
+   the new row. *)
+let test_ra_next_insert_into_writes_the_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "{id, user_id, description, amount}[(9, 1, \"Pretzel\", 4)] | insert \
+         into: orders";
+        "orders | restrict id = 9";
+      ]
+  in
+  check_contains "insert count" output "{insert_count}[\n  (1)\n]";
+  check_contains "inserted row" output "\"Pretzel\""
+
+let test_ra_next_insert_into_an_expression_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "orders | insert into: (orders | restrict id > 2)" ]
+  in
+  check_contains "table reference required" output
+    "error: insert: expected a table reference, got a relation"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -780,5 +802,10 @@ let () =
             `Quick test_ra_next_checks_values_against_declared_types;
           Alcotest.test_case "ra-next rejects a repeated key value" `Quick
             test_ra_next_rejects_a_repeated_key_value;
+          Alcotest.test_case "ra-next insert into writes the rows" `Quick
+            test_ra_next_insert_into_writes_the_rows;
+          Alcotest.test_case
+            "ra-next insert into an expression reports an error" `Quick
+            test_ra_next_insert_into_an_expression_reports_error;
         ] );
     ]
