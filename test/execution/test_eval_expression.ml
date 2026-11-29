@@ -1,10 +1,11 @@
-(** Tests for [Expression.resolve].
+(** Tests for [Eval_expression.resolve].
 
     Exercises evaluation and the resolve-time validation errors across every
-    node kind in the tree. Formatter tests live in [test_expression_format.ml];
-    parser tests for the expression sublanguage live in
-    [test_expression_parser.ml]. *)
+    node kind in the tree. Formatter tests live in
+    [test/core/test_expression_format.ml]; parser tests for the expression
+    sublanguage live in [test_expression_parser.ml]. *)
 
+open Dovetail_execution
 open Test_helpers
 
 (* The fixture's [users] schema, repeated here so the predicate tests are
@@ -33,12 +34,12 @@ let orders_rows = expected_orders_rows
 
 (* Apply [predicate] to every users fixture row and return the survivors. *)
 let filter_users predicate =
-  let evaluator = Expression.resolve users_row_kind predicate in
+  let evaluator = Eval_expression.resolve users_row_kind predicate in
   List.filter evaluator users_rows
 
 (* Apply [predicate] to every orders fixture row and return the survivors. *)
 let filter_orders predicate =
-  let evaluator = Expression.resolve orders_row_kind predicate in
+  let evaluator = Eval_expression.resolve orders_row_kind predicate in
   List.filter evaluator orders_rows
 
 let test_equality_on_int64_column () =
@@ -210,7 +211,7 @@ let test_bare_bool_column_resolves_as_predicate () =
      resolves directly as a predicate; each row's verdict equals its
      [active] flag. *)
   let evaluator =
-    Expression.resolve users_row_kind (expression_column "active")
+    Eval_expression.resolve users_row_kind (expression_column "active")
   in
   let verdicts = List.map evaluator users_rows in
   Alcotest.(check (list bool))
@@ -222,7 +223,8 @@ let test_bare_bool_literal_resolves_as_predicate () =
   (* A standalone Bool literal is a valid (degenerate) predicate; the
      verdict is constant across all rows. *)
   let always_true =
-    Expression.resolve users_row_kind (expression_literal (Scalar.Bool true))
+    Eval_expression.resolve users_row_kind
+      (expression_literal (Scalar.Bool true))
   in
   Alcotest.(check bool)
     "true literal is true for every row" true
@@ -285,7 +287,7 @@ let test_and_short_circuits_on_false_left () =
       ~left:(expression_literal (Scalar.Bool false))
       ~right:(expression_column "active")
   in
-  let evaluator = Expression.resolve users_row_kind predicate in
+  let evaluator = Eval_expression.resolve users_row_kind predicate in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
   Alcotest.(check bool)
     "short-circuits to false without reading right operand" false
@@ -299,7 +301,7 @@ let test_or_short_circuits_on_true_left () =
       ~left:(expression_literal (Scalar.Bool true))
       ~right:(expression_column "active")
   in
-  let evaluator = Expression.resolve users_row_kind predicate in
+  let evaluator = Eval_expression.resolve users_row_kind predicate in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
   Alcotest.(check bool)
     "short-circuits to true without reading right operand" true
@@ -322,7 +324,7 @@ let test_double_not_is_identity () =
     matched
 
 let () =
-  Alcotest.run "expression"
+  Alcotest.run "eval_expression"
     [
       ( "compare",
         [

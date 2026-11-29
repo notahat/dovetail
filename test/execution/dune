@@ -1,6 +1,7 @@
 (tests
  (names
   test_eval_full_scan
+  test_eval_expression
   test_eval_filter
   test_eval_project
   test_eval_cross_product

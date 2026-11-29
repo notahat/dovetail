@@ -510,8 +510,7 @@ let expression_kind ~row_kind (expression : Expression.t) : Scalar.kind option =
 (* Errors specific to a single [Compare] node: kind agreement between the
    two operand sub-expressions, then ordering-operator compatibility
    against the agreed kind. Skips the ordering check when the mismatch
-   error has already fired, mirroring the legacy [Expression.resolve]
-   ordering and avoiding noise atop noise. *)
+   error has already fired, to avoid noise atop noise. *)
 let check_compare ~operator ~row_kind ~left ~op ~right : error list =
   match (expression_kind ~row_kind left, expression_kind ~row_kind right) with
   | Some left_kind, Some right_kind when left_kind <> right_kind ->

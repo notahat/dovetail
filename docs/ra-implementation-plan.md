@@ -517,6 +517,10 @@ Smaller findings from the same review:
     expression has to run plans, which `core` can't do. In `execution`,
     `Eval_expression` receives the recursive evaluator the same way the
     operators do, through `Eval_recurse`, so there's no special callback.
+    **Done**, as a pure move: `Eval_expression.resolve` keeps its name and
+    signature, and its tests move to `test/execution/`. Passing in the
+    evaluator waits for step 19, where `exists` is the first thing to use
+    it, rather than threading an unused parameter through three steps.
 17. **Make expressions generic over the subquery type** (preparatory
     refactor, no behaviour change, covered by the existing tests):
     `'plan Expression.t` and

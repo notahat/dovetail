@@ -27,7 +27,7 @@ let evaluate ~eval_relation environment transaction ~left ~right ~predicate
     }
   in
   let evaluate_predicate =
-    Expression.resolve combined_kind.row_kind predicate
+    Eval_expression.resolve combined_kind.row_kind predicate
   in
   let combined_value =
     Seq.flat_map

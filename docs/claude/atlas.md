@@ -40,7 +40,7 @@ crosscut.
 | Resolve a column ref → (position, field) | `Row.find_field` |
 | Predicate expression tree | `Expression.t` (`core/expression.ml`) |
 | Comparison ops; literal/column leaves; and/or/not | `Expression.{comparison_op,Literal,Column,And,Or,Not}` |
-| Compile expression → per-row bool predicate | `Expression.resolve` (assumes typecheck ran) |
+| Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |
 | Primary key (the only refinement) | `Relation.Primary_key of string list` |
 | Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |
