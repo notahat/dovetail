@@ -91,8 +91,10 @@ val create :
     sub-database is created before the catalog entry, so a failure in between
     aborts the enclosing write transaction with neither half written.
 
-    Raises [Invalid_argument] if the catalog already has [table_name]; a caller
-    that wants its own error for that checks {!find} first. *)
+    Raises [Invalid_argument] if the catalog already has [table_name] (a caller
+    that wants its own error for that checks {!find} first), or if [kind]'s
+    primary key is not a single [int64] column. Either way nothing is written.
+*)
 
 val insert :
   t ->

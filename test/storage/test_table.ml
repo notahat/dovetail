@@ -57,7 +57,12 @@ let test_lookup_returns_none_for_a_missing_key () =
 let test_find_fails_when_the_rows_are_missing () =
   with_temp_dir @@ fun directory ->
   with_environment directory @@ fun environment ->
-  let kind : Relation.kind = { row_kind = []; refinements = [] } in
+  let kind : Relation.kind =
+    {
+      row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
+      refinements = [ Primary_key [ "id" ] ];
+    }
+  in
   (* Storage offers no way to break a table, so this reaches past [Table] and
      drops the rows sub-database by its private [table:] name. *)
   Engine.with_write_transaction environment (fun transaction ->
@@ -113,6 +118,22 @@ let test_create_rejects_an_existing_table () =
           ignore
             (Table.create environment transaction ~table_name:"users"
                widgets_kind)))
+
+let test_create_rejects_an_unsupported_key_and_stores_nothing () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  let keyless_kind : Relation.kind = { widgets_kind with refinements = [] } in
+  Engine.with_write_transaction environment (fun transaction ->
+      Alcotest.check_raises "keyless table"
+        (Invalid_argument
+           "Row_codec.check_key_shape: only single-column primary keys are \
+            supported") (fun () ->
+          ignore
+            (Table.create environment transaction ~table_name:"widgets"
+               keyless_kind));
+      Alcotest.(check (list string))
+        "no table recorded" []
+        (Table.list_names environment transaction))
 
 let test_inserted_rows_are_stored_in_key_order () =
   with_temp_dir @@ fun directory ->
@@ -267,6 +288,8 @@ let () =
             test_create_makes_an_empty_table_with_that_kind;
           Alcotest.test_case "rejects an existing table" `Quick
             test_create_rejects_an_existing_table;
+          Alcotest.test_case "rejects an unsupported key and stores nothing"
+            `Quick test_create_rejects_an_unsupported_key_and_stores_nothing;
         ] );
       ( "insert",
         [

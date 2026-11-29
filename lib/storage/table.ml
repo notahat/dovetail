@@ -73,12 +73,13 @@ let with_rows table transaction continue =
       continue (Seq.map (Row_codec.decode_row table.kind) pairs))
 
 let lookup table transaction key =
-  let encoded_key = Encoding.encode_int64_key key in
+  let encoded_key = Row_codec.encode_key [ Scalar.Int64 key ] in
   Engine.get table.rows transaction ~key:encoded_key
   |> Option.map (fun value_bytes ->
       Row_codec.decode_row table.kind (encoded_key, value_bytes))
 
 let create environment transaction ~table_name kind =
+  Row_codec.check_key_shape kind;
   if Option.is_some (read_catalog_entry environment transaction ~table_name)
   then
     invalid_arg

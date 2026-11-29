@@ -1,4 +1,4 @@
-(** Tests for [Row_codec]: kind-driven decoding of stored rows. *)
+(** Tests for [Row_codec]: kind-driven encoding and decoding of stored rows. *)
 
 open Dovetail_core
 module Storage = Dovetail_storage
@@ -38,35 +38,50 @@ let test_decode_row_round_trips_a_users_row () =
   in
   Alcotest.(check bool) "row matches expected" true (row = expected)
 
-let test_decode_row_raises_for_composite_primary_key () =
-  let composite_kind : Relation.kind =
-    {
-      row_kind =
-        [
-          { name = "left_id"; kind = Int64; qualifier = None };
-          { name = "right_id"; kind = Int64; qualifier = None };
-        ];
-      refinements = [ Primary_key [ "left_id"; "right_id" ] ];
-    }
-  in
-  Alcotest.check_raises "composite primary key"
-    (Failure "Row_codec: only single-column primary keys are supported")
-    (fun () ->
-      ignore
-        (Storage.Row_codec.decode_row composite_kind ("ignored", "ignored")))
+let composite_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "left_id"; kind = Int64; qualifier = None };
+        { name = "right_id"; kind = Int64; qualifier = None };
+      ];
+    refinements = [ Primary_key [ "left_id"; "right_id" ] ];
+  }
 
-let test_decode_row_raises_for_non_int64_primary_key () =
-  let string_pk_kind : Relation.kind =
+let test_check_key_shape_accepts_a_single_int64_key () =
+  Storage.Row_codec.check_key_shape users_kind
+
+let test_check_key_shape_rejects_a_composite_key () =
+  Alcotest.check_raises "composite primary key"
+    (Invalid_argument
+       "Row_codec.check_key_shape: only single-column primary keys are \
+        supported") (fun () -> Storage.Row_codec.check_key_shape composite_kind)
+
+let test_check_key_shape_rejects_a_non_int64_key () =
+  let string_key_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = None } ];
       refinements = [ Primary_key [ "id" ] ];
     }
   in
   Alcotest.check_raises "string primary key"
-    (Failure "Row_codec: only int64 primary-key columns are supported")
-    (fun () ->
-      ignore
-        (Storage.Row_codec.decode_row string_pk_kind ("ignored", "ignored")))
+    (Invalid_argument
+       "Row_codec.check_key_shape: only int64 primary-key columns are supported")
+    (fun () -> Storage.Row_codec.check_key_shape string_key_kind)
+
+let test_encode_key_matches_the_key_encode_row_writes () =
+  let row : Row.value =
+    [|
+      Scalar.Int64 42L;
+      Scalar.String "Alice";
+      Scalar.String "alice@example.com";
+      Scalar.Bool true;
+    |]
+  in
+  let key_bytes, _value_bytes = Storage.Row_codec.encode_row users_kind row in
+  Alcotest.(check string)
+    "same key bytes" key_bytes
+    (Storage.Row_codec.encode_key [ Scalar.Int64 42L ])
 
 let test_encode_row_round_trips_through_decode_row () =
   let row : Row.value =
@@ -84,18 +99,8 @@ let test_encode_row_round_trips_through_decode_row () =
   Alcotest.(check bool) "round-trip matches original" true (decoded = row)
 
 let test_encode_row_raises_for_composite_primary_key () =
-  let composite_kind : Relation.kind =
-    {
-      row_kind =
-        [
-          { name = "left_id"; kind = Int64; qualifier = None };
-          { name = "right_id"; kind = Int64; qualifier = None };
-        ];
-      refinements = [ Primary_key [ "left_id"; "right_id" ] ];
-    }
-  in
   Alcotest.check_raises "composite primary key"
-    (Failure "Row_codec: only single-column primary keys are supported")
+    (Invalid_argument "Row_codec.encode_key: expected a single int64 key value")
     (fun () ->
       ignore
         (Storage.Row_codec.encode_row composite_kind
@@ -117,10 +122,20 @@ let () =
         [
           Alcotest.test_case "reconstructs a row from key and value bytes"
             `Quick test_decode_row_round_trips_a_users_row;
-          Alcotest.test_case "raises for a composite primary key" `Quick
-            test_decode_row_raises_for_composite_primary_key;
-          Alcotest.test_case "raises for a non-int64 primary-key column" `Quick
-            test_decode_row_raises_for_non_int64_primary_key;
+        ] );
+      ( "check_key_shape",
+        [
+          Alcotest.test_case "accepts a single int64 key" `Quick
+            test_check_key_shape_accepts_a_single_int64_key;
+          Alcotest.test_case "rejects a composite key" `Quick
+            test_check_key_shape_rejects_a_composite_key;
+          Alcotest.test_case "rejects a non-int64 key" `Quick
+            test_check_key_shape_rejects_a_non_int64_key;
+        ] );
+      ( "encode_key",
+        [
+          Alcotest.test_case "matches the key encode_row writes" `Quick
+            test_encode_key_matches_the_key_encode_row_writes;
         ] );
       ( "encode_row",
         [
