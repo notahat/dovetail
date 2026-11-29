@@ -226,6 +226,49 @@ let test_ra_session_verifies_through_the_ra_surface () =
          %s"
         error.actual_output
 
+let test_continuation_lines_join_the_query () =
+  let markdown =
+    {|```
+> users |
+.. restrict id = 1 |
+.. project name
+{name}[
+  ("Alice")
+]
+```
+|}
+  in
+  match extract_expecting_count ~count:1 markdown with
+  | [ { queries = [ query ]; _ } ] ->
+      check_query ~source:"users |\nrestrict id = 1 |\nproject name"
+        ~expected_output:"{name}[\n  (\"Alice\")\n]\n" query
+  | _ -> Alcotest.fail "expected exactly one query"
+
+let test_multi_line_query_verifies () =
+  let markdown =
+    {|```
+> users |
+.. restrict id = 1 |
+.. project name
+{name}[
+  ("Alice")
+]
+> orders | restrict id = 1 | project amount
+{amount}[
+  (5)
+]
+```
+|}
+  in
+  let sessions = Doctest.extract_sessions markdown in
+  with_fixture_environment @@ fun environment ->
+  match Doctest.verify_sessions environment sessions with
+  | Ok () -> ()
+  | Error error ->
+      Alcotest.failf
+        "expected the multi-line query to verify\n--- actual ---\n%s"
+        error.actual_output
+
 let test_mismatch_reports_query_and_actual_output () =
   let markdown = {|```
 > users
@@ -267,6 +310,8 @@ let () =
             `Quick test_sql_prompt_block_is_recognised_as_sql_session;
           Alcotest.test_case "each block carries its own surface" `Quick
             test_each_block_carries_its_own_surface;
+          Alcotest.test_case "lines starting with .. join the query" `Quick
+            test_continuation_lines_join_the_query;
         ] );
       ( "verifier",
         [
@@ -281,5 +326,7 @@ let () =
             `Quick test_sql_session_verifies_through_the_sql_surface;
           Alcotest.test_case "a > session verifies through the RA surface"
             `Quick test_ra_session_verifies_through_the_ra_surface;
+          Alcotest.test_case "a query spanning lines verifies" `Quick
+            test_multi_line_query_verifies;
         ] );
     ]

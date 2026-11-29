@@ -335,7 +335,8 @@ steps 28 to 31 needs multi-line input.
       that query, feeds the lines to the REPL one by one, and strips the
       continuation prompts the REPL echoes before comparing output. Then a
       multi-line query in the tutorial. Split out of 32e, since the harness
-      only knew one-line queries.
+      only knew one-line queries. **Done**: the tutorial's books insert now
+      spans lines.
     - **32g. One history entry per query.** `Repl.run` takes a callback
       that it calls with each complete, non-blank query, and the binary
       adds that to linenoise's history in place of each line. linenoise's

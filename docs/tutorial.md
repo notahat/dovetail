@@ -97,8 +97,18 @@ at the author who wrote it; we'll use that to join the tables shortly.
 ]
 ```
 
+Five books make a long line, so this query spans several. While a bracket is
+still open, or a line ends with `|` or `,`, Dovetail keeps reading, showing a
+`.. ` prompt for each further line:
+
 ```
-> {id, author_id, title, year}[(1, 1, "A Wizard of Earthsea", 1968), (2, 1, "The Dispossessed", 1974), (3, 2, "Mort", 1987), (4, 2, "Going Postal", 2004), (5, 3, "Kindred", 1979)] | insert into: books
+> {id, author_id, title, year}[
+..   (1, 1, "A Wizard of Earthsea", 1968),
+..   (2, 1, "The Dispossessed",     1974),
+..   (3, 2, "Mort",                 1987),
+..   (4, 2, "Going Postal",         2004),
+..   (5, 3, "Kindred",              1979)
+.. ] | insert into: books
 {insert_count}[
   (5)
 ]

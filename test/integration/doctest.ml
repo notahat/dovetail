@@ -4,7 +4,9 @@
     only if its first non-blank line starts with a REPL prompt: [> ] for the
     relational-algebra surface, [sql> ] for the SQL surface. The prompt names
     the surface the whole session runs on. Inside a session, every line starting
-    with the session's prompt is a query; the lines that follow (up to the next
+    with the session's prompt is a query. Lines straight after it that start
+    with the continuation prompt [.. ] are more lines of the same query, as the
+    REPL shows a query that spans lines. The lines that follow (up to the next
     prompt or the end of the block) are the expected rendered output of that
     query.
 
@@ -50,6 +52,10 @@ let fence_marker = "```"
     what {!Frontend.Repl} prints, so a pasted transcript doctests verbatim. *)
 let prompt_marker_for = function `Ra -> "> " | `Sql -> "sql> "
 
+(** The prompt before each line after the first of a query that spans lines,
+    matching what {!Frontend.Repl} prints. *)
+let continuation_marker = ".. "
+
 (** [starts_with prefix string] is [true] when [string] begins with [prefix]. *)
 let starts_with prefix string =
   let prefix_length = String.length prefix in
@@ -88,22 +94,36 @@ let finish_pending_query pending queries =
       in
       { source; expected_output } :: queries
 
+(** [line] with [prefix], which it starts with, removed. *)
+let remove_prefix prefix line =
+  let prefix_length = String.length prefix in
+  String.sub line prefix_length (String.length line - prefix_length)
+
 (** Walk a session's body lines, collecting [(source, expected_output)] pairs.
     Lines before the first [prompt_marker] are dropped; once a prompt is seen,
-    subsequent lines accumulate as that query's expected output until the next
-    prompt or end of block. *)
+    [continuation_marker] lines straight after it join the query's source,
+    separated by line breaks, and later lines accumulate as that query's
+    expected output until the next prompt or end of block. *)
 let parse_session_lines ~prompt_marker lines =
-  let prompt_length = String.length prompt_marker in
   let process_line (pending, queries) line =
     if starts_with prompt_marker line then
-      let source =
-        String.sub line prompt_length (String.length line - prompt_length)
-      in
-      ( Some { source; output_lines_reversed = [] },
+      ( Some
+          {
+            source = remove_prefix prompt_marker line;
+            output_lines_reversed = [];
+          },
         finish_pending_query pending queries )
     else
       match pending with
       | None -> (None, queries)
+      | Some { source; output_lines_reversed = [] }
+        when starts_with continuation_marker line ->
+          ( Some
+              {
+                source = source ^ "\n" ^ remove_prefix continuation_marker line;
+                output_lines_reversed = [];
+              },
+            queries )
       | Some { source; output_lines_reversed } ->
           ( Some
               { source; output_lines_reversed = line :: output_lines_reversed },
@@ -168,10 +188,14 @@ let extract_sessions markdown =
 (* === Verification === *)
 
 (** Feed every query of [session] into {!Repl.run} on the session's surface
-    against [environment], capturing all formatter output into a single string.
-*)
+    against [environment], a line at a time, capturing all formatter output into
+    a single string. *)
 let capture_repl_output environment session =
-  let lines = List.map (fun (query : query) -> query.source) session.queries in
+  let lines =
+    List.concat_map
+      (fun (query : query) -> String.split_on_char '\n' query.source)
+      session.queries
+  in
   Test_helpers.with_captured_formatter @@ fun formatter ->
   Frontend.Repl.run
     ~surface:(session.surface :> Frontend.Repl.surface)
@@ -225,7 +249,9 @@ let split_on_substring ~separator body =
     final prompt comes from the EOF read and has nothing after it. So stripping
     the leading [prompt_marker] and splitting on [{"\n" ^ prompt_marker}] yields
     N+1 chunks, the last of which is empty -- and that trailing empty is
-    dropped. *)
+    dropped. A query that spans lines makes the REPL print a
+    [continuation_marker] for each line after its first, straight after its
+    prompt, so those are stripped from the start of each chunk. *)
 let split_outputs ~prompt_marker captured =
   let prompt_length = String.length prompt_marker in
   if
@@ -240,8 +266,17 @@ let split_outputs ~prompt_marker captured =
     String.sub captured prompt_length (String.length captured - prompt_length)
   in
   let separator = "\n" ^ prompt_marker in
-  let segments = split_on_substring ~separator body in
-  match List.rev segments with "" :: rest -> List.rev rest | _ -> segments
+  let segments =
+    match List.rev (split_on_substring ~separator body) with
+    | "" :: rest -> List.rev rest
+    | segments -> List.rev segments
+  in
+  let rec remove_continuation_markers segment =
+    if starts_with continuation_marker segment then
+      remove_continuation_markers (remove_prefix continuation_marker segment)
+    else segment
+  in
+  List.map remove_continuation_markers segments
 
 let truncation_marker = "..."
 
