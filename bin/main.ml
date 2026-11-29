@@ -30,8 +30,11 @@ let read_line_from_stdin ~prompt =
   | exception End_of_file -> None
 
 (* Where interactive sessions keep their input history, shared across
-   runs and environments. *)
-let history_path () = Filename.concat (Sys.getenv "HOME") ".dovetail_history"
+   runs and environments, or [None] when [HOME] is unset and there is
+   nowhere to keep it. *)
+let history_path () =
+  Sys.getenv_opt "HOME"
+  |> Option.map (fun home -> Filename.concat home ".dovetail_history")
 
 (* Report a failed history operation on [stderr] without stopping the
    session: losing history is a nuisance, not a reason to refuse queries. *)
@@ -47,7 +50,8 @@ let load_history ~history_path =
 
 (* Adapt linenoise to [Repl.run]'s [read_line] callback, giving the user
    line editing and history. Each non-blank line is added to the history
-   and saved straight away, so a crash loses nothing. Ctrl-C abandons the
+   and, when there is a [history_path], saved straight away, so a crash
+   loses nothing. Ctrl-C abandons the
    line by returning an empty one, which the REPL skips; Ctrl-D returns
    [None]. Relies on [LNoise.catch_break] being on, so linenoise raises
    [Sys.Break] for Ctrl-C rather than reporting it as end of input. *)
@@ -60,8 +64,11 @@ let read_line_with_editing ~history_path ~prompt =
         (* linenoise reports an [Error] when [line] repeats the previous
            entry, which it skips on purpose, so the result is ignored. *)
         ignore (LNoise.history_add line);
-        warn_on_history_error ~action:"saving"
-          (LNoise.history_save ~filename:history_path)
+        Option.iter
+          (fun history_path ->
+            warn_on_history_error ~action:"saving"
+              (LNoise.history_save ~filename:history_path))
+          history_path
       end;
       Some line
 
@@ -71,7 +78,7 @@ let read_line_with_editing ~history_path ~prompt =
 let choose_read_line () =
   if Unix.isatty Unix.stdin then begin
     let history_path = history_path () in
-    load_history ~history_path;
+    Option.iter (fun history_path -> load_history ~history_path) history_path;
     LNoise.catch_break true;
     read_line_with_editing ~history_path
   end

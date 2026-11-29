@@ -8,17 +8,26 @@ let open_environment ?(map_size = 1 lsl 30) ?(max_maps = 4096) path =
 
 let close_environment = Lmdb.Env.close
 
-(* [Lmdb.Txn.go] returns [None] only when the callback calls [Lmdb.Txn.abort];
-   we never do, so the [None] arms below are internal invariants. *)
-let with_read_transaction environment body =
-  match Lmdb.Txn.go Lmdb.Ro environment body with
+(* Run [body] in a transaction of [mode]. [Lmdb.Txn.go] aborts the
+   transaction when [body] raises, and returns [None] only when [body] calls
+   [Lmdb.Txn.abort], which we never do, so that arm is an internal invariant.
+
+   The binding reports storage running out of room, and its other failures,
+   as its own exceptions. Those become [Failure] here so the REPL reports them
+   like any other error instead of ending the session. *)
+let with_transaction mode environment body =
+  match Lmdb.Txn.go mode environment body with
   | Some result -> result
   | None -> assert false
+  | exception Lmdb.Map_full -> failwith "Storage.Engine: the database is full"
+  | exception Lmdb.Error code ->
+      failwith (Format.asprintf "Storage.Engine: %a" Lmdb.pp_error code)
+
+let with_read_transaction environment body =
+  with_transaction Lmdb.Ro environment body
 
 let with_write_transaction environment body =
-  match Lmdb.Txn.go Lmdb.Rw environment body with
-  | Some result -> result
-  | None -> assert false
+  with_transaction Lmdb.Rw environment body
 
 let open_map environment transaction ~name =
   match

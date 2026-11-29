@@ -197,9 +197,53 @@ let test_exception_aborts_write_transaction () =
             "no hello" None
             (Storage.Engine.get map transaction ~key:"hello"))
 
+(* Run [body] against a fresh environment opened with [open_environment]'s
+   size limits, so a test can run storage out of room. *)
+let with_limited_environment ?map_size ?max_maps body =
+  with_temp_directory @@ fun directory ->
+  let environment =
+    Storage.Engine.open_environment ?map_size ?max_maps directory
+  in
+  Fun.protect
+    ~finally:(fun () -> Storage.Engine.close_environment environment)
+    (fun () -> body environment)
+
+let test_a_full_database_raises_failure () =
+  with_limited_environment ~map_size:(64 * 4096) @@ fun environment ->
+  let value = String.make 1024 'x' in
+  Alcotest.check_raises "map full"
+    (Failure "Storage.Engine: the database is full") (fun () ->
+      Storage.Engine.with_write_transaction environment (fun transaction ->
+          let map =
+            Storage.Engine.create_map environment transaction ~name:"test"
+          in
+          for index = 1 to 1000 do
+            Storage.Engine.put map transaction ~key:(string_of_int index) ~value
+          done))
+
+let test_too_many_sub_databases_raises_failure () =
+  with_limited_environment ~max_maps:1 @@ fun environment ->
+  match
+    Storage.Engine.with_write_transaction environment (fun transaction ->
+        ignore (Storage.Engine.create_map environment transaction ~name:"a");
+        ignore (Storage.Engine.create_map environment transaction ~name:"b"))
+  with
+  | () -> Alcotest.fail "expected the second subDB to fail"
+  | exception Failure message ->
+      Alcotest.(check bool)
+        "message names the engine" true
+        (String.starts_with ~prefix:"Storage.Engine: " message)
+
 let () =
   Alcotest.run "storage"
     [
+      ( "storage errors",
+        [
+          Alcotest.test_case "a full database raises Failure" `Quick
+            test_a_full_database_raises_failure;
+          Alcotest.test_case "too many sub-databases raises Failure" `Quick
+            test_too_many_sub_databases_raises_failure;
+        ] );
       ( "round-trip",
         [
           Alcotest.test_case "put then get" `Quick test_round_trip;

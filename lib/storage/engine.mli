@@ -34,14 +34,20 @@ val close_environment : environment -> unit
 val with_read_transaction : environment -> ([ `Read ] transaction -> 'a) -> 'a
 (** [with_read_transaction environment body] runs [body] in a read-only
     transaction. The transaction aborts (and any cursors created against it
-    become invalid) when [body] returns or raises. Re-raises if [body] raises.
-*)
+    become invalid) when [body] returns or raises. Re-raises if [body] raises,
+    except that an LMDB failure is re-raised as [Failure], as for
+    {!with_write_transaction}. *)
 
 val with_write_transaction :
   environment -> ([ `Read | `Write ] transaction -> 'a) -> 'a
 (** [with_write_transaction environment body] runs [body] in a read-write
     transaction. The transaction commits when [body] returns normally; if [body]
-    raises, the transaction aborts and the exception is re-raised. *)
+    raises, the transaction aborts and the exception is re-raised.
+
+    An LMDB failure inside the transaction, such as the database reaching
+    {!open_environment}'s [map_size] or holding [max_maps] subDBs already,
+    aborts the transaction and raises [Failure] with a [Storage.Engine:] prefix,
+    so a caller handles it like any other failed query. *)
 
 val open_map :
   environment -> [> `Read ] transaction -> name:string -> map option
