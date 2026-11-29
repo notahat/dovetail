@@ -398,6 +398,11 @@ let test_ra_next_parse_error_continues_loop () =
   check_contains "ra-next parse error" output "parse error";
   check_contains "loop continues after ra-next parse error" output "Alice"
 
+let test_ra_next_parse_error_shows_the_message_after_the_prefix () =
+  let output = run_with_input ~surface:`Ra_next [ "cross(users, and)" ] in
+  check_contains "ra-next parse error message" output
+    "parse error: \"and\" is a reserved word"
+
 let test_ra_next_cross_call_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, orders)" ] in
   check_contains "cross heading" output "users.name: string";
@@ -559,6 +564,9 @@ let () =
             test_ra_next_table_name_prints_all_five_rows;
           Alcotest.test_case "loop continues after a ra-next parse error" `Quick
             test_ra_next_parse_error_continues_loop;
+          Alcotest.test_case
+            "a ra-next parse error shows the message after the prefix" `Quick
+            test_ra_next_parse_error_shows_the_message_after_the_prefix;
           Alcotest.test_case
             "a ra-next unknown table reports an error and continues" `Quick
             test_ra_next_unknown_table_reports_error_and_continues;

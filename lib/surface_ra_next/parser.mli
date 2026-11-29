@@ -35,7 +35,9 @@
     {!Lower} checks that. *)
 
 type error = string
-(** A parse error message, as produced by angstrom. *)
+(** A parse error message, naming the first thing that went wrong, such as
+    ["expected ')'"] or ["\"and\" is a reserved word"]. It carries no position.
+*)
 
 val parse : string -> (Ast.t, error) result
 (** [parse input] parses [input] as a complete query. The whole input must be

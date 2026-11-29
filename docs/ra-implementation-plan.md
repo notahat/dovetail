@@ -158,6 +158,13 @@ end-to-end tests get their data from the existing test fixtures.
    report the failure that matters rather than angstrom's last one, such
    as a reserved word used as a name inside a call, and drop the stray
    `: ` from "parse error: : ...".
+   - **Parse errors that matter.** **Done.** The parser commits after a
+     token that leaves only one way forward, such as `(`, `,`, `|` or
+     `and`, so angstrom no longer backtracks past the real failure. The
+     message comes without the stray `: `, and angstrom's own wording
+     ("not enough input", "satisfy: ')'", "end_of_input") is replaced with
+     "expected ')'", "expected a value", "unexpected ';'" and so on. Errors
+     still carry no position.
 7. **The remaining query operators**: `project`, `join` and `type`.
 
 ## Phase 3: Features, one at a time

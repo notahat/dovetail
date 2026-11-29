@@ -51,6 +51,11 @@ let check_rejects label input =
   | Ok _ -> Alcotest.failf "%s: expected a parse error for %S" label input
   | Error _ -> ()
 
+let check_rejects_with label expected_message input =
+  match Parser.parse input with
+  | Ok _ -> Alcotest.failf "%s: expected a parse error for %S" label input
+  | Error message -> Alcotest.(check string) label expected_message message
+
 let positional value : Ast.argument = { label = None; value }
 let named label value : Ast.argument = { label = Some label; value }
 let test_parses_a_bare_name () = check_parses_to "users" (Name "users") "users"
@@ -313,6 +318,58 @@ let test_rejects_and_with_nothing_after_it () =
 
 let test_rejects_an_unclosed_parenthesis () = check_rejects "unclosed" "(a or b"
 
+let test_reports_a_reserved_word_inside_a_call () =
+  check_rejects_with "argument" "\"and\" is a reserved word" "cross(users, and)"
+
+let test_reports_a_reserved_word_as_a_first_argument () =
+  check_rejects_with "first argument" "\"or\" is a reserved word" "cross(or)"
+
+let test_reports_a_reserved_word_after_a_pipe () =
+  check_rejects_with "stage" "\"not\" is a reserved word"
+    "users | cross(orders) | not(active)"
+
+let test_reports_a_reserved_word_after_and () =
+  check_rejects_with "operand" "\"or\" is a reserved word" "a and or"
+
+let test_reports_a_reserved_word_after_a_comparison () =
+  check_rejects_with "right side" "\"not\" is a reserved word"
+    "users | restrict(id = not)"
+
+let test_reports_a_reserved_word_in_a_qualified_name () =
+  check_rejects_with "attribute" "\"not\" is a reserved word"
+    "users | restrict(users.not)"
+
+let test_reports_an_unknown_escape_inside_a_call () =
+  check_rejects_with "escape" "unrecognised escape sequence"
+    "users | restrict(name = \"a\\nb\")"
+
+let test_reports_an_integer_out_of_range_inside_a_call () =
+  check_rejects_with "range" "integer out of range"
+    "users | restrict(id = 99999999999999999999)"
+
+let test_reports_trailing_input () =
+  check_rejects_with "trailing" "unexpected ';'" "users;"
+
+let test_reports_a_missing_value () =
+  check_rejects_with "after comparison" "expected a value"
+    "users | restrict(id = )";
+  check_rejects_with "after comma" "expected a value" "cross(users, orders,)";
+  check_rejects_with "after and" "expected a value" "a and"
+
+let test_reports_a_missing_closing_parenthesis () =
+  check_rejects_with "call" "expected ')'" "cross(users, orders";
+  check_rejects_with "group" "expected ')'" "(a or b"
+
+let test_reports_a_missing_name_after_a_pipe () =
+  check_rejects_with "stage" "expected a name" "users |"
+
+let test_reports_an_unterminated_string () =
+  check_rejects_with "string" "unterminated string"
+    "users | restrict(name = \"Bob)"
+
+let test_reports_a_minus_sign_without_digits () =
+  check_rejects_with "minus" "expected a digit" "users | restrict(id = -x)"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -427,5 +484,36 @@ let () =
             test_rejects_and_with_nothing_after_it;
           Alcotest.test_case "rejects an unclosed parenthesis" `Quick
             test_rejects_an_unclosed_parenthesis;
+        ] );
+      ( "error messages",
+        [
+          Alcotest.test_case "reports a reserved word inside a call" `Quick
+            test_reports_a_reserved_word_inside_a_call;
+          Alcotest.test_case "reports a reserved word as a first argument"
+            `Quick test_reports_a_reserved_word_as_a_first_argument;
+          Alcotest.test_case "reports a reserved word after a pipe" `Quick
+            test_reports_a_reserved_word_after_a_pipe;
+          Alcotest.test_case "reports a reserved word after and" `Quick
+            test_reports_a_reserved_word_after_and;
+          Alcotest.test_case "reports a reserved word after a comparison" `Quick
+            test_reports_a_reserved_word_after_a_comparison;
+          Alcotest.test_case "reports a reserved word in a qualified name"
+            `Quick test_reports_a_reserved_word_in_a_qualified_name;
+          Alcotest.test_case "reports an unknown escape inside a call" `Quick
+            test_reports_an_unknown_escape_inside_a_call;
+          Alcotest.test_case "reports an integer out of range inside a call"
+            `Quick test_reports_an_integer_out_of_range_inside_a_call;
+          Alcotest.test_case "reports trailing input" `Quick
+            test_reports_trailing_input;
+          Alcotest.test_case "reports a missing value" `Quick
+            test_reports_a_missing_value;
+          Alcotest.test_case "reports a missing closing parenthesis" `Quick
+            test_reports_a_missing_closing_parenthesis;
+          Alcotest.test_case "reports a missing name after a pipe" `Quick
+            test_reports_a_missing_name_after_a_pipe;
+          Alcotest.test_case "reports an unterminated string" `Quick
+            test_reports_an_unterminated_string;
+          Alcotest.test_case "reports a minus sign without digits" `Quick
+            test_reports_a_minus_sign_without_digits;
         ] );
     ]
