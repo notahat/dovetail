@@ -81,6 +81,76 @@ let test_qualified_lookup_disambiguates_in_cross_product_kind () =
       Alcotest.(check int) "orders.id at position 2" 2 position
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
+let orders_row_kind : Row.kind =
+  [
+    { name = "id"; kind = Int64; qualifier = Some "orders" };
+    { name = "user_id"; kind = Int64; qualifier = Some "orders" };
+  ]
+
+(* The scope inside a subquery over [orders], nested in a [users] row. *)
+let orders_in_users_scope = [ orders_row_kind; users_row_kind ]
+
+let check_found_in_scope label ~depth ~position scope reference =
+  match Row.find_in_scope scope reference with
+  | Ok found ->
+      Alcotest.(check int) (label ^ ": depth") depth found.depth;
+      Alcotest.(check int) (label ^ ": position") position found.position;
+      Alcotest.(check string) (label ^ ": name") reference.name found.field.name
+  | Error message ->
+      Alcotest.failf "%s: expected Ok, got Error %S" label message
+
+let check_not_found_in_scope label expected_message scope reference =
+  match Row.find_in_scope scope reference with
+  | Ok _ -> Alcotest.failf "%s: expected an error" label
+  | Error message -> Alcotest.(check string) label expected_message message
+
+let test_scope_resolves_a_bare_name_in_the_innermost_row () =
+  check_found_in_scope "user_id" ~depth:0 ~position:1 orders_in_users_scope
+    (row_column_reference "user_id")
+
+let test_scope_prefers_the_innermost_row_for_a_bare_name () =
+  check_found_in_scope "id" ~depth:0 ~position:0 orders_in_users_scope
+    (row_column_reference "id")
+
+let test_scope_rejects_a_bare_name_only_in_an_enclosing_row () =
+  check_not_found_in_scope "email"
+    "no attribute \"email\"; qualify it to refer to an enclosing row"
+    orders_in_users_scope
+    (row_column_reference "email")
+
+let test_scope_reports_an_unknown_bare_name () =
+  check_not_found_in_scope "missing" "unknown column \"missing\""
+    orders_in_users_scope
+    (row_column_reference "missing")
+
+let test_scope_reports_an_ambiguous_bare_name_in_the_innermost_row () =
+  check_not_found_in_scope "id"
+    "ambiguous column reference \"id\": matches \"users.id\" and \"orders.id\""
+    [ cross_product_row_kind; users_row_kind ]
+    (row_column_reference "id")
+
+let test_scope_resolves_a_qualified_name_in_an_enclosing_row () =
+  check_found_in_scope "users.email" ~depth:1 ~position:2 orders_in_users_scope
+    (qualified_row_column_reference ~qualifier:"users" ~name:"email")
+
+let test_scope_resolves_a_qualified_name_in_the_innermost_row_with_it () =
+  check_found_in_scope "users.id" ~depth:0 ~position:0
+    [ users_row_kind; users_row_kind ]
+    (qualified_row_column_reference ~qualifier:"users" ~name:"id")
+
+let test_scope_does_not_look_past_the_innermost_row_with_the_qualifier () =
+  let users_ids : Row.kind =
+    [ { name = "id"; kind = Int64; qualifier = Some "users" } ]
+  in
+  check_not_found_in_scope "users.email" "unknown column \"users.email\""
+    [ users_ids; users_row_kind ]
+    (qualified_row_column_reference ~qualifier:"users" ~name:"email")
+
+let test_scope_reports_an_unknown_qualifier () =
+  check_not_found_in_scope "products.id" "unknown column \"products.id\""
+    orders_in_users_scope
+    (qualified_row_column_reference ~qualifier:"products" ~name:"id")
+
 let test_format_column_reference_dotted_when_qualified () =
   Alcotest.(check string)
     "qualified" "users.id"
@@ -224,6 +294,30 @@ let () =
           Alcotest.test_case
             "qualified reference disambiguates within a cross-product kind"
             `Quick test_qualified_lookup_disambiguates_in_cross_product_kind;
+        ] );
+      ( "find_in_scope",
+        [
+          Alcotest.test_case "resolves a bare name in the innermost row" `Quick
+            test_scope_resolves_a_bare_name_in_the_innermost_row;
+          Alcotest.test_case "prefers the innermost row for a bare name" `Quick
+            test_scope_prefers_the_innermost_row_for_a_bare_name;
+          Alcotest.test_case "rejects a bare name only in an enclosing row"
+            `Quick test_scope_rejects_a_bare_name_only_in_an_enclosing_row;
+          Alcotest.test_case "reports an unknown bare name" `Quick
+            test_scope_reports_an_unknown_bare_name;
+          Alcotest.test_case
+            "reports an ambiguous bare name in the innermost row" `Quick
+            test_scope_reports_an_ambiguous_bare_name_in_the_innermost_row;
+          Alcotest.test_case "resolves a qualified name in an enclosing row"
+            `Quick test_scope_resolves_a_qualified_name_in_an_enclosing_row;
+          Alcotest.test_case
+            "resolves a qualified name in the innermost row with it" `Quick
+            test_scope_resolves_a_qualified_name_in_the_innermost_row_with_it;
+          Alcotest.test_case
+            "does not look past the innermost row with the qualifier" `Quick
+            test_scope_does_not_look_past_the_innermost_row_with_the_qualifier;
+          Alcotest.test_case "reports an unknown qualifier" `Quick
+            test_scope_reports_an_unknown_qualifier;
         ] );
       ( "format_column_reference",
         [

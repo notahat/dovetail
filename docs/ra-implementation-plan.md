@@ -538,6 +538,17 @@ Smaller findings from the same review:
     "qualify it to refer to an enclosing row" error, and `Unresolved_column`
     holds the whole scope rather than one row kind. Shaped by the spike.
     Unit tests only: no syntax reaches an enclosing row until step 19.
+    In three parts:
+    - **`Row.find_in_scope`**, the rule itself, in `core`. **Done**. The
+      "qualify it" error replaces "unknown column" only when the innermost
+      row has no field of that name, so an ambiguous bare name still
+      reports the ambiguity. A qualified name stops at the innermost row
+      with its qualifier, even when that row lacks the name.
+    - **Typecheck** checks expressions against a scope, and
+      `Unresolved_column` holds it. Passing enclosing rows into
+      `collect_errors` waits for step 19.
+    - **`Eval_expression.resolve`** takes the enclosing rows, read once
+      when the closure is built. Its callers pass none until step 19.
 19. **`exists`**, re-evaluated once per outer row. No optimization.
     Includes the typecheck error for a write inside a subquery, since this
     is where subqueries first appear, and plan printing that shows the

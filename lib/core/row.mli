@@ -76,3 +76,22 @@ val find_field : kind -> column_reference -> (int * field, string) result
     Qualified references must match a field whose qualifier and name both match.
     Unqualified references must match a unique field by name; if more than one
     field has the same name, the error names the conflicting qualifiers. *)
+
+type scoped_field = { depth : int; position : int; field : field }
+(** Where a reference resolved within a scope: [depth] counts rows outward from
+    the innermost, which is 0, and [position] is the field's zero-based position
+    within that row. *)
+
+val find_in_scope :
+  kind list -> column_reference -> (scoped_field, string) result
+(** [find_in_scope scope reference] resolves [reference] against [scope], a
+    stack of row kinds, innermost first, as inside a subquery nested in
+    enclosing rows. A single-row scope behaves as {!find_field} does.
+
+    A bare name resolves only against the innermost row and never reaches an
+    enclosing one, so it can't silently mean an outer attribute. When the
+    innermost row lacks it but an enclosing row has it, the error says to
+    qualify it. A qualified name resolves against the innermost row that has any
+    field with that qualifier, which is how a reference reaches outward; an
+    inner row with the same qualifier hides outer ones. Errors are messages
+    without a prefix, for the caller to put its own in front. *)

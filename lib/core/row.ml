@@ -120,3 +120,55 @@ let find_field (row_kind : kind) reference =
             (Printf.sprintf "ambiguous column reference %S: matches %s"
                reference.name
                (String.concat " and " qualified_names)))
+
+type scoped_field = { depth : int; position : int; field : field }
+
+(* Whether any field of [row_kind] is called [name], whatever its
+   qualifier. *)
+let has_field_named name (row_kind : kind) =
+  List.exists (fun (field : field) -> field.name = name) row_kind
+
+(* Whether any field of [row_kind] has [qualifier]. *)
+let has_qualifier qualifier (row_kind : kind) =
+  List.exists (fun (field : field) -> field.qualifier = Some qualifier) row_kind
+
+(* [reference] resolved against the row at [depth], [row_kind]. *)
+let find_at_depth ~depth row_kind reference =
+  Result.map
+    (fun (position, field) -> { depth; position; field })
+    (find_field row_kind reference)
+
+(* A bare [reference] resolved against the innermost row only. When that row
+   has no field of that name, an enclosing row having one changes the error
+   to say how to reach it. *)
+let find_bare_in_scope ~innermost ~enclosing reference =
+  if
+    (not (has_field_named reference.name innermost))
+    && List.exists (has_field_named reference.name) enclosing
+  then
+    Error
+      (Printf.sprintf "no attribute %S; qualify it to refer to an enclosing row"
+         reference.name)
+  else find_at_depth ~depth:0 innermost reference
+
+(* A [reference] qualified with [qualifier], resolved against the innermost
+   row of [scope] that has that qualifier. *)
+let find_qualified_in_scope ~qualifier scope reference =
+  let rec walk depth = function
+    | [] ->
+        Error
+          (Printf.sprintf "unknown column %S"
+             (format_column_reference reference))
+    | row_kind :: enclosing ->
+        if has_qualifier qualifier row_kind then
+          find_at_depth ~depth row_kind reference
+        else walk (depth + 1) enclosing
+  in
+  walk 0 scope
+
+let find_in_scope scope reference =
+  match (reference.qualifier, scope) with
+  | None, innermost :: enclosing ->
+      find_bare_in_scope ~innermost ~enclosing reference
+  | None, [] -> Error (Printf.sprintf "unknown column %S" reference.name)
+  | Some qualifier, _ -> find_qualified_in_scope ~qualifier scope reference
