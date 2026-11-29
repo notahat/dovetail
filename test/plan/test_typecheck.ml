@@ -1865,9 +1865,172 @@ let test_create_table_empty_with_well_formed_kind_passes () =
       Alcotest.failf "expected no errors, got: %s"
         (String.concat " | " (List.map Typecheck.render errors))
 
+(* [users | project <columns>], against [insert_catalog]'s one-column
+   [users]. *)
+let users_projected columns : Logical.t =
+  Project { input = Scan { table = "users" }; columns }
+
+let unknown_column_projection =
+  Projection.of_references [ { qualifier = None; name = "nosuch" } ]
+
+(* [id, id as id]: both result attributes are [users.id]. *)
+let duplicate_column_projection : Projection.t =
+  [
+    { attribute = { qualifier = None; name = "id" }; new_name = None };
+    { attribute = { qualifier = None; name = "id" }; new_name = Some "id" };
+  ]
+
+(* [restrict users.id = 1] over [input]. *)
+let restrict_users_id_is_one input : Logical.t =
+  Restrict
+    {
+      input;
+      predicate =
+        Compare
+          {
+            left = Column { qualifier = Some "users"; name = "id" };
+            operator = Equal;
+            right = Literal (Int64 1L);
+          };
+    }
+
+let unknown_column_error : Typecheck.error =
+  Unresolved_column
+    {
+      column_reference = { qualifier = None; name = "nosuch" };
+      scope = [ users_kind.row_kind ];
+      operator = "project";
+    }
+
+let test_restrict_over_a_project_of_an_unknown_column_reports_only_that () =
+  let plan =
+    restrict_users_id_is_one (users_projected unknown_column_projection)
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the project's error" [ unknown_column_error ] errors
+
+let test_insert_from_a_project_of_an_unknown_column_reports_only_that () =
+  let plan : Logical.t =
+    Insert
+      { table = "users"; source = users_projected unknown_column_projection }
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the project's error" [ unknown_column_error ] errors
+
+let test_restrict_over_a_project_with_duplicate_columns_reports_only_that () =
+  let plan =
+    restrict_users_id_is_one (users_projected duplicate_column_projection)
+  in
+  let expected : Typecheck.error list =
+    [
+      Projection_duplicate_column
+        {
+          operator = "project";
+          column_reference = { qualifier = Some "users"; name = "id" };
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the project's error" expected errors
+
+let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
+  let plan : Logical.t =
+    restrict_users_id_is_one
+      (CrossProduct
+         {
+           left = Scan { table = "orders" };
+           right = users_projected duplicate_column_projection;
+         })
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Error errors ->
+      Alcotest.(check int) "one error, from the project" 1 (List.length errors)
+
+let test_restrict_over_an_unknown_table_reports_only_that () =
+  let plan = restrict_users_id_is_one (Scan { table = "ghost" }) in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the scan's error" expected errors
+
+let test_project_over_an_unknown_table_reports_only_that () =
+  let plan : Logical.t =
+    Project
+      {
+        input = Scan { table = "ghost" };
+        columns = Projection.of_references [ { qualifier = None; name = "id" } ];
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the scan's error" expected errors
+
+let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
+  let plan : Logical.t =
+    CrossProduct
+      {
+        left = Scan { table = "users" };
+        right =
+          Row_literal
+            { fields = [ ({ qualifier = None; name = "x" }, Int64 1L) ] };
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Cross_product_input_wrong_rung { actual = Row } ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured rung error" expected errors
+
 let () =
   Alcotest.run "typecheck"
     [
+      ( "errors in an operator's input",
+        [
+          Alcotest.test_case
+            "restrict over a project of an unknown column reports only that"
+            `Quick
+            test_restrict_over_a_project_of_an_unknown_column_reports_only_that;
+          Alcotest.test_case
+            "insert from a project of an unknown column reports only that"
+            `Quick
+            test_insert_from_a_project_of_an_unknown_column_reports_only_that;
+          Alcotest.test_case
+            "restrict over a project with duplicate columns reports only that"
+            `Quick
+            test_restrict_over_a_project_with_duplicate_columns_reports_only_that;
+          Alcotest.test_case
+            "cross over a project with duplicate columns doesn't crash" `Quick
+            test_cross_over_a_project_with_duplicate_columns_does_not_crash;
+          Alcotest.test_case "restrict over an unknown table reports only that"
+            `Quick test_restrict_over_an_unknown_table_reports_only_that;
+          Alcotest.test_case "project over an unknown table reports only that"
+            `Quick test_project_over_an_unknown_table_reports_only_that;
+          Alcotest.test_case
+            "cross with a row on the right reports a rung error" `Quick
+            test_cross_with_a_row_on_the_right_reports_a_rung_error;
+        ] );
       ( "no-op pass",
         [
           Alcotest.test_case "returns input unchanged" `Quick

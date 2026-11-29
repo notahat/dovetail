@@ -407,6 +407,24 @@ let test_ra_next_parse_error_continues_loop () =
   check_contains "ra-next parse error" output "parse error";
   check_contains "loop continues after ra-next parse error" output "Alice"
 
+let test_ra_next_reports_typecheck_errors_that_used_to_crash () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "users | project nosuch | restrict id = 1";
+        "users | project id, name as id | restrict users.id = 1";
+        "users | cross({x: 1})";
+        "users";
+      ]
+  in
+  check_contains "unknown projected column" output
+    "error: project: unknown column \"nosuch\"";
+  check_contains "duplicate projected column" output
+    "error: project: duplicate column \"users.id\"";
+  check_contains "row on the right of cross" output
+    "error: cross: expected a relation input, got a row";
+  check_contains "loop continues" output "Alice"
+
 let test_ra_next_parse_error_shows_the_message_after_the_prefix () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, and)" ] in
   check_contains "ra-next parse error message" output
@@ -950,6 +968,9 @@ let () =
             `Quick test_ra_next_prints_an_empty_relation_with_types;
           Alcotest.test_case "loop continues after a ra-next parse error" `Quick
             test_ra_next_parse_error_continues_loop;
+          Alcotest.test_case
+            "ra-next reports typecheck errors that used to crash" `Quick
+            test_ra_next_reports_typecheck_errors_that_used_to_crash;
           Alcotest.test_case
             "a ra-next parse error shows the message after the prefix" `Quick
             test_ra_next_parse_error_shows_the_message_after_the_prefix;

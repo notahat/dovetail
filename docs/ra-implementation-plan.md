@@ -103,7 +103,12 @@ cleanups that make `in` and `only` smaller.
     failure in `Projection.resolve`. `Plan_kind.derive` catches
     only `Failure` around `Projection.resolve`, which uses `assert false`
     on an attribute that doesn't resolve, so any operator above a `project`
-    with an unknown attribute hits it.
+    with an unknown attribute hits it. **Done**, along with two related
+    crashes found in the same review: a `project` onto a repeated attribute
+    (`project id, name as id`) crashed the next qualified lookup, and a
+    non-relation on the right of `cross` passed typecheck and crashed eval.
+    `restrict` and `project` also no longer report knock-on errors over an
+    input that already has errors.
 21. **Describe an AST node in one place** (refactor, covered by the
     existing tests). `lower_table_reference`, `lower_expression`,
     `lower_relation` and `lower_type` each list every AST constructor to

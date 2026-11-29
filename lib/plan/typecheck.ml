@@ -201,9 +201,13 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
             ]
       in
       input_errors @ requalify_errors
+  (* Restrict and Project check names against their input's kind, which is
+     degraded when the input has errors of its own, so they check nothing
+     further then. *)
   | Project { input; columns } -> (
       let input_errors = collect_errors ~catalog ~enclosing input in
       match Plan_kind.classify ~catalog input with
+      | _ when input_errors <> [] -> input_errors
       | Relation ->
           let input_kind = Plan_kind.derive_relation ~catalog input in
           let column_errors =
@@ -226,6 +230,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
   | Restrict { input; predicate } -> (
       let input_errors = collect_errors ~catalog ~enclosing input in
       match Plan_kind.classify ~catalog input with
+      | _ when input_errors <> [] -> input_errors
       | Relation ->
           let scope =
             (Plan_kind.derive_relation ~catalog input).row_kind :: enclosing
@@ -239,8 +244,8 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
           input_errors @ predicate_errors @ predicate_kind_errors
       | actual -> input_errors @ [ Restrict_input_wrong_rung { actual } ])
   | CrossProduct { left; right } ->
-      let rung_errors =
-        match Plan_kind.classify ~catalog left with
+      let rung_errors side =
+        match Plan_kind.classify ~catalog side with
         | Relation -> []
         | actual -> [ Cross_product_input_wrong_rung { actual } ]
       in
@@ -251,7 +256,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       in
       collect_errors ~catalog ~enclosing left
       @ collect_errors ~catalog ~enclosing right
-      @ rung_errors @ shared_column_errors
+      @ rung_errors left @ rung_errors right @ shared_column_errors
   | Insert { table; source } ->
       let source_errors = collect_errors ~catalog ~enclosing source in
       let rung_errors =

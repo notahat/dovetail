@@ -32,13 +32,8 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
            (List.assoc_opt table catalog.relation_kinds)
            ~default:empty_relation_kind)
   | Restrict { input; _ } -> Relation (derive_relation ~catalog input)
-  | Project { input; columns } -> (
-      try
-        let projected_kind, _project_row =
-          Projection.resolve (derive_relation ~catalog input) columns
-        in
-        Relation projected_kind
-      with Failure _ -> Relation empty_relation_kind)
+  | Project { input; columns } ->
+      Relation (derive_projection ~catalog ~input ~columns)
   | CrossProduct { left; right } ->
       let left_row_kind = (derive_relation ~catalog left).row_kind in
       let right_row_kind = (derive_relation ~catalog right).row_kind in
@@ -78,6 +73,27 @@ and derive_relation ~catalog plan : Relation.kind =
   match derive ~catalog plan with
   | Relation kind -> kind
   | Scalar _ | Row _ | Catalog _ | Kind _ -> empty_relation_kind
+
+(* A [Project]'s kind, which [Projection.resolve] computes only when every
+   reference resolves; otherwise the empty kind. A result attribute that
+   repeats an earlier one's qualifier and name is dropped, so later lookups
+   find each attribute exactly once. *)
+and derive_projection ~catalog ~input ~columns : Relation.kind =
+  let input_kind = derive_relation ~catalog input in
+  let resolves reference =
+    Result.is_ok (Row.find_field input_kind.row_kind reference)
+  in
+  if not (List.for_all resolves (Projection.references columns)) then
+    empty_relation_kind
+  else
+    let projected_kind, _project_row = Projection.resolve input_kind columns in
+    let add_if_new row_kind field =
+      if has_same_column row_kind field then row_kind else row_kind @ [ field ]
+    in
+    {
+      projected_kind with
+      row_kind = List.fold_left add_if_new [] projected_kind.row_kind;
+    }
 
 let classify ~catalog plan : rung =
   match derive ~catalog plan with

@@ -218,10 +218,10 @@ type t =
           The renderer turns it into
           [exists: a subquery can't insert, create or drop]. *)
   | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
-      (** A [CrossProduct]'s left input is not a relation. Neither surface can
-          yet put a non-relation on the right, so only the left is checked. A
-          [join] lowers to a [Restrict] over a [CrossProduct], so a non-relation
-          piped into [join] reports this error. The renderer turns it into
+      (** One of a [CrossProduct]'s inputs is not a relation. Emitted once per
+          such input, left first. A [join] lowers to a [Restrict] over a
+          [CrossProduct], so a non-relation piped into [join] reports this
+          error. The renderer turns it into
           [cross: expected a relation input, got <actual>]. *)
   | Cross_product_shared_columns of { columns : string list }
       (** A [CrossProduct]'s two inputs share columns: the same qualifier and
