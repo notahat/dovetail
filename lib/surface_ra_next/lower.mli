@@ -34,6 +34,8 @@ val lower : Ast.t -> Plan.Logical.t
       relation and empty for a relation type.
     - [drop(t)] removes the table [t].
     - [r as q] gives every attribute of [r] the qualifier [q].
+    - In an expression, [exists(r)] is true when [r] has any rows, and [x in r]
+      when the value [x] appears in [r]. Each holds [r] as a subquery.
 
     Literals:
     - A row literal becomes a row literal plan, which typecheck rejects where an

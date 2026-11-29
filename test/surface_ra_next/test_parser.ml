@@ -45,6 +45,8 @@ let rec describe : Ast.t -> string = function
         (describe_types attribute_types)
         (String.concat ", " (List.map Row.format_column_reference key))
   | As { value; name } -> Printf.sprintf "As(%s, %s)" (describe value) name
+  | In { value; subquery } ->
+      Printf.sprintf "In(%s, %s)" (describe value) (describe subquery)
 
 and describe_types attribute_types =
   let describe_type (attribute, kind) =
@@ -264,7 +266,7 @@ let test_parses_a_name_that_starts_with_a_reserved_word () =
 let test_rejects_a_reserved_word_as_a_name () =
   List.iter
     (fun word -> check_rejects word word)
-    [ "and"; "or"; "not"; "int64"; "string"; "bool" ]
+    [ "and"; "or"; "not"; "in"; "int64"; "string"; "bool" ]
 
 let test_rejects_a_reserved_word_in_a_qualified_name () =
   check_rejects "qualifier" "and.id";
@@ -312,6 +314,52 @@ let test_parses_a_comparison_inside_an_argument () =
            ];
        })
     "users | restrict(users.name = \"Bob\")"
+
+let test_parses_in () =
+  check_parses_to "in"
+    (In { value = Name "id"; subquery = Name "ids" })
+    "id in ids"
+
+let test_parses_in_with_a_grouped_pipeline () =
+  check_parses_to "grouped pipeline"
+    (In
+       {
+         value = Name "author_id";
+         subquery =
+           Call
+             {
+               name = "project";
+               arguments =
+                 [ positional (Name "authors"); positional (Name "id") ];
+             };
+       })
+    "author_id in (authors | project id)"
+
+let test_parses_in_as_a_stage_argument_without_parentheses () =
+  check_parses_to "stage argument"
+    (Call
+       {
+         name = "restrict";
+         arguments =
+           [
+             positional (Name "books");
+             positional (In { value = Name "author_id"; subquery = Name "ids" });
+           ];
+       })
+    "books | restrict author_id in ids"
+
+let test_binds_in_more_tightly_than_and_and_not () =
+  check_parses_to "in then and"
+    (And (In { value = Name "a"; subquery = Name "r" }, Name "b"))
+    "a in r and b";
+  check_parses_to "not in"
+    (Not (In { value = Name "a"; subquery = Name "r" }))
+    "not a in r"
+
+let test_reads_a_name_starting_with_in_as_a_name () =
+  check_parses_to "index"
+    (Compare { left = Name "index"; operator = Equal; right = Name "inner" })
+    "index = inner"
 
 let test_parses_and () =
   check_parses_to "and" (And (Name "a", Name "b")) "a and b"
@@ -548,7 +596,8 @@ let test_suggests_a_space_when_an_operator_follows_a_stage_call () =
   in
   check_rejects_with "and" (message "restrict") "users | restrict(a or b) and c";
   check_rejects_with "or" (message "restrict") "users | restrict(a) or b";
-  check_rejects_with "comparison" (message "f") "users | f(id) = 1"
+  check_rejects_with "comparison" (message "f") "users | f(id) = 1";
+  check_rejects_with "in" (message "f") "users | f(id) in ids"
 
 let bare name : Row.column_reference = { qualifier = None; name }
 
@@ -829,6 +878,18 @@ let () =
             test_rejects_a_chained_comparison;
           Alcotest.test_case "parses a comparison inside an argument" `Quick
             test_parses_a_comparison_inside_an_argument;
+        ] );
+      ( "in",
+        [
+          Alcotest.test_case "parses in" `Quick test_parses_in;
+          Alcotest.test_case "parses in with a grouped pipeline" `Quick
+            test_parses_in_with_a_grouped_pipeline;
+          Alcotest.test_case "parses in as a stage argument without parentheses"
+            `Quick test_parses_in_as_a_stage_argument_without_parentheses;
+          Alcotest.test_case "binds in more tightly than and and not" `Quick
+            test_binds_in_more_tightly_than_and_and_not;
+          Alcotest.test_case "reads a name starting with in as a name" `Quick
+            test_reads_a_name_starting_with_in_as_a_name;
         ] );
       ( "boolean operators",
         [

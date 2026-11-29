@@ -8,8 +8,8 @@
       leave no node in the AST.
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
-      [users.id]. The reserved words [and], [or], [not], [as], [true], [false]
-      and the type names [int64], [string] and [bool] can't be names, though a
+      [users.id]. The reserved words [and], [or], [not], [in], [as], [true],
+      [false] and the type names [int64], [string] and [bool] can't be names, though a
       longer name can start with one, as [android] does.
     - A literal is an int64, with an optional leading minus sign, [true] or
       [false], or a double-quoted string. The only escapes in a string are a
@@ -39,8 +39,12 @@
       type, so [[{id: int64}, {id: 1}]] is an error.
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
       Comparisons don't chain, so [1 < id < 3] is an error.
+    - An [in] is a value, [in], then a second value, which lowering takes as a
+      relation, as in [author_id in (authors | project id)]. It binds as a
+      comparison does, and doesn't chain either.
     - A boolean expression combines comparisons, or single values, with [not],
-      [and] and [or]. From tightest to loosest: comparisons, then [not], then
+      [and] and [or]. From tightest to loosest: comparisons and [in], then
+      [not], then
       [and], then [or], so [not a = 1 or b and c] means
       [(not (a = 1)) or (b and c)]. [and] and [or] group from the left.
     - A call is a name followed by a parenthesised, comma-separated list of
@@ -62,7 +66,7 @@
     - At the start of a query or a stage, spacing decides what a parenthesis
       after a name means. [f(a) and b] calls [f] with [a], while [f (a) and b]
       is a call without parentheses whose one argument is [(a) and b]. In a
-      stage, a boolean or comparison operator straight after a call's
+      stage, a boolean or comparison operator, or [in], straight after a call's
       parentheses is an error suggesting the space, since [a | f(b) and c] can't
       mean anything else.
 

@@ -38,7 +38,7 @@ let word =
   String.make 1 first_character ^ continuation
 
 (* Words that join two values, as [and] does in [a and b]. *)
-let binary_operator_words = [ "and"; "or" ]
+let binary_operator_words = [ "and"; "or"; "in" ]
 
 (* Words that follow a value rather than start one: the binary operators,
    and [as], which names the value before it. *)
@@ -376,15 +376,22 @@ let value ~expression ~argument_expression =
       literal <|> named_value argument_expression
   | _ -> fail "expected a value"
 
-(* A [value], optionally compared with a second one. Only one comparison is
+(* A [value], optionally compared with a second one, or looked for in a
+   subquery with [in], as in [id in ids]. Only one comparison or [in] is
    allowed, so [1 < id < 3] is an error rather than meaning something
    surprising. *)
 let comparison value =
   value >>= fun left ->
-  option left
-    ( whitespace *> comparison_operator >>= fun operator ->
-      commit *> whitespace *> value >>| fun right ->
-      Ast.Compare { left; operator; right } )
+  let compare =
+    whitespace *> comparison_operator >>= fun operator ->
+    commit *> whitespace *> value >>| fun right ->
+    Ast.Compare { left; operator; right }
+  in
+  let look_up =
+    take_while1 is_whitespace *> keyword "in" *> commit *> whitespace *> value
+    >>| fun subquery -> Ast.In { value = left; subquery }
+  in
+  option left (compare <|> look_up)
 
 (* A comparison, preceded by any number of [not]s. [not] binds more loosely
    than a comparison, so [not id = 1] means [not (id = 1)]. *)

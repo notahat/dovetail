@@ -51,6 +51,7 @@ let reject_as ~context =
 let rec describe (ast : Ast.t) =
   match ast with
   | Name _ | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _
+  | In _
   | Call { name = "exists"; _ } ->
       "an expression"
   | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> "a type"
@@ -282,6 +283,12 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   | Or (left, right) ->
       Or (lower_expression ~context left, lower_expression ~context right)
   | Not operand -> Not (lower_expression ~context operand)
+  | In { value; subquery } ->
+      In
+        {
+          value = lower_expression ~context value;
+          subquery = lower_relation ~context:"in" subquery;
+        }
   | Call { name = "exists"; arguments } -> lower_exists arguments
   | Call { name; _ } ->
       failwith

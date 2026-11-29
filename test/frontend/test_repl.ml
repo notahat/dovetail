@@ -495,6 +495,21 @@ let test_ra_next_exists_rejects_a_subquery_that_writes () =
   check_contains "write in a subquery" output
     "error: exists: a subquery can't insert, create or drop"
 
+let test_ra_next_in_keeps_rows_whose_value_is_in_the_subquery () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | restrict id in (orders | project user_id) | project name" ]
+  in
+  check_contains "keeps Alice" output "\"Alice\"";
+  Alcotest.(check bool) "drops Dave" false (contains_substring output "Dave")
+
+let test_ra_next_in_reports_a_subquery_with_several_attributes () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | restrict id in orders" ]
+  in
+  check_contains "attribute count" output
+    "error: in: expected a subquery with one attribute, got 4"
+
 let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -998,6 +1013,12 @@ let () =
             test_ra_next_exists_asks_to_qualify_an_enclosing_attribute;
           Alcotest.test_case "ra-next exists rejects a subquery that writes"
             `Quick test_ra_next_exists_rejects_a_subquery_that_writes;
+          Alcotest.test_case
+            "ra-next in keeps rows whose value is in the subquery" `Quick
+            test_ra_next_in_keeps_rows_whose_value_is_in_the_subquery;
+          Alcotest.test_case
+            "ra-next in reports a subquery with several attributes" `Quick
+            test_ra_next_in_reports_a_subquery_with_several_attributes;
           Alcotest.test_case
             "ra-next restrict on an equality within one side of a cross" `Quick
             test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross;

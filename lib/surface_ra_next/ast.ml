@@ -10,6 +10,7 @@ type t =
   | And of t * t
   | Or of t * t
   | Not of t
+  | In of { value : t; subquery : t }
   | Call of { name : string; arguments : argument list }
   | Row of field list
   | Relation of field list list

@@ -32,6 +32,8 @@ type t =
   | And of t * t  (** [left and right]. *)
   | Or of t * t  (** [left or right]. *)
   | Not of t  (** [not operand]. *)
+  | In of { value : t; subquery : t }
+      (** [value in subquery], as in [author_id in (authors | project id)]. *)
   | Call of { name : string; arguments : argument list }
       (** A function call, such as [cross(users, orders)]. *)
   | Row of field list

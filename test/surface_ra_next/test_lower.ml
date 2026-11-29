@@ -173,6 +173,41 @@ let test_rejects_exists_where_a_relation_is_expected () =
     (call "cross"
        [ positional users; positional (call "exists" [ positional orders ]) ])
 
+let test_lowers_in_to_a_subquery () =
+  Alcotest.check logical_testable "restrict(users, id in orders)"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate =
+           In
+             {
+               value = Column { qualifier = None; name = "id" };
+               subquery = Scan { table = "orders" };
+             };
+       })
+    (Lower.lower
+       (call "restrict"
+          [
+            positional users;
+            positional (In { value = Name "id"; subquery = orders });
+          ]))
+
+let test_rejects_an_expression_as_the_subquery_of_in () =
+  check_lowering_fails "in" "in: expected a relation, got an expression"
+    (call "restrict"
+       [
+         positional users;
+         positional (In { value = Name "id"; subquery = Literal (Int64 1L) });
+       ])
+
+let test_rejects_in_where_a_relation_is_expected () =
+  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+    (call "cross"
+       [
+         positional users;
+         positional (In { value = Name "id"; subquery = orders });
+       ])
+
 let test_rejects_exists_as_a_table_reference () =
   check_lowering_fails "drop"
     "drop: expected a table reference, got an expression"
@@ -699,6 +734,15 @@ let () =
             `Quick test_rejects_exists_where_a_relation_is_expected;
           Alcotest.test_case "rejects exists as a table reference" `Quick
             test_rejects_exists_as_a_table_reference;
+        ] );
+      ( "in",
+        [
+          Alcotest.test_case "lowers in to a subquery" `Quick
+            test_lowers_in_to_a_subquery;
+          Alcotest.test_case "rejects an expression as the subquery of in"
+            `Quick test_rejects_an_expression_as_the_subquery_of_in;
+          Alcotest.test_case "rejects in where a relation is expected" `Quick
+            test_rejects_in_where_a_relation_is_expected;
         ] );
       ( "operators",
         [

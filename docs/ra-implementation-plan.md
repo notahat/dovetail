@@ -154,7 +154,7 @@ cleanups that make `in` and `only` smaller.
       **Done** (`In_subquery_attribute_count`, `In_kind_mismatch`).
     - **25c. The syntax**: the `In` AST node, parsing at comparison
       precedence, `in` in `binary_operator_words`, lowering, and an
-      end-to-end test.
+      end-to-end test. **Done**, so step 25 is done.
 26. **`only`**: the single value of a one-attribute, one-row relation, with
     the runtime error "only: expected one row, got 3". Typecheck's
     `expression_kind` can't work out a subquery's type today, since it
