@@ -47,5 +47,3 @@ let delete environment transaction ~table_name =
   match Engine.open_map environment transaction ~name:map_name with
   | None -> ()
   | Some map -> Engine.delete map transaction ~key:table_name
-
-let table_subdb_name table_name = "table:" ^ table_name

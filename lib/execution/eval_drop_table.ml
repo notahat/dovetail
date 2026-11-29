@@ -1,10 +1,8 @@
 module Storage = Dovetail_storage
 open Dovetail_core
 
-(* Drop [table_name] from the catalog and storage: rejects an unknown
-   table first, then drops the storage subDB before the catalog entry so
-   a partial commit cannot leave orphan rows under a still-present
-   catalog binding.
+(* Drop [table_name] and its rows, rejecting an unknown table first with the
+   user-facing [drop:] error.
 
    [transaction] is widened to a write transaction via [Obj.magic]: the
    upstream invariant is that {!Plan.Logical.required_access} reports
@@ -15,11 +13,9 @@ let evaluate environment transaction ~table_name continue =
   let write_transaction : [ `Read | `Write ] Storage.Engine.transaction =
     Obj.magic transaction
   in
-  (match Storage.Catalog.get environment write_transaction ~table_name with
+  (match Storage.Table.find environment write_transaction ~table_name with
   | Some _ -> ()
   | None -> failwith (Printf.sprintf "drop: %S: no such table" table_name));
-  Storage.Engine.drop_map environment write_transaction
-    ~name:(Storage.Catalog.table_subdb_name table_name);
-  Storage.Catalog.delete environment write_transaction ~table_name;
+  Storage.Table.drop environment write_transaction ~table_name;
   continue
     (Term.Relation_value (Mutation_result.relation ~verb:"dropped" table_name))

@@ -27,8 +27,13 @@ the wrong stage's name finds nothing.
 - **`Catalog`** — there are **two** modules. `Dovetail_core.Catalog`
   (`core/catalog.ml`) is the top of the type ladder: a value/kind describing
   tables. `Dovetail_storage.Catalog` (`storage/catalog.ml`) is the
-  LMDB-backed metadata store (`get`/`put`/`snapshot_kind`/`table_subdb_name`).
-  When you see `Catalog.`, check the alias to know which one.
+  LMDB-backed metadata store (`get`/`put`/`snapshot_kind`). When you see
+  `Catalog.`, check the alias or `open` to know which one. Inside `storage`,
+  bare `Catalog` is storage's, so `storage/table.ml` qualifies core rather
+  than opening it.
+- **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
+  subDB holding its rows. A *table name* (`table_name : string`) is what plans
+  and operators carry until they ask storage for the table.
 - **`kind`** — usually means "static shape" (the `kind`/`value` pairing, see
   below). But `Typecheck.rung` *also* has a `Kind` arm
   (`Scalar|Row|Relation|Catalog|Kind`) meaning "this plan yields a type, not a
@@ -97,6 +102,7 @@ The pipeline has two distinct "lowering" steps — don't conflate them:
 ## LMDB terms
 
 - **subDB** — an LMDB named sub-database (their term). Each table's rows live
-  in subDB `table:<name>`; table metadata lives in subDB `catalog`.
+  in subDB `table:<name>` (named privately inside `Table`); table metadata
+  lives in subDB `catalog`.
 - **map** — `Engine.map` is an open handle to one subDB
   (`Lmdb.Map.t`), not an OCaml `Map`.

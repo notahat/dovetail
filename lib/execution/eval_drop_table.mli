@@ -12,9 +12,8 @@ val evaluate :
   table_name:string ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate environment transaction ~table_name continue] rejects an unknown
-    table first, then drops the storage subDB before the catalog entry so a
-    partial commit cannot leave orphan rows under a still-present catalog
-    binding. Hands [continue] the one-row [(dropped : string)] result.
-    [transaction] is widened to a write transaction; the caller has routed write
-    plans accordingly. *)
+(** [evaluate environment transaction ~table_name continue] fails with
+    [drop: "name": no such table] for an unknown table, and otherwise drops the
+    table and its rows with [Storage.Table.drop]. Hands [continue] the one-row
+    [(dropped : string)] result. [transaction] is widened to a write
+    transaction; the caller has routed write plans accordingly. *)

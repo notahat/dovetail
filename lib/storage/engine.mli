@@ -58,9 +58,8 @@ val drop_map :
 (** [drop_map environment transaction ~name] destroys the named subDB, including
     every key it holds. Raises [Invalid_argument] if no subDB by that name
     exists: this is a precondition the caller is expected to have enforced (e.g.
-    {!Eval_drop_table.evaluate}'s catalog-aware "no such table" check before
-    reaching the storage primitive). Must be called inside a read-write
-    transaction. *)
+    {!Table.drop}'s check that the table is in the catalog). Must be called
+    inside a read-write transaction. *)
 
 val put :
   map -> [ `Read | `Write ] transaction -> key:string -> value:string -> unit
@@ -74,9 +73,8 @@ val get : map -> [> `Read ] transaction -> key:string -> string option
 val delete : map -> [ `Read | `Write ] transaction -> key:string -> unit
 (** [delete map transaction ~key] removes [key] from [map]. A no-op if [key] is
     not bound, mirroring [get]'s tolerance of an absent key: callers that
-    require an existence check are expected to perform it themselves (the
-    catalog-aware "no such table" check inside {!Eval_drop_table.evaluate} is
-    the motivating example). Must be called inside a read-write transaction. *)
+    require an existence check are expected to perform it themselves. Must be
+    called inside a read-write transaction. *)
 
 val with_iter_seq :
   map -> [> `Read ] transaction -> ((string * string) Seq.t -> 'a) -> 'a

@@ -67,3 +67,15 @@ val insert :
 (** [insert table transaction row] stores [row], which must be in the table's
     field order. Returns [Error `Duplicate_key], and leaves the table unchanged,
     when a row with the same primary key is already stored. *)
+
+val drop :
+  Engine.environment ->
+  [ `Read | `Write ] Engine.transaction ->
+  table_name:string ->
+  unit
+(** [drop environment transaction ~table_name] removes the table named
+    [table_name] and all its rows. Any handle on it found earlier in the
+    transaction must not be used afterwards.
+
+    Raises [Invalid_argument] if the catalog has no [table_name]; a caller that
+    wants its own error for that checks {!find} first. *)

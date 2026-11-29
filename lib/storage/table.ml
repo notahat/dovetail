@@ -3,13 +3,16 @@
    own [Catalog]. *)
 type t = { kind : Dovetail_core.Relation.kind; rows : Engine.map }
 
+(* The name of the sub-database holding [table_name]'s rows. The [table:]
+   prefix keeps row sub-databases apart from the catalog's own. *)
+let rows_map_name table_name = "table:" ^ table_name
+
 let find environment transaction ~table_name =
   match Catalog.get environment transaction ~table_name with
   | None -> None
   | Some kind -> (
       match
-        Engine.open_map environment transaction
-          ~name:(Catalog.table_subdb_name table_name)
+        Engine.open_map environment transaction ~name:(rows_map_name table_name)
       with
       | Some rows -> Some { kind; rows }
       | None ->
@@ -35,8 +38,7 @@ let create environment transaction ~table_name kind =
     invalid_arg
       (Printf.sprintf "Storage.Table.create: %S already exists" table_name);
   let rows =
-    Engine.create_map environment transaction
-      ~name:(Catalog.table_subdb_name table_name)
+    Engine.create_map environment transaction ~name:(rows_map_name table_name)
   in
   Catalog.put environment transaction ~table_name kind;
   { kind; rows }
@@ -50,3 +52,10 @@ let insert table transaction row =
   | None ->
       Engine.put table.rows transaction ~key ~value;
       Ok ()
+
+let drop environment transaction ~table_name =
+  if Option.is_none (Catalog.get environment transaction ~table_name) then
+    invalid_arg
+      (Printf.sprintf "Storage.Table.drop: %S does not exist" table_name);
+  Engine.drop_map environment transaction ~name:(rows_map_name table_name);
+  Catalog.delete environment transaction ~table_name

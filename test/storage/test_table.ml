@@ -142,6 +142,36 @@ let test_insert_reports_a_duplicate_key_and_keeps_the_original () =
         "original kept" [ first_widget ]
         (Option.to_list (Table.lookup table transaction 1L)))
 
+let test_drop_removes_the_table () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      Table.drop environment transaction ~table_name:"users");
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check bool)
+        "no longer found" true
+        (Option.is_none
+           (Table.find environment transaction ~table_name:"users")))
+
+let test_drop_removes_the_rows () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      Table.drop environment transaction ~table_name:"users");
+  Engine.with_write_transaction environment (fun transaction ->
+      let table =
+        Table.create environment transaction ~table_name:"users" widgets_kind
+      in
+      Table.with_rows table transaction (fun rows ->
+          Alcotest.(check row_list_testable)
+            "recreated table is empty" [] (List.of_seq rows)))
+
+let test_drop_rejects_an_unknown_table () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      Alcotest.check_raises "unknown table"
+        (Invalid_argument "Storage.Table.drop: \"never-created\" does not exist")
+        (fun () ->
+          Table.drop environment transaction ~table_name:"never-created"))
+
 let () =
   Alcotest.run "table"
     [
@@ -182,5 +212,14 @@ let () =
             test_inserted_rows_are_stored_in_key_order;
           Alcotest.test_case "reports a duplicate key and keeps the original"
             `Quick test_insert_reports_a_duplicate_key_and_keeps_the_original;
+        ] );
+      ( "drop",
+        [
+          Alcotest.test_case "removes the table" `Quick
+            test_drop_removes_the_table;
+          Alcotest.test_case "removes the rows" `Quick
+            test_drop_removes_the_rows;
+          Alcotest.test_case "rejects an unknown table" `Quick
+            test_drop_rejects_an_unknown_table;
         ] );
     ]
