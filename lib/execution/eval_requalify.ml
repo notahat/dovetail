@@ -4,12 +4,14 @@ module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 module Term = Dovetail_core.Term
 
-(* The single source of truth for the rule is [Row.requalify_kind]; this
-   wrapper just attaches the operator prefix. *)
+(* [input_row_kind] with every qualifier replaced by [qualifier], by
+   [Row.requalify_kind]'s rule. *)
 let requalify_row_kind ~qualifier input_row_kind =
   match Row.requalify_kind ~qualifier input_row_kind with
   | Ok requalified_row_kind -> requalified_row_kind
-  | Error detail -> failwith (Printf.sprintf "unqualify: %s" detail)
+  | Error _ ->
+      (* Typecheck rejects a [Requalify] whose input repeats a bare name. *)
+      assert false
 
 (* Run [input] and hand [continue] the same value under the requalified
    kind. A relation input passes its row sequence through unchanged with a

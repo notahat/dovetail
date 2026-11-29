@@ -190,11 +190,20 @@ type error =
           best-effort rung classification of the input subtree. The renderer
           turns it into [tables: expected a catalog input, got <actual>], with
           [<actual>] as in "a scalar". *)
-  | Unqualify_input_wrong_rung of { actual : rung }
+  | Requalify_input_wrong_rung of { qualifier : string option; actual : rung }
       (** A [Requalify] operator's input is neither a relation nor a row.
-          [actual] is the best-effort rung classification of the input subtree.
-          The renderer turns it into
-          [unqualify: expected a relation or row input, got <actual>]. *)
+          [qualifier] is the operator's new qualifier, and [actual] is the
+          best-effort rung classification of the input subtree. The renderer
+          turns it into
+          [unqualify: expected a relation or row input, got <actual>] for no
+          qualifier, as the old syntax's [unqualify] writes it, and
+          [as: "q": ...] for the new syntax's [as q]. *)
+  | Requalify_repeated_column of { qualifier : string option; column : string }
+      (** A [Requalify] operator's input has two fields with the bare name
+          [column], which would collide once both take [qualifier]. Emitted once
+          per repeated name, and rendered with the same prefix as
+          [Requalify_input_wrong_rung], as in
+          [as: "q": two attributes named "id"; project or rename one]. *)
   | Insert_source_wrong_rung of { table_name : string; actual : rung }
       (** An [Insert]'s source is neither a relation nor a row: for example a
           type piped into [insert into]. [actual] is the best-effort rung

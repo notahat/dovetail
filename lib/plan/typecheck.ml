@@ -75,7 +75,8 @@ type error =
       column : string;
     }
   | Tables_input_wrong_rung of { actual : rung }
-  | Unqualify_input_wrong_rung of { actual : rung }
+  | Requalify_input_wrong_rung of { qualifier : string option; actual : rung }
+  | Requalify_repeated_column of { qualifier : string option; column : string }
   | Insert_source_wrong_rung of { table_name : string; actual : rung }
   | Restrict_input_wrong_rung of { actual : rung }
   | Project_input_wrong_rung of { actual : rung }
@@ -137,6 +138,12 @@ let render_rung : rung -> string = function
   | Relation -> "a relation"
   | Catalog -> "a catalog"
   | Kind -> "a type"
+
+(* The prefix for a [Requalify] error, naming what the user wrote: the old
+   syntax's [unqualify] for no qualifier, or [as] and the new qualifier. *)
+let requalify_prefix = function
+  | None -> "unqualify"
+  | Some qualifier -> Printf.sprintf "as: %S" qualifier
 
 let render = function
   | Insert_column_mismatch { table_name; missing; extra } ->
@@ -240,9 +247,14 @@ let render = function
   | Tables_input_wrong_rung { actual } ->
       Printf.sprintf "tables: expected a catalog input, got %s"
         (render_rung actual)
-  | Unqualify_input_wrong_rung { actual } ->
-      Printf.sprintf "unqualify: expected a relation or row input, got %s"
+  | Requalify_input_wrong_rung { qualifier; actual } ->
+      Printf.sprintf "%s: expected a relation or row input, got %s"
+        (requalify_prefix qualifier)
         (render_rung actual)
+  | Requalify_repeated_column { qualifier; column } ->
+      Printf.sprintf "%s: two attributes named %S; project or rename one"
+        (requalify_prefix qualifier)
+        column
   | Insert_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "insert: into %S: expected a relation or row input, got %s"
         table_name (render_rung actual)
@@ -855,14 +867,26 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
         | actual -> [ Tables_input_wrong_rung { actual } ]
       in
       input_errors @ rung_errors
-  | Requalify { input; qualifier = _ } ->
+  | Requalify { input; qualifier } ->
       let input_errors = collect_errors ~catalog input in
-      let rung_errors =
-        match rung_of ~catalog input with
-        | Relation | Row -> []
-        | actual -> [ Unqualify_input_wrong_rung { actual } ]
+      (* Every field takes the same qualifier, so two fields collide exactly
+         when they share a bare name. *)
+      let repeated_column_errors row_kind =
+        List.map
+          (fun column -> Requalify_repeated_column { qualifier; column })
+          (repeated_bare_names row_kind)
       in
-      input_errors @ rung_errors
+      let requalify_errors =
+        match term_kind_of ~catalog input with
+        | Relation input_kind -> repeated_column_errors input_kind.row_kind
+        | Row row_kind -> repeated_column_errors row_kind
+        | Scalar _ | Catalog _ | Kind _ ->
+            [
+              Requalify_input_wrong_rung
+                { qualifier; actual = rung_of ~catalog input };
+            ]
+      in
+      input_errors @ requalify_errors
   | Project { input; columns } -> (
       let input_errors = collect_errors ~catalog input in
       match rung_of ~catalog input with

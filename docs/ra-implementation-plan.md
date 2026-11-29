@@ -478,7 +478,15 @@ Smaller findings from the same review:
       `assert false` on an attribute that doesn't resolve, so any operator
       above a `project` with an unknown attribute hits it.
     - **Setting a qualifier**, with the collision check moving from eval
-      time into typecheck for both forms.
+      time into typecheck for both forms. **Done**: typecheck reports
+      `Requalify_repeated_column` once per repeated bare name, and
+      evaluation treats a collision as a broken precondition. The
+      messages follow what the user wrote: `as: "q": two attributes named
+      "id"; project or rename one` for `as`, and `unqualify: ...` for the
+      old syntax's `unqualify`, whose old wording ("collision on \"id\":
+      fields \"users.id\" and \"orders.id\"") gives way to the same form.
+      The rung error is `as: "q": expected a relation or row input, got
+      ...` for `as`.
     - **`as` on a relation in the new syntax**: `as` inside grouping
       parentheses, lowering to `Requalify`, and the hint on the cross
       product error.

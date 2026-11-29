@@ -14,10 +14,11 @@ module Term = Dovetail_core.Term
 
 val requalify_row_kind : qualifier:string option -> Row.kind -> Row.kind
 (** [requalify_row_kind ~qualifier row_kind] replaces the qualifier of every
-    field of [row_kind] with [qualifier]. Raises [Failure] with an [unqualify:]
-    prefix, naming the colliding bare name and both qualified spellings, when
-    two fields share a bare name. Shared with {!Eval_type_op}, which reports the
-    kind of a requalified row without evaluating it. *)
+    field of [row_kind] with [qualifier]. Shared with {!Eval_type_op}, which
+    reports the kind of a requalified row without evaluating it.
+
+    Pre: no two fields of [row_kind] share a bare name. {!Plan.Typecheck} checks
+    this; a violation fails with [assert false]. *)
 
 val evaluate :
   eval:('perm, 'a) Eval_recurse.eval ->
@@ -30,5 +31,5 @@ val evaluate :
 (** [evaluate ~eval environment transaction ~input ~qualifier continue]
     evaluates [input] and hands [continue] the same value with every qualifier
     replaced by [qualifier]: a relation passes its row sequence through
-    unchanged with a new kind; a row rebuilds the [Row.t]. Raises [Failure]
-    naming the colliding bare name if two fields share a bare name. *)
+    unchanged with a new kind; a row rebuilds the [Row.t]. Has the same
+    precondition as {!requalify_row_kind}. *)

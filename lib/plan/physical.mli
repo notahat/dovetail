@@ -163,9 +163,9 @@ type t =
           of [input]'s row kind with [qualifier]; [None] strips them. {!Eval}
           runs the input, builds the new kind, and emits the input's rows
           unchanged under it. Accepts either a relation ({!Term.Relation_value})
-          or a row ({!Term.Row_value}) on the input. Raises [Failure] if two
-          fields share a bare name, since they would then collide; {!kind_of}
-          raises the same way. *)
+          or a row ({!Term.Row_value}) on the input. Two fields that share a
+          bare name would collide; {!Typecheck} rejects that, {!kind_of} raises
+          [Failure] on it, and evaluation assumes it never happens. *)
 
 val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
 (** [kind_of ~catalog plan] returns [plan]'s result kind — the {!Relation.kind}

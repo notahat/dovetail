@@ -557,8 +557,7 @@ let test_unqualify_after_join_strips_qualifiers () =
 let test_unqualify_after_join_rejects_collision () =
   with_query_failure ~label:"collision on bare id"
     ~expected:
-      (Failure
-         "unqualify: collision on \"id\": fields \"users.id\" and \"orders.id\"")
+      (Failure "unqualify: two attributes named \"id\"; project or rename one")
     "users | join orders on users.id = orders.user_id | project users.id, \
      orders.id | unqualify"
 

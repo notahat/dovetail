@@ -53,8 +53,8 @@ type t =
           of [input]'s row kind with [qualifier]; [None] strips them, leaving
           the bare names. [input] is either a relation (yields a relation with
           the same rows under the new kind) or a row (yields a row under the new
-          kind). Fails at eval time -- and at {!Physical.kind_of} time -- when
-          two fields share a bare name, since they would then collide. *)
+          kind). Two fields that share a bare name would collide, which
+          {!Typecheck} reports before the plan runs. *)
   | Type_op of { input : t }
       (** [Type_op { input }] yields [input]'s relation type rather than its
           rows. {!Eval} reads the static {!Relation.kind} via
