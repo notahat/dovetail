@@ -183,6 +183,12 @@ end-to-end tests get their data from the existing test fixtures.
    `users | project name` still prints `users.name` until the new printer
    in step 22. `as` in `project`'s list waits for step 14.
 
+**Detour: step 22 next.** Step 22, the new printer, is being done before
+Phase 3 rather than in Phase 4. Nothing in steps 8 to 21 depends on it, and
+the old output format got in the way of judging the new language. Doing it
+first also gives step 8 a round-trip test: print a result, parse it back.
+The step numbers are unchanged.
+
 ## Phase 3: Features, one at a time
 
 Each step runs from parser to evaluation, making the underlying changes the
@@ -247,7 +253,14 @@ can bring their own data.
     collide, types only for an empty relation, the key marked, and aligned
     columns. It goes in a new module, used only by `` `Ra_next ``. End-to-end
     tests that assert rows are unaffected; tests that assert printed REPL
-    output change.
+    output change. Done before Phase 3 (see the detour note above), in three
+    parts: relations, then types and other values, then aligned columns. The
+    module is `Surface_ra_next.Printer`, next to the parser whose literal
+    syntax it prints.
+    - **Relations.** **Done**: a positional relation literal with bare names
+      except where they collide, the key marked, and types only for an empty
+      relation. Strings are escaped as the parser expects, which the old
+      printer doesn't do.
 23. **Multi-line input**: count brackets while ignoring strings, continue
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.

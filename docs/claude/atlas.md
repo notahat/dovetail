@@ -117,7 +117,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | RA parse entry; roots | `Surface_ra.Parser.parse`; `program_parser` → `pipeline_parser` (`surface_ra/parser.ml`) |
 | RA AST; expression/type-expr entries | `Surface_ra.Ast.t`; `parse_expression`, `parse_row_type`, `parse_relation_type` |
 | RA lower → logical (Join desugaring) | `Surface_ra.Lower.lower` (`surface_ra/lower.ml`) |
-| Redesigned RA parse, AST, lower | `Surface_ra_next.Parser.parse`, `Surface_ra_next.Ast.t`, `Surface_ra_next.Lower.lower` (`surface_ra_next/`) |
+| Redesigned RA parse, AST, lower, print | `Surface_ra_next.Parser.parse`, `Surface_ra_next.Ast.t`, `Surface_ra_next.Lower.lower`, `Surface_ra_next.Printer.format` (`surface_ra_next/`) |
 
 Both parsers use **angstrom** (`open Angstrom`). Both ASTs reference only
 core `Scalar`; all other meaning appears after lowering.
@@ -162,7 +162,8 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | CLI options / flag constants / default env path | `Cli.options`, `Cli.*_flag`, `Cli.default_environment_path` (`frontend/cli.ml`) |
 | REPL loop / orchestration | `Repl.run`, `Repl.process_line` (`frontend/repl.ml`) — see flow-spine |
 | Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
-| Result rendering choice (SQL table vs RA canonical) | `Repl.format_term` |
+| Result rendering choice (SQL table vs RA canonical vs redesigned RA literal) | `Repl.format_term` |
+| Redesigned RA result printer (relation literals) | `Surface_ra_next.Printer.format` (`surface_ra_next/printer.ml`) |
 | psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |
 | `--demo-data` seed script | `Demo_data.script`, `Demo_data.run` (`frontend/demo_data.ml`) |
 | Executable entry point | `bin/main.ml` (`main`) |

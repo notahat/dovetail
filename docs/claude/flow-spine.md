@@ -108,7 +108,8 @@ is handed to the continuation as a `Term.t`, not returned.
 **8. Render.** `format_term` branches on surface for output style only: SQL
 prints a psql-style aligned table (`Sql_table.format`, does **not**
 round-trip), RA prints canonical form that round-trips as RA input
-(`Term.format`).
+(`Term.format`), and the redesigned RA surface prints its own literal syntax
+(`Surface_ra_next.Printer.format`).
 
 ## Forks off the spine
 

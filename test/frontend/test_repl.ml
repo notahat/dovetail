@@ -393,6 +393,19 @@ let test_ra_next_table_name_prints_all_five_rows () =
     (fun name -> check_contains "ra-next users query" output name)
     [ "Alice"; "Bob"; "Carol"; "Dave"; "Eve" ]
 
+let test_ra_next_prints_a_relation_as_a_literal () =
+  let output = run_with_input ~surface:`Ra_next [ "users" ] in
+  check_contains "relation literal" output
+    "{id key, name, email, active}[\n\
+    \  (1, \"Alice\", \"alice@example.com\", true),"
+
+let test_ra_next_prints_an_empty_relation_with_types () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | restrict id > 99" ]
+  in
+  check_contains "empty relation" output
+    "{id: int64 key, name: string, email: string, active: bool}[]"
+
 let test_ra_next_parse_error_continues_loop () =
   let output = run_with_input ~surface:`Ra_next [ "1users"; "users" ] in
   check_contains "ra-next parse error" output "parse error";
@@ -405,8 +418,8 @@ let test_ra_next_parse_error_shows_the_message_after_the_prefix () =
 
 let test_ra_next_cross_call_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, orders)" ] in
-  check_contains "cross heading" output "users.name: string";
-  check_contains "cross heading" output "orders.description: string";
+  check_contains "cross heading" output
+    "{users.id, name, email, active, orders.id, user_id, description, amount}[";
   check_contains "cross row" output "\"Alice\", \"alice@example.com\", true, 1"
 
 let test_self_cross_product_reports_error_and_continues () =
@@ -424,7 +437,7 @@ let test_ra_next_self_cross_product_reports_error () =
 
 let test_ra_next_pipe_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
-  check_contains "pipe heading" output "orders.description: string";
+  check_contains "pipe heading" output "description, amount}[";
   check_contains "pipe row" output "\"Alice\", \"alice@example.com\", true, 1"
 
 let test_ra_next_restrict_keeps_only_matching_rows () =
@@ -477,7 +490,7 @@ let test_ra_next_project_keeps_only_the_named_attributes () =
   let output =
     run_with_input ~surface:`Ra_next [ "users | project name, users.id" ]
   in
-  check_contains "projected heading" output "users.name: string";
+  check_contains "projected heading" output "{name, id}[";
   check_contains "projected row" output "(\"Alice\", 1)";
   Alcotest.(check bool)
     "drops email" false
@@ -603,6 +616,10 @@ let () =
             test_ra_next_session_uses_the_next_prompt;
           Alcotest.test_case "a ra-next table name prints all five rows" `Quick
             test_ra_next_table_name_prints_all_five_rows;
+          Alcotest.test_case "ra-next prints a relation as a literal" `Quick
+            test_ra_next_prints_a_relation_as_a_literal;
+          Alcotest.test_case "ra-next prints an empty relation with types"
+            `Quick test_ra_next_prints_an_empty_relation_with_types;
           Alcotest.test_case "loop continues after a ra-next parse error" `Quick
             test_ra_next_parse_error_continues_loop;
           Alcotest.test_case

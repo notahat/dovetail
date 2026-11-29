@@ -1,0 +1,28 @@
+(** Printer for query results in the redesigned relational-algebra language.
+
+    Prints a result as a literal of the language, so a result shown by the REPL
+    can be pasted back in as input. A relation prints as a positional relation
+    literal: a heading of attribute names in braces, then its rows in brackets,
+    one per line.
+
+    {v
+    {id key, name}[
+      (1, "Alice"),
+      (2, "Bob")
+    ]
+    v}
+
+    - Attributes print by bare name. Only attributes whose bare names collide
+      keep their qualifiers, as in [{users.id, name, orders.id}].
+    - The key attribute is marked [key].
+    - Types are left out of the heading, since the rows make them clear, except
+      for an empty relation, which has no rows to show them:
+      [{id: int64 key, name: string}[]].
+    - Strings print in double quotes, with a backslash before any double quote
+      or backslash inside them, as the parser expects.
+
+    Results other than relations print in the old syntax for now. *)
+
+val format : Format.formatter -> _ Dovetail_core.Term.t -> unit
+(** [format formatter term] writes [term] to [formatter] as described above,
+    with no trailing newline. Materialises a relation's rows. *)

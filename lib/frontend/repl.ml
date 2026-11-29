@@ -71,12 +71,15 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
   physical_plan
 
 (* Render an evaluated [term] to [output] in the surface's result style. The
-   SQL surface shows a result relation as a psql-style table; the RA surface
-   (and any non-relation term) keeps the canonical {!Term.format} form, which
-   round-trips as RA input. No trailing newline -- the caller adds the cut. *)
+   SQL surface shows a result relation as a psql-style table, and the
+   redesigned RA surface prints results as its own literals. The RA surface
+   (and any non-relation SQL term) keeps the canonical {!Term.format} form,
+   which round-trips as RA input. No trailing newline -- the caller adds the
+   cut. *)
 let format_term ~surface output term =
   match (surface, term) with
   | `Sql, Term.Relation_value relation -> Sql_table.format output relation
+  | `Ra_next, _ -> Surface_ra_next.Printer.format output term
   | _ -> Term.format output term
 
 (* Translate [logical_plan] inside [transaction], evaluate the resulting
