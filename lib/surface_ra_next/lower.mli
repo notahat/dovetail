@@ -22,11 +22,13 @@ val lower : Ast.t -> Plan.Logical.t
     [p] holds. [project(r, a, b)] keeps the named attributes of [r], in that
     order. [join(a, b, on: p)] becomes the cross product of [a] and [b]
     restricted by [p], since the plan has no join of its own. [type(r)] is the
-    type of [r].
+    type of [r]. A row literal becomes a row literal plan, which typecheck
+    rejects where an operator needs a relation.
 
     Raises [Failure] for a call to an unknown function, or a call whose
     arguments don't fit its function: the wrong number, a label the function
-    doesn't take or lacks, an expression where it takes a relation, a call where
-    it takes an expression, or anything but a name where it takes an attribute
-    name. [type] of a [type] fails too. Also raises [Failure] when the whole
-    query is an expression rather than a relation. *)
+    doesn't take or lacks, an expression where it takes a relation, a call or a
+    row where it takes an expression, or anything but a name where it takes an
+    attribute name. [type] of a [type] fails too, as does a row with an
+    attribute written twice. Also raises [Failure] when the whole query is an
+    expression rather than a relation. *)

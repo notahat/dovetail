@@ -11,5 +11,7 @@ type t =
   | Or of t * t
   | Not of t
   | Call of { name : string; arguments : argument list }
+  | Row of
+      (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list
 
 and argument = { label : string option; value : t }

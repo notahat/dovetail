@@ -8,6 +8,8 @@
 
 open Angstrom
 module Expression = Dovetail_core.Expression
+module Row = Dovetail_core.Row
+module Scalar = Dovetail_core.Scalar
 
 type error = string
 
@@ -49,19 +51,19 @@ let name =
   else return word
 
 (* [true] or [false]. *)
-let boolean =
+let boolean : Scalar.value t =
   word >>= function
-  | "true" -> return (Ast.Literal (Bool true))
-  | "false" -> return (Ast.Literal (Bool false))
+  | "true" -> return (Scalar.Bool true)
+  | "false" -> return (Scalar.Bool false)
   | _ -> fail "expected true or false"
 
 (* A signed integer: an optional minus sign, then digits. Fails on a value
    that doesn't fit in an int64, rather than wrapping. *)
-let integer =
+let integer : Scalar.value t =
   option "" (string "-") >>= fun sign ->
   take_while1 is_digit <|> fail "expected a digit" >>= fun digits ->
   match Int64.of_string_opt (sign ^ digits) with
-  | Some number -> return (Ast.Literal (Int64 number))
+  | Some number -> return (Scalar.Int64 number)
   | None -> fail "integer out of range"
 
 (* One character of a string: an escaped quote or backslash, or any other
@@ -72,11 +74,30 @@ let string_character =
   <|> satisfy (fun character -> character <> '"' && character <> '\\')
 
 (* A double-quoted string. *)
-let string_literal =
+let string_literal : Scalar.value t =
   char '"' *> commit *> many string_character
   <* (char '"' <|> fail "unterminated string")
-  >>| fun characters ->
-  Ast.Literal (String (String.of_seq (List.to_seq characters)))
+  >>| fun characters -> Scalar.String (String.of_seq (List.to_seq characters))
+
+(* A constant: a string, an integer, [true] or [false]. *)
+let scalar =
+  peek_char >>= function
+  | Some '"' -> string_literal
+  | Some ('-' | '0' .. '9') -> integer
+  | _ -> boolean <|> fail "expected a literal"
+
+(* An attribute's name, bare or qualified, as in [id] or [users.id]. *)
+let attribute_name : Row.column_reference t =
+  name >>= fun first ->
+  char '.' *> commit *> name
+  >>| (fun name : Row.column_reference -> { qualifier = Some first; name })
+  <|> return { Row.qualifier = None; name = first }
+
+(* One attribute of a row literal, with its value, as in [id: 1]. The colon
+   must follow the name with no space between, as a label's does. *)
+let row_field =
+  attribute_name >>= fun attribute ->
+  expect ':' *> whitespace *> scalar >>| fun value -> (attribute, value)
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
@@ -122,12 +143,19 @@ let argument_list expression =
   | _ -> comma_separated (argument expression) )
   <* whitespace <* expect ')'
 
+(* A row literal: one or more comma-separated fields in braces, as in
+   [{id: 1, name: "Alice"}]. *)
+let row =
+  char '{' *> commit *> whitespace *> comma_separated row_field
+  <* whitespace <* expect '}'
+  >>| fun fields -> Ast.Row fields
+
 (* Succeeds when the input starts a value, rather than an operator, a comma,
    a closing parenthesis or the end of the input. Consumes input when it
    succeeds, so it only suits deciding which error to report. *)
 let starts_value =
   peek_char >>= function
-  | Some ('"' | '-' | '(' | '0' .. '9') -> return ()
+  | Some ('"' | '-' | '(' | '{' | '0' .. '9') -> return ()
   | Some character when is_letter character -> (
       word >>= function
       | "and" | "or" -> fail "expected a value"
@@ -149,18 +177,19 @@ let named_value argument_expression =
       *> fail "a call inside an argument needs parentheses"
   <|> return (Ast.Name first)
 
-(* A single value: a literal, a parenthesised expression, or something
-   starting with a name. Parentheses only group, so they leave no node.
-   [expression] parses the expression inside grouping parentheses, and
+(* A single value: a constant, a row, a parenthesised expression, or
+   something starting with a name. Parentheses only group, so they leave no
+   node. [expression] parses the expression inside grouping parentheses, and
    [argument_expression] each argument of a call. *)
 let value ~expression ~argument_expression =
+  let literal = scalar >>| fun value -> Ast.Literal value in
   peek_char >>= function
-  | Some '"' -> string_literal
-  | Some ('-' | '0' .. '9') -> integer
+  | Some ('"' | '-' | '0' .. '9') -> literal
+  | Some '{' -> row
   | Some '(' ->
       char '(' *> commit *> whitespace *> expression <* whitespace <* expect ')'
   | Some character when is_letter character ->
-      boolean <|> named_value argument_expression
+      literal <|> named_value argument_expression
   | _ -> fail "expected a value"
 
 (* A [value], optionally compared with a second one. Only one comparison is

@@ -1,5 +1,6 @@
 module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
+module Row = Dovetail_core.Row
 
 (* The values of [arguments], which must all be positional. Fails, naming
    [function_name], on a named argument. *)
@@ -26,12 +27,27 @@ let positional_arguments ~function_name ~count arguments =
   values
 
 (* The attribute [ast] names, in [project]'s list. *)
-let lower_attribute (ast : Ast.t) : Dovetail_core.Row.column_reference =
+let lower_attribute (ast : Ast.t) : Row.column_reference =
   match ast with
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
-  | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ ->
+  | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ | Row _ ->
       failwith "project: expected an attribute name"
+
+(* The row literal with [fields]. Fails on an attribute that appears twice,
+   qualifier and name alike. *)
+let lower_row fields : Plan.Logical.t =
+  let rec check_for_repeats = function
+    | [] -> ()
+    | (attribute, _) :: rest ->
+        if List.mem_assoc attribute rest then
+          failwith
+            (Printf.sprintf "Row: attribute %s appears twice"
+               (Row.format_column_reference attribute));
+        check_for_repeats rest
+  in
+  check_for_repeats fields;
+  Row_literal { fields }
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table. [context] names
@@ -58,6 +74,8 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
       failwith
         (Printf.sprintf "%s: expected an expression, got a call to %s" context
            name)
+  | Row _ ->
+      failwith (Printf.sprintf "%s: expected an expression, got a row" context)
 
 (* The plan [ast] means in a relation position. [context] names the function
    whose argument this is, or ["Query"] for a whole query, for the error on
@@ -71,6 +89,7 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "join"; arguments } -> lower_join arguments
   | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
+  | Row fields -> lower_row fields
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
         (Printf.sprintf "%s: expected a relation, got an expression" context)

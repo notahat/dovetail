@@ -517,6 +517,15 @@ let test_ra_next_type_prints_the_relation_type () =
   in
   check_contains "relation type" output "[{name: string}]"
 
+let test_ra_next_prints_a_row_literal_as_written () =
+  let row = "{id: 1, name: \"Alice\", active: true}" in
+  let output = run_with_input ~surface:`Ra_next [ row ] in
+  check_contains "row round trip" output ("next> " ^ row)
+
+let test_ra_next_type_of_a_row_is_a_row_type () =
+  let output = run_with_input ~surface:`Ra_next [ "{id: 1} | type" ] in
+  check_contains "row type" output "{id: int64}"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -659,5 +668,9 @@ let () =
             test_ra_next_join_keeps_matching_pairs;
           Alcotest.test_case "ra-next type prints the relation type" `Quick
             test_ra_next_type_prints_the_relation_type;
+          Alcotest.test_case "ra-next prints a row literal as written" `Quick
+            test_ra_next_prints_a_row_literal_as_written;
+          Alcotest.test_case "ra-next type of a row is a row type" `Quick
+            test_ra_next_type_of_a_row_is_a_row_type;
         ] );
     ]

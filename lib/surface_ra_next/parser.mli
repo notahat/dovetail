@@ -3,7 +3,7 @@
     Built on [angstrom]. A query is an expression: a boolean expression or a
     call without parentheses, optionally followed by pipeline stages.
 
-    - A value is a bare name, a qualified name, a literal, a call, or an
+    - A value is a bare name, a qualified name, a literal, a row, a call, or an
       expression in parentheses. The parentheses only group, so they leave no
       node in the AST.
     - A name is a letter followed by any number of letters, digits and
@@ -14,6 +14,10 @@
     - A literal is an int64, with an optional leading minus sign, [true] or
       [false], or a double-quoted string. The only escapes in a string are a
       backslash before a double quote or before another backslash.
+    - A row is one or more comma-separated fields in braces, as in
+      [{id: 1, users.name: "Alice"}]. A field is an attribute name, bare or
+      qualified, followed directly by a colon and then a literal. A row's values
+      must be literals, not expressions.
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
       Comparisons don't chain, so [1 < id < 3] is an error.
     - A boolean expression combines comparisons, or single values, with [not],

@@ -197,6 +197,11 @@ can bring their own data.
 
 8. **Row and relation literals**: rows, relations with named rows, and
    positional relations with a heading. Likely one commit for each.
+   - **Rows.** **Done**: `{id: 1, users.name: "Alice"}` lowers to the
+     existing `Row_literal`. Values are literals only, since nothing needs
+     expressions in a row yet. A row needs at least one attribute, and an
+     attribute written twice is an error. A qualified attribute prints bare
+     unless it collides, so `{users.id: 1}` prints as `{id: 1}`.
 9. **Type literals**: row and relation types, `key`, and empty relations.
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names

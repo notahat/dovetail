@@ -218,6 +218,36 @@ let test_rejects_the_type_of_a_type () =
   check_lowering_fails "type of a type" "type: input is already a type"
     (call "type" [ positional (call "type" [ positional users ]) ])
 
+let test_lowers_a_row_to_a_row_literal () =
+  let fields :
+      (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list =
+    [
+      ({ qualifier = None; name = "id" }, Int64 1L);
+      ({ qualifier = Some "users"; name = "name" }, String "Alice");
+    ]
+  in
+  Alcotest.check logical_testable "{id: 1, users.name: \"Alice\"}"
+    (Row_literal { fields })
+    (Lower.lower (Row fields))
+
+let test_rejects_a_row_with_a_repeated_attribute () =
+  check_lowering_fails "repeated" "Row: attribute users.id appears twice"
+    (Row
+       [
+         ({ qualifier = Some "users"; name = "id" }, Int64 1L);
+         ({ qualifier = None; name = "name" }, String "Alice");
+         ({ qualifier = Some "users"; name = "id" }, Int64 2L);
+       ])
+
+let test_rejects_a_row_where_an_expression_is_expected () =
+  check_lowering_fails "row predicate"
+    "restrict: expected an expression, got a row"
+    (call "restrict"
+       [
+         positional users;
+         positional (Row [ ({ qualifier = None; name = "id" }, Int64 1L) ]);
+       ])
+
 let () =
   Alcotest.run "ra_next_lower"
     [
@@ -278,5 +308,14 @@ let () =
             test_lowers_type_to_a_type_operation;
           Alcotest.test_case "rejects the type of a type" `Quick
             test_rejects_the_type_of_a_type;
+        ] );
+      ( "literals",
+        [
+          Alcotest.test_case "lowers a row to a row literal" `Quick
+            test_lowers_a_row_to_a_row_literal;
+          Alcotest.test_case "rejects a row with a repeated attribute" `Quick
+            test_rejects_a_row_with_a_repeated_attribute;
+          Alcotest.test_case "rejects a row where an expression is expected"
+            `Quick test_rejects_a_row_where_an_expression_is_expected;
         ] );
     ]

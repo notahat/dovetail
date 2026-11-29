@@ -2,6 +2,7 @@
 
 open Dovetail_surface_ra_next
 module Scalar = Dovetail_core.Scalar
+module Row = Dovetail_core.Row
 module Expression = Dovetail_core.Expression
 
 let describe_comparison_operator : Expression.comparison_op -> string = function
@@ -31,6 +32,12 @@ let rec describe : Ast.t -> string = function
   | Call { name; arguments } ->
       Printf.sprintf "Call %s(%s)" name
         (String.concat ", " (List.map describe_argument arguments))
+  | Row fields ->
+      Printf.sprintf "Row {%s}"
+        (String.concat ", " (List.map describe_field fields))
+
+and describe_field (attribute, value) =
+  Row.format_column_reference attribute ^ ": " ^ describe (Literal value)
 
 and describe_argument (argument : Ast.argument) =
   match argument.label with
@@ -447,7 +454,8 @@ let test_rejects_a_call_without_parentheses_inside_an_argument () =
   check_rejects_with "stage argument" message "users | restrict exists orders";
   check_rejects_with "call argument" message "cross(restrict users, orders)";
   check_rejects_with "later argument" message
-    "join users, restrict orders, active"
+    "join users, restrict orders, active";
+  check_rejects_with "row argument" message "users | restrict exists {id: 1}"
 
 let test_suggests_a_space_when_an_operator_follows_a_stage_call () =
   let message name =
@@ -459,6 +467,46 @@ let test_suggests_a_space_when_an_operator_follows_a_stage_call () =
   check_rejects_with "and" (message "restrict") "users | restrict(a or b) and c";
   check_rejects_with "or" (message "restrict") "users | restrict(a) or b";
   check_rejects_with "comparison" (message "f") "users | f(id) = 1"
+
+let bare name : Row.column_reference = { qualifier = None; name }
+
+let test_parses_a_row () =
+  check_parses_to "row"
+    (Row
+       [
+         (bare "id", Int64 1L);
+         (bare "name", String "Alice");
+         (bare "active", Bool true);
+       ])
+    "{id: 1, name: \"Alice\", active: true}"
+
+let test_parses_a_qualified_attribute_in_a_row () =
+  check_parses_to "qualified"
+    (Row [ ({ qualifier = Some "users"; name = "id" }, Int64 1L) ])
+    "{users.id: 1}"
+
+let test_ignores_whitespace_inside_a_row () =
+  check_parses_to "spaced"
+    (Row [ (bare "id", Int64 1L); (bare "name", String "Alice") ])
+    "{ id: 1 , name:\"Alice\" }"
+
+let test_pipes_a_row_into_a_stage () =
+  check_parses_to "piped"
+    (call "type" [ Row [ (bare "id", Int64 1L) ] ])
+    "{id: 1} | type"
+
+let test_reports_a_missing_colon_in_a_row () =
+  check_rejects_with "missing colon" "expected ':'" "{id 1}"
+
+let test_reports_a_row_value_that_is_not_a_literal () =
+  check_rejects_with "name as value" "expected a literal" "{id: other}";
+  check_rejects_with "comparison as value" "expected '}'" "{id: 1 = 1}"
+
+let test_reports_a_missing_closing_brace () =
+  check_rejects_with "unclosed" "expected '}'" "{id: 1"
+
+let test_rejects_an_empty_row () =
+  check_rejects_with "empty" "expected a name" "{}"
 
 let () =
   Alcotest.run "ra_next_parser"
@@ -641,5 +689,23 @@ let () =
           Alcotest.test_case
             "suggests a space when an operator follows a stage call" `Quick
             test_suggests_a_space_when_an_operator_follows_a_stage_call;
+        ] );
+      ( "rows",
+        [
+          Alcotest.test_case "parses a row" `Quick test_parses_a_row;
+          Alcotest.test_case "parses a qualified attribute in a row" `Quick
+            test_parses_a_qualified_attribute_in_a_row;
+          Alcotest.test_case "ignores whitespace inside a row" `Quick
+            test_ignores_whitespace_inside_a_row;
+          Alcotest.test_case "pipes a row into a stage" `Quick
+            test_pipes_a_row_into_a_stage;
+          Alcotest.test_case "reports a missing colon in a row" `Quick
+            test_reports_a_missing_colon_in_a_row;
+          Alcotest.test_case "reports a row value that is not a literal" `Quick
+            test_reports_a_row_value_that_is_not_a_literal;
+          Alcotest.test_case "reports a missing closing brace" `Quick
+            test_reports_a_missing_closing_brace;
+          Alcotest.test_case "rejects an empty row" `Quick
+            test_rejects_an_empty_row;
         ] );
     ]
