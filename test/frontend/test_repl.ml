@@ -268,29 +268,29 @@ let test_sql_eval_error_continues_loop () =
   check_contains "sql eval error" output "error:";
   check_contains "loop continues after sql eval error" output "Alice"
 
-let test_ra_next_table_name_prints_all_five_rows () =
+let test_table_name_prints_all_five_rows () =
   let output = run_with_input [ "users" ] in
   List.iter
-    (fun name -> check_contains "ra-next users query" output name)
+    (fun name -> check_contains "users query" output name)
     [ "Alice"; "Bob"; "Carol"; "Dave"; "Eve" ]
 
-let test_ra_next_prints_a_relation_as_a_literal () =
+let test_prints_a_relation_as_a_literal () =
   let output = run_with_input [ "users" ] in
   check_contains "relation literal" output
     "{id key, name, email, active}[\n\
     \  (1, \"Alice\", \"alice@example.com\", true),"
 
-let test_ra_next_prints_an_empty_relation_with_types () =
+let test_prints_an_empty_relation_with_types () =
   let output = run_with_input [ "users | restrict id > 99" ] in
   check_contains "empty relation" output
     "{id: int64 key, name: string, email: string, active: bool}[]"
 
-let test_ra_next_parse_error_continues_loop () =
+let test_parse_error_continues_loop () =
   let output = run_with_input [ "1users"; "users" ] in
-  check_contains "ra-next parse error" output "parse error";
-  check_contains "loop continues after ra-next parse error" output "Alice"
+  check_contains "parse error" output "parse error";
+  check_contains "loop continues afterparse error" output "Alice"
 
-let test_ra_next_reports_typecheck_errors_that_used_to_crash () =
+let test_reports_typecheck_errors_that_used_to_crash () =
   let output =
     run_with_input
       [
@@ -308,26 +308,26 @@ let test_ra_next_reports_typecheck_errors_that_used_to_crash () =
     "error: cross: expected a relation input, got a row";
   check_contains "loop continues" output "Alice"
 
-let test_ra_next_parse_error_shows_the_message_after_the_prefix () =
+let test_parse_error_shows_the_message_after_the_prefix () =
   let output = run_with_input [ "cross(users, and)" ] in
-  check_contains "ra-next parse error message" output
+  check_contains "parse error message" output
     "parse error: \"and\" is a reserved word"
 
-let test_ra_next_cross_call_prints_combined_rows () =
+let test_cross_call_prints_combined_rows () =
   let output = run_with_input [ "cross(users, orders)" ] in
   check_contains "cross heading" output
     "{users.id, name, email, active, orders.id, user_id, description, amount}[";
   check_contains "cross row" output
     "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
 
-let test_ra_next_self_cross_product_reports_error () =
+let test_self_cross_product_reports_error () =
   let output = run_with_input [ "cross(users, users)" ] in
-  check_contains "ra-next self cross product" output
+  check_contains "self cross product" output
     "error: cross: both sides have \"users.id\", \"users.name\", \
      \"users.email\", \"users.active\"; use `as` to give one side another \
      qualifier"
 
-let test_ra_next_self_join_with_as_pairs_rows () =
+let test_self_join_with_as_pairs_rows () =
   let output =
     run_with_input
       [
@@ -337,7 +337,7 @@ let test_ra_next_self_join_with_as_pairs_rows () =
   in
   check_contains "self join row" output "(\"Alice\", \"alice@example.com\")"
 
-let test_ra_next_exists_keeps_rows_with_a_match () =
+let test_exists_keeps_rows_with_a_match () =
   let output =
     run_with_input
       [ "users | restrict exists(orders | restrict user_id = users.id)" ]
@@ -346,7 +346,7 @@ let test_ra_next_exists_keeps_rows_with_a_match () =
   check_contains "keeps Eve" output "Eve";
   Alcotest.(check bool) "drops Dave" false (contains_substring output "Dave")
 
-let test_ra_next_not_exists_keeps_rows_without_a_match () =
+let test_not_exists_keeps_rows_without_a_match () =
   let output =
     run_with_input
       [ "users | restrict not exists(orders | restrict user_id = users.id)" ]
@@ -354,7 +354,7 @@ let test_ra_next_not_exists_keeps_rows_without_a_match () =
   check_contains "keeps Dave" output "Dave";
   Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
 
-let test_ra_next_exists_asks_to_qualify_an_enclosing_attribute () =
+let test_exists_asks_to_qualify_an_enclosing_attribute () =
   let output =
     run_with_input
       [ "users | restrict exists(orders | restrict email = \"x\")" ]
@@ -363,12 +363,12 @@ let test_ra_next_exists_asks_to_qualify_an_enclosing_attribute () =
     "error: restrict: no attribute \"email\"; qualify it to refer to an \
      enclosing row"
 
-let test_ra_next_exists_rejects_a_subquery_that_writes () =
+let test_exists_rejects_a_subquery_that_writes () =
   let output = run_with_input [ "users | restrict exists(drop(orders))" ] in
   check_contains "write in a subquery" output
     "error: exists: a subquery can't insert, create or drop"
 
-let test_ra_next_in_keeps_rows_whose_value_is_in_the_subquery () =
+let test_in_keeps_rows_whose_value_is_in_the_subquery () =
   let output =
     run_with_input
       [ "users | restrict id in (orders | project user_id) | project name" ]
@@ -376,12 +376,12 @@ let test_ra_next_in_keeps_rows_whose_value_is_in_the_subquery () =
   check_contains "keeps Alice" output "\"Alice\"";
   Alcotest.(check bool) "drops Dave" false (contains_substring output "Dave")
 
-let test_ra_next_in_reports_a_subquery_with_several_attributes () =
+let test_in_reports_a_subquery_with_several_attributes () =
   let output = run_with_input [ "users | restrict id in orders" ] in
   check_contains "attribute count" output
     "error: in: expected a subquery with one attribute, got 4"
 
-let test_ra_next_only_compares_with_the_single_value_of_a_subquery () =
+let test_only_compares_with_the_single_value_of_a_subquery () =
   let output =
     run_with_input
       [
@@ -392,7 +392,7 @@ let test_ra_next_only_compares_with_the_single_value_of_a_subquery () =
   check_contains "keeps Bob" output "\"Bob\"";
   Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
 
-let test_ra_next_only_reports_a_subquery_with_several_rows () =
+let test_only_reports_a_subquery_with_several_rows () =
   let output =
     run_with_input
       [
@@ -401,25 +401,25 @@ let test_ra_next_only_reports_a_subquery_with_several_rows () =
   in
   check_contains "row count" output "only: expected one row, got 2"
 
-let test_ra_next_prints_the_value_of_a_comparison () =
+let test_prints_the_value_of_a_comparison () =
   let output = run_with_input [ "1 < 2" ] in
   check_contains "the comparison holds" output "true"
 
-let test_ra_next_prints_the_value_of_only () =
+let test_prints_the_value_of_only () =
   let output =
     run_with_input [ "only(users | restrict id = 2 | project name)" ]
   in
   check_contains "Bob's name" output "\"Bob\""
 
-let test_ra_next_type_of_an_expression_is_its_scalar_type () =
+let test_type_of_an_expression_is_its_scalar_type () =
   let output = run_with_input [ "1 = 1 | type" ] in
   check_contains "bool" output "bool"
 
-let test_ra_next_reports_an_attribute_in_a_whole_query_expression () =
+let test_reports_an_attribute_in_a_whole_query_expression () =
   let output = run_with_input [ "x = 1" ] in
   check_contains "nothing in scope" output "error: query: unknown column \"x\""
 
-let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
+let test_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =
     run_with_input
       [ "cross(users, orders) | restrict orders.id = orders.user_id" ]
@@ -427,7 +427,7 @@ let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
   check_contains "order 1 belongs to user 1" output "\"Coffee\"";
   Alcotest.(check bool) "no error" false (contains_substring output "error:")
 
-let test_ra_next_exists_joins_against_an_enclosing_row () =
+let test_exists_joins_against_an_enclosing_row () =
   let output =
     run_with_input
       [
@@ -438,13 +438,13 @@ let test_ra_next_exists_joins_against_an_enclosing_row () =
   check_contains "every user has an order with their id" output "\"Dave\"";
   Alcotest.(check bool) "no error" false (contains_substring output "error:")
 
-let test_ra_next_pipe_prints_combined_rows () =
+let test_pipe_prints_combined_rows () =
   let output = run_with_input [ "users | cross(orders)" ] in
   check_contains "pipe heading" output "description, amount}[";
   check_contains "pipe row" output
     "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
 
-let test_ra_next_restrict_keeps_only_matching_rows () =
+let test_restrict_keeps_only_matching_rows () =
   let output = run_with_input [ "users | restrict(users.id <= 2)" ] in
   check_contains "restrict keeps Alice" output "Alice";
   check_contains "restrict keeps Bob" output "Bob";
@@ -452,13 +452,13 @@ let test_ra_next_restrict_keeps_only_matching_rows () =
     "restrict drops Carol" false
     (contains_substring output "Carol")
 
-let test_ra_next_restrict_compares_with_a_bool_literal () =
+let test_restrict_compares_with_a_bool_literal () =
   let output = run_with_input [ "users | restrict(active = false)" ] in
   check_contains "keeps Bob" output "Bob";
   check_contains "keeps Eve" output "Eve";
   Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
 
-let test_ra_next_restrict_combines_conditions () =
+let test_restrict_combines_conditions () =
   let output =
     run_with_input
       [ "users | restrict((id = 1 or id = 2) and not (name = \"Bob\"))" ]
@@ -467,12 +467,12 @@ let test_ra_next_restrict_combines_conditions () =
   Alcotest.(check bool) "drops Bob" false (contains_substring output "Bob");
   Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
 
-let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
+let test_restrict_reports_a_comparison_type_mismatch () =
   let output = run_with_input [ "users | restrict(name = 1)" ] in
   check_contains "comparison type mismatch" output
     "error: restrict: can't compare name (string) with 1 (int64)"
 
-let test_ra_next_runs_stages_without_parentheses () =
+let test_runs_stages_without_parentheses () =
   let output =
     run_with_input
       [
@@ -484,7 +484,7 @@ let test_ra_next_runs_stages_without_parentheses () =
   check_contains "Bob's order" output "Tea";
   Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
 
-let test_ra_next_project_keeps_only_the_named_attributes () =
+let test_project_keeps_only_the_named_attributes () =
   let output = run_with_input [ "users | project name, users.id" ] in
   check_contains "projected heading" output "{name, id key}[";
   check_contains "projected row" output "(\"Alice\", 1)";
@@ -492,7 +492,7 @@ let test_ra_next_project_keeps_only_the_named_attributes () =
     "drops email" false
     (contains_substring output "alice@example.com")
 
-let test_ra_next_join_keeps_matching_pairs () =
+let test_join_keeps_matching_pairs () =
   let output =
     run_with_input
       [
@@ -505,38 +505,38 @@ let test_ra_next_join_keeps_matching_pairs () =
     "drops mismatched pairs" false
     (contains_substring output "(\"Bob\", \"Coffee\")")
 
-let test_ra_next_type_prints_the_relation_type () =
+let test_type_prints_the_relation_type () =
   let output = run_with_input [ "users | project name | type" ] in
   check_contains "relation type" output "[{name: string}]"
 
-let test_ra_next_prints_a_row_literal_as_written () =
+let test_prints_a_row_literal_as_written () =
   let row = "{id: 1, name: \"Alice\", active: true}" in
   let output = run_with_input [ row ] in
   check_contains "row round trip" output ("> " ^ row)
 
-let test_ra_next_type_of_a_row_is_a_row_type () =
+let test_type_of_a_row_is_a_row_type () =
   let output = run_with_input [ "{id: 1} | type" ] in
   check_contains "row type" output "{id: int64}"
 
-let test_ra_next_prints_named_rows_as_a_positional_relation () =
+let test_prints_named_rows_as_a_positional_relation () =
   let output =
     run_with_input [ "[{id: 1, name: \"Alice\"}, {name: \"Bob\", id: 2}]" ]
   in
   check_contains "positional relation" output
     "{id, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
 
-let test_ra_next_restricts_a_relation_literal () =
+let test_restricts_a_relation_literal () =
   let output =
     run_with_input [ "[{id: 1}, {id: 2}, {id: 3}] | restrict id >= 2" ]
   in
   check_contains "kept rows" output "{id}[\n  (2),\n  (3)\n]"
 
-let test_ra_next_reports_a_type_mismatch_between_rows () =
+let test_reports_a_type_mismatch_between_rows () =
   let output = run_with_input [ "[{id: 1}, {id: \"two\"}]" ] in
   check_contains "type mismatch" output
     "error: relation literal: row 1: column \"id\" expects int64, got string"
 
-let test_ra_next_prints_a_positional_relation_with_its_key () =
+let test_prints_a_positional_relation_with_its_key () =
   let output =
     run_with_input [ "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]" ]
   in
@@ -554,7 +554,7 @@ let first_result output =
   in
   String.sub output start (find_end start - start)
 
-let test_ra_next_reads_back_a_printed_relation () =
+let test_reads_back_a_printed_relation () =
   let printed = first_result (run_with_input [ "users" ]) in
   let as_one_line =
     String.map (function '\n' -> ' ' | other -> other) printed
@@ -562,36 +562,36 @@ let test_ra_next_reads_back_a_printed_relation () =
   let reprinted = first_result (run_with_input [ as_one_line ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
-let test_ra_next_reads_back_a_printed_empty_relation () =
+let test_reads_back_a_printed_empty_relation () =
   let printed = first_result (run_with_input [ "users | restrict id > 99" ]) in
   let reprinted = first_result (run_with_input [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
-let test_ra_next_reads_back_a_printed_relation_type () =
+let test_reads_back_a_printed_relation_type () =
   let printed = first_result (run_with_input [ "users | type" ]) in
   let reprinted = first_result (run_with_input [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
-let test_ra_next_reads_back_a_printed_row_type () =
+let test_reads_back_a_printed_row_type () =
   let printed =
     first_result (run_with_input [ "{id: 1, name: \"Alice\"} | type" ])
   in
   let reprinted = first_result (run_with_input [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
-let test_ra_next_checks_values_against_declared_types () =
+let test_checks_values_against_declared_types () =
   let output = run_with_input [ "{id: string}[(\"a\"), (2)]" ] in
   check_contains "declared type mismatch" output
     "error: relation literal: row 1: column \"id\" expects string, got int64"
 
-let test_ra_next_rejects_a_repeated_key_value () =
+let test_rejects_a_repeated_key_value () =
   let output = run_with_input [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ] in
   check_contains "repeated key" output
     "error: relation literal: more than one row has id = 1"
 
 (* The insert reports its count, and a later read in the same session sees
    the new row. *)
-let test_ra_next_insert_into_writes_the_rows () =
+let test_insert_into_writes_the_rows () =
   let output =
     run_with_input
       [
@@ -603,7 +603,7 @@ let test_ra_next_insert_into_writes_the_rows () =
   check_contains "insert count" output "{insert_count}[\n  (1)\n]";
   check_contains "inserted row" output "\"Pretzel\""
 
-let test_ra_next_insert_into_writes_a_row () =
+let test_insert_into_writes_a_row () =
   let output =
     run_with_input
       [
@@ -615,14 +615,14 @@ let test_ra_next_insert_into_writes_a_row () =
   check_contains "insert count" output "{insert_count}[\n  (1)\n]";
   check_contains "inserted row" output "\"Pretzel\""
 
-let test_ra_next_insert_into_an_expression_reports_error () =
+let test_insert_into_an_expression_reports_error () =
   let output =
     run_with_input [ "orders | insert into: (orders | restrict id > 2)" ]
   in
   check_contains "table reference required" output
     "error: insert: expected a table reference, got a relation"
 
-let test_ra_next_create_from_a_relation_copies_the_rows () =
+let test_create_from_a_relation_copies_the_rows () =
   let output =
     run_with_input
       [ "{id key, name}[(1, \"Alice\")] | create archive"; "archive" ]
@@ -630,23 +630,23 @@ let test_ra_next_create_from_a_relation_copies_the_rows () =
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied row" output "{id key, name}[\n  (1, \"Alice\")\n]"
 
-let test_ra_next_create_from_a_table_copies_its_rows () =
+let test_create_from_a_table_copies_its_rows () =
   let output = run_with_input [ "users | create archive"; "archive" ] in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied row" output "\"Alice\""
 
-let test_ra_next_create_from_a_row_type_reports_error () =
+let test_create_from_a_row_type_reports_error () =
   let output = run_with_input [ "{id: int64} | create archive" ] in
   check_contains "row type rejected" output
     "error: create: \"archive\": expected a relation type, got a row type; \
      wrap it in `[ ]`"
 
-let test_ra_next_create_without_a_key_reports_error () =
+let test_create_without_a_key_reports_error () =
   let output = run_with_input [ "{id, name}[(1, \"a\")] | create archive" ] in
   check_contains "no key" output
     "error: create: \"archive\": the type has no key; mark one attribute `key`"
 
-let test_ra_next_create_with_a_string_key_reports_error () =
+let test_create_with_a_string_key_reports_error () =
   let output =
     run_with_input [ "[{name: string key}] | create archive"; "archive" ]
   in
@@ -655,59 +655,59 @@ let test_ra_next_create_with_a_string_key_reports_error () =
      supported";
   check_contains "nothing created" output "unknown table \"archive\""
 
-let test_ra_next_create_named_tables_reports_error () =
+let test_create_named_tables_reports_error () =
   let output = run_with_input [ "users | create tables" ] in
   check_contains "built-in name" output
     "error: create: `tables` is a built-in name"
 
-let test_ra_next_project_of_one_attribute_spelled_two_ways_reports_error () =
+let test_project_of_one_attribute_spelled_two_ways_reports_error () =
   let output = run_with_input [ "users | project name, users.name" ] in
   check_contains "duplicate" output
     "error: project: duplicate column \"users.name\""
 
-let test_ra_next_project_renames_with_as () =
+let test_project_renames_with_as () =
   let output = run_with_input [ "users | project id, name as full_name" ] in
   check_contains "renamed heading" output
     "{id key, full_name}[\n  (1, \"Alice\")"
 
-let test_ra_next_renaming_the_key_attribute_renames_the_key () =
+let test_renaming_the_key_attribute_renames_the_key () =
   let output =
     run_with_input [ "users | project id as user_id, name | type" ]
   in
   check_contains "renamed key" output "[{user_id: int64 key, name: string}]"
 
-let test_ra_next_rename_onto_another_attribute_reports_error () =
+let test_rename_onto_another_attribute_reports_error () =
   let output = run_with_input [ "users | project id, name as id" ] in
   check_contains "duplicate" output
     "error: project: duplicate column \"users.id\""
 
-let test_ra_next_project_keeps_the_key () =
+let test_project_keeps_the_key () =
   let output = run_with_input [ "users | project id, name" ] in
   check_contains "key marked" output "{id key, name}["
 
-let test_ra_next_create_from_a_projection_that_keeps_the_key () =
+let test_create_from_a_projection_that_keeps_the_key () =
   let output =
     run_with_input [ "users | project id, name | create archive"; "archive" ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied rows" output "{id key, name}[\n  (1, \"Alice\")"
 
-let test_ra_next_create_from_a_projection_without_the_key_reports_error () =
+let test_create_from_a_projection_without_the_key_reports_error () =
   let output = run_with_input [ "users | project name | create archive" ] in
   check_contains "no key" output
     "error: create: \"archive\": the type has no key; mark one attribute `key`"
 
-let test_ra_next_tables_lists_the_tables () =
+let test_tables_lists_the_tables () =
   let output = run_with_input [ "tables" ] in
   check_contains "tables heading" output "{name}[";
   check_contains "orders listed" output "(\"orders\")";
   check_contains "users listed" output "(\"users\")"
 
-let test_ra_next_tables_composes_with_restrict () =
+let test_tables_composes_with_restrict () =
   let output = run_with_input [ "tables | restrict name = \"users\"" ] in
   check_contains "only users" output "{name}[\n  (\"users\")\n]"
 
-let test_ra_next_create_from_a_type_makes_an_empty_table () =
+let test_create_from_a_type_makes_an_empty_table () =
   let output =
     run_with_input
       [
@@ -723,25 +723,25 @@ let test_ra_next_create_from_a_type_makes_an_empty_table () =
     Alcotest.fail "no rows copied from orders: output contains \"Coffee\"";
   check_contains "inserted row" output "\"Pretzel\""
 
-let test_ra_next_drop_removes_the_table () =
+let test_drop_removes_the_table () =
   let output = run_with_input [ "drop users"; "users" ] in
   check_contains "drop result" output "{dropped}[\n  (\"users\")\n]";
   check_contains "users is gone" output "error:"
 
-let test_ra_next_drop_of_an_expression_reports_error () =
+let test_drop_of_an_expression_reports_error () =
   let output = run_with_input [ "drop (users | restrict id = 1)" ] in
   check_contains "table reference required" output
     "error: drop: expected a table reference, got a relation"
 
-let test_ra_next_unknown_function_reports_error_and_continues () =
+let test_unknown_function_reports_error_and_continues () =
   let output = run_with_input [ "frobnicate(users)"; "users" ] in
   check_contains "unknown function" output "error: frobnicate: no such function";
   check_contains "loop continues after unknown function" output "Alice"
 
-let test_ra_next_unknown_table_reports_error_and_continues () =
+let test_unknown_table_reports_error_and_continues () =
   let output = run_with_input [ "nonexistent"; "users" ] in
-  check_contains "ra-next unknown table" output "error:";
-  check_contains "loop continues after ra-next unknown table" output "Alice"
+  check_contains "unknown table" output "error:";
+  check_contains "loop continues afterunknown table" output "Alice"
 
 let () =
   Alcotest.run "repl"
@@ -802,159 +802,142 @@ let () =
             test_sql_parse_error_continues_loop;
           Alcotest.test_case "loop continues after a SQL eval error" `Quick
             test_sql_eval_error_continues_loop;
-          Alcotest.test_case "a ra-next table name prints all five rows" `Quick
-            test_ra_next_table_name_prints_all_five_rows;
-          Alcotest.test_case "ra-next prints a relation as a literal" `Quick
-            test_ra_next_prints_a_relation_as_a_literal;
-          Alcotest.test_case "ra-next prints an empty relation with types"
-            `Quick test_ra_next_prints_an_empty_relation_with_types;
-          Alcotest.test_case "loop continues after a ra-next parse error" `Quick
-            test_ra_next_parse_error_continues_loop;
+          Alcotest.test_case "atable name prints all five rows" `Quick
+            test_table_name_prints_all_five_rows;
+          Alcotest.test_case "prints a relation as a literal" `Quick
+            test_prints_a_relation_as_a_literal;
+          Alcotest.test_case "prints an empty relation with types" `Quick
+            test_prints_an_empty_relation_with_types;
+          Alcotest.test_case "loop continues after aparse error" `Quick
+            test_parse_error_continues_loop;
+          Alcotest.test_case "reports typecheck errors that used to crash"
+            `Quick test_reports_typecheck_errors_that_used_to_crash;
+          Alcotest.test_case "aparse error shows the message after the prefix"
+            `Quick test_parse_error_shows_the_message_after_the_prefix;
+          Alcotest.test_case "aunknown table reports an error and continues"
+            `Quick test_unknown_table_reports_error_and_continues;
+          Alcotest.test_case "across call prints the combined rows" `Quick
+            test_cross_call_prints_combined_rows;
+          Alcotest.test_case "aunknown function reports an error and continues"
+            `Quick test_unknown_function_reports_error_and_continues;
+          Alcotest.test_case "aself cross product reports an error" `Quick
+            test_self_cross_product_reports_error;
+          Alcotest.test_case "self join with as pairs rows" `Quick
+            test_self_join_with_as_pairs_rows;
+          Alcotest.test_case "exists keeps rows with a match" `Quick
+            test_exists_keeps_rows_with_a_match;
+          Alcotest.test_case "not exists keeps rows without a match" `Quick
+            test_not_exists_keeps_rows_without_a_match;
+          Alcotest.test_case "exists asks to qualify an enclosing attribute"
+            `Quick test_exists_asks_to_qualify_an_enclosing_attribute;
+          Alcotest.test_case "exists rejects a subquery that writes" `Quick
+            test_exists_rejects_a_subquery_that_writes;
+          Alcotest.test_case "in keeps rows whose value is in the subquery"
+            `Quick test_in_keeps_rows_whose_value_is_in_the_subquery;
+          Alcotest.test_case "in reports a subquery with several attributes"
+            `Quick test_in_reports_a_subquery_with_several_attributes;
           Alcotest.test_case
-            "ra-next reports typecheck errors that used to crash" `Quick
-            test_ra_next_reports_typecheck_errors_that_used_to_crash;
+            "restrict on an equality within one side of a cross" `Quick
+            test_restrict_on_an_equality_within_one_side_of_a_cross;
+          Alcotest.test_case "only compares with the single value of a subquery"
+            `Quick test_only_compares_with_the_single_value_of_a_subquery;
+          Alcotest.test_case "only reports a subquery with several rows" `Quick
+            test_only_reports_a_subquery_with_several_rows;
+          Alcotest.test_case "prints the value of a comparison" `Quick
+            test_prints_the_value_of_a_comparison;
+          Alcotest.test_case "prints the value of only" `Quick
+            test_prints_the_value_of_only;
+          Alcotest.test_case "type of an expression is its scalar type" `Quick
+            test_type_of_an_expression_is_its_scalar_type;
+          Alcotest.test_case "reports an attribute in a whole query expression"
+            `Quick test_reports_an_attribute_in_a_whole_query_expression;
+          Alcotest.test_case "exists joins against an enclosing row" `Quick
+            test_exists_joins_against_an_enclosing_row;
+          Alcotest.test_case "apipe prints the combined rows" `Quick
+            test_pipe_prints_combined_rows;
+          Alcotest.test_case "restrict keeps only matching rows" `Quick
+            test_restrict_keeps_only_matching_rows;
+          Alcotest.test_case "restrict compares with a bool literal" `Quick
+            test_restrict_compares_with_a_bool_literal;
+          Alcotest.test_case "restrict combines conditions" `Quick
+            test_restrict_combines_conditions;
+          Alcotest.test_case "restrict reports a comparison type mismatch"
+            `Quick test_restrict_reports_a_comparison_type_mismatch;
+          Alcotest.test_case "runs stages without parentheses" `Quick
+            test_runs_stages_without_parentheses;
+          Alcotest.test_case "project keeps only the named attributes" `Quick
+            test_project_keeps_only_the_named_attributes;
+          Alcotest.test_case "join keeps matching pairs" `Quick
+            test_join_keeps_matching_pairs;
+          Alcotest.test_case "type prints the relation type" `Quick
+            test_type_prints_the_relation_type;
+          Alcotest.test_case "prints a row literal as written" `Quick
+            test_prints_a_row_literal_as_written;
+          Alcotest.test_case "type of a row is a row type" `Quick
+            test_type_of_a_row_is_a_row_type;
+          Alcotest.test_case "prints named rows as a positional relation" `Quick
+            test_prints_named_rows_as_a_positional_relation;
+          Alcotest.test_case "restricts a relation literal" `Quick
+            test_restricts_a_relation_literal;
+          Alcotest.test_case "reports a type mismatch between rows" `Quick
+            test_reports_a_type_mismatch_between_rows;
+          Alcotest.test_case "prints a positional relation with its key" `Quick
+            test_prints_a_positional_relation_with_its_key;
+          Alcotest.test_case "reads back a printed relation" `Quick
+            test_reads_back_a_printed_relation;
+          Alcotest.test_case "reads back a printed empty relation" `Quick
+            test_reads_back_a_printed_empty_relation;
+          Alcotest.test_case "reads back a printed relation type" `Quick
+            test_reads_back_a_printed_relation_type;
+          Alcotest.test_case "reads back a printed row type" `Quick
+            test_reads_back_a_printed_row_type;
+          Alcotest.test_case "checks values against declared types" `Quick
+            test_checks_values_against_declared_types;
+          Alcotest.test_case "rejects a repeated key value" `Quick
+            test_rejects_a_repeated_key_value;
+          Alcotest.test_case "insert into writes the rows" `Quick
+            test_insert_into_writes_the_rows;
+          Alcotest.test_case "insert into writes a row" `Quick
+            test_insert_into_writes_a_row;
+          Alcotest.test_case "insert into an expression reports an error" `Quick
+            test_insert_into_an_expression_reports_error;
+          Alcotest.test_case "create from a relation copies the rows" `Quick
+            test_create_from_a_relation_copies_the_rows;
+          Alcotest.test_case "create from a type makes an empty table" `Quick
+            test_create_from_a_type_makes_an_empty_table;
+          Alcotest.test_case "tables lists the tables" `Quick
+            test_tables_lists_the_tables;
+          Alcotest.test_case "tables composes with restrict" `Quick
+            test_tables_composes_with_restrict;
+          Alcotest.test_case "create with a string key reports an error" `Quick
+            test_create_with_a_string_key_reports_error;
+          Alcotest.test_case "create named tables reports an error" `Quick
+            test_create_named_tables_reports_error;
+          Alcotest.test_case "project keeps the key" `Quick
+            test_project_keeps_the_key;
+          Alcotest.test_case "project renames with as" `Quick
+            test_project_renames_with_as;
+          Alcotest.test_case "renaming the key attribute renames the key" `Quick
+            test_renaming_the_key_attribute_renames_the_key;
+          Alcotest.test_case "rename onto another attribute reports an error"
+            `Quick test_rename_onto_another_attribute_reports_error;
           Alcotest.test_case
-            "a ra-next parse error shows the message after the prefix" `Quick
-            test_ra_next_parse_error_shows_the_message_after_the_prefix;
+            "project of one attribute spelled two ways reports an error" `Quick
+            test_project_of_one_attribute_spelled_two_ways_reports_error;
+          Alcotest.test_case "create from a projection that keeps the key"
+            `Quick test_create_from_a_projection_that_keeps_the_key;
           Alcotest.test_case
-            "a ra-next unknown table reports an error and continues" `Quick
-            test_ra_next_unknown_table_reports_error_and_continues;
-          Alcotest.test_case "a ra-next cross call prints the combined rows"
-            `Quick test_ra_next_cross_call_prints_combined_rows;
-          Alcotest.test_case
-            "a ra-next unknown function reports an error and continues" `Quick
-            test_ra_next_unknown_function_reports_error_and_continues;
-          Alcotest.test_case "a ra-next self cross product reports an error"
-            `Quick test_ra_next_self_cross_product_reports_error;
-          Alcotest.test_case "ra-next self join with as pairs rows" `Quick
-            test_ra_next_self_join_with_as_pairs_rows;
-          Alcotest.test_case "ra-next exists keeps rows with a match" `Quick
-            test_ra_next_exists_keeps_rows_with_a_match;
-          Alcotest.test_case "ra-next not exists keeps rows without a match"
-            `Quick test_ra_next_not_exists_keeps_rows_without_a_match;
-          Alcotest.test_case
-            "ra-next exists asks to qualify an enclosing attribute" `Quick
-            test_ra_next_exists_asks_to_qualify_an_enclosing_attribute;
-          Alcotest.test_case "ra-next exists rejects a subquery that writes"
-            `Quick test_ra_next_exists_rejects_a_subquery_that_writes;
-          Alcotest.test_case
-            "ra-next in keeps rows whose value is in the subquery" `Quick
-            test_ra_next_in_keeps_rows_whose_value_is_in_the_subquery;
-          Alcotest.test_case
-            "ra-next in reports a subquery with several attributes" `Quick
-            test_ra_next_in_reports_a_subquery_with_several_attributes;
-          Alcotest.test_case
-            "ra-next restrict on an equality within one side of a cross" `Quick
-            test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross;
-          Alcotest.test_case
-            "ra-next only compares with the single value of a subquery" `Quick
-            test_ra_next_only_compares_with_the_single_value_of_a_subquery;
-          Alcotest.test_case "ra-next only reports a subquery with several rows"
-            `Quick test_ra_next_only_reports_a_subquery_with_several_rows;
-          Alcotest.test_case "ra-next prints the value of a comparison" `Quick
-            test_ra_next_prints_the_value_of_a_comparison;
-          Alcotest.test_case "ra-next prints the value of only" `Quick
-            test_ra_next_prints_the_value_of_only;
-          Alcotest.test_case "ra-next type of an expression is its scalar type"
-            `Quick test_ra_next_type_of_an_expression_is_its_scalar_type;
-          Alcotest.test_case
-            "ra-next reports an attribute in a whole query expression" `Quick
-            test_ra_next_reports_an_attribute_in_a_whole_query_expression;
-          Alcotest.test_case "ra-next exists joins against an enclosing row"
-            `Quick test_ra_next_exists_joins_against_an_enclosing_row;
-          Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick
-            test_ra_next_pipe_prints_combined_rows;
-          Alcotest.test_case "ra-next restrict keeps only matching rows" `Quick
-            test_ra_next_restrict_keeps_only_matching_rows;
-          Alcotest.test_case "ra-next restrict compares with a bool literal"
-            `Quick test_ra_next_restrict_compares_with_a_bool_literal;
-          Alcotest.test_case "ra-next restrict combines conditions" `Quick
-            test_ra_next_restrict_combines_conditions;
-          Alcotest.test_case
-            "ra-next restrict reports a comparison type mismatch" `Quick
-            test_ra_next_restrict_reports_a_comparison_type_mismatch;
-          Alcotest.test_case "ra-next runs stages without parentheses" `Quick
-            test_ra_next_runs_stages_without_parentheses;
-          Alcotest.test_case "ra-next project keeps only the named attributes"
-            `Quick test_ra_next_project_keeps_only_the_named_attributes;
-          Alcotest.test_case "ra-next join keeps matching pairs" `Quick
-            test_ra_next_join_keeps_matching_pairs;
-          Alcotest.test_case "ra-next type prints the relation type" `Quick
-            test_ra_next_type_prints_the_relation_type;
-          Alcotest.test_case "ra-next prints a row literal as written" `Quick
-            test_ra_next_prints_a_row_literal_as_written;
-          Alcotest.test_case "ra-next type of a row is a row type" `Quick
-            test_ra_next_type_of_a_row_is_a_row_type;
-          Alcotest.test_case
-            "ra-next prints named rows as a positional relation" `Quick
-            test_ra_next_prints_named_rows_as_a_positional_relation;
-          Alcotest.test_case "ra-next restricts a relation literal" `Quick
-            test_ra_next_restricts_a_relation_literal;
-          Alcotest.test_case "ra-next reports a type mismatch between rows"
-            `Quick test_ra_next_reports_a_type_mismatch_between_rows;
-          Alcotest.test_case "ra-next prints a positional relation with its key"
-            `Quick test_ra_next_prints_a_positional_relation_with_its_key;
-          Alcotest.test_case "ra-next reads back a printed relation" `Quick
-            test_ra_next_reads_back_a_printed_relation;
-          Alcotest.test_case "ra-next reads back a printed empty relation"
-            `Quick test_ra_next_reads_back_a_printed_empty_relation;
-          Alcotest.test_case "ra-next reads back a printed relation type" `Quick
-            test_ra_next_reads_back_a_printed_relation_type;
-          Alcotest.test_case "ra-next reads back a printed row type" `Quick
-            test_ra_next_reads_back_a_printed_row_type;
-          Alcotest.test_case "ra-next checks values against declared types"
-            `Quick test_ra_next_checks_values_against_declared_types;
-          Alcotest.test_case "ra-next rejects a repeated key value" `Quick
-            test_ra_next_rejects_a_repeated_key_value;
-          Alcotest.test_case "ra-next insert into writes the rows" `Quick
-            test_ra_next_insert_into_writes_the_rows;
-          Alcotest.test_case "ra-next insert into writes a row" `Quick
-            test_ra_next_insert_into_writes_a_row;
-          Alcotest.test_case
-            "ra-next insert into an expression reports an error" `Quick
-            test_ra_next_insert_into_an_expression_reports_error;
-          Alcotest.test_case "ra-next create from a relation copies the rows"
-            `Quick test_ra_next_create_from_a_relation_copies_the_rows;
-          Alcotest.test_case "ra-next create from a type makes an empty table"
-            `Quick test_ra_next_create_from_a_type_makes_an_empty_table;
-          Alcotest.test_case "ra-next tables lists the tables" `Quick
-            test_ra_next_tables_lists_the_tables;
-          Alcotest.test_case "ra-next tables composes with restrict" `Quick
-            test_ra_next_tables_composes_with_restrict;
-          Alcotest.test_case "ra-next create with a string key reports an error"
-            `Quick test_ra_next_create_with_a_string_key_reports_error;
-          Alcotest.test_case "ra-next create named tables reports an error"
-            `Quick test_ra_next_create_named_tables_reports_error;
-          Alcotest.test_case "ra-next project keeps the key" `Quick
-            test_ra_next_project_keeps_the_key;
-          Alcotest.test_case "ra-next project renames with as" `Quick
-            test_ra_next_project_renames_with_as;
-          Alcotest.test_case
-            "ra-next renaming the key attribute renames the key" `Quick
-            test_ra_next_renaming_the_key_attribute_renames_the_key;
-          Alcotest.test_case
-            "ra-next rename onto another attribute reports an error" `Quick
-            test_ra_next_rename_onto_another_attribute_reports_error;
-          Alcotest.test_case
-            "ra-next project of one attribute spelled two ways reports an error"
-            `Quick
-            test_ra_next_project_of_one_attribute_spelled_two_ways_reports_error;
-          Alcotest.test_case
-            "ra-next create from a projection that keeps the key" `Quick
-            test_ra_next_create_from_a_projection_that_keeps_the_key;
-          Alcotest.test_case
-            "ra-next create from a projection without the key reports an error"
-            `Quick
-            test_ra_next_create_from_a_projection_without_the_key_reports_error;
-          Alcotest.test_case "ra-next create from a table copies its rows"
-            `Quick test_ra_next_create_from_a_table_copies_its_rows;
-          Alcotest.test_case "ra-next create from a row type reports an error"
-            `Quick test_ra_next_create_from_a_row_type_reports_error;
-          Alcotest.test_case "ra-next create without a key reports an error"
-            `Quick test_ra_next_create_without_a_key_reports_error;
-          Alcotest.test_case "ra-next drop removes the table" `Quick
-            test_ra_next_drop_removes_the_table;
-          Alcotest.test_case "ra-next drop of an expression reports an error"
-            `Quick test_ra_next_drop_of_an_expression_reports_error;
+            "create from a projection without the key reports an error" `Quick
+            test_create_from_a_projection_without_the_key_reports_error;
+          Alcotest.test_case "create from a table copies its rows" `Quick
+            test_create_from_a_table_copies_its_rows;
+          Alcotest.test_case "create from a row type reports an error" `Quick
+            test_create_from_a_row_type_reports_error;
+          Alcotest.test_case "create without a key reports an error" `Quick
+            test_create_without_a_key_reports_error;
+          Alcotest.test_case "drop removes the table" `Quick
+            test_drop_removes_the_table;
+          Alcotest.test_case "drop of an expression reports an error" `Quick
+            test_drop_of_an_expression_reports_error;
         ] );
     ]

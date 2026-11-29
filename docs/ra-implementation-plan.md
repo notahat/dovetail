@@ -264,7 +264,7 @@ steps 28 to 31 needs multi-line input.
        an unknown argument, so it's taken as the environment path, like
        any other unknown flag. The navigation docs got a note that
        `surface_ra` is unused.
-    3. The `ra_next` test names in `test_repl` lose the prefix.
+    3. The `ra_next` test names in `test_repl` lose the prefix. **Done.**
     4. Delete `lib/surface_ra/`, its tests, and the old AST builders in
        `test_helpers`.
     5. Move `lib/surface_ra_next/` into `lib/surface_ra/`.
