@@ -322,7 +322,20 @@ Smaller findings from the same review:
     collide. This replaces the `reject_qualified_source_for_target` "pipe
     through unqualify" rule in `row_writer.ml`. Includes the "expected a
     table reference" check. The matching is shared code, so the old
-    syntax's tests for the rejection error change too.
+    syntax's tests for the rejection error change too. In three parts:
+    - **Matching by bare name.** **Done**, in typecheck, so it covers both
+      syntaxes. Every source is now checked before running, not only a
+      relation literal: first for a repeated bare name ("insert: into
+      \"orders\": two attributes named \"id\"; project or rename one"),
+      then the column set, then the types. The checks are skipped when the
+      source has errors of its own. `Row_writer` no longer rejects a
+      qualified source, so in the old syntax `join ... | project ... |
+      insert into t` works without `unqualify`. Seeded `create table` still
+      rejects one, until step 11. The hint mentions renaming before step 14
+      makes it possible.
+    - **`insert into:` with a relation subject**, and the "expected a table
+      reference" check.
+    - **A row subject.**
 11. **`create` and `drop`**: `create` from a relation or a relation type,
     including `x | type | create t`, whose type typecheck works out before
     running. Errors when the type has no key, for a row type, and for a

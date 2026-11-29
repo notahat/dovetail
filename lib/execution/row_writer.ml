@@ -3,13 +3,13 @@ module Scalar = Dovetail_core.Scalar
 module Row = Dovetail_core.Row
 module Relation = Dovetail_core.Relation
 
-(* Reject any source row whose fields carry qualifiers. Row-writing sinks
-   (insert into, create table from a value pipeline) store rows under bare
-   names, so a qualified source -- typically the output of a join -- is
-   ambiguous: we won't silently drop the qualifier. The error names every
-   offending field and points at the [unqualify] operator as the explicit
-   strip. [error_prefix] is the already-formatted operator-named prefix
-   (e.g. [insert: into "orders"]) the caller supplies. *)
+(* Reject any source row whose fields carry qualifiers. Seeded create table
+   stores rows under bare names, so a qualified source -- typically the
+   output of a join -- is ambiguous: we won't silently drop the qualifier.
+   The error names every offending field and points at the [unqualify]
+   operator as the explicit strip. [error_prefix] is the already-formatted
+   operator-named prefix (e.g. [create table: "orders"]) the caller
+   supplies. *)
 let reject_qualified_source_for_target ~error_prefix ~source_row_kind =
   let qualified_fields =
     List.filter
@@ -31,10 +31,11 @@ let reject_qualified_source_for_target ~error_prefix ~source_row_kind =
             drop qualifiers"
            error_prefix formatted_names)
 
-(* For each target field, find the position in [source_row_kind] that supplies
-   its value. [Plan.Typecheck]'s [Insert_column_mismatch] check rejects any
-   plan whose source is missing a target column, so the missing arm is an
-   upstream-invariant violation by the time this helper runs. *)
+(* For each target field, find the position in [source_row_kind] of the field
+   with the same bare name, which supplies its value. [Plan.Typecheck]
+   rejects an insert whose source is missing a target column or repeats a
+   bare name, so the missing arm is an upstream-invariant violation by the
+   time this helper runs. *)
 let build_source_to_target_position_map ~source_row_kind
     ~(target_kind : Relation.kind) =
   List.map
@@ -94,17 +95,14 @@ let write_one_row ~error_prefix ~target_kind ~target_map ~write_transaction
   Storage.Engine.put target_map write_transaction ~key:key_bytes
     ~value:value_bytes
 
-(* Stream [source_relation]'s rows into [target_table]. Runs the
-   qualifier-rejection check on the source, builds the source-to-target
-   position map once, then iterates source rows through [write_one_row].
-   Returns the number of rows written. [error_prefix] is the already-
-   formatted operator-named prefix (e.g. [insert: into "orders"]) the
-   caller supplies; it appears in every user-facing error this helper or
-   its callees raise. *)
+(* Stream [source_relation]'s rows into [target_table]. Builds the
+   source-to-target position map once, matching columns by bare name, then
+   iterates source rows through [write_one_row]. Returns the number of rows
+   written. [error_prefix] is the already-formatted operator-named prefix
+   (e.g. [insert: into "orders"]) the caller supplies; it appears in every
+   user-facing error this helper or its callees raise. *)
 let write_source_rows_into_table ~error_prefix ~target_kind ~target_map
     ~write_transaction ~(source_relation : _ Relation.t) =
-  reject_qualified_source_for_target ~error_prefix
-    ~source_row_kind:source_relation.kind.row_kind;
   let position_map =
     build_source_to_target_position_map
       ~source_row_kind:source_relation.kind.row_kind ~target_kind

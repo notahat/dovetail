@@ -50,6 +50,12 @@ type error =
           emitted in source row-order. Only fires once [Insert_column_mismatch]
           has not, so [column] is guaranteed to name a column present in both
           source and target. *)
+  | Insert_repeated_column of { table_name : string; column : string }
+      (** The source of an [Insert] has two columns with the bare name [column],
+          such as [users.id] and [orders.id] from a join. Insert matches columns
+          by bare name, so it can't tell which one to write. One error per
+          repeated name. The column-set and kind checks don't run when this
+          fires. *)
   | Unresolved_column of {
       column_reference : Row.column_reference;
       available_row_kind : Row.kind;

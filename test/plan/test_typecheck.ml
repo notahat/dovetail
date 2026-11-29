@@ -127,6 +127,106 @@ let test_insert_with_both_missing_and_unknown_renders_both_halves () =
      colour"
     (Typecheck.render error)
 
+(* [orders_kind]'s columns, qualified to "orders_archive" instead. *)
+let orders_archive_kind : Relation.kind =
+  {
+    orders_kind with
+    row_kind =
+      List.map
+        (fun (field : Row.field) -> { field with qualifier = Some "archive" })
+        orders_kind.row_kind;
+  }
+
+(* A table whose only column shares a bare name with [orders]' [id]. *)
+let users_kind : Relation.kind =
+  {
+    row_kind = [ { name = "id"; kind = Int64; qualifier = Some "users" } ];
+    refinements = [ Primary_key [ "id" ] ];
+  }
+
+let insert_catalog : Catalog.kind =
+  {
+    relation_kinds =
+      [
+        ("orders", orders_kind);
+        ("archive", orders_archive_kind);
+        ("users", users_kind);
+      ];
+  }
+
+let test_insert_from_a_scan_checks_the_columns () =
+  let plan : Logical.t =
+    Insert { table = "orders"; source = Scan { table = "users" } }
+  in
+  let expected : Typecheck.error list =
+    [
+      Insert_column_mismatch
+        {
+          table_name = "orders";
+          missing = [ "description"; "amount" ];
+          extra = [];
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Insert_column_mismatch error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "structured mismatch" expected errors
+
+let test_insert_matches_columns_by_bare_name () =
+  let plan : Logical.t =
+    Insert { table = "orders"; source = Scan { table = "archive" } }
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.fail (String.concat " | " (List.map Typecheck.render errors))
+
+let test_insert_with_a_repeated_bare_name_reports_structured_error () =
+  let plan : Logical.t =
+    Insert
+      {
+        table = "orders";
+        source =
+          CrossProduct
+            {
+              left = Scan { table = "archive" };
+              right = Scan { table = "users" };
+            };
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Insert_repeated_column { table_name = "orders"; column = "id" } ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Insert_repeated_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured repeated column" expected errors
+
+let test_insert_repeated_column_renders_with_insert_prefix () =
+  let error : Typecheck.error =
+    Insert_repeated_column { table_name = "orders"; column = "id" }
+  in
+  Alcotest.(check string)
+    "rendered repeated-column error"
+    "insert: into \"orders\": two attributes named \"id\"; project or rename \
+     one"
+    (Typecheck.render error)
+
+let test_insert_skips_column_checks_when_the_source_has_errors () =
+  let plan : Logical.t =
+    Insert { table = "orders"; source = Scan { table = "ghost" } }
+  in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+  in
+  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the source's error" expected errors
+
 let test_insert_into_unknown_table_reports_structured_error () =
   let plan =
     insert_literal ~table:"widgets" ~pairs:[ ("id", Scalar.Int64 1L) ]
@@ -1296,6 +1396,20 @@ let () =
             test_insert_with_unknown_columns_renders_with_insert_prefix;
           Alcotest.test_case "missing and unknown render together" `Quick
             test_insert_with_both_missing_and_unknown_renders_both_halves;
+        ] );
+      ( "insert column matching",
+        [
+          Alcotest.test_case "checks a scan source's columns" `Quick
+            test_insert_from_a_scan_checks_the_columns;
+          Alcotest.test_case "matches columns by bare name" `Quick
+            test_insert_matches_columns_by_bare_name;
+          Alcotest.test_case "a repeated bare name produces a structured error"
+            `Quick
+            test_insert_with_a_repeated_bare_name_reports_structured_error;
+          Alcotest.test_case "repeated column renders with insert prefix" `Quick
+            test_insert_repeated_column_renders_with_insert_prefix;
+          Alcotest.test_case "skips column checks when the source has errors"
+            `Quick test_insert_skips_column_checks_when_the_source_has_errors;
         ] );
       ( "unknown table",
         [

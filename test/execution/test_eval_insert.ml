@@ -28,8 +28,8 @@ let kind_from_pairs pairs : Relation.kind =
 
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
    with the same target schema as [insert_mutation], but with [qualifier]
-   stamped onto each source field. Lets a test exercise the sink's
-   qualified-input rejection without going through a join. *)
+   stamped onto each source field. Lets a test check that the sink matches
+   columns by bare name without going through a scan or a join. *)
 let insert_mutation_qualified ~table ~qualifier ~pairs : Plan.Physical.t =
   let kind : Relation.kind =
     {
@@ -191,10 +191,10 @@ let test_insert_with_existing_primary_key_raises () =
              Alcotest.(check row_list_testable)
                "orders unchanged after aborted insert" expected_orders_rows rows)))
 
-let test_insert_with_qualified_source_field_is_rejected () =
+let test_insert_writes_a_qualified_source_by_bare_name () =
   with_fixture_environment @@ fun environment ->
   let mutation =
-    insert_mutation_qualified ~table:"orders" ~qualifier:"orders"
+    insert_mutation_qualified ~table:"orders" ~qualifier:"archive"
       ~pairs:
         [
           ("id", Scalar.Int64 9L);
@@ -203,13 +203,13 @@ let test_insert_with_qualified_source_field_is_rejected () =
           ("amount", Scalar.Int64 9L);
         ]
   in
-  Alcotest.check_raises "qualified source rejected"
-    (Failure
-       "insert: into \"orders\": source has qualified field(s) \"orders.id\", \
-        \"orders.user_id\", \"orders.description\", \"orders.amount\"; pipe \
-        through unqualify to drop qualifiers") (fun () ->
-      Storage.Engine.with_write_transaction environment (fun transaction ->
-          Eval.eval environment transaction mutation (fun _ -> ())))
+  Storage.Engine.with_write_transaction environment (fun transaction ->
+      Eval.eval environment transaction mutation
+        (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
+             Alcotest.(check row_list_testable)
+               "qualified source yields insert_count = 1"
+               [ [| Scalar.Int64 1L |] ]
+               (List.of_seq relation.value))))
 
 let () =
   Alcotest.run "eval_insert"
@@ -224,8 +224,7 @@ let () =
           Alcotest.test_case
             "raises and leaves storage untouched on a primary-key collision"
             `Quick test_insert_with_existing_primary_key_raises;
-          Alcotest.test_case
-            "rejects a source row whose fields carry qualifiers" `Quick
-            test_insert_with_qualified_source_field_is_rejected;
+          Alcotest.test_case "writes a qualified source by bare name" `Quick
+            test_insert_writes_a_qualified_source_by_bare_name;
         ] );
     ]

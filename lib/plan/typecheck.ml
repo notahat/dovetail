@@ -19,6 +19,7 @@ type error =
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
+  | Insert_repeated_column of { table_name : string; column : string }
   | Unresolved_column of {
       column_reference : Row.column_reference;
       available_row_kind : Row.kind;
@@ -156,6 +157,10 @@ let render = function
         column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
+  | Insert_repeated_column { table_name; column } ->
+      Printf.sprintf
+        "insert: into %S: two attributes named %S; project or rename one"
+        table_name column
   | Unresolved_column { column_reference; available_row_kind; operator } ->
       let detail =
         match Row.find_field available_row_kind column_reference with
@@ -246,74 +251,89 @@ let render = function
         (render_comparison_op comparison_op)
         (Scalar.kind_to_string kind)
 
-(* Check that [literal_kind]'s field names are a permutation of
+(* The bare names that appear more than once in [row_kind], each once, in
+   order of first appearance. *)
+let rec repeated_bare_names (row_kind : Row.kind) =
+  match row_kind with
+  | [] -> []
+  | field :: rest ->
+      let has_same_name (other : Row.field) = other.name = field.name in
+      let others = List.filter (fun other -> not (has_same_name other)) rest in
+      if List.exists has_same_name rest then
+        field.name :: repeated_bare_names others
+      else repeated_bare_names others
+
+(* Check that no two of [source_row_kind]'s fields share a bare name, since
+   insert matches columns by bare name. Emits one [Insert_repeated_column]
+   per repeated name. *)
+let check_insert_repeated_columns ~table_name ~(source_row_kind : Row.kind) :
+    error list =
+  List.map
+    (fun column -> Insert_repeated_column { table_name; column })
+    (repeated_bare_names source_row_kind)
+
+(* Check that [source_row_kind]'s bare names are a permutation of
    [target_kind]'s. Emits a single [Insert_column_mismatch] carrying both
    halves of the symmetric difference, so the renderer can produce one
    combined message rather than splitting the report into two passes. *)
 let check_insert_columns ~table_name ~(target_kind : Relation.kind)
-    ~(literal_kind : Relation.kind) : error list =
+    ~(source_row_kind : Row.kind) : error list =
   let target_column_names =
     List.map (fun (field : Row.field) -> field.name) target_kind.row_kind
   in
-  let literal_column_names =
-    List.map (fun (field : Row.field) -> field.name) literal_kind.row_kind
+  let source_column_names =
+    List.map (fun (field : Row.field) -> field.name) source_row_kind
   in
   let missing, extra =
     multiset_difference ~expected:target_column_names
-      ~actual:literal_column_names
+      ~actual:source_column_names
   in
   if missing = [] && extra = [] then []
   else [ Insert_column_mismatch { table_name; missing; extra } ]
 
-(* Check that each field in [literal_kind] has the same scalar kind as the
-   target column with the same name. Emits one [Insert_kind_mismatch] per
-   mismatching column, in source row-order.
+(* Check that each field in [source_row_kind] has the same scalar kind as
+   the target column with the same bare name. Emits one
+   [Insert_kind_mismatch] per mismatching column, in source row-order.
 
    Precondition: column names have already agreed via
-   [check_insert_columns], so every literal field has a matching target
+   [check_insert_columns], so every source field has a matching target
    field. *)
 let check_insert_value_kinds ~table_name ~(target_kind : Relation.kind)
-    ~(literal_kind : Relation.kind) : error list =
+    ~(source_row_kind : Row.kind) : error list =
   List.filter_map
-    (fun (literal_field : Row.field) ->
+    (fun (source_field : Row.field) ->
       let target_field =
         List.find
-          (fun (field : Row.field) -> field.name = literal_field.name)
+          (fun (field : Row.field) -> field.name = source_field.name)
           target_kind.row_kind
       in
-      if literal_field.kind = target_field.kind then None
+      if source_field.kind = target_field.kind then None
       else
         Some
           (Insert_kind_mismatch
              {
                table_name;
-               column = literal_field.name;
+               column = source_field.name;
                expected = target_field.kind;
-               actual = literal_field.kind;
+               actual = source_field.kind;
              }))
-    literal_kind.row_kind
+    source_row_kind
 
-(* Errors specific to an [Insert] node: target-table existence first, then
-   (when the table exists) the literal source's column set against the
-   target's, then per-column kind agreement. The kind check is skipped
-   when the column-set check has already failed -- comparing value kinds
-   against mismatched names produces noise. Non-literal sources have no
-   compile-time kind to check against here. *)
-let check_insert ~(catalog : Catalog.kind) ~table ~(source : Logical.t) :
-    error list =
-  match List.assoc_opt table catalog.relation_kinds with
-  | None -> [ Unknown_table { operator = "insert"; table_name = table } ]
-  | Some target_kind -> (
-      match source with
-      | Relation_literal { kind = literal_kind; _ } ->
-          let column_errors =
-            check_insert_columns ~table_name:table ~target_kind ~literal_kind
-          in
-          if column_errors <> [] then column_errors
-          else
-            check_insert_value_kinds ~table_name:table ~target_kind
-              ~literal_kind
-      | _ -> [])
+(* Errors from matching [source_row_kind] against [target_kind] by bare
+   name, qualifiers ignored: repeated bare names first, then the column set,
+   then per-column kinds. Each check runs only when the one before it
+   passed, since comparing mismatched names produces noise. *)
+let check_insert_source_columns ~table_name ~target_kind ~source_row_kind =
+  let repeated_errors =
+    check_insert_repeated_columns ~table_name ~source_row_kind
+  in
+  if repeated_errors <> [] then repeated_errors
+  else
+    let column_errors =
+      check_insert_columns ~table_name ~target_kind ~source_row_kind
+    in
+    if column_errors <> [] then column_errors
+    else check_insert_value_kinds ~table_name ~target_kind ~source_row_kind
 
 (* Fixed result kinds for the mutation and catalog-projecting operators,
    mirroring the values their evaluators hand back. Kept inline here so
@@ -730,6 +750,23 @@ let rung_of ~catalog plan : rung =
   | Catalog _ -> Catalog
   | Kind _ -> Kind
 
+(* Errors specific to an [Insert] node: the target table's existence, then
+   the source's columns matched against the target's by bare name. The
+   column checks run only when [is_source_clean], since a source with
+   errors of its own has a degraded kind that would produce false
+   mismatches, and only for a relation source, since any other rung has
+   already been reported as a rung error. *)
+let check_insert ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
+    ~is_source_clean : error list =
+  match List.assoc_opt table catalog.relation_kinds with
+  | None -> [ Unknown_table { operator = "insert"; table_name = table } ]
+  | Some target_kind -> (
+      match term_kind_of ~catalog source with
+      | Relation source_kind when is_source_clean ->
+          check_insert_source_columns ~table_name:table ~target_kind
+            ~source_row_kind:source_kind.row_kind
+      | Relation _ | Scalar _ | Row _ | Catalog _ | Kind _ -> [])
+
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. *)
 let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
@@ -823,7 +860,10 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
         | Relation -> []
         | actual -> [ Insert_source_wrong_rung { table_name = table; actual } ]
       in
-      let insert_errors = check_insert ~catalog ~table ~source in
+      let insert_errors =
+        check_insert ~catalog ~table ~source
+          ~is_source_clean:(source_errors = [])
+      in
       source_errors @ rung_errors @ insert_errors
 
 let typecheck ~catalog plan =

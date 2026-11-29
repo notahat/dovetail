@@ -172,20 +172,18 @@ let test_insert_into_orders_writes_row_and_reports_count () =
   check_contains "inserted row's description" output "Pretzel";
   check_contains "inserted row's id field" output "(9, 1, \"Pretzel\""
 
-(* A join produces qualified field names, and piping that directly into
-   [insert into] is the prototypical mistake the sink's qualifier check
-   catches. The error names every offending field and points the user
-   at [unqualify] as the explicit strip. *)
-let test_insert_from_join_is_rejected_with_unqualify_hint () =
+(* Insert matches columns by bare name, so a join whose sides both have an
+   [id] is ambiguous. The error names the repeated name. *)
+let test_insert_from_join_with_a_repeated_name_is_rejected () =
   let output =
     run_with_input
       [
         "users | join orders on users.id = orders.user_id | insert into orders";
       ]
   in
-  check_contains "rejects qualified source" output "insert: into \"orders\":";
-  check_contains "names an offending qualified field" output "\"users.id\"";
-  check_contains "points at unqualify" output "unqualify"
+  check_contains "rejects the repeated name" output
+    "error: insert: into \"orders\": two attributes named \"id\"; project or \
+     rename one"
 
 (* A row literal is not a relation, so [insert into] rejects it with an error
    rather than crashing the REPL. *)
@@ -237,18 +235,18 @@ let test_type_over_unqualified_row_prints_the_row_type () =
   check_contains "prints the unqualified row type" output
     "(id: int64, name: string)"
 
-(* The full join | project | unqualify | insert into chain: confirms the
-   downstream sink accepts the upstream pipeline's rows once the qualifiers
-   have been explicitly stripped. The test creates an empty target table
-   inside the same REPL session, runs the chain, and asserts the printed
-   affected-row count matches the join's six matched pairs. *)
-let test_unqualify_unblocks_join_to_insert_chain () =
+(* The full join | project | insert into chain: the sink matches the
+   projected columns to the target's by bare name, so their qualifiers don't
+   get in the way. The test creates an empty target table inside the same
+   REPL session, runs the chain, and asserts the printed affected-row count
+   matches the join's six matched pairs. *)
+let test_join_then_project_inserts_by_bare_name () =
   let output =
     run_with_input
       [
         "(id: int64, user_id: int64, primary key (id)) | create table joined";
         "users | join orders on users.id = orders.user_id | project orders.id, \
-         orders.user_id | unqualify | insert into joined";
+         orders.user_id | insert into joined";
       ]
   in
   check_contains "insert succeeds and reports six affected rows" output "(6)"
@@ -673,9 +671,8 @@ let () =
              relation"
             `Quick test_insert_into_orders_writes_row_and_reports_count;
           Alcotest.test_case
-            "insert into rejects a join's qualified output and suggests \
-             unqualify"
-            `Quick test_insert_from_join_is_rejected_with_unqualify_hint;
+            "insert into rejects a join with a repeated bare name" `Quick
+            test_insert_from_join_with_a_repeated_name_is_rejected;
           Alcotest.test_case
             "insert into rejects a row literal and the loop continues" `Quick
             test_insert_from_row_literal_reports_error_and_continues;
@@ -690,8 +687,8 @@ let () =
           Alcotest.test_case "type over an unqualified row prints the row type"
             `Quick test_type_over_unqualified_row_prints_the_row_type;
           Alcotest.test_case
-            "join | project | unqualify | insert into chain writes the rows"
-            `Quick test_unqualify_unblocks_join_to_insert_chain;
+            "join | project | insert into chain writes the rows by bare name"
+            `Quick test_join_then_project_inserts_by_bare_name;
           Alcotest.test_case
             "[drop table <name>] removes the table and yields a result row"
             `Quick test_drop_table_removes_table_and_reports_status;

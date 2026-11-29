@@ -134,7 +134,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Static kind of a sub-plan's term, every rung | `Typecheck.term_kind_of` (a `Core.Term.kind`), `relation_kind_of`, `expression_kind` |
 | Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
-| Insert shape checks | `check_insert` (`check_insert_columns`, `check_insert_value_kinds`) |
+| Insert shape checks (by bare name, any source) | `check_insert` (`check_insert_repeated_columns`, `check_insert_columns`, `check_insert_value_kinds`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
 
