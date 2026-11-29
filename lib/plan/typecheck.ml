@@ -53,6 +53,8 @@ type error =
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
+  | Relation_literal_unknown_key_column of { column : string }
+  | Relation_literal_repeated_key of { key : (string * Scalar.value) list }
   | Create_table_empty_no_fields of { table_name : string }
   | Create_table_empty_duplicate_field of {
       table_name : string;
@@ -192,6 +194,14 @@ let render = function
         row_index column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
+  | Relation_literal_unknown_key_column { column } ->
+      Printf.sprintf "Relation literal: key column %S is not in the type" column
+  | Relation_literal_repeated_key { key } ->
+      let describe_key_column (column, value) =
+        column ^ " = " ^ Scalar.to_string value
+      in
+      Printf.sprintf "Relation literal: more than one row has %s"
+        (String.concat ", " (List.map describe_key_column key))
   | Create_table_empty_no_fields { table_name } ->
       Printf.sprintf "Create table: %S: column list is empty" table_name
   | Create_table_empty_duplicate_field { table_name; column } ->
@@ -625,6 +635,41 @@ let duplicates_in_order items =
   in
   walk [] [] items
 
+(* Errors in a [Relation_literal]'s key: each key column that isn't a
+   declared column, or else one error per key value that more than one row
+   has, in order of first repeat. A literal with no key has no key errors.
+
+   Precondition: every row has one value per declared column, as Lower
+   guarantees. *)
+let check_relation_literal_key ~(kind : Relation.kind)
+    ~(rows : Scalar.value list list) : error list =
+  let field_names =
+    List.map (fun (field : Row.field) -> field.name) kind.row_kind
+  in
+  let key_names = Relation.primary_key_names kind in
+  let unknown_key_names =
+    List.filter (fun name -> not (List.mem name field_names)) key_names
+  in
+  let key_of row =
+    let named_values = List.combine field_names row in
+    List.map (fun name -> (name, List.assoc name named_values)) key_names
+  in
+  match (key_names, unknown_key_names) with
+  | [], _ -> []
+  | _, [] ->
+      let add_if_new found key =
+        if List.mem key found then found else found @ [ key ]
+      in
+      let repeated_keys =
+        List.fold_left add_if_new []
+          (duplicates_in_order (List.map key_of rows))
+      in
+      List.map (fun key -> Relation_literal_repeated_key { key }) repeated_keys
+  | _, unknown ->
+      List.map
+        (fun column -> Relation_literal_unknown_key_column { column })
+        unknown
+
 (* Run the five static-shape checks on a [Create_table_empty] target
    [kind]: non-empty fields; no duplicate field names; non-empty primary
    key; primary-key columns drawn from the field list; no duplicate
@@ -693,7 +738,9 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       match List.assoc_opt table catalog.relation_kinds with
       | Some _ -> []
       | None -> [ Unknown_table { operator = "Scan"; table_name = table } ])
-  | Relation_literal { kind; rows } -> check_relation_literal ~kind ~rows
+  | Relation_literal { kind; rows } ->
+      check_relation_literal ~kind ~rows
+      @ check_relation_literal_key ~kind ~rows
   | Create_table_empty { table_name; kind } ->
       check_create_table_empty ~table_name kind
   | Scalar_literal _ | Row_literal _ | Relation_type_literal _

@@ -718,6 +718,119 @@ let test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix ()
     "Relation literal: row 0: column \"id\" expects int64, got string"
     (Typecheck.render error)
 
+let keyed_on_id : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = None };
+        { name = "name"; kind = String; qualifier = None };
+      ];
+    refinements = [ Primary_key [ "id" ] ];
+  }
+
+let test_relation_literal_with_a_repeated_key_reports_structured_error () =
+  let plan : Logical.t =
+    Relation_literal
+      {
+        kind = keyed_on_id;
+        rows =
+          [
+            [ Scalar.Int64 1L; Scalar.String "Alice" ];
+            [ Scalar.Int64 2L; Scalar.String "Bob" ];
+            [ Scalar.Int64 1L; Scalar.String "Carol" ];
+          ];
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Relation_literal_repeated_key { key = [ ("id", Scalar.Int64 1L) ] } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Relation_literal_repeated_key error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured repeated key" expected errors
+
+let test_relation_literal_reports_each_repeated_key_once () =
+  let plan : Logical.t =
+    Relation_literal
+      {
+        kind = keyed_on_id;
+        rows =
+          [
+            [ Scalar.Int64 1L; Scalar.String "Alice" ];
+            [ Scalar.Int64 1L; Scalar.String "Bob" ];
+            [ Scalar.Int64 1L; Scalar.String "Carol" ];
+          ];
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Relation_literal_repeated_key { key = [ ("id", Scalar.Int64 1L) ] } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Relation_literal_repeated_key error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "one error for the key" expected errors
+
+let test_relation_literal_repeated_key_renders_the_key () =
+  let error : Typecheck.error =
+    Relation_literal_repeated_key
+      { key = [ ("id", Scalar.Int64 1L); ("name", Scalar.String "Alice") ] }
+  in
+  Alcotest.(check string)
+    "rendered repeated key"
+    "Relation literal: more than one row has id = 1, name = \"Alice\""
+    (Typecheck.render error)
+
+let test_relation_literal_with_distinct_keys_passes () =
+  let plan : Logical.t =
+    Relation_literal
+      {
+        kind = keyed_on_id;
+        rows =
+          [
+            [ Scalar.Int64 1L; Scalar.String "Alice" ];
+            [ Scalar.Int64 2L; Scalar.String "Alice" ];
+          ];
+      }
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got %s"
+        (String.concat "; " (List.map Typecheck.render errors))
+
+let test_relation_literal_with_an_unknown_key_column_reports_structured_error ()
+    =
+  let plan : Logical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
+            refinements = [ Primary_key [ "bogus" ] ];
+          };
+        rows = [ [ Scalar.Int64 1L ] ];
+      }
+  in
+  let expected : Typecheck.error list =
+    [ Relation_literal_unknown_key_column { column = "bogus" } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Relation_literal_unknown_key_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured unknown key column" expected errors
+
+let test_relation_literal_unknown_key_column_renders_the_column () =
+  let error : Typecheck.error =
+    Relation_literal_unknown_key_column { column = "bogus" }
+  in
+  Alcotest.(check string)
+    "rendered unknown key column"
+    "Relation literal: key column \"bogus\" is not in the type"
+    (Typecheck.render error)
+
 let test_tables_over_non_catalog_input_reports_structured_error () =
   (* [Scalar_literal] sits at the scalar rung. [Tables] requires a catalog
      input, so this is a rung mismatch the typechecker should catch. *)
@@ -1268,6 +1381,23 @@ let () =
           Alcotest.test_case
             "kind mismatch renders with Relation literal prefix" `Quick
             test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix;
+        ] );
+      ( "relation literal keys",
+        [
+          Alcotest.test_case "a repeated key value produces a structured error"
+            `Quick
+            test_relation_literal_with_a_repeated_key_reports_structured_error;
+          Alcotest.test_case "reports each repeated key once" `Quick
+            test_relation_literal_reports_each_repeated_key_once;
+          Alcotest.test_case "a repeated key error renders the key" `Quick
+            test_relation_literal_repeated_key_renders_the_key;
+          Alcotest.test_case "distinct key values pass" `Quick
+            test_relation_literal_with_distinct_keys_passes;
+          Alcotest.test_case "an unknown key column produces a structured error"
+            `Quick
+            test_relation_literal_with_an_unknown_key_column_reports_structured_error;
+          Alcotest.test_case "an unknown key column error renders the column"
+            `Quick test_relation_literal_unknown_key_column_renders_the_column;
         ] );
       ( "operator-shape preconditions",
         [

@@ -130,6 +130,14 @@ type error =
           still raises on name-mismatch and missing-/extra-field structural
           problems before this check fires, so [column] always names a real
           declared column. *)
+  | Relation_literal_unknown_key_column of { column : string }
+      (** A [Relation_literal]'s declared key names [column], which isn't one of
+          its declared columns. *)
+  | Relation_literal_repeated_key of { key : (string * Scalar.value) list }
+      (** Two rows of a [Relation_literal] have the same key: each key column
+          paired with the shared value, in key order. One error per repeated key
+          value, however many rows share it. Not checked when the key names an
+          unknown column. *)
   | Create_table_empty_no_fields of { table_name : string }
       (** A [Create_table_empty] declares an empty column list. The user typed a
           type expression like [() | create table foo]; the renderer turns this

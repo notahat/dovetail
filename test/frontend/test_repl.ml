@@ -608,6 +608,14 @@ let test_ra_next_checks_values_against_declared_types () =
   check_contains "declared type mismatch" output
     "error: Relation literal: row 1: column \"id\" expects string, got int64"
 
+let test_ra_next_rejects_a_repeated_key_value () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ]
+  in
+  check_contains "repeated key" output
+    "error: Relation literal: more than one row has id = 1"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -773,5 +781,7 @@ let () =
             test_ra_next_reads_back_a_printed_row_type;
           Alcotest.test_case "ra-next checks values against declared types"
             `Quick test_ra_next_checks_values_against_declared_types;
+          Alcotest.test_case "ra-next rejects a repeated key value" `Quick
+            test_ra_next_rejects_a_repeated_key_value;
         ] );
     ]

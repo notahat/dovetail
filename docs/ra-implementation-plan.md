@@ -267,7 +267,13 @@ before step 10, numbered 9a to 9c so the later step numbers stay put:
   accepted today. Step 13 relies on a key being true, so a literal that
   repeats a key value should be an error. A literal's values are all
   known before it runs, so the check is cheap. Whether literals drop
-  duplicate rows is a separate question, still open.
+  duplicate rows is a separate question, still open. **Done**, in
+  typecheck, so it covers both syntaxes: "Relation literal: more than one
+  row has id = 1", once per repeated key value. Found on the way: the old
+  syntax accepted a key naming a column the type doesn't have, as in
+  `relation (id: int64, primary key (bogus)) { (1) }`, and printed the
+  literal. Typecheck now reports "key column \"bogus\" is not in the
+  type" instead.
 - **9c. Consistent error wording.** Lowering and typecheck word the same
   mistake differently: "restrict: expected an expression, got a type"
   and "Restrict: expected a relation input, got type". Lowering's
