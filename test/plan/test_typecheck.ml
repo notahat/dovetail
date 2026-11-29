@@ -752,6 +752,57 @@ let test_project_with_duplicate_column_reports_structured_error () =
       Alcotest.(check error_list_testable)
         "structured duplicate" expected errors
 
+let test_project_allows_one_attribute_under_two_names () =
+  let plan : Logical.t =
+    Project
+      {
+        input = two_column_literal;
+        columns =
+          [
+            { attribute = { qualifier = None; name = "id" }; new_name = None };
+            {
+              attribute = { qualifier = None; name = "id" };
+              new_name = Some "other";
+            };
+          ];
+      }
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got %s"
+        (String.concat "; " (List.map Typecheck.render errors))
+
+let test_project_rename_onto_another_attribute_reports_duplicate () =
+  let plan : Logical.t =
+    Project
+      {
+        input = two_column_literal;
+        columns =
+          [
+            { attribute = { qualifier = None; name = "id" }; new_name = None };
+            {
+              attribute = { qualifier = None; name = "description" };
+              new_name = Some "id";
+            };
+          ];
+      }
+  in
+  let expected : Typecheck.error list =
+    [
+      Projection_duplicate_column
+        {
+          operator = "project";
+          column_reference = { qualifier = None; name = "id" };
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured duplicate" expected errors
+
 let test_projection_duplicate_renders_with_project_prefix () =
   let error : Typecheck.error =
     Projection_duplicate_column
@@ -1625,6 +1676,10 @@ let () =
             test_project_unknown_column_renders_with_project_prefix;
           Alcotest.test_case "duplicate column produces a structured error"
             `Quick test_project_with_duplicate_column_reports_structured_error;
+          Alcotest.test_case "one attribute under two names is allowed" `Quick
+            test_project_allows_one_attribute_under_two_names;
+          Alcotest.test_case "a rename onto another attribute is a duplicate"
+            `Quick test_project_rename_onto_another_attribute_reports_duplicate;
           Alcotest.test_case "duplicate column renders with Project prefix"
             `Quick test_projection_duplicate_renders_with_project_prefix;
         ] );

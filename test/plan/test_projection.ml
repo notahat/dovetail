@@ -162,13 +162,70 @@ let test_drops_the_key_when_the_key_attribute_is_left_out () =
     "no refinements" 0
     (List.length projected_kind.refinements)
 
-(* Render a projection of [references] to a string via [Projection.format]. *)
-let format_to_string references =
+(* A projection item that keeps the bare attribute [name] as [new_name]. *)
+let renamed name new_name : Projection.item =
+  { attribute = row_column_reference name; new_name = Some new_name }
+
+let test_renames_an_attribute_keeping_its_qualifier () =
+  let projected_kind, _project_row =
+    Projection.resolve users_kind [ renamed "name" "full_name" ]
+  in
+  Alcotest.(check (list (pair (option string) string)))
+    "renamed field"
+    [ (Some "users", "full_name") ]
+    (List.map
+       (fun (field : Row.field) -> (field.qualifier, field.name))
+       projected_kind.row_kind)
+
+let test_renaming_the_key_attribute_renames_the_key () =
+  let projected_kind, _project_row =
+    Projection.resolve users_kind
+      [
+        renamed "id" "user_id";
+        { attribute = row_column_reference "name"; new_name = None };
+      ]
+  in
+  Alcotest.(check (list string))
+    "key renamed" [ "user_id" ]
+    (Relation.primary_key_names projected_kind)
+
+let test_keeps_the_key_under_its_own_name_when_also_projected_renamed () =
+  let projected_kind, _project_row =
+    Projection.resolve users_kind
+      [
+        { attribute = row_column_reference "id"; new_name = None };
+        renamed "id" "other";
+      ]
+  in
+  Alcotest.(check (list string))
+    "key kept" [ "id" ]
+    (Relation.primary_key_names projected_kind)
+
+let test_renamed_attribute_takes_its_value_from_the_input () =
+  let _projected_kind, project_row =
+    Projection.resolve users_kind [ renamed "name" "full_name" ]
+  in
+  Alcotest.(check row_list_testable)
+    "first row"
+    [ [| Scalar.String "Alice" |] ]
+    [ project_row (List.hd users_rows) ]
+
+(* Render [projection] to a string via [Projection.format]. *)
+let format_projection_to_string projection =
   let buffer = Buffer.create 64 in
   let formatter = Format.formatter_of_buffer buffer in
-  Projection.format formatter (Projection.of_references references);
+  Projection.format formatter projection;
   Format.pp_print_flush formatter ();
   Buffer.contents buffer
+
+let test_format_renders_a_rename_with_as () =
+  Alcotest.(check string)
+    "rename renders with as" "name as full_name"
+    (format_projection_to_string [ renamed "name" "full_name" ])
+
+(* Render a projection of [references] to a string via [Projection.format]. *)
+let format_to_string references =
+  format_projection_to_string (Projection.of_references references)
 
 let test_format_single_bare_column () =
   Alcotest.(check string)
@@ -221,6 +278,16 @@ let () =
             test_keeps_the_key_when_the_projection_reorders_attributes;
           Alcotest.test_case "drops the key when the key attribute is left out"
             `Quick test_drops_the_key_when_the_key_attribute_is_left_out;
+          Alcotest.test_case "renames an attribute, keeping its qualifier"
+            `Quick test_renames_an_attribute_keeping_its_qualifier;
+          Alcotest.test_case "renaming the key attribute renames the key" `Quick
+            test_renaming_the_key_attribute_renames_the_key;
+          Alcotest.test_case
+            "keeps the key under its own name when also projected renamed"
+            `Quick
+            test_keeps_the_key_under_its_own_name_when_also_projected_renamed;
+          Alcotest.test_case "renamed attribute takes its value from the input"
+            `Quick test_renamed_attribute_takes_its_value_from_the_input;
         ] );
       ( "format",
         [
@@ -233,5 +300,7 @@ let () =
             test_format_multiple_columns_joined_by_commas;
           Alcotest.test_case "empty projection renders as the empty string"
             `Quick test_format_empty_projection_renders_empty_string;
+          Alcotest.test_case "a rename renders with as" `Quick
+            test_format_renders_a_rename_with_as;
         ] );
     ]

@@ -13,8 +13,7 @@ type item = {
   attribute : Row.column_reference;  (** The input attribute to keep. *)
   new_name : string option;
       (** The name the attribute takes in the result, or [None] to keep its own.
-          Every caller passes [None] for now, and {!resolve} and {!format} don't
-          read it yet. *)
+          A renamed attribute keeps its qualifier. *)
 }
 (** One attribute of a projection. *)
 
@@ -33,9 +32,10 @@ val references : t -> Row.column_reference list
 val format : Format.formatter -> t -> unit
 (** [format formatter projection] writes [projection] as a comma-separated list
     of column references in their source-like form (bare [name] or qualified
-    [qualifier.name]). The empty projection renders as the empty string.
-    Intended for EXPLAIN-style debug printing -- {!Physical.format} renders a
-    [Project] operator's [columns] parameter through this function. *)
+    [qualifier.name]), each followed by [as new_name] when renamed. The empty
+    projection renders as the empty string. Intended for EXPLAIN-style debug
+    printing -- {!Physical.format} renders a [Project] operator's [columns]
+    parameter through this function. *)
 
 val resolve : Relation.kind -> t -> Relation.kind * (Row.value -> Row.value)
 (** [resolve input_kind columns] returns the projected {!Relation.kind} together
@@ -48,10 +48,12 @@ val resolve : Relation.kind -> t -> Relation.kind * (Row.value -> Row.value)
     [List.length columns] array indexes.
 
     The returned kind has its [row_kind] in the order requested by [columns],
-    each field carrying the kind and qualifier it had in [input_kind]. It keeps
-    the input's key when every key attribute is among [columns], since the
-    projected rows are then still unique on it, and has no key otherwise.
+    each field carrying the kind and qualifier it had in [input_kind] and its
+    new name, if any. It keeps the input's key when every key attribute is among
+    [columns], since the projected rows are then still unique on it, and has no
+    key otherwise. A kept key names each key attribute as the result does, using
+    the first occurrence when an attribute is projected more than once.
 
-    Pre: [columns] has been validated by {!Plan.Typecheck} against [input_kind].
-    Every reference resolves uniquely and no reference is duplicated. Violations
-    are caught earlier; the closure may [assert false] if they reach it. *)
+    Pre: every reference in [columns] resolves uniquely against [input_kind].
+    {!Plan.Typecheck} checks this; [resolve] fails with [assert false] if a
+    reference doesn't resolve. *)

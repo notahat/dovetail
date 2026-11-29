@@ -117,12 +117,13 @@ type error =
       operator : string;
       column_reference : Row.column_reference;
     }
-      (** A [Project]'s column list names the same column twice. [operator]
-          names the user-facing operator (today: always ["project"]) and becomes
-          the renderer's prefix; [column_reference] carries the duplicated
-          reference for the renderer to echo back. Emitted once per duplicate
-          occurrence beyond the first, so a column listed three times produces
-          two errors. *)
+      (** A [Project]'s result has two attributes with the same qualifier and
+          name, whether from one attribute listed twice, possibly spelled
+          differently, or from a rename onto another attribute. [operator] names
+          the user-facing operator (today: always ["project"]) and becomes the
+          renderer's prefix; [column_reference] is the repeated result
+          attribute, with its qualifier. Emitted once per duplicate beyond the
+          first, so an attribute listed three times produces two errors. *)
   | Relation_literal_kind_mismatch of {
       row_index : int;
       column : string;

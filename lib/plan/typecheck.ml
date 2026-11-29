@@ -574,31 +574,29 @@ let check_predicate_kind ~operator ~row_kind expression : error list =
   | Some actual_kind ->
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
 
-(* Walk [references] left-to-right, emitting one [Projection_duplicate_column]
-   for every occurrence beyond the first of a reference whose formatted
-   spelling has already been seen. The formatted spelling collapses bare
-   and qualified forms together so ["users.id"] and ["users.id"] count as
-   duplicates regardless of which spelling style appeared first.
-
-   TODO(projection-dedup-by-resolution): the key is the source spelling,
-   so a bare and a qualified reference to the same resolved column
-   ([name] and [users.name]) slip through as distinct and produce two
-   like-named output columns. Deduplicating by resolved column identity
-   would catch that; it needs the input row kind in hand here. *)
-let check_duplicate_columns ~operator references : error list =
+(* Walk a projection's result attributes, [result_row_kind], left-to-right,
+   emitting one [Projection_duplicate_column] for every attribute beyond the
+   first with the same qualifier and name. Checking the result rather than
+   the references as written catches one attribute spelled two ways
+   ([name, users.name]) and a rename onto another attribute
+   ([id, name as id]), and allows one attribute under two names
+   ([id, id as other]). *)
+let check_duplicate_columns ~operator (result_row_kind : Row.kind) : error list
+    =
   let rec walk seen errors = function
     | [] -> List.rev errors
-    | reference :: rest ->
-        let key = Row.format_column_reference reference in
-        if List.mem key seen then
+    | (field : Row.field) :: rest ->
+        let column_reference : Row.column_reference =
+          { qualifier = field.qualifier; name = field.name }
+        in
+        if List.mem column_reference seen then
           walk seen
-            (Projection_duplicate_column
-               { operator; column_reference = reference }
+            (Projection_duplicate_column { operator; column_reference }
             :: errors)
             rest
-        else walk (key :: seen) errors rest
+        else walk (column_reference :: seen) errors rest
   in
-  walk [] [] references
+  walk [] [] result_row_kind
 
 (* For each column reference [references] holds, emit an [Unresolved_column]
    error when it does not resolve to exactly one field of [row_kind].
@@ -869,14 +867,21 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       let input_errors = collect_errors ~catalog input in
       match rung_of ~catalog input with
       | Relation ->
-          let input_row_kind = (relation_kind_of ~catalog input).row_kind in
-          let references = Projection.references columns in
+          let input_kind = relation_kind_of ~catalog input in
           let column_errors =
-            check_column_references ~operator:"project" ~row_kind:input_row_kind
-              references
+            check_column_references ~operator:"project"
+              ~row_kind:input_kind.row_kind
+              (Projection.references columns)
           in
+          (* [Projection.resolve] needs every reference to resolve, so the
+             result is only checked for duplicates when they all do. *)
           let duplicate_errors =
-            check_duplicate_columns ~operator:"project" references
+            if column_errors <> [] then []
+            else
+              let result_kind, _project_row =
+                Projection.resolve input_kind columns
+              in
+              check_duplicate_columns ~operator:"project" result_kind.row_kind
           in
           input_errors @ column_errors @ duplicate_errors
       | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])

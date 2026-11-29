@@ -692,6 +692,13 @@ let test_ra_next_create_named_tables_reports_error () =
   check_contains "built-in name" output
     "error: create: `tables` is a built-in name"
 
+let test_ra_next_project_of_one_attribute_spelled_two_ways_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project name, users.name" ]
+  in
+  check_contains "duplicate" output
+    "error: project: duplicate column \"users.name\""
+
 let test_ra_next_project_keeps_the_key () =
   let output =
     run_with_input ~surface:`Ra_next [ "users | project id, name" ]
@@ -939,6 +946,10 @@ let () =
             `Quick test_ra_next_create_named_tables_reports_error;
           Alcotest.test_case "ra-next project keeps the key" `Quick
             test_ra_next_project_keeps_the_key;
+          Alcotest.test_case
+            "ra-next project of one attribute spelled two ways reports an error"
+            `Quick
+            test_ra_next_project_of_one_attribute_spelled_two_ways_reports_error;
           Alcotest.test_case
             "ra-next create from a projection that keeps the key" `Quick
             test_ra_next_create_from_a_projection_that_keeps_the_key;

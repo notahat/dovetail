@@ -437,7 +437,12 @@ Smaller findings from the same review:
       duplicate check moves to the result's attributes, so
       `project name, name as other` is allowed and `project id, name as id`
       isn't. This also catches `project name, users.name`, which slips
-      through today (`TODO(projection-dedup-by-resolution)`).
+      through today (`TODO(projection-dedup-by-resolution)`). **Done**.
+      The duplicate error now names the result attribute with its
+      qualifier, so `users | project id, id` reports
+      `duplicate column "users.id"` rather than `"id"`, in both syntaxes.
+      When the key attribute is projected twice, the key takes the name of
+      its first occurrence.
     - **Parsing `as`**: a reserved word, and an `As` node in argument
       position.
     - **Lowering `as`**: `project` accepts `attribute as name`, and `as`

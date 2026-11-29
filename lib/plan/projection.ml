@@ -17,41 +17,63 @@ let resolve_column input_row_kind reference =
   | Ok result -> result
   | Error _ -> assert false
 
+let format_item item =
+  let attribute = Row.format_column_reference item.attribute in
+  match item.new_name with
+  | None -> attribute
+  | Some new_name -> Printf.sprintf "%s as %s" attribute new_name
+
 let format formatter columns =
-  let rendered =
-    columns |> references
-    |> List.map Row.format_column_reference
-    |> String.concat ", "
-  in
+  let rendered = columns |> List.map format_item |> String.concat ", " in
   Format.pp_print_string formatter rendered
 
-(* The input's key refinements that survive a projection to
-   [projected_row_kind]: a key survives when every one of its attributes is
-   projected. *)
-let surviving_refinements (input_kind : Relation.kind) projected_row_kind =
-  let is_projected name =
-    List.exists
-      (fun (field : Row.field) -> field.name = name)
-      projected_row_kind
+(* One projected attribute: where it comes from in the input row, the input
+   field it comes from, and the field it becomes in the result. *)
+type resolved_item = {
+  position : int;
+  input_field : Row.field;
+  output_field : Row.field;
+}
+
+let resolve_item input_row_kind item =
+  let position, (input_field : Row.field) =
+    resolve_column input_row_kind item.attribute
   in
-  List.filter
-    (fun (Relation.Primary_key names) -> List.for_all is_projected names)
+  let output_field =
+    match item.new_name with
+    | None -> input_field
+    | Some new_name -> { input_field with name = new_name }
+  in
+  { position; input_field; output_field }
+
+(* The input's key refinements that survive the projection [resolved], with
+   each key attribute under the name it has in the result. A key survives when
+   every one of its attributes is projected. An attribute projected more than
+   once takes the name of its first occurrence. *)
+let surviving_refinements (input_kind : Relation.kind) resolved =
+  let result_name key_name =
+    List.find_map
+      (fun item ->
+        if item.input_field.name = key_name then Some item.output_field.name
+        else None)
+      resolved
+  in
+  List.filter_map
+    (fun (Relation.Primary_key names) ->
+      let result_names = List.map result_name names in
+      if List.mem None result_names then None
+      else Some (Relation.Primary_key (List.filter_map Fun.id result_names)))
     input_kind.refinements
 
 let resolve (input_kind : Relation.kind) columns =
-  let resolved =
-    List.map
-      (fun reference -> resolve_column input_kind.row_kind reference)
-      (references columns)
+  let resolved = List.map (resolve_item input_kind.row_kind) columns in
+  let positions =
+    Array.of_list (List.map (fun item -> item.position) resolved)
   in
-  let projected_row_kind =
-    List.map (fun (_position, field) -> field) resolved
-  in
-  let positions = Array.of_list (List.map fst resolved) in
   let projected_kind : Relation.kind =
     {
-      row_kind = projected_row_kind;
-      refinements = surviving_refinements input_kind projected_row_kind;
+      row_kind = List.map (fun item -> item.output_field) resolved;
+      refinements = surviving_refinements input_kind resolved;
     }
   in
   let project_row (row : Row.value) : Row.value =
