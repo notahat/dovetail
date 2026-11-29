@@ -221,9 +221,33 @@ let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
       refinements = key_refinements key;
     }
 
+(* Names the language gives a value of its own, which a table can't take. *)
+let built_in_names = [ "tables" ]
+
+(* The name of the table [ast] refers to, for an operator such as [insert]
+   that changes a table. Only a bare name is a table reference; anything else
+   fails, naming [context] and what [ast] is instead. Whether the table
+   exists is checked later, by typecheck. *)
+let lower_table_reference ~context (ast : Ast.t) =
+  let got description =
+    failwith
+      (Printf.sprintf "%s: expected a table reference, got %s" context
+         description)
+  in
+  match ast with
+  | Name table_name -> table_name
+  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> got "a type"
+  | Call { name = "exists"; _ } -> got "an expression"
+  | Call _ | Relation _ | Positional_relation _ -> got "a relation"
+  | Row _ -> got "a row"
+  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
+      got "an expression"
+  | As _ -> reject_as ~context
+
 (* The expression [ast] means in an expression position, such as [restrict]'s
-   predicate. A bare name is an attribute here, not a table. [context] names
-   the function whose argument this is, for the error on a call. *)
+   predicate. A bare name is an attribute here, not a table, while
+   [exists]'s argument is a relation. [context] names the function whose
+   argument this is, for the error on any other call. *)
 let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   match ast with
   | Name name -> Column { qualifier = None; name }
@@ -242,6 +266,7 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   | Or (left, right) ->
       Or (lower_expression ~context left, lower_expression ~context right)
   | Not operand -> Not (lower_expression ~context operand)
+  | Call { name = "exists"; arguments } -> lower_exists arguments
   | Call { name; _ } ->
       failwith
         (Printf.sprintf "%s: expected an expression, got a call to %s" context
@@ -255,33 +280,18 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
       failwith (Printf.sprintf "%s: expected an expression, got a type" context)
   | As _ -> reject_as ~context
 
-(* Names the language gives a value of its own, which a table can't take. *)
-let built_in_names = [ "tables" ]
-
-(* The name of the table [ast] refers to, for an operator such as [insert]
-   that changes a table. Only a bare name is a table reference; anything else
-   fails, naming [context] and what [ast] is instead. Whether the table
-   exists is checked later, by typecheck. *)
-let lower_table_reference ~context (ast : Ast.t) =
-  let got description =
-    failwith
-      (Printf.sprintf "%s: expected a table reference, got %s" context
-         description)
-  in
-  match ast with
-  | Name table_name -> table_name
-  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> got "a type"
-  | Call _ | Relation _ | Positional_relation _ -> got "a relation"
-  | Row _ -> got "a row"
-  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
-      got "an expression"
-  | As _ -> reject_as ~context
+(* A subquery, true when its relation has any rows. Whether the argument is
+   read-only is checked later, by typecheck. *)
+and lower_exists arguments : Plan.Logical.t Expression.t =
+  match positional_arguments ~function_name:"exists" ~count:1 arguments with
+  | [ subquery ] -> Exists (lower_relation ~context:"exists" subquery)
+  | _ -> assert false (* positional_arguments checked the count *)
 
 (* The plan [ast] means in a relation position. [as] there gives every
    attribute of the relation a new qualifier. [context] names the function
    whose argument this is, or ["query"] for a whole query, for the error on
    an expression. *)
-let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
+and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   match ast with
   | Name "tables" -> Tables { input = Catalog_source }
   | Name table_name -> Scan { table = table_name }
@@ -293,6 +303,9 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "insert"; arguments } -> lower_insert arguments
   | Call { name = "create"; arguments } -> lower_create arguments
   | Call { name = "drop"; arguments } -> lower_drop arguments
+  | Call { name = "exists"; _ } ->
+      failwith
+        (Printf.sprintf "%s: expected a relation, got an expression" context)
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
   | Relation rows -> lower_relation_literal rows

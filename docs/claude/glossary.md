@@ -73,6 +73,12 @@ the wrong stage's name finds nothing.
   either, depending on where it is written. Renaming an attribute
   happens only inside a projection (`Projection.item.new_name`, written
   `project ... as`); there is no standalone rename operator.
+- **Subquery vs enclosing row.** A subquery is a plan inside an expression
+  (`Expression.Exists`, written `exists(...)`). It runs once per row of the
+  operator holding it, and that row, with any rows around it, are its
+  **enclosing rows** (`~enclosing`, innermost first). Typecheck calls the
+  same stack the `scope`, as row kinds. Only a qualified name reaches an
+  enclosing row; a bare name looks in the innermost row only.
 
 ## Stage verbs
 

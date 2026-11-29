@@ -444,6 +444,39 @@ let test_ra_next_self_join_with_as_pairs_rows () =
   in
   check_contains "self join row" output "(\"Alice\", \"alice@example.com\")"
 
+let test_ra_next_exists_keeps_rows_with_a_match () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | restrict exists(orders | restrict user_id = users.id)" ]
+  in
+  check_contains "keeps Alice" output "Alice";
+  check_contains "keeps Eve" output "Eve";
+  Alcotest.(check bool) "drops Dave" false (contains_substring output "Dave")
+
+let test_ra_next_not_exists_keeps_rows_without_a_match () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | restrict not exists(orders | restrict user_id = users.id)" ]
+  in
+  check_contains "keeps Dave" output "Dave";
+  Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
+
+let test_ra_next_exists_asks_to_qualify_an_enclosing_attribute () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | restrict exists(orders | restrict email = \"x\")" ]
+  in
+  check_contains "qualify hint" output
+    "error: restrict: no attribute \"email\"; qualify it to refer to an \
+     enclosing row"
+
+let test_ra_next_exists_rejects_a_subquery_that_writes () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | restrict exists(drop(orders))" ]
+  in
+  check_contains "write in a subquery" output
+    "error: exists: a subquery can't insert, create or drop"
+
 let test_ra_next_pipe_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
   check_contains "pipe heading" output "description, amount}[";
@@ -916,6 +949,15 @@ let () =
             `Quick test_ra_next_self_cross_product_reports_error;
           Alcotest.test_case "ra-next self join with as pairs rows" `Quick
             test_ra_next_self_join_with_as_pairs_rows;
+          Alcotest.test_case "ra-next exists keeps rows with a match" `Quick
+            test_ra_next_exists_keeps_rows_with_a_match;
+          Alcotest.test_case "ra-next not exists keeps rows without a match"
+            `Quick test_ra_next_not_exists_keeps_rows_without_a_match;
+          Alcotest.test_case
+            "ra-next exists asks to qualify an enclosing attribute" `Quick
+            test_ra_next_exists_asks_to_qualify_an_enclosing_attribute;
+          Alcotest.test_case "ra-next exists rejects a subquery that writes"
+            `Quick test_ra_next_exists_rejects_a_subquery_that_writes;
           Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick
             test_ra_next_pipe_prints_combined_rows;
           Alcotest.test_case "ra-next restrict keeps only matching rows" `Quick

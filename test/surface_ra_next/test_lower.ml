@@ -149,6 +149,35 @@ let test_rejects_a_call_where_an_expression_is_expected () =
 let users : Ast.t = Name "users"
 let orders : Ast.t = Name "orders"
 
+let test_lowers_exists_to_a_subquery () =
+  Alcotest.check logical_testable "restrict(users, exists(orders))"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate = Exists (Scan { table = "orders" });
+       })
+    (Lower.lower
+       (call "restrict"
+          [ positional users; positional (call "exists" [ positional orders ]) ]))
+
+let test_rejects_exists_with_two_arguments () =
+  check_lowering_fails "two arguments" "exists: expected 1 argument, got 2"
+    (call "restrict"
+       [
+         positional users;
+         positional (call "exists" [ positional orders; positional users ]);
+       ])
+
+let test_rejects_exists_where_a_relation_is_expected () =
+  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+    (call "cross"
+       [ positional users; positional (call "exists" [ positional orders ]) ])
+
+let test_rejects_exists_as_a_table_reference () =
+  check_lowering_fails "drop"
+    "drop: expected a table reference, got an expression"
+    (call "drop" [ positional (call "exists" [ positional orders ]) ])
+
 let test_lowers_project_to_a_projection () =
   Alcotest.check logical_testable "project(users, name, users.id)"
     (Project
@@ -659,6 +688,17 @@ let () =
             test_rejects_an_expression_as_the_whole_query;
           Alcotest.test_case "rejects a call where an expression is expected"
             `Quick test_rejects_a_call_where_an_expression_is_expected;
+        ] );
+      ( "exists",
+        [
+          Alcotest.test_case "lowers exists to a subquery" `Quick
+            test_lowers_exists_to_a_subquery;
+          Alcotest.test_case "rejects exists with two arguments" `Quick
+            test_rejects_exists_with_two_arguments;
+          Alcotest.test_case "rejects exists where a relation is expected"
+            `Quick test_rejects_exists_where_a_relation_is_expected;
+          Alcotest.test_case "rejects exists as a table reference" `Quick
+            test_rejects_exists_as_a_table_reference;
         ] );
       ( "operators",
         [

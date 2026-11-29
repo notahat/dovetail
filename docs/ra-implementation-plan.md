@@ -575,6 +575,8 @@ Smaller findings from the same review:
       only filter and nested-loop join take the enclosing rows and the
       `Eval_recurse.eval_subquery` record.
     - **Lowering** `exists(...)` in the new syntax, with REPL tests.
+      **Done**: no parser change was needed. `exists` where a relation or a
+      table is expected reports that it got an expression.
     - **Guarding the indexed-join rewrite** so it fires only when the
       outer key column belongs to the join's outer side, not to an
       enclosing row.
