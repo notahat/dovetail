@@ -185,20 +185,18 @@ let test_insert_from_join_with_a_repeated_name_is_rejected () =
     "error: insert: into \"orders\": two attributes named \"id\"; project or \
      rename one"
 
-(* A row literal is not a relation, so [insert into] rejects it with an error
-   rather than crashing the REPL. *)
-let test_insert_from_row_literal_reports_error_and_continues () =
+(* [insert into] accepts a row as well as a relation, writing it as one row. *)
+let test_insert_from_row_literal_writes_the_row () =
   let output =
     run_with_input
       [
         "(id = 9, user_id = 1, description = \"Pretzel\", amount = 4) | insert \
          into orders";
-        "users";
+        "orders | restrict id = 9";
       ]
   in
-  check_contains "rejects the row input" output
-    "error: insert: into \"orders\": expected a relation input, got a row";
-  check_contains "loop continues after the error" output "Alice"
+  check_contains "insert count" output "(1)";
+  check_contains "inserted row" output "(9, 1, \"Pretzel\", 4)"
 
 (* A row literal is not a relation, so [restrict] rejects it with an error
    rather than crashing the REPL. *)
@@ -628,6 +626,18 @@ let test_ra_next_insert_into_writes_the_rows () =
   check_contains "insert count" output "{insert_count}[\n  (1)\n]";
   check_contains "inserted row" output "\"Pretzel\""
 
+let test_ra_next_insert_into_writes_a_row () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "{id: 9, user_id: 1, description: \"Pretzel\", amount: 4} | insert \
+         into: orders";
+        "orders | restrict id = 9";
+      ]
+  in
+  check_contains "insert count" output "{insert_count}[\n  (1)\n]";
+  check_contains "inserted row" output "\"Pretzel\""
+
 let test_ra_next_insert_into_an_expression_reports_error () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -695,9 +705,8 @@ let () =
           Alcotest.test_case
             "insert into rejects a join with a repeated bare name" `Quick
             test_insert_from_join_with_a_repeated_name_is_rejected;
-          Alcotest.test_case
-            "insert into rejects a row literal and the loop continues" `Quick
-            test_insert_from_row_literal_reports_error_and_continues;
+          Alcotest.test_case "insert into writes a row literal as one row"
+            `Quick test_insert_from_row_literal_writes_the_row;
           Alcotest.test_case
             "restrict rejects a row literal and the loop continues" `Quick
             test_restrict_over_row_literal_reports_error_and_continues;
@@ -804,6 +813,8 @@ let () =
             test_ra_next_rejects_a_repeated_key_value;
           Alcotest.test_case "ra-next insert into writes the rows" `Quick
             test_ra_next_insert_into_writes_the_rows;
+          Alcotest.test_case "ra-next insert into writes a row" `Quick
+            test_ra_next_insert_into_writes_a_row;
           Alcotest.test_case
             "ra-next insert into an expression reports an error" `Quick
             test_ra_next_insert_into_an_expression_reports_error;

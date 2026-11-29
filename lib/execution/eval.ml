@@ -34,8 +34,8 @@ let rec eval environment transaction plan continue =
   | IndexLookup { table; key } ->
       Eval_index_lookup.evaluate environment transaction ~table ~key continue
   | Insert { table; source } ->
-      Eval_insert.evaluate ~eval_relation environment transaction
-        ~target_table:table ~source continue
+      Eval_insert.evaluate ~eval environment transaction ~target_table:table
+        ~source continue
   | NestedLoopJoin { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation environment transaction
         ~left ~right ~predicate continue

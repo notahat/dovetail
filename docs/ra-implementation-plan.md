@@ -341,7 +341,11 @@ Smaller findings from the same review:
       decides that from the syntax alone. Typecheck's insert messages still
       differ from the design doc's: "missing column(s): ..." rather than
       "orders has no attribute `isbn`".
-    - **A row subject.**
+    - **A row subject.** **Done**: `{id: 4, ...} | insert into: t` writes
+      one row, its attributes matched by bare name as a relation's are.
+      Typecheck and `Eval_insert` are shared, so the old syntax's
+      `(id = 4, ...) | insert into t` works too. Any other input, such as a
+      type, reports "expected a relation or row input".
 11. **`create` and `drop`**: `create` from a relation or a relation type,
     including `x | type | create t`, whose type typecheck works out before
     running. Errors when the type has no key, for a row type, and for a

@@ -972,28 +972,60 @@ let test_unqualify_input_wrong_rung_renders_with_unqualify_prefix () =
     "unqualify: expected a relation or row input, got a catalog"
     (Typecheck.render error)
 
-let test_insert_from_row_input_reports_structured_error () =
-  (* [Row_literal] sits at the row rung. [Insert] writes the rows of a
-     relation, so a lone row is a rung mismatch. *)
+let test_insert_from_scalar_input_reports_structured_error () =
   let plan : Logical.t =
-    Insert
-      {
-        table = "orders";
-        source =
-          Row_literal
-            {
-              fields = [ ({ qualifier = None; name = "id" }, Scalar.Int64 9L) ];
-            };
-      }
+    Insert { table = "orders"; source = Scalar_literal (Scalar.Int64 9L) }
   in
   let expected : Typecheck.error list =
-    [ Insert_source_wrong_rung { table_name = "orders"; actual = Row } ]
+    [ Insert_source_wrong_rung { table_name = "orders"; actual = Scalar } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
   | Ok _ -> Alcotest.fail "expected an Insert_source_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured insert rung error" expected errors
+
+(* An [Insert] of a row literal with [fields], into [orders]. *)
+let insert_row fields : Logical.t =
+  let field (name, value) : Row.column_reference * Scalar.value =
+    ({ qualifier = None; name }, value)
+  in
+  Insert
+    {
+      table = "orders";
+      source = Row_literal { fields = List.map field fields };
+    }
+
+let test_insert_accepts_a_row_with_the_target's_columns () =
+  let plan =
+    insert_row
+      [
+        ("amount", Scalar.Int64 4L);
+        ("id", Scalar.Int64 9L);
+        ("description", Scalar.String "Pretzel");
+      ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.fail (String.concat " | " (List.map Typecheck.render errors))
+
+let test_insert_checks_a_row's_columns () =
+  let plan = insert_row [ ("id", Scalar.Int64 9L) ] in
+  let expected : Typecheck.error list =
+    [
+      Insert_column_mismatch
+        {
+          table_name = "orders";
+          missing = [ "description"; "amount" ];
+          extra = [];
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Insert_column_mismatch error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "structured mismatch" expected errors
 
 (* A one-field row literal, used as a non-relation input in the rung tests
    below. *)
@@ -1174,11 +1206,11 @@ let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
 
 let test_insert_source_wrong_rung_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Insert_source_wrong_rung { table_name = "orders"; actual = Row }
+    Insert_source_wrong_rung { table_name = "orders"; actual = Scalar }
   in
   Alcotest.(check string)
     "rendered insert rung error"
-    "insert: into \"orders\": expected a relation input, got a row"
+    "insert: into \"orders\": expected a relation or row input, got a scalar"
     (Typecheck.render error)
 
 let test_restrict_ambiguous_bare_renders_with_match_list () =
@@ -1527,8 +1559,12 @@ let () =
             "Unqualify rung error renders with Unqualify prefix" `Quick
             test_unqualify_input_wrong_rung_renders_with_unqualify_prefix;
           Alcotest.test_case
-            "Insert from a row input produces a structured error" `Quick
-            test_insert_from_row_input_reports_structured_error;
+            "Insert from a scalar input produces a structured error" `Quick
+            test_insert_from_scalar_input_reports_structured_error;
+          Alcotest.test_case "Insert accepts a row with the target's columns"
+            `Quick test_insert_accepts_a_row_with_the_target's_columns;
+          Alcotest.test_case "Insert checks a row's columns" `Quick
+            test_insert_checks_a_row's_columns;
           Alcotest.test_case "Insert rung error renders with Insert prefix"
             `Quick test_insert_source_wrong_rung_renders_with_insert_prefix;
           Alcotest.test_case

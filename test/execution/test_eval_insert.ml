@@ -211,6 +211,50 @@ let test_insert_writes_a_qualified_source_by_bare_name () =
                [ [| Scalar.Int64 1L |] ]
                (List.of_seq relation.value))))
 
+let test_insert_writes_a_row_source () =
+  with_fixture_environment @@ fun environment ->
+  let field name value : Row.column_reference * Scalar.value =
+    ({ qualifier = None; name }, value)
+  in
+  let mutation : Plan.Physical.t =
+    Insert
+      {
+        table = "orders";
+        source =
+          Row_literal
+            {
+              fields =
+                [
+                  field "amount" (Scalar.Int64 9L);
+                  field "id" (Scalar.Int64 9L);
+                  field "user_id" (Scalar.Int64 1L);
+                  field "description" (Scalar.String "Pretzel");
+                ];
+            };
+      }
+  in
+  Storage.Engine.with_write_transaction environment (fun transaction ->
+      Eval.eval environment transaction mutation
+        (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
+             Alcotest.(check row_list_testable)
+               "a row source yields insert_count = 1" [ [| Scalar.Int64 1L |] ]
+               (List.of_seq relation.value))));
+  Storage.Engine.with_read_transaction environment (fun transaction ->
+      Eval.eval environment transaction
+        (Plan.Physical.IndexLookup { table = "orders"; key = 9L })
+        (expect_relation (fun relation ->
+             Alcotest.(check row_list_testable)
+               "the row is stored in the target's column order"
+               [
+                 [|
+                   Scalar.Int64 9L;
+                   Scalar.Int64 1L;
+                   Scalar.String "Pretzel";
+                   Scalar.Int64 9L;
+                 |];
+               ]
+               (List.of_seq relation.value))))
+
 let () =
   Alcotest.run "eval_insert"
     [
@@ -226,5 +270,7 @@ let () =
             `Quick test_insert_with_existing_primary_key_raises;
           Alcotest.test_case "writes a qualified source by bare name" `Quick
             test_insert_writes_a_qualified_source_by_bare_name;
+          Alcotest.test_case "writes a row source as one row" `Quick
+            test_insert_writes_a_row_source;
         ] );
     ]

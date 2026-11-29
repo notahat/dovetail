@@ -229,7 +229,7 @@ let render = function
       Printf.sprintf "unqualify: expected a relation or row input, got %s"
         (render_rung actual)
   | Insert_source_wrong_rung { table_name; actual } ->
-      Printf.sprintf "insert: into %S: expected a relation input, got %s"
+      Printf.sprintf "insert: into %S: expected a relation or row input, got %s"
         table_name (render_rung actual)
   | Restrict_input_wrong_rung { actual } ->
       Printf.sprintf "restrict: expected a relation input, got %s"
@@ -754,18 +754,23 @@ let rung_of ~catalog plan : rung =
    the source's columns matched against the target's by bare name. The
    column checks run only when [is_source_clean], since a source with
    errors of its own has a degraded kind that would produce false
-   mismatches, and only for a relation source, since any other rung has
-   already been reported as a rung error. *)
+   mismatches, and only for a relation or row source, since any other rung
+   has already been reported as a rung error. *)
 let check_insert ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
     ~is_source_clean : error list =
   match List.assoc_opt table catalog.relation_kinds with
   | None -> [ Unknown_table { operator = "insert"; table_name = table } ]
   | Some target_kind -> (
-      match term_kind_of ~catalog source with
-      | Relation source_kind when is_source_clean ->
+      let check_source_row_kind source_row_kind =
+        if is_source_clean then
           check_insert_source_columns ~table_name:table ~target_kind
-            ~source_row_kind:source_kind.row_kind
-      | Relation _ | Scalar _ | Row _ | Catalog _ | Kind _ -> [])
+            ~source_row_kind
+        else []
+      in
+      match term_kind_of ~catalog source with
+      | Relation source_kind -> check_source_row_kind source_kind.row_kind
+      | Row source_row_kind -> check_source_row_kind source_row_kind
+      | Scalar _ | Catalog _ | Kind _ -> [])
 
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. *)
@@ -857,7 +862,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       let source_errors = collect_errors ~catalog source in
       let rung_errors =
         match rung_of ~catalog source with
-        | Relation -> []
+        | Relation | Row -> []
         | actual -> [ Insert_source_wrong_rung { table_name = table; actual } ]
       in
       let insert_errors =

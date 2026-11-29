@@ -184,11 +184,11 @@ type error =
           The renderer turns it into
           [unqualify: expected a relation or row input, got <actual>]. *)
   | Insert_source_wrong_rung of { table_name : string; actual : rung }
-      (** An [Insert]'s source is not a relation: for example a row literal
-          piped into [insert into]. [actual] is the best-effort rung
+      (** An [Insert]'s source is neither a relation nor a row: for example a
+          type piped into [insert into]. [actual] is the best-effort rung
           classification of the source subtree. The renderer turns it into
-          [insert: into "<table_name>": expected a relation input, got <actual>].
-      *)
+          [insert: into "<table_name>": expected a relation or row input, got
+           <actual>]. *)
   | Restrict_input_wrong_rung of { actual : rung }
       (** A [Restrict]'s input is not a relation. The predicate's column checks
           are skipped, since a non-relation input has no columns to check them

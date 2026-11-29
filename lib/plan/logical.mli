@@ -43,10 +43,11 @@ type t =
           form ([rows = []]) is valid because the kind is declared directly, not
           inferred from a first row. *)
   | Insert of { table : string; source : t }
-      (** [Insert { table; source }] writes [source]'s rows to [table] and
-          yields a one-row relation reporting the affected-row count. Insert
-          declares [`Write] in {!required_access}, which is how the REPL knows
-          to open a write transaction for any plan that contains it. *)
+      (** [Insert { table; source }] writes [source] to [table], every row of a
+          relation or a single row, and yields a one-row relation reporting the
+          affected-row count. Insert declares [`Write] in {!required_access},
+          which is how the REPL knows to open a write transaction for any plan
+          that contains it. *)
   | Unqualify of { input : t }
       (** [Unqualify { input }] strips the qualifier from every field of
           [input]'s row kind, leaving the bare names. [input] is either a

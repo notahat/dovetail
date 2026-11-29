@@ -92,10 +92,11 @@ type t =
           single [int64] column at this point. The field widens to
           [Scalar.value] when other key kinds arrive. *)
   | Insert of { table : string; source : t }
-      (** [Insert { table; source }] writes [source]'s rows to [table] and
-          yields a one-row relation reporting the affected-row count. {!Eval}
-          handles it as a regular case, writing rows inside the active write
-          transaction and producing the (insert_count : int64) result. *)
+      (** [Insert { table; source }] writes [source] to [table], every row of a
+          relation or a single row, and yields a one-row relation reporting the
+          affected-row count. {!Eval} handles it as a regular case, writing rows
+          inside the active write transaction and producing the (insert_count :
+          int64) result. *)
   | NestedLoopJoin of { left : t; right : t; predicate : Expression.t }
       (** [NestedLoopJoin { left; right; predicate }] yields every (left, right)
           row pair for which [predicate] holds, executed as a nested loop with
