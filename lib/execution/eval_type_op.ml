@@ -42,8 +42,7 @@ let evaluate environment transaction ~input continue =
       | Some row_kind -> continue (Term.Row_kind row_kind)
       | None ->
           let catalog table_name =
-            Storage.Table.find environment transaction ~table_name
-            |> Option.map Storage.Table.kind
+            Storage.Table.find_kind environment transaction ~table_name
           in
           let kind = Plan.Physical.kind_of ~catalog input in
           continue (Term.Relation_kind kind))

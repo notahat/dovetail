@@ -147,8 +147,7 @@ let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
 let noop_catalog : string -> Relation.kind option = fun _table_name -> None
 
 let make_catalog environment transaction table_name =
-  Storage.Table.find environment transaction ~table_name
-  |> Option.map Storage.Table.kind
+  Storage.Table.find_kind environment transaction ~table_name
 
 let with_query_result query check_rows =
   with_fixture_environment @@ fun environment ->

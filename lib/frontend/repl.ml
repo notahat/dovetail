@@ -61,8 +61,7 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
     | Error errors -> raise (Typecheck_failed errors)
   in
   let catalog table_name =
-    Storage.Table.find environment transaction ~table_name
-    |> Option.map Storage.Table.kind
+    Storage.Table.find_kind environment transaction ~table_name
   in
   let physical_plan = Plan.Translate.translate ~catalog logical_plan in
   if show_physical then Plan.Physical.format output physical_plan;

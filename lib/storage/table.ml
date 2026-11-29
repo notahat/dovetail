@@ -56,6 +56,7 @@ let find environment transaction ~table_name =
                table_name))
 
 let kind table = table.kind
+let find_kind = read_catalog_entry
 
 let list_names environment transaction =
   read_catalog_entries environment transaction |> List.map fst

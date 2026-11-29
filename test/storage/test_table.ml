@@ -215,6 +215,21 @@ let test_catalog_kind_pairs_each_table_with_its_kind () =
           : Catalog.kind)
         (Table.catalog_kind environment transaction))
 
+let test_find_kind_returns_the_kind_find_would () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check (option kind_testable))
+        "users' kind"
+        (Some (Table.kind (find_users environment transaction)))
+        (Table.find_kind environment transaction ~table_name:"users"))
+
+let test_find_kind_returns_none_for_an_unknown_table () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check (option kind_testable))
+        "no such table" None
+        (Table.find_kind environment transaction ~table_name:"never-created"))
+
 let () =
   Alcotest.run "table"
     [
@@ -226,6 +241,13 @@ let () =
             test_find_fails_when_the_rows_are_missing;
           Alcotest.test_case "returns None in a fresh environment" `Quick
             test_find_returns_none_in_a_fresh_environment;
+        ] );
+      ( "find_kind",
+        [
+          Alcotest.test_case "returns the kind find would" `Quick
+            test_find_kind_returns_the_kind_find_would;
+          Alcotest.test_case "returns None for an unknown table" `Quick
+            test_find_kind_returns_none_for_an_unknown_table;
         ] );
       ( "with_rows",
         [

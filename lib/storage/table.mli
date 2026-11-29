@@ -6,8 +6,8 @@
     only code that reads or writes either, so every catalog entry has a rows
     sub-database and every rows sub-database has a catalog entry. Callers deal
     in tables and rows rather than in sub-database names, byte encodings and map
-    handles. {!list_names} and {!catalog_kind} answer questions about tables as
-    a whole from the catalog, without touching any rows.
+    handles. {!find_kind}, {!list_names} and {!catalog_kind} answer questions
+    about tables as a whole from the catalog, without touching any rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
     transaction. It holds the table's kind as the catalog had it when the handle
@@ -47,6 +47,16 @@ val find :
 
 val kind : t -> Relation.kind
 (** [kind table] is the table's kind, as recorded in the catalog. *)
+
+val find_kind :
+  Engine.environment ->
+  [> `Read ] Engine.transaction ->
+  table_name:string ->
+  Relation.kind option
+(** [find_kind environment transaction ~table_name] returns the kind of the
+    table named [table_name], or [None] when the catalog has no such table. It
+    reads only the catalog, for a caller that needs a table's shape but not its
+    rows. *)
 
 val list_names :
   Engine.environment -> [> `Read ] Engine.transaction -> string list
