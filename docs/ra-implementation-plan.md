@@ -265,6 +265,9 @@ can bring their own data.
       types and rows in braces, scalars and scalar types, all with the same
       rules for names and keys. Only types can be reached from a query
       until literals arrive, but rows and scalars are unit tested.
+    - **Aligned columns.** **Done**, with the padding after each comma, as
+      in the design's example, and numbers left-aligned like everything
+      else. Widths count UTF-8 characters, not bytes. Step 22 is done.
 23. **Multi-line input**: count brackets while ignoring strings, continue
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.

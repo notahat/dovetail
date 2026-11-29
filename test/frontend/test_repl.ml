@@ -420,7 +420,8 @@ let test_ra_next_cross_call_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, orders)" ] in
   check_contains "cross heading" output
     "{users.id, name, email, active, orders.id, user_id, description, amount}[";
-  check_contains "cross row" output "\"Alice\", \"alice@example.com\", true, 1"
+  check_contains "cross row" output
+    "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
 
 let test_self_cross_product_reports_error_and_continues () =
   let output =
@@ -438,7 +439,8 @@ let test_ra_next_self_cross_product_reports_error () =
 let test_ra_next_pipe_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
   check_contains "pipe heading" output "description, amount}[";
-  check_contains "pipe row" output "\"Alice\", \"alice@example.com\", true, 1"
+  check_contains "pipe row" output
+    "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
 
 let test_ra_next_restrict_keeps_only_matching_rows () =
   let output =

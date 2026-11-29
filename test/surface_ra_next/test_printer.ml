@@ -57,6 +57,30 @@ let test_escapes_quotes_and_backslashes_in_strings () =
   check_prints "escapes" "{text}[\n  (\"say \\\"hi\\\" \\\\\")\n]"
     (relation [ field "text" String ] [ [ String "say \"hi\" \\" ] ])
 
+let test_pads_columns_so_they_line_up () =
+  check_prints "aligned"
+    "{id, name, born}[\n\
+    \  (1, \"Ursula K. Le Guin\", 1929),\n\
+    \  (2, \"Terry Pratchett\",   1948)\n\
+     ]"
+    (relation
+       [ field "id" Int64; field "name" String; field "born" Int64 ]
+       [
+         [ Int64 1L; String "Ursula K. Le Guin"; Int64 1929L ];
+         [ Int64 2L; String "Terry Pratchett"; Int64 1948L ];
+       ])
+
+let test_widens_a_column_for_any_row () =
+  check_prints "later row wider" "{id, name}[\n  (2,  \"b\"),\n  (10, \"a\")\n]"
+    (relation id_and_name
+       [ [ Int64 2L; String "b" ]; [ Int64 10L; String "a" ] ])
+
+let test_counts_characters_rather_than_bytes () =
+  check_prints "accented" "{name, id}[\n  (\"Zoë\", 1),\n  (\"Zoe\", 2)\n]"
+    (relation
+       [ field "name" String; field "id" Int64 ]
+       [ [ String "Zoë"; Int64 1L ]; [ String "Zoe"; Int64 2L ] ])
+
 let relation_type ?(key = []) fields : [ `Bag ] Term.t =
   let refinements = if key = [] then [] else [ Relation.Primary_key key ] in
   Relation_kind { row_kind = fields; refinements }
@@ -106,6 +130,15 @@ let () =
             test_prints_negative_integers_and_booleans;
           Alcotest.test_case "escapes quotes and backslashes in strings" `Quick
             test_escapes_quotes_and_backslashes_in_strings;
+        ] );
+      ( "alignment",
+        [
+          Alcotest.test_case "pads columns so they line up" `Quick
+            test_pads_columns_so_they_line_up;
+          Alcotest.test_case "widens a column for any row" `Quick
+            test_widens_a_column_for_any_row;
+          Alcotest.test_case "counts characters rather than bytes" `Quick
+            test_counts_characters_rather_than_bytes;
         ] );
       ( "types and other values",
         [

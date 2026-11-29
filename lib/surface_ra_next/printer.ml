@@ -63,9 +63,41 @@ let row_literal (row : Row.t) =
   in
   in_braces (List.map2 entry row.kind (Array.to_list row.value))
 
-(* One row of a positional relation literal: its values in parentheses. *)
-let positional_row row =
-  "(" ^ String.concat ", " (Array.to_list (Array.map scalar_literal row)) ^ ")"
+(* The number of characters in [text], which is UTF-8: every byte except the
+   continuation bytes inside a multi-byte character. Characters that display
+   double-width, as many CJK ones do, still count as one, so they won't line
+   up. *)
+let display_width text =
+  String.fold_left
+    (fun count byte ->
+      if Char.code byte land 0xC0 = 0x80 then count else count + 1)
+    0 text
+
+(* [text] followed by enough spaces to fill [width] characters. *)
+let pad width text = text ^ String.make (width - display_width text) ' '
+
+(* The lines of a positional relation literal's [rows], each indented and in
+   parentheses, with the columns aligned. Every value but the last in a row
+   carries its comma, and is padded to the widest such value in its column,
+   so padding never follows the last value. *)
+let positional_row_lines ~column_count rows =
+  let cells = List.map (Array.map scalar_literal) rows in
+  let with_comma cell = cell ^ "," in
+  let column_widths =
+    Array.init column_count (fun column ->
+        List.fold_left
+          (fun widest row ->
+            max widest (display_width (with_comma row.(column))))
+          0 cells)
+  in
+  let line row =
+    let entry column cell =
+      if column = column_count - 1 then cell
+      else pad column_widths.(column) (with_comma cell)
+    in
+    "  (" ^ String.concat " " (Array.to_list (Array.mapi entry row)) ^ ")"
+  in
+  List.map line cells
 
 (* [relation] as a positional relation literal, one row per line. An empty
    relation has no rows to show its types, so its heading gives them. *)
@@ -75,7 +107,9 @@ let relation_literal (relation : _ Relation.t) =
   match List.of_seq relation.value with
   | [] -> heading ~is_typed:true ~key row_kind ^ "[]"
   | rows ->
-      let row_lines = List.map (fun row -> "  " ^ positional_row row) rows in
+      let row_lines =
+        positional_row_lines ~column_count:(List.length row_kind) rows
+      in
       heading ~is_typed:false ~key row_kind
       ^ "[\n"
       ^ String.concat ",\n" row_lines

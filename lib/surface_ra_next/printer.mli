@@ -20,6 +20,10 @@
       [{id: int64 key, name: string}[]].
     - Strings print in double quotes, with a backslash before any double quote
       or backslash inside them, as the parser expects.
+    - Columns line up. Each value but the last in a row is followed by its comma
+      and then padded to its column's width, so the padding is just whitespace
+      and the result is still valid input. Widths count characters, so a
+      character that displays double-width throws the alignment off.
 
     Other results print as their own literals, following the same rules for
     names and keys:
