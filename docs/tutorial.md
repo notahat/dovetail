@@ -7,9 +7,10 @@ results out as SQL. By the end you'll know enough to explore on your own.
 We'll build a tiny library: a table of `authors` and a table of `books`.
 
 First, start the REPL. If you haven't already, see
-[Run it](../README.md#run-it) in the README. Everything here uses the default
-**RA** (relational-algebra) REPL, whose prompt is `> `. The last section
-switches to SQL.
+[Run it](../README.md#run-it) in the README. Everything here uses the **RA**
+(relational-algebra) REPL in its new syntax, which you start with the
+`--ra-next` flag and whose prompt is `next> `. The last section switches to
+SQL.
 
 The prompt supports the usual line editing: arrow keys move around, up and
 down step through earlier queries, Ctrl-C clears the line, and Ctrl-D quits.
@@ -21,7 +22,7 @@ A query is just something you type at the prompt. The simplest is a bare value,
 which Dovetail evaluates and prints straight back:
 
 ```
-> 42
+next> 42
 42
 ```
 
@@ -31,67 +32,59 @@ want to leave the REPL.
 
 ## Create a table
 
-A table needs a shape: a name and type for each column, and a primary key. The
-three column types are `int64`, `string`, and `bool`, and the primary key has
-to be a single `int64` column.
+A table needs a type: a name and type for each attribute (Dovetail's word for
+a column), and a key. The three attribute types are `int64`, `string`, and
+`bool`, and the key has to be a single `int64` attribute, marked `key`.
 
-You describe that shape in parentheses and pipe it into `create table`:
+You write that type as a row type in square brackets, which makes it a
+relation type, and pipe it into `create` with the table's name:
 
 ```
-> (id: int64, name: string, primary key (id)) | create table authors
-relation (created: string) {
+next> [{id: int64 key, name: string}] | create authors
+{created}[
   ("authors")
-}
+]
 ```
 
 The `|` is a pipe: a Dovetail query is a pipeline, and data flows left to right
-through each stage. Here the shape flows into `create table`, which makes the
-table and reports what it created. (Almost every result, including this one,
-comes back as a small table, a *relation* in Dovetail's terms.)
+through each stage. Here the type flows into `create`, which makes the table
+and reports what it created. (Almost every result, including this one, comes
+back as a small table, a *relation* in Dovetail's terms.)
 
 ## Put some data in
 
-To add rows, you write them out as a *relation literal* (the keyword
-`relation`, the shape, then the rows in braces) and pipe it into `insert
-into`. Strings go in double quotes, and you can insert several rows at once:
+To add rows, you write them out as a *relation literal*: a heading in braces
+naming the attributes, then the rows in square brackets. Pipe it into `insert
+into:`, naming the table. Strings go in double quotes, and you can insert
+several rows at once:
 
 ```
-> relation (id: int64, name: string) { (1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler") } | insert into authors
-relation (insert_count: int64) {
+next> {id, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler")] | insert into: authors
+{insert_count}[
   (3)
-}
+]
 ```
 
-`insert into` reports how many rows it added. The shape here doesn't repeat
-`primary key`: you're just describing the rows you're handing over, and the
-table already knows it has one. Each `id` has to be unique; that's the primary
-key doing its job.
+`insert` reports how many rows it added. The heading doesn't give any types or
+mark the key: Dovetail takes the types from the first row, and the table
+already knows its key. Each `id` has to be unique; that's the key doing its
+job.
 
 ## Read it back
 
 Naming a table on its own reads every row:
 
 ```
-> authors
-relation (authors.id: int64, authors.name: string, primary key (id)) {
+next> authors
+{id key, name}[
   (1, "Ursula K. Le Guin"),
   (2, "Terry Pratchett"),
   (3, "Octavia E. Butler")
-}
+]
 ```
 
-Notice the columns come back *qualified* with the table name: `authors.name`,
-not just `name`. That matters once you join tables, but for a single table it's
-just noise. Pipe through `unqualify` to drop the prefix:
-
-```
-> authors | unqualify
-relation (id: int64, name: string, primary key (id)) {
-  (1, "Ursula K. Le Guin"),
-  (2, "Terry Pratchett"),
-  (3, "Octavia E. Butler")
-}
-```
+The result is printed in the same syntax you'd use to write it, so you could
+paste it back in as a relation literal.
 
 ## A second table
 
@@ -99,51 +92,50 @@ Now the same two steps for `books`. Each book carries an `author_id` pointing
 at the author who wrote it; we'll use that to join the tables shortly.
 
 ```
-> (id: int64, author_id: int64, title: string, year: int64, primary key (id)) | create table books
-relation (created: string) {
+next> [{id: int64 key, author_id: int64, title: string, year: int64}] | create books
+{created}[
   ("books")
-}
+]
 ```
 
 ```
-> relation (id: int64, author_id: int64, title: string, year: int64) { (1, 1, "A Wizard of Earthsea", 1968), (2, 1, "The Dispossessed", 1974), (3, 2, "Mort", 1987), (4, 2, "Going Postal", 2004), (5, 3, "Kindred", 1979) } | insert into books
-relation (insert_count: int64) {
+next> {id, author_id, title, year}[(1, 1, "A Wizard of Earthsea", 1968), (2, 1, "The Dispossessed", 1974), (3, 2, "Mort", 1987), (4, 2, "Going Postal", 2004), (5, 3, "Kindred", 1979)] | insert into: books
+{insert_count}[
   (5)
-}
+]
 ```
 
-## Filter and pick columns
+## Filter and pick attributes
 
 Two stages do most of the work of a query. `restrict` keeps only the rows that
-match a condition, and `project` keeps only the columns you name. Chain them
+match a condition, and `project` keeps only the attributes you name. Chain them
 with pipes:
 
 ```
-> books | restrict year < 1980 | project title, year | unqualify
-relation (title: string, year: int64) {
+next> books | restrict year < 1980 | project title, year
+{title, year}[
   ("A Wizard of Earthsea", 1968),
-  ("The Dispossessed", 1974),
-  ("Kindred", 1979)
-}
+  ("The Dispossessed",     1974),
+  ("Kindred",              1979)
+]
 ```
 
-A condition compares columns and values with `=`, `<>`, `<`, `<=`, `>`, or
+A condition compares attributes and values with `=`, `<>`, `<`, `<=`, `>`, or
 `>=`, and you can combine conditions with `and`, `or`, and `not`, for example
 `restrict year >= 1970 and year < 1980`.
 
 ## Inspect a type
 
-Sometimes you want a table's shape rather than its contents. The `type`
-operator reports the columns, their types, and the primary key, without
-printing any rows:
+Sometimes you want a table's type rather than its contents. The `type`
+operator reports the attributes, their types, and the key, without printing
+any rows:
 
 ```
-> books | type
-(books.id: int64, books.author_id: int64, books.title: string, books.year: int64, primary key (id))
+next> books | type
+[{id: int64 key, author_id: int64, title: string, year: int64}]
 ```
 
-Unlike the other queries, this doesn't come back as a table of rows; it's the
-shape itself, so it prints on a single line.
+That's the same relation type you created the table with.
 
 ## Join two tables
 
@@ -152,28 +144,31 @@ holds; an author with no books simply wouldn't appear. To match each book to
 its author, join on `authors.id = books.author_id`:
 
 ```
-> authors | join books on authors.id = books.author_id
-relation (authors.id: int64, authors.name: string, books.id: int64, books.author_id: int64, books.title: string, books.year: int64) {
+next> authors | join books, on: authors.id = books.author_id
+{authors.id, name, books.id, author_id, title, year}[
   (1, "Ursula K. Le Guin", 1, 1, "A Wizard of Earthsea", 1968),
-  ...
+  (1, "Ursula K. Le Guin", 2, 1, "The Dispossessed",     1974),
+  (2, "Terry Pratchett",   3, 2, "Mort",                 1987),
+  (2, "Terry Pratchett",   4, 2, "Going Postal",         2004),
+  (3, "Octavia E. Butler", 5, 3, "Kindred",              1979)
+]
 ```
 
-(The `...` just trims the output for space; there's really one row per matching
-book.) This is where the qualifiers earn their keep: with both tables in play,
-`id`
-alone would be ambiguous, so each column keeps its table name. A join result is
-wide, so you'll usually follow it with `project` to keep just the columns you
-care about, then `unqualify` to tidy the names:
+Every attribute remembers which table it came from, and you can always write
+it in full, as in `authors.id`. The result only shows that prefix where the
+bare name would be ambiguous: both tables have an `id`, so those two keep
+their table names. A join result is wide, so you'll usually follow it with
+`project` to keep just the attributes you care about:
 
 ```
-> authors | join books on authors.id = books.author_id | project name, title | unqualify
-relation (name: string, title: string) {
+next> authors | join books, on: authors.id = books.author_id | project name, title
+{name, title}[
   ("Ursula K. Le Guin", "A Wizard of Earthsea"),
   ("Ursula K. Le Guin", "The Dispossessed"),
-  ("Terry Pratchett", "Mort"),
-  ("Terry Pratchett", "Going Postal"),
+  ("Terry Pratchett",   "Mort"),
+  ("Terry Pratchett",   "Going Postal"),
   ("Octavia E. Butler", "Kindred")
-}
+]
 ```
 
 ## Read it back as SQL
@@ -207,20 +202,20 @@ combine data, which is most of the time.
 
 ## Tidy up
 
-`drop table` removes a table and everything in it:
+`drop` removes a table and everything in it:
 
 ```
-> drop table books
-relation (dropped: string) {
+next> drop books
+{dropped}[
   ("books")
-}
+]
 ```
 
 ```
-> drop table authors
-relation (dropped: string) {
+next> drop authors
+{dropped}[
   ("authors")
-}
+]
 ```
 
 ## Where to go next
