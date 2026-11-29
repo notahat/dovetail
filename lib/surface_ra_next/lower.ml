@@ -85,14 +85,9 @@ let values_in_order_of ~first_row (row : Ast.field list) =
          (describe_attributes row));
   List.map (fun (attribute, _) -> List.assoc attribute row) first_row
 
-(* The field of a relation literal's type for [attribute], whose type is
-   [value]'s. *)
-let heading_field (attribute : Row.column_reference) value : Row.field =
-  {
-    qualifier = attribute.qualifier;
-    name = attribute.name;
-    kind = Scalar.kind_of value;
-  }
+(* The field of a relation literal's type for [attribute], of type [kind]. *)
+let heading_field (attribute : Row.column_reference) kind : Row.field =
+  { qualifier = attribute.qualifier; name = attribute.name; kind }
 
 (* The relation literal with [rows]. Its type comes from the first row: each
    attribute, in that row's order, with the type of its value. Every other
@@ -105,7 +100,9 @@ let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
-      let field (attribute, value) = heading_field attribute value in
+      let field (attribute, value) =
+        heading_field attribute (Scalar.kind_of value)
+      in
       Relation_literal
         {
           kind = { row_kind = List.map field first_row; refinements = [] };
@@ -129,10 +126,30 @@ let heading_key (heading : Ast.heading_attribute list) :
   in
   if key_names = [] then [] else [ Primary_key key_names ]
 
-(* The relation literal with [heading] and positional [rows]. Its types come
-   from the first row's values. Fails on a repeated attribute in the heading,
-   or a row whose length differs from the heading's. Whether the values'
-   types agree is checked later, by typecheck. *)
+(* The field of a positional relation literal's type for [heading_attribute],
+   the heading's [index]th. Its type is the declared one, or else the type
+   of the [first_row]'s value at [index]. Fails when neither is there, as in
+   an empty relation with an untyped attribute. *)
+let positional_heading_field ~first_row index
+    (heading_attribute : Ast.heading_attribute) =
+  let kind =
+    match (heading_attribute.kind, first_row) with
+    | Some kind, _ -> kind
+    | None, Some row -> Scalar.kind_of (List.nth row index)
+    | None, None ->
+        failwith
+          (Printf.sprintf
+             "Relation literal: an empty relation needs a type for %s"
+             (Row.format_column_reference heading_attribute.attribute))
+  in
+  heading_field heading_attribute.attribute kind
+
+(* The relation literal with [heading] and positional [rows], which may be
+   empty. Each attribute's type is the declared one, or else that of its
+   value in the first row. Fails on a repeated attribute in the heading, a
+   row whose length differs from the heading's, or an untyped attribute with
+   no rows to infer it from. Whether the values agree with the types is
+   checked later, by typecheck. *)
 let lower_positional_relation (heading : Ast.heading_attribute list) rows :
     Plan.Logical.t =
   let attributes =
@@ -151,18 +168,16 @@ let lower_positional_relation (heading : Ast.heading_attribute list) rows :
            attribute_count value_count)
   in
   List.iter check_length rows;
-  match rows with
-  | [] -> assert false (* the parser requires at least one row *)
-  | first_row :: _ ->
-      Relation_literal
+  let first_row = List.nth_opt rows 0 in
+  Relation_literal
+    {
+      kind =
         {
-          kind =
-            {
-              row_kind = List.map2 heading_field attributes first_row;
-              refinements = heading_key heading;
-            };
-          rows;
-        }
+          row_kind = List.mapi (positional_heading_field ~first_row) heading;
+          refinements = heading_key heading;
+        };
+      rows;
+    }
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table. [context] names

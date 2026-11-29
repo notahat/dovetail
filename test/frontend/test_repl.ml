@@ -578,6 +578,21 @@ let test_ra_next_reads_back_a_printed_relation () =
   in
   Alcotest.(check string) "round trip" printed reprinted
 
+let test_ra_next_reads_back_a_printed_empty_relation () =
+  let printed =
+    first_result
+      (run_with_input ~surface:`Ra_next [ "users | restrict id > 99" ])
+  in
+  let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
+  Alcotest.(check string) "round trip" printed reprinted
+
+let test_ra_next_checks_values_against_declared_types () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "{id: string}[(\"a\"), (2)]" ]
+  in
+  check_contains "declared type mismatch" output
+    "error: Relation literal: row 1: column \"id\" expects string, got int64"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -735,5 +750,9 @@ let () =
             `Quick test_ra_next_prints_a_positional_relation_with_its_key;
           Alcotest.test_case "ra-next reads back a printed relation" `Quick
             test_ra_next_reads_back_a_printed_relation;
+          Alcotest.test_case "ra-next reads back a printed empty relation"
+            `Quick test_ra_next_reads_back_a_printed_empty_relation;
+          Alcotest.test_case "ra-next checks values against declared types"
+            `Quick test_ra_next_checks_values_against_declared_types;
         ] );
     ]

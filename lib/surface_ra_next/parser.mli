@@ -8,9 +8,9 @@
       leave no node in the AST.
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
-      [users.id]. The reserved words [and], [or], [not], [true] and [false]
-      can't be names, though a longer name can start with one, as [android]
-      does.
+      [users.id]. The reserved words [and], [or], [not], [true], [false] and
+      the type names [int64], [string] and [bool] can't be names, though a
+      longer name can start with one, as [android] does.
     - A literal is an int64, with an optional leading minus sign, [true] or
       [false], or a double-quoted string. The only escapes in a string are a
       backslash before a double quote or before another backslash.
@@ -24,10 +24,12 @@
     - A relation can instead be written as a heading directly followed by
       positional rows in brackets, as in
       [{id key, name}[(1, "Alice"), (2, "Bob")]]. A heading is one or more
-      comma-separated attribute names in braces, each optionally marked [key].
-      A positional row is one or more comma-separated literals in parentheses.
-      Braces not directly followed by [[] are a row, so [{id, name}] and
-      [{id} [(1)]] are errors asking for a value.
+      comma-separated attribute names in braces, each optionally followed by a
+      colon and a type name, then optionally marked [key], as in
+      [{id: int64 key, name}]. A positional row is one or more comma-separated
+      literals in parentheses. There may be no rows, as in
+      [{id: int64 key}[]]. Braces not directly followed by [[] are a row, so
+      [{id, name}] and [{id} [(1)]] are errors asking for a value.
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
       Comparisons don't chain, so [1 < id < 3] is an error.
     - A boolean expression combines comparisons, or single values, with [not],

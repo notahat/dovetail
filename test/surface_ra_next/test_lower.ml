@@ -334,8 +334,8 @@ let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
           {
             heading =
               [
-                { attribute = id; is_key = true };
-                { attribute = name; is_key = false };
+                { attribute = id; kind = None; is_key = true };
+                { attribute = name; kind = None; is_key = false };
               ];
             rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
           }))
@@ -345,7 +345,7 @@ let test_lowers_a_positional_relation_without_a_key_to_one_with_no_key () =
     Lower.lower
       (Positional_relation
          {
-           heading = [ { attribute = id; is_key = false } ];
+           heading = [ { attribute = id; kind = None; is_key = false } ];
            rows = [ [ Int64 1L ] ];
          })
   with
@@ -360,8 +360,8 @@ let test_rejects_a_positional_row_of_the_wrong_length () =
        {
          heading =
            [
-             { attribute = id; is_key = false };
-             { attribute = name; is_key = false };
+             { attribute = id; kind = None; is_key = false };
+             { attribute = name; kind = None; is_key = false };
            ];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L ] ];
        })
@@ -372,10 +372,63 @@ let test_rejects_a_heading_with_a_repeated_attribute () =
        {
          heading =
            [
-             { attribute = id; is_key = false };
-             { attribute = id; is_key = false };
+             { attribute = id; kind = None; is_key = false };
+             { attribute = id; kind = None; is_key = false };
            ];
          rows = [ [ Int64 1L; Int64 2L ] ];
+       })
+
+let test_uses_declared_types_and_infers_the_rest () =
+  match
+    Lower.lower
+      (Positional_relation
+         {
+           heading =
+             [
+               { attribute = id; kind = Some String; is_key = false };
+               { attribute = name; kind = None; is_key = false };
+             ];
+           rows = [ [ Int64 1L; String "Alice" ] ];
+         })
+  with
+  | Relation_literal { kind; _ } ->
+      Alcotest.(check (list string))
+        "attribute types" [ "string"; "string" ]
+        (List.map
+           (fun (field : Dovetail_core.Row.field) ->
+             Dovetail_core.Scalar.kind_to_string field.kind)
+           kind.row_kind)
+  | _ -> Alcotest.fail "expected a relation literal"
+
+let test_lowers_an_empty_relation_to_one_with_no_rows () =
+  Alcotest.check logical_testable "{id: int64 key}[]"
+    (Relation_literal
+       {
+         kind =
+           {
+             row_kind = [ { qualifier = None; name = "id"; kind = Int64 } ];
+             refinements = [ Primary_key [ "id" ] ];
+           };
+         rows = [];
+       })
+    (Lower.lower
+       (Positional_relation
+          {
+            heading = [ { attribute = id; kind = Some Int64; is_key = true } ];
+            rows = [];
+          }))
+
+let test_rejects_an_empty_relation_missing_a_type () =
+  check_lowering_fails "untyped"
+    "Relation literal: an empty relation needs a type for name"
+    (Positional_relation
+       {
+         heading =
+           [
+             { attribute = id; kind = Some Int64; is_key = false };
+             { attribute = name; kind = None; is_key = false };
+           ];
+         rows = [];
        })
 
 let () =
@@ -472,5 +525,11 @@ let () =
             `Quick test_rejects_a_positional_row_of_the_wrong_length;
           Alcotest.test_case "rejects a heading with a repeated attribute"
             `Quick test_rejects_a_heading_with_a_repeated_attribute;
+          Alcotest.test_case "uses declared types and infers the rest" `Quick
+            test_uses_declared_types_and_infers_the_rest;
+          Alcotest.test_case "lowers an empty relation to one with no rows"
+            `Quick test_lowers_an_empty_relation_to_one_with_no_rows;
+          Alcotest.test_case "rejects an empty relation missing a type" `Quick
+            test_rejects_an_empty_relation_missing_a_type;
         ] );
     ]

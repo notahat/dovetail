@@ -57,6 +57,8 @@ and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
 
 and heading_attribute = {
   attribute : Dovetail_core.Row.column_reference;
+  kind : Dovetail_core.Scalar.kind option;
+      (** The attribute's declared type, or [None] when the rows give it. *)
   is_key : bool;  (** Whether the attribute is marked [key]. *)
 }
 (** One attribute of a positional relation literal's heading. *)

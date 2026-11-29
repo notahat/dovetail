@@ -23,5 +23,6 @@ and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
 
 and heading_attribute = {
   attribute : Dovetail_core.Row.column_reference;
+  kind : Dovetail_core.Scalar.kind option;
   is_key : bool;
 }

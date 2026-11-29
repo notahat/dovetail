@@ -23,10 +23,12 @@ val lower : Ast.t -> Plan.Logical.t
     order. [join(a, b, on: p)] becomes the cross product of [a] and [b]
     restricted by [p], since the plan has no join of its own. [type(r)] is the
     type of [r]. A row literal becomes a row literal plan, which typecheck
-    rejects where an operator needs a relation. A relation literal takes its
-    types from its first row. With named rows, it has no key, and the other rows
-    may list the same attributes in any order. With a heading, its key is the
-    attributes marked [key], if any.
+    rejects where an operator needs a relation. A relation literal with named
+    rows takes its types from its first row, and has no key; the other rows may
+    list the same attributes in any order. A relation literal with a heading
+    takes each attribute's type from the heading where one is given, and
+    otherwise from the first row. Its key is the attributes marked [key], if
+    any.
 
     Raises [Failure] for a call to an unknown function, or a call whose
     arguments don't fit its function: the wrong number, a label the function
@@ -34,6 +36,6 @@ val lower : Ast.t -> Plan.Logical.t
     or relation where it takes an expression, or anything but a name where it
     takes an attribute name. [type] of a [type] fails too, as does a row or
     heading with an attribute written twice, a relation literal whose named rows
-    have different attributes, or a positional row whose length differs from its
-    heading's. Also raises [Failure] when the whole query is an expression
-    rather than a relation. *)
+    have different attributes, a positional row whose length differs from its
+    heading's, or an empty relation with an untyped attribute. Also raises
+    [Failure] when the whole query is an expression rather than a relation. *)

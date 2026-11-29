@@ -41,8 +41,13 @@ let rec describe : Ast.t -> string = function
         (String.concat ", " (List.map describe_heading_attribute heading))
         (String.concat ", " (List.map describe_positional_row rows))
 
-and describe_heading_attribute ({ attribute; is_key } : Ast.heading_attribute) =
-  Row.format_column_reference attribute ^ if is_key then " key" else ""
+and describe_heading_attribute
+    ({ attribute; kind; is_key } : Ast.heading_attribute) =
+  Row.format_column_reference attribute
+  ^ (match kind with
+    | Some kind -> ": " ^ Scalar.kind_to_string kind
+    | None -> "")
+  ^ if is_key then " key" else ""
 
 and describe_positional_row values =
   Printf.sprintf "(%s)"
@@ -245,7 +250,9 @@ let test_parses_a_name_that_starts_with_a_reserved_word () =
   check_parses_to "trueish" (Name "trueish") "trueish"
 
 let test_rejects_a_reserved_word_as_a_name () =
-  List.iter (fun word -> check_rejects word word) [ "and"; "or"; "not" ]
+  List.iter
+    (fun word -> check_rejects word word)
+    [ "and"; "or"; "not"; "int64"; "string"; "bool" ]
 
 let test_rejects_a_reserved_word_in_a_qualified_name () =
   check_rejects "qualifier" "and.id";
@@ -515,7 +522,8 @@ let test_reports_a_missing_colon_in_a_row () =
   check_rejects_with "missing colon" "expected ':'" "{id 1}"
 
 let test_reports_a_row_value_that_is_not_a_literal () =
-  check_rejects_with "name as value" "expected a literal" "{id: other}";
+  check_rejects_with "name as value" "expected a literal or a type name"
+    "{id: other}";
   check_rejects_with "comparison as value" "expected '}'" "{id: 1 = 1}"
 
 let test_reports_a_missing_closing_brace () =
@@ -546,8 +554,8 @@ let test_rejects_an_empty_relation_without_a_type () =
 let test_reports_a_named_row_without_values () =
   check_rejects_with "heading as a row" "expected a value for id" "[{id}]"
 
-let heading_attribute ?(is_key = false) name : Ast.heading_attribute =
-  { attribute = bare name; is_key }
+let heading_attribute ?kind ?(is_key = false) name : Ast.heading_attribute =
+  { attribute = bare name; kind; is_key }
 
 let test_parses_a_positional_relation () =
   check_parses_to "positional"
@@ -577,16 +585,45 @@ let test_parses_qualified_attributes_in_a_heading () =
            [
              {
                attribute = { qualifier = Some "users"; name = "id" };
+               kind = None;
                is_key = false;
              };
              {
                attribute = { qualifier = Some "orders"; name = "id" };
+               kind = None;
                is_key = false;
              };
            ];
          rows = [ [ Int64 1L; Int64 2L ] ];
        })
     "{users.id, orders.id}[(1, 2)]"
+
+let test_parses_types_in_a_heading () =
+  check_parses_to "typed"
+    (Positional_relation
+       {
+         heading =
+           [
+             heading_attribute ~kind:Int64 ~is_key:true "id";
+             heading_attribute "name";
+             heading_attribute ~kind:Bool "active";
+           ];
+         rows = [ [ Int64 1L; String "Alice"; Bool true ] ];
+       })
+    "{id: int64 key, name, active: bool}[(1, \"Alice\", true)]"
+
+let test_parses_an_empty_relation () =
+  check_parses_to "empty"
+    (Positional_relation
+       {
+         heading =
+           [
+             heading_attribute ~kind:Int64 ~is_key:true "id";
+             heading_attribute ~kind:String "name";
+           ];
+         rows = [];
+       })
+    "{id: int64 key, name: string}[ ]"
 
 let test_reads_braces_without_a_bracket_as_a_row () =
   check_rejects_with "heading alone" "expected a value for id" "{id, name}";
@@ -830,6 +867,10 @@ let () =
             test_ignores_whitespace_and_newlines_in_a_positional_relation;
           Alcotest.test_case "parses qualified attributes in a heading" `Quick
             test_parses_qualified_attributes_in_a_heading;
+          Alcotest.test_case "parses types in a heading" `Quick
+            test_parses_types_in_a_heading;
+          Alcotest.test_case "parses an empty relation" `Quick
+            test_parses_an_empty_relation;
           Alcotest.test_case "reads braces without a bracket as a row" `Quick
             test_reads_braces_without_a_bracket_as_a_row;
           Alcotest.test_case "rejects a key in a row" `Quick

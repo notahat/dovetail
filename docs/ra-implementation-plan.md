@@ -220,6 +220,17 @@ can bring their own data.
      rejected yet.
 9. **Type literals**: row and relation types, `key` in a relation type, types
    in a heading, and empty relations.
+   - **Typed headings and empty relations.** **Done**:
+     `{id: int64 key, name}[(1, "Alice")]` and
+     `{id: int64 key, name: string}[]`. An attribute's type is the
+     declared one, or else its value's in the first row, and an empty
+     relation needs every type. `int64`, `string` and `bool` are now
+     reserved, so `{id: int64}` can be told from `{id: 1}`. A printed
+     empty relation reads back in. One rough edge, older but easier to hit
+     now: a reserved word as the first argument of a stage without
+     parentheses, as in `users | project string`, reports
+     "unexpected 's'" rather than the reserved word, because the stage
+     falls back to a bare name.
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names
     collide. This replaces the `reject_qualified_source_for_target` "pipe

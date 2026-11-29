@@ -39,9 +39,11 @@ let word =
   take_while is_name_continuation >>| fun continuation ->
   String.make 1 first_character ^ continuation
 
-(* Words with a fixed meaning inside expressions, which can't be used as
-   names anywhere. *)
-let reserved_words = [ "and"; "or"; "not"; "true"; "false" ]
+(* Words with a fixed meaning, which can't be used as names anywhere. Type
+   names are reserved so that a type can be told from a value, as in
+   [{id: int64}] and [{id: 1}]. *)
+let reserved_words =
+  [ "and"; "or"; "not"; "true"; "false"; "int64"; "string"; "bool" ]
 
 (* A name: a word that isn't reserved. *)
 let name =
@@ -100,35 +102,59 @@ let attribute_name : Row.column_reference t =
   >>| (fun name : Row.column_reference -> { qualifier = Some first; name })
   <|> return { Row.qualifier = None; name = first }
 
+(* One of the scalar type names, such as [int64]. *)
+let type_name : Scalar.kind t =
+  word >>= function
+  | "int64" -> return (Int64 : Scalar.kind)
+  | "string" -> return (String : Scalar.kind)
+  | "bool" -> return (Bool : Scalar.kind)
+  | _ -> fail "expected a type name"
+
+(* What follows an attribute's colon in braces: a value, as in [id: 1], or a
+   type, as in [id: int64]. *)
+type annotation = No_annotation | Value of Scalar.value | Type of Scalar.kind
+
+(* A literal or a type name, as an annotation. *)
+let value_or_type =
+  let expected = "expected a literal or a type name" in
+  peek_char >>= function
+  | Some ('"' | '-' | '0' .. '9') -> scalar >>| fun value -> Value value
+  | Some character when is_letter character ->
+      type_name
+      >>| (fun kind -> Type kind)
+      <|> (boolean >>| fun value -> Value value)
+      <|> fail expected
+  | _ -> fail expected
+
 (* One entry in braces, which may belong to a row, as [id: 1] does, or to a
-   heading, as [id] and [id key] do. Which one isn't known until after the
-   closing brace. *)
+   heading, as [id], [id key] and [id: int64] do. Which one isn't known until
+   after the closing brace. *)
 type brace_entry = {
   attribute : Row.column_reference;
-  value : Scalar.value option;
+  annotation : annotation;
   is_key : bool;
 }
 
-(* A brace entry: an attribute name, then optionally a colon and a literal,
-   then optionally the [key] marker. The colon must follow the name with no
-   space between, as a label's does. An entry with neither must be followed
-   by a comma or the closing brace, so that [{id 1}] reports the missing
-   colon. *)
+(* A brace entry: an attribute name, then optionally a colon and a literal
+   or type name, then optionally the [key] marker. The colon must follow the
+   name with no space between, as a label's does. An entry with neither must
+   be followed by a comma or the closing brace, so that [{id 1}] reports the
+   missing colon. *)
 let brace_entry =
   attribute_name >>= fun attribute ->
-  option None (char ':' *> commit *> whitespace *> scalar >>| Option.some)
-  >>= fun value ->
+  option No_annotation (char ':' *> commit *> whitespace *> value_or_type)
+  >>= fun annotation ->
   option false (take_while1 is_whitespace *> keyword "key" *> return true)
   >>= fun is_key ->
   let check_what_follows =
-    match (value, is_key) with
-    | None, false -> (
+    match (annotation, is_key) with
+    | No_annotation, false -> (
         whitespace *> peek_char >>= function
         | Some (',' | '}') -> return ()
         | _ -> fail "expected ':'")
     | _ -> return ()
   in
-  check_what_follows >>| fun () -> { attribute; value; is_key }
+  check_what_follows >>| fun () -> { attribute; annotation; is_key }
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
@@ -179,39 +205,54 @@ let braces =
   expect '{' *> commit *> whitespace *> comma_separated brace_entry
   <* whitespace <* expect '}'
 
+(* The value of each of [results], or a failure with the first error among
+   them. *)
+let all_or_first_error results =
+  match
+    List.find_map
+      (function Error message -> Some message | Ok _ -> None)
+      results
+  with
+  | Some message -> fail message
+  | None -> return (List.filter_map Result.to_option results)
+
 (* [entries] as a row's fields, or a failure naming the first entry that
    can't belong to a row. *)
 let row_fields entries =
-  let problem entry =
+  let field entry =
     match entry with
-    | { is_key = true; _ } -> Some "a row can't have a key"
-    | { value = None; attribute; _ } ->
-        Some
+    | { is_key = true; _ } -> Error "a row can't have a key"
+    | { annotation = Value value; attribute; _ } -> Ok (attribute, value)
+    | { annotation = No_annotation | Type _; attribute; _ } ->
+        Error
           (Printf.sprintf "expected a value for %s"
              (Row.format_column_reference attribute))
-    | { value = Some _; _ } -> None
   in
-  let field entry = (entry.attribute, Option.get entry.value) in
-  match List.find_map problem entries with
-  | Some message -> fail message
-  | None -> return (List.map field entries)
+  all_or_first_error (List.map field entries)
 
 (* [entries] as a heading, or a failure if any entry gives a value. *)
 let heading entries =
-  if List.exists (fun entry -> Option.is_some entry.value) entries then
-    fail "a heading can't give values"
-  else
-    return
-      (List.map
-         (fun entry : Ast.heading_attribute ->
-           { attribute = entry.attribute; is_key = entry.is_key })
-         entries)
+  let heading_attribute { attribute; annotation; is_key } :
+      (Ast.heading_attribute, string) result =
+    match annotation with
+    | Value _ -> Error "a heading can't give values"
+    | No_annotation -> Ok { attribute; kind = None; is_key }
+    | Type kind -> Ok { attribute; kind = Some kind; is_key }
+  in
+  all_or_first_error (List.map heading_attribute entries)
 
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
 let positional_row =
   expect '(' *> commit *> whitespace *> comma_separated scalar
   <* whitespace <* expect ')'
+
+(* The rows of a positional relation literal: comma-separated, in brackets.
+   There may be none, as in [[]]. *)
+let positional_rows =
+  char '[' *> whitespace *> peek_char
+  >>= ( function Some ']' -> return [] | _ -> comma_separated positional_row )
+  <* whitespace <* expect ']'
 
 (* Something starting with braces: a row literal, as in [{id: 1}], or a
    positional relation literal, whose heading is directly followed by its
@@ -221,9 +262,7 @@ let row_or_positional_relation =
   peek_char >>= function
   | Some '[' ->
       heading entries >>= fun heading ->
-      char '[' *> whitespace *> comma_separated positional_row
-      <* whitespace <* expect ']'
-      >>| fun rows -> Ast.Positional_relation { heading; rows }
+      positional_rows >>| fun rows -> Ast.Positional_relation { heading; rows }
   | _ -> row_fields entries >>| fun fields -> Ast.Row fields
 
 (* A relation literal with named rows: one or more comma-separated rows in
