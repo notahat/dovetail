@@ -112,6 +112,54 @@ let test_rejects_a_trailing_comma () =
 let test_rejects_a_space_before_a_label_colon () =
   check_rejects "space before colon" "join(users, orders, on : matches)"
 
+let cross left right : Ast.t =
+  Call { name = "cross"; arguments = [ positional left; positional right ] }
+
+let test_passes_the_piped_value_as_the_first_argument () =
+  check_parses_to "pipe"
+    (cross (Name "users") (Name "orders"))
+    "users | cross(orders)"
+
+let test_puts_the_piped_value_before_named_arguments () =
+  check_parses_to "pipe with label"
+    (Call
+       {
+         name = "join";
+         arguments =
+           [
+             positional (Name "users");
+             positional (Name "orders");
+             named "on" (Name "matches");
+           ];
+       })
+    "users | join(orders, on: matches)"
+
+let test_pipes_into_a_call_with_no_other_arguments () =
+  check_parses_to "pipe into empty call"
+    (Call { name = "type"; arguments = [ positional (Name "users") ] })
+    "users | type()"
+
+let test_chains_stages_left_to_right () =
+  check_parses_to "chain"
+    (cross (cross (Name "users") (Name "orders")) (Name "items"))
+    "users | cross(orders) | cross(items)"
+
+let test_needs_no_whitespace_around_the_pipe () =
+  check_parses_to "tight pipe"
+    (cross (Name "users") (Name "orders"))
+    "users|cross(orders)"
+
+let test_allows_a_pipeline_inside_an_argument () =
+  check_parses_to "pipeline argument"
+    (cross (cross (Name "users") (Name "orders")) (Name "items"))
+    "cross(users | cross(orders), items)"
+
+let test_rejects_a_pipe_with_nothing_after_it () =
+  check_rejects "dangling pipe" "users |"
+
+let test_rejects_a_pipe_with_nothing_before_it () =
+  check_rejects "leading pipe" "| cross(orders)"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -150,5 +198,24 @@ let () =
             test_rejects_a_trailing_comma;
           Alcotest.test_case "rejects a space before a label's colon" `Quick
             test_rejects_a_space_before_a_label_colon;
+        ] );
+      ( "pipes",
+        [
+          Alcotest.test_case "passes the piped value as the first argument"
+            `Quick test_passes_the_piped_value_as_the_first_argument;
+          Alcotest.test_case "puts the piped value before named arguments"
+            `Quick test_puts_the_piped_value_before_named_arguments;
+          Alcotest.test_case "pipes into a call with no other arguments" `Quick
+            test_pipes_into_a_call_with_no_other_arguments;
+          Alcotest.test_case "chains stages left to right" `Quick
+            test_chains_stages_left_to_right;
+          Alcotest.test_case "needs no whitespace around the pipe" `Quick
+            test_needs_no_whitespace_around_the_pipe;
+          Alcotest.test_case "allows a pipeline inside an argument" `Quick
+            test_allows_a_pipeline_inside_an_argument;
+          Alcotest.test_case "rejects a pipe with nothing after it" `Quick
+            test_rejects_a_pipe_with_nothing_after_it;
+          Alcotest.test_case "rejects a pipe with nothing before it" `Quick
+            test_rejects_a_pipe_with_nothing_before_it;
         ] );
     ]

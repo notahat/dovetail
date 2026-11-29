@@ -25,25 +25,42 @@ let name =
 (* A label: a name followed directly by a colon, as in [on:]. *)
 let label = name <* char ':'
 
-(* One argument of a call: an optional label, then a value. [value] parses
-   the argument's value, and is passed in because values contain calls. *)
-let argument value =
+(* One argument of a call: an optional label, then an expression.
+   [expression] parses the argument's expression, and is passed in because
+   expressions contain calls. *)
+let argument expression =
   option None (label <* whitespace >>| Option.some) >>= fun label ->
-  value >>| fun value : Ast.argument -> { label; value }
+  expression >>| fun value : Ast.argument -> { label; value }
 
 (* The parenthesised, comma-separated argument list of a call. The opening
    parenthesis must follow the function's name with no space between. *)
-let argument_list value =
+let argument_list expression =
   char '(' *> whitespace
-  *> sep_by (whitespace *> char ',' *> whitespace) (argument value)
+  *> sep_by (whitespace *> char ',' *> whitespace) (argument expression)
   <* whitespace <* char ')'
 
 (* A value: a call, or a bare name. *)
-let value =
-  fix (fun value ->
-      name >>= fun name ->
-      option (Ast.Name name)
-        (argument_list value >>| fun arguments -> Ast.Call { name; arguments }))
+let value expression =
+  name >>= fun name ->
+  option (Ast.Name name)
+    (argument_list expression >>| fun arguments -> Ast.Call { name; arguments })
 
-let program = whitespace *> value <* whitespace <* end_of_input
+(* A pipeline stage: a call whose first argument will be the piped value.
+   Returns a function that builds the call once that value is known. *)
+let stage expression =
+  name >>= fun name ->
+  argument_list expression >>| fun arguments piped : Ast.t ->
+  Call { name; arguments = { label = None; value = piped } :: arguments }
+
+let pipe = whitespace *> char '|' *> whitespace
+
+(* An expression: a value followed by any number of piped stages. The pipe
+   is removed here, so [a | f(b) | g(c)] becomes [g(f(a, b), c)]. *)
+let expression =
+  fix (fun expression ->
+      value expression >>= fun first ->
+      many (pipe *> stage expression) >>| fun stages ->
+      List.fold_left (fun piped build_call -> build_call piped) first stages)
+
+let program = whitespace *> expression <* whitespace <* end_of_input
 let parse input = parse_string ~consume:All program input

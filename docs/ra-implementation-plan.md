@@ -126,7 +126,9 @@ end-to-end tests get their data from the existing test fixtures.
      Typecheck now rejects a cross product whose sides share a column
      ("Cross product: both sides have ..."), which also covers self-joins.
      Step 15 should add a hint pointing at `as`.
-4. **The pipe**, removed while parsing: `users | cross(orders)`.
+4. **The pipe**, removed while parsing: `users | cross(orders)`. **Done**:
+   an argument can itself be a pipeline, and a stage must be a call with
+   parentheses until step 6.
 5. **The expression language and `restrict`**: scalars, qualified names,
    comparisons, `and`, `or` and `not`. `in` waits for subqueries.
 6. **Calls without parentheses**: the whitespace rule, bare names after `|`,
