@@ -31,7 +31,9 @@ Each step below is one feature, delivered in one or more commits. Each
 commit has a unit test and an end-to-end test, and stays at roughly 5 files
 or 200 lines. Steps that add a plan operator usually split in two: the
 operator, tested with hand-built plans, then its syntax with an end-to-end
-test. Expect around 35 to 45 commits in all.
+test. The first estimate was 35 to 45 commits in all, but steps 1 to 9 and
+22 took 24, with the subquery steps and the switch-over still to come.
+Expect around 60 to 70.
 
 Some commits can't have an end-to-end test. A refactor with no change in
 behaviour is covered by the existing tests, and a change with no syntax to
@@ -243,6 +245,46 @@ can bring their own data.
      row type can't have a key, and `type` of a type literal is an error,
      as `type` of `type` already was. The rung error for a type input now
      says "got type" rather than "got kind", in both syntaxes.
+
+**Review after step 9.** A pause to look back found three things to do
+before step 10, numbered 9a to 9c so the later step numbers stay put:
+
+- **9a. Static types for every rung** (preparatory refactor). Typecheck's
+  `kind_of` gives a relation type for every plan, and an empty one for a
+  type, row or scalar, keeping only the rung. Step 10 needs a row
+  subject's attributes and types, and step 11 needs the type that a type
+  value such as `[{id: int64 key}]` or `x | type` stands for. Typecheck
+  should work out a full static type for each rung instead: a relation
+  type, a row type, a scalar type, or the type of a type value.
+- **9b. Repeated key values in literals.** `{id key}[(1), (1)]` is
+  accepted today. Step 13 relies on a key being true, so a literal that
+  repeats a key value should be an error. A literal's values are all
+  known before it runs, so the check is cheap. Whether literals drop
+  duplicate rows is a separate question, still open.
+- **9c. Consistent error wording.** Lowering and typecheck word the same
+  mistake differently: "restrict: expected an expression, got a type"
+  and "Restrict: expected a relation input, got type". Lowering's
+  literal errors also use several prefixes ("Row:", "Heading:",
+  "Relation literal:", "Row type:"). One tidy-up makes the capitalisation,
+  the articles and the prefixes agree.
+
+Smaller findings from the same review:
+
+- **Composite keys are deferred.** The parser and printer treat several
+  `key` markers as one composite key (`TODO(composite-pk)`), but the design
+  has no syntax for one, and storage supports only a single `int64` key.
+  Settling that needs a wider look at what a relation's type carries. Until
+  then, step 11 must reject a type whose key storage can't hold.
+- **Reserved type names.** Each new scalar type, such as `date`, becomes a
+  reserved word and can break existing attribute names. The design doc
+  should say this on purpose.
+- **Round trips.** Printing a result and reading it back has caught real
+  bugs. Every new kind of value the printer shows should get a round-trip
+  test.
+- **Overloaded braces.** `{...}` is a row, a row type or a heading, decided
+  after it's read, which makes some errors vague: `[{id: int64}, {id: 1}]`
+  reports "expected ']'".
+
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names
     collide. This replaces the `reject_qualified_source_for_target` "pipe
@@ -252,7 +294,8 @@ can bring their own data.
 11. **`create` and `drop`**: `create` from a relation or a relation type,
     including `x | type | create t`, whose type typecheck works out before
     running. Errors when the type has no key, for a row type, and for a
-    built-in name.
+    built-in name. Also errors for a key storage can't hold: a composite
+    key, or a key that isn't a single `int64`.
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
     `Catalog_source` and `Tables` go when the old surface does.
 13. **Keys survive where provable**: `project` keeps the key if the key
@@ -316,6 +359,8 @@ can bring their own data.
 23. **Multi-line input**: count brackets while ignoring strings, continue
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.
+    Parse errors carry no position today, which hurts more once a query
+    spans lines, so add positions first, using angstrom's `pos`.
 
 ## Phase 5: Switching over
 
