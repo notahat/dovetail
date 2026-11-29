@@ -2,7 +2,8 @@
 
 Status: done, through step 32: the new syntax is the REPL's only RA
 language, the old surface is deleted, and queries can span lines. What's
-left is the rough edges listed at the end. Steps marked **Done** are
+left is steps 33 to 36, from a review against the design doc, and the rough
+edges listed at the end. Steps marked **Done** are
 complete. This plans how to build
 the language described in [`ra-language-design.md`](ra-language-design.md),
 and the Strategy section describes the switch-over as it was planned, with
@@ -347,6 +348,32 @@ steps 28 to 31 needs multi-line input.
       and both RA docs' status lines. **Done**, as `?record_query`, so step
       32 is done. A query abandoned with Ctrl-C isn't recorded.
 
+## Gaps found reviewing against the design
+
+A review of the finished code against the design doc found these.
+
+33. **A key on a qualified attribute keeps its qualifier.**
+    `[{authors.id: int64, books.id: int64 key}]` prints back with both
+    attributes marked `key`, and so does `{a.id key, b.id}[(1, 2)]`, because
+    `Lower.key_refinements` keeps only the key's bare name. That breaks
+    "what prints is valid input". The key should name the attribute with its
+    qualifier, which `Relation.refinement`'s `Primary_key` can't hold today.
+34. **Reserve `let`.** The design reserves it now so `let` bindings can
+    arrive without breaking queries, but `{let: 1}` parses today. One entry
+    in `Parser.reserved_words`.
+35. **The row-where-a-relation-is-needed message.** `{id: 4} | restrict id
+    > 2` reports "restrict: expected a relation input, got a row", where the
+    design asks for "restrict: expected a relation, got a row; wrap it in
+    `[ ]` to make a one-row relation". `create` with a row subject gives the
+    same message and needs the same fix.
+36. **Attribute, not column, in typecheck's messages.** An ambiguous name
+    reports `ambiguous column reference "id": matches "authors.id" and
+    "books.id"`, where the design asks for "ambiguous: authors.id or
+    books.id". Typecheck's other messages also say "column" ("unknown
+    column", "missing column(s)", `column "name" expects ...`), while the
+    design and the lowering's errors say "attribute". The insert wording
+    under "Error wording" below may fold into this step.
+
 ## Known rough edges
 
 Found along the way and not yet planned. Each is small unless it says
@@ -369,6 +396,9 @@ Parse errors:
   call inside an argument needs parentheses", is placed just after the
   word rather than at its start, since angstrom can't fail at an earlier
   offset.
+- `as` followed by more of an expression, as in `restrict year as y > 1980`,
+  reports "unexpected '>'" rather than saying where `as` is allowed. Without
+  the comparison, `restrict year as y` gets the specific message.
 
 Literals:
 
