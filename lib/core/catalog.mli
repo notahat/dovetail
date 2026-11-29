@@ -7,7 +7,7 @@
     [kind].
 
     Both [kind] and [value] are ordered byte-sorted by table name, matching the
-    cursor order [Storage.Catalog] yields when listing tables. This is the
+    cursor order [Storage.Catalog_store] yields when listing tables. This is the
     canonical iteration order; readers and renderers may rely on it.
 
     Cross-table refinements (foreign keys, cross-table check clauses) are

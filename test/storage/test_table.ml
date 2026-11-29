@@ -27,7 +27,7 @@ let test_kind_is_the_catalog_kind () =
       Alcotest.(check (option kind_testable))
         "kind"
         (Some (Table.kind table))
-        (Catalog.get environment transaction ~table_name:"users"))
+        (Catalog_store.get environment transaction ~table_name:"users"))
 
 let test_with_rows_yields_rows_in_key_order () =
   with_fixture_environment @@ fun environment ->
@@ -59,7 +59,7 @@ let test_find_fails_when_the_rows_are_missing () =
   with_environment directory @@ fun environment ->
   let kind : Relation.kind = { row_kind = []; refinements = [] } in
   Engine.with_write_transaction environment (fun transaction ->
-      Catalog.put environment transaction ~table_name:"orphan" kind);
+      Catalog_store.put environment transaction ~table_name:"orphan" kind);
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check_raises "catalog entry without rows"
         (Failure

@@ -1,9 +1,11 @@
-(** The catalog: a persistent map from table name to [Relation.kind].
+(** The catalog's persistent store: a map from table name to [Relation.kind].
 
-    Backed by a single LMDB subDB called [catalog], keyed by the table name as
-    UTF-8 bytes with [Marshal]-encoded kinds as values. The subDB is created
-    lazily on the first {!put}; reads against an environment that has never been
-    written return [None] rather than raising.
+    {!Catalog} (in [core]) is the catalog as a value, the top of the type
+    ladder; this module is where its table kinds are kept on disk. Backed by a
+    single LMDB subDB called [catalog], keyed by the table name as UTF-8 bytes
+    with [Marshal]-encoded kinds as values. The subDB is created lazily on the
+    first {!put}; reads against an environment that has never been written
+    return [None] rather than raising.
 
     The Marshal coupling to OCaml's runtime representation is accepted for now
     and will be revisited alongside composite-key encoding. Two consequences

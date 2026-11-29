@@ -149,8 +149,8 @@ core `Scalar`; all other meaning appears after lowering.
 | Read vs write transaction scoping | `Engine.with_read_transaction` / `with_write_transaction` |
 | Named subDB handles | `Engine.open_map` / `create_map` / `drop_map` |
 | KV ops; ordered cursor scan | `Engine.put`/`get`/`delete`; `Engine.with_iter_seq` |
-| Table-metadata catalog (subDB `"catalog"`) | `Catalog` (`storage/catalog.ml`) |
-| Catalog snapshot for typecheck/translate | `Catalog.snapshot_kind` |
+| Table-metadata catalog (subDB `"catalog"`) | `Catalog_store` (`storage/catalog_store.ml`) |
+| Catalog snapshot for typecheck/translate | `Catalog_store.snapshot_kind` |
 | A stored table (catalog entry + rows): find, scan, PK lookup | `Table.find` / `with_rows` / `lookup` (`storage/table.ml`) |
 | Create a table; insert a row (PK collision → `Error `Duplicate_key`) | `Table.create` / `insert` |
 | **Table rows live in subDB `table:<name>`** | `Table.rows_map_name` (private to `storage/table.ml`) |

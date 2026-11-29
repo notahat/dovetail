@@ -55,7 +55,7 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
     logical_plan =
   if show_logical then Plan.Logical.format output logical_plan;
   let catalog_snapshot =
-    Storage.Catalog.snapshot_kind environment transaction
+    Storage.Catalog_store.snapshot_kind environment transaction
   in
   let logical_plan =
     match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical_plan with
@@ -63,7 +63,7 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
     | Error errors -> raise (Typecheck_failed errors)
   in
   let catalog table_name =
-    Storage.Catalog.get environment transaction ~table_name
+    Storage.Catalog_store.get environment transaction ~table_name
   in
   let physical_plan = Plan.Translate.translate ~catalog logical_plan in
   if show_physical then Plan.Physical.format output physical_plan;

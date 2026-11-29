@@ -3,8 +3,8 @@
     [Type_op] is the only operator whose evaluation result is a
     [Term.Relation_kind] rather than a [Term.Relation_value]. The tests here
     exercise the kind-arm path: a [Type_op] over the [users] fixture yields the
-    relation kind that [Storage.Catalog] holds for [users], without opening any
-    cursors. *)
+    relation kind that [Storage.Catalog_store] holds for [users], without
+    opening any cursors. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -32,7 +32,7 @@ let test_type_op_over_full_scan_yields_users_catalog_kind () =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let expected_kind =
         match
-          Storage.Catalog.get environment transaction ~table_name:"users"
+          Storage.Catalog_store.get environment transaction ~table_name:"users"
         with
         | Some kind -> kind
         | None -> Alcotest.fail "fixture did not populate the users catalog"

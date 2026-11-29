@@ -24,13 +24,11 @@ the wrong stage's name finds nothing.
 
 ## Same word, two different things
 
-- **`Catalog`** — there are **two** modules. `Dovetail_core.Catalog`
-  (`core/catalog.ml`) is the top of the type ladder: a value/kind describing
-  tables. `Dovetail_storage.Catalog` (`storage/catalog.ml`) is the
-  LMDB-backed metadata store (`get`/`put`/`snapshot_kind`). When you see
-  `Catalog.`, check the alias or `open` to know which one. Inside `storage`,
-  bare `Catalog` is storage's, so `storage/table.ml` qualifies core rather
-  than opening it.
+- **catalog** — `Catalog` (`core/catalog.ml`) is the catalog as a value: the
+  top of the type ladder, a value/kind describing tables.
+  `Storage.Catalog_store` (`storage/catalog_store.ml`) is where table kinds
+  are kept on disk (`get`/`put`/`snapshot_kind`). Bare `Catalog` always
+  means core's.
 - **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
   subDB holding its rows. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.

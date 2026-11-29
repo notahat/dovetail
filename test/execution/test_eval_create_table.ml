@@ -53,7 +53,7 @@ let check_creates ~table_name environment plan =
    test sees what the create committed. *)
 let stored_kind environment ~table_name =
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      match Storage.Catalog.get environment transaction ~table_name with
+      match Storage.Catalog_store.get environment transaction ~table_name with
       | None -> Alcotest.failf "%s has no catalog entry after create" table_name
       | Some kind -> kind)
 

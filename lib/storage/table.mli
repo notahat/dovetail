@@ -1,9 +1,9 @@
 (** A stored table: its catalog entry and the sub-database that holds its rows.
 
-    A table lives in two places in storage: its kind in {!Catalog}, and its rows
-    in a sub-database of their own, keyed by encoded primary key. This module
-    keeps the two together, so callers deal in tables and rows rather than in
-    sub-database names, byte encodings and map handles.
+    A table lives in two places in storage: its kind in {!Catalog_store}, and
+    its rows in a sub-database of their own, keyed by encoded primary key. This
+    module keeps the two together, so callers deal in tables and rows rather
+    than in sub-database names, byte encodings and map handles.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
     transaction. It holds the table's kind as the catalog had it when the handle
@@ -11,7 +11,7 @@
 
     Out of scope: user-facing errors. A caller that needs "no such table" in its
     own words checks {!find} first. Kind-only questions (listing tables,
-    snapshotting every table's kind) go to {!Catalog} directly.
+    snapshotting every table's kind) go to {!Catalog_store} directly.
 
     Currently a table's primary key is a single [int64] column, the one key
     shape {!Row_codec} supports. *)

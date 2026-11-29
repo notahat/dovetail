@@ -10,7 +10,9 @@ let ( let* ) action continue = action continue
    down as [Term.Catalog_value]. Each per-table relation is tagged [`Set] --
    every base table in storage is a set today. *)
 let evaluate environment transaction continue =
-  let table_names = Storage.Catalog.list_table_names environment transaction in
+  let table_names =
+    Storage.Catalog_store.list_table_names environment transaction
+  in
   let rec collect collected = function
     | [] ->
         let relations = List.rev collected in
