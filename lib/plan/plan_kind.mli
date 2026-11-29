@@ -1,0 +1,42 @@
+(** The static kind of a logical sub-plan, as {!Typecheck} sees it.
+
+    {!Typecheck} needs to know what each operator's input yields before it can
+    check the operator: a scalar, a row, a relation, a catalog or a type, and
+    that value's shape. This module derives that from a {!Logical.t} and a
+    catalog snapshot, without running anything.
+
+    Derivation is best-effort and never fails. When a sub-plan has errors of its
+    own (a scan of a missing table, a [project] of an unknown column, a
+    [Requalify] that would make two fields collide, a [CrossProduct] whose sides
+    share columns), the derived kind is degraded but well-shaped, so
+    {!Typecheck} can keep walking and report further errors below. Reporting the
+    sub-plan's own errors is {!Typecheck}'s job, not this module's.
+
+    This is not {!Physical.kind_of}, which computes the exact kind of a physical
+    plan that has already passed typecheck. *)
+
+open Dovetail_core
+
+(** Coarse classification of what a [Logical.t] subtree yields. Used by the
+    operator-shape preconditions (the [*_wrong_rung] errors) to describe what
+    kind of value an operator's input actually has when it has the wrong one. *)
+type rung = Scalar | Row | Relation | Catalog | Kind
+
+val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
+(** [derive ~catalog plan] is the static kind of the term [plan] hands its
+    continuation, degraded as the module overview describes when [plan] has
+    errors. A scan of a table missing from [catalog] yields an empty relation
+    kind. *)
+
+val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
+(** [derive_relation ~catalog plan] is [plan]'s relation kind, or the empty
+    relation kind when [plan] yields something other than a relation. The empty
+    kind keeps an enclosing operator's checks from crashing after the wrong rung
+    has been reported. *)
+
+val classify : catalog:Catalog.kind -> Logical.t -> rung
+(** [classify ~catalog plan] is the {!rung} of what [plan] yields. *)
+
+val has_same_column : Row.kind -> Row.field -> bool
+(** [has_same_column row_kind field] is whether [row_kind] has a column with
+    [field]'s qualifier and name. *)

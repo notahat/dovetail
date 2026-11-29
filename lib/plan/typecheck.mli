@@ -17,10 +17,9 @@
 
 open Dovetail_core
 
-(** Coarse classification of what a [Logical.t] subtree yields. Used by the
-    operator-shape preconditions (the [*_wrong_rung] errors) to describe what
-    kind of value an operator's input actually has when it has the wrong one. *)
-type rung = Scalar | Row | Relation | Catalog | Kind
+(** What a [Logical.t] subtree yields, as the [*_wrong_rung] errors report it;
+    see {!Plan_kind.rung}. *)
+type rung = Plan_kind.rung = Scalar | Row | Relation | Catalog | Kind
 
 (** The variant of user-facing typecheck errors. Each constructor carries the
     structured detail an LSP needs; {!render} produces the user-facing string.

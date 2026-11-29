@@ -132,8 +132,8 @@ core `Scalar`; all other meaning appears after lowering.
 |---|---|
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
 | Typecheck error type (~19 variants) / render | `Typecheck.error` / `Typecheck.render` |
-| Rung classification (Scalar/Row/Relation/Catalog/Kind) | `Typecheck.rung`, `rung_of` |
-| Static kind of a sub-plan's term, every rung | `Typecheck.term_kind_of` (a `Core.Term.kind`), `relation_kind_of`, `expression_kind` |
+| Rung classification (Scalar/Row/Relation/Catalog/Kind) | `Plan_kind.rung`, `Plan_kind.classify` (re-exported as `Typecheck.rung`) |
+| Static kind of a sub-plan's term, every rung | `Plan_kind.derive` (a `Core.Term.kind`), `Plan_kind.derive_relation` (`plan/plan_kind.ml`); expressions: `Typecheck.expression_kind` |
 | Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
 | Insert shape checks (by bare name, any source) | `check_insert` (`check_insert_repeated_columns`, `check_insert_columns`, `check_insert_value_kinds`) |

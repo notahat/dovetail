@@ -100,7 +100,7 @@ cleanups that make `in` and `only` smaller.
 
 20. **Fix the unknown-attribute crash.** `users | project bogus |
     restrict id = 1` crashes the REPL, in both syntaxes, with an assertion
-    failure in `Projection.resolve`. Typecheck's `term_kind_of` catches
+    failure in `Projection.resolve`. `Plan_kind.derive` catches
     only `Failure` around `Projection.resolve`, which uses `assert false`
     on an attribute that doesn't resolve, so any operator above a `project`
     with an unknown attribute hits it.
@@ -137,7 +137,8 @@ cleanups that make `in` and `only` smaller.
 26. **`only`**: the single value of a one-attribute, one-row relation, with
     the runtime error "only: expected one row, got 3". Typecheck's
     `expression_kind` can't work out a subquery's type today, since it
-    doesn't see the catalog, so it first needs to, through `term_kind_of`.
+    doesn't see the catalog, so it first needs to, through
+    `Plan_kind.derive`.
 
 ## Switching over
 
