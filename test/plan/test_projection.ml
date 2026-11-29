@@ -134,13 +134,30 @@ let test_projected_kind_preserves_qualifiers () =
   Alcotest.(check (list (option string)))
     "qualifier is preserved" [ Some "users" ] qualifiers
 
-let test_projected_kind_has_no_refinements () =
+let test_keeps_the_key_when_the_key_attribute_is_projected () =
   let projected_kind, _project_row =
     Projection.resolve users_kind
       [ row_column_reference "id"; row_column_reference "name" ]
   in
+  Alcotest.(check (list string))
+    "key kept" [ "id" ]
+    (Relation.primary_key_names projected_kind)
+
+let test_keeps_the_key_when_the_projection_reorders_attributes () =
+  let projected_kind, _project_row =
+    Projection.resolve users_kind
+      [ row_column_reference "email"; row_column_reference "id" ]
+  in
+  Alcotest.(check (list string))
+    "key kept" [ "id" ]
+    (Relation.primary_key_names projected_kind)
+
+let test_drops_the_key_when_the_key_attribute_is_left_out () =
+  let projected_kind, _project_row =
+    Projection.resolve users_kind [ row_column_reference "name" ]
+  in
   Alcotest.(check int)
-    "no refinements even when projection includes the input PK" 0
+    "no refinements" 0
     (List.length projected_kind.refinements)
 
 (* Render a [Projection.t] to a string via [Projection.format]. *)
@@ -195,8 +212,13 @@ let () =
             test_projected_kind_has_requested_fields;
           Alcotest.test_case "projected kind preserves qualifiers" `Quick
             test_projected_kind_preserves_qualifiers;
-          Alcotest.test_case "projected kind has no refinements" `Quick
-            test_projected_kind_has_no_refinements;
+          Alcotest.test_case "keeps the key when the key attribute is projected"
+            `Quick test_keeps_the_key_when_the_key_attribute_is_projected;
+          Alcotest.test_case
+            "keeps the key when the projection reorders attributes" `Quick
+            test_keeps_the_key_when_the_projection_reorders_attributes;
+          Alcotest.test_case "drops the key when the key attribute is left out"
+            `Quick test_drops_the_key_when_the_key_attribute_is_left_out;
         ] );
       ( "format",
         [

@@ -31,10 +31,9 @@ val resolve : Relation.kind -> t -> Relation.kind * (Row.value -> Row.value)
     [List.length columns] array indexes.
 
     The returned kind has its [row_kind] in the order requested by [columns],
-    each field carrying the kind and qualifier it had in [input_kind]. The
-    returned kind carries no refinements: derived relations don't carry primary-
-    key information at this stage of the project, even when the projected
-    columns happen to include the input's primary key.
+    each field carrying the kind and qualifier it had in [input_kind]. It keeps
+    the input's key when every key attribute is among [columns], since the
+    projected rows are then still unique on it, and has no key otherwise.
 
     Pre: [columns] has been validated by {!Plan.Typecheck} against [input_kind].
     Every reference resolves uniquely and no reference is duplicated. Violations

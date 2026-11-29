@@ -488,7 +488,7 @@ let test_ra_next_project_keeps_only_the_named_attributes () =
   let output =
     run_with_input ~surface:`Ra_next [ "users | project name, users.id" ]
   in
-  check_contains "projected heading" output "{name, id}[";
+  check_contains "projected heading" output "{name, id key}[";
   check_contains "projected row" output "(\"Alice\", 1)";
   Alcotest.(check bool)
     "drops email" false
@@ -691,6 +691,27 @@ let test_ra_next_create_named_tables_reports_error () =
   let output = run_with_input ~surface:`Ra_next [ "users | create tables" ] in
   check_contains "built-in name" output
     "error: create: `tables` is a built-in name"
+
+let test_ra_next_project_keeps_the_key () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project id, name" ]
+  in
+  check_contains "key marked" output "{id key, name}["
+
+let test_ra_next_create_from_a_projection_that_keeps_the_key () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | project id, name | create archive"; "archive" ]
+  in
+  check_contains "create result" output "{created}[\n  (\"archive\")\n]";
+  check_contains "copied rows" output "{id key, name}[\n  (1, \"Alice\")"
+
+let test_ra_next_create_from_a_projection_without_the_key_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project name | create archive" ]
+  in
+  check_contains "no key" output
+    "error: create: \"archive\": the type has no key; mark one attribute `key`"
 
 let test_ra_next_tables_lists_the_tables () =
   let output = run_with_input ~surface:`Ra_next [ "tables" ] in
@@ -916,6 +937,15 @@ let () =
             `Quick test_ra_next_create_with_a_string_key_reports_error;
           Alcotest.test_case "ra-next create named tables reports an error"
             `Quick test_ra_next_create_named_tables_reports_error;
+          Alcotest.test_case "ra-next project keeps the key" `Quick
+            test_ra_next_project_keeps_the_key;
+          Alcotest.test_case
+            "ra-next create from a projection that keeps the key" `Quick
+            test_ra_next_create_from_a_projection_that_keeps_the_key;
+          Alcotest.test_case
+            "ra-next create from a projection without the key reports an error"
+            `Quick
+            test_ra_next_create_from_a_projection_without_the_key_reports_error;
           Alcotest.test_case "ra-next create from a table copies its rows"
             `Quick test_ra_next_create_from_a_table_copies_its_rows;
           Alcotest.test_case "ra-next create from a row type reports an error"

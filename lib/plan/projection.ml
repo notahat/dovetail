@@ -17,6 +17,19 @@ let format formatter columns =
   in
   Format.pp_print_string formatter rendered
 
+(* The input's key refinements that survive a projection to
+   [projected_row_kind]: a key survives when every one of its attributes is
+   projected. *)
+let surviving_refinements (input_kind : Relation.kind) projected_row_kind =
+  let is_projected name =
+    List.exists
+      (fun (field : Row.field) -> field.name = name)
+      projected_row_kind
+  in
+  List.filter
+    (fun (Relation.Primary_key names) -> List.for_all is_projected names)
+    input_kind.refinements
+
 let resolve (input_kind : Relation.kind) columns =
   let resolved =
     List.map
@@ -28,7 +41,10 @@ let resolve (input_kind : Relation.kind) columns =
   in
   let positions = Array.of_list (List.map fst resolved) in
   let projected_kind : Relation.kind =
-    { row_kind = projected_row_kind; refinements = [] }
+    {
+      row_kind = projected_row_kind;
+      refinements = surviving_refinements input_kind projected_row_kind;
+    }
   in
   let project_row (row : Row.value) : Row.value =
     Array.map (fun position -> row.(position)) positions

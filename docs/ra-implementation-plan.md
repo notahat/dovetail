@@ -413,7 +413,14 @@ Smaller findings from the same review:
 13. **Keys survive where provable**: `project` keeps the key if the key
     attribute survives, and `restrict` keeps it. `Projection.resolve`
     empties the key today. This changes the old syntax's behaviour too, so
-    some of its tests change.
+    some of its tests change. **Done**: `restrict` already kept the key, so
+    only `Projection.resolve` changed. It keeps the key when every key
+    attribute is projected, matched by bare name, and typecheck, planning
+    and evaluation all go through it. So `users | project id, name |
+    create t` works in both syntaxes, and `users | project name | create t`
+    still reports no key. The old syntax's `type` now shows
+    `primary key (id)` after such a projection. No old-syntax test asserted
+    the missing key, so only one new-syntax heading test changed.
 14. **`as` in `project`**: a `Rename` operator in `Logical`, `Physical` and
     `Eval`, plus the parse error for `as` where it isn't allowed.
 15. **`as` on a relation**: a `Requalify` operator, for self-joins. The
