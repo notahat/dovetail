@@ -131,9 +131,35 @@ let test_rejects_an_expression_where_a_relation_is_expected () =
   check_lowering_fails "cross" "cross: expected a relation, got an expression"
     (call "cross" [ positional (Name "users"); positional users_name_is_bob ])
 
-let test_rejects_an_expression_as_the_whole_query () =
-  check_lowering_fails "query" "query: expected a relation, got an expression"
-    (Literal (Int64 1L))
+let test_lowers_a_literal_query_to_an_expression () =
+  Alcotest.check logical_testable "1" (Expression (Literal (Int64 1L)))
+    (Lower.lower (Literal (Int64 1L)))
+
+let test_lowers_a_comparison_query_to_an_expression () =
+  Alcotest.check logical_testable "users.name = \"Bob\""
+    (Expression
+       (Compare
+          {
+            left = Column { qualifier = Some "users"; name = "name" };
+            operator = Equal;
+            right = Literal (String "Bob");
+          }))
+    (Lower.lower users_name_is_bob)
+
+let test_lowers_a_qualified_name_query_to_an_expression () =
+  Alcotest.check logical_testable "users.name"
+    (Expression (Column { qualifier = Some "users"; name = "name" }))
+    (Lower.lower (Qualified_name { qualifier = "users"; name = "name" }))
+
+let test_lowers_an_exists_query_to_an_expression () =
+  Alcotest.check logical_testable "exists(users)"
+    (Expression (Exists (Scan { table = "users" })))
+    (Lower.lower (call "exists" [ positional (Name "users") ]))
+
+let test_lowers_type_of_an_expression () =
+  Alcotest.check logical_testable "type(1)"
+    (Type_op { input = Expression (Literal (Int64 1L)) })
+    (Lower.lower (call "type" [ positional (Literal (Int64 1L)) ]))
 
 let test_rejects_a_call_where_an_expression_is_expected () =
   check_lowering_fails "restrict"
@@ -758,8 +784,16 @@ let () =
           Alcotest.test_case
             "rejects an expression where a relation is expected" `Quick
             test_rejects_an_expression_where_a_relation_is_expected;
-          Alcotest.test_case "rejects an expression as the whole query" `Quick
-            test_rejects_an_expression_as_the_whole_query;
+          Alcotest.test_case "lowers a literal query to an expression" `Quick
+            test_lowers_a_literal_query_to_an_expression;
+          Alcotest.test_case "lowers a comparison query to an expression" `Quick
+            test_lowers_a_comparison_query_to_an_expression;
+          Alcotest.test_case "lowers a qualified name query to an expression"
+            `Quick test_lowers_a_qualified_name_query_to_an_expression;
+          Alcotest.test_case "lowers an exists query to an expression" `Quick
+            test_lowers_an_exists_query_to_an_expression;
+          Alcotest.test_case "lowers type of an expression" `Quick
+            test_lowers_type_of_an_expression;
           Alcotest.test_case "rejects a call where an expression is expected"
             `Quick test_rejects_a_call_where_an_expression_is_expected;
         ] );

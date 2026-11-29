@@ -222,7 +222,9 @@ cleanups that make `in` and `only` smaller.
         `query:`.
     - **27e. Lowering**: a query that is a literal, comparison, `and`, `or`,
       `not`, `in`, `exists` or `only` lowers to the new node, with an
-      end-to-end test.
+      end-to-end test. **Done**, so step 27 is done. A qualified name
+      lowers to the node too, and so does `type`'s argument, so `42 | type`
+      keeps working after the switch-over.
 
 ## Switching over
 

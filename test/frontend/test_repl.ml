@@ -530,6 +530,25 @@ let test_ra_next_only_reports_a_subquery_with_several_rows () =
   in
   check_contains "row count" output "only: expected one row, got 2"
 
+let test_ra_next_prints_the_value_of_a_comparison () =
+  let output = run_with_input ~surface:`Ra_next [ "1 < 2" ] in
+  check_contains "the comparison holds" output "true"
+
+let test_ra_next_prints_the_value_of_only () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "only(users | restrict id = 2 | project name)" ]
+  in
+  check_contains "Bob's name" output "\"Bob\""
+
+let test_ra_next_type_of_an_expression_is_its_scalar_type () =
+  let output = run_with_input ~surface:`Ra_next [ "1 = 1 | type" ] in
+  check_contains "bool" output "bool"
+
+let test_ra_next_reports_an_attribute_in_a_whole_query_expression () =
+  let output = run_with_input ~surface:`Ra_next [ "x = 1" ] in
+  check_contains "nothing in scope" output "error: query: unknown column \"x\""
+
 let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -1047,6 +1066,15 @@ let () =
             test_ra_next_only_compares_with_the_single_value_of_a_subquery;
           Alcotest.test_case "ra-next only reports a subquery with several rows"
             `Quick test_ra_next_only_reports_a_subquery_with_several_rows;
+          Alcotest.test_case "ra-next prints the value of a comparison" `Quick
+            test_ra_next_prints_the_value_of_a_comparison;
+          Alcotest.test_case "ra-next prints the value of only" `Quick
+            test_ra_next_prints_the_value_of_only;
+          Alcotest.test_case "ra-next type of an expression is its scalar type"
+            `Quick test_ra_next_type_of_an_expression_is_its_scalar_type;
+          Alcotest.test_case
+            "ra-next reports an attribute in a whole query expression" `Quick
+            test_ra_next_reports_an_attribute_in_a_whole_query_expression;
           Alcotest.test_case "ra-next exists joins against an enclosing row"
             `Quick test_ra_next_exists_joins_against_an_enclosing_row;
           Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick

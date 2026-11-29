@@ -17,7 +17,11 @@
 module Plan := Dovetail_plan
 
 val lower : Ast.t -> Plan.Logical.t
-(** [lower ast] is the logical plan for [ast], which must be a relation.
+(** [lower ast] is the logical plan for [ast], a whole query.
+
+    A query that is an expression, such as [1 = 1] or [only(r)], becomes a plan
+    that yields its value, read outside any row; so does [type]'s argument. A
+    bare name there is still a table, not an attribute.
 
     Names and operators:
     - A name is a scan of the table with that name, except the built-in
@@ -28,7 +32,7 @@ val lower : Ast.t -> Plan.Logical.t
       [project(r, a as c)] renames [a] to [c], keeping its qualifier.
     - [join(a, b, on: p)] is the cross product of [a] and [b] restricted by [p],
       since the plan has no join of its own.
-    - [type(r)] is the type of [r].
+    - [type(r)] is the type of [r], a relation, row or expression.
     - [insert(r, into: t)] writes the rows of [r] to the table [t].
     - [create(r, t)] makes a table [t] from [r], seeded with its rows for a
       relation and empty for a relation type.
@@ -61,5 +65,4 @@ val lower : Ast.t -> Plan.Logical.t
       whose named rows have different attributes, a positional row whose length
       differs from its heading's, or an empty relation with an untyped
       attribute;
-    - [as] anywhere but on an attribute in [project]'s list or on a relation;
-    - a whole query that is an expression rather than a relation. *)
+    - [as] anywhere but on an attribute in [project]'s list or on a relation. *)

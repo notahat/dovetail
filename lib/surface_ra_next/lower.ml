@@ -341,6 +341,17 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
       Requalify { input = lower_relation ~context value; qualifier = Some name }
   | _ -> fail_expected ~context ~expected:"a relation" ast
 
+(* The plan [ast] means as a whole query, or as [type]'s argument: an
+   expression, read outside any row, or otherwise a relation. A bare name is
+   a table here, as in a relation position. [context] is as for
+   [lower_relation]. *)
+and lower_query ~context (ast : Ast.t) : Plan.Logical.t =
+  match ast with
+  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ | In _
+  | Call { name = "exists" | "only"; _ } ->
+      Expression (lower_expression ~context ast)
+  | _ -> lower_relation ~context ast
+
 and lower_cross arguments : Plan.Logical.t =
   let left, right = two_arguments ~function_name:"cross" arguments in
   CrossProduct
@@ -392,7 +403,7 @@ and lower_type arguments : Plan.Logical.t =
   match one_argument ~function_name:"type" arguments with
   | Call { name = "type"; _ } | Row_type _ | Relation_type _ ->
       failwith "type: input is already a type"
-  | input -> Type_op { input = lower_relation ~context:"type" input }
+  | input -> Type_op { input = lower_query ~context:"type" input }
 
 and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   match arguments with
@@ -420,4 +431,4 @@ and lower_drop arguments : Plan.Logical.t =
   let target = one_argument ~function_name:"drop" arguments in
   Drop_table { table_name = lower_table_reference ~context:"drop" target }
 
-let lower ast = lower_relation ~context:"query" ast
+let lower ast = lower_query ~context:"query" ast
