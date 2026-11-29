@@ -165,19 +165,24 @@ let test_type_op_renders_header_with_indented_input () =
     "Type prints a bare header with its input indented one level"
     "Type\n  FullScan(users)\n" (format_to_string plan)
 
-let test_scalar_literal_renders_value () =
-  let int_plan : Physical.t = Scalar_literal (Scalar.Int64 42L) in
+let test_expression_renders_inline () =
+  let plan : Physical.t =
+    Expression
+      (expression_compare
+         ~left:(expression_literal (Scalar.Int64 1L))
+         ~operator:Less
+         ~right:(expression_literal (Scalar.String "hi")))
+  in
   Alcotest.(check string)
-    "Int64 scalar literal renders bare digits" "ScalarLiteral(42)\n"
-    (format_to_string int_plan);
-  let string_plan : Physical.t = Scalar_literal (Scalar.String "hi") in
+    "an expression renders inline" "Expression(1 < \"hi\")\n"
+    (format_to_string plan)
+
+let test_expression_renders_its_subqueries_below () =
+  let plan : Physical.t = Expression (Only users_full_scan) in
   Alcotest.(check string)
-    "String scalar literal renders quoted" "ScalarLiteral(\"hi\")\n"
-    (format_to_string string_plan);
-  let bool_plan : Physical.t = Scalar_literal (Scalar.Bool false) in
-  Alcotest.(check string)
-    "Bool scalar literal renders as keyword" "ScalarLiteral(false)\n"
-    (format_to_string bool_plan)
+    "a subquery follows the expression"
+    "Expression(only(...))\n  subquery:\n    FullScan(users)\n"
+    (format_to_string plan)
 
 let test_row_literal_renders_fields () =
   let plan : Physical.t =
@@ -288,8 +293,10 @@ let () =
             test_indexed_nested_loop_join_renders_with_inner_position_right;
           Alcotest.test_case "Type renders header with indented input" `Quick
             test_type_op_renders_header_with_indented_input;
-          Alcotest.test_case "ScalarLiteral renders its value inline" `Quick
-            test_scalar_literal_renders_value;
+          Alcotest.test_case "Expression renders inline" `Quick
+            test_expression_renders_inline;
+          Alcotest.test_case "Expression renders its subqueries below" `Quick
+            test_expression_renders_its_subqueries_below;
           Alcotest.test_case "RowLiteral renders fields comma-separated" `Quick
             test_row_literal_renders_fields;
           Alcotest.test_case "Unqualify renders header with indented input"

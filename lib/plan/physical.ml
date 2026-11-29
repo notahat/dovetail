@@ -5,6 +5,7 @@ type t =
   | Create_table of { table_name : string; source : t }
   | CrossProduct of { left : t; right : t }
   | Drop_table of { table_name : string }
+  | Expression of t Expression.t
   | Filter of { input : t; predicate : t Expression.t }
   | FullScan of { table : string }
   | IndexedNestedLoopJoin of {
@@ -21,7 +22,6 @@ type t =
   | Relation_type_literal of Relation.kind
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
   | Row_type_literal of Row.kind
-  | Scalar_literal of Scalar.value
   | Tables of { input : t }
   | Type_op of { input : t }
   | Requalify of { input : t; qualifier : string option }
@@ -109,9 +109,10 @@ let rec format_at formatter indent plan =
   | Row_type_literal row_kind ->
       Format.fprintf formatter "%sRowTypeLiteral(columns=%s)@\n" prefix
         (column_names row_kind)
-  | Scalar_literal value ->
-      Format.fprintf formatter "%sScalarLiteral(%a)@\n" prefix Scalar.format
-        value
+  | Expression expression ->
+      Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
+        expression;
+      format_subqueries formatter (indent + 1) expression
   | Tables { input } ->
       Format.fprintf formatter "%sTables@\n" prefix;
       format_at formatter (indent + 1) input
@@ -187,7 +188,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          [Typecheck] rejects a row input to every other operator, so no
          plan reaches this arm. *)
       assert false
-  | Scalar_literal _ ->
+  | Expression _ ->
       (* A scalar has no relation kind. The [Type_op] evaluator handles a
          scalar input itself, and [Typecheck] rejects a scalar input to
          every other operator, so no plan reaches this arm. *)

@@ -322,8 +322,10 @@ let test_type_op_invariant_violation_raises () =
 (* A scalar has no relation kind. The [Type_op] evaluator and [Typecheck]
    keep it out of every caller, so reaching this arm is an invariant
    violation, surfaced as an [Assert_failure]. *)
-let test_scalar_literal_invariant_violation_raises () =
-  let plan : Physical.t = Scalar_literal (Dovetail_core.Scalar.Int64 42L) in
+let test_expression_invariant_violation_raises () =
+  let plan : Physical.t =
+    Expression (Literal (Dovetail_core.Scalar.Int64 42L))
+  in
   match Physical.kind_of ~catalog:fixture_catalog plan with
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
@@ -398,9 +400,8 @@ let () =
             test_insert_returns_insert_count_kind;
           Alcotest.test_case "Type_op raises because its result is a kind"
             `Quick test_type_op_invariant_violation_raises;
-          Alcotest.test_case
-            "Scalar_literal raises because its result is a scalar" `Quick
-            test_scalar_literal_invariant_violation_raises;
+          Alcotest.test_case "Expression raises because its result is a scalar"
+            `Quick test_expression_invariant_violation_raises;
           Alcotest.test_case "Row_literal raises because its result is a row"
             `Quick test_row_literal_invariant_violation_raises;
           Alcotest.test_case "Unqualify strips qualifiers from the input kind"

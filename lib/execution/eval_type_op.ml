@@ -15,8 +15,27 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
         (row_kind_of input)
   | _ -> None
 
+(* The scalar kind of [expression], a whole query that is an expression,
+   worked out without reading it. An [Only]'s kind is its subquery's single
+   attribute's, with [catalog] giving the kinds of the tables the subquery
+   scans. *)
+let expression_kind ~catalog (expression : Plan.Physical.t Expression.t) :
+    Scalar.kind =
+  match expression with
+  | Literal value -> Scalar.kind_of value
+  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Bool
+  | Only subquery -> (
+      match (Plan.Physical.kind_of ~catalog subquery).row_kind with
+      | [ attribute ] -> attribute.kind
+      (* Typecheck rejects an [only] whose subquery doesn't have exactly one
+         attribute. *)
+      | _ -> assert false)
+  (* Typecheck checks a whole query that is an expression with no rows in
+     scope, so no column resolves. *)
+  | Column _ -> assert false
+
 (* Compute [input]'s static kind and hand [continue] the corresponding
-   [Term.*_kind] arm. [Scalar_literal] and [Catalog_source] short-circuit
+   [Term.*_kind] arm. An [Expression] and [Catalog_source] short-circuit
    to their own per-rung kind directly, as does a row (see [row_kind_of]);
    every other shape is a relation, so the kind comes from
    {!Plan.Physical.kind_of}. No cursors
@@ -31,9 +50,12 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
    a kind-arm-tagged term) is a future refactor; today each arm wears its
    own seam. *)
 let evaluate environment transaction ~input continue =
+  let catalog table_name =
+    Storage.Table.find_kind environment transaction ~table_name
+  in
   match input with
-  | Plan.Physical.Scalar_literal value ->
-      continue (Term.Scalar_kind (Scalar.kind_of value))
+  | Plan.Physical.Expression expression ->
+      continue (Term.Scalar_kind (expression_kind ~catalog expression))
   | Plan.Physical.Catalog_source ->
       continue
         (Term.Catalog_kind (Storage.Table.catalog_kind environment transaction))
@@ -41,8 +63,5 @@ let evaluate environment transaction ~input continue =
       match row_kind_of input with
       | Some row_kind -> continue (Term.Row_kind row_kind)
       | None ->
-          let catalog table_name =
-            Storage.Table.find_kind environment transaction ~table_name
-          in
           let kind = Plan.Physical.kind_of ~catalog input in
           continue (Term.Relation_kind kind))

@@ -38,6 +38,15 @@ type t =
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           deletes its storage subDB, all in the active write transaction.
           {!kind_of} reports a one-row [(dropped : string)] result. *)
+  | Expression of t Expression.t
+      (** [Expression expression] is a whole query that is an expression, such
+          as [1], [1 = 1] or [only(r)]. {!Eval} reads it once, outside any row,
+          and hands its value down the pipe as a {!Term.Scalar_value}. Typecheck
+          has checked it with no rows in scope, so it holds no column. Sits at a
+          plan's root only; {!kind_of} must not be called on it, since the
+          operator's result is a scalar value, not a relation. The [Type_op]
+          evaluator handles an [Expression] input specially, working out its
+          {!Scalar.kind} without reading it. *)
   | Filter of { input : t; predicate : t Expression.t }
       (** [Filter { input; predicate }] yields the rows from [input] for which
           [predicate] holds. Kind and multiplicity tag are passed through from
@@ -130,13 +139,6 @@ type t =
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
           root only. *)
-  | Scalar_literal of Scalar.value
-      (** [Scalar_literal value] yields the literal [value] directly — no
-          storage, no cursors. {!Eval} hands it down the pipe as a
-          {!Term.Scalar_value}. Sits at a plan's root only; {!kind_of} must not
-          be called on it, since the operator's result is a scalar value, not a
-          relation. The [Type_op] evaluator handles a [Scalar_literal] input
-          specially, computing the corresponding {!Scalar.kind} directly. *)
   | Tables of { input : t }
       (** [Tables { input }] yields a one-column [(name: string)] relation
           listing every table in the catalog [input] produces. {!Eval}
@@ -171,9 +173,9 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     [catalog] has no kind for a referenced table, or when a [Requalify] would
     give two fields the same name.
 
-    [plan] must yield a relation: a [Type_op], a type literal, a row or scalar
-    literal, or a [Catalog_source] has no relation kind, and asking for one is a
-    broken invariant ([assert false]), not a recoverable error.
+    [plan] must yield a relation: a [Type_op], a type literal, a row literal, an
+    [Expression], or a [Catalog_source] has no relation kind, and asking for one
+    is a broken invariant ([assert false]), not a recoverable error.
 
     Used by the [type] operator's evaluator to report the type of its input
     without materialising the input. *)

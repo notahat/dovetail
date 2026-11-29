@@ -57,6 +57,9 @@ let rec eval_in :
       Eval_drop_table.evaluate environment
         (require_write_transaction ())
         ~table_name continue
+  | Expression expression ->
+      continue
+        (Term.Scalar_value (Eval_expression.evaluate ~eval_subquery expression))
   | Filter { input; predicate } ->
       Eval_filter.evaluate ~eval_relation ~eval_subquery ~enclosing environment
         transaction ~input ~predicate continue
@@ -84,7 +87,6 @@ let rec eval_in :
   | Relation_type_literal kind -> continue (Term.Relation_kind kind)
   | Row_literal { fields } -> Eval_row_literal.evaluate fields continue
   | Row_type_literal row_kind -> continue (Term.Row_kind row_kind)
-  | Scalar_literal value -> continue (Term.Scalar_value value)
   | Tables { input } ->
       Eval_tables.evaluate ~eval environment transaction ~input continue
   | Type_op { input } ->

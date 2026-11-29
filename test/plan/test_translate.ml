@@ -204,12 +204,12 @@ let test_relation_literal_translates_through () =
        { kind; rows = [ [ Scalar.Int64 7L; Scalar.String "Pretzel" ] ] })
     physical
 
-let test_scalar_literal_translates_through () =
+let test_scalar_literal_translates_to_an_expression () =
   let logical : Logical.t = Scalar_literal (Scalar.Int64 42L) in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.Scalar_literal -> Physical.Scalar_literal with same value"
-    (Physical.Scalar_literal (Scalar.Int64 42L)) physical
+    "Logical.Scalar_literal -> Physical.Expression holding the literal"
+    (Physical.Expression (Literal (Scalar.Int64 42L))) physical
 
 let test_row_literal_translates_through () =
   let fields =
@@ -487,8 +487,8 @@ let () =
       ( "scalar literal",
         [
           Alcotest.test_case
-            "translates Logical.Scalar_literal through unchanged" `Quick
-            test_scalar_literal_translates_through;
+            "translates Logical.Scalar_literal to an expression" `Quick
+            test_scalar_literal_translates_to_an_expression;
         ] );
       ( "row literal",
         [

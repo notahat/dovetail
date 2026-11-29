@@ -211,7 +211,8 @@ cleanups that make `in` and `only` smaller.
         `Term.Scalar_value` through `evaluate`, and `type` of the node
         needs the expression's kind without running it. `Translate`
         turns `Logical.Scalar_literal` into the node holding a literal,
-        so the old syntax keeps working.
+        so the old syntax keeps working. **Done**, as
+        `Physical.Expression`.
       - **27d. The `Logical` node.** Typecheck checks it with an empty
         scope, so `x = 1` reports an unknown attribute.
         `Plan_kind.derive` needs a kind even when the expression's is

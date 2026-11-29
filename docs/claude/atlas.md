@@ -81,7 +81,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `Catalog_source` | `eval_catalog_source.ml` | |
 | `Relation_literal` | `eval_relation_literal.ml` | |
 | `Row_literal` | `eval_row_literal.ml` | |
-| `Scalar_literal` | *(inline in `eval.ml`)* | no dedicated file |
+| `Expression` | *(inline in `eval.ml`)* | a whole query that is an expression, read by `Eval_expression.evaluate`; translated from `Logical.Scalar_literal` |
 | `Relation_type_literal`, `Row_type_literal` | *(inline in `eval.ml`)* | yield the type they hold |
 | `Insert` | `eval_insert.ml` | |
 | `Create_table` | `eval_create_table.ml` | empty from a type, seeded from a relation |
