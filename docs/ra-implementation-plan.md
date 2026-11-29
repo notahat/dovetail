@@ -130,7 +130,15 @@ end-to-end tests get their data from the existing test fixtures.
    an argument can itself be a pipeline, and a stage must be a call with
    parentheses until step 6.
 5. **The expression language and `restrict`**: scalars, qualified names,
-   comparisons, `and`, `or` and `not`. `in` waits for subqueries.
+   comparisons, `and`, `or` and `not`. `in` waits for subqueries. In
+   progress, as three commits:
+   - **`restrict` with one comparison.** **Done**: names, qualified names,
+     int64 and string literals, and the six comparisons, as dedicated AST
+     nodes rather than calls. Lowering decides whether an argument is a
+     relation or an expression from the operator it belongs to, and reports
+     the wrong kind ("cross: expected a relation, got an expression").
+   - **`true`, `false` and reserved words.**
+   - **`and`, `or`, `not` and grouping parentheses.**
 6. **Calls without parentheses**: the whitespace rule, bare names after `|`,
    and their parse errors ("a call inside an argument needs parentheses",
    and the "`restrict(` with no space" message).

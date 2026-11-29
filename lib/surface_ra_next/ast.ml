@@ -1,2 +1,12 @@
-type t = Name of string | Call of { name : string; arguments : argument list }
+type t =
+  | Name of string
+  | Qualified_name of { qualifier : string; name : string }
+  | Literal of Dovetail_core.Scalar.value
+  | Compare of {
+      left : t;
+      operator : Dovetail_core.Expression.comparison_op;
+      right : t;
+    }
+  | Call of { name : string; arguments : argument list }
+
 and argument = { label : string option; value : t }

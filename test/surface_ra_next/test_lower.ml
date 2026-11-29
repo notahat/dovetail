@@ -62,6 +62,61 @@ let test_rejects_a_named_argument_cross_does_not_take () =
          named "on" (Name "matches");
        ])
 
+let users_name_is_bob : Ast.t =
+  Compare
+    {
+      left = Qualified_name { qualifier = "users"; name = "name" };
+      operator = Equal;
+      right = Literal (String "Bob");
+    }
+
+let test_lowers_restrict_to_a_restriction () =
+  Alcotest.check logical_testable "restrict(users, users.name = \"Bob\")"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate =
+           Compare
+             {
+               left = Column { qualifier = Some "users"; name = "name" };
+               op = Equal;
+               right = Literal (String "Bob");
+             };
+       })
+    (Lower.lower
+       (call "restrict"
+          [ positional (Name "users"); positional users_name_is_bob ]))
+
+let test_lowers_a_bare_name_in_an_expression_to_a_column () =
+  Alcotest.check logical_testable "restrict(users, active)"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate = Column { qualifier = None; name = "active" };
+       })
+    (Lower.lower
+       (call "restrict"
+          [ positional (Name "users"); positional (Name "active") ]))
+
+let test_rejects_an_expression_where_a_relation_is_expected () =
+  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+    (call "cross" [ positional (Name "users"); positional users_name_is_bob ])
+
+let test_rejects_an_expression_as_the_whole_query () =
+  check_lowering_fails "query" "Query: expected a relation, got an expression"
+    (Literal (Int64 1L))
+
+let test_rejects_a_call_where_an_expression_is_expected () =
+  check_lowering_fails "restrict"
+    "restrict: expected an expression, got a call to cross"
+    (call "restrict"
+       [
+         positional (Name "users");
+         positional
+           (call "cross"
+              [ positional (Name "users"); positional (Name "orders") ]);
+       ])
+
 let () =
   Alcotest.run "ra_next_lower"
     [
@@ -82,5 +137,19 @@ let () =
             `Quick test_rejects_cross_with_the_wrong_number_of_arguments;
           Alcotest.test_case "rejects a named argument cross doesn't take"
             `Quick test_rejects_a_named_argument_cross_does_not_take;
+        ] );
+      ( "expressions",
+        [
+          Alcotest.test_case "lowers restrict to a restriction" `Quick
+            test_lowers_restrict_to_a_restriction;
+          Alcotest.test_case "lowers a bare name in an expression to a column"
+            `Quick test_lowers_a_bare_name_in_an_expression_to_a_column;
+          Alcotest.test_case
+            "rejects an expression where a relation is expected" `Quick
+            test_rejects_an_expression_where_a_relation_is_expected;
+          Alcotest.test_case "rejects an expression as the whole query" `Quick
+            test_rejects_an_expression_as_the_whole_query;
+          Alcotest.test_case "rejects a call where an expression is expected"
+            `Quick test_rejects_a_call_where_an_expression_is_expected;
         ] );
     ]

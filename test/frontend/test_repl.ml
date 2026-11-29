@@ -422,6 +422,16 @@ let test_ra_next_pipe_prints_combined_rows () =
   check_contains "pipe heading" output "orders.description: string";
   check_contains "pipe row" output "\"Alice\", \"alice@example.com\", true, 1"
 
+let test_ra_next_restrict_keeps_only_matching_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | restrict(users.id <= 2)" ]
+  in
+  check_contains "restrict keeps Alice" output "Alice";
+  check_contains "restrict keeps Bob" output "Bob";
+  Alcotest.(check bool)
+    "restrict drops Carol" false
+    (contains_substring output "Carol")
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -540,5 +550,7 @@ let () =
             `Quick test_ra_next_self_cross_product_reports_error;
           Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick
             test_ra_next_pipe_prints_combined_rows;
+          Alcotest.test_case "ra-next restrict keeps only matching rows" `Quick
+            test_ra_next_restrict_keeps_only_matching_rows;
         ] );
     ]

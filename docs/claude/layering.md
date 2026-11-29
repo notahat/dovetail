@@ -19,7 +19,7 @@ order (each depends only on rows above it):
 | `plan` | `core` | — |
 | `surface_ra` | `core`, `plan` | angstrom |
 | `surface_sql` | `core`, `plan` | angstrom |
-| `surface_ra_next` | `plan` | angstrom |
+| `surface_ra_next` | `core`, `plan` | angstrom |
 | `execution` | `core`, `storage`, `plan` | — |
 | `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `surface_ra_next`, `execution` | — |
 

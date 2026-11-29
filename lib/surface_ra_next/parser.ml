@@ -1,4 +1,5 @@
 open Angstrom
+module Expression = Dovetail_core.Expression
 
 type error = string
 
@@ -22,6 +23,42 @@ let name =
   take_while is_name_continuation >>| fun continuation ->
   String.make 1 first_character ^ continuation
 
+(* A signed integer: an optional minus sign, then digits. Fails on a value
+   that doesn't fit in an int64, rather than wrapping. *)
+let integer =
+  option "" (string "-") >>= fun sign ->
+  take_while1 is_digit >>= fun digits ->
+  match Int64.of_string_opt (sign ^ digits) with
+  | Some number -> return (Ast.Literal (Int64 number))
+  | None -> fail "integer out of range"
+
+(* One character of a string: an escaped quote or backslash, or any other
+   character except those two. Any other escape is an error. *)
+let string_character =
+  char '\\' *> (char '"' <|> char '\\' <|> fail "unrecognised escape sequence")
+  <|> satisfy (fun character -> character <> '"' && character <> '\\')
+
+(* A double-quoted string. *)
+let string_literal =
+  char '"' *> many string_character <* char '"' >>| fun characters ->
+  Ast.Literal (String (String.of_seq (List.to_seq characters)))
+
+(* The six comparison operators. [<] and [>] look one character ahead, so
+   [<=], [<>] and [>=] are never read as [<] or [>]. *)
+let comparison_operator : Expression.comparison_op t =
+  peek_char >>= function
+  | Some '=' -> char '=' *> return Expression.Equal
+  | Some '<' -> (
+      char '<' *> peek_char >>= function
+      | Some '>' -> char '>' *> return Expression.NotEqual
+      | Some '=' -> char '=' *> return Expression.LessEqual
+      | _ -> return Expression.Less)
+  | Some '>' -> (
+      char '>' *> peek_char >>= function
+      | Some '=' -> char '=' *> return Expression.GreaterEqual
+      | _ -> return Expression.Greater)
+  | _ -> fail "expected a comparison operator"
+
 (* A label: a name followed directly by a colon, as in [on:]. *)
 let label = name <* char ':'
 
@@ -39,11 +76,31 @@ let argument_list expression =
   *> sep_by (whitespace *> char ',' *> whitespace) (argument expression)
   <* whitespace <* char ')'
 
-(* A value: a call, or a bare name. *)
+(* Something starting with a name: a qualified name, a call, or a bare name. *)
+let named_value expression =
+  name >>= fun first ->
+  char '.' *> name
+  >>| (fun name -> Ast.Qualified_name { qualifier = first; name })
+  <|> ( argument_list expression >>| fun arguments ->
+        Ast.Call { name = first; arguments } )
+  <|> return (Ast.Name first)
+
+(* A single value: a literal, or something starting with a name. *)
 let value expression =
-  name >>= fun name ->
-  option (Ast.Name name)
-    (argument_list expression >>| fun arguments -> Ast.Call { name; arguments })
+  peek_char >>= function
+  | Some '"' -> string_literal
+  | Some ('-' | '0' .. '9') -> integer
+  | _ -> named_value expression
+
+(* A value, optionally compared with a second value. Only one comparison is
+   allowed, so [1 < id < 3] is an error rather than meaning something
+   surprising. *)
+let comparison expression =
+  value expression >>= fun left ->
+  option left
+    ( whitespace *> comparison_operator >>= fun operator ->
+      whitespace *> value expression >>| fun right ->
+      Ast.Compare { left; operator; right } )
 
 (* A pipeline stage: a call whose first argument will be the piped value.
    Returns a function that builds the call once that value is known. *)
@@ -54,11 +111,12 @@ let stage expression =
 
 let pipe = whitespace *> char '|' *> whitespace
 
-(* An expression: a value followed by any number of piped stages. The pipe
-   is removed here, so [a | f(b) | g(c)] becomes [g(f(a, b), c)]. *)
+(* An expression: a comparison (or a single value) followed by any number of
+   piped stages. The pipe binds most loosely of all. The pipe is removed here,
+   so [a | f(b) | g(c)] becomes [g(f(a, b), c)]. *)
 let expression =
   fix (fun expression ->
-      value expression >>= fun first ->
+      comparison expression >>= fun first ->
       many (pipe *> stage expression) >>| fun stages ->
       List.fold_left (fun piped build_call -> build_call piped) first stages)
 

@@ -1,9 +1,28 @@
 (** Tests for [Parser]. *)
 
 open Dovetail_surface_ra_next
+module Scalar = Dovetail_core.Scalar
+module Expression = Dovetail_core.Expression
+
+let describe_comparison_operator : Expression.comparison_op -> string = function
+  | Equal -> "="
+  | NotEqual -> "<>"
+  | Less -> "<"
+  | LessEqual -> "<="
+  | Greater -> ">"
+  | GreaterEqual -> ">="
 
 let rec describe : Ast.t -> string = function
   | Name name -> "Name " ^ name
+  | Qualified_name { qualifier; name } ->
+      Printf.sprintf "Qualified_name %s.%s" qualifier name
+  | Literal (Int64 number) -> "Int64 " ^ Int64.to_string number
+  | Literal (String text) -> Printf.sprintf "String %S" text
+  | Literal (Bool value) -> "Bool " ^ Bool.to_string value
+  | Compare { left; operator; right } ->
+      Printf.sprintf "Compare(%s %s %s)" (describe left)
+        (describe_comparison_operator operator)
+        (describe right)
   | Call { name; arguments } ->
       Printf.sprintf "Call %s(%s)" name
         (String.concat ", " (List.map describe_argument arguments))
@@ -160,6 +179,68 @@ let test_rejects_a_pipe_with_nothing_after_it () =
 let test_rejects_a_pipe_with_nothing_before_it () =
   check_rejects "leading pipe" "| cross(orders)"
 
+let test_parses_a_qualified_name () =
+  check_parses_to "qualified"
+    (Qualified_name { qualifier = "users"; name = "id" })
+    "users.id"
+
+let test_parses_an_integer () =
+  check_parses_to "integer" (Literal (Int64 42L)) "42"
+
+let test_parses_a_negative_integer () =
+  check_parses_to "negative" (Literal (Int64 (-7L))) "-7"
+
+let test_rejects_an_integer_out_of_range () =
+  check_rejects "too big" "99999999999999999999"
+
+let test_parses_a_string () =
+  check_parses_to "string" (Literal (String "Bob")) "\"Bob\""
+
+let test_parses_escapes_in_a_string () =
+  check_parses_to "escapes" (Literal (String "say \"hi\" \\ bye"))
+    "\"say \\\"hi\\\" \\\\ bye\""
+
+let test_rejects_an_unknown_escape () = check_rejects "escape" "\"a\\nb\""
+let compare left operator right : Ast.t = Compare { left; operator; right }
+
+let test_parses_each_comparison_operator () =
+  List.iter
+    (fun (spelling, (operator : Expression.comparison_op)) ->
+      check_parses_to spelling
+        (compare (Name "id") operator (Literal (Int64 1L)))
+        ("id " ^ spelling ^ " 1"))
+    [
+      ("=", Equal);
+      ("<>", NotEqual);
+      ("<", Less);
+      ("<=", LessEqual);
+      (">", Greater);
+      (">=", GreaterEqual);
+    ]
+
+let test_needs_no_whitespace_around_a_comparison () =
+  check_parses_to "tight comparison"
+    (compare (Name "id") LessEqual (Literal (Int64 1L)))
+    "id<=1"
+
+let test_rejects_a_chained_comparison () = check_rejects "chained" "1 < id < 3"
+
+let test_parses_a_comparison_inside_an_argument () =
+  check_parses_to "restrict"
+    (Call
+       {
+         name = "restrict";
+         arguments =
+           [
+             positional (Name "users");
+             positional
+               (compare
+                  (Qualified_name { qualifier = "users"; name = "name" })
+                  Equal (Literal (String "Bob")));
+           ];
+       })
+    "users | restrict(users.name = \"Bob\")"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -217,5 +298,28 @@ let () =
             test_rejects_a_pipe_with_nothing_after_it;
           Alcotest.test_case "rejects a pipe with nothing before it" `Quick
             test_rejects_a_pipe_with_nothing_before_it;
+        ] );
+      ( "expressions",
+        [
+          Alcotest.test_case "parses a qualified name" `Quick
+            test_parses_a_qualified_name;
+          Alcotest.test_case "parses an integer" `Quick test_parses_an_integer;
+          Alcotest.test_case "parses a negative integer" `Quick
+            test_parses_a_negative_integer;
+          Alcotest.test_case "rejects an integer out of range" `Quick
+            test_rejects_an_integer_out_of_range;
+          Alcotest.test_case "parses a string" `Quick test_parses_a_string;
+          Alcotest.test_case "parses escapes in a string" `Quick
+            test_parses_escapes_in_a_string;
+          Alcotest.test_case "rejects an unknown escape" `Quick
+            test_rejects_an_unknown_escape;
+          Alcotest.test_case "parses each comparison operator" `Quick
+            test_parses_each_comparison_operator;
+          Alcotest.test_case "needs no whitespace around a comparison" `Quick
+            test_needs_no_whitespace_around_a_comparison;
+          Alcotest.test_case "rejects a chained comparison" `Quick
+            test_rejects_a_chained_comparison;
+          Alcotest.test_case "parses a comparison inside an argument" `Quick
+            test_parses_a_comparison_inside_an_argument;
         ] );
     ]

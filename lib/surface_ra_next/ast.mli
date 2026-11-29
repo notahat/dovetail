@@ -6,7 +6,12 @@
 
     Operators are ordinary functions, so the AST has one generic [Call] node
     rather than a node per operator. Which operator a call means, and whether
-    its arguments fit, is decided by {!Lower}.
+    its arguments fit, is decided by {!Lower}. Infix syntax, such as a
+    comparison, has a node of its own, since it can't be written as a call.
+
+    The AST doesn't separate relations from expressions: [users] is a table in
+    [cross(users, orders)] but an attribute in [restrict(orders, users)]. Which
+    one a node means depends on where it appears, so {!Lower} decides that too.
 
     This surface is built alongside the current relational-algebra surface and
     will replace it. *)
@@ -14,6 +19,15 @@
 (** A parsed query. *)
 type t =
   | Name of string  (** A bare name, such as [users]. *)
+  | Qualified_name of { qualifier : string; name : string }
+      (** A name with a qualifier, such as [users.id]. *)
+  | Literal of Dovetail_core.Scalar.value
+      (** A constant, such as [42] or ["Bob"]. *)
+  | Compare of {
+      left : t;
+      operator : Dovetail_core.Expression.comparison_op;
+      right : t;
+    }  (** A comparison, such as [id <= 2]. *)
   | Call of { name : string; arguments : argument list }
       (** A function call, such as [cross(users, orders)]. *)
 
