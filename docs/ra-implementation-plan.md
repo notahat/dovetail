@@ -317,7 +317,8 @@ steps 28 to 31 needs multi-line input.
     - **32c. The unfinished-query check**, a pure function in a new
       `frontend` module: a query is unfinished while more `(`, `[` and `{`
       are open than closed, ignoring those inside strings, or when its last
-      non-blank character is `|` or `,`. Unit tests only.
+      non-blank character is `|` or `,`. Unit tests only. **Done**, as
+      `Multi_line.is_unfinished`.
     - **32d. The reader reports an interrupt** (refactor, covered by the
       existing tests). `read_line` returns `Line of string | Interrupted |
       End_of_input` rather than `string option`, so the REPL can tell
