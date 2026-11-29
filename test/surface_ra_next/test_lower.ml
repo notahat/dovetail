@@ -169,6 +169,37 @@ let test_lowers_project_to_a_projection () =
             positional (Qualified_name { qualifier = "users"; name = "id" });
           ]))
 
+let test_lowers_as_in_project_to_a_rename () =
+  Alcotest.check logical_testable "project(users, id, name as full_name)"
+    (Project
+       {
+         input = Scan { table = "users" };
+         columns =
+           [
+             { attribute = { qualifier = None; name = "id" }; new_name = None };
+             {
+               attribute = { qualifier = None; name = "name" };
+               new_name = Some "full_name";
+             };
+           ];
+       })
+    (Lower.lower
+       (call "project"
+          [
+            positional users;
+            positional (Name "id");
+            positional (As { value = Name "name"; name = "full_name" });
+          ]))
+
+let test_rejects_as_on_an_expression_in_project () =
+  check_lowering_fails "as on a comparison"
+    "project: expected an attribute name"
+    (call "project"
+       [
+         positional users;
+         positional (As { value = users_name_is_bob; name = "is_bob" });
+       ])
+
 let test_rejects_project_with_no_attributes () =
   check_lowering_fails "no attributes"
     "project: expected at least one attribute"
@@ -629,6 +660,10 @@ let () =
             test_lowers_project_to_a_projection;
           Alcotest.test_case "rejects project with no attributes" `Quick
             test_rejects_project_with_no_attributes;
+          Alcotest.test_case "lowers as in project to a rename" `Quick
+            test_lowers_as_in_project_to_a_rename;
+          Alcotest.test_case "rejects as on an expression in project" `Quick
+            test_rejects_as_on_an_expression_in_project;
           Alcotest.test_case "rejects an expression as a projected attribute"
             `Quick test_rejects_an_expression_as_a_projected_attribute;
           Alcotest.test_case "rejects a named argument project doesn't take"

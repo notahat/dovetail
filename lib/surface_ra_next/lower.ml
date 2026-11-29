@@ -43,6 +43,13 @@ let lower_attribute (ast : Ast.t) : Row.column_reference =
   | Positional_relation _ | Row_type _ | Relation_type _ | As _ ->
       failwith "project: expected an attribute name"
 
+(* One item of [project]'s list: an attribute, optionally renamed with [as]. *)
+let lower_projection_item (ast : Ast.t) : Plan.Projection.item =
+  match ast with
+  | As { value; name } ->
+      { attribute = lower_attribute value; new_name = Some name }
+  | _ -> { attribute = lower_attribute ast; new_name = None }
+
 (* Fails on an attribute that appears twice in [attributes], qualifier and
    name alike. The message starts with [context], naming what holds the
    attributes. *)
@@ -323,8 +330,7 @@ and lower_project arguments : Plan.Logical.t =
       Project
         {
           input = lower_relation ~context:"project" input;
-          columns =
-            Plan.Projection.of_references (List.map lower_attribute attributes);
+          columns = List.map lower_projection_item attributes;
         }
 
 (* A join is a cross product restricted by the [on:] predicate, as the

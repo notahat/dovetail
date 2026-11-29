@@ -422,7 +422,8 @@ Smaller findings from the same review:
     `primary key (id)` after such a projection. No old-syntax test asserted
     the missing key, so only one new-syntax heading test changed.
 14. **`as` in `project`**: a `Rename` operator in `Logical`, `Physical` and
-    `Eval`, plus the parse error for `as` where it isn't allowed. Changed at
+    `Eval`, plus the parse error for `as` where it isn't allowed. **Done**.
+    Changed at
     the start of the step: the rename lives in the projection rather than a
     separate operator, so no new plan node, translate arm or evaluator is
     needed. The cost is that a rename that keeps every other attribute, a
@@ -456,6 +457,9 @@ Smaller findings from the same review:
     - **Lowering `as`**: `project` accepts `attribute as name`, and `as`
       anywhere else is a lowering error rather than the design doc's parse
       error, since the parser doesn't know which call is `project`.
+      **Done**: `users | project id as user_id, name` gives
+      `{user_id key, name}`, and `project id, name as id` reports
+      `duplicate column "users.id"`. The old syntax has no `as`.
 15. **`as` on a relation**: a `Requalify` operator, for self-joins. The
     "both sides have ..." cross product error gains a hint to use `as`.
 16. **Move expression evaluation into `execution`** (preparatory refactor,

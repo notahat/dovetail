@@ -699,6 +699,27 @@ let test_ra_next_project_of_one_attribute_spelled_two_ways_reports_error () =
   check_contains "duplicate" output
     "error: project: duplicate column \"users.name\""
 
+let test_ra_next_project_renames_with_as () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project id, name as full_name" ]
+  in
+  check_contains "renamed heading" output
+    "{id key, full_name}[\n  (1, \"Alice\")"
+
+let test_ra_next_renaming_the_key_attribute_renames_the_key () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | project id as user_id, name | type" ]
+  in
+  check_contains "renamed key" output "[{user_id: int64 key, name: string}]"
+
+let test_ra_next_rename_onto_another_attribute_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "users | project id, name as id" ]
+  in
+  check_contains "duplicate" output
+    "error: project: duplicate column \"users.id\""
+
 let test_ra_next_project_keeps_the_key () =
   let output =
     run_with_input ~surface:`Ra_next [ "users | project id, name" ]
@@ -946,6 +967,14 @@ let () =
             `Quick test_ra_next_create_named_tables_reports_error;
           Alcotest.test_case "ra-next project keeps the key" `Quick
             test_ra_next_project_keeps_the_key;
+          Alcotest.test_case "ra-next project renames with as" `Quick
+            test_ra_next_project_renames_with_as;
+          Alcotest.test_case
+            "ra-next renaming the key attribute renames the key" `Quick
+            test_ra_next_renaming_the_key_attribute_renames_the_key;
+          Alcotest.test_case
+            "ra-next rename onto another attribute reports an error" `Quick
+            test_ra_next_rename_onto_another_attribute_reports_error;
           Alcotest.test_case
             "ra-next project of one attribute spelled two ways reports an error"
             `Quick
