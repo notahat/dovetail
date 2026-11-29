@@ -199,7 +199,7 @@ cleanups that make `in` and `only` smaller.
     - **27a. `expression_kind` moves into `Plan_kind`** (refactor, covered
       by the existing tests), since it now depends only on
       `Plan_kind.derive_relation`, and deriving a top-level expression's
-      kind will need it.
+      kind will need it. **Done.**
     - **27b. A plan node for an expression**, in `Logical` and `Physical`,
       replacing `Scalar_literal`, since a literal is one kind of
       expression. Typecheck checks it with an empty scope, so `x = 1`

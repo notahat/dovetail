@@ -102,3 +102,20 @@ let classify ~catalog plan : rung =
   | Relation _ -> Relation
   | Catalog _ -> Catalog
   | Kind _ -> Kind
+
+let expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
+    Scalar.kind option =
+  match expression with
+  | Literal value -> Some (Scalar.kind_of value)
+  | Column reference -> (
+      match Row.find_in_scope scope reference with
+      | Ok { field; _ } -> Some field.kind
+      | Error _ -> None)
+  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Some Scalar.Bool
+  | Only subquery -> (
+      match
+        ( Logical.required_access subquery,
+          (derive_relation ~catalog subquery).row_kind )
+      with
+      | `Read, [ attribute ] -> Some attribute.kind
+      | `Read, _ | `Write, _ -> None)

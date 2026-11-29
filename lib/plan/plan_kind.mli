@@ -38,6 +38,27 @@ val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
 val classify : catalog:Catalog.kind -> Logical.t -> rung
 (** [classify ~catalog plan] is the {!rung} of what [plan] yields. *)
 
+val expression_kind :
+  catalog:Catalog.kind ->
+  scope:Row.kind list ->
+  Logical.t Expression.t ->
+  Scalar.kind option
+(** [expression_kind ~catalog ~scope expression] is the static scalar kind of
+    [expression], with its names resolved against [scope], a stack of row kinds,
+    innermost first.
+
+    It is [None] when the kind can't be worked out cleanly:
+    - a [Column] that doesn't resolve in [scope];
+    - an [Only] whose subquery doesn't have exactly one attribute;
+    - an [Only] whose subquery writes. Writing is an error reported on its own,
+      and the write's result, such as [drop]'s [dropped], isn't a value the
+      query meant to read.
+
+    A comparison, [and], [or], [not], [exists] or [in] is [Bool] whether or not
+    its own operands check out, so one bad operand doesn't make every enclosing
+    expression's kind unknown. An [Only]'s kind is its subquery's single
+    attribute's, with the subquery's kind derived against [catalog]. *)
+
 val has_same_column : Row.kind -> Row.field -> bool
 (** [has_same_column row_kind field] is whether [row_kind] has a column with
     [field]'s qualifier and name. *)

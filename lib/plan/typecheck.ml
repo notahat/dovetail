@@ -30,33 +30,6 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
           { columns = List.map Row.format_field_name shared_fields };
       ]
 
-(* Static scalar kind of [expression] in [scope], the row kinds its names
-   resolve against, innermost first. [None] when the kind cannot be
-   determined cleanly (currently: an unresolved [Column] reference).
-   [Compare] / [And] / [Or] / [Not] structurally return [Bool] regardless of
-   whether their own validation passes, so kind-derivation for those nodes
-   never cascades a [None] upward. An [Only]'s kind is its subquery's single
-   attribute's, looked up in [catalog], and [None] when the subquery doesn't
-   have exactly one attribute. A subquery that writes is an error reported on
-   its own, and its result kind, such as [drop]'s [dropped], isn't a value
-   the query meant to read, so its kind is [None] too. *)
-let expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
-    Scalar.kind option =
-  match expression with
-  | Literal value -> Some (Scalar.kind_of value)
-  | Column reference -> (
-      match Row.find_in_scope scope reference with
-      | Ok { field; _ } -> Some field.kind
-      | Error _ -> None)
-  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Some Scalar.Bool
-  | Only subquery -> (
-      match
-        ( Logical.required_access subquery,
-          (Plan_kind.derive_relation ~catalog subquery).row_kind )
-      with
-      | `Read, [ attribute ] -> Some attribute.kind
-      | `Read, _ | `Write, _ -> None)
-
 (* Errors specific to a single [Compare] node: kind agreement between the
    two operand sub-expressions, then ordering-operator compatibility
    against the agreed kind. Skips the ordering check when the mismatch
@@ -64,7 +37,8 @@ let expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
 let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
     error list =
   match
-    (expression_kind ~catalog ~scope left, expression_kind ~catalog ~scope right)
+    ( Plan_kind.expression_kind ~catalog ~scope left,
+      Plan_kind.expression_kind ~catalog ~scope right )
   with
   | Some left_kind, Some right_kind when left_kind <> right_kind ->
       [ Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ]
@@ -79,12 +53,12 @@ let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
 
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
    kind [Bool]. Emits at most one [Boolean_operand_required]. When the
-   operand's kind cannot be determined (currently: an unresolved [Column]),
-   skips the check -- the unresolved-column error already covers it and
+   operand's kind cannot be determined, such as for an unresolved [Column],
+   skips the check: another error already covers the operand, and
    speculating about the missing kind would be noise. *)
 let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
     error list =
-  match expression_kind ~catalog ~scope operand with
+  match Plan_kind.expression_kind ~catalog ~scope operand with
   | Some Scalar.Bool | None -> []
   | Some operand_kind ->
       [
@@ -94,10 +68,9 @@ let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
 
 (* Check that the top expression in a predicate position has scalar kind
    [Bool]. Emits at most one [Predicate_not_boolean]. As with
-   {!check_boolean_operand}, an unknown kind (unresolved column at the top
-   level) skips the check. *)
+   {!check_boolean_operand}, an unknown kind skips the check. *)
 let check_predicate_kind ~catalog ~operator ~scope expression : error list =
-  match expression_kind ~catalog ~scope expression with
+  match Plan_kind.expression_kind ~catalog ~scope expression with
   | Some Scalar.Bool | None -> []
   | Some actual_kind ->
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
@@ -361,7 +334,7 @@ and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
 and check_in_attribute ~catalog ~scope ~value subquery : error list =
   match (Plan_kind.derive_relation ~catalog subquery).row_kind with
   | [ attribute ] -> (
-      match expression_kind ~catalog ~scope value with
+      match Plan_kind.expression_kind ~catalog ~scope value with
       | Some value_kind when value_kind <> attribute.kind ->
           [
             In_kind_mismatch
