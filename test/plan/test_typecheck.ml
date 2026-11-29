@@ -1201,7 +1201,7 @@ let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
   in
   Alcotest.(check string)
     "rendered create table rung error"
-    "create table: \"widgets\": expected a relation input, got a row"
+    "create: \"widgets\": expected a relation input, got a row"
     (Typecheck.render error)
 
 let test_insert_source_wrong_rung_renders_with_insert_prefix () =
@@ -1263,7 +1263,7 @@ let test_create_table_empty_no_fields_renders_with_create_table_prefix () =
     Create_table_empty_no_fields { table_name = "widgets" }
   in
   Alcotest.(check string)
-    "rendered no-fields" "create table: \"widgets\": column list is empty"
+    "rendered no-fields" "create: \"widgets\": column list is empty"
     (Typecheck.render error)
 
 let test_create_table_empty_with_duplicate_field_reports_structured_error () =
@@ -1297,8 +1297,7 @@ let test_create_table_empty_duplicate_field_renders_with_create_table_prefix ()
   in
   Alcotest.(check string)
     "rendered duplicate field"
-    "create table: \"widgets\": column \"id\" appears twice"
-    (Typecheck.render error)
+    "create: \"widgets\": column \"id\" appears twice" (Typecheck.render error)
 
 let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
   let kind : Relation.kind =
@@ -1324,8 +1323,8 @@ let test_create_table_empty_primary_key_empty_renders_with_create_table_prefix
     Create_table_empty_primary_key_empty { table_name = "widgets" }
   in
   Alcotest.(check string)
-    "rendered empty primary key"
-    "create table: \"widgets\": primary key is empty" (Typecheck.render error)
+    "rendered empty primary key" "create: \"widgets\": primary key is empty"
+    (Typecheck.render error)
 
 let test_create_table_empty_with_unknown_primary_key_column_reports_structured_error
     () =
@@ -1358,8 +1357,7 @@ let test_create_table_empty_primary_key_unknown_column_renders_with_create_table
   in
   Alcotest.(check string)
     "rendered unknown primary key column"
-    "create table: \"widgets\": primary key column \"missing\" not in column \
-     list"
+    "create: \"widgets\": primary key column \"missing\" not in column list"
     (Typecheck.render error)
 
 let test_create_table_empty_with_duplicate_primary_key_column_reports_structured_error
@@ -1397,7 +1395,7 @@ let test_create_table_empty_primary_key_duplicate_column_renders_with_create_tab
   in
   Alcotest.(check string)
     "rendered duplicate primary key column"
-    "create table: \"widgets\": primary key column \"id\" appears twice"
+    "create: \"widgets\": primary key column \"id\" appears twice"
     (Typecheck.render error)
 
 let test_create_table_empty_with_well_formed_kind_passes () =

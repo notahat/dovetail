@@ -221,7 +221,7 @@ let test_join_over_row_literal_reports_error_and_continues () =
 let test_create_table_from_row_literal_reports_error_and_continues () =
   let output = run_with_input [ "(id = 1) | create table widgets"; "users" ] in
   check_contains "rejects the row input" output
-    "error: create table: \"widgets\": expected a relation input, got a row";
+    "error: create: \"widgets\": expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
 
 (* [type] reports the kind of a row that [unqualify] has stripped, not just
@@ -270,14 +270,14 @@ let test_drop_table_removes_table_and_reports_status () =
 
 (* The "no such table" error path: dropping an unseeded table raises in
    [Eval], the REPL catches it via its generic error guard, prints the
-   failure with the [drop table: ...: no such table] prefix, and
+   failure with the [drop: ...: no such table] prefix, and
    continues so the follow-up query still executes. *)
 let test_drop_nonexistent_table_reports_error_and_continues () =
   let output =
     run_with_input [ "drop table nonexistent"; "catalog | tables" ]
   in
   check_contains "no-such-table error" output
-    "drop table: \"nonexistent\": no such table";
+    "drop: \"nonexistent\": no such table";
   check_contains "loop continues after drop error" output "(\"users\")";
   check_contains "loop continues after drop error" output "(\"orders\")"
 

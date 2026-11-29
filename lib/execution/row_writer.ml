@@ -8,7 +8,7 @@ module Relation = Dovetail_core.Relation
    output of a join -- is ambiguous: we won't silently drop the qualifier.
    The error names every offending field and points at the [unqualify]
    operator as the explicit strip. [error_prefix] is the already-formatted
-   operator-named prefix (e.g. [create table: "orders"]) the caller
+   operator-named prefix (e.g. [create: "orders"]) the caller
    supplies. *)
 let reject_qualified_source_for_target ~error_prefix ~source_row_kind =
   let qualified_fields =

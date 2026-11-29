@@ -350,7 +350,17 @@ Smaller findings from the same review:
     including `x | type | create t`, whose type typecheck works out before
     running. Errors when the type has no key, for a row type, and for a
     built-in name. Also errors for a key storage can't hold: a composite
-    key, or a key that isn't a single `int64`.
+    key, or a key that isn't a single `int64`. In four parts:
+    - **`create:` and `drop:` prefixes.** **Done**: the shared create and
+      drop errors start `create: "t":` and `drop: "t":`, as the new syntax
+      spells them, so the old syntax's `create table` and `drop table`
+      errors name the new spelling. CLAUDE.md records the rule.
+    - **One `Create_table` node** (preparatory refactor), replacing
+      `Create_table_empty` and `Create_table_seeded`. Its source is a
+      relation or a relation type, and typecheck works out the new table's
+      type from either.
+    - **`create` and `drop` in the new syntax.**
+    - **The new errors.**
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
     `Catalog_source` and `Tables` go when the old surface does.
 13. **Keys survive where provable**: `project` keeps the key if the key

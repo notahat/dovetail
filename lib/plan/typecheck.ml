@@ -209,18 +209,16 @@ let render = function
       Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))
   | Create_table_empty_no_fields { table_name } ->
-      Printf.sprintf "create table: %S: column list is empty" table_name
+      Printf.sprintf "create: %S: column list is empty" table_name
   | Create_table_empty_duplicate_field { table_name; column } ->
-      Printf.sprintf "create table: %S: column %S appears twice" table_name
-        column
+      Printf.sprintf "create: %S: column %S appears twice" table_name column
   | Create_table_empty_primary_key_empty { table_name } ->
-      Printf.sprintf "create table: %S: primary key is empty" table_name
+      Printf.sprintf "create: %S: primary key is empty" table_name
   | Create_table_empty_primary_key_unknown_column { table_name; column } ->
-      Printf.sprintf
-        "create table: %S: primary key column %S not in column list" table_name
-        column
+      Printf.sprintf "create: %S: primary key column %S not in column list"
+        table_name column
   | Create_table_empty_primary_key_duplicate_column { table_name; column } ->
-      Printf.sprintf "create table: %S: primary key column %S appears twice"
+      Printf.sprintf "create: %S: primary key column %S appears twice"
         table_name column
   | Tables_input_wrong_rung { actual } ->
       Printf.sprintf "tables: expected a catalog input, got %s"
@@ -244,8 +242,8 @@ let render = function
       Printf.sprintf "cross: both sides have %s"
         (String.concat ", " (List.map (Printf.sprintf "%S") columns))
   | Create_table_seeded_source_wrong_rung { table_name; actual } ->
-      Printf.sprintf "create table: %S: expected a relation input, got %s"
-        table_name (render_rung actual)
+      Printf.sprintf "create: %S: expected a relation input, got %s" table_name
+        (render_rung actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
         (render_comparison_op comparison_op)

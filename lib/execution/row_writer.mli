@@ -21,8 +21,8 @@ val reject_qualified_source_for_target :
     create table stores rows under bare names, so a qualified source --
     typically the output of a join -- is ambiguous; the error names every
     offending field and points at the [unqualify] operator. [error_prefix] is
-    the already-formatted operator-named prefix (e.g. [create table: "orders"])
-    the caller supplies. *)
+    the already-formatted operator-named prefix (e.g. [create: "orders"]) the
+    caller supplies. *)
 
 val write_source_rows_into_table :
   error_prefix:string ->

@@ -147,7 +147,7 @@ type error =
   | Create_table_empty_no_fields of { table_name : string }
       (** A [Create_table_empty] declares an empty column list. The user typed a
           type expression like [() | create table foo]; the renderer turns this
-          into [create table: "foo": column list is empty]. *)
+          into [create: "foo": column list is empty]. *)
   | Create_table_empty_duplicate_field of {
       table_name : string;
       column : string;
@@ -218,8 +218,7 @@ type error =
     }
       (** A [Create_table_seeded]'s source is not a relation, so it has no rows
           or kind to seed the table from. The renderer turns it into
-          [create table: "<table_name>": expected a relation input, got
-           <actual>]. *)
+          [create: "<table_name>": expected a relation input, got <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;

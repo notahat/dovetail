@@ -111,12 +111,14 @@ from that paragraph.
   `prefix: operation: detail` when the operation is worth naming. For an
   operator, the prefix is the operator spelled as the user types it
   (`restrict: ...`, `cross: ...`, `insert: into "orders": ...`,
-  `create table: "widgets": ...`), not the plan node behind it, so
+  `create: "widgets": ...`), not the plan node behind it, so
   `cross` gives `cross:` rather than "Cross product". For a literal or
   type, the prefix names its kind (`relation literal: ...`,
   `row type: ...`). The prefix names the user-facing concept, not the
   module: `Eval_drop_table` is implementation detail, but the user typed
-  `drop table`, so its errors start `drop table:`.
+  `drop`, so its errors start `drop:`. Where the two syntaxes spell an
+  operator differently, the prefix follows the redesigned one
+  (`create`, not the old `create table`).
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
   the prefix (`Projection.resolve: ...`, `Relation.assemble_tuple: ...`).

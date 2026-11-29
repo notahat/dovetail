@@ -19,10 +19,9 @@ val validate_target_kind : table_name:string -> Relation.kind -> unit
 (** [validate_target_kind ~table_name kind] runs the structural checks on a
     target [kind]: non-empty fields; no duplicate field names; non-empty primary
     key; PK columns drawn from the field list; no duplicate PK columns. Raises
-    [Failure] with a [create table: %S: ...] prefix on the first failing rule.
-    Used by the seeded create-table evaluator, whose derived kind isn't visible
-    to [Plan.Typecheck]; the empty form gets the same checks at typecheck time.
-*)
+    [Failure] with a [create: %S: ...] prefix on the first failing rule. Used by
+    the seeded create-table evaluator, whose derived kind isn't visible to
+    [Plan.Typecheck]; the empty form gets the same checks at typecheck time. *)
 
 val reject_existing_table :
   Storage.Engine.environment ->

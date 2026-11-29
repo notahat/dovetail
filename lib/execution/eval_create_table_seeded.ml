@@ -19,7 +19,7 @@ let evaluate ~eval_relation environment transaction ~table_name ~source continue
     Storage.Catalog.get environment write_transaction ~table_name
   in
   let source_kind = Plan.Physical.kind_of ~catalog source in
-  let error_prefix = Printf.sprintf "create table: %S" table_name in
+  let error_prefix = Printf.sprintf "create: %S" table_name in
   Row_writer.reject_qualified_source_for_target ~error_prefix
     ~source_row_kind:source_kind.row_kind;
   let target_kind =
