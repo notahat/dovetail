@@ -1,13 +1,15 @@
 open Dovetail_core
 
-(* [input_row_kind] with every qualifier replaced by [qualifier], by
-   [Row.requalify_kind]'s rule. *)
-let requalify_row_kind ~qualifier input_row_kind =
-  match Row.requalify_kind ~qualifier input_row_kind with
-  | Ok requalified_row_kind -> requalified_row_kind
+(* The kind in [result], which is what requalifying the input's kind gave. *)
+let requalified_kind result =
+  match result with
+  | Ok kind -> kind
   | Error _ ->
       (* Typecheck rejects a [Requalify] whose input repeats a bare name. *)
       assert false
+
+let requalify_row_kind ~qualifier input_row_kind =
+  requalified_kind (Row.requalify_kind ~qualifier input_row_kind)
 
 (* Run [input] and hand [continue] the same value under the requalified
    kind. A relation input passes its row sequence through unchanged with a
@@ -17,9 +19,8 @@ let requalify_row_kind ~qualifier input_row_kind =
 let evaluate ~eval environment transaction ~input ~qualifier continue =
   eval environment transaction input (function
     | Term.Relation_value relation ->
-        let row_kind = requalify_row_kind ~qualifier relation.kind.row_kind in
-        let kind : Relation.kind =
-          { row_kind; refinements = relation.kind.refinements }
+        let kind =
+          requalified_kind (Relation.requalify_kind ~qualifier relation.kind)
         in
         continue
           (Term.Relation_value

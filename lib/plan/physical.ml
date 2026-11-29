@@ -186,8 +186,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          plan reaches this arm. *)
       assert false
   | Requalify { input; qualifier } -> (
-      let input_kind = kind_of ~catalog input in
-      match Row.requalify_kind ~qualifier input_kind.row_kind with
-      | Ok row_kind -> { row_kind; refinements = input_kind.refinements }
+      match Relation.requalify_kind ~qualifier (kind_of ~catalog input) with
+      | Ok kind -> kind
       | Error detail ->
           failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail))

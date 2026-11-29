@@ -35,7 +35,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Row shape / row cells / paired | `Row.kind` / `Row.value` (array) / `Row.t` |
 | Column reference (`q.name` vs bare) | `Row.column_reference` |
 | Qualifier (disambiguates joins) | `qualifier : string option` on `Row.field` / `column_reference` |
-| Replace qualifiers (with collision detection) | `Row.requalify_kind` |
+| Replace qualifiers (with collision detection) | `Row.requalify_kind`; `Relation.requalify_kind` for a relation's kind, key included |
 | Resolve a column ref → (position, field) | `Row.find_field` |
 | Resolve a column ref against enclosing rows (bare = innermost only; qualified = innermost row with that qualifier) | `Row.find_in_scope` |
 | Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists`, `In` and `Only` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |

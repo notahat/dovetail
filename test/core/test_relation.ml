@@ -156,9 +156,48 @@ let test_split_rejects_wrong_length_row () =
        "Relation.split_row: row has 2 value(s) but kind declares 4 field(s)")
     (fun () -> ignore (Relation.split_row users_kind row))
 
+let test_requalify_replaces_qualifiers_and_keeps_the_key () =
+  let expected : Relation.kind =
+    {
+      row_kind =
+        [
+          { name = "name"; kind = String; qualifier = Some "people" };
+          { name = "id"; kind = Int64; qualifier = Some "people" };
+          { name = "active"; kind = Bool; qualifier = Some "people" };
+        ];
+      refinements = [ Primary_key [ "id" ] ];
+    }
+  in
+  Alcotest.(check bool)
+    "requalified kind" true
+    (Relation.requalify_kind ~qualifier:"people" mid_pk_kind = Ok expected)
+
+let test_requalify_rejects_a_bare_name_collision () =
+  let colliding_kind : Relation.kind =
+    {
+      row_kind =
+        [
+          { name = "id"; kind = Int64; qualifier = Some "users" };
+          { name = "id"; kind = Int64; qualifier = Some "orders" };
+        ];
+      refinements = [];
+    }
+  in
+  Alcotest.(check bool)
+    "is an error" true
+    (Result.is_error
+       (Relation.requalify_kind ~qualifier:"people" colliding_kind))
+
 let () =
   Alcotest.run "relation"
     [
+      ( "requalify_kind",
+        [
+          Alcotest.test_case "replaces every qualifier and keeps the key" `Quick
+            test_requalify_replaces_qualifiers_and_keeps_the_key;
+          Alcotest.test_case "rejects fields that share a bare name" `Quick
+            test_requalify_rejects_a_bare_name_collision;
+        ] );
       ( "assemble_row",
         [
           Alcotest.test_case "interleaves values in field order with leading PK"

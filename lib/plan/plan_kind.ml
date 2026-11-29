@@ -10,15 +10,12 @@ let has_same_column (row_kind : Row.kind) (field : Row.field) =
 
 let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
 
-(* [row_kind] with every qualifier replaced by [qualifier], or [row_kind]
-   unchanged when that would make two fields collide. [Requalify]'s own
-   check reports the collision. *)
-let requalify_or_keep ~qualifier row_kind =
-  Result.value (Row.requalify_kind ~qualifier row_kind) ~default:row_kind
-
 (* The degraded kinds work for downstream column-lookup checks: any reference
    resolved against one either matches a real available column or surfaces
    its own [Unresolved_column] error.
+
+   A [Requalify] that would make two fields collide keeps its input's kind.
+   Its own check reports the collision.
 
    A [Requalify] over something other than a relation or row degrades to an
    empty relation, after reporting its own rung error. A [CrossProduct] whose
@@ -50,11 +47,14 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
       match derive ~catalog input with
       | Relation input_kind ->
           Relation
-            {
-              row_kind = requalify_or_keep ~qualifier input_kind.row_kind;
-              refinements = input_kind.refinements;
-            }
-      | Row row_kind -> Row (requalify_or_keep ~qualifier row_kind)
+            (Result.value
+               (Relation.requalify_kind ~qualifier input_kind)
+               ~default:input_kind)
+      | Row row_kind ->
+          Row
+            (Result.value
+               (Row.requalify_kind ~qualifier row_kind)
+               ~default:row_kind)
       | Scalar _ | Kind _ -> Relation empty_relation_kind)
   | Drop_table _ -> Relation Result_kind.drop_table
   | Create_table _ -> Relation Result_kind.create_table

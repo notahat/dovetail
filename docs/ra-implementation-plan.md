@@ -356,8 +356,29 @@ A review of the finished code against the design doc found these.
     `[{authors.id: int64, books.id: int64 key}]` prints back with both
     attributes marked `key`, and so does `{a.id key, b.id}[(1, 2)]`, because
     `Lower.key_refinements` keeps only the key's bare name. That breaks
-    "what prints is valid input". The key should name the attribute with its
-    qualifier, which `Relation.refinement`'s `Primary_key` can't hold today.
+    "what prints is valid input". It also lets a projection keep a key it
+    shouldn't: `{a.id key, b.id}[(1, 2)] | project b.id` marks `b.id` as the
+    key. `Primary_key` becomes a `Row.column_reference list`, each naming a
+    field by its exact qualifier and name, which together are unique within
+    a relation. Rejecting a key whose bare name is shared would be smaller,
+    but a join that keeps a key, as in the rough edges below, needs the
+    qualifier anyway. In three commits:
+    - **33a. `Relation.requalify_kind`** (refactor, no change in behaviour,
+      with unit tests). `Requalify`'s kind is worked out in `Plan_kind`,
+      `Physical.kind_of` and `Eval_requalify`, each requalifying the fields
+      and copying the key. One function does both, so 33c can requalify the
+      key in one place. **Done.**
+    - **33b. `Relation.primary_key_fields`** (refactor, no change in
+      behaviour, with unit tests): the key's fields with their positions.
+      `Row_codec`, `Translate` and `Row_writer` use it rather than matching
+      the key's names against the fields themselves.
+    - **33c. The type change**, with the lowering, printer, projection,
+      `create` and typecheck changes that follow, and end-to-end tests of
+      both queries above. `create` requalifies the key with the new table's
+      name, as it does the fields. This is over the usual size, at about 25
+      files, because every test that builds a key changes with the type, but
+      most are one-line edits. It changes the stored catalog format, so
+      existing environments have to be recreated.
 34. **Reserve `let`.** The design reserves it now so `let` bindings can
     arrive without breaking queries, but `{let: 1}` parses today. One entry
     in `Parser.reserved_words`.

@@ -36,6 +36,11 @@ val primary_key_names : kind -> string list
     refinements, in declared order, or the empty list when no [Primary_key]
     refinement is present. *)
 
+val requalify_kind : qualifier:string -> kind -> (kind, string) result
+(** [requalify_kind ~qualifier kind] returns [kind] with every field's qualifier
+    replaced by [qualifier], and the same key. Returns [Error message] if two
+    fields share a bare name, as {!Row.requalify_kind} does. *)
+
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(primary_key_values, non_primary_key_values)],
     where [primary_key_values] are the values at the primary-key columns (in

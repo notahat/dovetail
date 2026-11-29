@@ -13,6 +13,11 @@ let primary_key_names (kind : kind) =
   List.find_map (function Primary_key keys -> Some keys) kind.refinements
   |> Option.value ~default:[]
 
+let requalify_kind ~qualifier (kind : kind) =
+  Result.map
+    (fun row_kind -> { kind with row_kind })
+    (Row.requalify_kind ~qualifier kind.row_kind)
+
 (* Look up the position of [primary_key_name] in [primary_key_list], so that
    we can pull the right value from the caller's PK-ordered values list. *)
 let index_in_primary_key primary_key_list primary_key_name =
