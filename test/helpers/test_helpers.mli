@@ -25,6 +25,7 @@
 open Dovetail_core
 module Storage := Dovetail_storage
 module Plan := Dovetail_plan
+module Frontend := Dovetail_frontend
 
 module Fixture = Fixture
 (** The low-level fixture seeder, re-exported so callers that
@@ -72,12 +73,12 @@ val with_captured_formatter : (Format.formatter -> 'a) -> string
     transcripts, printed results, plan dumps) starts with. *)
 
 val read_line_from_list :
-  output:Format.formatter -> string list -> prompt:string -> string option
+  output:Format.formatter -> string list -> prompt:string -> Frontend.Repl.input
 (** [read_line_from_list ~output lines] returns a callback suitable for
     [Repl.run]'s [~read_line] argument. Each call writes the prompt to [output],
     so a captured transcript reads like a terminal session, then returns the
-    next string in [lines]; once exhausted, every call returns [None] (mirroring
-    the contract a real stdin closure has at EOF). *)
+    next string in [lines]; once exhausted, every call returns [End_of_input]
+    (mirroring the contract a real stdin closure has at EOF). *)
 
 (** {1 Fixture rows and testables} *)
 

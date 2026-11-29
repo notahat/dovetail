@@ -39,17 +39,16 @@ let already_seeded environment =
         demo_tables)
 
 (* A {!Repl.run} reader that yields successive entries of [lines] and
-   then [None] forever, matching the EOF-as-[None] contract {!Repl.run}
-   expects of stdin. The prompt is ignored, since the seeding transcript
-   is only scanned for error lines. *)
-let read_line_from_list lines =
+   then [End_of_input] forever. The prompt is ignored, since the seeding
+   transcript is only scanned for error lines. *)
+let read_line_from_list lines : prompt:string -> Repl.input =
   let remaining = ref lines in
   fun ~prompt:_ ->
     match !remaining with
-    | [] -> None
+    | [] -> End_of_input
     | head :: rest ->
         remaining := rest;
-        Some head
+        Line head
 
 (* True if [line] starts with one of the prefixes the REPL uses for
    per-line failures. The REPL catches [Failure] and parser errors

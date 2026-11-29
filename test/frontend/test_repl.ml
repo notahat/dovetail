@@ -28,7 +28,7 @@ let test_passes_the_surface_prompt_to_read_line () =
   let prompts = ref [] in
   let read_line ~prompt =
     prompts := prompt :: !prompts;
-    None
+    Repl.End_of_input
   in
   with_fixture_environment (fun environment ->
       Repl.run ~surface:`Sql environment ~read_line ~output:Format.str_formatter);

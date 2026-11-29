@@ -9,6 +9,7 @@ module Execution = Dovetail_execution
    chosen at launch; there is no per-line auto-detection or mode command.
    [`Ra] is the relational-algebra surface and [`Sql] the SQL one. *)
 type surface = [ `Ra | `Sql ]
+type input = Line of string | Interrupted | End_of_input
 
 (* Raised inside a transaction when [Typecheck] reports one or more
    user-facing errors. The transaction's exception path aborts cleanly and
@@ -155,8 +156,9 @@ let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
        reader draws the prompt. *)
     Format.pp_print_flush output ();
     match read_line ~prompt with
-    | None -> ()
-    | Some line ->
+    | End_of_input -> ()
+    | Interrupted -> loop ()
+    | Line line ->
         if String.length (String.trim line) > 0 then begin
           process_line environment ~output ~show_logical ~show_physical ~surface
             line;

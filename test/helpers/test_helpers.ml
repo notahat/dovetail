@@ -59,10 +59,10 @@ let read_line_from_list ~output lines =
        the boxes in the next result. *)
     Format.fprintf output "%s@?" prompt;
     match !remaining with
-    | [] -> None
+    | [] -> Frontend.Repl.End_of_input
     | head :: rest ->
         remaining := rest;
-        Some head
+        Frontend.Repl.Line head
 
 let expected_users_rows = Fixture.users_rows
 let expected_orders_rows = Fixture.orders_rows

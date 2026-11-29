@@ -323,7 +323,7 @@ steps 28 to 31 needs multi-line input.
       existing tests). `read_line` returns `Line of string | Interrupted |
       End_of_input` rather than `string option`, so the REPL can tell
       Ctrl-C from a blank line. Today Ctrl-C returns an empty line, which
-      can't abandon a query that spans lines.
+      can't abandon a query that spans lines. **Done**, as `Repl.input`.
     - **32e. `Repl.run` reads multi-line queries** on the RA surface: it
       keeps reading with the `.. ` prompt while the query is unfinished,
       joining lines with newlines. Ctrl-C drops the partial query. End of

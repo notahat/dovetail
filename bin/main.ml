@@ -21,13 +21,13 @@ let parse_argv_or_exit argv =
       exit 2
 
 (* Adapt [stdin] to [Repl.run]'s [read_line] callback: show [prompt] on
-   [stdout], then return [None] on EOF rather than raising. *)
-let read_line_from_stdin ~prompt =
+   [stdout], then return [End_of_input] on EOF rather than raising. *)
+let read_line_from_stdin ~prompt : Frontend.Repl.input =
   print_string prompt;
   flush stdout;
   match input_line stdin with
-  | line -> Some line
-  | exception End_of_file -> None
+  | line -> Line line
+  | exception End_of_file -> End_of_input
 
 (* Where interactive sessions keep their input history, shared across
    runs and environments, or [None] when [HOME] is unset and there is
@@ -51,14 +51,13 @@ let load_history ~history_path =
 (* Adapt linenoise to [Repl.run]'s [read_line] callback, giving the user
    line editing and history. Each non-blank line is added to the history
    and, when there is a [history_path], saved straight away, so a crash
-   loses nothing. Ctrl-C abandons the
-   line by returning an empty one, which the REPL skips; Ctrl-D returns
-   [None]. Relies on [LNoise.catch_break] being on, so linenoise raises
-   [Sys.Break] for Ctrl-C rather than reporting it as end of input. *)
-let read_line_with_editing ~history_path ~prompt =
+   loses nothing. Ctrl-C returns [Interrupted], and Ctrl-D [End_of_input].
+   Relies on [LNoise.catch_break] being on, so linenoise raises [Sys.Break]
+   for Ctrl-C rather than reporting it as end of input. *)
+let read_line_with_editing ~history_path ~prompt : Frontend.Repl.input =
   match LNoise.linenoise prompt with
-  | exception Sys.Break -> Some ""
-  | None -> None
+  | exception Sys.Break -> Interrupted
+  | None -> End_of_input
   | Some line ->
       if String.trim line <> "" then begin
         (* linenoise reports an [Error] when [line] repeats the previous
@@ -70,7 +69,7 @@ let read_line_with_editing ~history_path ~prompt =
               (LNoise.history_save ~filename:history_path))
           history_path
       end;
-      Some line
+      Line line
 
 (* Choose the REPL's line reader. A terminal gets line editing and
    history; piped input gets the plain reader, so scripted runs print
