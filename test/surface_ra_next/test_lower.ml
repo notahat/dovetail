@@ -246,6 +246,40 @@ let test_rejects_insert_without_into () =
   check_lowering_fails "no into" "insert: expected insert(source, into: table)"
     (call "insert" [ positional users; positional orders ])
 
+let test_lowers_create_to_a_create_table () =
+  Alcotest.check logical_testable "create(users, archive)"
+    (Create_table { table_name = "archive"; source = Scan { table = "users" } })
+    (Lower.lower
+       (call "create" [ positional users; positional (Name "archive") ]))
+
+let test_rejects_create_with_a_relation_for_a_name () =
+  check_lowering_fails "relation target"
+    "create: expected a table reference, got a relation"
+    (call "create"
+       [
+         positional users;
+         positional (call "cross" [ positional users; positional orders ]);
+       ])
+
+let test_rejects_create_with_one_argument () =
+  check_lowering_fails "one argument" "create: expected 2 arguments, got 1"
+    (call "create" [ positional users ])
+
+let test_lowers_drop_to_a_drop_table () =
+  Alcotest.check logical_testable "drop(users)"
+    (Drop_table { table_name = "users" })
+    (Lower.lower (call "drop" [ positional users ]))
+
+let test_rejects_drop_of_a_relation_expression () =
+  check_lowering_fails "relation target"
+    "drop: expected a table reference, got a relation"
+    (call "drop"
+       [ positional (call "cross" [ positional users; positional orders ]) ])
+
+let test_rejects_drop_with_two_arguments () =
+  check_lowering_fails "two arguments" "drop: expected 1 argument, got 2"
+    (call "drop" [ positional users; positional orders ])
+
 let test_lowers_a_row_to_a_row_literal () =
   let fields :
       (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list =
@@ -579,6 +613,21 @@ let () =
             test_rejects_insert_into_a_row;
           Alcotest.test_case "rejects insert without into" `Quick
             test_rejects_insert_without_into;
+        ] );
+      ( "create and drop",
+        [
+          Alcotest.test_case "lowers create to a create table" `Quick
+            test_lowers_create_to_a_create_table;
+          Alcotest.test_case "rejects create with a relation for a name" `Quick
+            test_rejects_create_with_a_relation_for_a_name;
+          Alcotest.test_case "rejects create with one argument" `Quick
+            test_rejects_create_with_one_argument;
+          Alcotest.test_case "lowers drop to a drop table" `Quick
+            test_lowers_drop_to_a_drop_table;
+          Alcotest.test_case "rejects drop of a relation expression" `Quick
+            test_rejects_drop_of_a_relation_expression;
+          Alcotest.test_case "rejects drop with two arguments" `Quick
+            test_rejects_drop_with_two_arguments;
         ] );
       ( "literals",
         [

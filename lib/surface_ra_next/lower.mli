@@ -23,8 +23,10 @@ val lower : Ast.t -> Plan.Logical.t
     [p] holds. [project(r, a, b)] keeps the named attributes of [r], in that
     order. [join(a, b, on: p)] becomes the cross product of [a] and [b]
     restricted by [p], since the plan has no join of its own. [type(r)] is the
-    type of [r]. [insert(r, into: t)] writes the rows of [r] to the table [t]. A
-    row literal becomes a row literal plan, which typecheck rejects where an
+    type of [r]. [insert(r, into: t)] writes the rows of [r] to the table [t].
+    [create(r, t)] makes a table [t] from [r], seeded with its rows for a
+    relation and empty for a relation type, and [drop(t)] removes the table [t].
+    A row literal becomes a row literal plan, which typecheck rejects where an
     operator needs a relation. A relation literal with named rows takes its
     types from its first row, and has no key; the other rows may list the same
     attributes in any order. A relation literal with a heading takes each

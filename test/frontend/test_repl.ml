@@ -646,6 +646,42 @@ let test_ra_next_insert_into_an_expression_reports_error () =
   check_contains "table reference required" output
     "error: insert: expected a table reference, got a relation"
 
+let test_ra_next_create_from_a_relation_copies_the_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "{id key, name}[(1, \"Alice\")] | create archive"; "archive" ]
+  in
+  check_contains "create result" output "{created}[\n  (\"archive\")\n]";
+  check_contains "copied row" output "{id key, name}[\n  (1, \"Alice\")\n]"
+
+let test_ra_next_create_from_a_type_makes_an_empty_table () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "orders | type | create archive";
+        "{id: 9, user_id: 1, description: \"Pretzel\", amount: 4} | insert \
+         into: archive";
+        "archive";
+      ]
+  in
+  check_contains "create result" output "{created}[\n  (\"archive\")\n]";
+  check_contains "insert count" output "{insert_count}[\n  (1)\n]";
+  if contains_substring output "\"Coffee\"" then
+    Alcotest.fail "no rows copied from orders: output contains \"Coffee\"";
+  check_contains "inserted row" output "\"Pretzel\""
+
+let test_ra_next_drop_removes_the_table () =
+  let output = run_with_input ~surface:`Ra_next [ "drop users"; "users" ] in
+  check_contains "drop result" output "{dropped}[\n  (\"users\")\n]";
+  check_contains "users is gone" output "error:"
+
+let test_ra_next_drop_of_an_expression_reports_error () =
+  let output =
+    run_with_input ~surface:`Ra_next [ "drop (users | restrict id = 1)" ]
+  in
+  check_contains "table reference required" output
+    "error: drop: expected a table reference, got a relation"
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -818,5 +854,13 @@ let () =
           Alcotest.test_case
             "ra-next insert into an expression reports an error" `Quick
             test_ra_next_insert_into_an_expression_reports_error;
+          Alcotest.test_case "ra-next create from a relation copies the rows"
+            `Quick test_ra_next_create_from_a_relation_copies_the_rows;
+          Alcotest.test_case "ra-next create from a type makes an empty table"
+            `Quick test_ra_next_create_from_a_type_makes_an_empty_table;
+          Alcotest.test_case "ra-next drop removes the table" `Quick
+            test_ra_next_drop_removes_the_table;
+          Alcotest.test_case "ra-next drop of an expression reports an error"
+            `Quick test_ra_next_drop_of_an_expression_reports_error;
         ] );
     ]

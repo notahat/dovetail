@@ -371,7 +371,15 @@ Smaller findings from the same review:
       table for a type or a seeded one for a relation, so a `Type_op`
       source already works at the plan level. The old syntax's AST keeps
       its two create nodes until the switch-over.
-    - **`create` and `drop` in the new syntax.**
+    - **`create` and `drop` in the new syntax.** **Done**: `r | create t`,
+      `create(r, t)`, `drop t` and `drop(t)`, with no parser change. Both
+      names must be bare, checked as `insert`'s `into:` is, and
+      `orders | type | create t` makes an empty table. A seeded create from
+      a table, such as `users | create t`, still fails on the eval-time
+      qualified-source rejection, and the new syntax has no `unqualify`, so
+      only an unqualified source, such as a literal, seeds a table until the
+      next part. The arity error now says "expected 1 argument" rather than
+      "1 arguments".
     - **The new errors.**
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
     `Catalog_source` and `Tables` go when the old surface does.

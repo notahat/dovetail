@@ -24,7 +24,8 @@ let positional_arguments ~function_name ~count arguments =
   let actual_count = List.length values in
   if actual_count <> count then
     failwith
-      (Printf.sprintf "%s: expected %d arguments, got %d" function_name count
+      (Printf.sprintf "%s: expected %d argument%s, got %d" function_name count
+         (if count = 1 then "" else "s")
          actual_count);
   values
 
@@ -269,6 +270,8 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "join"; arguments } -> lower_join arguments
   | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name = "insert"; arguments } -> lower_insert arguments
+  | Call { name = "create"; arguments } -> lower_create arguments
+  | Call { name = "drop"; arguments } -> lower_drop arguments
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
   | Relation rows -> lower_relation_literal rows
@@ -350,5 +353,23 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
           source = lower_relation ~context:"insert" source;
         }
   | _ -> failwith "insert: expected insert(source, into: table)"
+
+(* A create from a relation or a relation type. Typecheck works out the new
+   table's type from either, so lowering doesn't tell them apart. *)
+and lower_create arguments : Plan.Logical.t =
+  match positional_arguments ~function_name:"create" ~count:2 arguments with
+  | [ source; target ] ->
+      Create_table
+        {
+          table_name = lower_table_reference ~context:"create" target;
+          source = lower_relation ~context:"create" source;
+        }
+  | _ -> assert false (* positional_arguments checked the count *)
+
+and lower_drop arguments : Plan.Logical.t =
+  match positional_arguments ~function_name:"drop" ~count:1 arguments with
+  | [ target ] ->
+      Drop_table { table_name = lower_table_reference ~context:"drop" target }
+  | _ -> assert false (* positional_arguments checked the count *)
 
 let lower ast = lower_relation ~context:"query" ast
