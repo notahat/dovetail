@@ -20,7 +20,7 @@ type ('perm, 'a) eval =
   constraint 'perm = [< `Read | `Write > `Read ]
 (** The full-term recursor: evaluates a sub-plan and hands the consumer the
     resulting [Term.t]. Operators that branch on non-relation term arms
-    (unqualify, tables) take this form. *)
+    (requalify, tables) take this form. *)
 
 type ('perm, 'a) eval_relation =
   Storage.Engine.environment ->

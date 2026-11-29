@@ -226,16 +226,16 @@ let test_row_literal_translates_through () =
     (Physical.Row_literal { fields })
     physical
 
-let test_unqualify_translates_through () =
+let test_requalify_translates_through () =
   let logical : Logical.t =
-    Requalify { input = Scan { table = "users" }; qualifier = None }
+    Requalify { input = Scan { table = "users" }; qualifier = "u" }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.Unqualify translates to Physical.Unqualify with the input \
+    "Logical.Requalify translates to Physical.Requalify with the input \
      translated"
     (Physical.Requalify
-       { input = Physical.FullScan { table = "users" }; qualifier = None })
+       { input = Physical.FullScan { table = "users" }; qualifier = "u" })
     physical
 
 let users_kind_no_qualifier : Relation.kind =
@@ -495,10 +495,10 @@ let () =
           Alcotest.test_case "translates Logical.Row_literal through unchanged"
             `Quick test_row_literal_translates_through;
         ] );
-      ( "unqualify",
+      ( "requalify",
         [
-          Alcotest.test_case "translates Logical.Unqualify through unchanged"
-            `Quick test_unqualify_translates_through;
+          Alcotest.test_case "translates Logical.Requalify through unchanged"
+            `Quick test_requalify_translates_through;
         ] );
       ( "create / drop table",
         [

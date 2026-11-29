@@ -338,7 +338,7 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Relation_type { attribute_types; key } ->
       lower_relation_type ~attribute_types ~key
   | As { value; name } ->
-      Requalify { input = lower_relation ~context value; qualifier = Some name }
+      Requalify { input = lower_relation ~context value; qualifier = name }
   | _ -> fail_expected ~context ~expected:"a relation" ast
 
 (* The plan [ast] means as a whole query, or as [type]'s argument: an

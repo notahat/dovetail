@@ -724,8 +724,7 @@ let test_lowers_as_on_a_relation_to_a_requalify () =
   Alcotest.check logical_testable "cross(users as u, orders)"
     (CrossProduct
        {
-         left =
-           Requalify { input = Scan { table = "users" }; qualifier = Some "u" };
+         left = Requalify { input = Scan { table = "users" }; qualifier = "u" };
          right = Scan { table = "orders" };
        })
     (Lower.lower

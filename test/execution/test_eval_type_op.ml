@@ -87,7 +87,7 @@ let expect_row_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Catalog_kind _ ->
       Alcotest.fail "expected a row kind but got a different term arm"
 
-let test_type_op_over_unqualified_row_yields_unqualified_row_kind () =
+let test_type_op_over_requalified_row_yields_requalified_row_kind () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
@@ -105,17 +105,17 @@ let test_type_op_over_unqualified_row_yields_unqualified_row_kind () =
                               Scalar.Int64 1L );
                           ];
                       };
-                  qualifier = None;
+                  qualifier = "o";
                 };
           }
       in
       let expected_kind : Row.kind =
-        [ { name = "id"; kind = Scalar.Int64; qualifier = None } ]
+        [ { name = "id"; kind = Scalar.Int64; qualifier = Some "o" } ]
       in
       Eval.eval_read environment transaction plan
         (expect_row_kind (fun kind ->
              Alcotest.(check (testable Row.format_kind ( = )))
-               "the row kind with qualifiers stripped" expected_kind kind)))
+               "the row kind with the new qualifier" expected_kind kind)))
 
 let () =
   Alcotest.run "eval_type_op"
@@ -132,7 +132,7 @@ let () =
              cursors"
             `Quick test_type_op_over_catalog_source_yields_catalog_kind;
           Alcotest.test_case
-            "over an unqualified row literal yields the unqualified row kind"
-            `Quick test_type_op_over_unqualified_row_yields_unqualified_row_kind;
+            "over a requalified row literal yields the requalified row kind"
+            `Quick test_type_op_over_requalified_row_yields_requalified_row_kind;
         ] );
     ]

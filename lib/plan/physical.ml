@@ -24,7 +24,7 @@ type t =
   | Row_type_literal of Row.kind
   | Tables of { input : t }
   | Type_op of { input : t }
-  | Requalify of { input : t; qualifier : string option }
+  | Requalify of { input : t; qualifier : string }
 
 (* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =
@@ -119,10 +119,7 @@ let rec format_at formatter indent plan =
   | Type_op { input } ->
       Format.fprintf formatter "%sType@\n" prefix;
       format_at formatter (indent + 1) input
-  | Requalify { input; qualifier = None } ->
-      Format.fprintf formatter "%sUnqualify@\n" prefix;
-      format_at formatter (indent + 1) input
-  | Requalify { input; qualifier = Some qualifier } ->
+  | Requalify { input; qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
       format_at formatter (indent + 1) input
 

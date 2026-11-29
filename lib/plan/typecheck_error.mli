@@ -178,17 +178,16 @@ type t =
           turns it into [tables: expected a catalog input, got <actual>], with
           [<actual>] as in "a scalar". *)
   | Requalify_input_wrong_rung of {
-      qualifier : string option;
+      qualifier : string;
       actual : Plan_kind.rung;
     }
       (** A [Requalify] operator's input is neither a relation nor a row.
           [qualifier] is the operator's new qualifier, and [actual] is the
           best-effort rung classification of the input subtree. The renderer
           turns it into
-          [unqualify: expected a relation or row input, got <actual>] for no
-          qualifier, as the old syntax's [unqualify] writes it, and
-          [as: "q": ...] for the new syntax's [as q]. *)
-  | Requalify_repeated_column of { qualifier : string option; column : string }
+          [as: "q": expected a relation or row input, got <actual>], naming the
+          [as q] the user wrote. *)
+  | Requalify_repeated_column of { qualifier : string; column : string }
       (** A [Requalify] operator's input has two fields with the bare name
           [column], which would collide once both take [qualifier]. Emitted once
           per repeated name, and rendered with the same prefix as

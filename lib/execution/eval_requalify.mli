@@ -1,17 +1,16 @@
 (** The physical [Requalify] operator.
 
     Replaces the table qualifier of every field of its input, whether that input
-    is a relation or a single row. A qualifier of [None] strips the qualifiers,
-    as the old syntax's [unqualify] does. It evaluates its input through the
-    [eval] recursor handed in by {!Eval} — the full-term form, since it must
-    handle both the relation and row arms. Out of scope: deciding when
-    qualifiers are needed; this operator only applies the one it is given. *)
+    is a relation or a single row. It evaluates its input through the [eval]
+    recursor handed in by {!Eval} — the full-term form, since it must handle
+    both the relation and row arms. Out of scope: deciding when qualifiers are
+    needed; this operator only applies the one it is given. *)
 
 module Storage := Dovetail_storage
 module Plan := Dovetail_plan
 open Dovetail_core
 
-val requalify_row_kind : qualifier:string option -> Row.kind -> Row.kind
+val requalify_row_kind : qualifier:string -> Row.kind -> Row.kind
 (** [requalify_row_kind ~qualifier row_kind] replaces the qualifier of every
     field of [row_kind] with [qualifier]. Shared with {!Eval_type_op}, which
     reports the kind of a requalified row without evaluating it.
@@ -24,7 +23,7 @@ val evaluate :
   Storage.Engine.environment ->
   'perm Storage.Engine.transaction ->
   input:Plan.Physical.t ->
-  qualifier:string option ->
+  qualifier:string ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval environment transaction ~input ~qualifier continue]

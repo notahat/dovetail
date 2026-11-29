@@ -153,14 +153,14 @@ type t =
           cursors. The node sits at the root of a plan only; {!kind_of} must not
           be called on a [Type_op] directly, since the operator's evaluation
           result is a kind, not a relation. *)
-  | Requalify of { input : t; qualifier : string option }
+  | Requalify of { input : t; qualifier : string }
       (** [Requalify { input; qualifier }] replaces the qualifier of every field
-          of [input]'s row kind with [qualifier]; [None] strips them. {!Eval}
-          runs the input, builds the new kind, and emits the input's rows
-          unchanged under it. Accepts either a relation ({!Term.Relation_value})
-          or a row ({!Term.Row_value}) on the input. Two fields that share a
-          bare name would collide; {!Typecheck} rejects that, {!kind_of} raises
-          [Failure] on it, and evaluation assumes it never happens. *)
+          of [input]'s row kind with [qualifier]. {!Eval} runs the input, builds
+          the new kind, and emits the input's rows unchanged under it. Accepts
+          either a relation ({!Term.Relation_value}) or a row
+          ({!Term.Row_value}) on the input. Two fields that share a bare name
+          would collide; {!Typecheck} rejects that, {!kind_of} raises [Failure]
+          on it, and evaluation assumes it never happens. *)
 
 val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
 (** [kind_of ~catalog plan] returns [plan]'s result kind — the {!Relation.kind}

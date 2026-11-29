@@ -234,19 +234,19 @@ let test_row_literal_renders_fields () =
     "Empty Row_literal renders with no inner content" "RowLiteral()\n"
     (format_to_string empty_plan)
 
-let test_unqualify_required_access_passes_through () =
+let test_requalify_required_access_passes_through () =
   let plan : Logical.t =
-    Requalify { input = Scan { table = "users" }; qualifier = None }
+    Requalify { input = Scan { table = "users" }; qualifier = "u" }
   in
   Alcotest.(check bool)
-    "Unqualify over a read-only input is read-only" true
+    "Requalify over a read-only input is read-only" true
     (Logical.required_access plan = `Read)
 
-let test_unqualify_renders_header_with_indented_input () =
-  let plan : Logical.t = Requalify { input = users_scan; qualifier = None } in
+let test_requalify_renders_header_with_indented_input () =
+  let plan : Logical.t = Requalify { input = users_scan; qualifier = "u" } in
   Alcotest.(check string)
-    "Unqualify prints a bare header with its input indented one level"
-    "Unqualify\n  Scan(users)\n" (format_to_string plan)
+    "Requalify prints its qualifier with its input indented one level"
+    "Requalify(u)\n  Scan(users)\n" (format_to_string plan)
 
 let users_kind : Dovetail_core.Relation.kind =
   {
@@ -408,8 +408,8 @@ let () =
             test_expression_requires_read_access;
           Alcotest.test_case "Row_literal requires Read access" `Quick
             test_row_literal_requires_read_access;
-          Alcotest.test_case "Unqualify required_access passes through input"
-            `Quick test_unqualify_required_access_passes_through;
+          Alcotest.test_case "Requalify required_access passes through input"
+            `Quick test_requalify_required_access_passes_through;
           Alcotest.test_case "Drop_table requires Write access" `Quick
             test_drop_table_requires_write_access;
           Alcotest.test_case "Create_table from a type requires Write access"
@@ -450,8 +450,8 @@ let () =
             test_expression_renders_its_subqueries_below;
           Alcotest.test_case "RowLiteral renders fields comma-separated" `Quick
             test_row_literal_renders_fields;
-          Alcotest.test_case "Unqualify renders header with indented input"
-            `Quick test_unqualify_renders_header_with_indented_input;
+          Alcotest.test_case "Requalify renders header with indented input"
+            `Quick test_requalify_renders_header_with_indented_input;
           Alcotest.test_case "DropTable renders with table name" `Quick
             test_drop_table_renders_with_table_name;
           Alcotest.test_case "CreateTable renders a type source indented" `Quick

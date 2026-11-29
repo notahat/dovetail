@@ -1053,33 +1053,24 @@ let test_tables_input_wrong_rung_renders_with_tables_prefix () =
     "rendered tables rung error"
     "tables: expected a catalog input, got a scalar" (Typecheck.render error)
 
-let test_unqualify_over_catalog_input_reports_structured_error () =
-  (* [Catalog_source] is the catalog rung. [Unqualify] only makes sense on
+let test_requalify_over_catalog_input_reports_structured_error () =
+  (* [Catalog_source] is the catalog rung. [Requalify] only makes sense on
      a relation or row input. *)
   let plan : Logical.t =
-    Requalify { input = Catalog_source; qualifier = None }
+    Requalify { input = Catalog_source; qualifier = "t" }
   in
   let expected : Typecheck.error list =
-    [ Requalify_input_wrong_rung { qualifier = None; actual = Catalog } ]
+    [ Requalify_input_wrong_rung { qualifier = "t"; actual = Catalog } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Requalify_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured unqualify rung error" expected errors
-
-let test_unqualify_input_wrong_rung_renders_with_unqualify_prefix () =
-  let error : Typecheck.error =
-    Requalify_input_wrong_rung { qualifier = None; actual = Catalog }
-  in
-  Alcotest.(check string)
-    "rendered unqualify rung error"
-    "unqualify: expected a relation or row input, got a catalog"
-    (Typecheck.render error)
+        "structured requalify rung error" expected errors
 
 let test_as_input_wrong_rung_renders_with_as_prefix () =
   let error : Typecheck.error =
-    Requalify_input_wrong_rung { qualifier = Some "t"; actual = Catalog }
+    Requalify_input_wrong_rung { qualifier = "t"; actual = Catalog }
   in
   Alcotest.(check string)
     "rendered as rung error"
@@ -1105,23 +1096,10 @@ let two_ids_literal : Logical.t =
 
 let test_requalify_reports_a_repeated_bare_name () =
   let plan : Logical.t =
-    Requalify { input = two_ids_literal; qualifier = Some "t" }
+    Requalify { input = two_ids_literal; qualifier = "t" }
   in
   let expected : Typecheck.error list =
-    [ Requalify_repeated_column { qualifier = Some "t"; column = "id" } ]
-  in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Requalify_repeated_column error"
-  | Error errors ->
-      Alcotest.(check error_list_testable)
-        "structured repeated column" expected errors
-
-let test_unqualify_reports_a_repeated_bare_name () =
-  let plan : Logical.t =
-    Requalify { input = two_ids_literal; qualifier = None }
-  in
-  let expected : Typecheck.error list =
-    [ Requalify_repeated_column { qualifier = None; column = "id" } ]
+    [ Requalify_repeated_column { qualifier = "t"; column = "id" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Requalify_repeated_column error"
@@ -1130,23 +1108,17 @@ let test_unqualify_reports_a_repeated_bare_name () =
         "structured repeated column" expected errors
 
 let test_requalify_repeated_column_renders () =
-  Alcotest.(check (list string))
+  Alcotest.(check string)
     "rendered repeated column"
-    [
-      "as: \"t\": two attributes named \"id\"; project or rename one";
-      "unqualify: two attributes named \"id\"; project or rename one";
-    ]
-    (List.map Typecheck.render
-       [
-         Requalify_repeated_column { qualifier = Some "t"; column = "id" };
-         Requalify_repeated_column { qualifier = None; column = "id" };
-       ])
+    "as: \"t\": two attributes named \"id\"; project or rename one"
+    (Typecheck.render
+       (Requalify_repeated_column { qualifier = "t"; column = "id" }))
 
 let test_attributes_resolve_under_the_new_qualifier () =
   let plan : Logical.t =
     Project
       {
-        input = Requalify { input = two_column_literal; qualifier = Some "t" };
+        input = Requalify { input = two_column_literal; qualifier = "t" };
         columns =
           Projection.of_references [ { qualifier = Some "t"; name = "id" } ];
       }
@@ -2547,17 +2519,12 @@ let () =
           Alcotest.test_case "Tables rung error renders with Tables prefix"
             `Quick test_tables_input_wrong_rung_renders_with_tables_prefix;
           Alcotest.test_case
-            "Unqualify over catalog input produces a structured error" `Quick
-            test_unqualify_over_catalog_input_reports_structured_error;
-          Alcotest.test_case
-            "Unqualify rung error renders with Unqualify prefix" `Quick
-            test_unqualify_input_wrong_rung_renders_with_unqualify_prefix;
+            "Requalify over catalog input produces a structured error" `Quick
+            test_requalify_over_catalog_input_reports_structured_error;
           Alcotest.test_case "as rung error renders with an as prefix" `Quick
             test_as_input_wrong_rung_renders_with_as_prefix;
           Alcotest.test_case "requalify reports a repeated bare name" `Quick
             test_requalify_reports_a_repeated_bare_name;
-          Alcotest.test_case "unqualify reports a repeated bare name" `Quick
-            test_unqualify_reports_a_repeated_bare_name;
           Alcotest.test_case "requalify repeated column renders" `Quick
             test_requalify_repeated_column_renders;
           Alcotest.test_case "attributes resolve under the new qualifier" `Quick

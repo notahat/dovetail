@@ -69,9 +69,8 @@ the wrong stage's name finds nothing.
 - **Qualified vs unqualified.** A `column_reference` is qualified (`users.id`)
   or bare (`id`); the `qualifier : string option` lives on `Row.field` and
   `Row.column_reference`. `Requalify` (operator) / `Row.requalify_kind`
-  (logic) replaces every qualifier; with `qualifier = None` it strips them,
-  which is what the old syntax's `unqualify` lowers to, and with `Some q` it
-  is the new syntax's `as` on a relation (`users as other`). `as` means
+  (logic) replaces every qualifier with its `qualifier : string`; it is what
+  `as` on a relation (`users as other`) lowers to. `as` means
   either, depending on where it is written. Renaming an attribute
   happens only inside a projection (`Projection.item.new_name`, written
   `project ... as`); there is no standalone rename operator.

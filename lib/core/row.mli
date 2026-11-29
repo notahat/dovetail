@@ -5,7 +5,7 @@
     {!Scalar.kind}, and an optional qualifier per position. A stored table's
     fields carry the table's name as their qualifier, so rows from a scan keep
     it through cross products and joins, and [as] on a relation replaces it.
-    Literals and [unqualify] produce fields with no qualifier ([None]).
+    Literals produce fields with no qualifier ([None]).
 
     [Row.value] is the cells themselves, in field order. An array (rather than a
     list) so column-position lookups are O(1) on the hot path. *)
@@ -67,13 +67,12 @@ val repeated_bare_names : kind -> string list
     first appearance. Empty when every bare name is unique. Operators that match
     or requalify columns by bare name report these as collisions. *)
 
-val requalify_kind : qualifier:string option -> kind -> (kind, string) result
+val requalify_kind : qualifier:string -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier row_kind] returns [row_kind] with every field's
-    qualifier replaced by [qualifier], so [None] strips them. Returns
-    [Error message] if two fields share a bare name, since they would then
-    collide; the message names the colliding bare name and the two original
-    qualified spellings, so the caller can wrap it with its own operator prefix.
-*)
+    qualifier replaced by [qualifier]. Returns [Error message] if two fields
+    share a bare name, since they would then collide; the message names the
+    colliding bare name and the two original qualified spellings, so the caller
+    can wrap it with its own operator prefix. *)
 
 val find_field : kind -> column_reference -> (int * field, string) result
 (** [find_field row_kind reference] resolves [reference] against [row_kind] and

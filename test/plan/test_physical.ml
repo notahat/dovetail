@@ -203,13 +203,13 @@ let test_row_literal_renders_fields () =
     "Empty Row_literal renders with no inner content" "RowLiteral()\n"
     (format_to_string empty_plan)
 
-let test_unqualify_renders_header_with_indented_input () =
+let test_requalify_renders_header_with_indented_input () =
   let plan : Physical.t =
-    Requalify { input = users_full_scan; qualifier = None }
+    Requalify { input = users_full_scan; qualifier = "u" }
   in
   Alcotest.(check string)
-    "Unqualify prints a bare header with its input indented one level"
-    "Unqualify\n  FullScan(users)\n" (format_to_string plan)
+    "Requalify prints its qualifier with its input indented one level"
+    "Requalify(u)\n  FullScan(users)\n" (format_to_string plan)
 
 let users_kind : Relation.kind =
   {
@@ -299,8 +299,8 @@ let () =
             test_expression_renders_its_subqueries_below;
           Alcotest.test_case "RowLiteral renders fields comma-separated" `Quick
             test_row_literal_renders_fields;
-          Alcotest.test_case "Unqualify renders header with indented input"
-            `Quick test_unqualify_renders_header_with_indented_input;
+          Alcotest.test_case "Requalify renders header with indented input"
+            `Quick test_requalify_renders_header_with_indented_input;
           Alcotest.test_case "nested indentation compounds across levels" `Quick
             test_nested_indentation_compounds;
           Alcotest.test_case "DropTable renders with table name" `Quick

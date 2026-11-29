@@ -71,10 +71,10 @@ type t =
     }
   | Tables_input_wrong_rung of { actual : Plan_kind.rung }
   | Requalify_input_wrong_rung of {
-      qualifier : string option;
+      qualifier : string;
       actual : Plan_kind.rung;
     }
-  | Requalify_repeated_column of { qualifier : string option; column : string }
+  | Requalify_repeated_column of { qualifier : string; column : string }
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
   | Restrict_input_wrong_rung of { actual : Plan_kind.rung }
   | Project_input_wrong_rung of { actual : Plan_kind.rung }
@@ -134,11 +134,9 @@ let render_rung : Plan_kind.rung -> string = function
   | Catalog -> "a catalog"
   | Kind -> "a type"
 
-(* The prefix for a [Requalify] error, naming what the user wrote: the old
-   syntax's [unqualify] for no qualifier, or [as] and the new qualifier. *)
-let requalify_prefix = function
-  | None -> "unqualify"
-  | Some qualifier -> Printf.sprintf "as: %S" qualifier
+(* The prefix for a [Requalify] error, naming what the user wrote: [as] and
+   the new qualifier. *)
+let requalify_prefix qualifier = Printf.sprintf "as: %S" qualifier
 
 let render = function
   | Insert_column_mismatch { table_name; missing; extra } ->

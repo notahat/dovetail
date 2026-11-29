@@ -35,7 +35,7 @@ crosscut.
 | Row shape / row cells / paired | `Row.kind` / `Row.value` (array) / `Row.t` |
 | Column reference (`q.name` vs bare) | `Row.column_reference` |
 | Qualifier (disambiguates joins) | `qualifier : string option` on `Row.field` / `column_reference` |
-| Replace or strip qualifiers (with collision detection) | `Row.requalify_kind` |
+| Replace qualifiers (with collision detection) | `Row.requalify_kind` |
 | Resolve a column ref → (position, field) | `Row.find_field` |
 | Resolve a column ref against enclosing rows (bare = innermost only; qualified = innermost row with that qualifier) | `Row.find_in_scope` |
 | Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists`, `In` and `Only` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |
@@ -75,7 +75,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `CrossProduct` | `eval_cross_product.ml` | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row |
-| `Requalify` | `eval_requalify.ml` | `qualifier = None` strips (old `unqualify`); `Some q` is new `as` on a relation |
+| `Requalify` | `eval_requalify.ml` | `as` on a relation; replaces every field's qualifier |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
 | `Tables` | `eval_tables.ml` | |
 | `Catalog_source` | `eval_catalog_source.ml` | |

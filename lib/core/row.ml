@@ -89,7 +89,10 @@ let requalify_kind ~qualifier (row_kind : kind) =
         (Printf.sprintf "collision on %S: fields %S and %S" name
            (format_field_name first) (format_field_name second))
   | None ->
-      Ok (List.map (fun (field : field) -> { field with qualifier }) row_kind)
+      Ok
+        (List.map
+           (fun (field : field) -> { field with qualifier = Some qualifier })
+           row_kind)
 
 let find_field (row_kind : kind) reference =
   let name_matches =

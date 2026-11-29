@@ -45,13 +45,12 @@ type t =
           affected-row count. Insert declares [`Write] in {!required_access},
           which is how the REPL knows to open a write transaction for any plan
           that contains it. *)
-  | Requalify of { input : t; qualifier : string option }
+  | Requalify of { input : t; qualifier : string }
       (** [Requalify { input; qualifier }] replaces the qualifier of every field
-          of [input]'s row kind with [qualifier]; [None] strips them, leaving
-          the bare names. [input] is either a relation (yields a relation with
-          the same rows under the new kind) or a row (yields a row under the new
-          kind). Two fields that share a bare name would collide, which
-          {!Typecheck} reports before the plan runs. *)
+          of [input]'s row kind with [qualifier]. [input] is either a relation
+          (yields a relation with the same rows under the new kind) or a row
+          (yields a row under the new kind). Two fields that share a bare name
+          would collide, which {!Typecheck} reports before the plan runs. *)
   | Type_op of { input : t }
       (** [Type_op { input }] yields [input]'s relation type rather than its
           rows. {!Eval} reads the static {!Relation.kind} via

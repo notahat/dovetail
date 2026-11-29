@@ -263,24 +263,24 @@ let test_create_table_returns_created_kind_not_source_kind () =
     create_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
-let test_unqualify_strips_qualifiers_from_input_kind () =
+let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   let plan : Physical.t =
-    Requalify { input = FullScan { table = "users" }; qualifier = None }
+    Requalify { input = FullScan { table = "users" }; qualifier = "u" }
   in
-  let strip_qualifier (field : Dovetail_core.Row.field) =
-    { field with qualifier = None }
+  let requalify (field : Dovetail_core.Row.field) =
+    { field with qualifier = Some "u" }
   in
   let expected : Relation.kind =
     {
-      row_kind = List.map strip_qualifier users_kind.row_kind;
+      row_kind = List.map requalify users_kind.row_kind;
       refinements = users_kind.refinements;
     }
   in
   Alcotest.(check kind_testable)
-    "Unqualify drops the qualifier from every field of the input kind" expected
+    "Requalify replaces the qualifier of every field of the input kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
-let test_unqualify_rejects_collision_on_bare_name () =
+let test_requalify_rejects_collision_on_bare_name () =
   let plan : Physical.t =
     Requalify
       {
@@ -301,10 +301,10 @@ let test_unqualify_rejects_collision_on_bare_name () =
                       ~name:"id";
                   ];
             };
-        qualifier = None;
+        qualifier = "u";
       }
   in
-  Alcotest.check_raises "Unqualify collision on bare \"id\""
+  Alcotest.check_raises "Requalify collision on bare \"id\""
     (Failure
        "Physical.kind_of: requalify: collision on \"id\": fields \"users.id\" \
         and \"orders.id\"") (fun () ->
@@ -404,11 +404,11 @@ let () =
             `Quick test_expression_invariant_violation_raises;
           Alcotest.test_case "Row_literal raises because its result is a row"
             `Quick test_row_literal_invariant_violation_raises;
-          Alcotest.test_case "Unqualify strips qualifiers from the input kind"
-            `Quick test_unqualify_strips_qualifiers_from_input_kind;
           Alcotest.test_case
-            "Unqualify raises on bare-name collision after stripping" `Quick
-            test_unqualify_rejects_collision_on_bare_name;
+            "Requalify replaces the qualifier of the input kind" `Quick
+            test_requalify_replaces_the_qualifier_of_the_input_kind;
+          Alcotest.test_case "Requalify raises on a bare-name collision" `Quick
+            test_requalify_rejects_collision_on_bare_name;
           Alcotest.test_case
             "Drop_table reports a one-column (dropped : string) result" `Quick
             test_drop_table_returns_dropped_kind;

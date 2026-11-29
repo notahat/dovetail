@@ -7,7 +7,7 @@ type t =
   | CrossProduct of { left : t; right : t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Insert of { table : string; source : t }
-  | Requalify of { input : t; qualifier : string option }
+  | Requalify of { input : t; qualifier : string }
   | Type_op of { input : t }
   | Expression of t Expression.t
   | Drop_table of { table_name : string }
@@ -81,10 +81,7 @@ let rec format_at formatter indent plan =
   | Insert { table; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table;
       format_at formatter (indent + 1) source
-  | Requalify { input; qualifier = None } ->
-      Format.fprintf formatter "%sUnqualify@\n" prefix;
-      format_at formatter (indent + 1) input
-  | Requalify { input; qualifier = Some qualifier } ->
+  | Requalify { input; qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
       format_at formatter (indent + 1) input
   | Type_op { input } ->

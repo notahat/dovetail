@@ -272,7 +272,9 @@ steps 28 to 31 needs multi-line input.
     5. Move `lib/surface_ra_next/` into `lib/surface_ra/`. **Done**, along
        with the navigation docs, CLAUDE.md, and the "redesigned" wording
        in the library's own comments.
-    6. `Requalify`'s qualifier becomes a plain string.
+    6. `Requalify`'s qualifier becomes a plain string. **Done**, along with
+       `Row.requalify_kind`'s. The tests of stripping qualifiers went, or
+       now set one instead.
     7. Collapse `Catalog_source` and `Tables` into one leaf.
 31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
