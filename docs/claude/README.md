@@ -20,7 +20,7 @@ need.
 ## The two highest-value jumps
 
 - **The whole query pipeline is wired in two functions:**
-  `Frontend.Repl.process_line` → `print_result` (`lib/frontend/repl.ml`).
+  `Frontend.Repl.process_query` → `print_result` (`lib/frontend/repl.ml`).
   Read those before grepping for "where does X happen."
 - **Before assuming a relational feature exists** (sort, group by, union,
   outer join…), check the atlas's "Operators that do NOT exist" — several

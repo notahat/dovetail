@@ -166,7 +166,8 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | Concept | Symbol (file) |
 |---|---|
 | CLI options / flag constants / default env path | `Cli.options`, `Cli.*_flag`, `Cli.default_environment_path` (`frontend/cli.ml`) |
-| REPL loop / orchestration | `Repl.run`, `Repl.process_line` (`frontend/repl.ml`) — see flow-spine |
+| REPL loop / orchestration | `Repl.run`, `Repl.process_query` (`frontend/repl.ml`) — see flow-spine |
+| Reading a query that spans lines, `.. ` prompt, Ctrl-C mid-query | `Repl.read_rest_of_query`, `Repl.continuation_prompt`, `Repl.input` |
 | Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
 | Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |
 | RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
@@ -197,7 +198,8 @@ matters:
 - **Expressions:** comparison + boolean only — no arithmetic, function calls,
   `LIKE`, `IN`, or `IS NULL`. Ordering ops (`<` etc.) reject `Bool`.
 - **No equality/compare functions in core** — relies on OCaml structural `=`.
-- **REPL:** one surface fixed at launch (no mode switch), one statement per
-  line, no terminator, no multiline input, no `--help` (usage printed only on
-  parse error). Line editing and history (linenoise, `~/.dovetail_history`)
+- **REPL:** one surface fixed at launch (no mode switch), no terminator. RA
+  queries may span lines (continued while brackets are open or after a
+  trailing `|` or `,`); SQL is one statement per line. No `--help` (usage
+  printed only on a bad command line). Line editing and history (linenoise, `~/.dovetail_history`)
   apply only when stdin is a terminal; `bin/main.ml` picks the reader.

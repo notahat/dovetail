@@ -129,18 +129,19 @@ let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
           Format.fprintf output "error: %s@." (Plan.Typecheck.render error))
         errors
 
-(* Process one input line: parse and lower with [surface]'s pair, then
-   evaluate and print. Parse, lowering, and eval errors all land in [output]
-   as a [parse error: ...] or [error: ...] line, and a parse error with an
-   offset is followed by the line it's on, pointing at it. Nothing is
-   raised, so the read loop survives any single bad line. *)
-let process_line environment ~output ~show_logical ~show_physical ~surface line
-    =
-  match parse_and_lower surface line with
+(* Process one query, which may span lines: parse and lower with
+   [surface]'s pair, then evaluate and print. Parse, lowering, and eval
+   errors all land in [output] as a [parse error: ...] or [error: ...] line,
+   and a parse error with an offset is followed by the line it's on,
+   pointing at it. Nothing is raised, so the read loop survives any single
+   bad query. *)
+let process_query environment ~output ~show_logical ~show_physical ~surface
+    query =
+  match parse_and_lower surface query with
   | Error (`Parse (message, offset)) ->
       Format.fprintf output "parse error: %s@\n" message;
       Option.iter
-        (fun offset -> Error_pointer.format output ~input:line ~offset)
+        (fun offset -> Error_pointer.format output ~input:query ~offset)
         offset;
       Format.pp_print_flush output ()
   | Error (`Lower message) -> Format.fprintf output "error: %s@." message
@@ -148,9 +149,33 @@ let process_line environment ~output ~show_logical ~show_physical ~surface line
       evaluate_and_print environment ~output ~show_logical ~show_physical
         ~surface logical_plan
 
+(* The prompt for each line after the first of a query that spans lines. *)
+let continuation_prompt = ".. "
+
+(* How reading the rest of a query ended: with the whole query, abandoned
+   by Ctrl-C, or with input ending before the query was finished. *)
+type query_read = Complete of string | Abandoned | Cut_short of string
+
+(* Reads lines onto [query], the lines read so far, until it is finished.
+   Only the RA surface lets a query span lines; on the SQL surface every
+   line is a whole query. *)
+let rec read_rest_of_query ~read_line ~surface query =
+  if surface = `Sql || not (Multi_line.is_unfinished query) then Complete query
+  else
+    match read_line ~prompt:continuation_prompt with
+    | Line line -> read_rest_of_query ~read_line ~surface (query ^ "\n" ^ line)
+    | Interrupted -> Abandoned
+    | End_of_input -> Cut_short query
+
 let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
     environment ~read_line ~output =
   let prompt = prompt_for surface in
+  let process query =
+    process_query environment ~output ~show_logical ~show_physical ~surface
+      query;
+    (* A blank line sets each response apart from the next prompt. *)
+    Format.pp_print_newline output ()
+  in
   let rec loop () =
     (* Flush before reading so the previous result is visible before the
        reader draws the prompt. *)
@@ -158,13 +183,13 @@ let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
     match read_line ~prompt with
     | End_of_input -> ()
     | Interrupted -> loop ()
-    | Line line ->
-        if String.length (String.trim line) > 0 then begin
-          process_line environment ~output ~show_logical ~show_physical ~surface
-            line;
-          (* A blank line sets each response apart from the next prompt. *)
-          Format.pp_print_newline output ()
-        end;
-        loop ()
+    | Line line when String.trim line = "" -> loop ()
+    | Line line -> (
+        match read_rest_of_query ~read_line ~surface line with
+        | Complete query ->
+            process query;
+            loop ()
+        | Abandoned -> loop ()
+        | Cut_short query -> process query)
   in
   loop ()

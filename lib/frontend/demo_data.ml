@@ -52,7 +52,7 @@ let read_line_from_list lines : prompt:string -> Repl.input =
 
 (* True if [line] starts with one of the prefixes the REPL uses for
    per-line failures. The REPL catches [Failure] and parser errors
-   inside [process_line] and writes them to [output] as [error: ...]
+   inside [process_query] and writes them to [output] as [error: ...]
    or [parse error: ...] rather than raising, so a script bug would
    otherwise be invisible to [run]. *)
 let line_indicates_error line =

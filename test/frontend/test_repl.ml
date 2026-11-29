@@ -317,6 +317,63 @@ let test_parse_error_points_at_the_failing_column () =
   check_contains "pointer" output
     "parse error: expected ')'\n  users | project (id\n                     ^\n"
 
+(* Run the RA REPL with [inputs] as what successive reads return, then
+   [End_of_input], capturing the transcript. *)
+let run_with_reads inputs =
+  with_fixture_environment @@ fun environment ->
+  with_captured_formatter @@ fun formatter ->
+  let remaining = ref inputs in
+  let read_line ~prompt : Repl.input =
+    Format.fprintf formatter "%s@?" prompt;
+    match !remaining with
+    | [] -> End_of_input
+    | input :: rest ->
+        remaining := rest;
+        input
+  in
+  Repl.run environment ~read_line ~output:formatter
+
+let test_continues_a_query_after_a_trailing_pipe () =
+  let output = run_with_input [ "users |"; "restrict id = 1" ] in
+  check_contains "continued query" output
+    "> .. {id key, name, email, active}[\n  (1, \"Alice\""
+
+let test_continues_a_query_while_a_bracket_is_open () =
+  let output = run_with_input [ "cross(users,"; ""; "orders)" ] in
+  check_contains "continued call" output "> .. .. {users.id, ";
+  Alcotest.(check bool)
+    "no parse error" false
+    (contains_substring output "parse error")
+
+let test_an_interrupt_drops_the_partial_query () =
+  let output =
+    run_with_reads [ Line "users |"; Interrupted; Line "orders | type" ]
+  in
+  Alcotest.(check string)
+    "transcript"
+    "> .. > [{id: int64 key, user_id: int64, description: string, amount: \
+     int64}]\n\n\
+     > "
+    output
+
+let test_end_of_input_mid_query_reports_a_parse_error () =
+  let output = run_with_input [ "users |" ] in
+  Alcotest.(check string)
+    "transcript" "> .. parse error: expected a name\n  users |\n         ^\n\n"
+    output
+
+let test_a_parse_error_points_into_a_later_line () =
+  let output = run_with_input [ "users |"; "project (id" ] in
+  check_contains "pointer" output
+    "parse error: expected ')'\n  project (id\n             ^\n"
+
+let test_the_sql_surface_reads_one_line_per_query () =
+  let output = run_with_input ~surface:`Sql [ "SELECT (" ] in
+  Alcotest.(check bool)
+    "no continuation prompt" false
+    (contains_substring output ".. ");
+  check_contains "parse error" output "parse error"
+
 let test_cross_call_prints_combined_rows () =
   let output = run_with_input [ "cross(users, orders)" ] in
   check_contains "cross heading" output
@@ -820,6 +877,18 @@ let () =
             `Quick test_parse_error_shows_the_message_after_the_prefix;
           Alcotest.test_case "a parse error points at the failing column" `Quick
             test_parse_error_points_at_the_failing_column;
+          Alcotest.test_case "continues a query after a trailing pipe" `Quick
+            test_continues_a_query_after_a_trailing_pipe;
+          Alcotest.test_case "continues a query while a bracket is open" `Quick
+            test_continues_a_query_while_a_bracket_is_open;
+          Alcotest.test_case "an interrupt drops the partial query" `Quick
+            test_an_interrupt_drops_the_partial_query;
+          Alcotest.test_case "end of input mid-query reports a parse error"
+            `Quick test_end_of_input_mid_query_reports_a_parse_error;
+          Alcotest.test_case "a parse error points into a later line" `Quick
+            test_a_parse_error_points_into_a_later_line;
+          Alcotest.test_case "the SQL surface reads one line per query" `Quick
+            test_the_sql_surface_reads_one_line_per_query;
           Alcotest.test_case "aunknown table reports an error and continues"
             `Quick test_unknown_table_reports_error_and_continues;
           Alcotest.test_case "across call prints the combined rows" `Quick

@@ -10,7 +10,7 @@ doc the way a line number does.
 
 ## The one function to read first
 
-`Frontend.Repl.process_line` (`lib/frontend/repl.ml`) is the table of
+`Frontend.Repl.process_query` (`lib/frontend/repl.ml`) is the table of
 contents for the whole journey:
 
 - it calls `parse_and_lower` (parse + lower, stages 2–3) **before** any
@@ -20,7 +20,7 @@ contents for the whole journey:
 - `print_result` wires the in-transaction stages: `translate_in` (typecheck
   + translate, stages 5–6) then `Execution.Eval.eval_read` (stage 7) then render.
 
-Read `process_line` and `print_result` and you've seen the whole spine
+Read `process_query` and `print_result` and you've seen the whole spine
 wired together in two functions, instead of grepping it out of six
 libraries.
 
@@ -28,7 +28,7 @@ libraries.
 
 | # | Stage | Entry point | In → Out |
 |---|---|---|---|
-| 1 | Read input | `Repl.run` loop | terminal line |
+| 1 | Read input | `Repl.run` loop, `read_rest_of_query` | terminal lines → one query (RA queries may span lines) |
 | 2 | Parse | `Surface_{ra,sql}.Parser.parse` | `string` → surface `Ast.t` |
 | 3 | Lower | `Surface_{ra,sql}.Lower.lower` | `Ast.t` → `Plan.Logical.t` |
 | 4 | Pick transaction | `Plan.Logical.required_access` | `Logical.t` → `` `Read``/`` `Write`` |
@@ -120,7 +120,7 @@ input (`Surface_ra.Printer.format`).
 
 - **Surface is fixed for the whole REPL run.** SQL-vs-RA is chosen once at
   launch from the `--sql` CLI flag and threaded unchanged through every
-  `process_line`. There is no mid-session switch, mode command, or per-line
+  `process_query`. There is no mid-session switch, mode command, or per-query
   auto-detection.
 - **SQL vs RA** diverge only at stages 2–3 (separate parser + lower); from
   `Logical.t` onward the path is identical. A bug "below" lowering is

@@ -300,7 +300,7 @@ steps 28 to 31 needs multi-line input.
     history entry per query. This belongs in `Repl.run` and the reader.
     Parse errors carry no position today, which hurts more once a query
     spans lines, so add positions first. Only the RA surface gets
-    multi-line input; SQL keeps one line per query. In six commits:
+    multi-line input; SQL keeps one line per query. In seven commits:
     - **32a. Parse errors carry an offset.** `Parser.error` becomes
       `{ message; offset }`, the byte offset where parsing failed, read from
       angstrom's `Unbuffered` failure state rather than `Buffered`'s. The
@@ -328,9 +328,15 @@ steps 28 to 31 needs multi-line input.
       keeps reading with the `.. ` prompt while the query is unfinished,
       joining lines with newlines. Ctrl-C drops the partial query. End of
       input mid-query parses what was read, so the parse error is
-      reported rather than the query vanishing. `test_repl` tests, and a
-      multi-line query in the tutorial, which the doctests run.
-    - **32f. One history entry per query.** `Repl.run` takes a callback
+      reported rather than the query vanishing. `test_repl` tests.
+      **Done.** `process_line` became `process_query`.
+    - **32f. Multi-line queries in the doctests.** The doctest harness
+      reads a line starting with `.. ` straight after a query as more of
+      that query, feeds the lines to the REPL one by one, and strips the
+      continuation prompts the REPL echoes before comparing output. Then a
+      multi-line query in the tutorial. Split out of 32e, since the harness
+      only knew one-line queries.
+    - **32g. One history entry per query.** `Repl.run` takes a callback
       that it calls with each complete, non-blank query, and the binary
       adds that to linenoise's history in place of each line. linenoise's
       history file holds one entry per line, so the binary joins a
