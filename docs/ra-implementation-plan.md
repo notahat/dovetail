@@ -182,7 +182,7 @@ cleanups that make `in` and `only` smaller.
       only(drop t)` reports only the write, not `drop`'s string result.
     - **26e. The syntax**: lowering an `only(r)` call, which the parser
       already reads, `describe` calling it an expression, and an
-      end-to-end test.
+      end-to-end test. **Done**, so step 26 is done.
 
 ## Switching over
 

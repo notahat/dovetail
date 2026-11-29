@@ -46,13 +46,13 @@ let reject_as ~context =
 
 (* What [ast] is, with its article, as in "a row", for an error naming what
    was found where something else was expected. A call is what its function
-   gives: [exists] gives an expression, [type] a type, and any other function
-   a relation. [value as name] is whatever [value] is. *)
+   gives: [exists] and [only] give an expression, [type] a type, and any
+   other function a relation. [value as name] is whatever [value] is. *)
 let rec describe (ast : Ast.t) =
   match ast with
   | Name _ | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _
   | In _
-  | Call { name = "exists"; _ } ->
+  | Call { name = "exists" | "only"; _ } ->
       "an expression"
   | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> "a type"
   | Call _ | Relation _ | Positional_relation _ -> "a relation"
@@ -262,8 +262,8 @@ let lower_table_reference ~context (ast : Ast.t) =
   | _ -> fail_expected ~context ~expected:"a table reference" ast
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
-   predicate. A bare name is an attribute here, not a table, while
-   [exists]'s argument is a relation. [context] names the function whose
+   predicate. A bare name is an attribute here, not a table, while the
+   argument of [exists] or [only] is a relation. [context] names the function whose
    argument this is, for the error on any other call. *)
 let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   match ast with
@@ -290,6 +290,7 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
           subquery = lower_relation ~context:"in" subquery;
         }
   | Call { name = "exists"; arguments } -> lower_exists arguments
+  | Call { name = "only"; arguments } -> lower_only arguments
   | Call { name; _ } ->
       failwith
         (Printf.sprintf "%s: expected an expression, got a call to %s" context
@@ -302,6 +303,13 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
 and lower_exists arguments : Plan.Logical.t Expression.t =
   let subquery = one_argument ~function_name:"exists" arguments in
   Exists (lower_relation ~context:"exists" subquery)
+
+(* A subquery, the single value of its relation. Whether the relation has
+   one attribute is checked later, by typecheck, and whether it has one row
+   by evaluation. *)
+and lower_only arguments : Plan.Logical.t Expression.t =
+  let subquery = one_argument ~function_name:"only" arguments in
+  Only (lower_relation ~context:"only" subquery)
 
 (* The plan [ast] means in a relation position. [as] there gives every
    attribute of the relation a new qualifier. [context] names the function
@@ -319,7 +327,7 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "insert"; arguments } -> lower_insert arguments
   | Call { name = "create"; arguments } -> lower_create arguments
   | Call { name = "drop"; arguments } -> lower_drop arguments
-  | Call { name = "exists"; _ } ->
+  | Call { name = "exists" | "only"; _ } ->
       fail_expected ~context ~expected:"a relation" ast
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields

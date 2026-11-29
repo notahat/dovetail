@@ -510,6 +510,26 @@ let test_ra_next_in_reports_a_subquery_with_several_attributes () =
   check_contains "attribute count" output
     "error: in: expected a subquery with one attribute, got 4"
 
+let test_ra_next_only_compares_with_the_single_value_of_a_subquery () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "users | restrict id = only(orders | restrict description = \"Tea\" | \
+         project user_id) | project name";
+      ]
+  in
+  check_contains "keeps Bob" output "\"Bob\"";
+  Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
+
+let test_ra_next_only_reports_a_subquery_with_several_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "users | restrict id = only(orders | restrict user_id = 1 | project id)";
+      ]
+  in
+  check_contains "row count" output "only: expected one row, got 2"
+
 let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =
     run_with_input ~surface:`Ra_next
@@ -1022,6 +1042,11 @@ let () =
           Alcotest.test_case
             "ra-next restrict on an equality within one side of a cross" `Quick
             test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross;
+          Alcotest.test_case
+            "ra-next only compares with the single value of a subquery" `Quick
+            test_ra_next_only_compares_with_the_single_value_of_a_subquery;
+          Alcotest.test_case "ra-next only reports a subquery with several rows"
+            `Quick test_ra_next_only_reports_a_subquery_with_several_rows;
           Alcotest.test_case "ra-next exists joins against an enclosing row"
             `Quick test_ra_next_exists_joins_against_an_enclosing_row;
           Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick

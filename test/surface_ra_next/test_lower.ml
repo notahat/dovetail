@@ -208,6 +208,45 @@ let test_rejects_in_where_a_relation_is_expected () =
          positional (In { value = Name "id"; subquery = orders });
        ])
 
+let test_lowers_only_to_a_subquery () =
+  Alcotest.check logical_testable "restrict(users, id = only(orders))"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate =
+           Compare
+             {
+               left = Column { qualifier = None; name = "id" };
+               operator = Equal;
+               right = Only (Scan { table = "orders" });
+             };
+       })
+    (Lower.lower
+       (call "restrict"
+          [
+            positional users;
+            positional
+              (Compare
+                 {
+                   left = Name "id";
+                   operator = Equal;
+                   right = call "only" [ positional orders ];
+                 });
+          ]))
+
+let test_rejects_only_with_two_arguments () =
+  check_lowering_fails "two arguments" "only: expected 1 argument, got 2"
+    (call "restrict"
+       [
+         positional users;
+         positional (call "only" [ positional orders; positional users ]);
+       ])
+
+let test_rejects_only_where_a_relation_is_expected () =
+  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+    (call "cross"
+       [ positional users; positional (call "only" [ positional orders ]) ])
+
 let test_rejects_exists_as_a_table_reference () =
   check_lowering_fails "drop"
     "drop: expected a table reference, got an expression"
@@ -743,6 +782,15 @@ let () =
             `Quick test_rejects_an_expression_as_the_subquery_of_in;
           Alcotest.test_case "rejects in where a relation is expected" `Quick
             test_rejects_in_where_a_relation_is_expected;
+        ] );
+      ( "only",
+        [
+          Alcotest.test_case "lowers only to a subquery" `Quick
+            test_lowers_only_to_a_subquery;
+          Alcotest.test_case "rejects only with two arguments" `Quick
+            test_rejects_only_with_two_arguments;
+          Alcotest.test_case "rejects only where a relation is expected" `Quick
+            test_rejects_only_where_a_relation_is_expected;
         ] );
       ( "operators",
         [
