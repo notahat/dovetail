@@ -22,16 +22,3 @@ let reject_existing_table environment transaction ~table_name =
   | None -> ()
   | Some _ ->
       failwith (Printf.sprintf "create: %S: table already exists" table_name)
-
-(* Provision storage and catalog for a new table named [table_name] with
-   shape [kind]. Creates the storage subDB before writing the catalog
-   entry so anything raising in between rolls both halves back via the
-   enclosing write transaction. Returns the freshly-opened map handle so
-   a seeded create can write rows into it without re-opening. *)
-let provision_table environment transaction ~table_name ~kind =
-  let target_map =
-    Storage.Engine.create_map environment transaction
-      ~name:(Storage.Catalog.table_subdb_name table_name)
-  in
-  Storage.Catalog.put environment transaction ~table_name kind;
-  target_map

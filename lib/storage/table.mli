@@ -44,3 +44,26 @@ val with_rows :
 val lookup : t -> [> `Read ] Engine.transaction -> int64 -> Row.value option
 (** [lookup table transaction key] returns the row whose primary key is [key],
     or [None] when there is no such row. *)
+
+val create :
+  Engine.environment ->
+  [ `Read | `Write ] Engine.transaction ->
+  table_name:string ->
+  Relation.kind ->
+  t
+(** [create environment transaction ~table_name kind] records a new, empty table
+    named [table_name] with shape [kind] and returns a handle on it. The rows
+    sub-database is created before the catalog entry, so a failure in between
+    aborts the enclosing write transaction with neither half written.
+
+    Raises [Invalid_argument] if the catalog already has [table_name]; a caller
+    that wants its own error for that checks {!find} first. *)
+
+val insert :
+  t ->
+  [ `Read | `Write ] Engine.transaction ->
+  Row.value ->
+  (unit, [ `Duplicate_key ]) result
+(** [insert table transaction row] stores [row], which must be in the table's
+    field order. Returns [Error `Duplicate_key], and leaves the table unchanged,
+    when a row with the same primary key is already stored. *)

@@ -100,14 +100,15 @@ once per row, with that row pushed onto the enclosing rows.
   "Which stage owns ordering?" has no answer; adding `ORDER BY` is a full
   cross-stage feature (new constructor in `Logical`/`Physical`, new
   `eval_sort.ml`), not a parse-and-lower change.
-- **Storage access** reads go through `Storage.Table`
+- **Storage access** goes through `Storage.Table`
   (`lib/storage/table.ml`): `find`, then `with_rows` (cursor → decoded row
-  stream) or `lookup` (by primary key). `Table_access.find_table` and
-  `build_table_relation` wrap those for the operators; `Eval_insert` still
-  uses `Table_access.lookup_table_resources` (catalog → kind + map). Writes go through
-  `Row_writer.write_one_row`, where a PK **collision is detected by a
-  read-before-write probe** (`Storage.Engine.get` returns `Some _` before
-  the `put`) — that probe is the collision logic, not the `put`.
+  stream) or `lookup` (by primary key) to read, and `create` and `insert` to
+  write. `Table_access.find_table` and `build_table_relation` wrap the reads
+  for the operators. Writes go through `Row_writer.write_one_row`, which
+  reorders a source row into the table's field order and calls
+  `Table.insert`. A PK **collision is detected by a read-before-write probe**
+  inside `Table.insert`, which returns `Error `Duplicate_key`;
+  `Row_writer` turns that into the user-facing error.
 
 **8. Render.** `format_term` branches on surface for output style only: SQL
 prints a psql-style aligned table (`Sql_table.format`, does **not**

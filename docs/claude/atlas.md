@@ -152,6 +152,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Table-metadata catalog (subDB `"catalog"`) | `Catalog` (`storage/catalog.ml`) |
 | Catalog snapshot for typecheck/translate | `Catalog.snapshot_kind` |
 | A stored table (catalog entry + rows): find, scan, PK lookup | `Table.find` / `with_rows` / `lookup` (`storage/table.ml`) |
+| Create a table; insert a row (PK collision → `Error `Duplicate_key`) | `Table.create` / `insert` |
 | **Table rows live in subDB `table:<name>`** | `Catalog.table_subdb_name` (single source of truth) |
 | **PK index = the LMDB key itself** (no separate index) | int64 key via `Encoding.encode_int64_key` |
 | Order-preserving int64 key encoding | `Encoding.encode_int64_key` / `decode_int64_key` (`storage/encoding.ml`) |

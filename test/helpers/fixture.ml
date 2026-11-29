@@ -44,23 +44,24 @@ let orders_rows : Row.value list =
     [| Int64 6L; Int64 5L; String "Cookie"; Int64 2L |];
   ]
 
-(* Write [kind] to the catalog and [rows] to a fresh storage subDB for
-   [table_name], if [table_name] is not already present in the catalog.
-   The subDB's name comes from {!Storage.Catalog.table_subdb_name}, the single
-   source of truth for the [table:] namespace convention. *)
+(* Store a table named [table_name] holding [rows], if the catalog doesn't
+   already have one. The fixture rows have distinct primary keys, so a
+   duplicate means the fixture itself is broken. *)
 let populate_table environment transaction ~table_name ~kind ~rows =
-  match Storage.Catalog.get environment transaction ~table_name with
+  match Storage.Table.find environment transaction ~table_name with
   | Some _ -> ()
   | None ->
-      Storage.Catalog.put environment transaction ~table_name kind;
-      let table_map =
-        Storage.Engine.create_map environment transaction
-          ~name:(Storage.Catalog.table_subdb_name table_name)
+      let table =
+        Storage.Table.create environment transaction ~table_name kind
       in
       List.iter
         (fun row ->
-          let key, value = Storage.Row_codec.encode_row kind row in
-          Storage.Engine.put table_map transaction ~key ~value)
+          match Storage.Table.insert table transaction row with
+          | Ok () -> ()
+          | Error `Duplicate_key ->
+              failwith
+                (Printf.sprintf "Fixture: %S has a duplicate primary key"
+                   table_name))
         rows
 
 let populate_if_empty environment =

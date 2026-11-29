@@ -1,8 +1,8 @@
 (** Shared row-writing for the table-writing operators (insert, seeded create).
 
-    Turns a source relation's rows into stored rows under a target kind: maps
-    source columns onto target columns by bare name, ignoring qualifiers, and
-    writes each row with a primary-key collision check. Matching by bare name
+    Turns a source relation's rows into rows of a target table: maps source
+    columns onto target columns by bare name, ignoring qualifiers, inserts each
+    row, and words the error for a primary-key collision. Matching by bare name
     relies on [Plan.Typecheck] having rejected a source that repeats a bare name
     or doesn't match the target's columns. Out of scope: choosing or
     provisioning the target table, and building the operators' result relations.
@@ -13,13 +13,12 @@ open Dovetail_core
 
 val write_source_rows_into_table :
   error_prefix:string ->
-  target_kind:Relation.kind ->
-  target_map:Storage.Engine.map ->
+  target_table:Storage.Table.t ->
   write_transaction:[ `Read | `Write ] Storage.Engine.transaction ->
   source_relation:_ Relation.t ->
   int
-(** [write_source_rows_into_table ~error_prefix ~target_kind ~target_map
-     ~write_transaction ~source_relation] streams [source_relation]'s rows into
-    [target_map], reordering each into [target_kind]'s field order by bare name
-    and failing on a primary-key collision. Returns the number of rows written.
-    [error_prefix] appears in every user-facing error this raises. *)
+(** [write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
+     ~source_relation] streams [source_relation]'s rows into [target_table],
+    reordering each into the table's field order by bare name and failing on a
+    primary-key collision. Returns the number of rows written. [error_prefix]
+    appears in every user-facing error this raises. *)

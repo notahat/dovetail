@@ -1,9 +1,10 @@
-(** Provisioning a new table for the create-table operators.
+(** Preparing a new table for the create-table operators.
 
-    Rejects a name collision, and creates the storage subDB and catalog entry.
-    Out of scope: checking the new table's kind (that is [Plan.Typecheck], which
-    has done so before any create runs), writing the seed rows (that is
-    {!Row_writer}) and building the result relation (that is
+    Works out the new table's kind and rejects a name collision with the
+    user-facing [create:] error. Out of scope: checking the new table's kind
+    (that is [Plan.Typecheck], which has done so before any create runs),
+    storing the table (that is [Storage.Table.create]), writing the seed rows
+    (that is {!Row_writer}) and building the result relation (that is
     {!Mutation_result}). *)
 
 module Storage := Dovetail_storage
@@ -23,15 +24,3 @@ val reject_existing_table :
   unit
 (** [reject_existing_table environment transaction ~table_name] raises [Failure]
     if the catalog already binds [table_name]. *)
-
-val provision_table :
-  Storage.Engine.environment ->
-  [ `Read | `Write ] Storage.Engine.transaction ->
-  table_name:string ->
-  kind:Relation.kind ->
-  Storage.Engine.map
-(** [provision_table environment transaction ~table_name ~kind] creates the
-    storage subDB before writing the catalog entry, so anything raising in
-    between rolls both halves back via the enclosing write transaction. Returns
-    the freshly-opened map handle so a seeded create can write rows into it
-    without re-opening. *)

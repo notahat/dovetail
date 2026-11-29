@@ -49,15 +49,14 @@ let evaluate ~eval environment transaction ~target_table ~source continue =
   let write_transaction : [ `Read | `Write ] Storage.Engine.transaction =
     Obj.magic transaction
   in
-  let target_kind, target_map =
-    Table_access.lookup_table_resources environment write_transaction
-      target_table
+  let stored_table =
+    Table_access.find_table environment write_transaction target_table
   in
   let error_prefix = Printf.sprintf "insert: into %S" target_table in
   eval environment transaction source (fun source_value ->
       let affected_rows =
-        Row_writer.write_source_rows_into_table ~error_prefix ~target_kind
-          ~target_map ~write_transaction
+        Row_writer.write_source_rows_into_table ~error_prefix
+          ~target_table:stored_table ~write_transaction
           ~source_relation:(relation_to_write source_value)
       in
       continue (Term.Relation_value (insert_result_relation affected_rows)))

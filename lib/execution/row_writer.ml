@@ -47,23 +47,18 @@ let primary_key_value_text (target_kind : Relation.kind) target_row =
      For now no kind in the codebase has one. *)
   | _ -> "?"
 
-(* Encode one source row in target form, fail on PK collision, else write
-   it. *)
-let write_one_row ~error_prefix ~target_kind ~target_map ~write_transaction
-    ~position_map source_row =
+(* Put one source row into target order and insert it, failing on a
+   primary-key collision. *)
+let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
+    source_row =
   let target_row = project_to_target_order ~position_map source_row in
-  let key_bytes, value_bytes =
-    Storage.Row_codec.encode_row target_kind target_row
-  in
-  (match Storage.Engine.get target_map write_transaction ~key:key_bytes with
-  | None -> ()
-  | Some _ ->
+  match Storage.Table.insert target_table write_transaction target_row with
+  | Ok () -> ()
+  | Error `Duplicate_key ->
       failwith
         (Printf.sprintf "%s: row with primary key %s already exists"
            error_prefix
-           (primary_key_value_text target_kind target_row)));
-  Storage.Engine.put target_map write_transaction ~key:key_bytes
-    ~value:value_bytes
+           (primary_key_value_text (Storage.Table.kind target_table) target_row))
 
 (* Stream [source_relation]'s rows into [target_table]. Builds the
    source-to-target position map once, matching columns by bare name, then
@@ -71,11 +66,12 @@ let write_one_row ~error_prefix ~target_kind ~target_map ~write_transaction
    written. [error_prefix] is the already-formatted operator-named prefix
    (e.g. [insert: into "orders"]) the caller supplies; it appears in every
    user-facing error this helper or its callees raise. *)
-let write_source_rows_into_table ~error_prefix ~target_kind ~target_map
-    ~write_transaction ~(source_relation : _ Relation.t) =
+let write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
+    ~(source_relation : _ Relation.t) =
   let position_map =
     build_source_to_target_position_map
-      ~source_row_kind:source_relation.kind.row_kind ~target_kind
+      ~source_row_kind:source_relation.kind.row_kind
+      ~target_kind:(Storage.Table.kind target_table)
   in
   (* The row-write is the point of the iteration and the count is
      incidental; [Seq.iter] + [ref] expresses that more honestly than
@@ -83,8 +79,8 @@ let write_source_rows_into_table ~error_prefix ~target_kind ~target_map
   let written_rows = ref 0 in
   Seq.iter
     (fun source_row ->
-      write_one_row ~error_prefix ~target_kind ~target_map ~write_transaction
-        ~position_map source_row;
+      write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
+        source_row;
       incr written_rows)
     source_relation.value;
   !written_rows

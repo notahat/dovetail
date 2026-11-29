@@ -67,6 +67,81 @@ let test_find_fails_when_the_rows_are_missing () =
         (fun () ->
           ignore (Table.find environment transaction ~table_name:"orphan")))
 
+let widgets_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = Some "widgets" };
+        { name = "label"; kind = String; qualifier = Some "widgets" };
+      ];
+    refinements = [ Primary_key [ "id" ] ];
+  }
+
+let first_widget : Row.value = [| Int64 1L; String "sprocket" |]
+let second_widget : Row.value = [| Int64 2L; String "flange" |]
+
+let create_widgets environment transaction =
+  Table.create environment transaction ~table_name:"widgets" widgets_kind
+
+let insert_or_fail table transaction row =
+  match Table.insert table transaction row with
+  | Ok () -> ()
+  | Error `Duplicate_key -> Alcotest.fail "unexpected duplicate key"
+
+let test_create_makes_an_empty_table_with_that_kind () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      ignore (create_widgets environment transaction));
+  Engine.with_read_transaction environment (fun transaction ->
+      match Table.find environment transaction ~table_name:"widgets" with
+      | None -> Alcotest.fail "expected the created table"
+      | Some table ->
+          Alcotest.check kind_testable "kind" widgets_kind (Table.kind table);
+          Table.with_rows table transaction (fun rows ->
+              Alcotest.(check row_list_testable) "rows" [] (List.of_seq rows)))
+
+let test_create_rejects_an_existing_table () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      Alcotest.check_raises "existing table"
+        (Invalid_argument "Storage.Table.create: \"users\" already exists")
+        (fun () ->
+          ignore
+            (Table.create environment transaction ~table_name:"users"
+               widgets_kind)))
+
+let test_inserted_rows_are_stored_in_key_order () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let table = create_widgets environment transaction in
+      insert_or_fail table transaction second_widget;
+      insert_or_fail table transaction first_widget);
+  Engine.with_read_transaction environment (fun transaction ->
+      let table =
+        Option.get (Table.find environment transaction ~table_name:"widgets")
+      in
+      Table.with_rows table transaction (fun rows ->
+          Alcotest.(check row_list_testable)
+            "rows"
+            [ first_widget; second_widget ]
+            (List.of_seq rows)))
+
+let test_insert_reports_a_duplicate_key_and_keeps_the_original () =
+  with_temp_dir @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let table = create_widgets environment transaction in
+      insert_or_fail table transaction first_widget;
+      let duplicate : Row.value = [| Int64 1L; String "impostor" |] in
+      Alcotest.(check bool)
+        "duplicate reported" true
+        (Table.insert table transaction duplicate = Error `Duplicate_key);
+      Alcotest.(check row_list_testable)
+        "original kept" [ first_widget ]
+        (Option.to_list (Table.lookup table transaction 1L)))
+
 let () =
   Alcotest.run "table"
     [
@@ -93,5 +168,19 @@ let () =
             test_lookup_returns_the_row_with_that_key;
           Alcotest.test_case "returns None for a missing key" `Quick
             test_lookup_returns_none_for_a_missing_key;
+        ] );
+      ( "create",
+        [
+          Alcotest.test_case "makes an empty table with that kind" `Quick
+            test_create_makes_an_empty_table_with_that_kind;
+          Alcotest.test_case "rejects an existing table" `Quick
+            test_create_rejects_an_existing_table;
+        ] );
+      ( "insert",
+        [
+          Alcotest.test_case "stores rows in key order" `Quick
+            test_inserted_rows_are_stored_in_key_order;
+          Alcotest.test_case "reports a duplicate key and keeps the original"
+            `Quick test_insert_reports_a_duplicate_key_and_keeps_the_original;
         ] );
     ]

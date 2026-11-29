@@ -29,3 +29,24 @@ let lookup table transaction key =
   Engine.get table.rows transaction ~key:encoded_key
   |> Option.map (fun value_bytes ->
       Row_codec.decode_row table.kind (encoded_key, value_bytes))
+
+let create environment transaction ~table_name kind =
+  if Option.is_some (Catalog.get environment transaction ~table_name) then
+    invalid_arg
+      (Printf.sprintf "Storage.Table.create: %S already exists" table_name);
+  let rows =
+    Engine.create_map environment transaction
+      ~name:(Catalog.table_subdb_name table_name)
+  in
+  Catalog.put environment transaction ~table_name kind;
+  { kind; rows }
+
+(* A row's key bytes are its primary key, so a stored value at those bytes
+   means a row with the same primary key already exists. *)
+let insert table transaction row =
+  let key, value = Row_codec.encode_row table.kind row in
+  match Engine.get table.rows transaction ~key with
+  | Some _ -> Error `Duplicate_key
+  | None ->
+      Engine.put table.rows transaction ~key ~value;
+      Ok ()

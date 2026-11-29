@@ -1,9 +1,9 @@
 (** Shared storage-access helpers for the physical operators.
 
-    The operators that read a base table all start from a table name and need
-    two things: the table's catalog kind, and a way to pull its rows from
-    storage. This module owns that translation so the individual operator
-    modules don't each re-derive it.
+    The operators that touch a base table all start from a table name, which
+    [Plan.Typecheck] has already checked. This module turns that name into a
+    [Storage.Table.t], or into a relation streaming the table's rows, so the
+    individual operator modules don't each re-derive it.
 
     Out of scope: any operator logic, and any recursion into sub-plans — that
     lives in the operator modules and {!Eval}. *)
@@ -20,18 +20,6 @@ val find_table :
     named [table_name]. [Plan.Typecheck] guarantees the catalog has every
     referenced table, so a missing one is an internal invariant violation
     (raises via [assert false]). *)
-
-val lookup_table_resources :
-  Storage.Engine.environment ->
-  [> `Read ] Storage.Engine.transaction ->
-  string ->
-  Relation.kind * Storage.Engine.map
-(** [lookup_table_resources environment transaction table_name] returns the
-    catalog kind and storage handle for [table_name]. [Plan.Typecheck]
-    guarantees the catalog has a kind for every referenced table, so a missing
-    kind is an internal invariant violation (raises via [assert false]). Raises
-    [Failure] if the catalog has a kind but no storage subDB exists — a true
-    catalog/storage divergence. *)
 
 val build_table_relation :
   Storage.Engine.environment ->
