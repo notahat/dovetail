@@ -14,8 +14,8 @@
     - [Expression.t] constructors ({!expression_column}, {!expression_compare},
       …) that read close to the expression's source form at the call site.
     - Pipeline-integration helpers ({!with_query_result}, {!with_query_failure})
-      that run a query through parse / lower / translate / eval, so end-to-end
-      tests don't have to restate the boilerplate.
+      that run a query through parse / lower / typecheck / translate / eval, so
+      end-to-end tests don't have to restate the boilerplate.
 
     Tests usually [open Test_helpers]. Opening it brings these helpers and
     {!Fixture} into scope, but not the libraries the helpers are written
@@ -181,7 +181,12 @@ val ast_expression_or :
 val ast_expression_not : Surface_ra.Ast.expression -> Surface_ra.Ast.expression
 (** An [Ast.expression] negating a sub-expression. *)
 
-(** {1 Pipeline integration} *)
+(** {1 Pipeline integration}
+
+    The [with_query_*] helpers run a query the way the REPL does, typecheck
+    included, so an ill-typed query fails with its rendered typecheck errors (as
+    a [Failure]) rather than reaching an evaluator arm that assumes typecheck
+    has run. *)
 
 val expect_relation :
   ([ `Set | `Bag ] Relation.t -> 'a) -> [ `Set | `Bag ] Term.t -> 'a

@@ -149,146 +149,96 @@ let noop_catalog : string -> Relation.kind option = fun _table_name -> None
 let make_catalog environment transaction table_name =
   Storage.Table.find_kind environment transaction ~table_name
 
-let with_query_result query check_rows =
+(* Parse and lower [query] with the RA surface, failing the running test on a
+   parse error. *)
+let lower_query query =
+  match Surface_ra.Parser.parse query with
+  | Ok ast -> Surface_ra.Lower.lower ast
+  | Error message -> Alcotest.failf "parse failed: %s" message
+
+(* Typecheck [logical] against the stored catalog and translate it, as the
+   REPL does. Raises [Failure] carrying the rendered errors, joined by
+   newlines, when typecheck rejects the plan. *)
+let typecheck_and_translate environment transaction logical =
+  let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
+  match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical with
+  | Error errors ->
+      failwith (String.concat "\n" (List.map Plan.Typecheck.render errors))
+  | Ok typechecked ->
+      Plan.Translate.translate
+        ~catalog:(make_catalog environment transaction)
+        typechecked
+
+(* Run [query] through the whole read pipeline against the standard fixture,
+   handing [continue] the term it evaluates to. *)
+let with_query_term query continue =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
+      let physical =
+        typecheck_and_translate environment transaction (lower_query query)
       in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval_read environment transaction physical
-        (expect_relation (fun relation ->
-             check_rows (List.of_seq relation.value))))
+      Execution.Eval.eval_read environment transaction physical continue)
+
+let with_query_result query check_rows =
+  with_query_term query
+    (expect_relation (fun relation -> check_rows (List.of_seq relation.value)))
 
 let with_query_kind query check_kind =
-  with_fixture_environment @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
-      in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval_read environment transaction physical (function
-        | Term.Relation_kind kind -> check_kind kind
-        | Term.Relation_value _ | Term.Scalar_value _ | Term.Scalar_kind _
-        | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
-        | Term.Catalog_kind _ ->
-            Alcotest.failf
-              "expected %S to yield a relation kind but got a different term \
-               arm"
-              query))
+  with_query_term query (function
+    | Term.Relation_kind kind -> check_kind kind
+    | Term.Relation_value _ | Term.Scalar_value _ | Term.Scalar_kind _
+    | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
+    | Term.Catalog_kind _ ->
+        Alcotest.failf
+          "expected %S to yield a relation kind but got a different term arm"
+          query)
 
 let with_query_scalar_value query check_value =
-  with_fixture_environment @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
-      in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval_read environment transaction physical (function
-        | Term.Scalar_value value -> check_value value
-        | Term.Scalar_kind _ | Term.Row_value _ | Term.Row_kind _
-        | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-        | Term.Catalog_kind _ ->
-            Alcotest.failf
-              "expected %S to yield a scalar value but got a different term arm"
-              query))
+  with_query_term query (function
+    | Term.Scalar_value value -> check_value value
+    | Term.Scalar_kind _ | Term.Row_value _ | Term.Row_kind _
+    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
+    | Term.Catalog_kind _ ->
+        Alcotest.failf
+          "expected %S to yield a scalar value but got a different term arm"
+          query)
 
 let with_query_scalar_kind query check_kind =
-  with_fixture_environment @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
-      in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval_read environment transaction physical (function
-        | Term.Scalar_kind kind -> check_kind kind
-        | Term.Scalar_value _ | Term.Row_value _ | Term.Row_kind _
-        | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-        | Term.Catalog_kind _ ->
-            Alcotest.failf
-              "expected %S to yield a scalar kind but got a different term arm"
-              query))
+  with_query_term query (function
+    | Term.Scalar_kind kind -> check_kind kind
+    | Term.Scalar_value _ | Term.Row_value _ | Term.Row_kind _
+    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
+    | Term.Catalog_kind _ ->
+        Alcotest.failf
+          "expected %S to yield a scalar kind but got a different term arm"
+          query)
 
 let with_query_row_value query check_row =
-  with_fixture_environment @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
-      in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval_read environment transaction physical (function
-        | Term.Row_value row -> check_row row
-        | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_kind _
-        | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-        | Term.Catalog_kind _ ->
-            Alcotest.failf
-              "expected %S to yield a row value but got a different term arm"
-              query))
+  with_query_term query (function
+    | Term.Row_value row -> check_row row
+    | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_kind _
+    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
+    | Term.Catalog_kind _ ->
+        Alcotest.failf
+          "expected %S to yield a row value but got a different term arm" query)
 
 let with_query_row_kind query check_kind =
-  with_fixture_environment @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
-      in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval_read environment transaction physical (function
-        | Term.Row_kind kind -> check_kind kind
-        | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
-        | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-        | Term.Catalog_kind _ ->
-            Alcotest.failf
-              "expected %S to yield a row kind but got a different term arm"
-              query))
+  with_query_term query (function
+    | Term.Row_kind kind -> check_kind kind
+    | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
+    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
+    | Term.Catalog_kind _ ->
+        Alcotest.failf
+          "expected %S to yield a row kind but got a different term arm" query)
 
 let with_query_failure ~label ~expected query =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let ast =
-        match Surface_ra.Parser.parse query with
-        | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
-      in
-      let logical = Surface_ra.Lower.lower ast in
-      let catalog_snapshot =
-        Storage.Table.catalog_kind environment transaction
-      in
-      let catalog = make_catalog environment transaction in
+      let logical = lower_query query in
       Alcotest.check_raises label expected (fun () ->
-          let typechecked =
-            match
-              Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical
-            with
-            | Ok plan -> plan
-            | Error errors ->
-                failwith
-                  (String.concat "\n" (List.map Plan.Typecheck.render errors))
+          let physical =
+            typecheck_and_translate environment transaction logical
           in
-          let physical = Plan.Translate.translate ~catalog typechecked in
           Execution.Eval.eval_read environment transaction physical
             (fun _term -> ())))
 
