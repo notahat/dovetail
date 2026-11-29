@@ -25,7 +25,6 @@
 open Dovetail_core
 module Storage := Dovetail_storage
 module Plan := Dovetail_plan
-module Surface_ra := Dovetail_surface_ra
 
 module Fixture = Fixture
 (** The low-level fixture seeder, re-exported so callers that
@@ -102,17 +101,8 @@ val physical_testable : Plan.Physical.t Alcotest.testable
 
 (** {1 Column references and expressions} *)
 
-val column_reference : string -> Surface_ra.Ast.column_reference
-(** Build a bare (unqualified) [Surface_ra.Ast.column_reference]. *)
-
-val qualified_column_reference :
-  qualifier:string -> name:string -> Surface_ra.Ast.column_reference
-(** Build a qualified [Surface_ra.Ast.column_reference]. *)
-
 val row_column_reference : string -> Row.column_reference
-(** Build a bare (unqualified) [Row.column_reference]. Used in test sites that
-    construct values at the logical / physical layers, where the column
-    reference is still {!Row.column_reference}. *)
+(** Build a bare (unqualified) [Row.column_reference]. *)
 
 val qualified_row_column_reference :
   qualifier:string -> name:string -> Row.column_reference
@@ -147,40 +137,6 @@ val expression_or :
 
 val expression_not : 'plan Expression.t -> 'plan Expression.t
 (** An [Expression.t] negating a sub-expression. *)
-
-val ast_expression_column : string -> Surface_ra.Ast.expression
-(** An [Ast.expression] referring to a bare (unqualified) column. *)
-
-val ast_expression_qualified_column :
-  qualifier:string -> name:string -> Surface_ra.Ast.expression
-(** An [Ast.expression] referring to a qualified column. *)
-
-val ast_expression_literal : Scalar.value -> Surface_ra.Ast.expression
-(** An [Ast.expression] wrapping a literal value. *)
-
-val ast_expression_compare :
-  left:Surface_ra.Ast.expression ->
-  operator:Surface_ra.Ast.comparison_operator ->
-  right:Surface_ra.Ast.expression ->
-  Surface_ra.Ast.expression
-(** An [Ast.expression] comparing two sub-expressions. The keyword arguments
-    mirror the record fields so the call site reads close to the expression's
-    source form. *)
-
-val ast_expression_and :
-  left:Surface_ra.Ast.expression ->
-  right:Surface_ra.Ast.expression ->
-  Surface_ra.Ast.expression
-(** An [Ast.expression] composing two sub-expressions with logical AND. *)
-
-val ast_expression_or :
-  left:Surface_ra.Ast.expression ->
-  right:Surface_ra.Ast.expression ->
-  Surface_ra.Ast.expression
-(** An [Ast.expression] composing two sub-expressions with logical OR. *)
-
-val ast_expression_not : Surface_ra.Ast.expression -> Surface_ra.Ast.expression
-(** An [Ast.expression] negating a sub-expression. *)
 
 (** {1 Pipeline integration}
 

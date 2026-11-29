@@ -49,14 +49,12 @@ Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
 grammar root `statement`, one `Select` node. RA:
 `lib/surface_ra_next/parser.ml`, which the REPL uses for `` `Ra ``. The two
 ASTs are separate (`surface_sql/ast.ml`, `surface_ra_next/ast.ml`) and
-reference only core `Scalar`; all other meaning appears after lowering. The
-old RA syntax in `lib/surface_ra/` is no longer wired into the REPL and is
-due to be deleted.
+reference only core `Scalar`; all other meaning appears after lowering.
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
 dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
 (`surface_sql/lower.ml`); RA `Join` **desugars to `Restrict(CrossProduct …)`**
-— there is no `Logical.Join` constructor (`surface_ra/lower.ml`).
+— there is no `Logical.Join` constructor (`surface_ra_next/lower.ml`).
 
 **4. Pick transaction.** `required_access` walks the plan: any `Insert`,
 `Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL

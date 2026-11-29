@@ -266,7 +266,9 @@ steps 28 to 31 needs multi-line input.
        `surface_ra` is unused.
     3. The `ra_next` test names in `test_repl` lose the prefix. **Done.**
     4. Delete `lib/surface_ra/`, its tests, and the old AST builders in
-       `test_helpers`.
+       `test_helpers`. **Done.** The scalar round-trip test moved to the
+       new surface first, now also covering escaped strings, which the old
+       parser couldn't read back.
     5. Move `lib/surface_ra_next/` into `lib/surface_ra/`.
     6. `Requalify`'s qualifier becomes a plain string.
     7. Collapse `Catalog_source` and `Tables` into one leaf.

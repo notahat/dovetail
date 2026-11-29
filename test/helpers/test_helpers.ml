@@ -1,7 +1,6 @@
 open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Surface_ra = Dovetail_surface_ra
 module Surface_ra_next = Dovetail_surface_ra_next
 module Execution = Dovetail_execution
 module Frontend = Dovetail_frontend
@@ -93,13 +92,6 @@ let row_list_testable : Row.value list Alcotest.testable =
 let physical_testable : Plan.Physical.t Alcotest.testable =
   Alcotest.testable Plan.Physical.format ( = )
 
-let column_reference name : Surface_ra.Ast.column_reference =
-  { qualifier = None; name }
-
-let qualified_column_reference ~qualifier ~name :
-    Surface_ra.Ast.column_reference =
-  { qualifier = Some qualifier; name }
-
 let row_column_reference name : Row.column_reference =
   { qualifier = None; name }
 
@@ -119,24 +111,6 @@ let expression_compare ~left ~operator ~right : _ Expression.t =
 let expression_and ~left ~right : _ Expression.t = And (left, right)
 let expression_or ~left ~right : _ Expression.t = Or (left, right)
 let expression_not operand : _ Expression.t = Not operand
-
-let ast_expression_column name : Surface_ra.Ast.expression =
-  Column (column_reference name)
-
-let ast_expression_qualified_column ~qualifier ~name : Surface_ra.Ast.expression
-    =
-  Column (qualified_column_reference ~qualifier ~name)
-
-let ast_expression_literal value : Surface_ra.Ast.expression = Literal value
-
-let ast_expression_compare ~left ~operator ~right : Surface_ra.Ast.expression =
-  Compare { left; operator; right }
-
-let ast_expression_and ~left ~right : Surface_ra.Ast.expression =
-  And (left, right)
-
-let ast_expression_or ~left ~right : Surface_ra.Ast.expression = Or (left, right)
-let ast_expression_not operand : Surface_ra.Ast.expression = Not operand
 
 let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value relation -> callback relation

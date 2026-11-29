@@ -15,9 +15,8 @@ the layering doc.
 | `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations, catalog; expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
 | `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
-| `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | Old RA-surface parser, AST, lowering to logical IR. No longer used by the REPL; due to be deleted. |
 | `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
-| `dovetail_surface_ra_next` (`.surface_ra_next`) | `lib/surface_ra_next/` | RA-surface parser, AST, lowering, and result printer. The REPL's default surface; due to take over the `surface_ra` name. |
+| `dovetail_surface_ra_next` (`.surface_ra_next`) | `lib/surface_ra_next/` | RA-surface parser, AST, lowering, and result printer. The REPL's default surface; due to be renamed `surface_ra`. |
 | `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
 | `dovetail_frontend` (`.frontend`) | `lib/frontend/` | REPL loop, CLI, result rendering, demo data. |
 
@@ -120,10 +119,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | SQL parse entry; grammar root | `Surface_sql.Parser.parse`; `statement` (`surface_sql/parser.ml`) |
 | SQL AST (`Select` node) | `Surface_sql.Ast.t` (`surface_sql/ast.ml`) |
 | SQL lower → logical | `Surface_sql.Lower.lower` (`surface_sql/lower.ml`) |
-| RA parse entry; roots | `Surface_ra.Parser.parse`; `program_parser` → `pipeline_parser` (`surface_ra/parser.ml`) |
-| RA AST; expression/type-expr entries | `Surface_ra.Ast.t`; `parse_expression`, `parse_row_type`, `parse_relation_type` |
-| RA lower → logical (Join desugaring) | `Surface_ra.Lower.lower` (`surface_ra/lower.ml`) |
-| Redesigned RA parse, AST, lower, print | `Surface_ra_next.Parser.parse`, `Surface_ra_next.Ast.t`, `Surface_ra_next.Lower.lower`, `Surface_ra_next.Printer.format` (`surface_ra_next/`) |
+| RA parse, AST, lower, print | `Surface_ra_next.Parser.parse`, `Surface_ra_next.Ast.t`, `Surface_ra_next.Lower.lower`, `Surface_ra_next.Printer.format` (`surface_ra_next/`) |
 
 Both parsers use **angstrom** (`open Angstrom`). Both ASTs reference only
 core `Scalar`; all other meaning appears after lowering.

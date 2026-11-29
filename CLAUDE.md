@@ -11,12 +11,11 @@ still settling — refine this file as cases come up.
   and, where it is durable, in the relevant `.mli` module overview. To
   orient before writing code, read those overviews and the navigation docs
   below.
-- `lib/` for library code, organised into eight sub-libraries under
-  their own dune libraries: `core`, `storage`, `plan`, `surface_ra`,
+- `lib/` for library code, organised into seven sub-libraries under
+  their own dune libraries: `core`, `storage`, `plan`,
   `surface_sql`, `surface_ra_next`, `execution`, `frontend`.
-  `surface_ra_next` is temporary: the redesigned RA language, built
-  alongside `surface_ra` until it replaces it (see
-  `docs/ra-implementation-plan.md`). `bin/` for the executable.
+  `surface_ra_next` is the RA language, due to be renamed `surface_ra`
+  (see `docs/ra-implementation-plan.md`). `bin/` for the executable.
   `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
   `test/helpers/` for shared test infrastructure and
   `test/integration/` for end-to-end tests that cross library
