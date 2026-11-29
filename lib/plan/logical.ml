@@ -15,8 +15,7 @@ type t =
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
   | Relation_type_literal of Relation.kind
   | Row_type_literal of Row.kind
-  | Catalog_source
-  | Tables of { input : t }
+  | Tables
 
 (* Walks a plan and reports the strongest transaction access any operator
    in it needs. Insert is the only write operator today; every other
@@ -38,8 +37,7 @@ let rec required_access = function
   | Relation_type_literal _ | Row_type_literal _ -> `Read
   | Drop_table _ -> `Write
   | Create_table { source; _ } -> access_max `Write (required_access source)
-  | Catalog_source -> `Read
-  | Tables { input } -> required_access input
+  | Tables -> `Read
 
 and access_max left right =
   match (left, right) with `Write, _ | _, `Write -> `Write | _ -> `Read
@@ -112,10 +110,7 @@ let rec format_at formatter indent plan =
   | Create_table { table_name; source } ->
       Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
-  | Catalog_source -> Format.fprintf formatter "%sCatalogSource@\n" prefix
-  | Tables { input } ->
-      Format.fprintf formatter "%sTables@\n" prefix;
-      format_at formatter (indent + 1) input
+  | Tables -> Format.fprintf formatter "%sTables@\n" prefix
 
 (* Print each subquery in [expression] as a [subquery:] line at [indent],
    with its plan one level deeper, so an operator's subqueries follow its

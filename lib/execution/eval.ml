@@ -44,8 +44,6 @@ let rec eval_in :
     | None -> assert false
   in
   match (plan : Plan.Physical.t) with
-  | Catalog_source ->
-      Eval_catalog_source.evaluate environment transaction continue
   | Create_table { table_name; source } ->
       Eval_create_table.evaluate ~eval:eval_writing environment
         (require_write_transaction ())
@@ -87,8 +85,7 @@ let rec eval_in :
   | Relation_type_literal kind -> continue (Term.Relation_kind kind)
   | Row_literal { fields } -> Eval_row_literal.evaluate fields continue
   | Row_type_literal row_kind -> continue (Term.Row_kind row_kind)
-  | Tables { input } ->
-      Eval_tables.evaluate ~eval environment transaction ~input continue
+  | Tables -> Eval_tables.evaluate environment transaction continue
   | Type_op { input } ->
       Eval_type_op.evaluate environment transaction ~input continue
   | Requalify { input; qualifier } ->

@@ -58,7 +58,7 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
       | Scalar _ | Catalog _ | Kind _ -> Relation empty_relation_kind)
   | Drop_table _ -> Relation Result_kind.drop_table
   | Create_table _ -> Relation Result_kind.create_table
-  | Tables _ -> Relation Result_kind.tables
+  | Tables -> Relation Result_kind.tables
   (* An expression whose kind is unknown has an error of its own, so the
      [Bool] stand-in only keeps it at the scalar rung. *)
   | Expression expression ->
@@ -67,7 +67,6 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
            (expression_kind ~catalog ~scope:[] expression)
            ~default:Scalar.Bool)
   | Row_literal { fields } -> Row (Row.kind_of_fields fields)
-  | Catalog_source -> Catalog catalog
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Type_op { input } -> Kind (derive ~catalog input)

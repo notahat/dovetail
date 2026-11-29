@@ -281,27 +281,15 @@ let test_create_table_from_a_relation_requires_write_access () =
     "Create_table from a relation requires Write access" true
     (Logical.required_access plan = `Write)
 
-let test_catalog_source_requires_read_access () =
+let test_tables_requires_read_access () =
   Alcotest.(check bool)
-    "Catalog_source requires Read access" true
-    (Logical.required_access Catalog_source = `Read)
+    "Tables requires Read access" true
+    (Logical.required_access Tables = `Read)
 
-let test_tables_required_access_passes_through () =
-  let plan : Logical.t = Tables { input = Catalog_source } in
-  Alcotest.(check bool)
-    "Tables over a read-only input is read-only" true
-    (Logical.required_access plan = `Read)
-
-let test_catalog_source_renders_as_bare_keyword () =
+let test_tables_renders_as_bare_keyword () =
   Alcotest.(check string)
-    "CatalogSource on a single line" "CatalogSource\n"
-    (format_to_string Logical.Catalog_source)
-
-let test_tables_renders_header_with_indented_input () =
-  let plan : Logical.t = Tables { input = Catalog_source } in
-  Alcotest.(check string)
-    "Tables prints header with the input indented one level"
-    "Tables\n  CatalogSource\n" (format_to_string plan)
+    "Tables on a single line" "Tables\n"
+    (format_to_string Logical.Tables)
 
 let test_drop_table_renders_with_table_name () =
   let plan : Logical.t = Drop_table { table_name = "users" } in
@@ -417,10 +405,8 @@ let () =
           Alcotest.test_case
             "Create_table from a relation requires Write access" `Quick
             test_create_table_from_a_relation_requires_write_access;
-          Alcotest.test_case "Catalog_source requires Read access" `Quick
-            test_catalog_source_requires_read_access;
-          Alcotest.test_case "Tables required_access passes through input"
-            `Quick test_tables_required_access_passes_through;
+          Alcotest.test_case "Tables requires Read access" `Quick
+            test_tables_requires_read_access;
           Alcotest.test_case "type literals require Read access" `Quick
             test_type_literals_require_read_access;
         ] );
@@ -458,10 +444,8 @@ let () =
             test_create_table_renders_a_type_source_indented;
           Alcotest.test_case "CreateTable renders a relation source indented"
             `Quick test_create_table_renders_a_relation_source_indented;
-          Alcotest.test_case "CatalogSource renders as the bare keyword" `Quick
-            test_catalog_source_renders_as_bare_keyword;
-          Alcotest.test_case "Tables renders header with indented input" `Quick
-            test_tables_renders_header_with_indented_input;
+          Alcotest.test_case "Tables renders as the bare keyword" `Quick
+            test_tables_renders_as_bare_keyword;
           Alcotest.test_case "type literals render their columns" `Quick
             test_type_literals_render_their_columns;
         ] );

@@ -256,12 +256,6 @@ let test_drop_table_translates_through () =
     (Physical.Drop_table { table_name = "users" })
     physical
 
-let test_catalog_source_translates_through () =
-  let physical = Translate.translate ~catalog:noop_catalog Catalog_source in
-  Alcotest.(check physical_testable)
-    "Logical.Catalog_source -> Physical.Catalog_source" Physical.Catalog_source
-    physical
-
 let test_type_literals_translate_through () =
   let row_kind : Dovetail_core.Row.kind =
     [ { name = "id"; kind = Int64; qualifier = None } ]
@@ -278,12 +272,9 @@ let test_type_literals_translate_through () =
     (Translate.translate ~catalog:noop_catalog (Row_type_literal row_kind))
 
 let test_tables_translates_through () =
-  let logical : Logical.t = Tables { input = Catalog_source } in
-  let physical = Translate.translate ~catalog:noop_catalog logical in
+  let physical = Translate.translate ~catalog:noop_catalog Tables in
   Alcotest.(check physical_testable)
-    "Logical.Tables -> Physical.Tables with translated input"
-    (Physical.Tables { input = Physical.Catalog_source })
-    physical
+    "Logical.Tables -> Physical.Tables" Physical.Tables physical
 
 let test_create_table_from_a_type_translates_through () =
   let logical : Logical.t =
@@ -512,14 +503,10 @@ let () =
         ] );
       ( "catalog source",
         [
-          Alcotest.test_case
-            "translates Logical.Catalog_source through unchanged" `Quick
-            test_catalog_source_translates_through;
           Alcotest.test_case "translates type literals through unchanged" `Quick
             test_type_literals_translate_through;
-          Alcotest.test_case
-            "translates Logical.Tables, recursing into its input" `Quick
-            test_tables_translates_through;
+          Alcotest.test_case "translates Logical.Tables through unchanged"
+            `Quick test_tables_translates_through;
         ] );
       ( "nested loop join rewrite",
         [

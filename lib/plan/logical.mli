@@ -101,20 +101,10 @@ type t =
       (** [Row_type_literal row_kind] is a pipeline whose source is the row type
           [row_kind] itself, written as a literal. Like [Relation_type_literal],
           a leaf that yields a type. *)
-  | Catalog_source
-      (** [Catalog_source] yields the database's catalog: every table's name
-          paired with a relation carrying its rows. A nullary leaf source.
-          {!Eval} reads the catalog under the active read transaction, opens a
-          per-table cursor lazily for each entry, and hands the assembled
-          {!Dovetail_core.Catalog.value} down the pipe as a
-          {!Dovetail_core.Term.Catalog_value}. Reports [`Read] from
-          {!required_access}. *)
-  | Tables of { input : t }
-      (** [Tables { input }] takes a catalog value on the left and yields a
-          one-column [(name: string)] relation -- one row per table in [input],
-          in catalog cursor order. {!required_access} passes through to
-          [input]'s access; a [Catalog_source] input keeps the plan read-only.
-          {!Eval} raises a user-facing [Failure] if [input] is not a catalog. *)
+  | Tables
+      (** [Tables] yields a one-column [(name: string)] relation with one row
+          per table in the database, in catalog cursor order. A leaf. Reports
+          [`Read] from {!required_access}. *)
 
 val required_access : t -> [ `Read | `Write ]
 (** [required_access plan] walks [plan] and returns the strongest transaction

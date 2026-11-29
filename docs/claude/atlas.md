@@ -58,12 +58,12 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 `Expression` (a whole query that is an expression), `Row_literal`,
 `Relation_type_literal`,
 `Row_type_literal` (a type written as a literal), `Drop_table`,
-`Create_table` (from a relation type or a relation), `Catalog_source`,
-`Tables`. **No `Join`** — a join is
+`Create_table` (from a relation type or a relation), `Tables` (a leaf
+listing the table names). **No `Join`** — a join is
 `Restrict(CrossProduct …)` and is lowered to a join operator by Translate.
 
 **Physical IR + evaluator** — `Plan.Physical.t` (`plan/physical.ml`),
-19 constructors, describes *how*. Each is evaluated by one
+18 constructors, describes *how*. Each is evaluated by one
 `eval_<op>.ml` in `lib/execution/` (`Eval.eval_read` dispatches over the match):
 
 | Physical constructor | Eval file | Notes |
@@ -77,8 +77,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row |
 | `Requalify` | `eval_requalify.ml` | `as` on a relation; replaces every field's qualifier |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
-| `Tables` | `eval_tables.ml` | |
-| `Catalog_source` | `eval_catalog_source.ml` | |
+| `Tables` | `eval_tables.ml` | a leaf; one row per table name |
 | `Relation_literal` | `eval_relation_literal.ml` | |
 | `Row_literal` | `eval_row_literal.ml` | |
 | `Expression` | *(inline in `eval.ml`)* | a whole query that is an expression, read by `Eval_expression.evaluate` |

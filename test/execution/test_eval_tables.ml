@@ -6,10 +6,10 @@ module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 open Dovetail_core
 
-let test_tables_over_catalog_source_streams_table_names () =
+let test_tables_streams_table_names () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let plan : Plan.Physical.t = Tables { input = Catalog_source } in
+      let plan : Plan.Physical.t = Tables in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              let column_names =
@@ -31,7 +31,7 @@ let test_tables_over_empty_environment_yields_no_rows () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let plan : Plan.Physical.t = Tables { input = Catalog_source } in
+      let plan : Plan.Physical.t = Tables in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
@@ -43,9 +43,8 @@ let () =
     [
       ( "tables",
         [
-          Alcotest.test_case
-            "over a catalog source streams one row per fixture table" `Quick
-            test_tables_over_catalog_source_streams_table_names;
+          Alcotest.test_case "streams one row per fixture table" `Quick
+            test_tables_streams_table_names;
           Alcotest.test_case "over an empty environment yields no rows" `Quick
             test_tables_over_empty_environment_yields_no_rows;
         ] );

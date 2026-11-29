@@ -317,7 +317,7 @@ and lower_only arguments : Plan.Logical.t Expression.t =
    an expression. *)
 and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   match ast with
-  | Name "tables" -> Tables { input = Catalog_source }
+  | Name "tables" -> Tables
   | Name table_name -> Scan { table = table_name }
   | Call { name = "cross"; arguments } -> lower_cross arguments
   | Call { name = "restrict"; arguments } -> lower_restrict arguments

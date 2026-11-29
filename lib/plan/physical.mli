@@ -8,14 +8,6 @@
 open Dovetail_core
 
 type t =
-  | Catalog_source
-      (** [Catalog_source] yields the database's catalog as a value. {!Eval}
-          enumerates the catalog under the active read transaction and opens a
-          per-table cursor lazily for each entry. Sits at a plan's root only;
-          {!kind_of} is an invariant violation for this arm because the catalog
-          rung's static shape is a {!Dovetail_core.Catalog.kind} rather than a
-          {!Relation.kind}. The [Type_op] evaluator short-circuits a
-          [Catalog_source] input directly. *)
   | Create_table of { table_name : string; source : t }
       (** [Create_table { table_name; source }] creates a table named
           [table_name], in the active write transaction: registers its kind in
@@ -139,14 +131,11 @@ type t =
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
           root only. *)
-  | Tables of { input : t }
-      (** [Tables { input }] yields a one-column [(name: string)] relation
-          listing every table in the catalog [input] produces. {!Eval}
-          pattern-matches [input]'s term: a [Catalog_value] streams one row per
-          table in cursor order. {!Typecheck} has rejected any other input.
-          {!kind_of} reports the static result kind unconditionally, so
-          [tables | type] falls out of the default dispatch in
-          [Eval_type_op.evaluate]. *)
+  | Tables
+      (** [Tables] yields a one-column [(name: string)] relation listing every
+          table in the database, in catalog cursor order. {!kind_of} reports the
+          static result kind, so [tables | type] falls out of the default
+          dispatch in [Eval_type_op.evaluate]. *)
   | Type_op of { input : t }
       (** [Type_op { input }] yields [input]'s relation kind rather than its
           rows. {!Eval} reads the static kind via {!kind_of} without opening any
@@ -173,9 +162,9 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     [catalog] has no kind for a referenced table, or when a [Requalify] would
     give two fields the same name.
 
-    [plan] must yield a relation: a [Type_op], a type literal, a row literal, an
-    [Expression], or a [Catalog_source] has no relation kind, and asking for one
-    is a broken invariant ([assert false]), not a recoverable error.
+    [plan] must yield a relation: a [Type_op], a type literal, a row literal, or
+    an [Expression] has no relation kind, and asking for one is a broken
+    invariant ([assert false]), not a recoverable error.
 
     Used by the [type] operator's evaluator to report the type of its input
     without materialising the input. *)

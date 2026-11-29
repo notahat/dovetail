@@ -344,18 +344,8 @@ let test_row_literal_invariant_violation_raises () =
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
 
-(* [Catalog_source]'s static shape is a [Catalog.kind], not a [Relation.kind].
-   The [Type_op] evaluator short-circuits a [Catalog_source] input directly,
-   so [kind_of] should be unreachable for this arm; calling it surfaces the
-   invariant as an [Assert_failure]. The exception's file / line / column
-   payload is not pinned -- only the exception constructor is. *)
-let test_catalog_source_invariant_violation_raises () =
-  match Physical.kind_of ~catalog:fixture_catalog Catalog_source with
-  | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
-  | exception Assert_failure _ -> ()
-
 let test_tables_returns_one_column_name_kind () =
-  let plan : Physical.t = Tables { input = Catalog_source } in
+  let plan : Physical.t = Tables in
   let expected : Relation.kind =
     {
       row_kind = [ { name = "name"; kind = String; qualifier = None } ];
@@ -363,8 +353,7 @@ let test_tables_returns_one_column_name_kind () =
     }
   in
   Alcotest.(check kind_testable)
-    "Tables reports a one-column (name: string) result kind regardless of input"
-    expected
+    "Tables reports a one-column (name: string) result kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let () =
@@ -419,9 +408,6 @@ let () =
           Alcotest.test_case
             "Create_table reports (created : string), not source kind" `Quick
             test_create_table_returns_created_kind_not_source_kind;
-          Alcotest.test_case
-            "Catalog_source raises because its result kind is a catalog kind"
-            `Quick test_catalog_source_invariant_violation_raises;
           Alcotest.test_case
             "Tables reports a one-column (name: string) result kind" `Quick
             test_tables_returns_one_column_name_kind;

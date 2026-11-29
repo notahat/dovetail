@@ -275,7 +275,12 @@ steps 28 to 31 needs multi-line input.
     6. `Requalify`'s qualifier becomes a plain string. **Done**, along with
        `Row.requalify_kind`'s. The tests of stripping qualifiers went, or
        now set one instead.
-    7. Collapse `Catalog_source` and `Tables` into one leaf.
+    7. Collapse `Catalog_source` and `Tables` into one leaf. Split in two:
+       1. `Tables` becomes a leaf in the logical and physical plans and the
+          evaluator. `Catalog_source`, its evaluator and the `tables` input
+          error go. **Done.**
+       2. `Term`'s catalog arms, `Catalog.value` and `Plan_kind`'s catalog
+          rung go, since nothing produces them any more.
 31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
 

@@ -1032,35 +1032,15 @@ let test_relation_literal_unknown_key_column_renders_the_column () =
     "relation literal: key column \"bogus\" is not in the type"
     (Typecheck.render error)
 
-let test_tables_over_non_catalog_input_reports_structured_error () =
-  (* An [Expression] sits at the scalar rung. [Tables] requires a catalog
-     input, so this is a rung mismatch the typechecker should catch. *)
+let test_requalify_over_scalar_input_reports_structured_error () =
+  (* An [Expression] sits at the scalar rung. [Requalify] only makes sense
+     on a relation or row input. *)
   let plan : Logical.t =
-    Tables { input = Expression (Literal (Scalar.Int64 42L)) }
+    Requalify
+      { input = Expression (Literal (Scalar.Int64 42L)); qualifier = "t" }
   in
   let expected : Typecheck.error list =
-    [ Tables_input_wrong_rung { actual = Scalar } ]
-  in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Tables_input_wrong_rung error"
-  | Error errors ->
-      Alcotest.(check error_list_testable)
-        "structured tables rung error" expected errors
-
-let test_tables_input_wrong_rung_renders_with_tables_prefix () =
-  let error : Typecheck.error = Tables_input_wrong_rung { actual = Scalar } in
-  Alcotest.(check string)
-    "rendered tables rung error"
-    "tables: expected a catalog input, got a scalar" (Typecheck.render error)
-
-let test_requalify_over_catalog_input_reports_structured_error () =
-  (* [Catalog_source] is the catalog rung. [Requalify] only makes sense on
-     a relation or row input. *)
-  let plan : Logical.t =
-    Requalify { input = Catalog_source; qualifier = "t" }
-  in
-  let expected : Typecheck.error list =
-    [ Requalify_input_wrong_rung { qualifier = "t"; actual = Catalog } ]
+    [ Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Requalify_input_wrong_rung error"
@@ -1070,11 +1050,11 @@ let test_requalify_over_catalog_input_reports_structured_error () =
 
 let test_as_input_wrong_rung_renders_with_as_prefix () =
   let error : Typecheck.error =
-    Requalify_input_wrong_rung { qualifier = "t"; actual = Catalog }
+    Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar }
   in
   Alcotest.(check string)
     "rendered as rung error"
-    "as: \"t\": expected a relation or row input, got a catalog"
+    "as: \"t\": expected a relation or row input, got a scalar"
     (Typecheck.render error)
 
 (* A literal with two attributes named [id], one qualified [a] and one
@@ -1877,7 +1857,11 @@ let test_expression_checks_its_subqueries () =
 
 let test_expression_of_unknown_type_is_still_a_scalar () =
   let plan : Logical.t =
-    Tables { input = Expression (Column { qualifier = None; name = "x" }) }
+    Requalify
+      {
+        input = Expression (Column { qualifier = None; name = "x" });
+        qualifier = "t";
+      }
   in
   let expected : Typecheck.error list =
     [
@@ -1887,7 +1871,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
           scope = [];
           operator = "query";
         };
-      Tables_input_wrong_rung { actual = Scalar };
+      Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar };
     ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
@@ -2514,13 +2498,8 @@ let () =
       ( "operator-shape preconditions",
         [
           Alcotest.test_case
-            "Tables over non-catalog input produces a structured error" `Quick
-            test_tables_over_non_catalog_input_reports_structured_error;
-          Alcotest.test_case "Tables rung error renders with Tables prefix"
-            `Quick test_tables_input_wrong_rung_renders_with_tables_prefix;
-          Alcotest.test_case
-            "Requalify over catalog input produces a structured error" `Quick
-            test_requalify_over_catalog_input_reports_structured_error;
+            "Requalify over scalar input produces a structured error" `Quick
+            test_requalify_over_scalar_input_reports_structured_error;
           Alcotest.test_case "as rung error renders with an as prefix" `Quick
             test_as_input_wrong_rung_renders_with_as_prefix;
           Alcotest.test_case "requalify reports a repeated bare name" `Quick

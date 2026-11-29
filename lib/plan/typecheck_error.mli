@@ -172,11 +172,6 @@ type t =
       (** The new table's primary-key refinement names the same column twice.
           [column] is the duplicated name. One error per duplicate occurrence
           beyond the first. *)
-  | Tables_input_wrong_rung of { actual : Plan_kind.rung }
-      (** A [Tables] operator's input is not a catalog. [actual] is the
-          best-effort rung classification of the input subtree. The renderer
-          turns it into [tables: expected a catalog input, got <actual>], with
-          [<actual>] as in "a scalar". *)
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;

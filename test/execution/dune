@@ -16,7 +16,6 @@
   test_eval_requalify
   test_eval_expression_plan
   test_eval_row_literal
-  test_eval_catalog_source
   test_eval_tables
   test_eval_type_literal)
  (libraries

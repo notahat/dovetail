@@ -69,7 +69,6 @@ type t =
       table_name : string;
       column : string;
     }
-  | Tables_input_wrong_rung of { actual : Plan_kind.rung }
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;
@@ -242,9 +241,6 @@ let render = function
   | Create_table_primary_key_duplicate_column { table_name; column } ->
       Printf.sprintf "create: %S: primary key column %S appears twice"
         table_name column
-  | Tables_input_wrong_rung { actual } ->
-      Printf.sprintf "tables: expected a catalog input, got %s"
-        (render_rung actual)
   | Requalify_input_wrong_rung { qualifier; actual } ->
       Printf.sprintf "%s: expected a relation or row input, got %s"
         (requalify_prefix qualifier)

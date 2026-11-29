@@ -364,8 +364,7 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
   | Drop_table { table_name } -> Drop_table { table_name }
   | Create_table { table_name; source } ->
       Create_table { table_name; source = translate_relation ~catalog source }
-  | Catalog_source -> Catalog_source
-  | Tables { input } -> Tables { input = translate_relation ~catalog input }
+  | Tables -> Tables
 
 (* Translate the source; the target's existence and column / kind discipline
    are [Typecheck]'s responsibility, so there's nothing for Translate to

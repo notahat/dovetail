@@ -1,23 +1,13 @@
+module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* Walk [input]'s [Catalog_value] and stream one row per (table_name, _)
-   entry as a [`Set]-tagged relation with kind [(name: string)]. The
-   non-catalog arms are unreachable: [Plan.Typecheck] rejects a [Tables]
-   whose input sits at the wrong rung before [Eval] runs. *)
-let evaluate ~eval environment transaction ~input continue =
-  eval environment transaction input (function
-    | Term.Catalog_value catalog ->
-        let row_of_entry (table_name, _) : Row.value =
-          [| Scalar.String table_name |]
-        in
-        let value = List.to_seq catalog.relations |> Seq.map row_of_entry in
-        continue
-          (Term.Relation_value
-             ({ kind = Plan.Result_kind.tables; value }
-               : [ `Set | `Bag ] Relation.t))
-    | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
-    | Term.Row_kind _ | Term.Relation_value _ | Term.Relation_kind _
-    | Term.Catalog_kind _ ->
-        (* Typecheck has rejected a [Tables] over a non-catalog input. *)
-        assert false)
+let evaluate environment transaction continue =
+  let table_names = Storage.Table.list_names environment transaction in
+  let row_of_table_name table_name : Row.value =
+    [| Scalar.String table_name |]
+  in
+  let value = List.to_seq table_names |> Seq.map row_of_table_name in
+  continue
+    (Term.Relation_value
+       ({ kind = Plan.Result_kind.tables; value } : [ `Set | `Bag ] Relation.t))

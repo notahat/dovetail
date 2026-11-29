@@ -1,7 +1,6 @@
 open Dovetail_core
 
 type t =
-  | Catalog_source
   | Create_table of { table_name : string; source : t }
   | CrossProduct of { left : t; right : t }
   | Drop_table of { table_name : string }
@@ -22,7 +21,7 @@ type t =
   | Relation_type_literal of Relation.kind
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
   | Row_type_literal of Row.kind
-  | Tables of { input : t }
+  | Tables
   | Type_op of { input : t }
   | Requalify of { input : t; qualifier : string }
 
@@ -32,8 +31,8 @@ let column_names (row_kind : Row.kind) =
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
-   its inputs at one more level of indent. The recursion terminates at
-   [FullScan] and [IndexLookup], the nullary operators.
+   its inputs at one more level of indent. The recursion terminates at the
+   leaves, such as [FullScan] and [IndexLookup].
 
    The function is long because it is one dispatch over the [Physical.t]
    constructors, where each arm is a single [fprintf] tailored to its
@@ -42,7 +41,6 @@ let column_names (row_kind : Row.kind) =
 let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
-  | Catalog_source -> Format.fprintf formatter "%sCatalogSource@\n" prefix
   | Create_table { table_name; source } ->
       Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
@@ -113,9 +111,7 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
         expression;
       format_subqueries formatter (indent + 1) expression
-  | Tables { input } ->
-      Format.fprintf formatter "%sTables@\n" prefix;
-      format_at formatter (indent + 1) input
+  | Tables -> Format.fprintf formatter "%sTables@\n" prefix
   | Type_op { input } ->
       Format.fprintf formatter "%sType@\n" prefix;
       format_at formatter (indent + 1) input
@@ -150,14 +146,6 @@ let concatenated_kind left_row_kind right_row_kind : Relation.kind =
 
 let rec kind_of ~catalog (plan : t) : Relation.kind =
   match plan with
-  | Catalog_source ->
-      (* The catalog rung's static shape is a [Catalog.kind], not a
-         [Relation.kind] — the two faces are different types. The [Type_op]
-         evaluator short-circuits a [Catalog_source] input directly and never
-         delegates to [kind_of] for it, so this arm is unreachable from
-         the evaluator. The explicit failure surfaces any future caller that
-         asks for a relation kind it can't provide. *)
-      assert false
   | Create_table _ -> Result_kind.create_table
   | CrossProduct { left; right } | NestedLoopJoin { left; right; _ } ->
       concatenated_kind (kind_of ~catalog left).row_kind
@@ -190,7 +178,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          scalar input itself, and [Typecheck] rejects a scalar input to
          every other operator, so no plan reaches this arm. *)
       assert false
-  | Tables _ -> Result_kind.tables
+  | Tables -> Result_kind.tables
   | Type_op _ | Relation_type_literal _ | Row_type_literal _ ->
       (* These yield a type, not a relation, so they have no relation kind
          of their own. [Lower] rejects a [type] over a type, and

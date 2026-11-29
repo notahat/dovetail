@@ -22,8 +22,7 @@ let test_lowers_a_name_to_a_scan_of_that_table () =
     (Lower.lower (Name "users"))
 
 let test_lowers_tables_to_the_list_of_tables () =
-  Alcotest.check logical_testable "tables -> Tables of the catalog"
-    (Tables { input = Catalog_source })
+  Alcotest.check logical_testable "tables -> Tables" Tables
     (Lower.lower (Name "tables"))
 
 let test_lowers_cross_to_a_cross_product () =

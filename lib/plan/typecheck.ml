@@ -127,9 +127,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       | None -> [ Unknown_table { operator = "scan"; table_name = table } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
-  | Row_literal _ | Relation_type_literal _ | Row_type_literal _
-  | Catalog_source ->
-      []
+  | Row_literal _ | Relation_type_literal _ | Row_type_literal _ | Tables -> []
   (* Evaluation reads a whole query that is an expression outside any row,
      so no names are in scope. *)
   | Expression expression ->
@@ -163,14 +161,6 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
             ]
       in
       source_errors @ existing_table_errors @ create_errors
-  | Tables { input } ->
-      let input_errors = collect_errors ~catalog ~enclosing input in
-      let rung_errors =
-        match Plan_kind.classify ~catalog input with
-        | Catalog -> []
-        | actual -> [ Tables_input_wrong_rung { actual } ]
-      in
-      input_errors @ rung_errors
   | Requalify { input; qualifier } ->
       let input_errors = collect_errors ~catalog ~enclosing input in
       (* Every field takes the same qualifier, so two fields collide exactly
