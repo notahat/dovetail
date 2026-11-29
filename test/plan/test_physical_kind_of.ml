@@ -228,34 +228,35 @@ let test_drop_table_returns_dropped_kind () =
     drop_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
-let test_create_table_empty_returns_created_kind () =
+let test_create_table_from_a_type_returns_created_kind () =
   let plan : Physical.t =
-    Create_table_empty
+    Create_table
       {
         table_name = "users";
-        kind =
-          {
-            row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-            refinements = [ Primary_key [ "id" ] ];
-          };
+        source =
+          Relation_type_literal
+            {
+              row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
+              refinements = [ Primary_key [ "id" ] ];
+            };
       }
   in
   Alcotest.(check kind_testable)
-    "Create_table_empty reports a one-column (created : string) result"
+    "Create_table from a type reports a one-column (created : string) result"
     create_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
-let test_create_table_seeded_returns_created_kind_not_source_kind () =
+let test_create_table_returns_created_kind_not_source_kind () =
   (* The result kind is always the one-row (created : string) relation,
      regardless of the source's shape. Exercises a non-trivial source
      (FullScan over users) so a returned source kind would be visibly
      wrong. *)
   let plan : Physical.t =
-    Create_table_seeded
+    Create_table
       { table_name = "copy_of_users"; source = FullScan { table = "users" } }
   in
   Alcotest.(check kind_testable)
-    "Create_table_seeded ignores source kind and reports (created : string)"
+    "Create_table ignores source kind and reports (created : string)"
     create_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -403,11 +404,12 @@ let () =
             "Drop_table reports a one-column (dropped : string) result" `Quick
             test_drop_table_returns_dropped_kind;
           Alcotest.test_case
-            "Create_table_empty reports a one-column (created : string) result"
-            `Quick test_create_table_empty_returns_created_kind;
+            "Create_table from a type reports a one-column (created : string) \
+             result"
+            `Quick test_create_table_from_a_type_returns_created_kind;
           Alcotest.test_case
-            "Create_table_seeded reports (created : string), not source kind"
-            `Quick test_create_table_seeded_returns_created_kind_not_source_kind;
+            "Create_table reports (created : string), not source kind" `Quick
+            test_create_table_returns_created_kind_not_source_kind;
           Alcotest.test_case
             "Catalog_source raises because its result kind is a catalog kind"
             `Quick test_catalog_source_invariant_violation_raises;

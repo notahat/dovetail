@@ -365,7 +365,12 @@ Smaller findings from the same review:
     - **One `Create_table` node** (preparatory refactor), replacing
       `Create_table_empty` and `Create_table_seeded`. Its source is a
       relation or a relation type, and typecheck works out the new table's
-      type from either.
+      type from either. **Done**: the old syntax's type expression lowers
+      to a `Relation_type_literal` source. `Eval_create_table` replaces the
+      two evaluators: it evaluates the source first, then creates an empty
+      table for a type or a seeded one for a relation, so a `Type_op`
+      source already works at the plan level. The old syntax's AST keeps
+      its two create nodes until the switch-over.
     - **`create` and `drop` in the new syntax.**
     - **The new errors.**
 12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old

@@ -10,12 +10,9 @@ let rec eval environment transaction plan continue =
   match (plan : Plan.Physical.t) with
   | Catalog_source ->
       Eval_catalog_source.evaluate environment transaction continue
-  | Create_table_empty { table_name; kind } ->
-      Eval_create_table_empty.evaluate environment transaction ~table_name ~kind
-        continue
-  | Create_table_seeded { table_name; source } ->
-      Eval_create_table_seeded.evaluate ~eval_relation environment transaction
-        ~table_name ~source continue
+  | Create_table { table_name; source } ->
+      Eval_create_table.evaluate ~eval environment transaction ~table_name
+        ~source continue
   | CrossProduct { left; right } ->
       Eval_cross_product.evaluate ~eval_relation environment transaction ~left
         ~right continue

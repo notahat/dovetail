@@ -237,21 +237,21 @@ let test_drop_table_requires_write_access () =
     "Drop_table requires Write access" true
     (Logical.required_access plan = `Write)
 
-let test_create_table_empty_requires_write_access () =
+let test_create_table_from_a_type_requires_write_access () =
   let plan : Logical.t =
-    Create_table_empty { table_name = "users"; kind = users_kind }
+    Create_table
+      { table_name = "users"; source = Relation_type_literal users_kind }
   in
   Alcotest.(check bool)
-    "Create_table_empty requires Write access" true
+    "Create_table from a type requires Write access" true
     (Logical.required_access plan = `Write)
 
-let test_create_table_seeded_requires_write_access () =
+let test_create_table_from_a_relation_requires_write_access () =
   let plan : Logical.t =
-    Create_table_seeded
-      { table_name = "users"; source = Scan { table = "other" } }
+    Create_table { table_name = "users"; source = Scan { table = "other" } }
   in
   Alcotest.(check bool)
-    "Create_table_seeded requires Write access" true
+    "Create_table from a relation requires Write access" true
     (Logical.required_access plan = `Write)
 
 let test_catalog_source_requires_read_access () =
@@ -281,17 +281,19 @@ let test_drop_table_renders_with_table_name () =
   Alcotest.(check string)
     "DropTable on a single line" "DropTable(users)\n" (format_to_string plan)
 
-let test_create_table_empty_renders_columns () =
+let test_create_table_renders_a_type_source_indented () =
   let plan : Logical.t =
-    Create_table_empty { table_name = "users"; kind = users_kind }
+    Create_table
+      { table_name = "users"; source = Relation_type_literal users_kind }
   in
   Alcotest.(check string)
-    "CreateTableEmpty lists table name and column names"
-    "CreateTableEmpty(users, columns=id, name)\n" (format_to_string plan)
+    "CreateTable prints header with its type source indented one level"
+    "CreateTable(users)\n  RelationTypeLiteral(columns=id, name)\n"
+    (format_to_string plan)
 
-let test_create_table_seeded_renders_header_with_indented_source () =
+let test_create_table_renders_a_relation_source_indented () =
   let plan : Logical.t =
-    Create_table_seeded
+    Create_table
       {
         table_name = "users";
         source =
@@ -307,8 +309,8 @@ let test_create_table_seeded_renders_header_with_indented_source () =
       }
   in
   Alcotest.(check string)
-    "CreateTableSeeded prints header with its source indented one level"
-    "CreateTableSeeded(users)\n  RelationLiteral(columns=id, rows=1)\n"
+    "CreateTable prints header with its relation source indented one level"
+    "CreateTable(users)\n  RelationLiteral(columns=id, rows=1)\n"
     (format_to_string plan)
 
 let test_insert_renders_header_with_indented_source () =
@@ -383,10 +385,11 @@ let () =
             `Quick test_unqualify_required_access_passes_through;
           Alcotest.test_case "Drop_table requires Write access" `Quick
             test_drop_table_requires_write_access;
-          Alcotest.test_case "Create_table_empty requires Write access" `Quick
-            test_create_table_empty_requires_write_access;
-          Alcotest.test_case "Create_table_seeded requires Write access" `Quick
-            test_create_table_seeded_requires_write_access;
+          Alcotest.test_case "Create_table from a type requires Write access"
+            `Quick test_create_table_from_a_type_requires_write_access;
+          Alcotest.test_case
+            "Create_table from a relation requires Write access" `Quick
+            test_create_table_from_a_relation_requires_write_access;
           Alcotest.test_case "Catalog_source requires Read access" `Quick
             test_catalog_source_requires_read_access;
           Alcotest.test_case "Tables required_access passes through input"
@@ -420,11 +423,10 @@ let () =
             `Quick test_unqualify_renders_header_with_indented_input;
           Alcotest.test_case "DropTable renders with table name" `Quick
             test_drop_table_renders_with_table_name;
-          Alcotest.test_case "CreateTableEmpty renders columns" `Quick
-            test_create_table_empty_renders_columns;
-          Alcotest.test_case
-            "CreateTableSeeded renders header with indented source" `Quick
-            test_create_table_seeded_renders_header_with_indented_source;
+          Alcotest.test_case "CreateTable renders a type source indented" `Quick
+            test_create_table_renders_a_type_source_indented;
+          Alcotest.test_case "CreateTable renders a relation source indented"
+            `Quick test_create_table_renders_a_relation_source_indented;
           Alcotest.test_case "CatalogSource renders as the bare keyword" `Quick
             test_catalog_source_renders_as_bare_keyword;
           Alcotest.test_case "Tables renders header with indented input" `Quick

@@ -74,10 +74,7 @@ type error =
   | Project_input_wrong_rung of { actual : rung }
   | Cross_product_input_wrong_rung of { actual : rung }
   | Cross_product_shared_columns of { columns : string list }
-  | Create_table_seeded_source_wrong_rung of {
-      table_name : string;
-      actual : rung;
-    }
+  | Create_table_source_wrong_rung of { table_name : string; actual : rung }
   | Ordering_operator_on_unordered_kind of {
       operator : string;
       comparison_op : Expression.comparison_op;
@@ -238,7 +235,7 @@ let render = function
   | Cross_product_shared_columns { columns } ->
       Printf.sprintf "cross: both sides have %s"
         (String.concat ", " (List.map (Printf.sprintf "%S") columns))
-  | Create_table_seeded_source_wrong_rung { table_name; actual } ->
+  | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: expected a relation input, got %s" table_name
         (render_rung actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
@@ -440,8 +437,7 @@ let rec term_kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
       | Row row_kind -> Row (unqualify_or_keep row_kind)
       | Scalar _ | Catalog _ | Kind _ -> Relation empty_relation_kind)
   | Drop_table _ -> Relation drop_table_result_kind
-  | Create_table_empty _ | Create_table_seeded _ ->
-      Relation create_table_result_kind
+  | Create_table _ -> Relation create_table_result_kind
   | Tables _ -> Relation tables_result_kind
   | Scalar_literal value -> Scalar (Scalar.kind_of value)
   | Row_literal { fields } -> Row (Row.kind_of_fields fields)
@@ -777,29 +773,28 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Relation_literal { kind; rows } ->
       check_relation_literal ~kind ~rows
       @ check_relation_literal_key ~kind ~rows
-  | Create_table_empty { table_name; kind } ->
-      check_new_table_kind ~table_name kind
   | Scalar_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Drop_table _ | Catalog_source ->
       []
   | Type_op { input } -> collect_errors ~catalog input
-  | Create_table_seeded { table_name; source } ->
+  | Create_table { table_name; source } ->
       let source_errors = collect_errors ~catalog source in
-      (* A source with errors of its own has a degraded kind, so checking
-         it as the new table's kind would report false errors. *)
-      let seeded_errors =
+      (* The new table's kind is a relation source's own kind, or the kind a
+         relation type source stands for. A source with errors of its own
+         has a degraded kind, so checking it would report false errors. *)
+      let create_errors =
         match term_kind_of ~catalog source with
-        | Relation source_kind ->
+        | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
-              check_new_table_kind ~table_name source_kind
+              check_new_table_kind ~table_name new_table_kind
             else []
         | Scalar _ | Row _ | Catalog _ | Kind _ ->
             [
-              Create_table_seeded_source_wrong_rung
+              Create_table_source_wrong_rung
                 { table_name; actual = rung_of ~catalog source };
             ]
       in
-      source_errors @ seeded_errors
+      source_errors @ create_errors
   | Tables { input } ->
       let input_errors = collect_errors ~catalog input in
       let rung_errors =

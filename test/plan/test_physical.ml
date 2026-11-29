@@ -181,21 +181,23 @@ let test_drop_table_renders_with_table_name () =
   Alcotest.(check string)
     "DropTable on a single line" "DropTable(users)\n" (format_to_string plan)
 
-let test_create_table_empty_renders_columns () =
+let test_create_table_renders_a_type_source_indented () =
   let plan : Physical.t =
-    Create_table_empty { table_name = "users"; kind = users_kind }
+    Create_table
+      { table_name = "users"; source = Relation_type_literal users_kind }
   in
   Alcotest.(check string)
-    "CreateTableEmpty lists table name and column names"
-    "CreateTableEmpty(users, columns=id, name)\n" (format_to_string plan)
+    "CreateTable prints header with its type source indented one level"
+    "CreateTable(users)\n  RelationTypeLiteral(columns=id, name)\n"
+    (format_to_string plan)
 
-let test_create_table_seeded_renders_header_with_indented_source () =
+let test_create_table_renders_a_relation_source_indented () =
   let plan : Physical.t =
-    Create_table_seeded { table_name = "users"; source = users_full_scan }
+    Create_table { table_name = "users"; source = users_full_scan }
   in
   Alcotest.(check string)
-    "CreateTableSeeded prints header with its source indented one level"
-    "CreateTableSeeded(users)\n  FullScan(users)\n" (format_to_string plan)
+    "CreateTable prints header with its relation source indented one level"
+    "CreateTable(users)\n  FullScan(users)\n" (format_to_string plan)
 
 let test_nested_indentation_compounds () =
   (* A Filter wrapping a CrossProduct: confirms that each level of nesting
@@ -251,10 +253,9 @@ let () =
             test_nested_indentation_compounds;
           Alcotest.test_case "DropTable renders with table name" `Quick
             test_drop_table_renders_with_table_name;
-          Alcotest.test_case "CreateTableEmpty renders columns" `Quick
-            test_create_table_empty_renders_columns;
-          Alcotest.test_case
-            "CreateTableSeeded renders header with indented source" `Quick
-            test_create_table_seeded_renders_header_with_indented_source;
+          Alcotest.test_case "CreateTable renders a type source indented" `Quick
+            test_create_table_renders_a_type_source_indented;
+          Alcotest.test_case "CreateTable renders a relation source indented"
+            `Quick test_create_table_renders_a_relation_source_indented;
         ] );
     ]

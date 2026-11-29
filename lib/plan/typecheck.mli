@@ -210,12 +210,9 @@ type error =
           order. The renderer turns it into
           [cross: both sides have "users.id", ...]. Because a [join] lowers to a
           [CrossProduct], a self-join reports this too. *)
-  | Create_table_seeded_source_wrong_rung of {
-      table_name : string;
-      actual : rung;
-    }
-      (** A [Create_table_seeded]'s source is not a relation, so it has no rows
-          or kind to seed the table from. The renderer turns it into
+  | Create_table_source_wrong_rung of { table_name : string; actual : rung }
+      (** A [Create_table]'s source is neither a relation nor a relation type,
+          so it gives no type for the new table. The renderer turns it into
           [create: "<table_name>": expected a relation input, got <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;

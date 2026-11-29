@@ -14,8 +14,7 @@ type t =
   | Type_op of { input : t }
   | Scalar_literal of Scalar.value
   | Drop_table of { table_name : string }
-  | Create_table_empty of { table_name : string; kind : Relation.kind }
-  | Create_table_seeded of { table_name : string; source : t }
+  | Create_table of { table_name : string; source : t }
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
   | Relation_type_literal of Relation.kind
   | Row_type_literal of Row.kind
@@ -41,9 +40,7 @@ let rec required_access = function
   | Row_literal _ -> `Read
   | Relation_type_literal _ | Row_type_literal _ -> `Read
   | Drop_table _ -> `Write
-  | Create_table_empty _ -> `Write
-  | Create_table_seeded { source; _ } ->
-      access_max `Write (required_access source)
+  | Create_table { source; _ } -> access_max `Write (required_access source)
   | Catalog_source -> `Read
   | Tables { input } -> required_access input
 
@@ -114,15 +111,8 @@ let rec format_at formatter indent plan =
         (column_names row_kind)
   | Drop_table { table_name } ->
       Format.fprintf formatter "%sDropTable(%s)@\n" prefix table_name
-  | Create_table_empty { table_name; kind } ->
-      let columns =
-        List.map (fun (field : Row.field) -> field.name) kind.row_kind
-      in
-      Format.fprintf formatter "%sCreateTableEmpty(%s, columns=%s)@\n" prefix
-        table_name
-        (String.concat ", " columns)
-  | Create_table_seeded { table_name; source } ->
-      Format.fprintf formatter "%sCreateTableSeeded(%s)@\n" prefix table_name;
+  | Create_table { table_name; source } ->
+      Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
   | Catalog_source -> Format.fprintf formatter "%sCatalogSource@\n" prefix
   | Tables { input } ->

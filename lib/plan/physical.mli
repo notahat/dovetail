@@ -19,21 +19,15 @@ type t =
           rung's static shape is a {!Dovetail_core.Catalog.kind} rather than a
           {!Relation.kind}. The [Type_op] evaluator short-circuits a
           [Catalog_source] input directly. *)
-  | Create_table_empty of { table_name : string; kind : Relation.kind }
-      (** [Create_table_empty { table_name; kind }] creates an empty table named
-          [table_name] with the declared [kind]: registers the kind in the
-          catalog and provisions its storage subDB, in the active write
-          transaction. {!kind_of} reports a one-row [(created : string)] result.
-      *)
-  | Create_table_seeded of { table_name : string; source : t }
-      (** [Create_table_seeded { table_name; source }] creates [table_name] from
-          [source]'s row kind and seeds it with [source]'s rows, all in the
-          active write transaction. The target kind is derived from [source]'s
-          kind at eval time (the evaluator calls {!kind_of} on [source], rejects
-          a qualified source, and stamps each field with [Some table_name]);
-          typecheck has already checked that kind's shape, key included.
-          {!kind_of} on the node reports a one-row [(created : string)] result
-          -- the source kind is not the node's result kind. *)
+  | Create_table of { table_name : string; source : t }
+      (** [Create_table { table_name; source }] creates a table named
+          [table_name], in the active write transaction: registers its kind in
+          the catalog and provisions its storage subDB. [source] yields a
+          relation type, giving an empty table of that type, or a relation,
+          giving a table of its type seeded with its rows. Typecheck has already
+          checked the type's shape, key included. {!kind_of} on the node reports
+          a one-row [(created : string)] result -- the source's kind is not the
+          node's result kind. *)
   | CrossProduct of { left : t; right : t }
       (** [CrossProduct { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The

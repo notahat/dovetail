@@ -324,11 +324,8 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
   | Relation_type_literal kind -> Relation_type_literal kind
   | Row_type_literal row_kind -> Row_type_literal row_kind
   | Drop_table { table_name } -> Drop_table { table_name }
-  | Create_table_empty { table_name; kind } ->
-      Create_table_empty { table_name; kind }
-  | Create_table_seeded { table_name; source } ->
-      Create_table_seeded
-        { table_name; source = translate_relation ~catalog source }
+  | Create_table { table_name; source } ->
+      Create_table { table_name; source = translate_relation ~catalog source }
   | Catalog_source -> Catalog_source
   | Tables { input } -> Tables { input = translate_relation ~catalog input }
 

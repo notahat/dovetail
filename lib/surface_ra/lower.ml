@@ -116,9 +116,12 @@ let rec lower (ast : Ast.t) : Plan.Logical.t =
       Relation_literal { kind; rows }
   | Drop_table { table_name } -> Drop_table { table_name }
   | Create_table_empty { table_name; type_expression } ->
-      Create_table_empty
-        { table_name; kind = lower_relation_type type_expression }
+      Create_table
+        {
+          table_name;
+          source = Relation_type_literal (lower_relation_type type_expression);
+        }
   | Create_table_seeded { table_name; source } ->
-      Create_table_seeded { table_name; source = lower source }
+      Create_table { table_name; source = lower source }
   | Catalog_source -> Catalog_source
   | Tables { input } -> Tables { input = lower input }

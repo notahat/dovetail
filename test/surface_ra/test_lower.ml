@@ -310,9 +310,10 @@ let test_create_table_empty_lowers_type_expression_to_relation_kind () =
     }
   in
   Alcotest.(check logical_testable)
-    "Ast.Create_table_empty -> Logical.Create_table_empty with kind resolved \
-     via lower_relation_type"
-    (Create_table_empty { table_name = "users"; kind = expected_kind })
+    "Ast.Create_table_empty -> Logical.Create_table from the type resolved via \
+     lower_relation_type"
+    (Create_table
+       { table_name = "users"; source = Relation_type_literal expected_kind })
     logical
 
 let test_create_table_seeded_recurses_into_source () =
@@ -322,9 +323,8 @@ let test_create_table_seeded_recurses_into_source () =
   in
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
-    "Ast.Create_table_seeded -> Logical.Create_table_seeded with source lowered"
-    (Create_table_seeded
-       { table_name = "users"; source = Scan { table = "other" } })
+    "Ast.Create_table_seeded -> Logical.Create_table with source lowered"
+    (Create_table { table_name = "users"; source = Scan { table = "other" } })
     logical
 
 let test_type_over_type_is_rejected () =

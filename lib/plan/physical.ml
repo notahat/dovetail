@@ -5,8 +5,7 @@ module Relation = Dovetail_core.Relation
 
 type t =
   | Catalog_source
-  | Create_table_empty of { table_name : string; kind : Relation.kind }
-  | Create_table_seeded of { table_name : string; source : t }
+  | Create_table of { table_name : string; source : t }
   | CrossProduct of { left : t; right : t }
   | Drop_table of { table_name : string }
   | Filter of { input : t; predicate : Expression.t }
@@ -48,15 +47,8 @@ let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
   | Catalog_source -> Format.fprintf formatter "%sCatalogSource@\n" prefix
-  | Create_table_empty { table_name; kind } ->
-      let columns =
-        List.map (fun (field : Row.field) -> field.name) kind.row_kind
-      in
-      Format.fprintf formatter "%sCreateTableEmpty(%s, columns=%s)@\n" prefix
-        table_name
-        (String.concat ", " columns)
-  | Create_table_seeded { table_name; source } ->
-      Format.fprintf formatter "%sCreateTableSeeded(%s)@\n" prefix table_name;
+  | Create_table { table_name; source } ->
+      Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
   | CrossProduct { left; right } ->
       Format.fprintf formatter "%sCrossProduct@\n" prefix;
@@ -144,10 +136,9 @@ let insert_result_kind : Relation.kind =
     refinements = [];
   }
 
-(* The static result kind of [Create_table_empty] and
-   [Create_table_seeded]: a one-column [created : string] row carrying the
-   newly-created table's name. Mirrors the runtime value the evaluator
-   produces. *)
+(* The static result kind of [Create_table]: a one-column [created : string]
+   row carrying the newly-created table's name. Mirrors the runtime value the
+   evaluator produces. *)
 let create_table_result_kind : Relation.kind =
   {
     row_kind = [ { name = "created"; kind = Scalar.String; qualifier = None } ];
@@ -194,7 +185,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          the evaluator. The explicit failure surfaces any future caller that
          asks for a relation kind it can't provide. *)
       assert false
-  | Create_table_empty _ | Create_table_seeded _ -> create_table_result_kind
+  | Create_table _ -> create_table_result_kind
   | CrossProduct { left; right } | NestedLoopJoin { left; right; _ } ->
       concatenated_kind (kind_of ~catalog left).row_kind
         (kind_of ~catalog right).row_kind

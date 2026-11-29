@@ -1179,16 +1179,13 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
 
 let test_create_table_seeded_from_row_input_reports_structured_error () =
   let plan : Logical.t =
-    Create_table_seeded { table_name = "widgets"; source = id_row_literal }
+    Create_table { table_name = "widgets"; source = id_row_literal }
   in
   let expected : Typecheck.error list =
-    [
-      Create_table_seeded_source_wrong_rung
-        { table_name = "widgets"; actual = Row };
-    ]
+    [ Create_table_source_wrong_rung { table_name = "widgets"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_seeded_source_wrong_rung"
+  | Ok _ -> Alcotest.fail "expected a Create_table_source_wrong_rung"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured create table rung error" expected errors
@@ -1205,9 +1202,7 @@ let test_create_table_seeded_checks_the_source's_type () =
         rows = [ [ Scalar.Int64 1L ] ];
       }
   in
-  let plan : Logical.t =
-    Create_table_seeded { table_name = "widgets"; source }
-  in
+  let plan : Logical.t = Create_table { table_name = "widgets"; source } in
   let expected : Typecheck.error list =
     [ Create_table_primary_key_empty { table_name = "widgets" } ]
   in
@@ -1219,8 +1214,7 @@ let test_create_table_seeded_checks_the_source's_type () =
 
 let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
   let plan : Logical.t =
-    Create_table_seeded
-      { table_name = "widgets"; source = Scan { table = "ghost" } }
+    Create_table { table_name = "widgets"; source = Scan { table = "ghost" } }
   in
   let expected : Typecheck.error list =
     [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
@@ -1234,8 +1228,7 @@ let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
 let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_seeded_source_wrong_rung
-      { table_name = "widgets"; actual = Row }
+    Create_table_source_wrong_rung { table_name = "widgets"; actual = Row }
   in
   Alcotest.(check string)
     "rendered create table rung error"
@@ -1271,7 +1264,7 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
     (Typecheck.render error)
 
 (* A well-formed two-column kind with a single-column primary key. The
-   [Create_table_empty] tests below build degraded variants of this. *)
+   [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
   {
     row_kind =
@@ -1286,7 +1279,9 @@ let test_create_table_empty_with_no_fields_reports_structured_error () =
   let kind : Relation.kind =
     { row_kind = []; refinements = [ Primary_key [ "id" ] ] }
   in
-  let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
+  let plan : Logical.t =
+    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+  in
   let expected : Typecheck.error list =
     [ Create_table_no_fields { table_name = "widgets" } ]
   in
@@ -1315,7 +1310,9 @@ let test_create_table_empty_with_duplicate_field_reports_structured_error () =
       refinements = [ Primary_key [ "id" ] ];
     }
   in
-  let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
+  let plan : Logical.t =
+    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+  in
   let expected : Typecheck.error list =
     [ Create_table_duplicate_field { table_name = "widgets"; column = "id" } ]
   in
@@ -1341,7 +1338,9 @@ let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
       refinements = [];
     }
   in
-  let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
+  let plan : Logical.t =
+    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+  in
   let expected : Typecheck.error list =
     [ Create_table_primary_key_empty { table_name = "widgets" } ]
   in
@@ -1368,7 +1367,9 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
       refinements = [ Primary_key [ "missing" ] ];
     }
   in
-  let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
+  let plan : Logical.t =
+    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+  in
   let expected : Typecheck.error list =
     [
       Create_table_primary_key_unknown_column
@@ -1405,7 +1406,9 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
       refinements = [ Primary_key [ "id"; "id" ] ];
     }
   in
-  let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
+  let plan : Logical.t =
+    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+  in
   let expected : Typecheck.error list =
     [
       Create_table_primary_key_duplicate_column
@@ -1432,7 +1435,8 @@ let test_create_table_empty_primary_key_duplicate_column_renders_with_create_tab
 
 let test_create_table_empty_with_well_formed_kind_passes () =
   let plan : Logical.t =
-    Create_table_empty { table_name = "widgets"; kind = widgets_kind }
+    Create_table
+      { table_name = "widgets"; source = Relation_type_literal widgets_kind }
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> ()

@@ -59,7 +59,7 @@ dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
 — there is no `Logical.Join` constructor (`surface_ra/lower.ml`).
 
 **4. Pick transaction.** `required_access` walks the plan: any `Insert`,
-`Drop_table`, or `Create_table_*` ⇒ `` `Write``, else `` `Read``. The REPL
+`Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL
 uses this to open the right LMDB transaction *before* translating, so the
 access kind is fixed before any catalog read.
 

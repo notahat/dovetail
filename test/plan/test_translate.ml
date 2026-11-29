@@ -282,26 +282,33 @@ let test_tables_translates_through () =
     (Physical.Tables { input = Physical.Catalog_source })
     physical
 
-let test_create_table_empty_translates_through () =
+let test_create_table_from_a_type_translates_through () =
   let logical : Logical.t =
-    Create_table_empty { table_name = "users"; kind = users_kind_no_qualifier }
+    Create_table
+      {
+        table_name = "users";
+        source = Relation_type_literal users_kind_no_qualifier;
+      }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.Create_table_empty -> Physical.Create_table_empty with same kind"
-    (Physical.Create_table_empty
-       { table_name = "users"; kind = users_kind_no_qualifier })
+    "Logical.Create_table from a type -> Physical.Create_table, same type"
+    (Physical.Create_table
+       {
+         table_name = "users";
+         source = Physical.Relation_type_literal users_kind_no_qualifier;
+       })
     physical
 
-let test_create_table_seeded_recurses_into_source () =
+let test_create_table_recurses_into_source () =
   let logical : Logical.t =
-    Create_table_seeded
+    Create_table
       { table_name = "copy_of_users"; source = Scan { table = "users" } }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.Create_table_seeded translates source via translate_relation"
-    (Physical.Create_table_seeded
+    "Logical.Create_table translates source via translate_relation"
+    (Physical.Create_table
        {
          table_name = "copy_of_users";
          source = Physical.FullScan { table = "users" };
@@ -496,10 +503,10 @@ let () =
           Alcotest.test_case "translates Logical.Drop_table through unchanged"
             `Quick test_drop_table_translates_through;
           Alcotest.test_case
-            "translates Logical.Create_table_empty through unchanged" `Quick
-            test_create_table_empty_translates_through;
-          Alcotest.test_case "Logical.Create_table_seeded recurses into source"
-            `Quick test_create_table_seeded_recurses_into_source;
+            "translates Logical.Create_table from a type through unchanged"
+            `Quick test_create_table_from_a_type_translates_through;
+          Alcotest.test_case "Logical.Create_table recurses into source" `Quick
+            test_create_table_recurses_into_source;
         ] );
       ( "catalog source",
         [
