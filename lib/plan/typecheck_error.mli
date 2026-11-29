@@ -209,14 +209,16 @@ type t =
       (** A [Project]'s input is not a relation. The column-list checks are
           skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
           into [project: expected a relation input, got <actual>]. *)
-  | Exists_input_wrong_rung of { actual : Plan_kind.rung }
-      (** An [exists]'s subquery is not a relation. The renderer turns it into
-          [exists: expected a relation input, got <actual>]. *)
-  | Exists_subquery_writes
-      (** An [exists]'s subquery inserts, creates or drops a table. Subqueries
-          are read-only, since one runs once per row of its operator's input.
-          The renderer turns it into
-          [exists: a subquery can't insert, create or drop]. *)
+  | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
+      (** A subquery is not a relation. [function_name] is the function that
+          holds it, such as [exists]. The renderer turns it into
+          [<function_name>: expected a relation input, got <actual>]. *)
+  | Subquery_writes of { function_name : string }
+      (** A subquery inserts, creates or drops a table. Subqueries are
+          read-only, since one runs once per row of its operator's input.
+          [function_name] is the function that holds it, such as [exists]. The
+          renderer turns it into
+          [<function_name>: a subquery can't insert, create or drop]. *)
   | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
       (** One of a [CrossProduct]'s inputs is not a relation. Emitted once per
           such input, left first. A [join] lowers to a [Restrict] over a

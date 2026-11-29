@@ -306,22 +306,23 @@ and check_expression ~catalog ~operator ~scope
   | Not operand ->
       check_expression operand
       @ check_boolean_operand ~operator ~logical_operator:"not" ~scope operand
-  | Exists subquery -> check_subquery ~catalog ~enclosing:scope subquery
+  | Exists subquery ->
+      check_subquery ~catalog ~enclosing:scope ~function_name:"exists" subquery
 
-(* Errors in an [exists]'s [subquery]: its own errors, checked with
-   [enclosing] as the rows around it, then whether it yields a relation and
-   whether it writes. *)
-and check_subquery ~catalog ~enclosing subquery : error list =
+(* Errors in a [subquery] held by the function [function_name]: its own
+   errors, checked with [enclosing] as the rows around it, then whether it
+   yields a relation and whether it writes. *)
+and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
   let subquery_errors = collect_errors ~catalog ~enclosing subquery in
   let rung_errors =
     match Plan_kind.classify ~catalog subquery with
     | Relation -> []
-    | actual -> [ Exists_input_wrong_rung { actual } ]
+    | actual -> [ Subquery_wrong_rung { function_name; actual } ]
   in
   let write_errors =
     match Logical.required_access subquery with
     | `Read -> []
-    | `Write -> [ Exists_subquery_writes ]
+    | `Write -> [ Subquery_writes { function_name } ]
   in
   subquery_errors @ rung_errors @ write_errors
 

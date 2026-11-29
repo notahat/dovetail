@@ -127,7 +127,8 @@ cleanups that make `in` and `only` smaller.
     `Exists_input_wrong_rung` and `Exists_subquery_writes` become errors
     that name the function holding the subquery, so `in` and `only` can
     reuse them, as the design doc's "naming whichever of `exists`, `in` or
-    `only` holds it" asks.
+    `only` holds it" asks. **Done** (`Subquery_wrong_rung`,
+    `Subquery_writes`, and `check_subquery ~function_name`).
 24. **One list of operator words in the parser** (refactor). `and`, `or`
     and `as` are listed separately in `reserved_words`, `starts_value` and
     `reject_operator_after_stage_call`. Missing `in` from `starts_value`

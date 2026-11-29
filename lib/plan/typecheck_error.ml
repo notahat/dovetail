@@ -78,8 +78,8 @@ type t =
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
   | Restrict_input_wrong_rung of { actual : Plan_kind.rung }
   | Project_input_wrong_rung of { actual : Plan_kind.rung }
-  | Exists_input_wrong_rung of { actual : Plan_kind.rung }
-  | Exists_subquery_writes
+  | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
+  | Subquery_writes of { function_name : string }
   | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
   | Cross_product_shared_columns of { columns : string list }
   | Create_table_source_wrong_rung of {
@@ -255,10 +255,11 @@ let render = function
   | Project_input_wrong_rung { actual } ->
       Printf.sprintf "project: expected a relation input, got %s"
         (render_rung actual)
-  | Exists_input_wrong_rung { actual } ->
-      Printf.sprintf "exists: expected a relation input, got %s"
+  | Subquery_wrong_rung { function_name; actual } ->
+      Printf.sprintf "%s: expected a relation input, got %s" function_name
         (render_rung actual)
-  | Exists_subquery_writes -> "exists: a subquery can't insert, create or drop"
+  | Subquery_writes { function_name } ->
+      Printf.sprintf "%s: a subquery can't insert, create or drop" function_name
   | Cross_product_input_wrong_rung { actual } ->
       Printf.sprintf "cross: expected a relation input, got %s"
         (render_rung actual)

@@ -1604,24 +1604,28 @@ let test_exists_reports_errors_inside_its_subquery () =
 let test_exists_over_a_row_reports_structured_error () =
   let plan = users_where_exists id_row_literal in
   let expected : Typecheck.error list =
-    [ Exists_input_wrong_rung { actual = Row } ]
+    [ Subquery_wrong_rung { function_name = "exists"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Exists_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Subquery_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable) "exists rung error" expected errors
 
 let test_exists_input_wrong_rung_renders_with_exists_prefix () =
-  let error : Typecheck.error = Exists_input_wrong_rung { actual = Row } in
+  let error : Typecheck.error =
+    Subquery_wrong_rung { function_name = "exists"; actual = Row }
+  in
   Alcotest.(check string)
     "rendered exists rung error" "exists: expected a relation input, got a row"
     (Typecheck.render error)
 
 let test_exists_over_a_drop_reports_a_write () =
   let plan = users_where_exists (Drop_table { table_name = "purchases" }) in
-  let expected : Typecheck.error list = [ Exists_subquery_writes ] in
+  let expected : Typecheck.error list =
+    [ Subquery_writes { function_name = "exists" } ]
+  in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Exists_subquery_writes error"
+  | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
   | Error errors ->
       Alcotest.(check error_list_testable) "exists write" expected errors
 
@@ -1629,7 +1633,7 @@ let test_exists_subquery_writes_renders_with_exists_prefix () =
   Alcotest.(check string)
     "rendered exists write error"
     "exists: a subquery can't insert, create or drop"
-    (Typecheck.render Exists_subquery_writes)
+    (Typecheck.render (Subquery_writes { function_name = "exists" }))
 
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
