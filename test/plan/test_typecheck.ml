@@ -852,6 +852,32 @@ let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
     "rendered cross product rung error"
     "Cross product: expected a relation input, got row" (Typecheck.render error)
 
+let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
+  let plan : Logical.t =
+    CrossProduct
+      { left = Scan { table = "orders" }; right = Scan { table = "orders" } }
+  in
+  let expected : Typecheck.error list =
+    [
+      Cross_product_shared_columns
+        { columns = [ "orders.id"; "orders.description"; "orders.amount" ] };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Cross_product_shared_columns error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "shared columns error" expected errors
+
+let test_cross_product_shared_columns_renders_each_column () =
+  let error : Typecheck.error =
+    Cross_product_shared_columns { columns = [ "orders.id"; "orders.amount" ] }
+  in
+  Alcotest.(check string)
+    "rendered shared columns error"
+    "Cross product: both sides have \"orders.id\", \"orders.amount\""
+    (Typecheck.render error)
+
 let test_join_over_row_input_reports_only_the_cross_product_error () =
   (* A join lowers to a [Restrict] over a [CrossProduct]. The [Restrict]
      needs its input's kind to check the predicate, so this exercises the
@@ -1251,6 +1277,12 @@ let () =
           Alcotest.test_case
             "Cross product rung error renders with Cross product prefix" `Quick
             test_cross_product_input_wrong_rung_renders_with_cross_product_prefix;
+          Alcotest.test_case
+            "Cross product of a table with itself reports the shared columns"
+            `Quick
+            test_cross_product_of_a_table_with_itself_reports_shared_columns;
+          Alcotest.test_case "Cross product shared columns error lists each one"
+            `Quick test_cross_product_shared_columns_renders_each_column;
           Alcotest.test_case
             "Join over a row input reports only the cross product error" `Quick
             test_join_over_row_input_reports_only_the_cross_product_error;

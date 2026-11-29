@@ -404,6 +404,19 @@ let test_ra_next_cross_call_prints_combined_rows () =
   check_contains "cross heading" output "orders.description: string";
   check_contains "cross row" output "\"Alice\", \"alice@example.com\", true, 1"
 
+let test_self_cross_product_reports_error_and_continues () =
+  let output =
+    run_with_input [ "users | cross users | project users.id"; "users" ]
+  in
+  check_contains "self cross product" output
+    "error: Cross product: both sides have \"users.id\"";
+  check_contains "loop continues after self cross product" output "Alice"
+
+let test_ra_next_self_cross_product_reports_error () =
+  let output = run_with_input ~surface:`Ra_next [ "cross(users, users)" ] in
+  check_contains "ra-next self cross product" output
+    "error: Cross product: both sides have \"users.id\""
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -515,5 +528,10 @@ let () =
           Alcotest.test_case
             "a ra-next unknown function reports an error and continues" `Quick
             test_ra_next_unknown_function_reports_error_and_continues;
+          Alcotest.test_case
+            "a self cross product reports an error and continues" `Quick
+            test_self_cross_product_reports_error_and_continues;
+          Alcotest.test_case "a ra-next self cross product reports an error"
+            `Quick test_ra_next_self_cross_product_reports_error;
         ] );
     ]

@@ -1,6 +1,6 @@
 # RA redesign: implementation plan
 
-Status: agreed, not started. This plans how to build the language
+Status: in progress; steps marked **Done** are complete. This plans how to build the language
 described in [`ra-language-design.md`](ra-language-design.md).
 
 ## Strategy
@@ -45,7 +45,7 @@ touches, as the project's CLAUDE.md asks.
 Today `Expression.t` lives in `core`, and `Logical.t` lives in `plan`, which
 depends on `core`. That means an expression can't contain a plan.
 
-1. **Spike, then decide** (done). A throwaway branch to try expressions
+1. **Spike, then decide.** **Done.** A throwaway branch to try expressions
    generic over the subquery type (`'plan Expression.t`, with
    `Exists of 'plan`), which `Logical` and `Physical` each fill in with their
    own plan type, evaluated against a stack of enclosing rows. The spike also
@@ -113,11 +113,19 @@ end-to-end tests get their data from the existing test fixtures.
 
 2. **A table name, end to end**: the new library, an AST holding only a
    name, a parser for a bare name, lowering to `Scan`, and `` `Ra_next ``
-   wired into the REPL and CLI behind a hidden flag. `users` runs.
+   wired into the REPL and CLI behind a hidden flag. `users` runs. **Done**:
+   the flag is `--ra-next`, and the prompt is `next> `.
 3. **Calls with parentheses**: the generic `Call` node, positional and named
    arguments, and lowering a call to an operator by name, checking argument
    kinds and labels. `cross(users, orders)` is the first operator, since it
-   needs no expressions.
+   needs no expressions. **Done**: argument checking is a small helper,
+   `positional_arguments`, with no operator table yet.
+   - **Self cross products.** **Done.** Found while doing step 3, and a bug
+     in the old syntax too: crossing a table with itself gave two columns
+     with the same qualified name, and referring to one crashed the REPL.
+     Typecheck now rejects a cross product whose sides share a column
+     ("Cross product: both sides have ..."), which also covers self-joins.
+     Step 15 should add a hint pointing at `as`.
 4. **The pipe**, removed while parsing: `users | cross(orders)`.
 5. **The expression language and `restrict`**: scalars, qualified names,
    comparisons, `and`, `or` and `not`. `in` waits for subqueries.
@@ -153,7 +161,8 @@ can bring their own data.
     some of its tests change.
 14. **`as` in `project`**: a `Rename` operator in `Logical`, `Physical` and
     `Eval`, plus the parse error for `as` where it isn't allowed.
-15. **`as` on a relation**: a `Requalify` operator, for self-joins.
+15. **`as` on a relation**: a `Requalify` operator, for self-joins. The
+    "both sides have ..." cross product error gains a hint to use `as`.
 16. **Move expression evaluation into `execution`** (preparatory refactor,
     no behaviour change, covered by the existing tests).
     `Expression.resolve` moves from `core` into a new

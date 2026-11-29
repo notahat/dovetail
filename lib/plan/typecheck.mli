@@ -184,11 +184,19 @@ type error =
           skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
           into [Project: expected a relation input, got <actual>]. *)
   | Cross_product_input_wrong_rung of { actual : rung }
-      (** A [CrossProduct]'s left input is not a relation. The right input is
-          always a table today, so only the left is checked. A [join] lowers to
-          a [Restrict] over a [CrossProduct], so a non-relation piped into
-          [join] reports this error. The renderer turns it into
+      (** A [CrossProduct]'s left input is not a relation. Neither surface can
+          yet put a non-relation on the right, so only the left is checked. A
+          [join] lowers to a [Restrict] over a [CrossProduct], so a non-relation
+          piped into [join] reports this error. The renderer turns it into
           [Cross product: expected a relation input, got <actual>]. *)
+  | Cross_product_shared_columns of { columns : string list }
+      (** A [CrossProduct]'s two inputs share columns: the same qualifier and
+          name on both sides, as in a table crossed with itself. The result
+          would have columns no reference could tell apart. [columns] holds each
+          shared column formatted as [qualifier.name], in the right input's
+          order. The renderer turns it into
+          [Cross product: both sides have "users.id", ...]. Because a [join]
+          lowers to a [CrossProduct], a self-join reports this too. *)
   | Create_table_seeded_source_wrong_rung of {
       table_name : string;
       actual : rung;

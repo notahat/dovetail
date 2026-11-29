@@ -72,6 +72,7 @@ type error =
   | Restrict_input_wrong_rung of { actual : rung }
   | Project_input_wrong_rung of { actual : rung }
   | Cross_product_input_wrong_rung of { actual : rung }
+  | Cross_product_shared_columns of { columns : string list }
   | Create_table_seeded_source_wrong_rung of {
       table_name : string;
       actual : rung;
@@ -225,6 +226,9 @@ let render = function
   | Cross_product_input_wrong_rung { actual } ->
       Printf.sprintf "Cross product: expected a relation input, got %s"
         (render_rung actual)
+  | Cross_product_shared_columns { columns } ->
+      Printf.sprintf "Cross product: both sides have %s"
+        (String.concat ", " (List.map (Printf.sprintf "%S") columns))
   | Create_table_seeded_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "Create table: %S: expected a relation input, got %s"
         table_name (render_rung actual)
@@ -330,6 +334,25 @@ let tables_result_kind : Relation.kind =
     refinements = [];
   }
 
+(* Whether [row_kind] has a column with [field]'s qualifier and name. *)
+let has_same_column (row_kind : Row.kind) (field : Row.field) =
+  List.exists
+    (fun (candidate : Row.field) ->
+      candidate.qualifier = field.qualifier && candidate.name = field.name)
+    row_kind
+
+(* A cross product's two sides must not share a column: the result would
+   have two columns with the same qualifier and name, which no reference
+   could tell apart. *)
+let check_shared_columns ~left_row_kind ~right_row_kind =
+  match List.filter (has_same_column left_row_kind) right_row_kind with
+  | [] -> []
+  | shared_fields ->
+      [
+        Cross_product_shared_columns
+          { columns = List.map Row.format_field_name shared_fields };
+      ]
+
 (* Best-effort static row kind of [plan]'s output, used by the walker to
    know what columns each operator's input exposes. Mirrors
    {!Plan.Physical.kind_of}'s shape on the parallel arms.
@@ -348,7 +371,11 @@ let tables_result_kind : Relation.kind =
    reports a non-relation input to a relational operator as a rung error,
    and the empty kind keeps an enclosing operator's checks from crashing:
    a [join] over a row derives its [Restrict]'s input kind through the
-   [CrossProduct] whose left side is the row. *)
+   [CrossProduct] whose left side is the row.
+
+   A [CrossProduct] whose sides share columns degrades by dropping the
+   right side's copies, so later column lookups still find each column
+   exactly once. *)
 let rec kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Relation.kind =
   match plan with
   | Scan { table } -> (
@@ -366,7 +393,12 @@ let rec kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Relation.kind =
   | CrossProduct { left; right } ->
       let left_row_kind = (kind_of ~catalog left).row_kind in
       let right_row_kind = (kind_of ~catalog right).row_kind in
-      { row_kind = left_row_kind @ right_row_kind; refinements = [] }
+      let right_only_fields =
+        List.filter
+          (fun field -> not (has_same_column left_row_kind field))
+          right_row_kind
+      in
+      { row_kind = left_row_kind @ right_only_fields; refinements = [] }
   | Relation_literal { kind; rows = _ } -> kind
   | Insert _ -> insert_result_kind
   | Unqualify { input } -> (
@@ -714,7 +746,13 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
         | Relation -> []
         | actual -> [ Cross_product_input_wrong_rung { actual } ]
       in
-      collect_errors ~catalog left @ collect_errors ~catalog right @ rung_errors
+      let shared_column_errors =
+        check_shared_columns ~left_row_kind:(kind_of ~catalog left).row_kind
+          ~right_row_kind:(kind_of ~catalog right).row_kind
+      in
+      collect_errors ~catalog left
+      @ collect_errors ~catalog right
+      @ rung_errors @ shared_column_errors
   | Insert { table; source } ->
       let source_errors = collect_errors ~catalog source in
       let rung_errors =

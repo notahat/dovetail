@@ -96,8 +96,9 @@ let find_field (row_kind : kind) reference =
       match reference.qualifier with
       | Some _ ->
           (* A qualifier+name combination is unique within any row kind we
-             construct: scans tag every field with the table's qualifier, and
-             cross-product/join preserve the input qualifiers. Hitting this
+             construct: scans tag every field with the table's qualifier,
+             cross-product/join preserve the input qualifiers, and typecheck
+             rejects a cross product whose sides share a column. Hitting this
              arm means an upstream operator produced a row kind that breaks
              that invariant. *)
           assert false
