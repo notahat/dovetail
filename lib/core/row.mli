@@ -53,6 +53,13 @@ val format : Format.formatter -> t -> unit
     {!format_field_name}, so qualifiers appear as [qualifier.name] when present
     and bare otherwise. Cell values render via {!Scalar.format}. *)
 
+val kind_of_fields : (column_reference * Scalar.value) list -> kind
+(** [kind_of_fields fields] is the kind of a row literal with [fields], each a
+    reference paired with its value. Each field takes its reference's name and
+    qualifier and its value's scalar kind, so [(id = 1)] yields a field with
+    [qualifier = None] and [(users.id = 1)] one with [qualifier = Some "users"].
+*)
+
 val unqualify_kind : kind -> (kind, string) result
 (** [unqualify_kind row_kind] returns [row_kind] with every field's qualifier
     stripped to [None]. Returns [Error message] if two fields would collide on

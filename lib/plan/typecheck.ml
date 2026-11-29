@@ -3,6 +3,7 @@ module Expression = Dovetail_core.Expression
 module Relation = Dovetail_core.Relation
 module Row = Dovetail_core.Row
 module Scalar = Dovetail_core.Scalar
+module Term = Dovetail_core.Term
 
 type rung = Scalar | Row | Relation | Catalog | Kind
 
@@ -350,65 +351,89 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
           { columns = List.map Row.format_field_name shared_fields };
       ]
 
-(* Best-effort static row kind of [plan]'s output, used by the walker to
-   know what columns each operator's input exposes. Mirrors
-   {!Plan.Physical.kind_of}'s shape on the parallel arms.
+let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
+
+(* [row_kind] with its qualifiers stripped, or [row_kind] unchanged when
+   stripping would make two fields collide. [Unqualify]'s own check
+   reports the collision. *)
+let unqualify_or_keep row_kind =
+  Result.value (Row.unqualify_kind row_kind) ~default:row_kind
+
+(* Best-effort static kind of the term [plan] hands its continuation, used
+   by the walker to know what each operator's input is: a scalar, row,
+   relation or catalog, or a type, along with its shape.
 
    Errors in the subtree are accepted: when an operator's kind cannot be
    computed cleanly (an [Unqualify] that would collide on stripping, a
    [Project] referring to an unknown column, a [Scan] of a missing
-   table), [kind_of] returns a degraded but well-shaped kind rather than
-   raising, so the walker can still report any further errors below. The
-   degraded kind is good enough for downstream column-lookup checks --
+   table), [term_kind_of] returns a degraded but well-shaped kind rather
+   than raising, so the walker can still report any further errors below.
+   The degraded kind is good enough for downstream column-lookup checks --
    any reference resolved against it will either match a real available
    column or surface its own [Unresolved_column] error.
 
-   Non-relation rungs ([Scalar_literal], [Row_literal], [Catalog_source],
-   [Type_op] and the type literals) degrade to the empty kind in the same way. The walker
-   reports a non-relation input to a relational operator as a rung error,
-   and the empty kind keeps an enclosing operator's checks from crashing:
-   a [join] over a row derives its [Restrict]'s input kind through the
-   [CrossProduct] whose left side is the row.
-
-   A [CrossProduct] whose sides share columns degrades by dropping the
-   right side's copies, so later column lookups still find each column
-   exactly once. *)
-let rec kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Relation.kind =
+   An [Unqualify] over something other than a relation or row degrades to
+   an empty relation, after reporting its own rung error. A [CrossProduct]
+   whose sides share columns degrades by dropping the right side's
+   copies, so later column lookups still find each column exactly once. *)
+let rec term_kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   match plan with
-  | Scan { table } -> (
-      match List.assoc_opt table catalog.relation_kinds with
-      | Some kind -> kind
-      | None -> { row_kind = []; refinements = [] })
-  | Restrict { input; _ } -> kind_of ~catalog input
+  | Scan { table } ->
+      Relation
+        (Option.value
+           (List.assoc_opt table catalog.relation_kinds)
+           ~default:empty_relation_kind)
+  | Restrict { input; _ } -> Relation (relation_kind_of ~catalog input)
   | Project { input; columns } -> (
       try
         let projected_kind, _project_row =
-          Projection.resolve (kind_of ~catalog input) columns
+          Projection.resolve (relation_kind_of ~catalog input) columns
         in
-        projected_kind
-      with Failure _ -> { row_kind = []; refinements = [] })
+        Relation projected_kind
+      with Failure _ -> Relation empty_relation_kind)
   | CrossProduct { left; right } ->
-      let left_row_kind = (kind_of ~catalog left).row_kind in
-      let right_row_kind = (kind_of ~catalog right).row_kind in
+      let left_row_kind = (relation_kind_of ~catalog left).row_kind in
+      let right_row_kind = (relation_kind_of ~catalog right).row_kind in
       let right_only_fields =
         List.filter
           (fun field -> not (has_same_column left_row_kind field))
           right_row_kind
       in
-      { row_kind = left_row_kind @ right_only_fields; refinements = [] }
-  | Relation_literal { kind; rows = _ } -> kind
-  | Insert _ -> insert_result_kind
+      Relation
+        { row_kind = left_row_kind @ right_only_fields; refinements = [] }
+  | Relation_literal { kind; rows = _ } -> Relation kind
+  | Insert _ -> Relation insert_result_kind
   | Unqualify { input } -> (
-      let input_kind = kind_of ~catalog input in
-      match Row.unqualify_kind input_kind.row_kind with
-      | Ok row_kind -> { row_kind; refinements = input_kind.refinements }
-      | Error _ -> input_kind)
-  | Drop_table _ -> drop_table_result_kind
-  | Create_table_empty _ | Create_table_seeded _ -> create_table_result_kind
-  | Tables _ -> tables_result_kind
-  | Type_op _ | Relation_type_literal _ | Row_type_literal _ | Scalar_literal _
-  | Row_literal _ | Catalog_source ->
-      { row_kind = []; refinements = [] }
+      match term_kind_of ~catalog input with
+      | Relation input_kind ->
+          Relation
+            {
+              row_kind = unqualify_or_keep input_kind.row_kind;
+              refinements = input_kind.refinements;
+            }
+      | Row row_kind -> Row (unqualify_or_keep row_kind)
+      | Scalar _ | Catalog _ | Kind _ -> Relation empty_relation_kind)
+  | Drop_table _ -> Relation drop_table_result_kind
+  | Create_table_empty _ | Create_table_seeded _ ->
+      Relation create_table_result_kind
+  | Tables _ -> Relation tables_result_kind
+  | Scalar_literal value -> Scalar (Scalar.kind_of value)
+  | Row_literal { fields } -> Row (Row.kind_of_fields fields)
+  | Catalog_source -> Catalog catalog
+  | Relation_type_literal kind -> Kind (Relation kind)
+  | Row_type_literal row_kind -> Kind (Row row_kind)
+  | Type_op { input } -> Kind (term_kind_of ~catalog input)
+
+(* The relation kind [plan] yields, or the empty kind when [plan] yields
+   something other than a relation. The walker reports a non-relation
+   input to a relational operator as a rung error, and the empty kind
+   keeps an enclosing operator's checks from crashing: a [join] over a row
+   derives its [Restrict]'s input kind through the [CrossProduct] whose
+   left side is the row. *)
+and relation_kind_of ~catalog plan : Relation.kind =
+  match term_kind_of ~catalog plan with
+  | Relation kind -> kind
+  | Scalar _ | Row _ | Catalog _ | Kind _ -> empty_relation_kind
 
 (* Static scalar kind of [expression] under [row_kind], or [None] when the
    kind cannot be determined cleanly (currently: an unresolved [Column]
@@ -648,27 +673,16 @@ let check_create_table_empty ~table_name (kind : Relation.kind) : error list =
   no_fields_errors @ duplicate_field_errors @ primary_key_empty_errors
   @ primary_key_unknown_errors @ primary_key_duplicate_errors
 
-(* Best-effort classification of which rung [plan] sits at. Used by the
-   operator-shape preconditions to know whether an operator's input is the
-   right kind of value -- a relation, a row, a catalog, and so on. An
-   [Unqualify] whose own input has an invalid rung is reported via
-   {!Unqualify_input_wrong_rung}; here we degrade the outer [Unqualify]'s
-   rung to [Relation] so further outer-operator rung checks still have
-   something coherent to test. *)
-let rec rung_of (plan : Logical.t) : rung =
-  match plan with
-  | Scan _ | Restrict _ | Project _ | CrossProduct _ | Relation_literal _
-  | Insert _ | Drop_table _ | Create_table_empty _ | Create_table_seeded _
-  | Tables _ ->
-      Relation
-  | Scalar_literal _ -> Scalar
-  | Row_literal _ -> Row
-  | Catalog_source -> Catalog
-  | Type_op _ | Relation_type_literal _ | Row_type_literal _ -> Kind
-  | Unqualify { input } -> (
-      match rung_of input with
-      | (Relation | Row) as inherited -> inherited
-      | Scalar | Catalog | Kind -> Relation)
+(* Which rung [plan] sits at: a relation, a row, a catalog, and so on. Used
+   by the operator-shape preconditions to know whether an operator's input
+   is the right kind of value. *)
+let rung_of ~catalog plan : rung =
+  match term_kind_of ~catalog plan with
+  | Scalar _ -> Scalar
+  | Row _ -> Row
+  | Relation _ -> Relation
+  | Catalog _ -> Catalog
+  | Kind _ -> Kind
 
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. *)
@@ -689,7 +703,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Create_table_seeded { table_name; source } ->
       let source_errors = collect_errors ~catalog source in
       let rung_errors =
-        match rung_of source with
+        match rung_of ~catalog source with
         | Relation -> []
         | actual ->
             [ Create_table_seeded_source_wrong_rung { table_name; actual } ]
@@ -698,7 +712,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Tables { input } ->
       let input_errors = collect_errors ~catalog input in
       let rung_errors =
-        match rung_of input with
+        match rung_of ~catalog input with
         | Catalog -> []
         | actual -> [ Tables_input_wrong_rung { actual } ]
       in
@@ -706,16 +720,16 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Unqualify { input } ->
       let input_errors = collect_errors ~catalog input in
       let rung_errors =
-        match rung_of input with
+        match rung_of ~catalog input with
         | Relation | Row -> []
         | actual -> [ Unqualify_input_wrong_rung { actual } ]
       in
       input_errors @ rung_errors
   | Project { input; columns } -> (
       let input_errors = collect_errors ~catalog input in
-      match rung_of input with
+      match rung_of ~catalog input with
       | Relation ->
-          let input_row_kind = (kind_of ~catalog input).row_kind in
+          let input_row_kind = (relation_kind_of ~catalog input).row_kind in
           let column_errors =
             check_column_references ~operator:"Project" ~row_kind:input_row_kind
               columns
@@ -727,9 +741,9 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])
   | Restrict { input; predicate } -> (
       let input_errors = collect_errors ~catalog input in
-      match rung_of input with
+      match rung_of ~catalog input with
       | Relation ->
-          let input_row_kind = (kind_of ~catalog input).row_kind in
+          let input_row_kind = (relation_kind_of ~catalog input).row_kind in
           let predicate_errors =
             check_expression ~operator:"Restrict" ~row_kind:input_row_kind
               predicate
@@ -742,13 +756,14 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       | actual -> input_errors @ [ Restrict_input_wrong_rung { actual } ])
   | CrossProduct { left; right } ->
       let rung_errors =
-        match rung_of left with
+        match rung_of ~catalog left with
         | Relation -> []
         | actual -> [ Cross_product_input_wrong_rung { actual } ]
       in
       let shared_column_errors =
-        check_shared_columns ~left_row_kind:(kind_of ~catalog left).row_kind
-          ~right_row_kind:(kind_of ~catalog right).row_kind
+        check_shared_columns
+          ~left_row_kind:(relation_kind_of ~catalog left).row_kind
+          ~right_row_kind:(relation_kind_of ~catalog right).row_kind
       in
       collect_errors ~catalog left
       @ collect_errors ~catalog right
@@ -756,7 +771,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Insert { table; source } ->
       let source_errors = collect_errors ~catalog source in
       let rung_errors =
-        match rung_of source with
+        match rung_of ~catalog source with
         | Relation -> []
         | actual -> [ Insert_source_wrong_rung { table_name = table; actual } ]
       in

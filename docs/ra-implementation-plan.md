@@ -255,7 +255,14 @@ before step 10, numbered 9a to 9c so the later step numbers stay put:
   subject's attributes and types, and step 11 needs the type that a type
   value such as `[{id: int64 key}]` or `x | type` stands for. Typecheck
   should work out a full static type for each rung instead: a relation
-  type, a row type, a scalar type, or the type of a type value.
+  type, a row type, a scalar type, or the type of a type value. **Done**:
+  `Term.kind` in `core` describes a term statically, with
+  `Kind of Term.kind` for a type value, and typecheck's `term_kind_of`
+  replaces both its relation-only `kind_of` and `rung_of`. Errors and
+  their messages are unchanged. `Row.kind_of_fields` moved into `core`
+  from `Eval_row_literal`, since typecheck needs it too. `Physical.kind_of`
+  is still relation-only; `Eval_type_op` handles the other rungs itself
+  (`TODO(kind-of-uniform)`).
 - **9b. Repeated key values in literals.** `{id key}[(1), (1)]` is
   accepted today. Step 13 relies on a key being true, so a literal that
   repeats a key value should be an error. A literal's values are all

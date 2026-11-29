@@ -62,6 +62,16 @@ let find_bare_name_collision (row_kind : kind) =
   in
   scan row_kind
 
+let kind_of_fields fields : kind =
+  List.map
+    (fun ((reference : column_reference), value) : field ->
+      {
+        name = reference.name;
+        kind = Scalar.kind_of value;
+        qualifier = reference.qualifier;
+      })
+    fields
+
 let unqualify_kind (row_kind : kind) =
   match find_bare_name_collision row_kind with
   | Some (name, first, second) ->

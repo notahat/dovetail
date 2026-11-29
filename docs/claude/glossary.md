@@ -54,6 +54,12 @@ the wrong stage's name finds nothing.
   schema) and a runtime `value` (the data). `Scalar.kind` is `Int64|String|
   Bool`; `Scalar.value` is an actual `42`. A `Relation.kind` is the schema; a
   `Relation.t` carries kind + rows.
+- **`Term.Relation_kind` vs `Term.Kind`.** `Term.t` is a runtime payload, and
+  its `_kind` arms (`Relation_kind`, `Row_kind`, ...) are values that happen
+  to be types, such as the result of `users | type`. `Term.kind` is the
+  static description of a term, used by typecheck: `Relation k` describes a
+  relation value, and `Kind (Relation k)` describes the type value
+  `Relation_kind k`.
 - **`Set` vs `Bag`.** Multiplicity tags (`[`Set|`Bag]` phantom on
   `Relation.t`/`Term.t`): `Set` = duplicate-free, `Bag` = duplicates allowed.
   It's a *type-level tag*, not a runtime operator — there is no `Distinct`

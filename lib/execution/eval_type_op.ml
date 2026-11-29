@@ -11,7 +11,7 @@ module Term = Dovetail_core.Term
    fields collide. *)
 let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
   match plan with
-  | Row_literal { fields } -> Some (Eval_row_literal.kind_of_fields fields)
+  | Row_literal { fields } -> Some (Row.kind_of_fields fields)
   | Unqualify { input } ->
       Option.map Eval_unqualify.unqualify_row_kind (row_kind_of input)
   | _ -> None

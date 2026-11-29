@@ -38,6 +38,18 @@ type 'tag t =
           catalog rung yields a type rather than data. *)
   constraint 'tag = [< `Set | `Bag ]
 
+(** The static shape of a term: what a plan will hand its continuation, known
+    without running it. Each arm describes the matching arms of {!t}. A [_kind]
+    term is itself a value, whose kind is [Kind] of the kind it describes:
+    [Term.Relation_kind k] has kind [Kind (Relation k)]. *)
+type kind =
+  | Scalar of Scalar.kind  (** Describes a [Scalar_value]. *)
+  | Row of Row.kind  (** Describes a [Row_value]. *)
+  | Relation of Relation.kind  (** Describes a [Relation_value]. *)
+  | Catalog of Catalog.kind  (** Describes a [Catalog_value]. *)
+  | Kind of kind
+      (** Describes a [_kind] term, holding the kind that term carries. *)
+
 val format : Format.formatter -> 'tag t -> unit
 (** [format formatter term] writes [term] to [formatter], dispatching on its
     arm. [Scalar_value] renders via {!Scalar.format}; [Scalar_kind] via

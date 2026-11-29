@@ -9,6 +9,13 @@ type 'tag t =
   | Catalog_kind of Catalog.kind
   constraint 'tag = [< `Set | `Bag ]
 
+type kind =
+  | Scalar of Scalar.kind
+  | Row of Row.kind
+  | Relation of Relation.kind
+  | Catalog of Catalog.kind
+  | Kind of kind
+
 let format formatter = function
   | Scalar_value value -> Scalar.format formatter value
   | Scalar_kind kind -> Scalar.format_kind formatter kind
