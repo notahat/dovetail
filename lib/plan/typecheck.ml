@@ -56,17 +56,14 @@ type error =
     }
   | Relation_literal_unknown_key_column of { column : string }
   | Relation_literal_repeated_key of { key : (string * Scalar.value) list }
-  | Create_table_empty_no_fields of { table_name : string }
-  | Create_table_empty_duplicate_field of {
+  | Create_table_no_fields of { table_name : string }
+  | Create_table_duplicate_field of { table_name : string; column : string }
+  | Create_table_primary_key_empty of { table_name : string }
+  | Create_table_primary_key_unknown_column of {
       table_name : string;
       column : string;
     }
-  | Create_table_empty_primary_key_empty of { table_name : string }
-  | Create_table_empty_primary_key_unknown_column of {
-      table_name : string;
-      column : string;
-    }
-  | Create_table_empty_primary_key_duplicate_column of {
+  | Create_table_primary_key_duplicate_column of {
       table_name : string;
       column : string;
     }
@@ -208,16 +205,16 @@ let render = function
       in
       Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))
-  | Create_table_empty_no_fields { table_name } ->
+  | Create_table_no_fields { table_name } ->
       Printf.sprintf "create: %S: column list is empty" table_name
-  | Create_table_empty_duplicate_field { table_name; column } ->
+  | Create_table_duplicate_field { table_name; column } ->
       Printf.sprintf "create: %S: column %S appears twice" table_name column
-  | Create_table_empty_primary_key_empty { table_name } ->
+  | Create_table_primary_key_empty { table_name } ->
       Printf.sprintf "create: %S: primary key is empty" table_name
-  | Create_table_empty_primary_key_unknown_column { table_name; column } ->
+  | Create_table_primary_key_unknown_column { table_name; column } ->
       Printf.sprintf "create: %S: primary key column %S not in column list"
         table_name column
-  | Create_table_empty_primary_key_duplicate_column { table_name; column } ->
+  | Create_table_primary_key_duplicate_column { table_name; column } ->
       Printf.sprintf "create: %S: primary key column %S appears twice"
         table_name column
   | Tables_input_wrong_rung { actual } ->
@@ -689,28 +686,27 @@ let check_relation_literal_key ~(kind : Relation.kind)
         (fun column -> Relation_literal_unknown_key_column { column })
         unknown
 
-(* Run the five static-shape checks on a [Create_table_empty] target
-   [kind]: non-empty fields; no duplicate field names; non-empty primary
-   key; primary-key columns drawn from the field list; no duplicate
-   primary-key columns. Errors accumulate so a kind with several flaws
-   reports all of them in one pass. *)
-let check_create_table_empty ~table_name (kind : Relation.kind) : error list =
+(* Run the five static-shape checks on the [kind] a create gives its new
+   table, whether declared or taken from a seed source: non-empty fields;
+   no duplicate field names; non-empty primary key; primary-key columns
+   drawn from the field list; no duplicate primary-key columns. Errors
+   accumulate so a kind with several flaws reports all of them in one
+   pass. *)
+let check_new_table_kind ~table_name (kind : Relation.kind) : error list =
   let field_names =
     List.map (fun (field : Row.field) -> field.name) kind.row_kind
   in
   let no_fields_errors =
-    if field_names = [] then [ Create_table_empty_no_fields { table_name } ]
-    else []
+    if field_names = [] then [ Create_table_no_fields { table_name } ] else []
   in
   let duplicate_field_errors =
     List.map
-      (fun column -> Create_table_empty_duplicate_field { table_name; column })
+      (fun column -> Create_table_duplicate_field { table_name; column })
       (duplicates_in_order field_names)
   in
   let primary_key = Relation.primary_key_names kind in
   let primary_key_empty_errors =
-    if primary_key = [] then
-      [ Create_table_empty_primary_key_empty { table_name } ]
+    if primary_key = [] then [ Create_table_primary_key_empty { table_name } ]
     else []
   in
   (* Skip the PK-membership check when the field list is empty: every PK
@@ -724,14 +720,13 @@ let check_create_table_empty ~table_name (kind : Relation.kind) : error list =
           if List.mem column field_names then None
           else
             Some
-              (Create_table_empty_primary_key_unknown_column
-                 { table_name; column }))
+              (Create_table_primary_key_unknown_column { table_name; column }))
         primary_key
   in
   let primary_key_duplicate_errors =
     List.map
       (fun column ->
-        Create_table_empty_primary_key_duplicate_column { table_name; column })
+        Create_table_primary_key_duplicate_column { table_name; column })
       (duplicates_in_order primary_key)
   in
   no_fields_errors @ duplicate_field_errors @ primary_key_empty_errors
@@ -783,20 +778,28 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       check_relation_literal ~kind ~rows
       @ check_relation_literal_key ~kind ~rows
   | Create_table_empty { table_name; kind } ->
-      check_create_table_empty ~table_name kind
+      check_new_table_kind ~table_name kind
   | Scalar_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Drop_table _ | Catalog_source ->
       []
   | Type_op { input } -> collect_errors ~catalog input
   | Create_table_seeded { table_name; source } ->
       let source_errors = collect_errors ~catalog source in
-      let rung_errors =
-        match rung_of ~catalog source with
-        | Relation -> []
-        | actual ->
-            [ Create_table_seeded_source_wrong_rung { table_name; actual } ]
+      (* A source with errors of its own has a degraded kind, so checking
+         it as the new table's kind would report false errors. *)
+      let seeded_errors =
+        match term_kind_of ~catalog source with
+        | Relation source_kind ->
+            if source_errors = [] then
+              check_new_table_kind ~table_name source_kind
+            else []
+        | Scalar _ | Row _ | Catalog _ | Kind _ ->
+            [
+              Create_table_seeded_source_wrong_rung
+                { table_name; actual = rung_of ~catalog source };
+            ]
       in
-      source_errors @ rung_errors
+      source_errors @ seeded_errors
   | Tables { input } ->
       let input_errors = collect_errors ~catalog input in
       let rung_errors =

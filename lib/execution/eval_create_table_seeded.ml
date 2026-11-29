@@ -3,13 +3,12 @@ module Plan = Dovetail_plan
 module Term = Dovetail_core.Term
 
 (* Create [table_name] from [source]'s row kind and seed it with [source]'s
-   rows in a single write transaction. Derivation order matches the
-   layered validation: read the source's static kind, reject a qualified
-   source (pointing at [unqualify]), stamp the new table's name onto every
-   field, run the structural checks (no-PK is the user-visible one),
-   reject a name collision -- all before any storage mutation. Then
-   provision storage and catalog, evaluate [source], and stream its rows
-   through {!Row_writer.write_source_rows_into_table}. *)
+   rows in a single write transaction. Before any storage mutation: read
+   the source's static kind, reject a qualified source (pointing at
+   [unqualify]), stamp the new table's name onto every field, and reject a
+   name collision. [Plan.Typecheck] has already checked the kind's shape,
+   key included. Then provision storage and catalog, evaluate [source], and
+   stream its rows through {!Row_writer.write_source_rows_into_table}. *)
 let evaluate ~eval_relation environment transaction ~table_name ~source continue
     =
   let write_transaction : [ `Read | `Write ] Storage.Engine.transaction =
@@ -25,7 +24,6 @@ let evaluate ~eval_relation environment transaction ~table_name ~source continue
   let target_kind =
     Table_provisioning.stamp_qualifier_on_kind ~qualifier:table_name source_kind
   in
-  Table_provisioning.validate_target_kind ~table_name target_kind;
   Table_provisioning.reject_existing_table environment write_transaction
     ~table_name;
   let target_map =

@@ -110,27 +110,6 @@ let test_seeded_rejects_qualified_source () =
             pipe through unqualify to drop qualifiers") (fun () ->
           Eval.eval environment transaction plan (fun _ -> ())))
 
-let test_seeded_rejects_source_without_primary_key () =
-  with_fixture_environment @@ fun environment ->
-  let source : Plan.Physical.t =
-    Relation_literal
-      {
-        kind =
-          {
-            row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-            refinements = [];
-          };
-        rows = [];
-      }
-  in
-  let plan : Plan.Physical.t =
-    Create_table_seeded { table_name = "widgets"; source }
-  in
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      Alcotest.check_raises "no primary key in derived source kind"
-        (Failure "create: \"widgets\": primary key is empty") (fun () ->
-          Eval.eval environment transaction plan (fun _ -> ())))
-
 let test_seeded_rejects_existing_table () =
   with_fixture_environment @@ fun environment ->
   let plan : Plan.Physical.t =
@@ -157,8 +136,6 @@ let () =
           Alcotest.test_case
             "rejects a qualified source and points at unqualify" `Quick
             test_seeded_rejects_qualified_source;
-          Alcotest.test_case "rejects a source whose derived kind has no PK"
-            `Quick test_seeded_rejects_source_without_primary_key;
           Alcotest.test_case "rejects an already-existing target table" `Quick
             test_seeded_rejects_existing_table;
         ] );

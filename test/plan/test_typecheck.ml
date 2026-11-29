@@ -1193,6 +1193,44 @@ let test_create_table_seeded_from_row_input_reports_structured_error () =
       Alcotest.(check error_list_testable)
         "structured create table rung error" expected errors
 
+let test_create_table_seeded_checks_the_source's_type () =
+  let source : Logical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
+            refinements = [];
+          };
+        rows = [ [ Scalar.Int64 1L ] ];
+      }
+  in
+  let plan : Logical.t =
+    Create_table_seeded { table_name = "widgets"; source }
+  in
+  let expected : Typecheck.error list =
+    [ Create_table_primary_key_empty { table_name = "widgets" } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Create_table_primary_key_empty"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "structured no-key error" expected errors
+
+let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
+  let plan : Logical.t =
+    Create_table_seeded
+      { table_name = "widgets"; source = Scan { table = "ghost" } }
+  in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "only the source's error" expected errors
+
 let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
@@ -1250,17 +1288,17 @@ let test_create_table_empty_with_no_fields_reports_structured_error () =
   in
   let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
   let expected : Typecheck.error list =
-    [ Create_table_empty_no_fields { table_name = "widgets" } ]
+    [ Create_table_no_fields { table_name = "widgets" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_empty_no_fields error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_no_fields error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured no-fields" expected errors
 
 let test_create_table_empty_no_fields_renders_with_create_table_prefix () =
   let error : Typecheck.error =
-    Create_table_empty_no_fields { table_name = "widgets" }
+    Create_table_no_fields { table_name = "widgets" }
   in
   Alcotest.(check string)
     "rendered no-fields" "create: \"widgets\": column list is empty"
@@ -1279,13 +1317,10 @@ let test_create_table_empty_with_duplicate_field_reports_structured_error () =
   in
   let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
   let expected : Typecheck.error list =
-    [
-      Create_table_empty_duplicate_field
-        { table_name = "widgets"; column = "id" };
-    ]
+    [ Create_table_duplicate_field { table_name = "widgets"; column = "id" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_empty_duplicate_field error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_duplicate_field error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate field" expected errors
@@ -1293,7 +1328,7 @@ let test_create_table_empty_with_duplicate_field_reports_structured_error () =
 let test_create_table_empty_duplicate_field_renders_with_create_table_prefix ()
     =
   let error : Typecheck.error =
-    Create_table_empty_duplicate_field { table_name = "widgets"; column = "id" }
+    Create_table_duplicate_field { table_name = "widgets"; column = "id" }
   in
   Alcotest.(check string)
     "rendered duplicate field"
@@ -1308,11 +1343,10 @@ let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
   in
   let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
   let expected : Typecheck.error list =
-    [ Create_table_empty_primary_key_empty { table_name = "widgets" } ]
+    [ Create_table_primary_key_empty { table_name = "widgets" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ ->
-      Alcotest.fail "expected a Create_table_empty_primary_key_empty error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_primary_key_empty error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured empty primary key" expected errors
@@ -1320,7 +1354,7 @@ let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
 let test_create_table_empty_primary_key_empty_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_empty_primary_key_empty { table_name = "widgets" }
+    Create_table_primary_key_empty { table_name = "widgets" }
   in
   Alcotest.(check string)
     "rendered empty primary key" "create: \"widgets\": primary key is empty"
@@ -1337,14 +1371,13 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
   let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
   let expected : Typecheck.error list =
     [
-      Create_table_empty_primary_key_unknown_column
+      Create_table_primary_key_unknown_column
         { table_name = "widgets"; column = "missing" };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ ->
-      Alcotest.fail
-        "expected a Create_table_empty_primary_key_unknown_column error"
+      Alcotest.fail "expected a Create_table_primary_key_unknown_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unknown primary key column" expected errors
@@ -1352,7 +1385,7 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
 let test_create_table_empty_primary_key_unknown_column_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_empty_primary_key_unknown_column
+    Create_table_primary_key_unknown_column
       { table_name = "widgets"; column = "missing" }
   in
   Alcotest.(check string)
@@ -1375,14 +1408,13 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
   let plan : Logical.t = Create_table_empty { table_name = "widgets"; kind } in
   let expected : Typecheck.error list =
     [
-      Create_table_empty_primary_key_duplicate_column
+      Create_table_primary_key_duplicate_column
         { table_name = "widgets"; column = "id" };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ ->
-      Alcotest.fail
-        "expected a Create_table_empty_primary_key_duplicate_column error"
+      Alcotest.fail "expected a Create_table_primary_key_duplicate_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate primary key column" expected errors
@@ -1390,7 +1422,7 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
 let test_create_table_empty_primary_key_duplicate_column_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_empty_primary_key_duplicate_column
+    Create_table_primary_key_duplicate_column
       { table_name = "widgets"; column = "id" }
   in
   Alcotest.(check string)
@@ -1597,6 +1629,12 @@ let () =
           Alcotest.test_case
             "Create table from a row input produces a structured error" `Quick
             test_create_table_seeded_from_row_input_reports_structured_error;
+          Alcotest.test_case "Create table seeded checks the source's type"
+            `Quick test_create_table_seeded_checks_the_source's_type;
+          Alcotest.test_case
+            "Create table seeded skips type checks when the source has errors"
+            `Quick
+            test_create_table_seeded_skips_type_checks_when_the_source_has_errors;
           Alcotest.test_case
             "Create table rung error renders with Create table prefix" `Quick
             test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix;

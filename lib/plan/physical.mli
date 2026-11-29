@@ -30,10 +30,10 @@ type t =
           [source]'s row kind and seeds it with [source]'s rows, all in the
           active write transaction. The target kind is derived from [source]'s
           kind at eval time (the evaluator calls {!kind_of} on [source], rejects
-          a qualified source, stamps each field with [Some table_name], and
-          requires a primary key). {!kind_of} on the node reports a one-row
-          [(created : string)] result -- the source kind is not the node's
-          result kind. *)
+          a qualified source, and stamps each field with [Some table_name]);
+          typecheck has already checked that kind's shape, key included.
+          {!kind_of} on the node reports a one-row [(created : string)] result
+          -- the source kind is not the node's result kind. *)
   | CrossProduct of { left : t; right : t }
       (** [CrossProduct { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The

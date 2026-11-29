@@ -144,35 +144,33 @@ type error =
           paired with the shared value, in key order. One error per repeated key
           value, however many rows share it. Not checked when the key names an
           unknown column. *)
-  | Create_table_empty_no_fields of { table_name : string }
-      (** A [Create_table_empty] declares an empty column list. The user typed a
-          type expression like [() | create table foo]; the renderer turns this
-          into [create: "foo": column list is empty]. *)
-  | Create_table_empty_duplicate_field of {
+  | Create_table_no_fields of { table_name : string }
+      (** The kind a create gives its new table, declared or taken from a seed
+          source, has no columns. The user typed a type expression like
+          [() | create table foo]; the renderer turns this into
+          [create: "foo": column list is empty]. *)
+  | Create_table_duplicate_field of { table_name : string; column : string }
+      (** The new table's row kind names the same column twice. [column] is the
+          duplicated name. One error per duplicate occurrence beyond the first.
+      *)
+  | Create_table_primary_key_empty of { table_name : string }
+      (** The new table's kind has no primary key. Either no [Primary_key]
+          refinement is present, or one is present but carries an empty column
+          list. *)
+  | Create_table_primary_key_unknown_column of {
       table_name : string;
       column : string;
     }
-      (** A [Create_table_empty]'s declared row kind names the same column
-          twice. [column] is the duplicated name. One error per duplicate
-          occurrence beyond the first. *)
-  | Create_table_empty_primary_key_empty of { table_name : string }
-      (** A [Create_table_empty] declares no primary key. Either no
-          [Primary_key] refinement is present, or one is present but carries an
-          empty column list. *)
-  | Create_table_empty_primary_key_unknown_column of {
+      (** The new table's primary-key refinement names a column that does not
+          appear in its field list. [column] is the offending name. One error
+          per unknown column, in primary-key order. *)
+  | Create_table_primary_key_duplicate_column of {
       table_name : string;
       column : string;
     }
-      (** A [Create_table_empty]'s primary-key refinement names a column that
-          does not appear in the declared field list. [column] is the offending
-          name. One error per unknown column, in primary-key order. *)
-  | Create_table_empty_primary_key_duplicate_column of {
-      table_name : string;
-      column : string;
-    }
-      (** A [Create_table_empty]'s primary-key refinement names the same column
-          twice. [column] is the duplicated name. One error per duplicate
-          occurrence beyond the first. *)
+      (** The new table's primary-key refinement names the same column twice.
+          [column] is the duplicated name. One error per duplicate occurrence
+          beyond the first. *)
   | Tables_input_wrong_rung of { actual : rung }
       (** A [Tables] operator's input is not a catalog. [actual] is the
           best-effort rung classification of the input subtree. The renderer
