@@ -144,7 +144,15 @@ cleanups that make `in` and `only` smaller.
     case, parsed at the same precedence as comparisons, with `in` reserved.
     Typecheck checks the subquery's attribute count and that its type
     matches the value's. Evaluation reads the subquery until it finds the
-    value.
+    value. In three commits:
+    - **25a. `In` in the expression type and evaluation**, with formatting
+      and subquery listing in `Expression`, and typecheck only checking the
+      subquery as it does `exists`'s. Unit tests only, with no syntax yet.
+    - **25b. Typecheck's `in` checks**: exactly one attribute, of the
+      value's type, each with an error of its own. Unit tests only.
+    - **25c. The syntax**: the `In` AST node, parsing at comparison
+      precedence, `in` in `binary_operator_words`, lowering, and an
+      end-to-end test.
 26. **`only`**: the single value of a one-attribute, one-row relation, with
     the runtime error "only: expected one row, got 3". Typecheck's
     `expression_kind` can't work out a subquery's type today, since it
