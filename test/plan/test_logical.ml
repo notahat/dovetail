@@ -333,6 +333,33 @@ let test_insert_renders_header_with_indented_source () =
     "Insert(orders)\n  RelationLiteral(columns=id, rows=1)\n"
     (format_to_string plan)
 
+let id_and_name : Dovetail_core.Row.kind =
+  [
+    { name = "id"; kind = Int64; qualifier = None };
+    { name = "name"; kind = String; qualifier = None };
+  ]
+
+let relation_type_literal : Logical.t =
+  Relation_type_literal { row_kind = id_and_name; refinements = [] }
+
+let row_type_literal : Logical.t = Row_type_literal id_and_name
+
+let test_type_literals_require_read_access () =
+  Alcotest.(check bool)
+    "relation type" true
+    (Logical.required_access relation_type_literal = `Read);
+  Alcotest.(check bool)
+    "row type" true
+    (Logical.required_access row_type_literal = `Read)
+
+let test_type_literals_render_their_columns () =
+  Alcotest.(check string)
+    "relation type" "RelationTypeLiteral(columns=id, name)\n"
+    (format_to_string relation_type_literal);
+  Alcotest.(check string)
+    "row type" "RowTypeLiteral(columns=id, name)\n"
+    (format_to_string row_type_literal)
+
 let () =
   Alcotest.run "logical"
     [
@@ -364,6 +391,8 @@ let () =
             test_catalog_source_requires_read_access;
           Alcotest.test_case "Tables required_access passes through input"
             `Quick test_tables_required_access_passes_through;
+          Alcotest.test_case "type literals require Read access" `Quick
+            test_type_literals_require_read_access;
         ] );
       ( "format",
         [
@@ -400,5 +429,7 @@ let () =
             test_catalog_source_renders_as_bare_keyword;
           Alcotest.test_case "Tables renders header with indented input" `Quick
             test_tables_renders_header_with_indented_input;
+          Alcotest.test_case "type literals render their columns" `Quick
+            test_type_literals_render_their_columns;
         ] );
     ]

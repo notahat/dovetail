@@ -231,6 +231,10 @@ can bring their own data.
      parentheses, as in `users | project string`, reports
      "unexpected 's'" rather than the reserved word, because the stage
      falls back to a bare name.
+   - **Type literal plan nodes.** **Done**: `Relation_type_literal` and
+     `Row_type_literal` in `Logical` and `Physical`, each a leaf that
+     evaluates to the type it holds. Typecheck treats them as types, so
+     using one as a relation is a rung error. Nothing produces them yet.
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names
     collide. This replaces the `reject_qualified_source_for_target` "pipe

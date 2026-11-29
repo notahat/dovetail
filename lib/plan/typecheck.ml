@@ -364,7 +364,7 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
    column or surface its own [Unresolved_column] error.
 
    Non-relation rungs ([Scalar_literal], [Row_literal], [Catalog_source],
-   [Type_op]) degrade to the empty kind in the same way. The walker
+   [Type_op] and the type literals) degrade to the empty kind in the same way. The walker
    reports a non-relation input to a relational operator as a rung error,
    and the empty kind keeps an enclosing operator's checks from crashing:
    a [join] over a row derives its [Restrict]'s input kind through the
@@ -406,7 +406,8 @@ let rec kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Relation.kind =
   | Drop_table _ -> drop_table_result_kind
   | Create_table_empty _ | Create_table_seeded _ -> create_table_result_kind
   | Tables _ -> tables_result_kind
-  | Type_op _ | Scalar_literal _ | Row_literal _ | Catalog_source ->
+  | Type_op _ | Relation_type_literal _ | Row_type_literal _ | Scalar_literal _
+  | Row_literal _ | Catalog_source ->
       { row_kind = []; refinements = [] }
 
 (* Static scalar kind of [expression] under [row_kind], or [None] when the
@@ -663,7 +664,7 @@ let rec rung_of (plan : Logical.t) : rung =
   | Scalar_literal _ -> Scalar
   | Row_literal _ -> Row
   | Catalog_source -> Catalog
-  | Type_op _ -> Kind
+  | Type_op _ | Relation_type_literal _ | Row_type_literal _ -> Kind
   | Unqualify { input } -> (
       match rung_of input with
       | (Relation | Row) as inherited -> inherited
@@ -681,7 +682,9 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Relation_literal { kind; rows } -> check_relation_literal ~kind ~rows
   | Create_table_empty { table_name; kind } ->
       check_create_table_empty ~table_name kind
-  | Scalar_literal _ | Row_literal _ | Drop_table _ | Catalog_source -> []
+  | Scalar_literal _ | Row_literal _ | Relation_type_literal _
+  | Row_type_literal _ | Drop_table _ | Catalog_source ->
+      []
   | Type_op { input } -> collect_errors ~catalog input
   | Create_table_seeded { table_name; source } ->
       let source_errors = collect_errors ~catalog source in

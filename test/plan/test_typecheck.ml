@@ -801,6 +801,27 @@ let test_restrict_over_row_input_reports_structured_error () =
       Alcotest.(check error_list_testable)
         "structured restrict rung error" expected errors
 
+let test_restrict_over_type_literal_reports_a_kind_input () =
+  let plan : Logical.t =
+    Restrict
+      {
+        input =
+          Relation_type_literal
+            {
+              row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
+              refinements = [];
+            };
+        predicate = Literal (Scalar.Bool true);
+      }
+  in
+  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Restrict_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable)
+        "restrict over a type"
+        [ Restrict_input_wrong_rung { actual = Kind } ]
+        errors
+
 let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
   let error : Typecheck.error = Restrict_input_wrong_rung { actual = Row } in
   Alcotest.(check string)
@@ -1263,6 +1284,8 @@ let () =
           Alcotest.test_case
             "Restrict over a row input produces a structured error" `Quick
             test_restrict_over_row_input_reports_structured_error;
+          Alcotest.test_case "Restrict over a type literal reports a kind input"
+            `Quick test_restrict_over_type_literal_reports_a_kind_input;
           Alcotest.test_case "Restrict rung error renders with Restrict prefix"
             `Quick test_restrict_input_wrong_rung_renders_with_restrict_prefix;
           Alcotest.test_case

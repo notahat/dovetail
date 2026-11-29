@@ -22,11 +22,17 @@ type t =
   | NestedLoopJoin of { left : t; right : t; predicate : Expression.t }
   | Project of { input : t; columns : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
+  | Relation_type_literal of Relation.kind
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
+  | Row_type_literal of Row.kind
   | Scalar_literal of Scalar.value
   | Tables of { input : t }
   | Type_op of { input : t }
   | Unqualify of { input : t }
+
+(* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
+let column_names (row_kind : Row.kind) =
+  String.concat ", " (List.map (fun (field : Row.field) -> field.name) row_kind)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
@@ -97,6 +103,9 @@ let rec format_at formatter indent plan =
         prefix
         (String.concat ", " columns)
         (List.length rows)
+  | Relation_type_literal kind ->
+      Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix
+        (column_names kind.row_kind)
   | Row_literal { fields } ->
       let format_field formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
@@ -107,6 +116,9 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sRowLiteral(%a)@\n" prefix
         (Format.pp_print_list ~pp_sep:separator format_field)
         fields
+  | Row_type_literal row_kind ->
+      Format.fprintf formatter "%sRowTypeLiteral(columns=%s)@\n" prefix
+        (column_names row_kind)
   | Scalar_literal value ->
       Format.fprintf formatter "%sScalarLiteral(%a)@\n" prefix Scalar.format
         value
@@ -215,10 +227,10 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          every other operator, so no plan reaches this arm. *)
       assert false
   | Tables _ -> tables_result_kind
-  | Type_op _ ->
-      (* A [Type_op] yields a kind, not a relation, so it has no relation
-         kind of its own. [Lower] rejects a [type] over a [type], and
-         [Typecheck] rejects a kind input to every other operator, so no
+  | Type_op _ | Relation_type_literal _ | Row_type_literal _ ->
+      (* These yield a type, not a relation, so they have no relation kind
+         of their own. [Lower] rejects a [type] over a type, and
+         [Typecheck] rejects a type input to every other operator, so no
          plan reaches this arm. *)
       assert false
   | Unqualify { input } -> (

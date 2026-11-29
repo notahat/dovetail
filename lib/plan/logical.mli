@@ -98,6 +98,15 @@ type t =
           pipeline's root only; the row's kind is derived eagerly from the
           values' scalar kinds and the references' qualifiers. Reports [`Read]
           from {!required_access}. *)
+  | Relation_type_literal of Relation.kind
+      (** [Relation_type_literal kind] is a pipeline whose source is the
+          relation type [kind] itself, written as a literal, so it yields a type
+          rather than rows. A leaf with no storage involved. Reports [`Read]
+          from {!required_access}. *)
+  | Row_type_literal of Row.kind
+      (** [Row_type_literal row_kind] is a pipeline whose source is the row type
+          [row_kind] itself, written as a literal. Like [Relation_type_literal],
+          a leaf that yields a type. *)
   | Catalog_source
       (** [Catalog_source] yields the database's catalog: every table's name
           paired with a relation carrying its rows. A nullary leaf source.

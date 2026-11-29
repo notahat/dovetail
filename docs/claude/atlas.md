@@ -51,15 +51,16 @@ crosscut.
 
 ## Operators
 
-**Logical IR** — `Plan.Logical.t` (`plan/logical.ml`), 15 constructors,
+**Logical IR** — `Plan.Logical.t` (`plan/logical.ml`), 17 constructors,
 describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 `Relation_literal`, `Insert`, `Unqualify`, `Type_op` (kind-of input),
-`Scalar_literal`, `Row_literal`, `Drop_table`, `Create_table_empty`,
-`Create_table_seeded`, `Catalog_source`, `Tables`. **No `Join`** — a join is
+`Scalar_literal`, `Row_literal`, `Relation_type_literal`,
+`Row_type_literal` (a type written as a literal), `Drop_table`,
+`Create_table_empty`, `Create_table_seeded`, `Catalog_source`, `Tables`. **No `Join`** — a join is
 `Restrict(CrossProduct …)` and is lowered to a join operator by Translate.
 
 **Physical IR + evaluator** — `Plan.Physical.t` (`plan/physical.ml`),
-18 constructors, describes *how*. Each is evaluated by one
+20 constructors, describes *how*. Each is evaluated by one
 `eval_<op>.ml` in `lib/execution/` (`Eval.eval` dispatches over the match):
 
 | Physical constructor | Eval file | Notes |
@@ -78,6 +79,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `Relation_literal` | `eval_relation_literal.ml` | |
 | `Row_literal` | `eval_row_literal.ml` | |
 | `Scalar_literal` | *(inline in `eval.ml`)* | no dedicated file |
+| `Relation_type_literal`, `Row_type_literal` | *(inline in `eval.ml`)* | yield the type they hold |
 | `Insert` | `eval_insert.ml` | |
 | `Create_table_empty` | `eval_create_table_empty.ml` | |
 | `Create_table_seeded` | `eval_create_table_seeded.ml` | |

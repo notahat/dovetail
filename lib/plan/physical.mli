@@ -122,6 +122,11 @@ type t =
           of [kind.row_kind]'s fields. The empty form ([rows = []]) is valid
           because the kind is declared directly, not inferred from a first row.
           {!Eval} uses [kind] directly. *)
+  | Relation_type_literal of Relation.kind
+      (** [Relation_type_literal kind] yields [kind] itself, as a
+          {!Term.Relation_kind}, with no storage or cursors. Sits at a plan's
+          root only; {!kind_of} has no relation kind to give for it, since its
+          result is a type. *)
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
       (** [Row_literal { fields }] yields the literal row directly — no storage,
           no cursors. Each entry pairs a column reference (qualified
@@ -133,6 +138,10 @@ type t =
           is a row value, not a relation. The [Type_op] evaluator handles a
           [Row_literal] input specially, computing the corresponding {!Row.kind}
           directly. *)
+  | Row_type_literal of Row.kind
+      (** [Row_type_literal row_kind] yields [row_kind] itself, as a
+          {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
+          root only. *)
   | Scalar_literal of Scalar.value
       (** [Scalar_literal value] yields the literal [value] directly — no
           storage, no cursors. {!Eval} hands it down the pipe as a

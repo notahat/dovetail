@@ -44,7 +44,9 @@ let rec eval environment transaction plan continue =
         ~columns continue
   | Relation_literal { kind; rows } ->
       Eval_relation_literal.evaluate ~kind ~rows continue
+  | Relation_type_literal kind -> continue (Term.Relation_kind kind)
   | Row_literal { fields } -> Eval_row_literal.evaluate fields continue
+  | Row_type_literal row_kind -> continue (Term.Row_kind row_kind)
   | Scalar_literal value -> continue (Term.Scalar_value value)
   | Tables { input } ->
       Eval_tables.evaluate ~eval environment transaction ~input continue

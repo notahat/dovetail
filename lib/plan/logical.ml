@@ -17,6 +17,8 @@ type t =
   | Create_table_empty of { table_name : string; kind : Relation.kind }
   | Create_table_seeded of { table_name : string; source : t }
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
+  | Relation_type_literal of Relation.kind
+  | Row_type_literal of Row.kind
   | Catalog_source
   | Tables of { input : t }
 
@@ -37,6 +39,7 @@ let rec required_access = function
   | Type_op { input } -> required_access input
   | Scalar_literal _ -> `Read
   | Row_literal _ -> `Read
+  | Relation_type_literal _ | Row_type_literal _ -> `Read
   | Drop_table _ -> `Write
   | Create_table_empty _ -> `Write
   | Create_table_seeded { source; _ } ->
@@ -46,6 +49,10 @@ let rec required_access = function
 
 and access_max left right =
   match (left, right) with `Write, _ | _, `Write -> `Write | _ -> `Read
+
+(* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
+let column_names (row_kind : Row.kind) =
+  String.concat ", " (List.map (fun (field : Row.field) -> field.name) row_kind)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Mirrors [Physical.format_at]: one header line per operator, inputs
@@ -99,6 +106,12 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sRowLiteral(%a)@\n" prefix
         (Format.pp_print_list ~pp_sep:separator format_field)
         fields
+  | Relation_type_literal kind ->
+      Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix
+        (column_names kind.row_kind)
+  | Row_type_literal row_kind ->
+      Format.fprintf formatter "%sRowTypeLiteral(columns=%s)@\n" prefix
+        (column_names row_kind)
   | Drop_table { table_name } ->
       Format.fprintf formatter "%sDropTable(%s)@\n" prefix table_name
   | Create_table_empty { table_name; kind } ->

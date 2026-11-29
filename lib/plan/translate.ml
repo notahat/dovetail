@@ -321,6 +321,8 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
   | Type_op { input } -> Type_op { input = translate_relation ~catalog input }
   | Scalar_literal value -> Scalar_literal value
   | Row_literal { fields } -> Row_literal { fields }
+  | Relation_type_literal kind -> Relation_type_literal kind
+  | Row_type_literal row_kind -> Row_type_literal row_kind
   | Drop_table { table_name } -> Drop_table { table_name }
   | Create_table_empty { table_name; kind } ->
       Create_table_empty { table_name; kind }

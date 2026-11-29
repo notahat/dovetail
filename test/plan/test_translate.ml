@@ -259,6 +259,21 @@ let test_catalog_source_translates_through () =
     "Logical.Catalog_source -> Physical.Catalog_source" Physical.Catalog_source
     physical
 
+let test_type_literals_translate_through () =
+  let row_kind : Dovetail_core.Row.kind =
+    [ { name = "id"; kind = Int64; qualifier = None } ]
+  in
+  let relation_kind : Dovetail_core.Relation.kind =
+    { row_kind; refinements = [ Primary_key [ "id" ] ] }
+  in
+  Alcotest.(check physical_testable)
+    "relation type" (Physical.Relation_type_literal relation_kind)
+    (Translate.translate ~catalog:noop_catalog
+       (Relation_type_literal relation_kind));
+  Alcotest.(check physical_testable)
+    "row type" (Physical.Row_type_literal row_kind)
+    (Translate.translate ~catalog:noop_catalog (Row_type_literal row_kind))
+
 let test_tables_translates_through () =
   let logical : Logical.t = Tables { input = Catalog_source } in
   let physical = Translate.translate ~catalog:noop_catalog logical in
@@ -491,6 +506,8 @@ let () =
           Alcotest.test_case
             "translates Logical.Catalog_source through unchanged" `Quick
             test_catalog_source_translates_through;
+          Alcotest.test_case "translates type literals through unchanged" `Quick
+            test_type_literals_translate_through;
           Alcotest.test_case
             "translates Logical.Tables, recursing into its input" `Quick
             test_tables_translates_through;
