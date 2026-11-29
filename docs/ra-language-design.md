@@ -1,7 +1,9 @@
 # RA language redesign
 
-Status: design in progress. This describes the language we intend to build,
-not the one in the code today. Nothing here is implemented yet.
+Status: implemented, and the REPL's RA language, apart from multi-line input
+and the gaps listed under "Known rough edges" in
+[`ra-implementation-plan.md`](ra-implementation-plan.md). Where this doc says
+"current" or "today", it means the RA language before this redesign.
 
 ## Goals
 

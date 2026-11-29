@@ -168,7 +168,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | CLI options / flag constants / default env path | `Cli.options`, `Cli.*_flag`, `Cli.default_environment_path` (`frontend/cli.ml`) |
 | REPL loop / orchestration | `Repl.run`, `Repl.process_line` (`frontend/repl.ml`) — see flow-spine |
 | Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
-| Result rendering choice (SQL table vs RA canonical vs redesigned RA literal) | `Repl.format_term` |
+| Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |
 | RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
 | psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |
 | `--demo-data` seed script | `Demo_data.script`, `Demo_data.run` (`frontend/demo_data.ml`) |

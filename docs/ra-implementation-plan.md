@@ -1,7 +1,11 @@
 # RA redesign: implementation plan
 
-Status: in progress; steps marked **Done** are complete. This plans how to build the language
-described in [`ra-language-design.md`](ra-language-design.md). The detail of
+Status: the switch-over is done, through step 31: the new syntax is the REPL's
+only RA language, and the old surface is deleted. Step 32, multi-line input,
+is still to do. Steps marked **Done** are complete. This plans how to build
+the language described in [`ra-language-design.md`](ra-language-design.md),
+and the Strategy section describes the switch-over as it was planned, with
+the temporary names it used. The detail of
 finished steps lives in the git log; this doc keeps a line or two for each,
 plus what's left and the rough edges still open.
 
@@ -285,6 +289,9 @@ steps 28 to 31 needs multi-line input.
           printer, folded back into `Relation.format`.
 31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
+    **Done.** Most of the navigation docs changed with the step 30 commits
+    that made them stale. This step caught the rest, in CLAUDE.md's error
+    message rules and the atlas's rendering row.
 
 ## Multi-line input
 

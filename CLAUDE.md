@@ -113,9 +113,7 @@ from that paragraph.
   type, the prefix names its kind (`relation literal: ...`,
   `row type: ...`). The prefix names the user-facing concept, not the
   module: `Eval_drop_table` is implementation detail, but the user typed
-  `drop`, so its errors start `drop:`. Where the two syntaxes spell an
-  operator differently, the prefix follows the redesigned one
-  (`create`, not the old `create table`).
+  `drop`, so its errors start `drop:`.
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
   the prefix (`Projection.resolve: ...`, `Relation.assemble_tuple: ...`).
