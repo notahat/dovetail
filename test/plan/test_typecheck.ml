@@ -828,6 +828,12 @@ let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
     "rendered restrict rung error"
     "Restrict: expected a relation input, got row" (Typecheck.render error)
 
+let test_wrong_rung_error_calls_a_kind_a_type () =
+  let error : Typecheck.error = Restrict_input_wrong_rung { actual = Kind } in
+  Alcotest.(check string)
+    "rendered restrict rung error"
+    "Restrict: expected a relation input, got type" (Typecheck.render error)
+
 let test_project_over_scalar_input_reports_structured_error () =
   let plan : Logical.t =
     Project
@@ -1288,6 +1294,8 @@ let () =
             `Quick test_restrict_over_type_literal_reports_a_kind_input;
           Alcotest.test_case "Restrict rung error renders with Restrict prefix"
             `Quick test_restrict_input_wrong_rung_renders_with_restrict_prefix;
+          Alcotest.test_case "wrong-rung error calls a kind a type" `Quick
+            test_wrong_rung_error_calls_a_kind_a_type;
           Alcotest.test_case
             "Project over a scalar input produces a structured error" `Quick
             test_project_over_scalar_input_reports_structured_error;

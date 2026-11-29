@@ -17,9 +17,17 @@ type t =
       heading : heading_attribute list;
       rows : Dovetail_core.Scalar.value list list;
     }
+  | Row_type of attribute_type list
+  | Relation_type of {
+      attribute_types : attribute_type list;
+      key : Dovetail_core.Row.column_reference list;
+    }
 
 and argument = { label : string option; value : t }
 and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
+
+and attribute_type =
+  Dovetail_core.Row.column_reference * Dovetail_core.Scalar.kind
 
 and heading_attribute = {
   attribute : Dovetail_core.Row.column_reference;

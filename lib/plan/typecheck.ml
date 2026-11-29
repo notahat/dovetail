@@ -130,7 +130,7 @@ let render_rung : rung -> string = function
   | Row -> "row"
   | Relation -> "relation"
   | Catalog -> "catalog"
-  | Kind -> "kind"
+  | Kind -> "type"
 
 let render = function
   | Insert_column_mismatch { table_name; missing; extra } ->

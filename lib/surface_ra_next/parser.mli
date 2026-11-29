@@ -4,7 +4,7 @@
     call without parentheses, optionally followed by pipeline stages.
 
     - A value is a bare name, a qualified name, a literal, a row, a relation, a
-      call, or an expression in parentheses. The parentheses only group, so they
+      type, a call, or an expression in parentheses. The parentheses only group, so they
       leave no node in the AST.
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
@@ -30,6 +30,13 @@
       literals in parentheses. There may be no rows, as in
       [{id: int64 key}[]]. Braces not directly followed by [[] are a row, so
       [{id, name}] and [{id} [(1)]] are errors asking for a value.
+    - A row type is braces whose first attribute has a type, not directly
+      followed by [[], as in [{id: int64, name: string}]. Every attribute
+      needs a type, and none can be marked [key].
+    - A relation type is a row type in brackets, as in
+      [[{id: int64 key, name: string}]]. Its attributes may be marked [key].
+      Brackets whose first braces start with a typed attribute hold a relation
+      type, so [[{id: int64}, {id: 1}]] is an error.
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
       Comparisons don't chain, so [1 < id < 3] is an error.
     - A boolean expression combines comparisons, or single values, with [not],

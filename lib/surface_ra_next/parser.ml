@@ -241,6 +241,43 @@ let heading entries =
   in
   all_or_first_error (List.map heading_attribute entries)
 
+(* Whether [entries] start with a typed attribute, as [{id: int64}] does,
+   which makes them a type rather than a row. *)
+let starts_with_a_type entries =
+  match entries with { annotation = Type _; _ } :: _ -> true | _ -> false
+
+(* [entry]'s attribute and type, or an error naming an attribute with no
+   type. *)
+let attribute_type entry =
+  match entry with
+  | { annotation = Type kind; attribute; _ } -> Ok (attribute, kind)
+  | { annotation = No_annotation | Value _; attribute; _ } ->
+      Error
+        (Printf.sprintf "expected a type for %s"
+           (Row.format_column_reference attribute))
+
+(* [entries] as a row type, or a failure naming the first entry that can't
+   belong to one. *)
+let row_type entries =
+  let checked_attribute_type entry =
+    if entry.is_key then Error "a row type can't have a key"
+    else attribute_type entry
+  in
+  all_or_first_error (List.map checked_attribute_type entries)
+  >>| fun attribute_types -> Ast.Row_type attribute_types
+
+(* [entries] as a relation type, or a failure naming the first attribute
+   with no type. *)
+let relation_type entries =
+  all_or_first_error (List.map attribute_type entries)
+  >>| fun attribute_types ->
+  let key =
+    List.filter_map
+      (fun entry -> if entry.is_key then Some entry.attribute else None)
+      entries
+  in
+  Ast.Relation_type { attribute_types; key }
+
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
 let positional_row =
@@ -254,23 +291,32 @@ let positional_rows =
   >>= ( function Some ']' -> return [] | _ -> comma_separated positional_row )
   <* whitespace <* expect ']'
 
-(* Something starting with braces: a row literal, as in [{id: 1}], or a
-   positional relation literal, whose heading is directly followed by its
-   rows in brackets, as in [{id key, name}[(1, "Alice"), (2, "Bob")]]. *)
-let row_or_positional_relation =
+(* Something starting with braces: a row literal, as in [{id: 1}], a row
+   type, as in [{id: int64}], or a positional relation literal, whose
+   heading is directly followed by its rows in brackets, as in
+   [{id key, name}[(1, "Alice"), (2, "Bob")]]. *)
+let braced_value =
   braces >>= fun entries ->
   peek_char >>= function
   | Some '[' ->
       heading entries >>= fun heading ->
       positional_rows >>| fun rows -> Ast.Positional_relation { heading; rows }
+  | _ when starts_with_a_type entries -> row_type entries
   | _ -> row_fields entries >>| fun fields -> Ast.Row fields
 
-(* A relation literal with named rows: one or more comma-separated rows in
-   brackets, as in [[{id: 1}, {id: 2}]]. *)
-let relation =
-  char '[' *> commit *> whitespace *> comma_separated (braces >>= row_fields)
+(* Something in brackets: a relation type, which is one typed heading, as in
+   [[{id: int64 key}]], or a relation literal with one or more
+   comma-separated named rows, as in [[{id: 1}, {id: 2}]]. *)
+let bracketed_value =
+  char '[' *> commit *> whitespace *> braces >>= fun first_entries ->
+  (if starts_with_a_type first_entries then relation_type first_entries
+   else
+     row_fields first_entries >>= fun first_row ->
+     many
+       (whitespace *> char ',' *> commit *> whitespace *> (braces >>= row_fields)
+       )
+     >>| fun rest -> Ast.Relation (first_row :: rest))
   <* whitespace <* expect ']'
-  >>| fun rows -> Ast.Relation rows
 
 (* Succeeds when the input starts a value, rather than an operator, a comma,
    a closing parenthesis or the end of the input. Consumes input when it
@@ -299,7 +345,7 @@ let named_value argument_expression =
       *> fail "a call inside an argument needs parentheses"
   <|> return (Ast.Name first)
 
-(* A single value: a constant, a row, a relation, a parenthesised
+(* A single value: a constant, a row, a relation, a type, a parenthesised
    expression, or something starting with a name. Parentheses only group, so
    they leave no node. [expression] parses the expression inside grouping
    parentheses, and [argument_expression] each argument of a call. *)
@@ -307,8 +353,8 @@ let value ~expression ~argument_expression =
   let literal = scalar >>| fun value -> Ast.Literal value in
   peek_char >>= function
   | Some ('"' | '-' | '0' .. '9') -> literal
-  | Some '{' -> row_or_positional_relation
-  | Some '[' -> relation
+  | Some '{' -> braced_value
+  | Some '[' -> bracketed_value
   | Some '(' ->
       char '(' *> commit *> whitespace *> expression <* whitespace <* expect ')'
   | Some character when is_letter character ->

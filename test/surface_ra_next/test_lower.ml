@@ -431,6 +431,54 @@ let test_rejects_an_empty_relation_missing_a_type () =
          rows = [];
        })
 
+let test_lowers_a_row_type_to_a_row_type_literal () =
+  Alcotest.check logical_testable "{id: int64, name: string}"
+    (Row_type_literal
+       [
+         { qualifier = None; name = "id"; kind = Int64 };
+         { qualifier = None; name = "name"; kind = String };
+       ])
+    (Lower.lower (Row_type [ (id, Int64); (name, String) ]))
+
+let test_rejects_a_row_type_with_a_repeated_attribute () =
+  check_lowering_fails "repeated" "Row type: attribute id appears twice"
+    (Row_type [ (id, Int64); (id, String) ])
+
+let test_lowers_a_relation_type_to_a_relation_type_literal () =
+  Alcotest.check logical_testable "[{id: int64 key, name: string}]"
+    (Relation_type_literal
+       {
+         row_kind =
+           [
+             { qualifier = None; name = "id"; kind = Int64 };
+             { qualifier = None; name = "name"; kind = String };
+           ];
+         refinements = [ Primary_key [ "id" ] ];
+       })
+    (Lower.lower
+       (Relation_type
+          { attribute_types = [ (id, Int64); (name, String) ]; key = [ id ] }))
+
+let test_rejects_a_relation_type_with_a_repeated_attribute () =
+  check_lowering_fails "repeated" "Relation type: attribute id appears twice"
+    (Relation_type { attribute_types = [ (id, Int64); (id, Int64) ]; key = [] })
+
+let test_rejects_the_type_of_a_type_literal () =
+  check_lowering_fails "type of a row type" "type: input is already a type"
+    (call "type" [ positional (Row_type [ (id, Int64) ]) ]);
+  check_lowering_fails "type of a relation type" "type: input is already a type"
+    (call "type"
+       [
+         positional
+           (Relation_type { attribute_types = [ (id, Int64) ]; key = [] });
+       ])
+
+let test_rejects_a_type_where_an_expression_is_expected () =
+  check_lowering_fails "type predicate"
+    "restrict: expected an expression, got a type"
+    (call "restrict"
+       [ positional users; positional (Row_type [ (id, Int64) ]) ])
+
 let () =
   Alcotest.run "ra_next_lower"
     [
@@ -531,5 +579,20 @@ let () =
             `Quick test_lowers_an_empty_relation_to_one_with_no_rows;
           Alcotest.test_case "rejects an empty relation missing a type" `Quick
             test_rejects_an_empty_relation_missing_a_type;
+        ] );
+      ( "types",
+        [
+          Alcotest.test_case "lowers a row type to a row type literal" `Quick
+            test_lowers_a_row_type_to_a_row_type_literal;
+          Alcotest.test_case "rejects a row type with a repeated attribute"
+            `Quick test_rejects_a_row_type_with_a_repeated_attribute;
+          Alcotest.test_case "lowers a relation type to a relation type literal"
+            `Quick test_lowers_a_relation_type_to_a_relation_type_literal;
+          Alcotest.test_case "rejects a relation type with a repeated attribute"
+            `Quick test_rejects_a_relation_type_with_a_repeated_attribute;
+          Alcotest.test_case "rejects the type of a type literal" `Quick
+            test_rejects_the_type_of_a_type_literal;
+          Alcotest.test_case "rejects a type where an expression is expected"
+            `Quick test_rejects_a_type_where_an_expression_is_expected;
         ] );
     ]

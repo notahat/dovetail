@@ -586,6 +586,21 @@ let test_ra_next_reads_back_a_printed_empty_relation () =
   let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
+let test_ra_next_reads_back_a_printed_relation_type () =
+  let printed =
+    first_result (run_with_input ~surface:`Ra_next [ "users | type" ])
+  in
+  let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
+  Alcotest.(check string) "round trip" printed reprinted
+
+let test_ra_next_reads_back_a_printed_row_type () =
+  let printed =
+    first_result
+      (run_with_input ~surface:`Ra_next [ "{id: 1, name: \"Alice\"} | type" ])
+  in
+  let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
+  Alcotest.(check string) "round trip" printed reprinted
+
 let test_ra_next_checks_values_against_declared_types () =
   let output =
     run_with_input ~surface:`Ra_next [ "{id: string}[(\"a\"), (2)]" ]
@@ -752,6 +767,10 @@ let () =
             test_ra_next_reads_back_a_printed_relation;
           Alcotest.test_case "ra-next reads back a printed empty relation"
             `Quick test_ra_next_reads_back_a_printed_empty_relation;
+          Alcotest.test_case "ra-next reads back a printed relation type" `Quick
+            test_ra_next_reads_back_a_printed_relation_type;
+          Alcotest.test_case "ra-next reads back a printed row type" `Quick
+            test_ra_next_reads_back_a_printed_row_type;
           Alcotest.test_case "ra-next checks values against declared types"
             `Quick test_ra_next_checks_values_against_declared_types;
         ] );

@@ -34,7 +34,7 @@ let lower_attribute (ast : Ast.t) : Row.column_reference =
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
   | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ | Row _ | Relation _
-  | Positional_relation _ ->
+  | Positional_relation _ | Row_type _ | Relation_type _ ->
       failwith "project: expected an attribute name"
 
 (* Fails on an attribute that appears twice in [attributes], qualifier and
@@ -109,22 +109,31 @@ let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
           rows = List.map (values_in_order_of ~first_row) rows;
         }
 
-(* The key of a positional relation literal with [heading]: the attributes
-   marked [key], or no key when none is marked.
+(* The refinements for a relation whose key is [key_attributes], the
+   attributes marked [key]: none when no attribute is marked.
 
    TODO(composite-pk): several marked attributes make one composite key, to
    match how the printer marks one. The design has no syntax for a composite
    key. *)
-let heading_key (heading : Ast.heading_attribute list) :
+let key_refinements (key_attributes : Row.column_reference list) :
     Relation.refinement list =
-  let key_names =
-    List.filter_map
-      (fun (heading_attribute : Ast.heading_attribute) ->
-        if heading_attribute.is_key then Some heading_attribute.attribute.name
-        else None)
-      heading
-  in
-  if key_names = [] then [] else [ Primary_key key_names ]
+  match key_attributes with
+  | [] -> []
+  | _ ->
+      [
+        Primary_key
+          (List.map
+             (fun (attribute : Row.column_reference) -> attribute.name)
+             key_attributes);
+      ]
+
+(* The attributes of [heading] marked [key]. *)
+let heading_key_attributes (heading : Ast.heading_attribute list) =
+  List.filter_map
+    (fun (heading_attribute : Ast.heading_attribute) ->
+      if heading_attribute.is_key then Some heading_attribute.attribute
+      else None)
+    heading
 
 (* The field of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type
@@ -174,9 +183,27 @@ let lower_positional_relation (heading : Ast.heading_attribute list) rows :
       kind =
         {
           row_kind = List.mapi (positional_heading_field ~first_row) heading;
-          refinements = heading_key heading;
+          refinements = key_refinements (heading_key_attributes heading);
         };
       rows;
+    }
+
+(* The fields of a type with [attribute_types]. Fails, naming [context], on
+   a repeated attribute. *)
+let type_fields ~context (attribute_types : Ast.attribute_type list) =
+  check_for_repeated_attributes ~context (List.map fst attribute_types);
+  List.map
+    (fun (attribute, kind) -> heading_field attribute kind)
+    attribute_types
+
+let lower_row_type attribute_types : Plan.Logical.t =
+  Row_type_literal (type_fields ~context:"Row type" attribute_types)
+
+let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
+  Relation_type_literal
+    {
+      row_kind = type_fields ~context:"Relation type" attribute_types;
+      refinements = key_refinements key;
     }
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
@@ -209,6 +236,8 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
   | Relation _ | Positional_relation _ ->
       failwith
         (Printf.sprintf "%s: expected an expression, got a relation" context)
+  | Row_type _ | Relation_type _ ->
+      failwith (Printf.sprintf "%s: expected an expression, got a type" context)
 
 (* The plan [ast] means in a relation position. [context] names the function
    whose argument this is, or ["Query"] for a whole query, for the error on
@@ -226,6 +255,9 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Relation rows -> lower_relation_literal rows
   | Positional_relation { heading; rows } ->
       lower_positional_relation heading rows
+  | Row_type attribute_types -> lower_row_type attribute_types
+  | Relation_type { attribute_types; key } ->
+      lower_relation_type ~attribute_types ~key
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
         (Printf.sprintf "%s: expected a relation, got an expression" context)
@@ -283,7 +315,8 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
 
 and lower_type arguments : Plan.Logical.t =
   match positional_arguments ~function_name:"type" ~count:1 arguments with
-  | [ Call { name = "type"; _ } ] -> failwith "type: input is already a type"
+  | [ (Call { name = "type"; _ } | Row_type _ | Relation_type _) ] ->
+      failwith "type: input is already a type"
   | [ input ] -> Type_op { input = lower_relation ~context:"type" input }
   | _ -> assert false (* positional_arguments checked the count *)
 

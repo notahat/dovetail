@@ -219,7 +219,7 @@ can bring their own data.
      for step 9. Repeated key values, as in `{id key}[(1), (1)]`, aren't
      rejected yet.
 9. **Type literals**: row and relation types, `key` in a relation type, types
-   in a heading, and empty relations.
+   in a heading, and empty relations. **Done**, in three parts:
    - **Typed headings and empty relations.** **Done**:
      `{id: int64 key, name}[(1, "Alice")]` and
      `{id: int64 key, name: string}[]`. An attribute's type is the
@@ -234,7 +234,15 @@ can bring their own data.
    - **Type literal plan nodes.** **Done**: `Relation_type_literal` and
      `Row_type_literal` in `Logical` and `Physical`, each a leaf that
      evaluates to the type it holds. Typecheck treats them as types, so
-     using one as a relation is a rung error. Nothing produces them yet.
+     using one as a relation is a rung error.
+   - **Row and relation types.** **Done**: `{id: int64, name: string}`
+     lowers to `Row_type_literal`, and `[{id: int64 key, name: string}]`
+     to `Relation_type_literal`, so the output of `| type` reads back in.
+     Braces whose first entry has a type are a type, so a mix such as
+     `{id: int64, name: "Alice"}` reports "expected a type for name". A
+     row type can't have a key, and `type` of a type literal is an error,
+     as `type` of `type` already was. The rung error for a type input now
+     says "got type" rather than "got kind", in both syntaxes.
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names
     collide. This replaces the `reject_qualified_source_for_target` "pipe

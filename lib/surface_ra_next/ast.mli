@@ -47,6 +47,16 @@ type t =
       (** A relation literal with a heading and positional rows, such as
           [{id key, name}[(1, "Alice"), (2, "Bob")]]. Each row's values are in
           the heading's order. *)
+  | Row_type of attribute_type list
+      (** A row type, such as [{id: int64, name: string}]: one or more
+          attributes, each with a type, in the order written. *)
+  | Relation_type of {
+      attribute_types : attribute_type list;
+      key : Dovetail_core.Row.column_reference list;
+    }
+      (** A relation type, such as [[{id: int64 key, name: string}]]. [key]
+          holds the attributes marked [key], in the order written, and is empty
+          when none is marked. *)
 
 and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written
@@ -54,6 +64,10 @@ and argument = { label : string option; value : t }
 
 and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
 (** One attribute of a row literal, with its value. *)
+
+and attribute_type =
+  Dovetail_core.Row.column_reference * Dovetail_core.Scalar.kind
+(** One attribute of a row or relation type, with its type. *)
 
 and heading_attribute = {
   attribute : Dovetail_core.Row.column_reference;

@@ -40,6 +40,18 @@ let rec describe : Ast.t -> string = function
       Printf.sprintf "Positional_relation {%s}[%s]"
         (String.concat ", " (List.map describe_heading_attribute heading))
         (String.concat ", " (List.map describe_positional_row rows))
+  | Row_type attribute_types -> "Row_type " ^ describe_types attribute_types
+  | Relation_type { attribute_types; key } ->
+      Printf.sprintf "Relation_type %s key {%s}"
+        (describe_types attribute_types)
+        (String.concat ", " (List.map Row.format_column_reference key))
+
+and describe_types attribute_types =
+  let describe_type (attribute, kind) =
+    Row.format_column_reference attribute ^ ": " ^ Scalar.kind_to_string kind
+  in
+  Printf.sprintf "{%s}"
+    (String.concat ", " (List.map describe_type attribute_types))
 
 and describe_heading_attribute
     ({ attribute; kind; is_key } : Ast.heading_attribute) =
@@ -646,6 +658,40 @@ let test_reports_a_missing_closing_parenthesis_in_a_positional_row () =
 let test_reports_a_missing_closing_bracket_after_positional_rows () =
   check_rejects_with "unclosed relation" "expected ']'" "{id}[(1)"
 
+let test_parses_a_row_type () =
+  check_parses_to "row type"
+    (Row_type [ (bare "id", Int64); (bare "name", String) ])
+    "{id: int64, name: string}"
+
+let test_rejects_a_key_in_a_row_type () =
+  check_rejects_with "key in row type" "a row type can't have a key"
+    "{id: int64 key}"
+
+let test_reports_a_value_in_a_row_type () =
+  check_rejects_with "value in row type" "expected a type for name"
+    "{id: int64, name: \"Alice\"}"
+
+let test_parses_a_relation_type () =
+  check_parses_to "relation type"
+    (Relation_type
+       {
+         attribute_types = [ (bare "id", Int64); (bare "name", String) ];
+         key = [ bare "id" ];
+       })
+    "[{id: int64 key, name: string}]"
+
+let test_parses_a_relation_type_without_a_key () =
+  check_parses_to "no key"
+    (Relation_type { attribute_types = [ (bare "active", Bool) ]; key = [] })
+    "[ { active: bool } ]"
+
+let test_reports_an_untyped_attribute_in_a_relation_type () =
+  check_rejects_with "untyped" "expected a type for name"
+    "[{id: int64 key, name}]"
+
+let test_rejects_a_second_row_after_a_relation_type () =
+  check_rejects_with "two types" "expected ']'" "[{id: int64}, {id: int64}]"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -885,5 +931,21 @@ let () =
           Alcotest.test_case
             "reports a missing closing bracket after positional rows" `Quick
             test_reports_a_missing_closing_bracket_after_positional_rows;
+        ] );
+      ( "types",
+        [
+          Alcotest.test_case "parses a row type" `Quick test_parses_a_row_type;
+          Alcotest.test_case "rejects a key in a row type" `Quick
+            test_rejects_a_key_in_a_row_type;
+          Alcotest.test_case "reports a value in a row type" `Quick
+            test_reports_a_value_in_a_row_type;
+          Alcotest.test_case "parses a relation type" `Quick
+            test_parses_a_relation_type;
+          Alcotest.test_case "parses a relation type without a key" `Quick
+            test_parses_a_relation_type_without_a_key;
+          Alcotest.test_case "reports an untyped attribute in a relation type"
+            `Quick test_reports_an_untyped_attribute_in_a_relation_type;
+          Alcotest.test_case "rejects a second row after a relation type" `Quick
+            test_rejects_a_second_row_after_a_relation_type;
         ] );
     ]
