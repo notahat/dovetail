@@ -58,15 +58,17 @@ type error =
           fires. *)
   | Unresolved_column of {
       column_reference : Row.column_reference;
-      available_row_kind : Row.kind;
+      scope : Row.kind list;
       operator : string;
     }
       (** A column reference in an operator's expression or projection does not
-          resolve to exactly one field of the operator's input row kind. Covers
-          both unknown columns (no match) and ambiguous bare references (more
-          than one match across qualifiers); the renderer distinguishes them
-          from [column_reference] against [available_row_kind]. [operator] names
-          the user-facing operator the reference appears in (for example
+          resolve, by {!Row.find_in_scope}, to exactly one field of [scope]: the
+          operator's input row kind, followed by any enclosing rows, innermost
+          first. Covers unknown columns (no match), ambiguous bare references
+          (more than one match across qualifiers), and bare names found only in
+          an enclosing row; the renderer distinguishes them by resolving
+          [column_reference] against [scope] again. [operator] names the
+          user-facing operator the reference appears in (for example
           ["restrict"], ["project"]); the renderer uses it as the error prefix.
       *)
   | Compare_kind_mismatch of {

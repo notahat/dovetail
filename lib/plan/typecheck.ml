@@ -22,7 +22,7 @@ type error =
   | Insert_repeated_column of { table_name : string; column : string }
   | Unresolved_column of {
       column_reference : Row.column_reference;
-      available_row_kind : Row.kind;
+      scope : Row.kind list;
       operator : string;
     }
   | Compare_kind_mismatch of {
@@ -169,9 +169,9 @@ let render = function
       Printf.sprintf
         "insert: into %S: two attributes named %S; project or rename one"
         table_name column
-  | Unresolved_column { column_reference; available_row_kind; operator } ->
+  | Unresolved_column { column_reference; scope; operator } ->
       let detail =
-        match Row.find_field available_row_kind column_reference with
+        match Row.find_in_scope scope column_reference with
         | Error message -> message
         (* Constructed only when resolution failed, so the lookup must
            fail the same way at render time. *)
@@ -493,18 +493,19 @@ and relation_kind_of ~catalog plan : Relation.kind =
   | Relation kind -> kind
   | Scalar _ | Row _ | Catalog _ | Kind _ -> empty_relation_kind
 
-(* Static scalar kind of [expression] under [row_kind], or [None] when the
-   kind cannot be determined cleanly (currently: an unresolved [Column]
-   reference). [Compare] / [And] / [Or] / [Not] structurally return [Bool]
-   regardless of whether their own validation passes, so kind-derivation
-   for those nodes never cascades a [None] upward. *)
-let expression_kind ~row_kind (expression : Logical.t Expression.t) :
+(* Static scalar kind of [expression] in [scope], the row kinds its names
+   resolve against, innermost first. [None] when the kind cannot be
+   determined cleanly (currently: an unresolved [Column] reference).
+   [Compare] / [And] / [Or] / [Not] structurally return [Bool] regardless of
+   whether their own validation passes, so kind-derivation for those nodes
+   never cascades a [None] upward. *)
+let expression_kind ~scope (expression : Logical.t Expression.t) :
     Scalar.kind option =
   match expression with
   | Literal value -> Some (Scalar.kind_of value)
   | Column reference -> (
-      match Row.find_field row_kind reference with
-      | Ok (_position, field) -> Some field.kind
+      match Row.find_in_scope scope reference with
+      | Ok { field; _ } -> Some field.kind
       | Error _ -> None)
   | Compare _ | And _ | Or _ | Not _ -> Some Scalar.Bool
 
@@ -512,8 +513,8 @@ let expression_kind ~row_kind (expression : Logical.t Expression.t) :
    two operand sub-expressions, then ordering-operator compatibility
    against the agreed kind. Skips the ordering check when the mismatch
    error has already fired, to avoid noise atop noise. *)
-let check_compare ~operator ~row_kind ~left ~op ~right : error list =
-  match (expression_kind ~row_kind left, expression_kind ~row_kind right) with
+let check_compare ~operator ~scope ~left ~op ~right : error list =
+  match (expression_kind ~scope left, expression_kind ~scope right) with
   | Some left_kind, Some right_kind when left_kind <> right_kind ->
       [ Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ]
   | Some shared_kind, Some _
@@ -529,8 +530,8 @@ let check_compare ~operator ~row_kind ~left ~op ~right : error list =
    operand's kind cannot be determined (currently: an unresolved [Column]),
    skips the check -- the unresolved-column error already covers it and
    speculating about the missing kind would be noise. *)
-let check_boolean_operand ~operator ~logical_op ~row_kind operand : error list =
-  match expression_kind ~row_kind operand with
+let check_boolean_operand ~operator ~logical_op ~scope operand : error list =
+  match expression_kind ~scope operand with
   | Some Scalar.Bool | None -> []
   | Some operand_kind ->
       [
@@ -541,48 +542,43 @@ let check_boolean_operand ~operator ~logical_op ~row_kind operand : error list =
    Covers unresolved column references at every [Column] node, per-[Compare]
    kind and ordering checks, and [And] / [Or] / [Not] operand-kind checks.
    [operator] becomes the user-facing prefix on every error emitted by this
-   walk. *)
-let rec check_expression ~operator ~row_kind
-    (expression : Logical.t Expression.t) : error list =
+   walk. [scope] is the row kinds names resolve against, innermost first. *)
+let rec check_expression ~operator ~scope (expression : Logical.t Expression.t)
+    : error list =
   match expression with
   | Literal _ -> []
   | Column reference -> (
-      match Row.find_field row_kind reference with
+      match Row.find_in_scope scope reference with
       | Ok _ -> []
       | Error _ ->
           [
-            Unresolved_column
-              {
-                column_reference = reference;
-                available_row_kind = row_kind;
-                operator;
-              };
+            Unresolved_column { column_reference = reference; scope; operator };
           ])
   | Compare { left; op; right } ->
-      let left_errors = check_expression ~operator ~row_kind left in
-      let right_errors = check_expression ~operator ~row_kind right in
-      let compare_errors = check_compare ~operator ~row_kind ~left ~op ~right in
+      let left_errors = check_expression ~operator ~scope left in
+      let right_errors = check_expression ~operator ~scope right in
+      let compare_errors = check_compare ~operator ~scope ~left ~op ~right in
       left_errors @ right_errors @ compare_errors
   | And (left, right) ->
-      check_expression ~operator ~row_kind left
-      @ check_expression ~operator ~row_kind right
-      @ check_boolean_operand ~operator ~logical_op:"and" ~row_kind left
-      @ check_boolean_operand ~operator ~logical_op:"and" ~row_kind right
+      check_expression ~operator ~scope left
+      @ check_expression ~operator ~scope right
+      @ check_boolean_operand ~operator ~logical_op:"and" ~scope left
+      @ check_boolean_operand ~operator ~logical_op:"and" ~scope right
   | Or (left, right) ->
-      check_expression ~operator ~row_kind left
-      @ check_expression ~operator ~row_kind right
-      @ check_boolean_operand ~operator ~logical_op:"or" ~row_kind left
-      @ check_boolean_operand ~operator ~logical_op:"or" ~row_kind right
+      check_expression ~operator ~scope left
+      @ check_expression ~operator ~scope right
+      @ check_boolean_operand ~operator ~logical_op:"or" ~scope left
+      @ check_boolean_operand ~operator ~logical_op:"or" ~scope right
   | Not operand ->
-      check_expression ~operator ~row_kind operand
-      @ check_boolean_operand ~operator ~logical_op:"not" ~row_kind operand
+      check_expression ~operator ~scope operand
+      @ check_boolean_operand ~operator ~logical_op:"not" ~scope operand
 
 (* Check that the top expression in a predicate position has scalar kind
    [Bool]. Emits at most one [Predicate_not_boolean]. As with
    {!check_boolean_operand}, an unknown kind (unresolved column at the top
    level) skips the check. *)
-let check_predicate_kind ~operator ~row_kind expression : error list =
-  match expression_kind ~row_kind expression with
+let check_predicate_kind ~operator ~scope expression : error list =
+  match expression_kind ~scope expression with
   | Some Scalar.Bool | None -> []
   | Some actual_kind ->
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
@@ -623,11 +619,7 @@ let check_column_references ~operator ~row_kind references : error list =
       | Error _ ->
           Some
             (Unresolved_column
-               {
-                 column_reference = reference;
-                 available_row_kind = row_kind;
-                 operator;
-               }))
+               { column_reference = reference; scope = [ row_kind ]; operator }))
     references
 
 (* Walk one row of a [Relation_literal], pairing each cell's value with the
@@ -914,14 +906,12 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       let input_errors = collect_errors ~catalog input in
       match rung_of ~catalog input with
       | Relation ->
-          let input_row_kind = (relation_kind_of ~catalog input).row_kind in
+          let scope = [ (relation_kind_of ~catalog input).row_kind ] in
           let predicate_errors =
-            check_expression ~operator:"restrict" ~row_kind:input_row_kind
-              predicate
+            check_expression ~operator:"restrict" ~scope predicate
           in
           let predicate_kind_errors =
-            check_predicate_kind ~operator:"restrict" ~row_kind:input_row_kind
-              predicate
+            check_predicate_kind ~operator:"restrict" ~scope predicate
           in
           input_errors @ predicate_errors @ predicate_kind_errors
       | actual -> input_errors @ [ Restrict_input_wrong_rung { actual } ])

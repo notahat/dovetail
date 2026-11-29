@@ -546,7 +546,10 @@ Smaller findings from the same review:
       with its qualifier, even when that row lacks the name.
     - **Typecheck** checks expressions against a scope, and
       `Unresolved_column` holds it. Passing enclosing rows into
-      `collect_errors` waits for step 19.
+      `collect_errors` waits for step 19. **Done**: `restrict` and
+      projections pass a one-row scope, so every message is unchanged, and
+      the "qualify it" message is tested by rendering an error with a
+      two-row scope.
     - **`Eval_expression.resolve`** takes the enclosing rows, read once
       when the closure is built. Its callers pass none until step 19.
 19. **`exists`**, re-evaluated once per outer row. No optimization.

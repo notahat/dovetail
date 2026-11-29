@@ -349,7 +349,7 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
       Unresolved_column
         {
           column_reference = { qualifier = None; name = "missing" };
-          available_row_kind = two_column_row_kind;
+          scope = [ two_column_row_kind ];
           operator = "restrict";
         };
     ]
@@ -365,7 +365,7 @@ let test_restrict_unknown_column_renders_with_restrict_prefix () =
     Unresolved_column
       {
         column_reference = { qualifier = None; name = "missing" };
-        available_row_kind = two_column_row_kind;
+        scope = [ two_column_row_kind ];
         operator = "restrict";
       }
   in
@@ -378,7 +378,7 @@ let test_restrict_qualified_unknown_renders_dotted () =
     Unresolved_column
       {
         column_reference = { qualifier = Some "users"; name = "id" };
-        available_row_kind = two_column_row_kind;
+        scope = [ two_column_row_kind ];
         operator = "restrict";
       }
   in
@@ -429,10 +429,12 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
       Unresolved_column
         {
           column_reference = { qualifier = None; name = "id" };
-          available_row_kind =
+          scope =
             [
-              { name = "id"; kind = Int64; qualifier = Some "left" };
-              { name = "id"; kind = Int64; qualifier = Some "right" };
+              [
+                { name = "id"; kind = Int64; qualifier = Some "left" };
+                { name = "id"; kind = Int64; qualifier = Some "right" };
+              ];
             ];
           operator = "restrict";
         };
@@ -683,7 +685,7 @@ let test_project_with_unresolved_column_reports_structured_error () =
       Unresolved_column
         {
           column_reference = { qualifier = None; name = "missing" };
-          available_row_kind = two_column_row_kind;
+          scope = [ two_column_row_kind ];
           operator = "project";
         };
     ]
@@ -713,13 +715,13 @@ let test_project_emits_one_error_per_unresolved_column () =
       Unresolved_column
         {
           column_reference = { qualifier = None; name = "missing_one" };
-          available_row_kind = two_column_row_kind;
+          scope = [ two_column_row_kind ];
           operator = "project";
         };
       Unresolved_column
         {
           column_reference = { qualifier = None; name = "missing_two" };
-          available_row_kind = two_column_row_kind;
+          scope = [ two_column_row_kind ];
           operator = "project";
         };
     ]
@@ -826,7 +828,7 @@ let test_project_unknown_column_renders_with_project_prefix () =
     Unresolved_column
       {
         column_reference = { qualifier = None; name = "missing" };
-        available_row_kind = two_column_row_kind;
+        scope = [ two_column_row_kind ];
         operator = "project";
       }
   in
@@ -1447,10 +1449,12 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
     Unresolved_column
       {
         column_reference = { qualifier = None; name = "id" };
-        available_row_kind =
+        scope =
           [
-            { name = "id"; kind = Int64; qualifier = Some "left" };
-            { name = "id"; kind = Int64; qualifier = Some "right" };
+            [
+              { name = "id"; kind = Int64; qualifier = Some "left" };
+              { name = "id"; kind = Int64; qualifier = Some "right" };
+            ];
           ];
         operator = "restrict";
       }
@@ -1459,6 +1463,23 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
     "rendered ambiguous"
     "restrict: ambiguous column reference \"id\": matches \"left.id\" and \
      \"right.id\""
+    (Typecheck.render error)
+
+let test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint () =
+  let enclosing_row_kind : Row.kind =
+    [ { name = "email"; kind = String; qualifier = Some "users" } ]
+  in
+  let error : Typecheck.error =
+    Unresolved_column
+      {
+        column_reference = { qualifier = None; name = "email" };
+        scope = [ two_column_row_kind; enclosing_row_kind ];
+        operator = "restrict";
+      }
+  in
+  Alcotest.(check string)
+    "rendered qualify hint"
+    "restrict: no attribute \"email\"; qualify it to refer to an enclosing row"
     (Typecheck.render error)
 
 (* A well-formed two-column kind with a single-column primary key. The
@@ -1754,6 +1775,10 @@ let () =
             test_restrict_with_ambiguous_bare_reference_reports_structured_error;
           Alcotest.test_case "ambiguous bare reference renders with match list"
             `Quick test_restrict_ambiguous_bare_renders_with_match_list;
+          Alcotest.test_case
+            "unresolved column in an enclosing row renders the qualify hint"
+            `Quick
+            test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint;
         ] );
       ( "project unresolved column",
         [
