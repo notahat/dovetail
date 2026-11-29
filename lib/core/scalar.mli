@@ -34,17 +34,13 @@ val kind_to_string : kind -> string
     This is the one spelling a user sees for a type, in result headings and
     error messages alike. *)
 
-val format_kind : Format.formatter -> kind -> unit
-(** [format_kind formatter kind] writes [kind] to [formatter], spelled as
-    {!kind_to_string} spells it. *)
-
 val format : Format.formatter -> value -> unit
 (** [format formatter value] writes [value] to [formatter] in source-like form:
     [Int64] as bare digits (with leading [-] for negatives), [String] wrapped in
     double quotes with no escape processing, [Bool] as the lowercase keyword
     [true] or [false]. A string containing a double quote or a backslash does
-    not round-trip: the redesigned RA parser reads backslash escapes for both,
-    but [format] writes the text unchanged. *)
+    not round-trip: the RA parser reads backslash escapes for both, but [format]
+    writes the text unchanged. *)
 
 val to_string : value -> string
 (** [to_string value] is [Format.asprintf "%a" format value]. Convenience for

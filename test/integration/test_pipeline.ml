@@ -288,21 +288,20 @@ let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
 (* Evaluate [plan] against the populated fixture and render the result
    the way Repl does, returning the rendered string for substring
    assertions. Used by the IndexedNestedLoopJoin pipeline test, which
-   has no parser path yet. *)
+   builds its plan by hand. *)
 let render_plan_against_fixture plan =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Execution.Eval.eval_read environment transaction plan
-        (expect_relation (fun relation ->
-             with_captured_formatter @@ fun formatter ->
-             Relation.format formatter relation)))
+      with_captured_formatter @@ fun formatter ->
+      Execution.Eval.eval_read environment transaction plan (fun term ->
+          format_term formatter term))
 
 let test_indexed_nested_loop_join_renders_matched_pairs () =
   (* Hand-built plan: stream [orders], probe [users] by
-     [orders.user_id]. No parser path yet, so this test exercises Eval
-     + Relation.format without going through the parser. The assertions
-     cover the rendered column headers and every (user, order) pair
-     the join should produce. *)
+     [orders.user_id], so this test exercises Eval and the printer without
+     going through the parser. The assertions cover the rendered heading,
+     where only the colliding [id]s keep their qualifiers, and every
+     (user, order) pair the join should produce. *)
   let plan : Plan.Physical.t =
     Plan.Physical.IndexedNestedLoopJoin
       {
@@ -321,11 +320,8 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
           "expected rendered output to contain %S\n--- output ---\n%s" expected
           rendered)
     [
-      (* Header row: inner (users) columns then outer (orders) columns. *)
-      "users.id";
-      "users.name";
-      "orders.description";
-      "orders.amount";
+      (* Heading: inner (users) attributes then outer (orders) ones. *)
+      "{users.id, name, email, active, orders.id, user_id, description, amount}";
       (* Matched pairs across the six fixture orders, in orders'
          primary-key order. *)
       "Alice";
@@ -357,13 +353,11 @@ let test_type_on_users_yields_relation_type () =
   with_query_kind "users | type" (fun kind ->
       let rendered =
         with_captured_formatter (fun formatter ->
-            Relation.format_kind formatter kind)
+            format_term formatter (Term.Relation_kind kind))
       in
       Alcotest.(check string)
         "users | type renders the fixture's relation type"
-        "(users.id: int64, users.name: string, users.email: string, \
-         users.active: bool, primary key (id))"
-        rendered)
+        "[{id: int64 key, name: string, email: string, active: bool}]" rendered)
 
 let test_type_over_type_raises_at_lower () =
   (* The rejection lives in [Lower.lower], which runs before [Eval], so
@@ -387,7 +381,7 @@ let scalar_value_testable : Scalar.value Alcotest.testable =
   Alcotest.testable Scalar.format ( = )
 
 let scalar_kind_testable : Scalar.kind Alcotest.testable =
-  Alcotest.testable Scalar.format_kind ( = )
+  Alcotest.testable (Fmt.of_to_string Scalar.kind_to_string) ( = )
 
 let test_bare_int64_literal_yields_its_value () =
   with_query_scalar_value "42" (fun value ->
@@ -421,11 +415,6 @@ let test_bool_literal_then_type_yields_bool_kind () =
 
 (* Row literal source: end to end through every layer, producing a
    [Term.Row_value] (or a [Term.Row_kind] when followed by [| type]). *)
-
-let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
-
-let row_kind_testable : Row.kind Alcotest.testable =
-  Alcotest.testable Row.format_kind ( = )
 
 let test_single_field_row_literal_yields_its_row () =
   let expected : Row.t =
@@ -547,12 +536,11 @@ let render_query_against_fixture query =
       let physical = Plan.Translate.translate ~catalog logical in
       with_captured_formatter @@ fun formatter ->
       Execution.Eval.eval_read environment transaction physical (fun term ->
-          Dovetail_core.Term.format formatter term))
+          format_term formatter term))
 
 let test_tables_renders_fixture_table_names () =
   let expected =
-    String.concat "\n"
-      [ "relation (name: string) {"; "  (\"orders\"),"; "  (\"users\")"; "}" ]
+    String.concat "\n" [ "{name}["; "  (\"orders\"),"; "  (\"users\")"; "]" ]
   in
   Alcotest.(check string)
     "tables renders one row per fixture table" expected
@@ -560,7 +548,7 @@ let test_tables_renders_fixture_table_names () =
 
 let test_tables_pipe_type_renders_one_column_kind () =
   Alcotest.(check string)
-    "tables | type renders the (name: string) relation kind" "(name: string)"
+    "tables | type renders the {name: string} relation type" "[{name: string}]"
     (render_query_against_fixture "tables | type")
 
 let test_scalar_literal_type_over_type_raises_at_lower () =

@@ -17,8 +17,6 @@ let expect_row_value callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value _ | Term.Relation_kind _ ->
       Alcotest.fail "expected a row value but got a different term arm"
 
-let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
-
 let with_environment_and_transaction body =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->

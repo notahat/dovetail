@@ -34,13 +34,9 @@ let fixture_catalog = function
   | "orders" -> Some orders_kind
   | _ -> None
 
-let kind_testable : Relation.kind Alcotest.testable =
-  let format formatter kind = Relation.format_kind formatter kind in
-  Alcotest.testable format ( = )
-
 let test_full_scan_returns_table_kind () =
   let plan : Physical.t = FullScan { table = "users" } in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "FullScan carries the table's catalog kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -52,7 +48,7 @@ let test_full_scan_unknown_table_raises () =
 
 let test_index_lookup_returns_table_kind () =
   let plan : Physical.t = IndexLookup { table = "users"; key = 1L } in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "IndexLookup carries the table's catalog kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -64,7 +60,7 @@ let test_filter_passes_through_input_kind () =
         predicate = expression_literal (Scalar.Bool true);
       }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Filter preserves the input kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -88,7 +84,7 @@ let test_project_narrows_to_named_columns () =
       refinements = [];
     }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Project narrows to the named columns and drops refinements" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -103,7 +99,7 @@ let test_cross_product_concatenates_row_kinds () =
   let expected : Relation.kind =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "CrossProduct concatenates left.row_kind and right.row_kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -119,7 +115,7 @@ let test_nested_loop_join_concatenates_row_kinds () =
   let expected : Relation.kind =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "NestedLoopJoin matches CrossProduct's combined row_kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -137,7 +133,7 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
   let expected : Relation.kind =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "inner_position=`Left places the inner's fields before the outer's" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -155,7 +151,7 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
   let expected : Relation.kind =
     { row_kind = orders_kind.row_kind @ users_kind.row_kind; refinements = [] }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "inner_position=`Right places the outer's fields before the inner's"
     expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
@@ -175,7 +171,7 @@ let test_relation_literal_returns_declared_kind () =
     Relation_literal
       { kind; rows = [ [ Scalar.Int64 1L; Scalar.String "Alice" ] ] }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Relation_literal returns the kind it was built with" kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -208,7 +204,7 @@ let test_insert_returns_insert_count_kind () =
       refinements = [];
     }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Insert reports a one-column (insert_count : int64) result" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -226,7 +222,7 @@ let drop_table_result_kind : Relation.kind =
 
 let test_drop_table_returns_dropped_kind () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Drop_table reports a one-column (dropped : string) result"
     drop_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
@@ -244,7 +240,7 @@ let test_create_table_from_a_type_returns_created_kind () =
             };
       }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Create_table from a type reports a one-column (created : string) result"
     create_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
@@ -258,7 +254,7 @@ let test_create_table_returns_created_kind_not_source_kind () =
     Create_table
       { table_name = "copy_of_users"; source = FullScan { table = "users" } }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Create_table ignores source kind and reports (created : string)"
     create_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
@@ -276,7 +272,7 @@ let test_requalify_replaces_the_qualifier_of_the_input_kind () =
       refinements = users_kind.refinements;
     }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Requalify replaces the qualifier of every field of the input kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -352,7 +348,7 @@ let test_tables_returns_one_column_name_kind () =
       refinements = [];
     }
   in
-  Alcotest.(check kind_testable)
+  Alcotest.(check relation_kind_testable)
     "Tables reports a one-column (name: string) result kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 

@@ -12,11 +12,3 @@ type kind =
   | Row of Row.kind
   | Relation of Relation.kind
   | Kind of kind
-
-let format formatter = function
-  | Scalar_value value -> Scalar.format formatter value
-  | Scalar_kind kind -> Scalar.format_kind formatter kind
-  | Row_value row -> Row.format formatter row
-  | Row_kind kind -> Row.format_kind formatter kind
-  | Relation_value relation -> Relation.format formatter relation
-  | Relation_kind kind -> Relation.format_kind formatter kind

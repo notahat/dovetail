@@ -23,11 +23,6 @@ let expect_row_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value _ | Term.Relation_kind _ ->
       Alcotest.fail "expected a row kind but got a different term arm"
 
-let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
-
-let row_kind_testable : Row.kind Alcotest.testable =
-  Alcotest.testable Row.format_kind ( = )
-
 (* The row arms don't open cursors, but [Eval.eval_read] still needs a
    transaction. Run inside an empty environment so the harness stays
    honest: the test would notice if the implementation started touching

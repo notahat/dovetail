@@ -27,8 +27,7 @@ let test_relation_type_literal_yields_its_relation_type () =
   in
   Eval.eval_read environment transaction (Relation_type_literal kind) (function
     | Term.Relation_kind yielded ->
-        Alcotest.(check (testable Relation.format_kind ( = )))
-          "relation type" kind yielded
+        Alcotest.(check relation_kind_testable) "relation type" kind yielded
     | _ -> Alcotest.fail "expected a relation type")
 
 let test_row_type_literal_yields_its_row_type () =
@@ -36,8 +35,7 @@ let test_row_type_literal_yields_its_row_type () =
   Eval.eval_read environment transaction (Row_type_literal id_row_kind)
     (function
     | Term.Row_kind yielded ->
-        Alcotest.(check (testable Row.format_kind ( = )))
-          "row type" id_row_kind yielded
+        Alcotest.(check row_kind_testable) "row type" id_row_kind yielded
     | _ -> Alcotest.fail "expected a row type")
 
 let () =

@@ -1,5 +1,5 @@
 (** Tests for [Scalar.format] and [Scalar.to_string], the canonical source-like
-    renderer for runtime values. *)
+    renderer for runtime values, and [Scalar.kind_to_string]. *)
 
 open Dovetail_core
 
@@ -39,25 +39,16 @@ let test_format_bool_renders_lowercase_keywords () =
     "false keyword" "false"
     (format_to_string (Scalar.Bool false))
 
-(* Render via [Scalar.format_kind] into a string for comparison against the
-   expected source text. *)
-let format_kind_to_string kind =
-  let buffer = Buffer.create 16 in
-  let formatter = Format.formatter_of_buffer buffer in
-  Scalar.format_kind formatter kind;
-  Format.pp_print_flush formatter ();
-  Buffer.contents buffer
-
-let test_format_kind_renders_lowercase_keywords () =
+let test_kind_to_string_spells_lowercase_keywords () =
   Alcotest.(check string)
     "int64 keyword" "int64"
-    (format_kind_to_string Scalar.Int64);
+    (Scalar.kind_to_string Scalar.Int64);
   Alcotest.(check string)
     "string keyword" "string"
-    (format_kind_to_string Scalar.String);
+    (Scalar.kind_to_string Scalar.String);
   Alcotest.(check string)
     "bool keyword" "bool"
-    (format_kind_to_string Scalar.Bool)
+    (Scalar.kind_to_string Scalar.Bool)
 
 let test_to_string_matches_format_output () =
   Alcotest.(check string)
@@ -85,10 +76,10 @@ let () =
           Alcotest.test_case "Bool renders as the lowercase keyword" `Quick
             test_format_bool_renders_lowercase_keywords;
         ] );
-      ( "format_kind",
+      ( "kind_to_string",
         [
-          Alcotest.test_case "renders the lowercase type keyword" `Quick
-            test_format_kind_renders_lowercase_keywords;
+          Alcotest.test_case "spells the lowercase type keyword" `Quick
+            test_kind_to_string_spells_lowercase_keywords;
         ] );
       ( "to_string",
         [

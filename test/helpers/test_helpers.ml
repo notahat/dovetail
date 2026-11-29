@@ -92,6 +92,23 @@ let row_list_testable : Row.value list Alcotest.testable =
 let physical_testable : Plan.Physical.t Alcotest.testable =
   Alcotest.testable Plan.Physical.format ( = )
 
+let format_term formatter term = Surface_ra.Printer.format formatter term
+
+let row_testable : Row.t Alcotest.testable =
+  Alcotest.testable
+    (fun formatter row -> format_term formatter (Term.Row_value row))
+    ( = )
+
+let row_kind_testable : Row.kind Alcotest.testable =
+  Alcotest.testable
+    (fun formatter row_kind -> format_term formatter (Term.Row_kind row_kind))
+    ( = )
+
+let relation_kind_testable : Relation.kind Alcotest.testable =
+  Alcotest.testable
+    (fun formatter kind -> format_term formatter (Term.Relation_kind kind))
+    ( = )
+
 let row_column_reference name : Row.column_reference =
   { qualifier = None; name }
 

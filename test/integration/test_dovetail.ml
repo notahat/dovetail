@@ -122,7 +122,7 @@ let test_sql_select_star_prints_fixture_rows () =
   (* The SQL surface renders a psql-style table: a dashed rule and a
      trailing row count, not the RA surface's relation-literal form. *)
   expect_stdout_contains stdout_text [ "---"; "(5 rows)" ];
-  if contains_substring stdout_text "relation (" then
+  if contains_substring stdout_text "}[" then
     Alcotest.failf
       "expected the SQL surface to render a table, not a relation literal\n\
        --- stdout ---\n\

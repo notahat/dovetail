@@ -2,7 +2,7 @@
 
     A [Term.t] is the rung-aware union of everything that flows through a pipe
     or falls out the end of one. The evaluator's continuation receives a
-    [Term.t]; the REPL's renderer dispatches on its arms.
+    [Term.t]; the REPL's printers dispatch on its arms.
 
     The type covers the three rungs the language exposes, scalar, row and
     relation, on both faces: a [_value] arm for a runtime value and a [_kind]
@@ -19,7 +19,7 @@ type 'tag t =
       (** A scalar kind: the static type that classifies a scalar value. *)
   | Row_value of Row.t
       (** A row's value, paired with the {!Row.kind} that describes its shape so
-          the row can be rendered without separate plumbing. *)
+          the row can be printed without separate plumbing. *)
   | Row_kind of Row.kind
       (** A row's kind: the ordered field declarations that classify a row
           value. *)
@@ -41,11 +41,3 @@ type kind =
   | Relation of Relation.kind  (** Describes a [Relation_value]. *)
   | Kind of kind
       (** Describes a [_kind] term, holding the kind that term carries. *)
-
-val format : Format.formatter -> 'tag t -> unit
-(** [format formatter term] writes [term] to [formatter], dispatching on its
-    arm. [Scalar_value] renders via {!Scalar.format}; [Scalar_kind] via
-    {!Scalar.format_kind}; [Row_value] via {!Row.format}; [Row_kind] via
-    {!Row.format_kind}; [Relation_value] in the canonical relation-literal
-    syntax (via {!Relation.format}); [Relation_kind] in the surface
-    relation-type syntax (via {!Relation.format_kind}). *)

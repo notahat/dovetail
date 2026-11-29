@@ -23,8 +23,8 @@ type value = Scalar.value array
 
 type t = { kind : kind; value : value }
 (** A row paired with the {!kind} that describes its shape. The companion to
-    {!Relation.t} at the row rung — values and shapes travel together so a row
-    can be rendered or type-checked without separate plumbing. *)
+    {!Relation.t} at the row rung: values and shapes travel together so a row
+    can be printed or type-checked without separate plumbing. *)
 
 type column_reference = { qualifier : string option; name : string }
 (** A reference to a column by name, with an optional qualifier. The parser
@@ -38,21 +38,6 @@ val format_column_reference : column_reference -> string
 val format_field_name : field -> string
 (** Render a [field]'s display name in source form: dotted [qualifier.name] when
     the field carries a qualifier, bare [name] otherwise. *)
-
-val format_kind : Format.formatter -> kind -> unit
-(** [format_kind formatter kind] writes [kind] to [formatter] in the surface
-    syntax for a row type: a parenthesised, comma-separated list of [name: type]
-    bindings, or [()] when [kind] is empty. Field names render via
-    {!format_field_name}, so qualifiers appear as [qualifier.name] when present
-    and bare otherwise. Field kinds render via {!Scalar.format_kind} (lowercase
-    keywords). *)
-
-val format : Format.formatter -> t -> unit
-(** [format formatter row] writes [row] to [formatter] in the surface syntax for
-    a row value: a parenthesised, comma-separated list of [name = value]
-    bindings, or [()] when the row is empty. Field names render via
-    {!format_field_name}, so qualifiers appear as [qualifier.name] when present
-    and bare otherwise. Cell values render via {!Scalar.format}. *)
 
 val kind_of_fields : (column_reference * Scalar.value) list -> kind
 (** [kind_of_fields fields] is the kind of a row literal with [fields], each a

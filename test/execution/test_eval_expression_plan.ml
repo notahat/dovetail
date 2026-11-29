@@ -29,7 +29,7 @@ let scalar_value_testable : Scalar.value Alcotest.testable =
   Alcotest.testable Scalar.format ( = )
 
 let scalar_kind_testable : Scalar.kind Alcotest.testable =
-  Alcotest.testable Scalar.format_kind ( = )
+  Alcotest.testable (Fmt.of_to_string Scalar.kind_to_string) ( = )
 
 (* Evaluate [plan] in a read transaction over the users and orders
    fixture. *)

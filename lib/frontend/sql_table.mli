@@ -2,11 +2,10 @@
 
     Renders a query result as the aligned text table a psql user expects:
     centred column headers over a dashed rule, then one line per row, with a
-    trailing row count. This is a presentation policy of the SQL surface, not a
-    canonical value form -- unlike {!Dovetail_core.Relation.format}, the output
-    does not round-trip as input. It lives in [frontend] for that reason: it is
-    how the SQL REPL chooses to show results, and the RA surface keeps the
-    relation-literal form instead.
+    trailing row count. This is a presentation policy of the SQL surface: unlike
+    the RA surface's relation literals, the output does not round-trip as input.
+    It lives in [frontend] for that reason: it is how the SQL REPL chooses to
+    show results.
 
     Cell rendering deliberately diverges from {!Dovetail_core.Scalar.format}:
     strings appear bare (no surrounding quotes) so the table reads as data

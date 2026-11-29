@@ -69,7 +69,7 @@ val with_captured_formatter : (Format.formatter -> 'a) -> string
 (** [with_captured_formatter write_to_formatter] runs [write_to_formatter]
     against a fresh buffered formatter, flushes it, and returns the captured
     string. The shape every test that compares formatted output (REPL
-    transcripts, [Relation.format] renderings, plan dumps) starts with. *)
+    transcripts, printed results, plan dumps) starts with. *)
 
 val read_line_from_list :
   output:Format.formatter -> string list -> prompt:string -> string option
@@ -98,6 +98,20 @@ val physical_testable : Plan.Physical.t Alcotest.testable
 (** Alcotest testable for a [Physical.t]. Polymorphic-equality based; the
     printer is [Physical.format], so failure diffs show the EXPLAIN-style
     operator tree for both expected and actual plans. *)
+
+val row_testable : Row.t Alcotest.testable
+(** Alcotest testable for a [Row.t]. Polymorphic-equality based; failures print
+    the row as the REPL would, as an RA row literal. *)
+
+val row_kind_testable : Row.kind Alcotest.testable
+(** Alcotest testable for a [Row.kind], printed as an RA row type. *)
+
+val relation_kind_testable : Relation.kind Alcotest.testable
+(** Alcotest testable for a [Relation.kind], printed as an RA relation type. *)
+
+val format_term : Format.formatter -> _ Term.t -> unit
+(** [format_term formatter term] writes [term] as the REPL's RA surface would,
+    via [Surface_ra.Printer.format]. *)
 
 (** {1 Column references and expressions} *)
 

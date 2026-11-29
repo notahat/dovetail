@@ -21,9 +21,6 @@ let expect_relation_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Row_value _ | Term.Row_kind _ ->
       Alcotest.fail "expected a relation kind but got a different term arm"
 
-let kind_testable : Relation.kind Alcotest.testable =
-  Alcotest.testable Relation.format_kind ( = )
-
 let test_type_op_over_full_scan_yields_users_catalog_kind () =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
@@ -41,7 +38,7 @@ let test_type_op_over_full_scan_yields_users_catalog_kind () =
       in
       Eval.eval_read environment transaction plan
         (expect_relation_kind (fun kind ->
-             Alcotest.(check kind_testable)
+             Alcotest.(check relation_kind_testable)
                "Type_op over FullScan yields the users catalog kind"
                expected_kind kind)))
 
@@ -92,7 +89,7 @@ let test_type_op_over_requalified_row_yields_requalified_row_kind () =
       in
       Eval.eval_read environment transaction plan
         (expect_row_kind (fun kind ->
-             Alcotest.(check (testable Row.format_kind ( = )))
+             Alcotest.(check row_kind_testable)
                "the row kind with the new qualifier" expected_kind kind)))
 
 let () =

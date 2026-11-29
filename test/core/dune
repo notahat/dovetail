@@ -4,6 +4,5 @@
   test_row
   test_expression
   test_expression_format
-  test_relation
-  test_term)
+  test_relation)
  (libraries alcotest dovetail.core test_helpers))

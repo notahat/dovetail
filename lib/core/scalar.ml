@@ -11,9 +11,6 @@ let kind_to_string : kind -> string = function
   | String -> "string"
   | Bool -> "bool"
 
-let format_kind formatter kind =
-  Format.pp_print_string formatter (kind_to_string kind)
-
 let format formatter = function
   | Int64 number -> Format.pp_print_string formatter (Int64.to_string number)
   | String text -> Format.fprintf formatter "\"%s\"" text

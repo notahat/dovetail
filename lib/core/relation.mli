@@ -52,24 +52,3 @@ val assemble_row :
     inverse of {!split_row}: it interleaves the two value lists according to the
     kind's primary key to produce a row in field order. Raises
     [Invalid_argument] if either list has the wrong length. *)
-
-val format_kind : Format.formatter -> kind -> unit
-(** [format_kind formatter kind] writes [kind] to [formatter] in the surface
-    syntax for a relation type: the row-type form (via {!Row.format_kind}) with
-    refinement clauses interleaved as additional comma-separated entries.
-    [Primary_key columns] renders as [primary key (col1, col2, ...)]. When
-    [refinements] is empty the output is identical to the row-type form. *)
-
-val format : Format.formatter -> _ t -> unit
-(** [format formatter relation] writes [relation] to [formatter] in the surface
-    syntax for a relation value: the [relation (T) { rows }] literal form, where
-    [T] is the relation type rendered via {!format_kind} and each row is a
-    parenthesised list of its values, without column names, since the type
-    already names them. An empty relation renders inline as [relation (T) {}]; a
-    relation with rows breaks across lines, with each row indented by two spaces
-    on its own line, comma-separated, and a closing brace on the final line.
-    Materialises the [value] sequence eagerly. Field qualifiers in the row kind
-    are preserved, as {!format_kind} renders them.
-
-    No trailing newline is emitted after the closing brace, matching
-    {!Scalar.format}, {!Row.format}, and {!format_kind}. *)
