@@ -248,13 +248,15 @@ steps 28 to 31 needs multi-line input.
     honest. If its queries get too long for one line, do step 32 first.
     1. The doctest harness runs a session whose prompt is `next> ` in the
        new syntax, so the docs match the binary at every commit. **Done.**
-    2. The tutorial, with `next> ` prompts.
-    3. The README's example, which uses `unqualify`.
+    2. The tutorial, with `next> ` prompts. **Done.**
+    3. The README's example, which uses `unqualify`. **Done**, so step 29 is
+       done. The README also gained a note on `--ra-next`.
 30. Make the new syntax the default. Delete the old AST, parser and
     lowering, `Requalify`'s `qualifier = None` case (the old syntax's
     `unqualify`), and collapse `Catalog_source` and `Tables` into one leaf.
     Move `lib/surface_ra_next/` into `lib/surface_ra/`. The docs' `next> `
-    prompts become `> `, as does the doctest harness's.
+    prompts become `> `, as does the doctest harness's, and the README and
+    tutorial lose their notes on `--ra-next`.
 31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
 

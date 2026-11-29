@@ -32,9 +32,14 @@ of demo tables (`users` and `orders`) already loaded:
 
 ```sh
 container build -t dovetail .
-container run -it --rm dovetail        # RA REPL (the default)
-container run -it --rm dovetail --sql  # SQL REPL
+container run -it --rm dovetail            # RA REPL (the default)
+container run -it --rm dovetail --ra-next  # RA REPL, in its new syntax
+container run -it --rm dovetail --sql      # SQL REPL
 ```
+
+The RA language is partway through a redesign. The examples here and in the
+tutorial use the new syntax, so start the REPL with `--ra-next` to follow
+along; it will become the default soon.
 
 The image is built from an ordinary `Dockerfile`, so if you use Docker instead,
 swap `docker` in for `container` in those commands.
@@ -49,20 +54,19 @@ With the demo tables loaded, ask the RA REPL for each user's name and whether
 they're active:
 
 ```
-> users | project name, active | unqualify
-relation (name: string, active: bool) {
+next> users | project name, active
+{name, active}[
   ("Alice", true),
-  ("Bob", false),
+  ("Bob",   false),
   ("Carol", true),
-  ("Dave", true),
-  ("Eve", false)
-}
+  ("Dave",  true),
+  ("Eve",   false)
+]
 ```
 
-`users` reads the table, `project` keeps just the columns you name, and
-`unqualify` drops the `users.` prefix from those column names. A result is
-itself printed as a *relation* (Dovetail's word for a table of rows), in the
-same syntax you'd use to write one.
+`users` reads the table, and `project` keeps just the columns you name. A
+result is itself printed as a *relation* (Dovetail's word for a table of
+rows), in the same syntax you'd use to write one.
 
 ## Learn more
 
@@ -80,7 +84,8 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   way to cap the number of rows returned.
 - **Row order isn't guaranteed.** With no `ORDER BY`, the order rows come back
   in is unspecified and may change.
-- **No `DISTINCT`, subqueries, `UPDATE`, or `DELETE`.**
+- **No `DISTINCT`, `UPDATE`, or `DELETE`.** Subqueries are limited to
+  `exists`, `in`, and `only`, and only in the new RA syntax.
 - **Three column types only:** `int64`, `string`, and `bool`. No floats,
   dates, nulls, or text search.
 - **Primary keys are a single `int64` column.** Every table needs one.
