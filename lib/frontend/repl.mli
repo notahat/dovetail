@@ -14,11 +14,12 @@
 
 module Storage = Dovetail_storage
 
-type surface = [ `Ra | `Sql ]
+type surface = [ `Ra | `Sql | `Ra_next ]
 (** The surface language a session speaks. Chosen once at launch -- one surface
     per REPL run, with no per-line auto-detection or mode command. [`Ra] is the
     relational-algebra surface (prompt [> ]); [`Sql] the SQL surface (prompt
-    [sql> ]). Both lower to the same logical IR. *)
+    [sql> ]); [`Ra_next] the redesigned relational-algebra surface that will
+    replace [`Ra] (prompt [next> ]). All three lower to the same logical IR. *)
 
 val run :
   ?show_logical:bool ->
@@ -29,14 +30,13 @@ val run :
   output:Format.formatter ->
   unit
 (** [run environment ~read_line ~output] drives the loop until [read_line]
-    returns [None] (EOF). Each read is given the surface's prompt -- [> ] for
-    [`Ra], [sql> ] for [`Sql] -- and [read_line] is responsible for showing it,
-    so a line editor can redraw the prompt as the user edits. [output] is
-    flushed before each read. Empty or whitespace-only lines are skipped
-    silently; non-empty lines that fail to parse, or that fail during
-    evaluation, produce a one-line error to [output] and the loop continues.
-    Every response to a non-empty line, result or error, is followed by a blank
-    line to set it apart from the next prompt.
+    returns [None] (EOF). Each read is given the surface's prompt, and
+    [read_line] is responsible for showing it, so a line editor can redraw the
+    prompt as the user edits. [output] is flushed before each read. Empty or
+    whitespace-only lines are skipped silently; non-empty lines that fail to
+    parse, or that fail during evaluation, produce a one-line error to [output]
+    and the loop continues. Every response to a non-empty line, result or error,
+    is followed by a blank line to set it apart from the next prompt.
 
     [?surface] selects which parser/lower pair processes each line; it defaults
     to [`Ra], matching the binary's no-flag default.

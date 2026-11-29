@@ -49,7 +49,9 @@ Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
 grammar root `statement`, one `Select` node. RA:
 `lib/surface_ra/parser.ml`, root `program_parser` → `pipeline_parser`. The
 two ASTs are separate (`surface_sql/ast.ml`, `surface_ra/ast.ml`) and
-reference only core `Scalar`; all other meaning appears after lowering.
+reference only core `Scalar`; all other meaning appears after lowering. A
+third surface, `lib/surface_ra_next/`, is the redesigned RA language under
+construction; the REPL picks it with `` `Ra_next `` (the `--ra-next` flag).
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
 dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`

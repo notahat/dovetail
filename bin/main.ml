@@ -83,6 +83,7 @@ let () =
     show_physical;
     demo_data;
     sql;
+    ra_next;
     environment_path;
   } =
     parse_argv_or_exit Sys.argv
@@ -92,6 +93,6 @@ let () =
     ~finally:(fun () -> Storage.Engine.close_environment environment)
     (fun () ->
       if demo_data then Frontend.Demo_data.run environment;
-      let surface = if sql then `Sql else `Ra in
+      let surface = if sql then `Sql else if ra_next then `Ra_next else `Ra in
       Frontend.Repl.run ~show_logical ~show_physical ~surface environment
         ~read_line:(choose_read_line ()) ~output:Format.std_formatter)

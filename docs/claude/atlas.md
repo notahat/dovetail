@@ -17,6 +17,7 @@ the layering doc.
 | `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
 | `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR. |
 | `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
+| `dovetail_surface_ra_next` (`.surface_ra_next`) | `lib/surface_ra_next/` | Redesigned RA surface, being built to replace `surface_ra`; selected by the hidden `--ra-next` flag. |
 | `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
 | `dovetail_frontend` (`.frontend`) | `lib/frontend/` | REPL loop, CLI, result rendering, demo data. |
 
@@ -116,6 +117,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | RA parse entry; roots | `Surface_ra.Parser.parse`; `program_parser` → `pipeline_parser` (`surface_ra/parser.ml`) |
 | RA AST; expression/type-expr entries | `Surface_ra.Ast.t`; `parse_expression`, `parse_row_type`, `parse_relation_type` |
 | RA lower → logical (Join desugaring) | `Surface_ra.Lower.lower` (`surface_ra/lower.ml`) |
+| Redesigned RA parse, AST, lower | `Surface_ra_next.Parser.parse`, `Surface_ra_next.Ast.t`, `Surface_ra_next.Lower.lower` (`surface_ra_next/`) |
 
 Both parsers use **angstrom** (`open Angstrom`). Both ASTs reference only
 core `Scalar`; all other meaning appears after lowering.

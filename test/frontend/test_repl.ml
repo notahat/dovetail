@@ -383,6 +383,26 @@ let test_sql_eval_error_continues_loop () =
   check_contains "sql eval error" output "error:";
   check_contains "loop continues after sql eval error" output "Alice"
 
+let test_ra_next_session_uses_the_next_prompt () =
+  let output = run_with_input ~surface:`Ra_next [] in
+  Alcotest.(check string) "ra-next prompt" "next> " output
+
+let test_ra_next_table_name_prints_all_five_rows () =
+  let output = run_with_input ~surface:`Ra_next [ "users" ] in
+  List.iter
+    (fun name -> check_contains "ra-next users query" output name)
+    [ "Alice"; "Bob"; "Carol"; "Dave"; "Eve" ]
+
+let test_ra_next_parse_error_continues_loop () =
+  let output = run_with_input ~surface:`Ra_next [ "1users"; "users" ] in
+  check_contains "ra-next parse error" output "parse error";
+  check_contains "loop continues after ra-next parse error" output "Alice"
+
+let test_ra_next_unknown_table_reports_error_and_continues () =
+  let output = run_with_input ~surface:`Ra_next [ "nonexistent"; "users" ] in
+  check_contains "ra-next unknown table" output "error:";
+  check_contains "loop continues after ra-next unknown table" output "Alice"
+
 let () =
   Alcotest.run "repl"
     [
@@ -468,5 +488,14 @@ let () =
             test_sql_parse_error_continues_loop;
           Alcotest.test_case "loop continues after a SQL eval error" `Quick
             test_sql_eval_error_continues_loop;
+          Alcotest.test_case "the ra-next session uses the next> prompt" `Quick
+            test_ra_next_session_uses_the_next_prompt;
+          Alcotest.test_case "a ra-next table name prints all five rows" `Quick
+            test_ra_next_table_name_prints_all_five_rows;
+          Alcotest.test_case "loop continues after a ra-next parse error" `Quick
+            test_ra_next_parse_error_continues_loop;
+          Alcotest.test_case
+            "a ra-next unknown table reports an error and continues" `Quick
+            test_ra_next_unknown_table_reports_error_and_continues;
         ] );
     ]

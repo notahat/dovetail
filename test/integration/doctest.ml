@@ -173,7 +173,9 @@ let extract_sessions markdown =
 let capture_repl_output environment session =
   let lines = List.map (fun (query : query) -> query.source) session.queries in
   Test_helpers.with_captured_formatter @@ fun formatter ->
-  Frontend.Repl.run ~surface:session.surface environment
+  Frontend.Repl.run
+    ~surface:(session.surface :> Frontend.Repl.surface)
+    environment
     ~read_line:(Test_helpers.read_line_from_list ~output:formatter lines)
     ~output:formatter
 

@@ -7,4 +7,5 @@
   dovetail.plan
   dovetail.surface_ra
   dovetail.surface_sql
+  dovetail.surface_ra_next
   dovetail.execution))

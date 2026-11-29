@@ -9,7 +9,7 @@ doc is the reading of it, but `dune` is the source of truth.
 
 ## The graph
 
-Seven libraries under `lib/` plus the `bin/` executable, in dependency
+Eight libraries under `lib/` plus the `bin/` executable, in dependency
 order (each depends only on rows above it):
 
 | Library | Depends on (Dovetail libs) | External |
@@ -19,8 +19,14 @@ order (each depends only on rows above it):
 | `plan` | `core` | — |
 | `surface_ra` | `core`, `plan` | angstrom |
 | `surface_sql` | `core`, `plan` | angstrom |
+| `surface_ra_next` | `plan` | angstrom |
 | `execution` | `core`, `storage`, `plan` | — |
-| `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `execution` | — |
+| `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `surface_ra_next`, `execution` | — |
+
+`surface_ra_next` is the redesigned RA language, built alongside
+`surface_ra` behind the hidden `--ra-next` flag. It will replace
+`surface_ra` and take its name. Its plan is
+[`docs/ra-implementation-plan.md`](../ra-implementation-plan.md).
 | `bin` | `frontend`, `storage` | — |
 
 `core` is the foundation everyone shares; `frontend` is the apex that wires

@@ -4,12 +4,14 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Surface_ra = Dovetail_surface_ra
 module Surface_sql = Dovetail_surface_sql
+module Surface_ra_next = Dovetail_surface_ra_next
 module Execution = Dovetail_execution
 
 (* Which surface language the session speaks. One surface per REPL run,
    chosen at launch; there is no per-line auto-detection or mode command.
-   [`Ra] is the relational-algebra surface, [`Sql] the SQL one. *)
-type surface = [ `Ra | `Sql ]
+   [`Ra] is the relational-algebra surface, [`Sql] the SQL one, and
+   [`Ra_next] the redesigned relational-algebra surface. *)
+type surface = [ `Ra | `Sql | `Ra_next ]
 
 (* Raised inside a transaction when [Typecheck] reports one or more
    user-facing errors. The transaction's exception path aborts cleanly and
@@ -19,7 +21,7 @@ exception Typecheck_failed of Plan.Typecheck.error list
 
 (* The prompt for each surface, so a transcript shows which language is
    live. *)
-let prompt_for = function `Ra -> "> " | `Sql -> "sql> "
+let prompt_for = function `Ra -> "> " | `Sql -> "sql> " | `Ra_next -> "next> "
 
 (* Parse [line] with [parse], then lower the resulting AST with [lower].
    The two stages fail differently: [parse] returns an [Error] for a syntax
@@ -41,6 +43,9 @@ let parse_and_lower surface line =
   | `Ra -> parse_then_lower Surface_ra.Parser.parse Surface_ra.Lower.lower line
   | `Sql ->
       parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
+  | `Ra_next ->
+      parse_then_lower Surface_ra_next.Parser.parse Surface_ra_next.Lower.lower
+        line
 
 (* Translate [logical_plan] inside [transaction] and, when the matching
    [show_*] flag is true, dump the logical and/or chosen physical plan to
