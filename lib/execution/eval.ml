@@ -105,12 +105,10 @@ and eval_relation_in :
   eval_in ~enclosing ~write_transaction environment transaction plan (function
     | Term.Relation_value relation -> continue relation
     | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
-    | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
-    | Term.Catalog_kind _ ->
+    | Term.Row_value _ | Term.Row_kind _ ->
         (* By construction relational sub-plans only ever produce relation
-           values. Kinds arise from [Type_op]; the scalar, row, and catalog
-           arms have no constructors that wire into a relational sub-plan
-           today. *)
+           values. Kinds arise from [Type_op]; the scalar and row arms have
+           no constructors that wire into a relational sub-plan today. *)
         assert false)
 
 let eval_read environment transaction plan continue =

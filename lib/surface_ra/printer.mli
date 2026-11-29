@@ -35,5 +35,4 @@
 
 val format : Format.formatter -> _ Dovetail_core.Term.t -> unit
 (** [format formatter term] writes [term] to [formatter] as described above,
-    with no trailing newline. Materialises a relation's rows. [term] must not be
-    a catalog value or catalog type, which the language can't produce. *)
+    with no trailing newline. Materialises a relation's rows. *)

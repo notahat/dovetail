@@ -121,9 +121,5 @@ let format formatter (term : _ Term.t) =
     | Row_kind row_kind -> row_type_literal row_kind
     | Scalar_value value -> scalar_literal value
     | Scalar_kind kind -> Scalar.kind_to_string kind
-    | Catalog_value _ | Catalog_kind _ ->
-        (* The language has no way to reach the catalog value, which
-           the [tables] value will replace. *)
-        assert false
   in
   Format.pp_print_string formatter text

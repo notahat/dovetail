@@ -280,7 +280,9 @@ steps 28 to 31 needs multi-line input.
           evaluator. `Catalog_source`, its evaluator and the `tables` input
           error go. **Done.**
        2. `Term`'s catalog arms, `Catalog.value` and `Plan_kind`'s catalog
-          rung go, since nothing produces them any more.
+          rung go, since nothing produces them any more. **Done**, so step
+          30 is done. `Relation.format_into`, used only by the catalog's
+          printer, folded back into `Relation.format`.
 31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
 

@@ -48,7 +48,7 @@ let evaluate ~eval environment write_transaction ~table_name ~source continue =
         in
         created ()
     | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
-    | Term.Row_kind _ | Term.Catalog_value _ | Term.Catalog_kind _ ->
+    | Term.Row_kind _ ->
         (* Typecheck has rejected a [Create_table] whose source is neither a
            relation nor a relation type. *)
         assert false)

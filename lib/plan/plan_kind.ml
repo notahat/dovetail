@@ -1,6 +1,6 @@
 open Dovetail_core
 
-type rung = Scalar | Row | Relation | Catalog | Kind
+type rung = Scalar | Row | Relation | Kind
 
 let has_same_column (row_kind : Row.kind) (field : Row.field) =
   List.exists
@@ -55,7 +55,7 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
               refinements = input_kind.refinements;
             }
       | Row row_kind -> Row (requalify_or_keep ~qualifier row_kind)
-      | Scalar _ | Catalog _ | Kind _ -> Relation empty_relation_kind)
+      | Scalar _ | Kind _ -> Relation empty_relation_kind)
   | Drop_table _ -> Relation Result_kind.drop_table
   | Create_table _ -> Relation Result_kind.create_table
   | Tables -> Relation Result_kind.tables
@@ -77,7 +77,7 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
 and derive_relation ~catalog plan : Relation.kind =
   match derive ~catalog plan with
   | Relation kind -> kind
-  | Scalar _ | Row _ | Catalog _ | Kind _ -> empty_relation_kind
+  | Scalar _ | Row _ | Kind _ -> empty_relation_kind
 
 (* A [Project]'s kind, which [Projection.resolve] computes only when every
    reference resolves; otherwise the empty kind. A result attribute that
@@ -122,5 +122,4 @@ let classify ~catalog plan : rung =
   | Scalar _ -> Scalar
   | Row _ -> Row
   | Relation _ -> Relation
-  | Catalog _ -> Catalog
   | Kind _ -> Kind

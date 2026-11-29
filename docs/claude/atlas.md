@@ -12,7 +12,7 @@ the layering doc.
 
 | Library (public name) | Directory | Owns |
 |---|---|---|
-| `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations, catalog; expressions; the `Term` payload. |
+| `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations; the catalog's kind; expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
 | `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
 | `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR, and result printer. |
@@ -23,8 +23,8 @@ the layering doc.
 ## Core type ladder
 
 Every rung pairs a `kind` (static shape) with a `value` (runtime data). The
-ladder is Scalar → Row → Relation → Catalog; `Expression` and `Term`
-crosscut.
+ladder is Scalar → Row → Relation; `Catalog.kind` describes the whole
+database's schema, and `Expression` and `Term` crosscut.
 
 | Concept | Symbol (file) |
 |---|---|
@@ -46,7 +46,7 @@ crosscut.
 | Primary key (the only refinement) | `Relation.Primary_key of string list` |
 | Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |
 | Split/assemble row by PK vs non-PK | `Relation.split_row` / `assemble_row` |
-| Catalog: table-name → relation kind/value | `Catalog.kind` / `Catalog.value` (`core/catalog.ml`) |
+| Catalog: table-name → relation kind | `Catalog.kind` (`core/catalog.ml`) |
 | Unified pipeline payload (8 arms) | `Term.t` (`core/term.ml`); result arm `Term.Relation_value` |
 | Set vs bag multiplicity | `[`Set|`Bag]` phantom on `Relation.t`, re-exported by `Term.t` |
 
@@ -129,7 +129,7 @@ core `Scalar`; all other meaning appears after lowering.
 |---|---|
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
 | Typecheck error type (one variant per check) / render | `Typecheck_error.t` / `Typecheck_error.render` (`plan/typecheck_error.ml`), re-exported as `Typecheck.error` / `Typecheck.render` |
-| Rung classification (Scalar/Row/Relation/Catalog/Kind) | `Plan_kind.rung`, `Plan_kind.classify` (re-exported as `Typecheck.rung`) |
+| Rung classification (Scalar/Row/Relation/Kind) | `Plan_kind.rung`, `Plan_kind.classify` (re-exported as `Typecheck.rung`) |
 | Static kind of a sub-plan's term, every rung | `Plan_kind.derive` (a `Core.Term.kind`), `Plan_kind.derive_relation` (`plan/plan_kind.ml`); expressions: `Plan_kind.expression_kind` |
 | Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |

@@ -91,4 +91,4 @@ let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
       match Plan_kind.derive ~catalog source with
       | Relation source_kind -> check_source_row_kind source_kind.row_kind
       | Row source_row_kind -> check_source_row_kind source_row_kind
-      | Scalar _ | Catalog _ | Kind _ -> [])
+      | Scalar _ | Kind _ -> [])

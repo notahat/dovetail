@@ -18,7 +18,7 @@ let relation_to_write : _ Term.t -> [ `Set | `Bag ] Relation.t = function
         value = Seq.return row.value;
       }
   | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
-  | Term.Row_kind _ | Term.Catalog_value _ | Term.Catalog_kind _ ->
+  | Term.Row_kind _ ->
       (* Typecheck has rejected an [Insert] whose source is not a relation
          or a row. *)
       assert false

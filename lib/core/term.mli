@@ -4,12 +4,12 @@
     or falls out the end of one. The evaluator's continuation receives a
     [Term.t]; the REPL's renderer dispatches on its arms.
 
-    The type covers the four rungs the language exposes — scalar, row, relation,
-    and catalog — on both faces: a [_value] arm for a runtime value and a
-    [_kind] arm for the static shape that classifies such a value. The [`Set] /
-    [`Bag] phantom on [Relation_value] is the same multiplicity tag
-    {!Relation.t} carries; the other arms have no multiplicity to classify, so
-    the tag is unconstrained when those arms are in use. *)
+    The type covers the three rungs the language exposes, scalar, row and
+    relation, on both faces: a [_value] arm for a runtime value and a [_kind]
+    arm for the static shape that classifies such a value. The [`Set] / [`Bag]
+    phantom on [Relation_value] is the same multiplicity tag {!Relation.t}
+    carries; the other arms have no multiplicity to classify, so the tag is
+    unconstrained when those arms are in use. *)
 
 type 'tag t =
   | Scalar_value of Scalar.value
@@ -29,13 +29,6 @@ type 'tag t =
   | Relation_kind of Relation.kind
       (** A relation's kind: the shape-and-refinements descriptor a pipeline
           produces when it yields a type rather than rows. *)
-  | Catalog_value of Catalog.value
-      (** A catalog's value: the database's tables and their rows, produced by
-          the bare [catalog] source. Carries no [`Set] / [`Bag] phantom because
-          {!Catalog.value} pins each entry to [`Set] internally. *)
-  | Catalog_kind of Catalog.kind
-      (** A catalog's kind: the per-table relation kinds, produced when the
-          catalog rung yields a type rather than data. *)
   constraint 'tag = [< `Set | `Bag ]
 
 (** The static shape of a term: what a plan will hand its continuation, known
@@ -46,7 +39,6 @@ type kind =
   | Scalar of Scalar.kind  (** Describes a [Scalar_value]. *)
   | Row of Row.kind  (** Describes a [Row_value]. *)
   | Relation of Relation.kind  (** Describes a [Relation_value]. *)
-  | Catalog of Catalog.kind  (** Describes a [Catalog_value]. *)
   | Kind of kind
       (** Describes a [_kind] term, holding the kind that term carries. *)
 
@@ -56,6 +48,4 @@ val format : Format.formatter -> 'tag t -> unit
     {!Scalar.format_kind}; [Row_value] via {!Row.format}; [Row_kind] via
     {!Row.format_kind}; [Relation_value] in the canonical relation-literal
     syntax (via {!Relation.format}); [Relation_kind] in the surface
-    relation-type syntax (via {!Relation.format_kind}); [Catalog_value] in the
-    canonical catalog-literal syntax (via {!Catalog.format}); and [Catalog_kind]
-    in the surface catalog-type syntax (via {!Catalog.format_kind}). *)
+    relation-type syntax (via {!Relation.format_kind}). *)

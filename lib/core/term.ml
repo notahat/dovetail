@@ -5,15 +5,12 @@ type 'tag t =
   | Row_kind of Row.kind
   | Relation_value of 'tag Relation.t
   | Relation_kind of Relation.kind
-  | Catalog_value of Catalog.value
-  | Catalog_kind of Catalog.kind
   constraint 'tag = [< `Set | `Bag ]
 
 type kind =
   | Scalar of Scalar.kind
   | Row of Row.kind
   | Relation of Relation.kind
-  | Catalog of Catalog.kind
   | Kind of kind
 
 let format formatter = function
@@ -23,5 +20,3 @@ let format formatter = function
   | Row_kind kind -> Row.format_kind formatter kind
   | Relation_value relation -> Relation.format formatter relation
   | Relation_kind kind -> Relation.format_kind formatter kind
-  | Catalog_value value -> Catalog.format formatter value
-  | Catalog_kind kind -> Catalog.format_kind formatter kind

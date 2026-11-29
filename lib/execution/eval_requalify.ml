@@ -28,7 +28,7 @@ let evaluate ~eval environment transaction ~input ~qualifier continue =
         let kind = requalify_row_kind ~qualifier row.kind in
         continue (Term.Row_value ({ kind; value = row.value } : Row.t))
     | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
-    | Term.Row_kind _ | Term.Catalog_value _ | Term.Catalog_kind _ ->
+    | Term.Row_kind _ ->
         (* Typecheck has rejected a [Requalify] over an input that is not
            a relation or a row. *)
         assert false)

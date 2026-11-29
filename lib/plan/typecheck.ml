@@ -1,7 +1,7 @@
 open Dovetail_core
 open Typecheck_error
 
-type rung = Plan_kind.rung = Scalar | Row | Relation | Catalog | Kind
+type rung = Plan_kind.rung = Scalar | Row | Relation | Kind
 type error = Typecheck_error.t
 
 let render = Typecheck_error.render
@@ -154,7 +154,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
                 new_table_kind
             else []
         | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
-        | Scalar _ | Row _ | Catalog _ | Kind _ ->
+        | Scalar _ | Row _ | Kind _ ->
             [
               Create_table_source_wrong_rung
                 { table_name; actual = Plan_kind.classify ~catalog source };
@@ -174,7 +174,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         match Plan_kind.derive ~catalog input with
         | Relation input_kind -> repeated_column_errors input_kind.row_kind
         | Row row_kind -> repeated_column_errors row_kind
-        | Scalar _ | Catalog _ | Kind _ ->
+        | Scalar _ | Kind _ ->
             [
               Requalify_input_wrong_rung
                 { qualifier; actual = Plan_kind.classify ~catalog input };

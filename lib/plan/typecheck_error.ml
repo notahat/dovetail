@@ -130,7 +130,6 @@ let render_rung : Plan_kind.rung -> string = function
   | Scalar -> "a scalar"
   | Row -> "a row"
   | Relation -> "a relation"
-  | Catalog -> "a catalog"
   | Kind -> "a type"
 
 (* The prefix for a [Requalify] error, naming what the user wrote: [as] and

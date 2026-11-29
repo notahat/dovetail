@@ -115,8 +115,7 @@ let expression_not operand : _ Expression.t = Not operand
 let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value relation -> callback relation
   | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
-  | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
-  | Term.Catalog_kind _ ->
+  | Term.Row_value _ | Term.Row_kind _ ->
       Alcotest.fail "expected a relation value but got a different term arm"
 
 let noop_catalog : string -> Relation.kind option = fun _table_name -> None
@@ -162,8 +161,7 @@ let with_query_kind query check_kind =
   with_query_term query (function
     | Term.Relation_kind kind -> check_kind kind
     | Term.Relation_value _ | Term.Scalar_value _ | Term.Scalar_kind _
-    | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
-    | Term.Catalog_kind _ ->
+    | Term.Row_value _ | Term.Row_kind _ ->
         Alcotest.failf
           "expected %S to yield a relation kind but got a different term arm"
           query)
@@ -172,8 +170,7 @@ let with_query_scalar_value query check_value =
   with_query_term query (function
     | Term.Scalar_value value -> check_value value
     | Term.Scalar_kind _ | Term.Row_value _ | Term.Row_kind _
-    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-    | Term.Catalog_kind _ ->
+    | Term.Relation_value _ | Term.Relation_kind _ ->
         Alcotest.failf
           "expected %S to yield a scalar value but got a different term arm"
           query)
@@ -182,8 +179,7 @@ let with_query_scalar_kind query check_kind =
   with_query_term query (function
     | Term.Scalar_kind kind -> check_kind kind
     | Term.Scalar_value _ | Term.Row_value _ | Term.Row_kind _
-    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-    | Term.Catalog_kind _ ->
+    | Term.Relation_value _ | Term.Relation_kind _ ->
         Alcotest.failf
           "expected %S to yield a scalar kind but got a different term arm"
           query)
@@ -192,8 +188,7 @@ let with_query_row_value query check_row =
   with_query_term query (function
     | Term.Row_value row -> check_row row
     | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_kind _
-    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-    | Term.Catalog_kind _ ->
+    | Term.Relation_value _ | Term.Relation_kind _ ->
         Alcotest.failf
           "expected %S to yield a row value but got a different term arm" query)
 
@@ -201,8 +196,7 @@ let with_query_row_kind query check_kind =
   with_query_term query (function
     | Term.Row_kind kind -> check_kind kind
     | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
-    | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-    | Term.Catalog_kind _ ->
+    | Term.Relation_value _ | Term.Relation_kind _ ->
         Alcotest.failf
           "expected %S to yield a row kind but got a different term arm" query)
 

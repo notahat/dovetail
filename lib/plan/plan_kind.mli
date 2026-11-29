@@ -1,9 +1,9 @@
 (** The static kind of a logical sub-plan, as {!Typecheck} sees it.
 
     {!Typecheck} needs to know what each operator's input yields before it can
-    check the operator: a scalar, a row, a relation, a catalog or a type, and
-    that value's shape. This module derives that from a {!Logical.t} and a
-    catalog snapshot, without running anything.
+    check the operator: a scalar, a row, a relation or a type, and that value's
+    shape. This module derives that from a {!Logical.t} and a catalog snapshot,
+    without running anything.
 
     Derivation is best-effort and never fails. When a sub-plan has errors of its
     own (a scan of a missing table, a [project] of an unknown column or onto a
@@ -21,7 +21,7 @@ open Dovetail_core
 (** Coarse classification of what a [Logical.t] subtree yields. Used by the
     operator-shape preconditions (the [*_wrong_rung] errors) to describe what
     kind of value an operator's input actually has when it has the wrong one. *)
-type rung = Scalar | Row | Relation | Catalog | Kind
+type rung = Scalar | Row | Relation | Kind
 
 val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
 (** [derive ~catalog plan] is the static kind of the term [plan] hands its

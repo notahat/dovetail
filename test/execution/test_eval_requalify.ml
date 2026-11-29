@@ -14,8 +14,7 @@ open Dovetail_core
 let expect_row_value callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Row_value row -> callback row
   | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_kind _
-  | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
-  | Term.Catalog_kind _ ->
+  | Term.Relation_value _ | Term.Relation_kind _ ->
       Alcotest.fail "expected a row value but got a different term arm"
 
 let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )

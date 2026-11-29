@@ -131,22 +131,16 @@ let format_row formatter row =
     (Array.to_list row);
   Format.pp_print_string formatter ")"
 
-(* Emit the [relation (T) { rows }] literal into the formatter's currently-
-   open vertical box, without opening one of our own. Callers that need a
-   standalone rendering use [format], which wraps this in a fresh vbox at
-   depth 0. Composing callers (e.g. [Catalog.format]) open the vbox
-   themselves so an entry's prefix (e.g. ["users = "]) is inside the box and
-   the rows-cuts indent relative to the entry's start column rather than
-   the [relation] keyword's column. *)
-let format_into formatter relation =
+(* Rendered through a vertical Format box, so each row breaks onto its own
+   line, indented two spaces, and the closing brace drops back to the box's
+   start column. *)
+let format formatter relation =
   let rows = List.of_seq relation.value in
   match rows with
   | [] -> Format.fprintf formatter "relation %a {}" format_kind relation.kind
   | _ ->
       let separator formatter () = Format.fprintf formatter ",@," in
-      Format.fprintf formatter "relation %a {@," format_kind relation.kind;
+      Format.fprintf formatter "@[<v 2>relation %a {@," format_kind
+        relation.kind;
       Format.pp_print_list ~pp_sep:separator format_row formatter rows;
-      Format.fprintf formatter "@;<0 -2>}"
-
-let format formatter relation =
-  Format.fprintf formatter "@[<v 2>%a@]" format_into relation
+      Format.fprintf formatter "@;<0 -2>}@]"
