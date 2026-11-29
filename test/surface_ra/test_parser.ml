@@ -64,13 +64,13 @@ let test_rejects_two_identifiers () =
 let id_equals_three =
   ast_expression_compare
     ~left:(ast_expression_column "id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(ast_expression_literal (Scalar.Int64 3L))
 
 let active_equals_true =
   ast_expression_compare
     ~left:(ast_expression_column "active")
-    ~op:Equal
+    ~operator:Equal
     ~right:(ast_expression_literal (Scalar.Bool true))
 
 let test_pipeline_parses_single_restrict () =
@@ -198,7 +198,7 @@ let test_pipeline_parses_cross_product_then_restrict () =
            Compare
              {
                left = Column { qualifier = Some "users"; name = "id" };
-               op = Equal;
+               operator = Equal;
                right = Column { qualifier = Some "orders"; name = "user_id" };
              };
        })
@@ -215,7 +215,7 @@ let test_pipeline_keyword_prefix_is_a_relation_name () =
 let users_id_equals_orders_user_id =
   ast_expression_compare
     ~left:(ast_expression_qualified_column ~qualifier:"users" ~name:"id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(ast_expression_qualified_column ~qualifier:"orders" ~name:"user_id")
 
 let test_pipeline_parses_join_on_predicate () =
@@ -564,7 +564,7 @@ let test_pipeline_parses_unqualify_after_join () =
                  Ast.Compare
                    {
                      left = Ast.Column { qualifier = Some "users"; name = "id" };
-                     op = Ast.Equal;
+                     operator = Ast.Equal;
                      right =
                        Ast.Column
                          { qualifier = Some "orders"; name = "user_id" };

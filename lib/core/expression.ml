@@ -1,4 +1,4 @@
-type comparison_op =
+type comparison_operator =
   | Equal
   | NotEqual
   | Less
@@ -9,7 +9,11 @@ type comparison_op =
 type 'plan t =
   | Literal of Scalar.value
   | Column of Row.column_reference
-  | Compare of { left : 'plan t; op : comparison_op; right : 'plan t }
+  | Compare of {
+      left : 'plan t;
+      operator : comparison_operator;
+      right : 'plan t;
+    }
   | And of 'plan t * 'plan t
   | Or of 'plan t * 'plan t
   | Not of 'plan t
@@ -20,8 +24,8 @@ let rec map_subqueries map_plan expression =
   match expression with
   | Literal value -> Literal value
   | Column reference -> Column reference
-  | Compare { left; op; right } ->
-      Compare { left = map left; op; right = map right }
+  | Compare { left; operator; right } ->
+      Compare { left = map left; operator; right = map right }
   | And (left, right) -> And (map left, map right)
   | Or (left, right) -> Or (map left, map right)
   | Not operand -> Not (map operand)
@@ -34,7 +38,7 @@ let rec subqueries = function
   | Not operand -> subqueries operand
   | Exists plan -> [ plan ]
 
-let render_op = function
+let render_operator = function
   | Equal -> "="
   | NotEqual -> "<>"
   | Less -> "<"
@@ -76,10 +80,10 @@ let rec format_at min_precedence formatter expression =
     | Literal value -> Scalar.format formatter value
     | Column reference ->
         Format.pp_print_string formatter (Row.format_column_reference reference)
-    | Compare { left; op; right } ->
+    | Compare { left; operator; right } ->
         Format.fprintf formatter "%a %s %a"
           (format_at (precedence_compare + 1))
-          left (render_op op)
+          left (render_operator operator)
           (format_at (precedence_compare + 1))
           right
     | And (left, right) ->

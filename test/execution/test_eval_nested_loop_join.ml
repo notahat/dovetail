@@ -38,19 +38,19 @@ let expected_matched_user_order_rows : Row.value list =
 let always_true_predicate =
   expression_compare
     ~left:(expression_literal (Scalar.Int64 1L))
-    ~op:Equal
+    ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 1L))
 
 let always_false_predicate =
   expression_compare
     ~left:(expression_literal (Scalar.Int64 1L))
-    ~op:NotEqual
+    ~operator:NotEqual
     ~right:(expression_literal (Scalar.Int64 1L))
 
 let users_join_orders_on_id_predicate =
   expression_compare
     ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
 
 let nested_loop_join_plan predicate : Plan.Physical.t =
@@ -133,7 +133,7 @@ let order_is_wanted : Plan.Physical.t Dovetail_core.Expression.t =
          predicate =
            expression_compare
              ~left:(expression_column "wanted")
-             ~op:Equal
+             ~operator:Equal
              ~right:(expression_qualified_column ~qualifier:"orders" ~name:"id");
        })
 

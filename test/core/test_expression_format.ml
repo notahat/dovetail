@@ -18,7 +18,7 @@ let format_to_string expression =
 let test_format_column_equals_int64_literal () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~op:Equal
+      (expression_compare ~left:(expression_column "id") ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id = 3" "id = 3" rendered
@@ -26,7 +26,7 @@ let test_format_column_equals_int64_literal () =
 let test_format_column_equals_string_literal_quotes_string () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "name") ~op:Equal
+      (expression_compare ~left:(expression_column "name") ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
   Alcotest.(check string)
@@ -37,7 +37,7 @@ let test_format_column_equals_bool_literal () =
     format_to_string
       (expression_compare
          ~left:(expression_column "active")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
   Alcotest.(check string) "bool literal as keyword" "active = true" rendered
@@ -45,7 +45,7 @@ let test_format_column_equals_bool_literal () =
 let test_format_inequality_uses_angle_brackets () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~op:NotEqual
+      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id <> 3" "id <> 3" rendered
@@ -62,7 +62,7 @@ let test_format_bare_literal_renders_as_literal () =
 let test_format_less_than () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~op:Less
+      (expression_compare ~left:(expression_column "id") ~operator:Less
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id < 3" "id < 3" rendered
@@ -70,7 +70,7 @@ let test_format_less_than () =
 let test_format_less_equal () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~op:LessEqual
+      (expression_compare ~left:(expression_column "id") ~operator:LessEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id <= 3" "id <= 3" rendered
@@ -78,7 +78,7 @@ let test_format_less_equal () =
 let test_format_greater_than () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~op:Greater
+      (expression_compare ~left:(expression_column "id") ~operator:Greater
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id > 3" "id > 3" rendered
@@ -86,7 +86,7 @@ let test_format_greater_than () =
 let test_format_greater_equal () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~op:GreaterEqual
+      (expression_compare ~left:(expression_column "id") ~operator:GreaterEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id >= 3" "id >= 3" rendered
@@ -101,7 +101,7 @@ let test_format_not_of_comparison () =
   let rendered =
     format_to_string
       (expression_not
-         (expression_compare ~left:(expression_column "id") ~op:Equal
+         (expression_compare ~left:(expression_column "id") ~operator:Equal
             ~right:(expression_literal (Scalar.Int64 5L))))
   in
   Alcotest.(check string) "not id = 5" "not id = 5" rendered
@@ -132,7 +132,7 @@ let test_format_and_renders_with_keyword () =
       (expression_and
          ~left:(expression_column "active")
          ~right:
-           (expression_compare ~left:(expression_column "id") ~op:Greater
+           (expression_compare ~left:(expression_column "id") ~operator:Greater
               ~right:(expression_literal (Scalar.Int64 3L))))
   in
   Alcotest.(check string)
@@ -195,7 +195,7 @@ let test_format_qualified_columns_use_dot_form () =
     format_to_string
       (expression_compare
          ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-         ~op:Equal
+         ~operator:Equal
          ~right:
            (expression_qualified_column ~qualifier:"orders" ~name:"user_id"))
   in

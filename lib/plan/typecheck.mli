@@ -83,14 +83,14 @@ type error =
           [restrict: can't compare name (string) with 1 (int64)]. *)
   | Boolean_operand_required of {
       operator : string;
-      logical_op : string;
+      logical_operator : string;
       operand : Logical.t Expression.t;
       operand_kind : Scalar.kind;
     }
       (** An [And], [Or], or [Not] node carries an operand whose scalar kind is
           not [Bool]. [operator] names the user-facing operator the expression
           appears in (for example ["restrict"]) and becomes the renderer's
-          prefix; [logical_op] is the source word for the offending node
+          prefix; [logical_operator] is the source word for the offending node
           (["and"], ["or"], or ["not"]) so the renderer can echo it back.
           [operand] is the offending sub-expression, included so the renderer
           can describe it in the source-flavoured wording the legacy
@@ -253,7 +253,7 @@ type error =
           [create: "<table_name>": expected a relation input, got <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
-      comparison_op : Expression.comparison_op;
+      comparison_operator : Expression.comparison_operator;
       kind : Scalar.kind;
     }
       (** A comparison expression uses an ordering operator ([<], [<=], [>],

@@ -3,7 +3,8 @@
 open Dovetail_surface_ra_next
 open Dovetail_core
 
-let describe_comparison_operator : Expression.comparison_op -> string = function
+let describe_comparison_operator : Expression.comparison_operator -> string =
+  function
   | Equal -> "="
   | NotEqual -> "<>"
   | Less -> "<"
@@ -276,7 +277,7 @@ let compare left operator right : Ast.t = Compare { left; operator; right }
 
 let test_parses_each_comparison_operator () =
   List.iter
-    (fun (spelling, (operator : Expression.comparison_op)) ->
+    (fun (spelling, (operator : Expression.comparison_operator)) ->
       check_parses_to spelling
         (compare (Name "id") operator (Literal (Int64 1L)))
         ("id " ^ spelling ^ " 1"))

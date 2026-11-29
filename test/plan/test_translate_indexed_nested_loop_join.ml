@@ -87,7 +87,7 @@ let admins_id_column =
   qualified_row_column_reference ~qualifier:"admins" ~name:"id"
 
 let users_id_equals_orders_user_id =
-  expression_compare ~left:(Column users_id_column) ~op:Equal
+  expression_compare ~left:(Column users_id_column) ~operator:Equal
     ~right:(Column orders_user_id_column)
 
 let users_join_orders_on_pk_equality : Logical.t =
@@ -125,7 +125,7 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
   (* [orders.user_id = users.id] is the same equality with sides
      swapped; the rewrite must recognise both orientations. *)
   let predicate =
-    expression_compare ~left:(Column orders_user_id_column) ~op:Equal
+    expression_compare ~left:(Column orders_user_id_column) ~operator:Equal
       ~right:(Column users_id_column)
   in
   let logical : Logical.t =
@@ -192,7 +192,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
      left as outer, right as inner -- so admins (right) becomes the
      inner with inner_position = Right. *)
   let predicate =
-    expression_compare ~left:(Column users_id_column) ~op:Equal
+    expression_compare ~left:(Column users_id_column) ~operator:Equal
       ~right:(Column admins_id_column)
   in
   let logical : Logical.t =
@@ -268,7 +268,7 @@ let test_equality_on_non_pk_columns_falls_back () =
   let predicate =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
-      ~op:Equal
+      ~operator:Equal
       ~right:
         (expression_qualified_column ~qualifier:"orders" ~name:"description")
   in
@@ -301,7 +301,7 @@ let test_ordering_predicate_falls_back () =
   (* [users.id < orders.user_id]: the column references would qualify,
      but the operator isn't Equal. Falls through. *)
   let predicate =
-    expression_compare ~left:(Column users_id_column) ~op:Less
+    expression_compare ~left:(Column users_id_column) ~operator:Less
       ~right:(Column orders_user_id_column)
   in
   let logical : Logical.t =
@@ -335,7 +335,7 @@ let test_both_sides_reference_the_same_scan_falls_back () =
      sides match the same candidate. Neither candidate qualifies; the
      translation falls back to NestedLoopJoin. *)
   let predicate =
-    expression_compare ~left:(Column users_id_column) ~op:Equal
+    expression_compare ~left:(Column users_id_column) ~operator:Equal
       ~right:(Column users_id_column)
   in
   let logical : Logical.t =
@@ -370,13 +370,13 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
      candidate only. The "first in conjunct order wins" rule means
      users is folded as inner; conjunct 1 stays in the residual. *)
   let users_id_equals_admins_level =
-    expression_compare ~left:(Column users_id_column) ~op:Equal
+    expression_compare ~left:(Column users_id_column) ~operator:Equal
       ~right:(expression_qualified_column ~qualifier:"admins" ~name:"level")
   in
   let users_active_equals_admins_id =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"users" ~name:"active")
-      ~op:Equal ~right:(Column admins_id_column)
+      ~operator:Equal ~right:(Column admins_id_column)
   in
   let predicate =
     expression_and ~left:users_id_equals_admins_level
@@ -425,7 +425,7 @@ let test_nested_and_tree_flattens_before_partitioning () =
   let r2 =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"orders" ~name:"amount")
-      ~op:Greater
+      ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let predicate =
@@ -561,7 +561,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
   let amount_greater_than_five =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"orders" ~name:"amount")
-      ~op:Greater
+      ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let cross_product : Logical.t =
@@ -607,14 +607,14 @@ let test_conjunction_with_no_pk_equality_falls_back () =
   let conjunct_a =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
-      ~op:Equal
+      ~operator:Equal
       ~right:
         (expression_qualified_column ~qualifier:"orders" ~name:"description")
   in
   let conjunct_b =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"orders" ~name:"amount")
-      ~op:Greater
+      ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let predicate = expression_and ~left:conjunct_a ~right:conjunct_b in
@@ -673,7 +673,7 @@ let users_cross_orders_where predicate : Logical.t =
 let orders_id_equals_orders_user_id =
   expression_compare
     ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
-    ~op:Equal ~right:(Column orders_user_id_column)
+    ~operator:Equal ~right:(Column orders_user_id_column)
 
 let test_an_equality_within_the_inner_side_falls_back () =
   (* [orders.id = orders.user_id] names orders' key, but the other column is
@@ -698,7 +698,7 @@ let test_an_equality_with_an_enclosing_row_falls_back () =
   let predicate =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
-      ~op:Equal
+      ~operator:Equal
       ~right:
         (expression_qualified_column ~qualifier:"customers" ~name:"order_id")
   in

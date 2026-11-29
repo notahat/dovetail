@@ -255,7 +255,7 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
       Compare
         {
           left = lower_expression ~context left;
-          op = operator;
+          operator;
           right = lower_expression ~context right;
         }
   | And (left, right) ->

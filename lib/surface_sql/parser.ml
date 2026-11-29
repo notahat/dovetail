@@ -84,7 +84,7 @@ let column_reference =
 (* The six comparison operators. Dispatched by lookahead on the leading
    character, with a second lookahead disambiguating [<]/[<=]/[<>] and
    [>]/[>=]. Both [<>] and [!=] produce [NotEqual]. *)
-let comparison_op =
+let comparison_operator =
   peek_char >>= function
   | Some '=' -> char '=' *> return Ast.Equal
   | Some '!' -> char '!' *> char '=' *> return Ast.NotEqual
@@ -134,8 +134,9 @@ let expression =
       let comparison_expression =
         term >>= fun left ->
         let with_comparison =
-          whitespace *> comparison_op >>= fun op ->
-          whitespace *> term >>| fun right -> Ast.Compare { left; op; right }
+          whitespace *> comparison_operator >>= fun operator ->
+          whitespace *> term >>| fun right ->
+          Ast.Compare { left; operator; right }
         in
         with_comparison <|> return left
       in

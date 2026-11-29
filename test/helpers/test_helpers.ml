@@ -112,8 +112,8 @@ let expression_qualified_column ~qualifier ~name : _ Expression.t =
 
 let expression_literal value : _ Expression.t = Literal value
 
-let expression_compare ~left ~op ~right : _ Expression.t =
-  Compare { left; op; right }
+let expression_compare ~left ~operator ~right : _ Expression.t =
+  Compare { left; operator; right }
 
 let expression_and ~left ~right : _ Expression.t = And (left, right)
 let expression_or ~left ~right : _ Expression.t = Or (left, right)
@@ -128,8 +128,8 @@ let ast_expression_qualified_column ~qualifier ~name : Surface_ra.Ast.expression
 
 let ast_expression_literal value : Surface_ra.Ast.expression = Literal value
 
-let ast_expression_compare ~left ~op ~right : Surface_ra.Ast.expression =
-  Compare { left; op; right }
+let ast_expression_compare ~left ~operator ~right : Surface_ra.Ast.expression =
+  Compare { left; operator; right }
 
 let ast_expression_and ~left ~right : Surface_ra.Ast.expression =
   And (left, right)

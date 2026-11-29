@@ -20,13 +20,13 @@ let users_full_scan : Physical.t = FullScan { table = "users" }
 let orders_full_scan : Physical.t = FullScan { table = "orders" }
 
 let id_equals_three =
-  expression_compare ~left:(expression_column "id") ~op:Equal
+  expression_compare ~left:(expression_column "id") ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let users_id_equals_orders_user_id =
   expression_compare
     ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
 
 let test_full_scan_renders_with_table_name () =

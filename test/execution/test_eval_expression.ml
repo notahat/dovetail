@@ -79,7 +79,7 @@ let filter_orders predicate =
 let test_equality_on_int64_column () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "id") ~op:Equal
+      (expression_compare ~left:(expression_column "id") ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check int) "one row with id = 3" 1 (List.length matched);
@@ -91,7 +91,7 @@ let test_equality_on_int64_column () =
 let test_equality_on_string_column () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "name") ~op:Equal
+      (expression_compare ~left:(expression_column "name") ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
   Alcotest.(check row_list_testable)
@@ -104,7 +104,7 @@ let test_equality_on_bool_column () =
     filter_users
       (expression_compare
          ~left:(expression_column "active")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
   Alcotest.(check int) "three active rows" 3 (List.length matched)
@@ -112,7 +112,7 @@ let test_equality_on_bool_column () =
 let test_inequality_on_int64_column () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "id") ~op:NotEqual
+      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check int) "four rows with id <> 3" 4 (List.length matched)
@@ -125,7 +125,7 @@ let test_predicate_on_non_first_column_uses_correct_position () =
     filter_users
       (expression_compare
          ~left:(expression_column "active")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Bool false)))
   in
   Alcotest.(check int) "two inactive rows" 2 (List.length matched)
@@ -135,7 +135,7 @@ let test_literal_on_left_and_column_on_right () =
     filter_users
       (expression_compare
          ~left:(expression_literal (Scalar.Int64 3L))
-         ~op:Equal ~right:(expression_column "id"))
+         ~operator:Equal ~right:(expression_column "id"))
   in
   Alcotest.(check row_list_testable)
     "row is Carol's"
@@ -146,7 +146,7 @@ let test_column_equals_column_on_users_finds_no_matches () =
   (* No user has [name = email]; the predicate should match zero rows. *)
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "name") ~op:Equal
+      (expression_compare ~left:(expression_column "name") ~operator:Equal
          ~right:(expression_column "email"))
   in
   Alcotest.(check row_list_testable) "no rows" [] matched
@@ -155,7 +155,7 @@ let test_column_equals_column_on_orders_finds_self_referential_rows () =
   (* In the orders fixture, only [(1, 1, ...)] has [id = user_id]. *)
   let matched =
     filter_orders
-      (expression_compare ~left:(expression_column "id") ~op:Equal
+      (expression_compare ~left:(expression_column "id") ~operator:Equal
          ~right:(expression_column "user_id"))
   in
   Alcotest.(check row_list_testable)
@@ -167,7 +167,7 @@ let test_column_inequality_on_orders () =
   (* Five orders rows have [id <> user_id]; only the first has them equal. *)
   let matched =
     filter_orders
-      (expression_compare ~left:(expression_column "id") ~op:NotEqual
+      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
          ~right:(expression_column "user_id"))
   in
   Alcotest.(check int) "five rows with id <> user_id" 5 (List.length matched)
@@ -175,7 +175,7 @@ let test_column_inequality_on_orders () =
 let test_int64_less_than_yields_lower_subset () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "id") ~op:Less
+      (expression_compare ~left:(expression_column "id") ~operator:Less
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -186,7 +186,7 @@ let test_int64_less_than_yields_lower_subset () =
 let test_int64_less_or_equal_yields_lower_inclusive () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "id") ~op:LessEqual
+      (expression_compare ~left:(expression_column "id") ~operator:LessEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -197,7 +197,7 @@ let test_int64_less_or_equal_yields_lower_inclusive () =
 let test_int64_greater_than_yields_upper_subset () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "id") ~op:Greater
+      (expression_compare ~left:(expression_column "id") ~operator:Greater
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -208,7 +208,7 @@ let test_int64_greater_than_yields_upper_subset () =
 let test_int64_greater_or_equal_yields_upper_inclusive () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "id") ~op:GreaterEqual
+      (expression_compare ~left:(expression_column "id") ~operator:GreaterEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -221,7 +221,8 @@ let test_string_greater_or_equal_orders_lexicographically () =
      start with letters before 'C', so they're excluded. *)
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "name") ~op:GreaterEqual
+      (expression_compare ~left:(expression_column "name")
+         ~operator:GreaterEqual
          ~right:(expression_literal (Scalar.String "C")))
   in
   Alcotest.(check row_list_testable)
@@ -232,7 +233,7 @@ let test_string_greater_or_equal_orders_lexicographically () =
 let test_string_less_than_orders_lexicographically () =
   let matched =
     filter_users
-      (expression_compare ~left:(expression_column "name") ~op:Less
+      (expression_compare ~left:(expression_column "name") ~operator:Less
          ~right:(expression_literal (Scalar.String "C")))
   in
   Alcotest.(check row_list_testable)
@@ -274,7 +275,7 @@ let test_qualified_column_resolves_identically_to_unqualified () =
     filter_users
       (expression_compare
          ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -287,7 +288,7 @@ let test_and_returns_intersection () =
     filter_users
       (expression_and
          ~left:
-           (expression_compare ~left:(expression_column "id") ~op:Greater
+           (expression_compare ~left:(expression_column "id") ~operator:Greater
               ~right:(expression_literal (Scalar.Int64 1L)))
          ~right:(expression_column "active"))
   in
@@ -303,10 +304,10 @@ let test_or_returns_union () =
     filter_users
       (expression_or
          ~left:
-           (expression_compare ~left:(expression_column "name") ~op:Equal
+           (expression_compare ~left:(expression_column "name") ~operator:Equal
               ~right:(expression_literal (Scalar.String "Alice")))
          ~right:
-           (expression_compare ~left:(expression_column "name") ~op:Equal
+           (expression_compare ~left:(expression_column "name") ~operator:Equal
               ~right:(expression_literal (Scalar.String "Bob"))))
   in
   Alcotest.(check row_list_testable)
@@ -382,7 +383,7 @@ let test_a_qualified_name_reads_an_enclosing_row () =
     filter_orders_inside_alice
       (expression_compare
          ~left:(expression_column "user_id")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_qualified_column ~qualifier:"users" ~name:"id"))
   in
   let alices_orders =
@@ -393,7 +394,7 @@ let test_a_qualified_name_reads_an_enclosing_row () =
 let test_a_bare_name_reads_the_innermost_row () =
   let matched =
     filter_orders_inside_alice
-      (expression_compare ~left:(expression_column "id") ~op:Equal
+      (expression_compare ~left:(expression_column "id") ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 2L)))
   in
   Alcotest.(check row_list_testable)

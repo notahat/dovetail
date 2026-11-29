@@ -27,7 +27,7 @@
     the four ordering operators are defined only for kinds with a meaningful
     order -- {!Scalar.Int64} (numeric) and {!Scalar.String} (lexicographic by
     byte). Typecheck rejects an ordering operator on {!Scalar.Bool} operands. *)
-type comparison_op =
+type comparison_operator =
   | Equal
   | NotEqual
   | Less
@@ -44,7 +44,11 @@ type 'plan t =
       (** A reference to a column in the surrounding row kind. The qualifier is
           set when the schema exposes same-named columns from different inputs.
       *)
-  | Compare of { left : 'plan t; op : comparison_op; right : 'plan t }
+  | Compare of {
+      left : 'plan t;
+      operator : comparison_operator;
+      right : 'plan t;
+    }
       (** A comparison of two sub-expressions. The two sides' kinds must agree;
           the comparison's own kind is {!Scalar.Bool}. *)
   | And of 'plan t * 'plan t
@@ -78,8 +82,8 @@ val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
     [expression] to [formatter]. Column references render in the dotted form
     when qualified ([users.id]) and bare otherwise; string literals are
-    double-quoted (no escape handling); comparisons render as [left <op> right].
-    A subquery renders as [exists(...)], since [core] can't print a plan; plan
-    printing shows the subquery's plan separately. The output is meant for
-    EXPLAIN-style debug printing, not for round-tripping back through the
-    parser. *)
+    double-quoted (no escape handling); comparisons render as
+    [left <operator> right]. A subquery renders as [exists(...)], since [core]
+    can't print a plan; plan printing shows the subquery's plan separately. The
+    output is meant for EXPLAIN-style debug printing, not for round-tripping
+    back through the parser. *)

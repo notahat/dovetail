@@ -4,7 +4,7 @@ type t =
   | Literal of Dovetail_core.Scalar.value
   | Compare of {
       left : t;
-      operator : Dovetail_core.Expression.comparison_op;
+      operator : Dovetail_core.Expression.comparison_operator;
       right : t;
     }
   | And of t * t

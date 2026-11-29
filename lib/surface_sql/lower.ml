@@ -8,8 +8,9 @@ let lower_column_reference (reference : Ast.column_reference) :
 let lower_projection (columns : Ast.column_reference list) : Plan.Projection.t =
   Plan.Projection.of_references (List.map lower_column_reference columns)
 
-let lower_comparison_op (op : Ast.comparison_op) : Expression.comparison_op =
-  match op with
+let lower_comparison_operator (operator : Ast.comparison_operator) :
+    Expression.comparison_operator =
+  match operator with
   | Equal -> Equal
   | NotEqual -> NotEqual
   | Less -> Less
@@ -22,11 +23,11 @@ let rec lower_expression (expression : Ast.expression) :
   match expression with
   | Literal value -> Literal value
   | Column reference -> Column (lower_column_reference reference)
-  | Compare { left; op; right } ->
+  | Compare { left; operator; right } ->
       Compare
         {
           left = lower_expression left;
-          op = lower_comparison_op op;
+          operator = lower_comparison_operator operator;
           right = lower_expression right;
         }
   | And (left, right) -> And (lower_expression left, lower_expression right)

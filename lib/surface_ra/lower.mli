@@ -28,19 +28,21 @@ val lower_refinement : Ast.refinement -> Relation.refinement
     identifiers inside a [primary key (...)] clause, so qualified references are
     an upstream-invariant violation. *)
 
-val lower_comparison_op : Ast.comparison_op -> Expression.comparison_op
-(** [lower_comparison_op op] translates an AST-side comparison operator to its
-    {!Expression.comparison_op} counterpart. Structurally identity — both sides
-    share the same six constructors — with the helper existing for the layering.
-*)
+val lower_comparison_operator :
+  Ast.comparison_operator -> Expression.comparison_operator
+(** [lower_comparison_operator operator] translates an AST-side comparison
+    operator to its {!Expression.comparison_operator} counterpart. Structurally
+    identity — both sides share the same six constructors — with the helper
+    existing for the layering. *)
 
 val lower_expression : Ast.expression -> Plan.Logical.t Expression.t
 (** [lower_expression expression] translates an AST-side expression into its
     {!Expression.t} counterpart. Pattern-matches each constructor and rebuilds
     the equivalent {!Expression.t}, recursing into sub-expressions and routing
-    {!Column} references through {!lower_column_reference} and {!Compare} ops
-    through {!lower_comparison_op}. Behaviour-preserving: the resulting
-    {!Expression.t} resolves to the same value the AST-side form denotes. *)
+    {!Column} references through {!lower_column_reference} and {!Compare}
+    operators through {!lower_comparison_operator}. Behaviour-preserving: the
+    resulting {!Expression.t} resolves to the same value the AST-side form
+    denotes. *)
 
 val lower_projection : Ast.projection -> Plan.Projection.t
 (** [lower_projection projection] translates an AST-side projection into its

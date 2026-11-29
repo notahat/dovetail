@@ -13,7 +13,7 @@ let test_map_subqueries_keeps_an_expression_without_subqueries () =
       ( Compare
           {
             left = Column { qualifier = Some "users"; name = "id" };
-            op = Equal;
+            operator = Equal;
             right = Literal (Scalar.Int64 1L);
           },
         Not (Column { qualifier = None; name = "active" }) )

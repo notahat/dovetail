@@ -34,10 +34,12 @@ let single_int64_primary_key (kind : Relation.kind) =
 let try_primary_key_equality_literal ~table ~primary_key_name
     (predicate : Logical.t Expression.t) =
   match predicate with
-  | Compare { left = Column reference; op = Equal; right = Literal (Int64 key) }
+  | Compare
+      { left = Column reference; operator = Equal; right = Literal (Int64 key) }
     when column_is_primary_key ~table ~primary_key_name reference ->
       Some key
-  | Compare { left = Literal (Int64 key); op = Equal; right = Column reference }
+  | Compare
+      { left = Literal (Int64 key); operator = Equal; right = Column reference }
     when column_is_primary_key ~table ~primary_key_name reference ->
       Some key
   | _ -> None
@@ -153,7 +155,7 @@ let try_join_pk_column_equality ~table ~primary_key_name
   | Compare
       {
         left = Column left_reference;
-        op = Equal;
+        operator = Equal;
         right = Column right_reference;
       } ->
       let left_is_pk =

@@ -48,11 +48,11 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
       let read (_row : Row.value) = value in
       (kind, read)
   | Column reference -> resolve_column ~enclosing row_kind reference
-  | Compare { left; op; right } ->
+  | Compare { left; operator; right } ->
       let _left_kind, read_left = resolve_value left in
       let _right_kind, read_right = resolve_value right in
       let comparator =
-        match op with
+        match operator with
         | Equal -> ( = )
         | NotEqual -> ( <> )
         | Less -> ( < )

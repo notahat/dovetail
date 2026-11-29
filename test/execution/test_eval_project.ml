@@ -100,7 +100,7 @@ let test_project_then_filter () =
             predicate =
               expression_compare
                 ~left:(expression_column "active")
-                ~op:Equal
+                ~operator:Equal
                 ~right:(expression_literal (Scalar.Bool true));
           }
       in
@@ -125,7 +125,7 @@ let test_filter_then_project () =
         predicate =
           expression_compare
             ~left:(expression_column "active")
-            ~op:Equal
+            ~operator:Equal
             ~right:(expression_literal (Scalar.Bool true));
       }
   in

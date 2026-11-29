@@ -53,7 +53,7 @@ let test_cross_product_then_filter_yields_matched_pairs () =
         predicate =
           expression_compare
             ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-            ~op:Equal
+            ~operator:Equal
             ~right:
               (expression_qualified_column ~qualifier:"orders" ~name:"user_id");
       }

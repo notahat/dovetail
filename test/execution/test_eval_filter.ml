@@ -26,7 +26,7 @@ let evaluate_users_filter predicate =
 let test_filter_equality_on_int64_yields_one_row () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~op:Equal
+      (expression_compare ~left:(expression_column "id") ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -37,7 +37,7 @@ let test_filter_equality_on_int64_yields_one_row () =
 let test_filter_equality_on_string_yields_one_row () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "name") ~op:Equal
+      (expression_compare ~left:(expression_column "name") ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
   Alcotest.(check row_list_testable)
@@ -50,7 +50,7 @@ let test_filter_equality_on_bool_yields_active_rows () =
     evaluate_users_filter
       (expression_compare
          ~left:(expression_column "active")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
   Alcotest.(check int) "three active rows" 3 (List.length rows)
@@ -58,7 +58,7 @@ let test_filter_equality_on_bool_yields_active_rows () =
 let test_filter_inequality_yields_complement () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~op:NotEqual
+      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check int) "four rows with id <> 3" 4 (List.length rows)
@@ -66,7 +66,7 @@ let test_filter_inequality_yields_complement () =
 let test_filter_matches_all_rows () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~op:NotEqual
+      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
   Alcotest.(check row_list_testable)
@@ -75,7 +75,7 @@ let test_filter_matches_all_rows () =
 let test_filter_matches_zero_rows () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~op:Equal
+      (expression_compare ~left:(expression_column "id") ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
   Alcotest.(check row_list_testable) "no rows" [] rows
@@ -83,7 +83,7 @@ let test_filter_matches_zero_rows () =
 let test_filter_column_equals_column_yields_no_rows () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "name") ~op:Equal
+      (expression_compare ~left:(expression_column "name") ~operator:Equal
          ~right:(expression_column "email"))
   in
   Alcotest.(check row_list_testable) "no rows where name = email" [] rows
@@ -99,7 +99,7 @@ let user_has_orders : Plan.Physical.t Dovetail_core.Expression.t =
            expression_compare
              ~left:
                (expression_qualified_column ~qualifier:"orders" ~name:"user_id")
-             ~op:Equal
+             ~operator:Equal
              ~right:(expression_qualified_column ~qualifier:"users" ~name:"id");
        })
 

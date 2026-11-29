@@ -156,7 +156,7 @@ let brace_entry =
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
-let comparison_operator : Expression.comparison_op t =
+let comparison_operator : Expression.comparison_operator t =
   peek_char >>= function
   | Some '=' -> char '=' *> return Expression.Equal
   | Some '<' -> (

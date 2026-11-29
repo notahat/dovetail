@@ -84,7 +84,7 @@ let test_lowers_restrict_to_a_restriction () =
            Compare
              {
                left = Column { qualifier = Some "users"; name = "name" };
-               op = Equal;
+               operator = Equal;
                right = Literal (String "Bob");
              };
        })
@@ -257,7 +257,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
            Compare
              {
                left = Column { qualifier = Some "users"; name = "name" };
-               op = Equal;
+               operator = Equal;
                right = Literal (String "Bob");
              };
        })

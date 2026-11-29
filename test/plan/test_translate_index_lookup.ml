@@ -44,7 +44,7 @@ let users_catalog_with kind table_name =
   if table_name = "users" then Some kind else None
 
 let id_equals_int64_literal value =
-  expression_compare ~left:(expression_column "id") ~op:Equal
+  expression_compare ~left:(expression_column "id") ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 value))
 
 let scan_users_restricted_by predicate : Logical.t =
@@ -64,7 +64,7 @@ let test_mirrored_pk_equality_literal_folds () =
     scan_users_restricted_by
       (expression_compare
          ~left:(expression_literal (Scalar.Int64 5L))
-         ~op:Equal ~right:(expression_column "id"))
+         ~operator:Equal ~right:(expression_column "id"))
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
@@ -77,7 +77,7 @@ let test_qualified_pk_column_folds () =
     scan_users_restricted_by
       (expression_compare
          ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-         ~op:Equal
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 5L)))
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
@@ -93,7 +93,7 @@ let test_mis_qualified_pk_column_does_not_fold () =
   let predicate =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
-      ~op:Equal
+      ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let logical = scan_users_restricted_by predicate in
@@ -109,7 +109,7 @@ let test_non_int64_literal_on_pk_does_not_fold () =
      will fail at resolve time, same as today. Translation must not fold
      a non-int64 literal into IndexLookup's [int64 key] field. *)
   let predicate =
-    expression_compare ~left:(expression_column "id") ~op:Equal
+    expression_compare ~left:(expression_column "id") ~operator:Equal
       ~right:(expression_literal (Scalar.String "five"))
   in
   let logical = scan_users_restricted_by predicate in
@@ -122,7 +122,7 @@ let test_non_int64_literal_on_pk_does_not_fold () =
 
 let test_non_pk_column_equality_does_not_fold () =
   let predicate =
-    expression_compare ~left:(expression_column "name") ~op:Equal
+    expression_compare ~left:(expression_column "name") ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let logical = scan_users_restricted_by predicate in
@@ -135,7 +135,7 @@ let test_non_pk_column_equality_does_not_fold () =
 
 let test_pk_inequality_does_not_fold () =
   let predicate =
-    expression_compare ~left:(expression_column "id") ~op:NotEqual
+    expression_compare ~left:(expression_column "id") ~operator:NotEqual
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let logical = scan_users_restricted_by predicate in
@@ -148,7 +148,7 @@ let test_pk_inequality_does_not_fold () =
 
 let test_pk_ordering_comparison_does_not_fold () =
   let predicate =
-    expression_compare ~left:(expression_column "id") ~op:Less
+    expression_compare ~left:(expression_column "id") ~operator:Less
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let logical = scan_users_restricted_by predicate in
@@ -223,7 +223,7 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
      conjuncts; [id = 5] folds; the residual rebuilds as
      [name = "Alice" and active] (left-associative). *)
   let name_equals_alice =
-    expression_compare ~left:(expression_column "name") ~op:Equal
+    expression_compare ~left:(expression_column "name") ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
@@ -254,7 +254,7 @@ let test_right_associative_nesting_flattens () =
      sides of the [And] tree so the PK conjunct in the middle is still
      found. *)
   let name_equals_alice =
-    expression_compare ~left:(expression_column "name") ~op:Equal
+    expression_compare ~left:(expression_column "name") ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
@@ -283,7 +283,7 @@ let test_conjunction_with_no_pk_equality_does_not_fold () =
   (* No conjunct names the PK; the rewrite must not invent one and must
      keep the original predicate intact for [Filter (FullScan ...)]. *)
   let name_equals_alice =
-    expression_compare ~left:(expression_column "name") ~op:Equal
+    expression_compare ~left:(expression_column "name") ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =

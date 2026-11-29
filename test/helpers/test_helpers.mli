@@ -129,7 +129,7 @@ val expression_literal : Scalar.value -> _ Expression.t
 
 val expression_compare :
   left:'plan Expression.t ->
-  op:Expression.comparison_op ->
+  operator:Expression.comparison_operator ->
   right:'plan Expression.t ->
   'plan Expression.t
 (** An [Expression.t] comparing two sub-expressions. The keyword arguments
@@ -159,7 +159,7 @@ val ast_expression_literal : Scalar.value -> Surface_ra.Ast.expression
 
 val ast_expression_compare :
   left:Surface_ra.Ast.expression ->
-  op:Surface_ra.Ast.comparison_op ->
+  operator:Surface_ra.Ast.comparison_operator ->
   right:Surface_ra.Ast.expression ->
   Surface_ra.Ast.expression
 (** An [Ast.expression] comparing two sub-expressions. The keyword arguments

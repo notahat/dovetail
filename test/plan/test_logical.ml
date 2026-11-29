@@ -22,7 +22,7 @@ let test_scan_requires_read_access () =
 
 let test_restrict_over_scan_requires_read_access () =
   let predicate =
-    expression_compare ~left:(expression_column "id") ~op:Equal
+    expression_compare ~left:(expression_column "id") ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   let plan : Logical.t =
@@ -81,13 +81,13 @@ let users_scan : Logical.t = Scan { table = "users" }
 let orders_scan : Logical.t = Scan { table = "orders" }
 
 let id_equals_three =
-  expression_compare ~left:(expression_column "id") ~op:Equal
+  expression_compare ~left:(expression_column "id") ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let users_id_equals_orders_user_id =
   expression_compare
     ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
 
 let test_scan_renders_with_table_name () =

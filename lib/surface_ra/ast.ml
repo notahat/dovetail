@@ -25,7 +25,7 @@ type type_expression = {
 
 type projection = column_reference list
 
-type comparison_op =
+type comparison_operator =
   | Equal
   | NotEqual
   | Less
@@ -36,7 +36,11 @@ type comparison_op =
 type expression =
   | Literal of Scalar.value
   | Column of column_reference
-  | Compare of { left : expression; op : comparison_op; right : expression }
+  | Compare of {
+      left : expression;
+      operator : comparison_operator;
+      right : expression;
+    }
   | And of expression * expression
   | Or of expression * expression
   | Not of expression

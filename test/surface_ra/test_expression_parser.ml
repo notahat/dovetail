@@ -41,63 +41,63 @@ let test_int64_equality () =
   parses_predicate "id = 3"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_negative_int64 () =
   parses_predicate "id = -1"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 (-1L))))
 
 let test_string_equality () =
   parses_predicate "name = \"Alice\""
     (ast_expression_compare
        ~left:(ast_expression_column "name")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.String "Alice")))
 
 let test_string_with_escaped_quotes () =
   parses_predicate "name = \"with \\\"quotes\\\"\""
     (ast_expression_compare
        ~left:(ast_expression_column "name")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.String "with \"quotes\"")))
 
 let test_string_with_escaped_backslash () =
   parses_predicate "name = \"a\\\\b\""
     (ast_expression_compare
        ~left:(ast_expression_column "name")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.String "a\\b")))
 
 let test_bool_true () =
   parses_predicate "active = true"
     (ast_expression_compare
        ~left:(ast_expression_column "active")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Bool true)))
 
 let test_bool_false () =
   parses_predicate "active = false"
     (ast_expression_compare
        ~left:(ast_expression_column "active")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Bool false)))
 
 let test_inequality () =
   parses_predicate "id <> 3"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:NotEqual
+       ~operator:NotEqual
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_tolerates_extra_whitespace () =
   parses_predicate "  id   =   3  "
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_literal_on_the_left () =
@@ -105,21 +105,21 @@ let test_literal_on_the_left () =
   parses_predicate "3 = id"
     (ast_expression_compare
        ~left:(ast_expression_literal (Scalar.Int64 3L))
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_column "id"))
 
 let test_column_equals_column () =
   parses_predicate "name = email"
     (ast_expression_compare
        ~left:(ast_expression_column "name")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_column "email"))
 
 let test_column_inequality_column () =
   parses_predicate "id <> user_id"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:NotEqual
+       ~operator:NotEqual
        ~right:(ast_expression_column "user_id"))
 
 let test_bare_column () =
@@ -138,49 +138,49 @@ let test_less_than () =
   parses_predicate "id < 3"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Less
+       ~operator:Less
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_less_or_equal () =
   parses_predicate "id <= 3"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:LessEqual
+       ~operator:LessEqual
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_greater_than () =
   parses_predicate "id > 3"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Greater
+       ~operator:Greater
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_greater_or_equal () =
   parses_predicate "id >= 3"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:GreaterEqual
+       ~operator:GreaterEqual
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_compare_two_literals () =
   parses_predicate "5 = 5"
     (ast_expression_compare
        ~left:(ast_expression_literal (Scalar.Int64 5L))
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 5L)))
 
 let test_qualified_column_against_literal () =
   parses_predicate "users.id = 3"
     (ast_expression_compare
        ~left:(ast_expression_qualified_column ~qualifier:"users" ~name:"id")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 3L)))
 
 let test_qualified_column_against_qualified_column () =
   parses_predicate "users.id = orders.user_id"
     (ast_expression_compare
        ~left:(ast_expression_qualified_column ~qualifier:"users" ~name:"id")
-       ~op:Equal
+       ~operator:Equal
        ~right:
          (ast_expression_qualified_column ~qualifier:"orders" ~name:"user_id"))
 
@@ -233,7 +233,7 @@ let test_comparison_binds_tighter_than_and () =
        ~left:
          (ast_expression_compare
             ~left:(ast_expression_column "id")
-            ~op:Equal
+            ~operator:Equal
             ~right:(ast_expression_literal (Scalar.Int64 1L)))
        ~right:(ast_expression_column "active"))
 
@@ -246,14 +246,14 @@ let test_mixed_and_or_with_comparison () =
        ~left:
          (ast_expression_compare
             ~left:(ast_expression_column "id")
-            ~op:Equal
+            ~operator:Equal
             ~right:(ast_expression_literal (Scalar.Int64 1L)))
        ~right:
          (ast_expression_and
             ~left:
               (ast_expression_compare
                  ~left:(ast_expression_column "id")
-                 ~op:Equal
+                 ~operator:Equal
                  ~right:(ast_expression_literal (Scalar.Int64 2L)))
             ~right:(ast_expression_column "active")))
 
@@ -268,7 +268,7 @@ let test_not_binds_looser_than_comparison () =
     (ast_expression_not
        (ast_expression_compare
           ~left:(ast_expression_column "id")
-          ~op:Equal
+          ~operator:Equal
           ~right:(ast_expression_literal (Scalar.Int64 5L))))
 
 let test_not_binds_tighter_than_and () =
@@ -290,12 +290,12 @@ let test_not_of_parenthesised_expression () =
           ~left:
             (ast_expression_compare
                ~left:(ast_expression_column "a")
-               ~op:Greater
+               ~operator:Greater
                ~right:(ast_expression_literal (Scalar.Int64 5L)))
           ~right:
             (ast_expression_compare
                ~left:(ast_expression_column "b")
-               ~op:Less
+               ~operator:Less
                ~right:(ast_expression_literal (Scalar.Int64 10L)))))
 
 let test_not_keyword_prefix_is_a_column_name () =
@@ -318,14 +318,14 @@ let test_redundant_parens_are_accepted () =
   parses_predicate "((id = 1))"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 1L)))
 
 let test_parens_tolerate_whitespace_inside () =
   parses_predicate "(  id = 1  )"
     (ast_expression_compare
        ~left:(ast_expression_column "id")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_literal (Scalar.Int64 1L)))
 
 let test_parens_around_an_atom () =
@@ -342,12 +342,12 @@ let test_format_parse_roundtrip_through_mixed_logic () =
            ~left:
              (ast_expression_compare
                 ~left:(ast_expression_column "id")
-                ~op:Equal
+                ~operator:Equal
                 ~right:(ast_expression_literal (Scalar.Int64 1L)))
            ~right:
              (ast_expression_compare
                 ~left:(ast_expression_column "id")
-                ~op:Equal
+                ~operator:Equal
                 ~right:(ast_expression_literal (Scalar.Int64 2L))))
       ~right:(ast_expression_column "active")
   in
@@ -387,7 +387,7 @@ let test_keyword_prefix_is_an_identifier () =
   parses_predicate "active = trueish"
     (ast_expression_compare
        ~left:(ast_expression_column "active")
-       ~op:Equal
+       ~operator:Equal
        ~right:(ast_expression_column "trueish"))
 
 let test_rejects_trailing_garbage () = rejects_predicate "id = 3 garbage"

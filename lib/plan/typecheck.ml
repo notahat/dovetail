@@ -29,7 +29,7 @@ type error =
     }
   | Boolean_operand_required of {
       operator : string;
-      logical_op : string;
+      logical_operator : string;
       operand : Logical.t Expression.t;
       operand_kind : Scalar.kind;
     }
@@ -84,7 +84,7 @@ type error =
   | Create_table_source_wrong_rung of { table_name : string; actual : rung }
   | Ordering_operator_on_unordered_kind of {
       operator : string;
-      comparison_op : Expression.comparison_op;
+      comparison_operator : Expression.comparison_operator;
       kind : Scalar.kind;
     }
 
@@ -104,7 +104,8 @@ let describe_expression : Logical.t Expression.t -> string = function
   | Exists _ -> "exists expression"
 
 (* Render a comparison operator the way it appears in source. *)
-let render_comparison_op : Expression.comparison_op -> string = function
+let render_comparison_operator : Expression.comparison_operator -> string =
+  function
   | Equal -> "="
   | NotEqual -> "<>"
   | Less -> "<"
@@ -115,7 +116,7 @@ let render_comparison_op : Expression.comparison_op -> string = function
 (* Ordering operators have a meaningful comparison only on kinds with a
    natural order. Mirrors [Expression]'s internal definition; duplicated
    here so [Typecheck] does not depend on private [Expression] helpers. *)
-let is_ordering_op : Expression.comparison_op -> bool = function
+let is_ordering_operator : Expression.comparison_operator -> bool = function
   | Less | LessEqual | Greater | GreaterEqual -> true
   | Equal | NotEqual -> false
 
@@ -184,15 +185,16 @@ let render = function
         (Scalar.kind_to_string left_kind)
         Expression.format right
         (Scalar.kind_to_string right_kind)
-  | Boolean_operand_required { operator; logical_op; operand; operand_kind } ->
+  | Boolean_operand_required
+      { operator; logical_operator; operand; operand_kind } ->
       let operand_description = describe_expression operand in
       let operand_kind_name = Scalar.kind_to_string operand_kind in
-      if logical_op = "not" then
+      if logical_operator = "not" then
         Printf.sprintf "%s: %s requires a bool operand: %s is %s" operator
-          logical_op operand_description operand_kind_name
+          logical_operator operand_description operand_kind_name
       else
         Printf.sprintf "%s: %s requires bool operands: %s is %s" operator
-          logical_op operand_description operand_kind_name
+          logical_operator operand_description operand_kind_name
   | Predicate_not_boolean { operator; expression = _; actual_kind } ->
       Printf.sprintf "%s: predicate position requires bool, got %s" operator
         (Scalar.kind_to_string actual_kind)
@@ -282,9 +284,10 @@ let render = function
   | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: expected a relation input, got %s" table_name
         (render_rung actual)
-  | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
+  | Ordering_operator_on_unordered_kind { operator; comparison_operator; kind }
+    ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
-        (render_comparison_op comparison_op)
+        (render_comparison_operator comparison_operator)
         (Scalar.kind_to_string kind)
 
 (* The bare names that appear more than once in [row_kind], each once, in
@@ -493,15 +496,17 @@ let expression_kind ~scope (expression : Logical.t Expression.t) :
    two operand sub-expressions, then ordering-operator compatibility
    against the agreed kind. Skips the ordering check when the mismatch
    error has already fired, to avoid noise atop noise. *)
-let check_compare ~operator ~scope ~left ~op ~right : error list =
+let check_compare ~operator ~scope ~left ~comparison_operator ~right :
+    error list =
   match (expression_kind ~scope left, expression_kind ~scope right) with
   | Some left_kind, Some right_kind when left_kind <> right_kind ->
       [ Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ]
   | Some shared_kind, Some _
-    when is_ordering_op op && not (is_ordered_kind shared_kind) ->
+    when is_ordering_operator comparison_operator
+         && not (is_ordered_kind shared_kind) ->
       [
         Ordering_operator_on_unordered_kind
-          { operator; comparison_op = op; kind = shared_kind };
+          { operator; comparison_operator; kind = shared_kind };
       ]
   | _ -> []
 
@@ -510,12 +515,14 @@ let check_compare ~operator ~scope ~left ~op ~right : error list =
    operand's kind cannot be determined (currently: an unresolved [Column]),
    skips the check -- the unresolved-column error already covers it and
    speculating about the missing kind would be noise. *)
-let check_boolean_operand ~operator ~logical_op ~scope operand : error list =
+let check_boolean_operand ~operator ~logical_operator ~scope operand :
+    error list =
   match expression_kind ~scope operand with
   | Some Scalar.Bool | None -> []
   | Some operand_kind ->
       [
-        Boolean_operand_required { operator; logical_op; operand; operand_kind };
+        Boolean_operand_required
+          { operator; logical_operator; operand; operand_kind };
       ]
 
 (* Check that the top expression in a predicate position has scalar kind
@@ -915,22 +922,24 @@ and check_expression ~catalog ~operator ~scope
           [
             Unresolved_column { column_reference = reference; scope; operator };
           ])
-  | Compare { left; op; right } ->
+  | Compare { left; operator = comparison_operator; right } ->
       let left_errors = check_expression left in
       let right_errors = check_expression right in
-      let compare_errors = check_compare ~operator ~scope ~left ~op ~right in
+      let compare_errors =
+        check_compare ~operator ~scope ~left ~comparison_operator ~right
+      in
       left_errors @ right_errors @ compare_errors
   | And (left, right) ->
       check_expression left @ check_expression right
-      @ check_boolean_operand ~operator ~logical_op:"and" ~scope left
-      @ check_boolean_operand ~operator ~logical_op:"and" ~scope right
+      @ check_boolean_operand ~operator ~logical_operator:"and" ~scope left
+      @ check_boolean_operand ~operator ~logical_operator:"and" ~scope right
   | Or (left, right) ->
       check_expression left @ check_expression right
-      @ check_boolean_operand ~operator ~logical_op:"or" ~scope left
-      @ check_boolean_operand ~operator ~logical_op:"or" ~scope right
+      @ check_boolean_operand ~operator ~logical_operator:"or" ~scope left
+      @ check_boolean_operand ~operator ~logical_operator:"or" ~scope right
   | Not operand ->
       check_expression operand
-      @ check_boolean_operand ~operator ~logical_op:"not" ~scope operand
+      @ check_boolean_operand ~operator ~logical_operator:"not" ~scope operand
   | Exists subquery -> check_subquery ~catalog ~enclosing:scope subquery
 
 (* Errors in an [exists]'s [subquery]: its own errors, checked with

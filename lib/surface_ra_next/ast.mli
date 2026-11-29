@@ -26,7 +26,7 @@ type t =
       (** A constant, such as [42] or ["Bob"]. *)
   | Compare of {
       left : t;
-      operator : Dovetail_core.Expression.comparison_op;
+      operator : Dovetail_core.Expression.comparison_operator;
       right : t;
     }  (** A comparison, such as [id <= 2]. *)
   | And of t * t  (** [left and right]. *)

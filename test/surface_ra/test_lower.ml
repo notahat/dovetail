@@ -36,7 +36,7 @@ let test_pipeline_yields_fixture_rows () =
 let id_equals_three_ast =
   ast_expression_compare
     ~left:(ast_expression_column "id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(ast_expression_literal (Scalar.Int64 3L))
 
 let id_equals_three = Lower.lower_expression id_equals_three_ast
@@ -131,7 +131,7 @@ let test_cross_product_lowers_to_logical_cross_product () =
 let users_id_equals_orders_user_id_ast =
   ast_expression_compare
     ~left:(ast_expression_qualified_column ~qualifier:"users" ~name:"id")
-    ~op:Equal
+    ~operator:Equal
     ~right:(ast_expression_qualified_column ~qualifier:"orders" ~name:"user_id")
 
 let users_id_equals_orders_user_id =
@@ -226,7 +226,7 @@ let test_insert_mutation_lowers_relational_source () =
         predicate =
           ast_expression_compare
             ~left:(ast_expression_column "id")
-            ~op:Equal
+            ~operator:Equal
             ~right:(ast_expression_literal (Scalar.Int64 1L));
       }
   in
@@ -242,7 +242,8 @@ let test_insert_mutation_lowers_relational_source () =
              {
                input = Scan { table = "orders" };
                predicate =
-                 expression_compare ~left:(expression_column "id") ~op:Equal
+                 expression_compare ~left:(expression_column "id")
+                   ~operator:Equal
                    ~right:(expression_literal (Scalar.Int64 1L));
              };
        })

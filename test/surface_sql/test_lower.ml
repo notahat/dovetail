@@ -50,18 +50,18 @@ let test_where_bare_column_lowers_to_restrict () =
 
 let test_each_comparison_operator_lowers () =
   List.iter
-    (fun (ast_op, ir_op) ->
+    (fun (ast_operator, ir_operator) ->
       let ast =
         select_where "t"
           (Ast.Compare
              {
                left = ast_column "a";
-               op = ast_op;
+               operator = ast_operator;
                right = Ast.Literal (Scalar.Int64 1L);
              })
       in
       Alcotest.(check logical_testable)
-        "comparison op lowers"
+        "comparison operator lowers"
         (Restrict
            {
              input = Scan { table = "t" };
@@ -69,7 +69,7 @@ let test_each_comparison_operator_lowers () =
                Expression.Compare
                  {
                    left = ir_column "a";
-                   op = ir_op;
+                   operator = ir_operator;
                    right = Expression.Literal (Scalar.Int64 1L);
                  };
            })

@@ -22,7 +22,7 @@ type column_reference = { qualifier : string option; name : string }
 
 (** A comparison operator in a predicate. [NotEqual] is produced by both the
     [<>] and [!=] surface spellings. *)
-type comparison_op =
+type comparison_operator =
   | Equal
   | NotEqual
   | Less
@@ -39,7 +39,11 @@ type comparison_op =
 type expression =
   | Literal of Scalar.value
   | Column of column_reference
-  | Compare of { left : expression; op : comparison_op; right : expression }
+  | Compare of {
+      left : expression;
+      operator : comparison_operator;
+      right : expression;
+    }
   | And of expression * expression
   | Or of expression * expression
   | Not of expression

@@ -377,7 +377,7 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
     Compare
       {
         left = Column { qualifier = None; name = "missing" };
-        op = Equal;
+        operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
   in
@@ -455,7 +455,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
     Compare
       {
         left = Column { qualifier = None; name = "id" };
-        op = Equal;
+        operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
   in
@@ -489,7 +489,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
     Compare
       {
         left = Column { qualifier = None; name = "description" };
-        op = Equal;
+        operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
   in
@@ -550,7 +550,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
     Compare
       {
         left = Column { qualifier = None; name = "active" };
-        op = Greater;
+        operator = Greater;
         right = Column { qualifier = None; name = "also_active" };
       }
   in
@@ -558,7 +558,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
   let expected : Typecheck.error list =
     [
       Ordering_operator_on_unordered_kind
-        { operator = "restrict"; comparison_op = Greater; kind = Bool };
+        { operator = "restrict"; comparison_operator = Greater; kind = Bool };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -571,7 +571,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
 let test_ordering_on_bool_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Ordering_operator_on_unordered_kind
-      { operator = "restrict"; comparison_op = Greater; kind = Bool }
+      { operator = "restrict"; comparison_operator = Greater; kind = Bool }
   in
   Alcotest.(check string)
     "rendered ordering error"
@@ -585,7 +585,7 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
     Compare
       {
         left = Column { qualifier = None; name = "description" };
-        op = Greater;
+        operator = Greater;
         right = Literal (Scalar.Int64 1L);
       }
   in
@@ -644,7 +644,7 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
       Boolean_operand_required
         {
           operator = "restrict";
-          logical_op = "and";
+          logical_operator = "and";
           operand = left_operand;
           operand_kind = Int64;
         };
@@ -661,7 +661,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
     Boolean_operand_required
       {
         operator = "restrict";
-        logical_op = "and";
+        logical_operator = "and";
         operand = Column { qualifier = None; name = "id" };
         operand_kind = Int64;
       }
@@ -682,7 +682,7 @@ let test_restrict_with_non_bool_not_operand_reports_structured_error () =
       Boolean_operand_required
         {
           operator = "restrict";
-          logical_op = "not";
+          logical_operator = "not";
           operand;
           operand_kind = Int64;
         };
@@ -699,7 +699,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
     Boolean_operand_required
       {
         operator = "restrict";
-        logical_op = "not";
+        logical_operator = "not";
         operand = Column { qualifier = None; name = "id" };
         operand_kind = Int64;
       }
@@ -1347,7 +1347,7 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
           Compare
             {
               left = Column { qualifier = Some "orders"; name = "id" };
-              op = Equal;
+              operator = Equal;
               right = Literal (Scalar.Int64 1L);
             };
       }
@@ -1554,7 +1554,7 @@ let purchases_matching_users_id column : Logical.t =
         Compare
           {
             left = Column column;
-            op = Equal;
+            operator = Equal;
             right = Column { qualifier = Some "users"; name = "id" };
           };
     }

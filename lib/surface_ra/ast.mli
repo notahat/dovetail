@@ -63,7 +63,7 @@ type projection = column_reference list
 (** A [project] step's column list: the ordered references to keep from the
     input relation. Order is preserved through lowering. *)
 
-type comparison_op =
+type comparison_operator =
   | Equal
   | NotEqual
   | Less
@@ -81,8 +81,11 @@ type expression =
       (** A literal scalar value as written in the source. *)
   | Column of column_reference
       (** A reference to a column by name (bare or qualified). *)
-  | Compare of { left : expression; op : comparison_op; right : expression }
-      (** A binary comparison between two sub-expressions. *)
+  | Compare of {
+      left : expression;
+      operator : comparison_operator;
+      right : expression;
+    }  (** A binary comparison between two sub-expressions. *)
   | And of expression * expression
       (** Logical conjunction, left-associative in the surface grammar. *)
   | Or of expression * expression

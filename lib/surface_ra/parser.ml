@@ -347,7 +347,7 @@ let relation_expr =
    follows. The two-stage dispatch keeps the choice between [<], [<=], and
    [<>] (and likewise between [>] and [>=]) unambiguous and independent of
    [<|>] backtracking behaviour. *)
-let comparison_op =
+let comparison_operator =
   peek_char >>= function
   | Some '=' -> char '=' *> return Ast.Equal
   | Some '<' -> (
@@ -404,8 +404,9 @@ let expression =
       let comparison_expression =
         term >>= fun left ->
         let with_comparison =
-          whitespace *> comparison_op >>= fun op ->
-          whitespace *> term >>| fun right -> Ast.Compare { left; op; right }
+          whitespace *> comparison_operator >>= fun operator ->
+          whitespace *> term >>| fun right ->
+          Ast.Compare { left; operator; right }
         in
         with_comparison <|> return left
       in
