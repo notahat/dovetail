@@ -121,7 +121,8 @@ cleanups that make `in` and `only` smaller.
     only the type cases it rejects, so it is unchanged.
 22. **Argument helpers that return values** (refactor). Replace
     `positional_arguments`, and its six `assert false` arms, with helpers
-    returning one value or a pair.
+    returning one value or a pair. **Done** (`one_argument`,
+    `two_arguments`).
 23. **General subquery errors** (refactor, messages unchanged).
     `Exists_input_wrong_rung` and `Exists_subquery_writes` become errors
     that name the function holding the subquery, so `in` and `only` can

@@ -14,17 +14,28 @@ let unlabelled_arguments ~function_name (arguments : Ast.argument list) =
       argument.value)
     arguments
 
-(* The values of [arguments], which must be [count] positional arguments.
-   Fails, naming [function_name], on a named argument or a wrong count. *)
-let positional_arguments ~function_name ~count arguments =
-  let values = unlabelled_arguments ~function_name arguments in
-  let actual_count = List.length values in
-  if actual_count <> count then
-    failwith
-      (Printf.sprintf "%s: expected %d argument%s, got %d" function_name count
-         (if count = 1 then "" else "s")
-         actual_count);
-  values
+(* Fails because [function_name] was given [values] rather than [count]
+   arguments. *)
+let fail_argument_count ~function_name ~count values =
+  failwith
+    (Printf.sprintf "%s: expected %d argument%s, got %d" function_name count
+       (if count = 1 then "" else "s")
+       (List.length values))
+
+(* The value of [arguments], which must be one positional argument. Fails,
+   naming [function_name], on a named argument or a wrong count. *)
+let one_argument ~function_name arguments =
+  match unlabelled_arguments ~function_name arguments with
+  | [ value ] -> value
+  | values -> fail_argument_count ~function_name ~count:1 values
+
+(* The values of [arguments], which must be two positional arguments, in the
+   order written. Fails, naming [function_name], on a named argument or a
+   wrong count. *)
+let two_arguments ~function_name arguments =
+  match unlabelled_arguments ~function_name arguments with
+  | [ first; second ] -> (first, second)
+  | values -> fail_argument_count ~function_name ~count:2 values
 
 (* Fails on [as] where it can't be used, naming [context], the function whose
    argument it is. *)
@@ -282,9 +293,8 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
 (* A subquery, true when its relation has any rows. Whether the argument is
    read-only is checked later, by typecheck. *)
 and lower_exists arguments : Plan.Logical.t Expression.t =
-  match positional_arguments ~function_name:"exists" ~count:1 arguments with
-  | [ subquery ] -> Exists (lower_relation ~context:"exists" subquery)
-  | _ -> assert false (* positional_arguments checked the count *)
+  let subquery = one_argument ~function_name:"exists" arguments in
+  Exists (lower_relation ~context:"exists" subquery)
 
 (* The plan [ast] means in a relation position. [as] there gives every
    attribute of the relation a new qualifier. [context] names the function
@@ -317,24 +327,20 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | _ -> fail_expected ~context ~expected:"a relation" ast
 
 and lower_cross arguments : Plan.Logical.t =
-  match positional_arguments ~function_name:"cross" ~count:2 arguments with
-  | [ left; right ] ->
-      CrossProduct
-        {
-          left = lower_relation ~context:"cross" left;
-          right = lower_relation ~context:"cross" right;
-        }
-  | _ -> assert false (* positional_arguments checked the count *)
+  let left, right = two_arguments ~function_name:"cross" arguments in
+  CrossProduct
+    {
+      left = lower_relation ~context:"cross" left;
+      right = lower_relation ~context:"cross" right;
+    }
 
 and lower_restrict arguments : Plan.Logical.t =
-  match positional_arguments ~function_name:"restrict" ~count:2 arguments with
-  | [ input; predicate ] ->
-      Restrict
-        {
-          input = lower_relation ~context:"restrict" input;
-          predicate = lower_expression ~context:"restrict" predicate;
-        }
-  | _ -> assert false (* positional_arguments checked the count *)
+  let input, predicate = two_arguments ~function_name:"restrict" arguments in
+  Restrict
+    {
+      input = lower_relation ~context:"restrict" input;
+      predicate = lower_expression ~context:"restrict" predicate;
+    }
 
 and lower_project arguments : Plan.Logical.t =
   match unlabelled_arguments ~function_name:"project" arguments with
@@ -368,11 +374,10 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
   | _ -> failwith "join: expected join(left, right, on: predicate)"
 
 and lower_type arguments : Plan.Logical.t =
-  match positional_arguments ~function_name:"type" ~count:1 arguments with
-  | [ (Call { name = "type"; _ } | Row_type _ | Relation_type _) ] ->
+  match one_argument ~function_name:"type" arguments with
+  | Call { name = "type"; _ } | Row_type _ | Relation_type _ ->
       failwith "type: input is already a type"
-  | [ input ] -> Type_op { input = lower_relation ~context:"type" input }
-  | _ -> assert false (* positional_arguments checked the count *)
+  | input -> Type_op { input = lower_relation ~context:"type" input }
 
 and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   match arguments with
@@ -390,19 +395,14 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
    table's type from either, so lowering doesn't tell them apart. Fails on a
    built-in name, which a table would be unreachable under. *)
 and lower_create arguments : Plan.Logical.t =
-  match positional_arguments ~function_name:"create" ~count:2 arguments with
-  | [ source; target ] ->
-      let table_name = lower_table_reference ~context:"create" target in
-      if List.mem table_name built_in_names then
-        failwith (Printf.sprintf "create: `%s` is a built-in name" table_name);
-      Create_table
-        { table_name; source = lower_relation ~context:"create" source }
-  | _ -> assert false (* positional_arguments checked the count *)
+  let source, target = two_arguments ~function_name:"create" arguments in
+  let table_name = lower_table_reference ~context:"create" target in
+  if List.mem table_name built_in_names then
+    failwith (Printf.sprintf "create: `%s` is a built-in name" table_name);
+  Create_table { table_name; source = lower_relation ~context:"create" source }
 
 and lower_drop arguments : Plan.Logical.t =
-  match positional_arguments ~function_name:"drop" ~count:1 arguments with
-  | [ target ] ->
-      Drop_table { table_name = lower_table_reference ~context:"drop" target }
-  | _ -> assert false (* positional_arguments checked the count *)
+  let target = one_argument ~function_name:"drop" arguments in
+  Drop_table { table_name = lower_table_reference ~context:"drop" target }
 
 let lower ast = lower_relation ~context:"query" ast
