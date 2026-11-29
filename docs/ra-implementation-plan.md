@@ -371,7 +371,8 @@ A review of the finished code against the design doc found these.
     - **33b. `Relation.primary_key_fields`** (refactor, no change in
       behaviour, with unit tests): the key's fields with their positions.
       `Row_codec`, `Translate` and `Row_writer` use it rather than matching
-      the key's names against the fields themselves.
+      the key's names against the fields themselves. **Done**, and
+      `Relation.split_row` and `assemble_row` use it too.
     - **33c. The type change**, with the lowering, printer, projection,
       `create` and typecheck changes that follow, and end-to-end tests of
       both queries above. `create` requalifies the key with the new table's

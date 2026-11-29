@@ -16,15 +16,8 @@ let column_is_primary_key ~table ~primary_key_name
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None] --
    the conditions under which IndexLookup folding declines. *)
 let single_int64_primary_key (kind : Relation.kind) =
-  match Relation.primary_key_names kind with
-  | [ primary_key_name ] -> (
-      match
-        List.find_opt
-          (fun (field : Row.field) -> field.name = primary_key_name)
-          kind.row_kind
-      with
-      | Some { kind = Int64; _ } -> Some primary_key_name
-      | _ -> None)
+  match Relation.primary_key_fields kind with
+  | [ (_position, { kind = Int64; name; _ }) ] -> Some name
   | _ -> None
 
 (* Recognise [predicate] as a PK-equality with an [Int64] literal and pull

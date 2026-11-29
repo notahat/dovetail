@@ -33,16 +33,8 @@ let project_to_target_order ~position_map source_row =
    projected to [target_kind]'s field order. Used only to build the
    PK-collision error message. *)
 let primary_key_value_text (target_kind : Relation.kind) target_row =
-  match Relation.primary_key_names target_kind with
-  | [ primary_key_name ] -> (
-      match
-        Row.find_field target_kind.row_kind
-          { qualifier = None; name = primary_key_name }
-      with
-      | Ok (position, _field) -> Scalar.to_string target_row.(position)
-      (* Internal invariant: by the time we're rendering an error for a row
-         we just encoded, the PK column is in the kind. *)
-      | Error _ -> assert false)
+  match Relation.primary_key_fields target_kind with
+  | [ (position, _field) ] -> Scalar.to_string target_row.(position)
   (* TODO(composite-pk): render multi-column PKs once they are supported.
      For now no kind in the codebase has one. *)
   | _ -> "?"

@@ -18,26 +18,21 @@ let requalify_kind ~qualifier (kind : kind) =
     (fun row_kind -> { kind with row_kind })
     (Row.requalify_kind ~qualifier kind.row_kind)
 
-(* Look up the position of [primary_key_name] in [primary_key_list], so that
-   we can pull the right value from the caller's PK-ordered values list. *)
-let index_in_primary_key primary_key_list primary_key_name =
-  let rec find index = function
-    | [] -> None
-    | head :: _ when head = primary_key_name -> Some index
-    | _ :: rest -> find (index + 1) rest
-  in
-  find 0 primary_key_list
-
-(* Locate [primary_key_name] in [row_kind] and return its zero-based
-   position. Internal invariant: catalog construction guarantees every name
-   in a kind's primary key is present in its row_kind. *)
-let position_of_primary_key_field (row_kind : Row.kind) primary_key_name =
-  let rec find index = function
-    | [] -> assert false
-    | (field : Row.field) :: _ when field.name = primary_key_name -> index
-    | _ :: rest -> find (index + 1) rest
+(* The field of [row_kind] named [primary_key_name], with its zero-based
+   position. *)
+let find_primary_key_field (row_kind : Row.kind) primary_key_name =
+  let rec find position = function
+    | [] ->
+        (* Typecheck rejects a key that names a missing field. *)
+        assert false
+    | (field : Row.field) :: _ when field.name = primary_key_name ->
+        (position, field)
+    | _ :: rest -> find (position + 1) rest
   in
   find 0 row_kind
+
+let primary_key_fields (kind : kind) =
+  List.map (find_primary_key_field kind.row_kind) (primary_key_names kind)
 
 let split_row (kind : kind) row =
   let expected_length = List.length kind.row_kind in
@@ -46,33 +41,26 @@ let split_row (kind : kind) row =
       (Printf.sprintf
          "Relation.split_row: row has %d value(s) but kind declares %d field(s)"
          (Array.length row) expected_length);
-  let primary_key = primary_key_names kind in
+  let primary_key_positions = List.map fst (primary_key_fields kind) in
   let primary_key_values =
-    List.map
-      (fun primary_key_name ->
-        row.(position_of_primary_key_field kind.row_kind primary_key_name))
-      primary_key
+    List.map (fun position -> row.(position)) primary_key_positions
   in
-  let is_primary_key_name name = List.mem name primary_key in
   let non_primary_key_values =
-    List.mapi
-      (fun position (field : Row.field) ->
-        if is_primary_key_name field.name then None else Some row.(position))
-      kind.row_kind
-    |> List.filter_map Fun.id
+    Array.to_list row
+    |> List.filteri (fun position _value ->
+        not (List.mem position primary_key_positions))
   in
   (primary_key_values, non_primary_key_values)
 
 let assemble_row (kind : kind) ~primary_key_values ~non_primary_key_values =
-  let primary_key = primary_key_names kind in
-  let primary_key_array = Array.of_list primary_key_values in
-  let expected_primary_key_count = List.length primary_key in
-  if Array.length primary_key_array <> expected_primary_key_count then
+  let primary_key_positions = List.map fst (primary_key_fields kind) in
+  let expected_primary_key_count = List.length primary_key_positions in
+  if List.length primary_key_values <> expected_primary_key_count then
     invalid_arg
       (Printf.sprintf
          "Relation.assemble_row: expected %d primary-key value(s), got %d"
          expected_primary_key_count
-         (Array.length primary_key_array));
+         (List.length primary_key_values));
   let expected_non_primary_key_count =
     List.length kind.row_kind - expected_primary_key_count
   in
@@ -86,15 +74,18 @@ let assemble_row (kind : kind) ~primary_key_values ~non_primary_key_values =
   let take_non_primary_key () =
     match !non_primary_key_remaining with
     (* The length check above guarantees one value per non-PK field, so the
-       list cannot be exhausted before [resolve_field] stops asking. *)
+       list cannot be exhausted before [value_at] stops asking. *)
     | [] -> assert false
     | head :: rest ->
         non_primary_key_remaining := rest;
         head
   in
-  let resolve_field (field : Row.field) =
-    match index_in_primary_key primary_key field.name with
-    | Some position -> primary_key_array.(position)
+  let primary_key_values_by_position =
+    List.combine primary_key_positions primary_key_values
+  in
+  let value_at position =
+    match List.assoc_opt position primary_key_values_by_position with
+    | Some value -> value
     | None -> take_non_primary_key ()
   in
-  Array.of_list (List.map resolve_field kind.row_kind)
+  Array.init (List.length kind.row_kind) value_at

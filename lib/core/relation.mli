@@ -36,6 +36,14 @@ val primary_key_names : kind -> string list
     refinements, in declared order, or the empty list when no [Primary_key]
     refinement is present. *)
 
+val primary_key_fields : kind -> (int * Row.field) list
+(** [primary_key_fields kind] returns the fields that make up [kind]'s primary
+    key, in declared order, each with its zero-based position in the row. Empty
+    when [kind] has no key.
+
+    Pre: every key column is one of [kind]'s fields, which typechecking a plan
+    guarantees. A violation fails with [assert false]. *)
+
 val requalify_kind : qualifier:string -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier kind] returns [kind] with every field's qualifier
     replaced by [qualifier], and the same key. Returns [Error message] if two

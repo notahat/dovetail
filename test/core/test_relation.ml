@@ -188,9 +188,38 @@ let test_requalify_rejects_a_bare_name_collision () =
     (Result.is_error
        (Relation.requalify_kind ~qualifier:"people" colliding_kind))
 
+let test_key_fields_come_with_their_positions () =
+  let id_field : Row.field = { name = "id"; kind = Int64; qualifier = None } in
+  Alcotest.(check bool)
+    "position and field" true
+    (Relation.primary_key_fields mid_pk_kind = [ (1, id_field) ])
+
+let test_key_fields_are_in_key_order () =
+  let kind : Relation.kind =
+    { composite_pk_kind with refinements = [ Primary_key [ "id"; "tenant" ] ] }
+  in
+  Alcotest.(check (list int))
+    "positions" [ 2; 0 ]
+    (List.map fst (Relation.primary_key_fields kind))
+
+let test_no_key_has_no_key_fields () =
+  let kind : Relation.kind = { mid_pk_kind with refinements = [] } in
+  Alcotest.(check int)
+    "number of key fields" 0
+    (List.length (Relation.primary_key_fields kind))
+
 let () =
   Alcotest.run "relation"
     [
+      ( "primary_key_fields",
+        [
+          Alcotest.test_case "gives each key field with its position" `Quick
+            test_key_fields_come_with_their_positions;
+          Alcotest.test_case "gives the fields in key order" `Quick
+            test_key_fields_are_in_key_order;
+          Alcotest.test_case "gives nothing when there is no key" `Quick
+            test_no_key_has_no_key_fields;
+        ] );
       ( "requalify_kind",
         [
           Alcotest.test_case "replaces every qualifier and keeps the key" `Quick

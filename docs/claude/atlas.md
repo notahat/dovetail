@@ -43,7 +43,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Value of an expression outside any row | `Eval_expression.evaluate` (`execution/eval_expression.ml`) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |
-| Primary key (the only refinement) | `Relation.Primary_key of string list` |
+| Primary key (the only refinement) | `Relation.Primary_key of string list`; `Relation.primary_key_fields` finds its fields and their positions |
 | Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |
 | Split/assemble row by PK vs non-PK | `Relation.split_row` / `assemble_row` |
 | Catalog: table-name → relation kind | `Catalog.kind` (`core/catalog.ml`) |
@@ -185,7 +185,7 @@ matters:
 - **Primary keys.** Core type allows `Primary_key of string list`
   (multi-column, any kind); `Relation.split_row`/`assemble_row` handle
   composites. But **storage encodes single-column `Int64` PK only**
-  (`Row_codec.require_single_int64_primary_key_field`, `TODO(composite-pk)`),
+  (`Row_codec.check_key_shape`, `TODO(composite-pk)`),
   and the optimizer only indexes that case. So multi-column / non-int64 PK is
   representable but not persistable.
 - **No secondary indexes** — only the PK-as-key subDB; no index subDBs.

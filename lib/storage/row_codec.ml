@@ -6,19 +6,12 @@ open Dovetail_core
    blocker is here. *)
 
 let check_key_shape (kind : Relation.kind) =
-  match Relation.primary_key_names kind with
-  | [ primary_key_name ] -> (
-      let primary_key_field =
-        List.find
-          (fun (field : Row.field) -> field.name = primary_key_name)
-          kind.row_kind
-      in
-      match primary_key_field.kind with
-      | Int64 -> ()
-      | String | Bool ->
-          invalid_arg
-            "Row_codec.check_key_shape: only int64 primary-key columns are \
-             supported")
+  match Relation.primary_key_fields kind with
+  | [ (_position, { kind = Int64; _ }) ] -> ()
+  | [ (_position, { kind = String | Bool; _ }) ] ->
+      invalid_arg
+        "Row_codec.check_key_shape: only int64 primary-key columns are \
+         supported"
   | _ ->
       invalid_arg
         "Row_codec.check_key_shape: only single-column primary keys are \
