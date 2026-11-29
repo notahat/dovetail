@@ -46,8 +46,8 @@ let fields_with_position_matching_name (row_kind : kind) name =
   in
   scan 0 row_kind
 
-(* Find the first pair of fields in [row_kind] that share a bare [name] but
-   carry different qualifiers. Returns [Some (name, first, second)] for the
+(* Find the first pair of fields in [row_kind] that share a bare [name],
+   whatever their qualifiers. Returns [Some (name, first, second)] for the
    earliest such pair in source order, or [None] when every bare name is
    unique. The pair is what [requalify_kind] needs to report a collision. *)
 let find_bare_name_collision (row_kind : kind) =

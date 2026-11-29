@@ -13,10 +13,10 @@
     {!format} is the canonical source-like renderer: bare digits for [Int64],
     double-quoted text (no escape) for [String], lowercase keywords for [Bool].
     It is intended for output where the value's boundary needs to be visible --
-    pretty-printed expressions, error messages, test failure diffs. The table
-    renderer in {!Relation} chooses bare strings (no quotes) for cell display
-    instead; that is a presentational decision specific to the table view and
-    deliberately diverges from this canonical form. *)
+    pretty-printed expressions, error messages, test failure diffs. The SQL
+    surface's table renderer ([Frontend.Sql_table]) chooses bare strings (no
+    quotes) for cell display instead; that is a presentational decision specific
+    to the table view and deliberately diverges from this canonical form. *)
 
 (** The static kind of a value, used in schemas to declare the type of a column.
 *)
@@ -42,9 +42,9 @@ val format : Format.formatter -> value -> unit
 (** [format formatter value] writes [value] to [formatter] in source-like form:
     [Int64] as bare digits (with leading [-] for negatives), [String] wrapped in
     double quotes with no escape processing, [Bool] as the lowercase keyword
-    [true] or [false]. String values that contain a double quote do not
-    round-trip through the parser today; the parser's literal grammar doesn't
-    handle escapes either, so the two ends agree on the common case. *)
+    [true] or [false]. A string containing a double quote or a backslash does
+    not round-trip: the redesigned RA parser reads backslash escapes for both,
+    but [format] writes the text unchanged. *)
 
 val to_string : value -> string
 (** [to_string value] is [Format.asprintf "%a" format value]. Convenience for

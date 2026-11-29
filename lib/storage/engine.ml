@@ -10,13 +10,13 @@ let close_environment = Lmdb.Env.close
 
 (* [Lmdb.Txn.go] returns [None] only when the callback calls [Lmdb.Txn.abort];
    we never do, so the [None] arms below are internal invariants. *)
-let with_read_transaction environment f =
-  match Lmdb.Txn.go Lmdb.Ro environment f with
+let with_read_transaction environment body =
+  match Lmdb.Txn.go Lmdb.Ro environment body with
   | Some result -> result
   | None -> assert false
 
-let with_write_transaction environment f =
-  match Lmdb.Txn.go Lmdb.Rw environment f with
+let with_write_transaction environment body =
+  match Lmdb.Txn.go Lmdb.Rw environment body with
   | Some result -> result
   | None -> assert false
 
@@ -44,14 +44,14 @@ let drop_map environment transaction ~name =
   | map -> Lmdb.Map.drop ~txn:transaction ~delete:true map
   | exception Lmdb.Not_found ->
       invalid_arg
-        (Printf.sprintf "Storage.drop_map: subDB %S does not exist" name)
+        (Printf.sprintf "Storage.Engine.drop_map: subDB %S does not exist" name)
 
 let put map transaction ~key ~value =
   Lmdb.Map.set map ~txn:transaction key value
 
 let get map transaction ~key =
   match Lmdb.Map.get map ~txn:transaction key with
-  | v -> Some v
+  | value -> Some value
   | exception Lmdb.Not_found -> None
 
 (* The lmdb binding raises [Lmdb.Not_found] when the key is absent; we

@@ -2,9 +2,10 @@
     the cells.
 
     [Row.kind] is the ordered list of fields a row conforms to -- a name, a
-    {!Scalar.kind}, and an optional qualifier per position. The qualifier is
-    [None] for rows produced by a plain table scan and [Some table_name] when a
-    cross product or join exposes same-named columns from different inputs.
+    {!Scalar.kind}, and an optional qualifier per position. A stored table's
+    fields carry the table's name as their qualifier, so rows from a scan keep
+    it through cross products and joins, and [as] on a relation replaces it.
+    Literals and [unqualify] produce fields with no qualifier ([None]).
 
     [Row.value] is the cells themselves, in field order. An array (rather than a
     list) so column-position lookups are O(1) on the hot path. *)

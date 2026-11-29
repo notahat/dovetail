@@ -32,15 +32,16 @@ val close_environment : environment -> unit
 (** [close_environment environment] closes the environment. *)
 
 val with_read_transaction : environment -> ([ `Read ] transaction -> 'a) -> 'a
-(** [with_read_transaction environment f] runs [f] in a read-only transaction.
-    The transaction aborts (and any cursors created against it become invalid)
-    when [f] returns or raises. Re-raises if [f] raises. *)
+(** [with_read_transaction environment body] runs [body] in a read-only
+    transaction. The transaction aborts (and any cursors created against it
+    become invalid) when [body] returns or raises. Re-raises if [body] raises.
+*)
 
 val with_write_transaction :
   environment -> ([ `Read | `Write ] transaction -> 'a) -> 'a
-(** [with_write_transaction environment f] runs [f] in a read-write transaction.
-    The transaction commits when [f] returns normally; if [f] raises, the
-    transaction aborts and the exception is re-raised. *)
+(** [with_write_transaction environment body] runs [body] in a read-write
+    transaction. The transaction commits when [body] returns normally; if [body]
+    raises, the transaction aborts and the exception is re-raised. *)
 
 val open_map :
   environment -> [> `Read ] transaction -> name:string -> map option

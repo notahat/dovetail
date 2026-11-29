@@ -12,8 +12,7 @@
 
     Cross-table refinements (foreign keys, cross-table check clauses) are
     deliberately absent. The syntax exists in the surface language but is not
-    yet represented here; it will arrive in a dedicated slice once the semantics
-    are settled. *)
+    yet represented here, pending settled semantics. *)
 
 type kind = { relation_kinds : (string * Relation.kind) list }
 (** The shape of a catalog: an ordered association list mapping each base

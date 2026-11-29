@@ -5,8 +5,8 @@
     lazy [Seq.t] of {!Row.value} in that shape. The phantom [`Set] / [`Bag] tag
     declares whether the relation has duplicate-elimination semantics, allowing
     the type system to reject combinations that would silently change those
-    semantics. The full table scan -- currently the only producer -- emits
-    [[`Bag] t].
+    semantics. Each operator's evaluator picks the tag for the relations it
+    produces.
 
     Relations are tied to the transaction that produced their [value] sequence.
     The sequence must be consumed before the transaction's callback returns;
@@ -63,13 +63,13 @@ val format_kind : Format.formatter -> kind -> unit
 val format : Format.formatter -> _ t -> unit
 (** [format formatter relation] writes [relation] to [formatter] in the surface
     syntax for a relation value: the [relation (T) { rows }] literal form, where
-    [T] is the relation type rendered via {!format_kind} and the rows are
-    rendered via {!Row.format}. An empty relation renders inline as
-    [relation (T) {}]; a relation with rows breaks across lines, with each row
-    indented by two spaces on its own line, comma-separated, and a closing brace
-    on the final line. Materialises the [value] sequence eagerly. Field
-    qualifiers in the row kind are preserved, matching {!format_kind} and
-    {!Row.format}.
+    [T] is the relation type rendered via {!format_kind} and each row is a
+    parenthesised list of its values, without column names, since the type
+    already names them. An empty relation renders inline as [relation (T) {}]; a
+    relation with rows breaks across lines, with each row indented by two spaces
+    on its own line, comma-separated, and a closing brace on the final line.
+    Materialises the [value] sequence eagerly. Field qualifiers in the row kind
+    are preserved, as {!format_kind} renders them.
 
     No trailing newline is emitted after the closing brace, matching
     {!Scalar.format}, {!Row.format}, and {!format_kind}. *)

@@ -119,13 +119,6 @@ let format_kind formatter (kind : kind) =
         kind.refinements);
   Format.pp_print_string formatter ")"
 
-(* Emit the [relation (T) { rows }] literal into the formatter's currently-
-   open vertical box, without opening one of our own. Callers that need a
-   standalone rendering use [format], which wraps this in a fresh vbox at
-   depth 0. Composing callers (e.g. [Catalog.format]) open the vbox
-   themselves so an entry's prefix (e.g. ["users = "]) is inside the box and
-   the rows-cuts indent relative to the entry's start column rather than
-   the [relation] keyword's column. *)
 (* Render one relation row as a parenthesised, comma-separated list of its
    values in field order. Relation rows are positional: the column names live
    once in the relation's type header, so repeating them on every row would be
@@ -138,6 +131,13 @@ let format_row formatter row =
     (Array.to_list row);
   Format.pp_print_string formatter ")"
 
+(* Emit the [relation (T) { rows }] literal into the formatter's currently-
+   open vertical box, without opening one of our own. Callers that need a
+   standalone rendering use [format], which wraps this in a fresh vbox at
+   depth 0. Composing callers (e.g. [Catalog.format]) open the vbox
+   themselves so an entry's prefix (e.g. ["users = "]) is inside the box and
+   the rows-cuts indent relative to the entry's start column rather than
+   the [relation] keyword's column. *)
 let format_into formatter relation =
   let rows = List.of_seq relation.value in
   match rows with
