@@ -293,7 +293,7 @@ let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
 let render_plan_against_fixture plan =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Execution.Eval.eval environment transaction plan
+      Execution.Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              with_captured_formatter @@ fun formatter ->
              Relation.format formatter relation)))
@@ -591,7 +591,7 @@ let render_query_against_fixture query =
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
       with_captured_formatter @@ fun formatter ->
-      Execution.Eval.eval environment transaction physical (fun term ->
+      Execution.Eval.eval_read environment transaction physical (fun term ->
           Dovetail_core.Term.format formatter term))
 
 let test_catalog_pipe_tables_renders_fixture_table_names () =

@@ -187,8 +187,8 @@ val expect_relation :
   ([ `Set | `Bag ] Relation.t -> 'a) -> [ `Set | `Bag ] Term.t -> 'a
 (** [expect_relation callback term] applies [callback] to the relation inside
     [term], failing the running test with [Alcotest.fail] if [term] is any other
-    arm. Wraps an existing relation-shaped callback for use against [Eval.eval],
-    which hands its continuation a [Term.t]. *)
+    arm. Wraps an existing relation-shaped callback for use against
+    [Eval.eval_read], which hands its continuation a [Term.t]. *)
 
 val noop_catalog : string -> Relation.kind option
 (** A catalog callback that knows about no tables. Use in [Translate]-level unit

@@ -60,7 +60,7 @@ let stored_kind environment ~table_name =
 (* The rows stored in [table_name], read in a fresh read transaction. *)
 let stored_rows environment ~table_name =
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction
+      Eval.eval_read environment transaction
         (Plan.Physical.FullScan { table = table_name })
         (expect_relation (fun relation -> List.of_seq relation.value)))
 

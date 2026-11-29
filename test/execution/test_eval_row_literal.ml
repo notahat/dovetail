@@ -30,7 +30,7 @@ let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
 let row_kind_testable : Row.kind Alcotest.testable =
   Alcotest.testable Row.format_kind ( = )
 
-(* The row arms don't open cursors, but [Eval.eval] still needs a
+(* The row arms don't open cursors, but [Eval.eval_read] still needs a
    transaction. Run inside an empty environment so the harness stays
    honest: the test would notice if the implementation started touching
    storage on a row source. *)
@@ -62,7 +62,7 @@ let test_row_literal_evaluates_to_row_value () =
       value = [| Scalar.Int64 1L; Scalar.String "alice" |];
     }
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_row_value (fun row ->
          Alcotest.(check row_testable)
            "row literal yields a row with matching kind and values" expected row))
@@ -71,7 +71,7 @@ let test_empty_row_literal_evaluates_to_empty_row_value () =
   with_environment_and_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t = Row_literal { fields = [] } in
   let expected : Row.t = { kind = []; value = [||] } in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_row_value (fun row ->
          Alcotest.(check row_testable)
            "empty row literal yields empty row" expected row))
@@ -98,7 +98,7 @@ let test_type_op_over_row_literal_yields_row_kind () =
       { name = "name"; kind = String; qualifier = None };
     ]
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_row_kind (fun kind ->
          Alcotest.(check row_kind_testable)
            "type of a row literal is the matching row kind" expected kind))
@@ -108,7 +108,7 @@ let test_type_op_over_empty_row_literal_yields_empty_row_kind () =
   let plan : Plan.Physical.t =
     Type_op { input = Row_literal { fields = [] } }
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_row_kind (fun kind ->
          Alcotest.(check row_kind_testable)
            "type of empty row literal is empty" [] kind))

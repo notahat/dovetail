@@ -11,7 +11,7 @@ let test_full_scan_yields_fixture_rows () =
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction
+      Eval.eval_read environment transaction
         (Plan.Physical.FullScan { table = "users" })
         (expect_relation (fun relation ->
              let primary_keys =

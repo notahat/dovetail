@@ -151,7 +151,7 @@ let test_indexed_join_raises_when_outer_key_column_is_not_int64 () =
         (Failure
            "join: requires int64 outer key column, got string for \
             \"orders.description\"") (fun () ->
-          Eval.eval environment transaction plan (fun _term -> ())))
+          Eval.eval_read environment transaction plan (fun _term -> ())))
 
 let () =
   Alcotest.run "eval_indexed_nested_loop_join"

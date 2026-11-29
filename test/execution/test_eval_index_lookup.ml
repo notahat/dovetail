@@ -14,7 +14,7 @@ let evaluate_index_lookup ~table ~key =
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan = Plan.Physical.IndexLookup { table; key } in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              (relation.kind, List.of_seq relation.value))))
 

@@ -114,7 +114,7 @@ and eval_relation_in :
            today. *)
         assert false)
 
-let eval environment transaction plan continue =
+let eval_read environment transaction plan continue =
   eval_in ~enclosing:[] ~write_transaction:None environment transaction plan
     continue
 

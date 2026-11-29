@@ -1,8 +1,8 @@
 (** End-to-end tests for [Eval.eval_write] on [Physical.Insert].
 
     These tests construct the Insert plan by hand, run it with [Eval.eval_write]
-    inside a write transaction, and read the results back with [Eval.eval] in a
-    read transaction. *)
+    inside a write transaction, and read the results back with [Eval.eval_read]
+    in a read transaction. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -95,7 +95,7 @@ let test_insert_writes_row_and_reports_one_affected () =
   (* The row should now be present in a fresh read transaction, so we know
      the write committed rather than just being visible to the writer. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction
+      Eval.eval_read environment transaction
         (Plan.Physical.FullScan { table = "orders" })
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
@@ -181,7 +181,7 @@ let test_insert_with_existing_primary_key_raises () =
   (* The transaction aborted on the raised exception, so the table should
      be unchanged. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction
+      Eval.eval_read environment transaction
         (Plan.Physical.FullScan { table = "orders" })
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
@@ -237,7 +237,7 @@ let test_insert_writes_a_row_source () =
                "a row source yields insert_count = 1" [ [| Scalar.Int64 1L |] ]
                (List.of_seq relation.value))));
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction
+      Eval.eval_read environment transaction
         (Plan.Physical.IndexLookup { table = "orders"; key = 9L })
         (expect_relation (fun relation ->
              Alcotest.(check row_list_testable)

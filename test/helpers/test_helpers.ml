@@ -161,7 +161,7 @@ let with_query_result query check_rows =
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval environment transaction physical
+      Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
              check_rows (List.of_seq relation.value))))
 
@@ -176,7 +176,7 @@ let with_query_kind query check_kind =
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval environment transaction physical (function
+      Execution.Eval.eval_read environment transaction physical (function
         | Term.Relation_kind kind -> check_kind kind
         | Term.Relation_value _ | Term.Scalar_value _ | Term.Scalar_kind _
         | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
@@ -197,7 +197,7 @@ let with_query_scalar_value query check_value =
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval environment transaction physical (function
+      Execution.Eval.eval_read environment transaction physical (function
         | Term.Scalar_value value -> check_value value
         | Term.Scalar_kind _ | Term.Row_value _ | Term.Row_kind _
         | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
@@ -217,7 +217,7 @@ let with_query_scalar_kind query check_kind =
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval environment transaction physical (function
+      Execution.Eval.eval_read environment transaction physical (function
         | Term.Scalar_kind kind -> check_kind kind
         | Term.Scalar_value _ | Term.Row_value _ | Term.Row_kind _
         | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
@@ -237,7 +237,7 @@ let with_query_row_value query check_row =
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval environment transaction physical (function
+      Execution.Eval.eval_read environment transaction physical (function
         | Term.Row_value row -> check_row row
         | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_kind _
         | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
@@ -257,7 +257,7 @@ let with_query_row_kind query check_kind =
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
-      Execution.Eval.eval environment transaction physical (function
+      Execution.Eval.eval_read environment transaction physical (function
         | Term.Row_kind kind -> check_kind kind
         | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
         | Term.Relation_value _ | Term.Relation_kind _ | Term.Catalog_value _
@@ -290,12 +290,13 @@ let with_query_failure ~label ~expected query =
                   (String.concat "\n" (List.map Plan.Typecheck.render errors))
           in
           let physical = Plan.Translate.translate ~catalog typechecked in
-          Execution.Eval.eval environment transaction physical (fun _term -> ())))
+          Execution.Eval.eval_read environment transaction physical
+            (fun _term -> ())))
 
 let evaluate_against_fixture plan =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Execution.Eval.eval environment transaction plan
+      Execution.Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              (relation.kind, List.of_seq relation.value))))
 

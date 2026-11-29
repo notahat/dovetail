@@ -18,7 +18,7 @@ contents for the whole journey:
 - then `evaluate_and_print`, which opens the read or write transaction
   (stage 4) and calls `print_result` **inside** it;
 - `print_result` wires the in-transaction stages: `translate_in` (typecheck
-  + translate, stages 5–6) then `Execution.Eval.eval` (stage 7) then render.
+  + translate, stages 5–6) then `Execution.Eval.eval_read` (stage 7) then render.
 
 Read `process_line` and `print_result` and you've seen the whole spine
 wired together in two functions, instead of grepping it out of six
@@ -34,7 +34,7 @@ libraries.
 | 4 | Pick transaction | `Plan.Logical.required_access` | `Logical.t` → `` `Read``/`` `Write`` |
 | 5 | Typecheck | `Plan.Typecheck.typecheck` | `Logical.t` → `Logical.t` \| error list |
 | 6 | Translate | `Plan.Translate.translate` | `Logical.t` → `Plan.Physical.t` |
-| 7 | Evaluate | `Execution.Eval.eval` | `Physical.t` → `Term.t` (CPS) |
+| 7 | Evaluate | `Execution.Eval.eval_read` | `Physical.t` → `Term.t` (CPS) |
 | 8 | Render | `Repl.format_term` | `Term.t` → text |
 
 Stages 5–7 all run **inside the one transaction** opened at stage 4. The
@@ -62,7 +62,7 @@ dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
 `Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL
 uses this to open the right LMDB transaction *before* translating, so the
 access kind is fixed before any catalog read, and to pick the evaluator
-for stage 7: `Eval.eval` for read plans, `Eval.eval_write` for write plans.
+for stage 7: `Eval.eval_read` for read plans, `Eval.eval_write` for write plans.
 Only `eval_write` hands the write operators a write-typed transaction; a
 write operator reached through `eval` is an `assert false`.
 
@@ -84,7 +84,7 @@ validation. If you're looking for "query planning" or "optimization," it is
 all here — if a rewrite's guard doesn't match the plan shape, you fall
 through to the unoptimized operator (e.g. `FullScan`).
 
-**7. Evaluate.** `Execution.Eval.eval` is a CPS streaming tree-walker: it
+**7. Evaluate.** `Execution.Eval.eval_read` is a CPS streaming tree-walker: it
 pattern-matches each `Physical.t` constructor and dispatches to a
 one-operator-per-file `Eval_<op>.evaluate` in `lib/execution/`. Each
 operator builds a `Relation.t` whose rows are a lazy `Row.value Seq.t`

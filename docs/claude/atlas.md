@@ -63,7 +63,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 
 **Physical IR + evaluator** — `Plan.Physical.t` (`plan/physical.ml`),
 19 constructors, describes *how*. Each is evaluated by one
-`eval_<op>.ml` in `lib/execution/` (`Eval.eval` dispatches over the match):
+`eval_<op>.ml` in `lib/execution/` (`Eval.eval_read` dispatches over the match):
 
 | Physical constructor | Eval file | Notes |
 |---|---|---|

@@ -20,7 +20,7 @@ let evaluate_users_filter predicate =
         Plan.Physical.Filter
           { input = Plan.Physical.FullScan { table = "users" }; predicate }
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
 
 let test_filter_equality_on_int64_yields_one_row () =

@@ -33,7 +33,7 @@ let scalar_value_testable : Scalar.value Alcotest.testable =
 let scalar_kind_testable : Scalar.kind Alcotest.testable =
   Alcotest.testable Scalar.format_kind ( = )
 
-(* The scalar arms don't open cursors, but [Eval.eval] still needs a
+(* The scalar arms don't open cursors, but [Eval.eval_read] still needs a
    transaction. Run inside an empty environment so the harness stays
    honest: the test would notice if the implementation started touching
    storage on a scalar source. *)
@@ -46,7 +46,7 @@ let with_environment_and_transaction body =
 let test_int64_literal_evaluates_to_scalar_value () =
   with_environment_and_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t = Scalar_literal (Scalar.Int64 42L) in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_scalar_value (fun value ->
          Alcotest.(check scalar_value_testable)
            "Int64 literal yields the same value" (Scalar.Int64 42L) value))
@@ -54,7 +54,7 @@ let test_int64_literal_evaluates_to_scalar_value () =
 let test_string_literal_evaluates_to_scalar_value () =
   with_environment_and_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t = Scalar_literal (Scalar.String "hello") in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_scalar_value (fun value ->
          Alcotest.(check scalar_value_testable)
            "String literal yields the same value" (Scalar.String "hello") value))
@@ -62,7 +62,7 @@ let test_string_literal_evaluates_to_scalar_value () =
 let test_bool_literal_evaluates_to_scalar_value () =
   with_environment_and_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t = Scalar_literal (Scalar.Bool true) in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_scalar_value (fun value ->
          Alcotest.(check scalar_value_testable)
            "Bool literal yields the same value" (Scalar.Bool true) value))
@@ -72,7 +72,7 @@ let test_type_op_over_scalar_literal_yields_scalar_kind () =
   let plan : Plan.Physical.t =
     Type_op { input = Scalar_literal (Scalar.Int64 42L) }
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of an Int64 literal is Int64" Scalar.Int64 kind))
@@ -82,7 +82,7 @@ let test_type_op_over_string_literal_yields_string_kind () =
   let plan : Plan.Physical.t =
     Type_op { input = Scalar_literal (Scalar.String "hi") }
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of a String literal is String" Scalar.String kind))
@@ -92,7 +92,7 @@ let test_type_op_over_bool_literal_yields_bool_kind () =
   let plan : Plan.Physical.t =
     Type_op { input = Scalar_literal (Scalar.Bool false) }
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of a Bool literal is Bool" Scalar.Bool kind))

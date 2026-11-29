@@ -28,7 +28,7 @@ let evaluate_users_project ~input_plan column_names =
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan = Plan.Physical.Project { input = input_plan; columns } in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
 
 let users_full_scan = Plan.Physical.FullScan { table = "users" }
@@ -104,7 +104,7 @@ let test_project_then_filter () =
                 ~right:(expression_literal (Scalar.Bool true));
           }
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              let expected =

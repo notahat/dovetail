@@ -33,7 +33,7 @@ let test_unqualify_strips_qualifiers_from_relation () =
       let plan : Plan.Physical.t =
         Requalify { input = FullScan { table = "users" }; qualifier = None }
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              let qualifiers =
                List.map
@@ -55,9 +55,9 @@ let test_unqualify_is_identity_on_already_unqualified_relation () =
       let plan : Plan.Physical.t =
         Requalify { input = inner; qualifier = None }
       in
-      Eval.eval environment transaction inner
+      Eval.eval_read environment transaction inner
         (expect_relation (fun before ->
-             Eval.eval environment transaction plan
+             Eval.eval_read environment transaction plan
                (expect_relation (fun after ->
                     Alcotest.(check row_list_testable)
                       "unqualify on an already-unqualified relation is a no-op"
@@ -70,7 +70,7 @@ let test_requalify_sets_the_qualifier_of_a_relation () =
         Requalify
           { input = FullScan { table = "users" }; qualifier = Some "people" }
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              Alcotest.(check (list (option string)))
                "every field is qualified people"
@@ -115,7 +115,7 @@ let test_unqualify_strips_qualifiers_from_row () =
       value = [| Scalar.Int64 1L; Scalar.String "alice" |];
     }
   in
-  Eval.eval environment transaction plan
+  Eval.eval_read environment transaction plan
     (expect_row_value (fun row ->
          Alcotest.(check row_testable)
            "row literal becomes the same row with bare names" expected row))

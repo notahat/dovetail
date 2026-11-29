@@ -81,7 +81,7 @@ let format_term ~surface output term =
   | _ -> Term.format output term
 
 (* Translate [logical_plan] inside [transaction], run the resulting physical
-   plan with [evaluate] ([Eval.eval] or [Eval.eval_write]), and pretty-print
+   plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]), and pretty-print
    the result to [output]. Insert plans produce a one-row
    [(insert_count : int64)] relation; query plans produce their result
    relation; rendering is delegated to [format_term], which picks the
@@ -107,8 +107,9 @@ let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
     match Plan.Logical.required_access logical_plan with
     | `Read ->
         Storage.Engine.with_read_transaction environment (fun transaction ->
-            print_result environment transaction ~evaluate:Execution.Eval.eval
-              ~output ~show_logical ~show_physical ~surface logical_plan)
+            print_result environment transaction
+              ~evaluate:Execution.Eval.eval_read ~output ~show_logical
+              ~show_physical ~surface logical_plan)
     | `Write ->
         Storage.Engine.with_write_transaction environment (fun transaction ->
             print_result environment transaction

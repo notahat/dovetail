@@ -35,7 +35,7 @@ let with_literal_relation f =
               [ [ Scalar.Int64 7L; Scalar.String "Pretzel"; Scalar.Bool true ] ];
           }
       in
-      Eval.eval environment transaction plan (expect_relation f))
+      Eval.eval_read environment transaction plan (expect_relation f))
 
 let test_kind_is_the_declared_kind () =
   with_literal_relation @@ fun relation ->
@@ -72,7 +72,7 @@ let test_empty_rows_yields_an_empty_relation () =
       let plan : Plan.Physical.t =
         Relation_literal { kind = literal_kind; rows = [] }
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              Alcotest.(check (list string))
                "empty form preserves the declared field names"

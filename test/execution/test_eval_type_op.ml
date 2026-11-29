@@ -40,7 +40,7 @@ let test_type_op_over_full_scan_yields_users_catalog_kind () =
       let plan : Plan.Physical.t =
         Type_op { input = FullScan { table = "users" } }
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation_kind (fun kind ->
              Alcotest.(check kind_testable)
                "Type_op over FullScan yields the users catalog kind"
@@ -59,7 +59,7 @@ let test_type_op_over_catalog_source_yields_catalog_kind () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t = Type_op { input = Catalog_source } in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_catalog_kind (fun kind ->
              Alcotest.(check (list string))
                "catalog kind lists the fixture's table names in cursor order"
@@ -76,7 +76,7 @@ let test_type_op_over_missing_table_raises () =
       in
       Alcotest.check_raises "missing table inside Type_op"
         (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
-          Eval.eval environment transaction plan (fun _term -> ())))
+          Eval.eval_read environment transaction plan (fun _term -> ())))
 
 (* Dispatch on the [Term.Row_kind] arm or fail with a description of the
    wrong arm. *)
@@ -112,7 +112,7 @@ let test_type_op_over_unqualified_row_yields_unqualified_row_kind () =
       let expected_kind : Row.kind =
         [ { name = "id"; kind = Scalar.Int64; qualifier = None } ]
       in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_row_kind (fun kind ->
              Alcotest.(check (testable Row.format_kind ( = )))
                "the row kind with qualifiers stripped" expected_kind kind)))

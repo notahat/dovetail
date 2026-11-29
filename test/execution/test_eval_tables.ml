@@ -10,7 +10,7 @@ let test_tables_over_catalog_source_streams_table_names () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t = Tables { input = Catalog_source } in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              let column_names =
                List.map
@@ -32,7 +32,7 @@ let test_tables_over_empty_environment_yields_no_rows () =
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t = Tables { input = Catalog_source } in
-      Eval.eval environment transaction plan
+      Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              Alcotest.(check row_list_testable)

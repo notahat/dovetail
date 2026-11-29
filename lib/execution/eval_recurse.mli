@@ -1,11 +1,11 @@
 (** Callback types for threading the evaluator's recursion into the per-operator
     modules.
 
-    An operator that must evaluate a sub-plan can't call {!Eval.eval} directly:
-    {!Eval} depends on the operator modules, so the reverse dependency would be
-    a compile-time module cycle. Instead {!Eval} hands the operator one of these
-    recursors as a parameter. This module holds only the types, so it depends on
-    neither {!Eval} nor the operator modules. *)
+    An operator that must evaluate a sub-plan can't call {!Eval.eval_read}
+    directly: {!Eval} depends on the operator modules, so the reverse dependency
+    would be a compile-time module cycle. Instead {!Eval} hands the operator one
+    of these recursors as a parameter. This module holds only the types, so it
+    depends on neither {!Eval} nor the operator modules. *)
 
 module Storage := Dovetail_storage
 module Plan := Dovetail_plan

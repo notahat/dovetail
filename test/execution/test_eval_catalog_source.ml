@@ -19,7 +19,7 @@ let expect_catalog_value callback : [ `Set | `Bag ] Term.t -> 'a = function
 let test_catalog_source_lists_fixture_tables () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction Plan.Physical.Catalog_source
+      Eval.eval_read environment transaction Plan.Physical.Catalog_source
         (expect_catalog_value (fun value ->
              Alcotest.(check (list string))
                "catalog lists fixture table names in cursor (byte-sorted) order"
@@ -29,7 +29,7 @@ let test_catalog_source_lists_fixture_tables () =
 let test_catalog_source_relations_carry_fixture_rows () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction Plan.Physical.Catalog_source
+      Eval.eval_read environment transaction Plan.Physical.Catalog_source
         (expect_catalog_value (fun value ->
              let rows_for table_name =
                List.assoc table_name value.relations
@@ -47,7 +47,7 @@ let test_catalog_source_on_empty_environment_is_empty () =
   with_temp_dir @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      Eval.eval environment transaction Plan.Physical.Catalog_source
+      Eval.eval_read environment transaction Plan.Physical.Catalog_source
         (expect_catalog_value (fun value ->
              Alcotest.(check (list string))
                "empty environment yields an empty catalog" []

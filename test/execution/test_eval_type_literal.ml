@@ -10,7 +10,7 @@ module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 open Dovetail_core
 
-(* Type literals don't read storage, but [Eval.eval] still needs a
+(* Type literals don't read storage, but [Eval.eval_read] still needs a
    transaction, so the tests run in an empty environment. *)
 let with_environment_and_transaction body =
   with_temp_dir @@ fun dir ->
@@ -25,7 +25,7 @@ let test_relation_type_literal_yields_its_relation_type () =
   let kind : Relation.kind =
     { row_kind = id_row_kind; refinements = [ Primary_key [ "id" ] ] }
   in
-  Eval.eval environment transaction (Relation_type_literal kind) (function
+  Eval.eval_read environment transaction (Relation_type_literal kind) (function
     | Term.Relation_kind yielded ->
         Alcotest.(check (testable Relation.format_kind ( = )))
           "relation type" kind yielded
@@ -33,7 +33,8 @@ let test_relation_type_literal_yields_its_relation_type () =
 
 let test_row_type_literal_yields_its_row_type () =
   with_environment_and_transaction @@ fun environment transaction ->
-  Eval.eval environment transaction (Row_type_literal id_row_kind) (function
+  Eval.eval_read environment transaction (Row_type_literal id_row_kind)
+    (function
     | Term.Row_kind yielded ->
         Alcotest.(check (testable Row.format_kind ( = )))
           "row type" id_row_kind yielded

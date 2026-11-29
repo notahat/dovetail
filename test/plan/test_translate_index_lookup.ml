@@ -379,7 +379,7 @@ let test_index_lookup_pipeline_yields_one_row () =
         "translates through the real catalog to IndexLookup"
         (Physical.IndexLookup { table = "users"; key = 1L })
         physical;
-      Execution.Eval.eval environment transaction physical
+      Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              Alcotest.(check row_list_testable)
