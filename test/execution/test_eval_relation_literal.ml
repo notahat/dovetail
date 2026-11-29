@@ -24,7 +24,7 @@ let literal_kind : Relation.kind =
    the eval scaffolding stays in one place and the test bodies do one
    assertion each. *)
 let with_literal_relation f =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
@@ -66,7 +66,7 @@ let test_rows_match_the_literals_row () =
     rows
 
 let test_empty_rows_yields_an_empty_relation () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =

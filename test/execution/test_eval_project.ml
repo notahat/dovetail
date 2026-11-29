@@ -23,7 +23,7 @@ let evaluate_users_project ~input_plan column_names =
          (fun name : Row.column_reference -> { qualifier = None; name })
          column_names)
   in
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -79,7 +79,7 @@ let test_project_reorders_columns () =
 let test_project_then_filter () =
   (* Build Filter(Project(scan, [name; active]), active = true) by hand.
      Tests that a Filter can read columns from a projected schema. *)
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->

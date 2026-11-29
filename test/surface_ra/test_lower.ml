@@ -19,7 +19,7 @@ let test_relation_name_lowers_to_scan () =
     logical
 
 let test_pipeline_yields_fixture_rows () =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -53,7 +53,7 @@ let test_restrict_lowers_to_logical_restrict () =
     logical
 
 let test_restrict_pipeline_yields_filtered_rows () =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -90,7 +90,7 @@ let test_project_lowers_to_logical_project () =
     logical
 
 let test_project_pipeline_yields_projected_rows () =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->

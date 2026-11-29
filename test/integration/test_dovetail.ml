@@ -45,7 +45,7 @@ let run_binary ?(extra_flags = []) ~environment_path ~stdin_text () =
   stdout_text
 
 let test_users_query_prints_fixture_rows () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text = run_binary ~environment_path ~stdin_text:"users\n" () in
   List.iter
     (fun name ->
@@ -55,7 +55,7 @@ let test_users_query_prints_fixture_rows () =
     [ "Alice"; "Bob"; "Carol"; "Dave"; "Eve" ]
 
 let test_users_join_orders_prints_matched_pairs () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
       ~stdin_text:"users | join orders on users.id = orders.user_id\n" ()
@@ -86,7 +86,7 @@ let expect_stdout_contains stdout_text expected_substrings =
     expected_substrings
 
 let test_create_table_empty_form_creates_and_reports () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdin_text =
     "(id: int64, name: string, primary key (id)) | create table widgets\n\
      catalog | tables\n"
@@ -95,7 +95,7 @@ let test_create_table_empty_form_creates_and_reports () =
   expect_stdout_contains stdout_text [ "widgets"; "created" ]
 
 let test_create_table_seeded_form_creates_and_seeds () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdin_text =
     "relation (id: int64, name: string, primary key (id)) { (1, \"alice\") } | \
      create table greeters\n\
@@ -105,7 +105,7 @@ let test_create_table_seeded_form_creates_and_seeds () =
   expect_stdout_contains stdout_text [ "greeters"; "created"; "alice" ]
 
 let test_drop_table_leaf_drops_and_reports () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdin_text = "drop table orders\ncatalog | tables\n" in
   let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "orders"; "dropped" ]
@@ -115,7 +115,7 @@ let test_drop_table_leaf_drops_and_reports () =
    eval against the seeded fixture and prints the same rows the RA surface's
    [users] query does. *)
 let test_sql_select_star_prints_fixture_rows () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM users\n" ()
@@ -135,7 +135,7 @@ let test_sql_select_star_prints_fixture_rows () =
 (* A SQL query against a missing table reaches eval and reports the same
    [error:] the RA surface would; the session does not crash. *)
 let test_sql_select_from_missing_table_reports_error () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM nonexistent\n" ()
@@ -156,7 +156,7 @@ let expect_stdout_omits stdout_text absent_substrings =
    only the active users (Alice, Carol, Dave) and drops the inactive ones,
    then renders the three survivors as a psql-style table. *)
 let test_sql_where_bare_bool_filters_rows () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM users WHERE active\n" ()
@@ -167,7 +167,7 @@ let test_sql_where_bare_bool_filters_rows () =
 (* A comparison predicate against a single-quoted string literal filters to the
    matching row. *)
 let test_sql_where_string_comparison_filters_rows () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM users WHERE name = 'Alice'\n" ()
@@ -178,7 +178,7 @@ let test_sql_where_string_comparison_filters_rows () =
 (* A non-boolean predicate (a bare int64 column) is rejected by the same
    typecheck path the RA surface uses, printing an [error:] rather than rows. *)
 let test_sql_where_non_bool_predicate_reports_error () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM users WHERE id\n" ()
@@ -189,7 +189,7 @@ let test_sql_where_non_bool_predicate_reports_error () =
    keeps both, in that order, and drops [email] and [active] -- so the rows'
    email addresses no longer appear, while every user's name still does. *)
 let test_sql_column_list_projects_named_columns () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT name, id FROM users\n" ()
@@ -201,7 +201,7 @@ let test_sql_column_list_projects_named_columns () =
 (* Projecting a column the table does not have is rejected by the same
    typecheck path the RA surface uses, printing an [error:] rather than rows. *)
 let test_sql_unknown_projected_column_reports_error () =
-  with_temp_dir @@ fun environment_path ->
+  with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT nonexistent FROM users\n" ()

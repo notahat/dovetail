@@ -9,7 +9,7 @@ module Storage = Dovetail_storage
 (* Build an [IndexLookup] over [table] with [key], evaluate it against the
    populated fixture, and return the resulting rows. *)
 let evaluate_index_lookup ~table ~key =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->

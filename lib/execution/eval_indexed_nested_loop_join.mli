@@ -24,5 +24,6 @@ val evaluate :
      ~outer_key_column ~inner_position continue] streams [outer] and probes
     [inner_table] by each outer row's value at [outer_key_column]. A hit yields
     one combined row; a miss drops the outer row. [inner_position] orders the
-    combined fields: [`Left] inner-first, [`Right] outer-first. Raises [Failure]
-    if [outer_key_column] doesn't resolve or isn't [Int64]. *)
+    combined fields: [`Left] inner-first, [`Right] outer-first.
+    [outer_key_column] must resolve to an [Int64] column of [outer]'s rows,
+    which [Plan.Translate] and [Plan.Typecheck] guarantee. *)

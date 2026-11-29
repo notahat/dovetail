@@ -1,11 +1,12 @@
 (** Read-eval-print loop driving the full query pipeline.
 
-    [run] reads lines from a caller-supplied source, parses each one with
-    {!Parser}, lowers and translates the resulting AST, evaluates the physical
-    plan inside a read transaction, and pretty-prints the relation to a
-    caller-supplied formatter. Each line is one independent query; the loop
-    continues across both parse errors and evaluation failures, so a bad query
-    doesn't take the whole session down.
+    [run] reads lines from a caller-supplied source, parses and lowers each one
+    with the session's {!surface}, typechecks and translates the resulting plan,
+    evaluates it inside a read transaction (or a write transaction when the plan
+    writes), and pretty-prints the result to a caller-supplied formatter in the
+    surface's style. Each line is one independent query; the loop continues
+    across both parse errors and evaluation failures, so a bad query doesn't
+    take the whole session down.
 
     The callback shape (rather than a hard-coded [stdin]/[stdout] pair) is
     deliberate: the binary in [bin/main.ml] passes adapters around standard
@@ -41,10 +42,11 @@ val run :
     [?surface] selects which parser/lower pair processes each line; it defaults
     to [`Ra], matching the binary's no-flag default.
 
-    When [?show_logical] is [true] (default [false]), the logical plan returned
-    by {!Lower.lower} is printed to [output] before translation. When
+    When [?show_logical] is [true] (default [false]), the logical plan the
+    surface lowers to is printed to [output] before typechecking. When
     [?show_physical] is [true] (default [false]), the physical plan chosen by
-    {!Translate.translate} is printed to [output] after translation. Both print
-    before the query is evaluated; with both flags set they appear in pipeline
-    order (logical first). Intended for the binary's [--show-logical] and
-    [--show-physical] flags and for tests that want to assert on plan shape. *)
+    [Plan.Translate.translate] is printed to [output] after translation. Both
+    print before the query is evaluated; with both flags set they appear in
+    pipeline order (logical first). Intended for the binary's [--show-logical]
+    and [--show-physical] flags and for tests that want to assert on plan shape.
+*)

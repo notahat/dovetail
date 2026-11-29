@@ -42,22 +42,27 @@ let column_layout row_kind rows =
       (index, field, width))
     row_kind
 
+(* The header line: each column's bare name, centred in its width. *)
 let render_header layout =
   join_cells
     (List.map
        (fun (_, (field : Row.field), width) -> center width field.name)
        layout)
 
+(* The dashed line under the header, with [+] where the column separators
+   fall. *)
 let render_rule layout =
   String.concat "+"
     (List.map (fun (_, _, width) -> String.make (width + 2) '-') layout)
 
+(* One data line: each cell aligned within its column's width. *)
 let render_row layout row =
   join_cells
     (List.map
        (fun (index, field, width) -> align field width (cell_text row.(index)))
        layout)
 
+(* The row-count line psql ends a result with, singular for one row. *)
 let render_footer row_count =
   if row_count = 1 then "(1 row)" else Printf.sprintf "(%d rows)" row_count
 

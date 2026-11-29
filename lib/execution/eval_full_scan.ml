@@ -1,5 +1,4 @@
 open Dovetail_core
-module Storage = Dovetail_storage
 open Continuation_syntax
 
 (* Open the cursor for the duration of [continue] and hand it a relation

@@ -2,10 +2,11 @@
 
     {!eval_read} and {!eval_write} take a {!Physical.t} tree and a consumer
     continuation. They invoke the continuation with a {!Term.t} carrying
-    whatever the plan produced — today, always a [Term.Relation_value] whose
-    [value] sequence pulls rows lazily from whatever cursors the plan opens. The
-    continuation runs inside those cursor scopes; once it returns, the cursors
-    are torn down and the relation is no longer usable.
+    whatever the plan produced: usually a [Term.Relation_value] whose [value]
+    sequence pulls rows lazily from whatever cursors the plan opens, but a
+    literal, a [type] or the catalog source yields a scalar, row, kind or
+    catalog term instead. The continuation runs inside those cursor scopes; once
+    it returns, the cursors are torn down and the relation is no longer usable.
 
     Operators implement their part of the pipeline by nesting continuations:
     each operator opens its inputs through the recursor this module hands it,
@@ -27,23 +28,19 @@ val eval_read :
   'a
 (** [eval_read environment transaction plan continue] runs [plan] against the
     database open in [environment], using [transaction] for all reads, and
-    invokes [continue] with the resulting term. For every operator in the IR
-    today the term is a [Term.Relation_value]; the [Term.t] envelope is in place
-    so the executor can later return non-relation results (e.g. relation types
-    from a [type] operator) without another signature change. The relation's
-    [value] sequence, when present, must be consumed inside [continue]; using it
-    after [continue] returns is undefined behaviour.
+    invokes [continue] with the resulting term. A relation's [value] sequence
+    must be consumed inside [continue]; using it after [continue] returns is
+    undefined behaviour.
 
     [plan] must not write: it must be one that [Logical.required_access] reports
     as [`Read]. A plan holding [Insert], [Create_table] or [Drop_table] goes to
     {!eval_write} instead; reaching one of those here is an internal invariant
     violation ([assert false]).
 
-    Raises [Failure] if [plan] references a table the catalog has no schema for,
-    if a column reference cannot be resolved, or on any other plan-shape or
-    schema mismatch surfaced by the operators. Errors are raised eagerly where
-    possible (e.g. predicate resolution runs before any rows are pulled), so
-    most failure modes surface before [continue] is called. *)
+    [plan] must have passed [Plan.Typecheck]. The operators trust it: an unknown
+    table, an unresolved column or a wrong-shaped input is a broken invariant
+    ([assert false]), not a recoverable error. Raises [Failure] only when
+    storage is found to be corrupt. *)
 
 val eval_write :
   Storage.Engine.environment ->
@@ -56,8 +53,8 @@ val eval_write :
     [Create_table] and [Drop_table]. Callers choose between the two with
     [Logical.required_access].
 
-    Fails as {!eval_read} does, and also on a primary-key collision in an
-    [Insert] or a name collision in a [Create_table]. A raise aborts the write
-    transaction via the standard exception path of
+    Fails as {!eval_read} does, and also raises [Failure] on a primary-key
+    collision in an [Insert] or in a seeded [Create_table]. A raise aborts the
+    write transaction via the standard exception path of
     {!Storage.Engine.with_write_transaction}, so any earlier writes in it are
     discarded: multi-row inserts commit all-or-nothing. *)

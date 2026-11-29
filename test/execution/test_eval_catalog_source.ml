@@ -44,7 +44,7 @@ let test_catalog_source_relations_carry_fixture_rows () =
                (rows_for "orders"))))
 
 let test_catalog_source_on_empty_environment_is_empty () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction Plan.Physical.Catalog_source

@@ -12,7 +12,7 @@ module Storage = Dovetail_storage
 (* Build a Filter wrapping a FullScan over the users fixture, evaluate it,
    and return the resulting rows. *)
 let evaluate_users_filter predicate =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->

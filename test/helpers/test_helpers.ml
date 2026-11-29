@@ -16,7 +16,7 @@ let rec remove_recursive path =
       Unix.rmdir path
   | _ -> Unix.unlink path
 
-let with_temp_dir f =
+let with_temp_directory body =
   let base = Filename.get_temp_dir_name () in
   let unique_name =
     Printf.sprintf "dovetail-test-%d-%d" (Unix.getpid ()) (Random.bits ())
@@ -25,25 +25,25 @@ let with_temp_dir f =
   Unix.mkdir directory 0o755;
   Fun.protect
     ~finally:(fun () -> remove_recursive directory)
-    (fun () -> f directory)
+    (fun () -> body directory)
 
-let with_environment path f =
+let with_environment path body =
   let environment = Storage.Engine.open_environment path in
   Fun.protect
     ~finally:(fun () -> Storage.Engine.close_environment environment)
-    (fun () -> f environment)
+    (fun () -> body environment)
 
-let with_fixture_environment f =
-  with_temp_dir @@ fun directory ->
+let with_fixture_environment body =
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
-  f environment
+  body environment
 
-let with_demo_seeded_environment f =
-  with_temp_dir @@ fun directory ->
+let with_demo_seeded_environment body =
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Frontend.Demo_data.run environment;
-  f environment
+  body environment
 
 let with_captured_formatter write_to_formatter =
   let buffer = Buffer.create 512 in

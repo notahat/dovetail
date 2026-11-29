@@ -58,9 +58,10 @@ type t =
           the O(|inner|) of a plain nested-loop join.
 
           [outer_key_column] names a column in [outer]'s schema; its per-row
-          value is the key passed to [Storage.Table.lookup]. Its kind must be
-          [Int64] -- the inner's PK kind -- checked at eval time. An outer row
-          whose probe misses is dropped.
+          value is the key passed to [Storage.Table.lookup]. Its kind is
+          [Int64], the inner's PK kind, because {!Typecheck} makes the two sides
+          of the join's equality agree. An outer row whose probe misses is
+          dropped.
 
           [inner_position] records where the inner sat in the original logical
           [CrossProduct]: [`Left] produces [inner.fields @ outer.fields],

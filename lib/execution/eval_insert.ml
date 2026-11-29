@@ -1,4 +1,3 @@
-module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 

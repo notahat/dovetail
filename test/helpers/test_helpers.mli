@@ -2,7 +2,7 @@
 
     Covers five overlapping concerns:
 
-    - Scope-bound resources ({!with_temp_dir}, {!with_environment},
+    - Scope-bound resources ({!with_temp_directory}, {!with_environment},
       {!with_fixture_environment}) in the {!Fun.protect} style, guaranteeing
       cleanup whether the body returns normally or raises.
     - Output and input capture ({!with_captured_formatter},
@@ -35,30 +35,31 @@ module Fixture = Fixture
 
 (** {1 Scope-bound resources} *)
 
-val with_temp_dir : (string -> 'a) -> 'a
-(** [with_temp_dir f] creates a fresh, uniquely-named temp directory, runs [f]
-    with its path, and removes the directory on exit. The directory name
-    includes the pid and a random number so concurrent test runs don't collide.
+val with_temp_directory : (string -> 'a) -> 'a
+(** [with_temp_directory body] creates a fresh, uniquely-named temp directory,
+    runs [body] with its path, and removes the directory on exit. The directory
+    name includes the pid and a random number so concurrent test runs don't
+    collide.
 
-    Cleanup is unconditional: it runs whether [f] returns normally or raises,
+    Cleanup is unconditional: it runs whether [body] returns normally or raises,
     via {!Fun.protect}. *)
 
 val with_environment : string -> (Storage.Engine.environment -> 'a) -> 'a
-(** [with_environment path f] opens an LMDB environment at [path], runs
-    [f environment], and closes the environment on exit. *)
+(** [with_environment path body] opens an LMDB environment at [path], runs
+    [body environment], and closes the environment on exit. *)
 
 val with_fixture_environment : (Storage.Engine.environment -> 'a) -> 'a
-(** [with_fixture_environment f] creates a temp directory, opens an LMDB
-    environment in it, populates the standard fixture, runs [f environment], and
-    tears everything down on exit. Composes {!with_temp_dir},
+(** [with_fixture_environment body] creates a temp directory, opens an LMDB
+    environment in it, populates the standard fixture, runs [body environment],
+    and tears everything down on exit. Composes {!with_temp_directory},
     {!with_environment}, and {!Fixture.populate_if_empty}: the shape every
     integration test that touches storage and expects fixture data starts with.
 *)
 
 val with_demo_seeded_environment : (Storage.Engine.environment -> 'a) -> 'a
-(** [with_demo_seeded_environment f] creates a temp directory, opens an LMDB
+(** [with_demo_seeded_environment body] creates a temp directory, opens an LMDB
     environment in it, seeds the demo tables through the surface DDL/DML path
-    via [Demo_data.run], runs [f environment], and tears everything down on
+    via [Demo_data.run], runs [body environment], and tears everything down on
     exit. Mirrors {!with_fixture_environment} but exercises the documentation
     doctests through the same path users hit at the REPL with [--demo-data], so
     a DDL or DML regression shows up in the doctest suite immediately. *)

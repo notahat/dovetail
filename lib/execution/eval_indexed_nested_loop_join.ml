@@ -3,25 +3,14 @@ module Plan = Dovetail_plan
 open Dovetail_core
 open Continuation_syntax
 
-(* Resolve [outer_key_column] against the outer relation's row kind and
-   verify that the resolved field is the [Int64] kind required by the
-   inner's primary-key encoding. Raises [Failure] on either resolution
-   failure or a kind mismatch. Returns the column's zero-based position
-   in an outer row. *)
+(* The zero-based position of [outer_key_column] in an outer row.
+   [Plan.Translate] emits this join only when the column resolves in the
+   outer row kind, and [Plan.Typecheck] has made it the same kind as the
+   inner's [Int64] primary key, so both are invariants here. *)
 let resolve_int64_outer_key_position outer_row_kind outer_key_column =
-  let position, field =
-    match Row.find_field outer_row_kind outer_key_column with
-    | Ok result -> result
-    | Error message ->
-        failwith (Printf.sprintf "join: outer key column: %s" message)
-  in
-  match field.kind with
-  | Int64 -> position
-  | other_kind ->
-      failwith
-        (Printf.sprintf "join: requires int64 outer key column, got %s for %S"
-           (Scalar.kind_to_string other_kind)
-           (Row.format_column_reference outer_key_column))
+  match Row.find_field outer_row_kind outer_key_column with
+  | Ok (position, { kind = Int64; _ }) -> position
+  | Ok (_, { kind = String | Bool; _ }) | Error _ -> assert false
 
 (* Stream the [outer] sub-plan and probe [inner_table]'s storage by the
    outer row's value at [outer_key_column]. Each outer row yields
@@ -60,10 +49,7 @@ let evaluate ~eval_relation environment transaction ~outer ~inner_table
         Storage.Table.lookup inner_stored_table transaction key
         |> Option.map (fun inner_row -> combine_rows ~inner_row ~outer_row)
     | _ ->
-        (* [resolve_int64_outer_key_position] has already checked that the
-           column's static kind is [Int64], so a row value of any other
-           kind would be an internal invariant violation rather than user
-           error. *)
+        (* The column's static kind is [Int64], so every row's value is. *)
         assert false
   in
   let combined_value = Seq.filter_map probe_outer_row outer_relation.value in

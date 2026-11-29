@@ -9,7 +9,7 @@ open Test_helpers
 module Storage = Dovetail_storage
 
 let test_populates_expected_tables () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Demo_data.run environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -20,7 +20,7 @@ let test_populates_expected_tables () =
       Alcotest.(check bool) "orders in catalog" true (has_table "orders"))
 
 let test_is_idempotent () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Demo_data.run environment;
   Demo_data.run environment;

@@ -38,7 +38,7 @@ let scalar_kind_testable : Scalar.kind Alcotest.testable =
    honest: the test would notice if the implementation started touching
    storage on a scalar source. *)
 let with_environment_and_transaction body =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       body environment transaction)

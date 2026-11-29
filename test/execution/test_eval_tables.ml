@@ -28,7 +28,7 @@ let test_tables_over_catalog_source_streams_table_names () =
                "one row per fixture table in cursor order" expected_rows rows)))
 
 let test_tables_over_empty_environment_yields_no_rows () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t = Tables { input = Catalog_source } in

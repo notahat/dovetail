@@ -22,7 +22,7 @@ let expect_row_value callback : [ `Set | `Bag ] Term.t -> 'a = function
 let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
 
 let with_environment_and_transaction body =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       body environment transaction)

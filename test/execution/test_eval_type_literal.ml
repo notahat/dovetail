@@ -13,7 +13,7 @@ open Dovetail_core
 (* Type literals don't read storage, but [Eval.eval_read] still needs a
    transaction, so the tests run in an empty environment. *)
 let with_environment_and_transaction body =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       body environment transaction)

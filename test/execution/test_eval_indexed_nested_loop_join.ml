@@ -132,27 +132,6 @@ let test_indexed_join_drops_outer_rows_whose_probe_misses () =
   let _kind, rows = evaluate_against_fixture plan in
   Alcotest.(check int) "five rows -- order 6 misses" 5 (List.length rows)
 
-let test_indexed_join_raises_when_outer_key_column_is_not_int64 () =
-  let plan : Plan.Physical.t =
-    IndexedNestedLoopJoin
-      {
-        outer = FullScan { table = "orders" };
-        inner_table = "users";
-        outer_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"description";
-        inner_position = `Left;
-      }
-  in
-  with_temp_dir @@ fun directory ->
-  with_environment directory @@ fun environment ->
-  Fixture.populate_if_empty environment;
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      Alcotest.check_raises "non-Int64 outer key column"
-        (Failure
-           "join: requires int64 outer key column, got string for \
-            \"orders.description\"") (fun () ->
-          Eval.eval_read environment transaction plan (fun _term -> ())))
-
 let () =
   Alcotest.run "eval_indexed_nested_loop_join"
     [
@@ -171,7 +150,5 @@ let () =
             test_indexed_join_right_kind_has_outer_then_inner_fields;
           Alcotest.test_case "outer rows with no matching inner row drop out"
             `Quick test_indexed_join_drops_outer_rows_whose_probe_misses;
-          Alcotest.test_case "raises when the outer key column is not Int64"
-            `Quick test_indexed_join_raises_when_outer_key_column_is_not_int64;
         ] );
     ]

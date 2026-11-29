@@ -368,7 +368,7 @@ let test_missing_pk_does_not_fold () =
     physical
 
 let test_index_lookup_pipeline_yields_one_row () =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->

@@ -4,7 +4,7 @@ open Test_helpers
 module Storage = Dovetail_storage
 
 let test_round_trip () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_write_transaction environment (fun transaction ->
       let map =
@@ -29,7 +29,7 @@ let test_round_trip () =
         (Storage.Engine.get map transaction ~key:"nope"))
 
 let test_open_map_returns_none_when_missing () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Alcotest.(check bool)
@@ -40,7 +40,7 @@ let test_open_map_returns_none_when_missing () =
 (* Populate a fresh map with the three pairs used across the [with_iter_seq]
    tests, then run [body] with a read transaction and the map. *)
 let with_streaming_fixture body =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_write_transaction environment (fun transaction ->
       let map =
@@ -101,7 +101,7 @@ let test_with_iter_seq_partial_consumption_is_safe () =
     pairs_after
 
 let test_with_iter_seq_yields_empty_for_empty_map () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_write_transaction environment (fun transaction ->
       let _ = Storage.Engine.create_map environment transaction ~name:"empty" in
@@ -119,7 +119,7 @@ let test_with_iter_seq_yields_empty_for_empty_map () =
         "empty map yields empty seq" [] pairs)
 
 let test_delete_removes_key () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_write_transaction environment (fun transaction ->
       let map =
@@ -137,7 +137,7 @@ let test_delete_removes_key () =
         (Storage.Engine.get map transaction ~key:"hello"))
 
 let test_delete_is_no_op_on_absent_key () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_write_transaction environment (fun transaction ->
       let map =
@@ -152,7 +152,7 @@ let test_delete_is_no_op_on_absent_key () =
         (Storage.Engine.get map transaction ~key:"kept"))
 
 let test_drop_map_removes_subdb_and_contents () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_write_transaction environment (fun transaction ->
       let map =
@@ -166,7 +166,7 @@ let test_drop_map_removes_subdb_and_contents () =
         (Storage.Engine.open_map environment transaction ~name:"doomed" = None))
 
 let test_drop_map_raises_on_missing_subdb () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Alcotest.check_raises "missing subDB raises Invalid_argument"
     (Invalid_argument
@@ -176,7 +176,7 @@ let test_drop_map_raises_on_missing_subdb () =
           Storage.Engine.drop_map environment transaction ~name:"never-there"))
 
 let test_exception_aborts_write_transaction () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   (* Write transaction body raises after a put -- the put must not persist. *)
   (try

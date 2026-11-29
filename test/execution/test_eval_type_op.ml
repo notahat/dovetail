@@ -26,7 +26,7 @@ let kind_testable : Relation.kind Alcotest.testable =
   Alcotest.testable Relation.format_kind ( = )
 
 let test_type_op_over_full_scan_yields_users_catalog_kind () =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -67,7 +67,7 @@ let test_type_op_over_catalog_source_yields_catalog_kind () =
                (List.map fst kind.relation_kinds))))
 
 let test_type_op_over_missing_table_raises () =
-  with_temp_dir @@ fun dir ->
+  with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->

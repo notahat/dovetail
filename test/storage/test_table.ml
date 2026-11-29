@@ -21,7 +21,7 @@ let test_find_returns_none_for_an_unknown_table () =
            (Table.find environment transaction ~table_name:"never-created")))
 
 let test_find_returns_none_in_a_fresh_environment () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.(check bool)
@@ -55,7 +55,7 @@ let test_lookup_returns_none_for_a_missing_key () =
         (Option.to_list (Table.lookup table transaction 99L)))
 
 let test_find_fails_when_the_rows_are_missing () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   let kind : Relation.kind =
     {
@@ -97,7 +97,7 @@ let insert_or_fail table transaction row =
   | Error `Duplicate_key -> Alcotest.fail "unexpected duplicate key"
 
 let test_create_makes_an_empty_table_with_that_kind () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       ignore (create_widgets environment transaction));
@@ -120,7 +120,7 @@ let test_create_rejects_an_existing_table () =
                widgets_kind)))
 
 let test_create_rejects_an_unsupported_key_and_stores_nothing () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   let keyless_kind : Relation.kind = { widgets_kind with refinements = [] } in
   Engine.with_write_transaction environment (fun transaction ->
@@ -136,7 +136,7 @@ let test_create_rejects_an_unsupported_key_and_stores_nothing () =
         (Table.list_names environment transaction))
 
 let test_inserted_rows_are_stored_in_key_order () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       let table = create_widgets environment transaction in
@@ -153,7 +153,7 @@ let test_inserted_rows_are_stored_in_key_order () =
             (List.of_seq rows)))
 
 let test_insert_reports_a_duplicate_key_and_keeps_the_original () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       let table = create_widgets environment transaction in
@@ -200,7 +200,7 @@ let catalog_kind_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<catalog kind>")) ( = )
 
 let test_list_names_is_empty_for_a_fresh_environment () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.(check (list string))
@@ -215,7 +215,7 @@ let test_list_names_returns_names_in_byte_order () =
         (Table.list_names environment transaction))
 
 let test_catalog_kind_is_empty_for_a_fresh_environment () =
-  with_temp_dir @@ fun directory ->
+  with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check catalog_kind_testable "catalog kind"
