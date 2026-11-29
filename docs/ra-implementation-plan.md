@@ -233,7 +233,15 @@ change to shared code has to keep the old syntax working, and nothing in
 steps 28 to 31 needs multi-line input.
 
 28. Move `test_pipeline`, `test_repl` and `test_dovetail` to the new syntax,
-    a few at a time.
+    one file per commit. Tests of what the new syntax doesn't have, such as
+    `catalog` and `unqualify`, go, since step 30 deletes those features.
+    1. `test_pipeline`, by switching the `with_query_*` helpers in
+       `test_helpers` to the new parser and lowering. **Done.** The empty
+       row tests went too: `{}` doesn't parse in the new syntax.
+    2. `test_repl`'s old-syntax tests, folding them into the `--ra-next`
+       ones they duplicate, with the new syntax as `run_with_input`'s
+       default.
+    3. `test_dovetail`'s RA tests, run with `--ra-next`.
 29. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
     honest. If its queries get too long for one line, do step 32 first.
 30. Make the new syntax the default. Delete the old AST, parser and

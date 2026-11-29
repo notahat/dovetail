@@ -1,17 +1,16 @@
-(** End-to-end tests for the RA query language.
+(** End-to-end tests for the RA query language, in its redesigned syntax.
 
     Each test runs a textual query through the full parse / lower / translate /
     eval pipeline and asserts on the resulting rows (or on the failure raised at
     resolve time). The grammar-only tests -- parser-to-AST equality and parser
-    rejection cases -- live in [test_parser.ml] and [test_expression_parser.ml].
-*)
+    rejection cases -- live in [test/surface_ra_next/test_parser.ml]. *)
 
 open Test_helpers
 open Dovetail_core
 module Plan = Dovetail_plan
 module Execution = Dovetail_execution
 module Storage = Dovetail_storage
-module Surface_ra = Dovetail_surface_ra
+module Surface_ra_next = Dovetail_surface_ra_next
 
 (* The expected matched (user, order) pairs from an inner equi-join on
    [users.id = orders.user_id]. The fixture has six orders; each names a
@@ -171,7 +170,7 @@ let test_cross_then_restrict_yields_matched_pairs () =
         six_matched_user_order_pairs (List.length rows))
 
 let test_join_yields_matched_pairs () =
-  with_query_result "users | join orders on users.id = orders.user_id"
+  with_query_result "users | join orders, on: users.id = orders.user_id"
     (fun rows ->
       Alcotest.(check int)
         "six matched (user, order) pairs from parsed join"
@@ -211,7 +210,7 @@ let test_indexed_join_yields_expected_rows_and_column_order () =
      keeps the output columns in users.* / orders.* order -- the same
      order the pre-rewrite NestedLoopJoin produced -- so existing
      callers see no shape change. *)
-  with_query_result "users | join orders on users.id = orders.user_id"
+  with_query_result "users | join orders, on: users.id = orders.user_id"
     (fun rows ->
       Alcotest.(check row_list_testable)
         "matched pairs in users.* / orders.* column order, orders PK row order"
@@ -221,7 +220,7 @@ let test_indexed_join_then_project_matches_readme_example () =
   (* The README example query. Pins the project's row order against the
      rendered table in the README's example. *)
   with_query_result
-    "users | join orders on users.id = orders.user_id | project name, \
+    "users | join orders, on: users.id = orders.user_id | project name, \
      description, amount" (fun rows ->
       let expected : Row.value list =
         [
@@ -255,7 +254,7 @@ let test_indexed_join_with_on_clause_residual_yields_filtered_rows () =
   (* The [on]-clause [and] form: the PK-eq folds into the indexed join,
      [orders.amount >= 5] becomes a wrapping Filter. *)
   with_query_result
-    "users | join orders on users.id = orders.user_id and orders.amount >= 5"
+    "users | join orders, on: users.id = orders.user_id and orders.amount >= 5"
     (fun rows ->
       Alcotest.(check row_list_testable)
         "PK-eq folded; amount >= 5 applied by wrapping Filter"
@@ -266,8 +265,8 @@ let test_indexed_join_with_trailing_restrict_yields_same_rows () =
      says this must produce the same physical plan -- and so the same
      rows -- as the on-clause [and] form above. *)
   with_query_result
-    "users | join orders on users.id = orders.user_id | restrict orders.amount \
-     >= 5" (fun rows ->
+    "users | join orders, on: users.id = orders.user_id | restrict \
+     orders.amount >= 5" (fun rows ->
       Alcotest.(check row_list_testable)
         "trailing restrict yields the same rows as the on-clause [and] form"
         expected_join_rows_with_amount_at_least_five rows)
@@ -371,13 +370,13 @@ let test_type_over_type_raises_at_lower () =
      [with_query_failure] (whose [check_raises] wraps only the [Eval] call)
      can't catch it. Walk parse and lower by hand instead. *)
   let ast =
-    match Surface_ra.Parser.parse "users | type | type" with
+    match Surface_ra_next.Parser.parse "users | type | type" with
     | Ok plan -> plan
     | Error message -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a type"
     (Failure "type: input is already a type") (fun () ->
-      ignore (Surface_ra.Lower.lower ast))
+      ignore (Surface_ra_next.Lower.lower ast))
 
 let test_restrict_with_ordering_on_bool_raises () =
   with_query_failure ~label:"ordering operator on Bool operands"
@@ -420,7 +419,7 @@ let test_bool_literal_then_type_yields_bool_kind () =
       Alcotest.(check scalar_kind_testable)
         "true | type yields Bool" Scalar.Bool kind)
 
-(* Row literal source — end-to-end through every layer, producing a
+(* Row literal source: end to end through every layer, producing a
    [Term.Row_value] (or a [Term.Row_kind] when followed by [| type]). *)
 
 let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
@@ -435,9 +434,9 @@ let test_single_field_row_literal_yields_its_row () =
       value = [| Scalar.Int64 1L |];
     }
   in
-  with_query_row_value "(id = 1)" (fun row ->
+  with_query_row_value "{id: 1}" (fun row ->
       Alcotest.(check row_testable)
-        "(id = 1) yields the single-field row" expected row)
+        "{id: 1} yields the single-field row" expected row)
 
 let test_multi_field_row_literal_yields_its_row () =
   let expected : Row.t =
@@ -450,14 +449,9 @@ let test_multi_field_row_literal_yields_its_row () =
       value = [| Scalar.Int64 1L; Scalar.String "alice" |];
     }
   in
-  with_query_row_value "(id = 1, name = \"alice\")" (fun row ->
+  with_query_row_value "{id: 1, name: \"alice\"}" (fun row ->
       Alcotest.(check row_testable)
-        "(id = 1, name = \"alice\") yields the two-field row" expected row)
-
-let test_empty_row_literal_yields_empty_row () =
-  let expected : Row.t = { kind = []; value = [||] } in
-  with_query_row_value "()" (fun row ->
-      Alcotest.(check row_testable) "() yields the empty row" expected row)
+        "{id: 1, name: \"alice\"} yields the two-field row" expected row)
 
 let test_row_literal_then_type_yields_row_kind () =
   let expected : Row.kind =
@@ -466,34 +460,27 @@ let test_row_literal_then_type_yields_row_kind () =
       { name = "name"; kind = String; qualifier = None };
     ]
   in
-  with_query_row_kind "(id = 1, name = \"alice\") | type" (fun kind ->
+  with_query_row_kind "{id: 1, name: \"alice\"} | type" (fun kind ->
       Alcotest.(check row_kind_testable)
-        "(id = 1, name = \"alice\") | type yields the row's kind" expected kind)
-
-let test_empty_row_literal_then_type_yields_empty_row_kind () =
-  with_query_row_kind "() | type" (fun kind ->
-      Alcotest.(check row_kind_testable)
-        "() | type yields the empty row kind" [] kind)
+        "{id: 1, name: \"alice\"} | type yields the row's kind" expected kind)
 
 let test_row_literal_type_over_type_raises_at_lower () =
-  (* The Lower-time rejection of [type | type] now triggers on a row source
-     too. Walk parse and lower by hand since the rejection happens before
-     Eval. *)
+  (* The Lower-time rejection of [type | type] triggers on a row source too.
+     Walk parse and lower by hand since the rejection happens before Eval. *)
   let ast =
-    match Surface_ra.Parser.parse "(id = 1) | type | type" with
+    match Surface_ra_next.Parser.parse "{id: 1} | type | type" with
     | Ok plan -> plan
     | Error message -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a row's type"
     (Failure "type: input is already a type") (fun () ->
-      ignore (Surface_ra.Lower.lower ast))
+      ignore (Surface_ra_next.Lower.lower ast))
 
-(* Typed relation literals: [relation (T) { rows }]. The new shape coexists
-   with the curly-brace form for now; both lower to the same logical node. *)
+(* Relation literals with a heading that gives each attribute's type, as in
+   [{id: int64}[(1)]]. *)
 
 let test_typed_relation_literal_single_row_yields_one_row () =
-  with_query_result "relation (id: int64, name: string) { (1, \"alice\") }"
-    (fun rows ->
+  with_query_result "{id: int64, name: string}[(1, \"alice\")]" (fun rows ->
       Alcotest.(check row_list_testable)
         "single-row typed literal yields one row"
         [ [| Scalar.Int64 1L; Scalar.String "alice" |] ]
@@ -501,8 +488,8 @@ let test_typed_relation_literal_single_row_yields_one_row () =
 
 let test_typed_relation_literal_multiple_rows_yields_all_rows () =
   with_query_result
-    "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\"), (3, \
-     \"carol\") }" (fun rows ->
+    "{id: int64, name: string}[(1, \"alice\"), (2, \"bob\"), (3, \"carol\")]"
+    (fun rows ->
       Alcotest.(check row_list_testable)
         "multi-row typed literal yields every row in source order"
         [
@@ -513,14 +500,14 @@ let test_typed_relation_literal_multiple_rows_yields_all_rows () =
         rows)
 
 let test_typed_relation_literal_empty_yields_no_rows () =
-  with_query_result "relation (id: int64, name: string) {}" (fun rows ->
+  with_query_result "{id: int64, name: string}[]" (fun rows ->
       Alcotest.(check row_list_testable)
         "empty typed literal yields no rows" [] rows)
 
 let test_typed_relation_literal_restrict_filters_rows () =
   with_query_result
-    "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\") } | \
-     restrict id = 2" (fun rows ->
+    "{id: int64, name: string}[(1, \"alice\"), (2, \"bob\")] | restrict id = 2"
+    (fun rows ->
       Alcotest.(check row_list_testable)
         "restrict over a typed literal keeps only the matching row"
         [ [| Scalar.Int64 2L; Scalar.String "bob" |] ]
@@ -528,8 +515,8 @@ let test_typed_relation_literal_restrict_filters_rows () =
 
 let test_typed_relation_literal_project_narrows_columns () =
   with_query_result
-    "relation (id: int64, name: string) { (1, \"alice\"), (2, \"bob\") } | \
-     project name" (fun rows ->
+    "{id: int64, name: string}[(1, \"alice\"), (2, \"bob\")] | project name"
+    (fun rows ->
       Alcotest.(check row_list_testable)
         "project over a typed literal narrows to the named column"
         [ [| Scalar.String "alice" |]; [| Scalar.String "bob" |] ]
@@ -540,132 +527,54 @@ let test_typed_relation_literal_rejects_kind_mismatch () =
     ~expected:
       (Failure
          "relation literal: row 0: column \"id\" expects int64, got string")
-    "relation (id: int64) { (\"oops\") }"
-
-let test_unqualify_after_join_strips_qualifiers () =
-  (* A bare [join ... | unqualify] would collide on `id`; the project step
-     selects two columns with distinct bare names so the strip is clean. *)
-  with_query_result
-    "users | join orders on users.id = orders.user_id | project users.id, \
-     orders.user_id | unqualify" (fun rows ->
-      Alcotest.(check int)
-        "six matched (user, order) pairs survive unqualify"
-        six_matched_user_order_pairs (List.length rows))
-
-let test_unqualify_after_join_rejects_collision () =
-  with_query_failure ~label:"collision on bare id"
-    ~expected:
-      (Failure "unqualify: two attributes named \"id\"; project or rename one")
-    "users | join orders on users.id = orders.user_id | project users.id, \
-     orders.id | unqualify"
-
-let test_unqualify_on_already_unqualified_relation_is_a_noop () =
-  with_query_result "users | unqualify" (fun rows ->
-      Alcotest.(check row_list_testable)
-        "unqualify on a bare-scan relation passes the fixture rows through"
-        expected_users_rows rows)
-
-let test_unqualify_on_row_literal_strips_qualifiers () =
-  with_query_row_value "(users.id = 1) | unqualify" (fun row ->
-      Alcotest.(check (list (option string)))
-        "the resulting row's single field has qualifier = None" [ None ]
-        (List.map (fun (field : Row.field) -> field.qualifier) row.kind);
-      Alcotest.(check string)
-        "the resulting row's single field has bare name \"id\"" "id"
-        (List.hd row.kind).name)
+    "{id: int64}[(\"oops\")]"
 
 (* Parse [query] through the full parse / lower / translate / eval pipeline
-   against the populated fixture, render the resulting [Term.t] the way
-   Repl does, and return the rendered string. Covers the parse-to-eval
-   path for queries whose result is not a relation (catalog, future
-   operators), where [with_query_result] doesn't apply. *)
+   against the populated fixture, render the resulting [Term.t], and return
+   the rendered string. Covers the parse-to-eval path for queries whose
+   result is easiest to check as text, where [with_query_result] doesn't
+   apply. *)
 let render_query_against_fixture query =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let ast =
-        match Surface_ra.Parser.parse query with
+        match Surface_ra_next.Parser.parse query with
         | Ok plan -> plan
         | Error message -> Alcotest.failf "parse failed: %s" message
       in
-      let logical = Surface_ra.Lower.lower ast in
+      let logical = Surface_ra_next.Lower.lower ast in
       let catalog = make_catalog environment transaction in
       let physical = Plan.Translate.translate ~catalog logical in
       with_captured_formatter @@ fun formatter ->
       Execution.Eval.eval_read environment transaction physical (fun term ->
           Dovetail_core.Term.format formatter term))
 
-let test_catalog_pipe_tables_renders_fixture_table_names () =
+let test_tables_renders_fixture_table_names () =
   let expected =
     String.concat "\n"
       [ "relation (name: string) {"; "  (\"orders\"),"; "  (\"users\")"; "}" ]
   in
   Alcotest.(check string)
-    "catalog | tables renders one row per fixture table" expected
-    (render_query_against_fixture "catalog | tables")
+    "tables renders one row per fixture table" expected
+    (render_query_against_fixture "tables")
 
-let test_catalog_pipe_tables_pipe_type_renders_one_column_kind () =
+let test_tables_pipe_type_renders_one_column_kind () =
   Alcotest.(check string)
-    "catalog | tables | type renders the (name: string) relation kind"
-    "(name: string)"
-    (render_query_against_fixture "catalog | tables | type")
-
-let test_tables_over_non_catalog_input_raises_user_facing_error () =
-  with_query_failure ~label:"tables over a scalar literal"
-    ~expected:(Failure "tables: expected a catalog input, got a scalar")
-    "42 | tables"
-
-let test_catalog_pipe_type_renders_fixture_catalog_kind () =
-  let expected =
-    "catalog { orders: (orders.id: int64, orders.user_id: int64, \
-     orders.description: string, orders.amount: int64, primary key (id)), \
-     users: (users.id: int64, users.name: string, users.email: string, \
-     users.active: bool, primary key (id)) }"
-  in
-  Alcotest.(check string)
-    "catalog | type renders the fixture catalog kind end to end" expected
-    (render_query_against_fixture "catalog | type")
-
-let test_bare_catalog_renders_fixture_catalog_literal () =
-  let expected =
-    String.concat "\n"
-      [
-        "catalog {";
-        "  orders = relation (orders.id: int64, orders.user_id: int64, \
-         orders.description: string, orders.amount: int64, primary key (id)) {";
-        "    (1, 1, \"Coffee\", 5),";
-        "    (2, 1, \"Bagel\", 4),";
-        "    (3, 2, \"Tea\", 3),";
-        "    (4, 3, \"Sandwich\", 8),";
-        "    (5, 3, \"Cake\", 6),";
-        "    (6, 5, \"Cookie\", 2)";
-        "  },";
-        "  users = relation (users.id: int64, users.name: string, users.email: \
-         string, users.active: bool, primary key (id)) {";
-        "    (1, \"Alice\", \"alice@example.com\", true),";
-        "    (2, \"Bob\", \"bob@example.com\", false),";
-        "    (3, \"Carol\", \"carol@example.com\", true),";
-        "    (4, \"Dave\", \"dave@example.com\", true),";
-        "    (5, \"Eve\", \"eve@example.com\", false)";
-        "  }";
-        "}";
-      ]
-  in
-  Alcotest.(check string)
-    "bare catalog renders the fixture catalog literal end to end" expected
-    (render_query_against_fixture "catalog")
+    "tables | type renders the (name: string) relation kind" "(name: string)"
+    (render_query_against_fixture "tables | type")
 
 let test_scalar_literal_type_over_type_raises_at_lower () =
-  (* The Lower-time rejection of [type | type] now triggers on a scalar
-     source too. Walk parse and lower by hand since the rejection happens
-     before Eval. *)
+  (* The Lower-time rejection of [type | type] triggers on a scalar source
+     too. Walk parse and lower by hand since the rejection happens before
+     Eval. *)
   let ast =
-    match Surface_ra.Parser.parse "42 | type | type" with
+    match Surface_ra_next.Parser.parse "42 | type | type" with
     | Ok plan -> plan
     | Error message -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a scalar's type"
     (Failure "type: input is already a type") (fun () ->
-      ignore (Surface_ra.Lower.lower ast))
+      ignore (Surface_ra_next.Lower.lower ast))
 
 let () =
   Alcotest.run "pipeline"
@@ -759,24 +668,13 @@ let () =
           Alcotest.test_case "users | type | type raises at Lower" `Quick
             test_type_over_type_raises_at_lower;
         ] );
-      ( "catalog source",
+      ( "tables",
         [
+          Alcotest.test_case "[tables] renders one row per fixture table" `Quick
+            test_tables_renders_fixture_table_names;
           Alcotest.test_case
-            "bare [catalog] renders the fixture catalog literal end to end"
-            `Quick test_bare_catalog_renders_fixture_catalog_literal;
-          Alcotest.test_case
-            "[catalog | type] renders the fixture catalog kind end to end"
-            `Quick test_catalog_pipe_type_renders_fixture_catalog_kind;
-          Alcotest.test_case
-            "[catalog | tables] renders one row per fixture table" `Quick
-            test_catalog_pipe_tables_renders_fixture_table_names;
-          Alcotest.test_case
-            "[catalog | tables | type] renders the (name: string) relation kind"
-            `Quick test_catalog_pipe_tables_pipe_type_renders_one_column_kind;
-          Alcotest.test_case
-            "[42 | tables] raises tables: expected a catalog input, got a \
-             scalar"
-            `Quick test_tables_over_non_catalog_input_raises_user_facing_error;
+            "[tables | type] renders the (name: string) relation kind" `Quick
+            test_tables_pipe_type_renders_one_column_kind;
         ] );
       ( "scalar literal source",
         [
@@ -797,18 +695,14 @@ let () =
         ] );
       ( "row literal source",
         [
-          Alcotest.test_case "(id = 1) yields the single-field row" `Quick
+          Alcotest.test_case "{id: 1} yields the single-field row" `Quick
             test_single_field_row_literal_yields_its_row;
-          Alcotest.test_case "(id = 1, name = ...) yields the two-field row"
+          Alcotest.test_case "{id: 1, name: ...} yields the two-field row"
             `Quick test_multi_field_row_literal_yields_its_row;
-          Alcotest.test_case "() yields the empty row" `Quick
-            test_empty_row_literal_yields_empty_row;
           Alcotest.test_case
-            "(id = 1, name = ...) | type yields the matching row kind" `Quick
+            "{id: 1, name: ...} | type yields the matching row kind" `Quick
             test_row_literal_then_type_yields_row_kind;
-          Alcotest.test_case "() | type yields the empty row kind" `Quick
-            test_empty_row_literal_then_type_yields_empty_row_kind;
-          Alcotest.test_case "(id = 1) | type | type raises at Lower" `Quick
+          Alcotest.test_case "{id: 1} | type | type raises at Lower" `Quick
             test_row_literal_type_over_type_raises_at_lower;
         ] );
       ( "typed relation literal source",
@@ -827,20 +721,6 @@ let () =
           Alcotest.test_case
             "value/kind mismatch in a row is rejected by Typecheck" `Quick
             test_typed_relation_literal_rejects_kind_mismatch;
-        ] );
-      ( "unqualify",
-        [
-          Alcotest.test_case
-            "post-join unqualify yields the same matched-pair count" `Quick
-            test_unqualify_after_join_strips_qualifiers;
-          Alcotest.test_case
-            "unqualify after a project that lifts both PKs is rejected" `Quick
-            test_unqualify_after_join_rejects_collision;
-          Alcotest.test_case
-            "unqualify on a bare-scan relation passes rows through unchanged"
-            `Quick test_unqualify_on_already_unqualified_relation_is_a_noop;
-          Alcotest.test_case "unqualify on a qualified row literal strips it"
-            `Quick test_unqualify_on_row_literal_strips_qualifiers;
         ] );
       ( "errors",
         [

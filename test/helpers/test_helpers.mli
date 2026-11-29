@@ -184,10 +184,10 @@ val ast_expression_not : Surface_ra.Ast.expression -> Surface_ra.Ast.expression
 
 (** {1 Pipeline integration}
 
-    The [with_query_*] helpers run a query the way the REPL does, typecheck
-    included, so an ill-typed query fails with its rendered typecheck errors (as
-    a [Failure]) rather than reaching an evaluator arm that assumes typecheck
-    has run. *)
+    The [with_query_*] helpers run a query, written in the redesigned RA syntax
+    (the REPL's [--ra-next]), the way the REPL does, typecheck included, so an
+    ill-typed query fails with its rendered typecheck errors (as a [Failure])
+    rather than reaching an evaluator arm that assumes typecheck has run. *)
 
 val expect_relation :
   ([ `Set | `Bag ] Relation.t -> 'a) -> [ `Set | `Bag ] Term.t -> 'a
