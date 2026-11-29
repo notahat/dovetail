@@ -268,7 +268,8 @@ let render = function
       Printf.sprintf "cross: expected a relation input, got %s"
         (render_rung actual)
   | Cross_product_shared_columns { columns } ->
-      Printf.sprintf "cross: both sides have %s"
+      Printf.sprintf
+        "cross: both sides have %s; use `as` to give one side another qualifier"
         (String.concat ", " (List.map (Printf.sprintf "%S") columns))
   | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: expected a relation input, got %s" table_name

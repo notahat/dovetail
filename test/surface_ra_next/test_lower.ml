@@ -585,21 +585,27 @@ let test_rejects_a_type_where_an_expression_is_expected () =
 
 let test_rejects_as_in_an_expression () =
   check_lowering_fails "as predicate"
-    "restrict: `as` is only allowed in project's list"
+    "restrict: `as` is only allowed in project's list or on a relation"
     (call "restrict"
        [
          positional users; positional (As { value = Name "active"; name = "a" });
        ])
 
-let test_rejects_as_on_a_relation () =
-  check_lowering_fails "as relation"
-    "cross: `as` is only allowed in project's list"
-    (call "cross"
-       [ positional (As { value = users; name = "u" }); positional orders ])
+let test_lowers_as_on_a_relation_to_a_requalify () =
+  Alcotest.check logical_testable "cross(users as u, orders)"
+    (CrossProduct
+       {
+         left =
+           Requalify { input = Scan { table = "users" }; qualifier = Some "u" };
+         right = Scan { table = "orders" };
+       })
+    (Lower.lower
+       (call "cross"
+          [ positional (As { value = users; name = "u" }); positional orders ]))
 
 let test_rejects_as_on_a_table_reference () =
   check_lowering_fails "as target"
-    "insert: `as` is only allowed in project's list"
+    "insert: `as` is only allowed in project's list or on a relation"
     (call "insert"
        [ positional users; named "into" (As { value = orders; name = "o" }) ])
 
@@ -610,8 +616,8 @@ let () =
         [
           Alcotest.test_case "rejects as in an expression" `Quick
             test_rejects_as_in_an_expression;
-          Alcotest.test_case "rejects as on a relation" `Quick
-            test_rejects_as_on_a_relation;
+          Alcotest.test_case "lowers as on a relation to a requalify" `Quick
+            test_lowers_as_on_a_relation_to_a_requalify;
           Alcotest.test_case "rejects as on a table reference" `Quick
             test_rejects_as_on_a_table_reference;
         ] );

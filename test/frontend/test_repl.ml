@@ -430,7 +430,19 @@ let test_self_cross_product_reports_error_and_continues () =
 let test_ra_next_self_cross_product_reports_error () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, users)" ] in
   check_contains "ra-next self cross product" output
-    "error: cross: both sides have \"users.id\""
+    "error: cross: both sides have \"users.id\", \"users.name\", \
+     \"users.email\", \"users.active\"; use `as` to give one side another \
+     qualifier"
+
+let test_ra_next_self_join_with_as_pairs_rows () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [
+        "join(users, users as other, on: users.id = other.id) | project \
+         users.name, other.email";
+      ]
+  in
+  check_contains "self join row" output "(\"Alice\", \"alice@example.com\")"
 
 let test_ra_next_pipe_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
@@ -902,6 +914,8 @@ let () =
             test_self_cross_product_reports_error_and_continues;
           Alcotest.test_case "a ra-next self cross product reports an error"
             `Quick test_ra_next_self_cross_product_reports_error;
+          Alcotest.test_case "ra-next self join with as pairs rows" `Quick
+            test_ra_next_self_join_with_as_pairs_rows;
           Alcotest.test_case "a ra-next pipe prints the combined rows" `Quick
             test_ra_next_pipe_prints_combined_rows;
           Alcotest.test_case "ra-next restrict keeps only matching rows" `Quick

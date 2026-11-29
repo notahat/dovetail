@@ -489,7 +489,26 @@ Smaller findings from the same review:
       ...` for `as`.
     - **`as` on a relation in the new syntax**: `as` inside grouping
       parentheses, lowering to `Requalify`, and the hint on the cross
-      product error.
+      product error. **Done**: `users | join (users as other), on:
+      users.id = other.id` works, and the cross product error ends "; use
+      `as` to give one side another qualifier", in both syntaxes, though
+      the old one has no `as`. `as` on a relation works on any argument
+      and inside grouping parentheses. Not yet parsed: `as` on a whole
+      query or pipeline head without parentheses, as in `users as u |
+      ...`, which needs `(users as u) | ...`.
+    - **Side note: `Requalify` hides a table from the index rewrites.**
+      `(users as u) | restrict u.id = 1` is a full scan and a filter
+      rather than an index lookup, and in a self-join only the side
+      without `as` can be an indexed join's inner. The rewrites look for a
+      bare `Scan` and would need to see through a `Requalify`.
+    - **Side note: a join into `create`.** `users | join orders, on:
+      users.id = orders.user_id | create everything` fails for two
+      reasons. The bare names repeat (`id` on both sides), which a
+      `rename` or `remove` operator would solve without listing every
+      other attribute in a `project`. And a join's result has no key; a
+      rule could carry one over, since an equality on one side's whole key
+      makes the other side's key a key of the result. Neither is planned
+      yet.
 16. **Move expression evaluation into `execution`** (preparatory refactor,
     no behaviour change, covered by the existing tests).
     `Expression.resolve` moves from `core` into a new

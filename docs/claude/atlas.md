@@ -73,7 +73,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 | `CrossProduct` | `eval_cross_product.ml` | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row |
-| `Requalify` | `eval_requalify.ml` | `qualifier = None` strips (old `unqualify`) |
+| `Requalify` | `eval_requalify.ml` | `qualifier = None` strips (old `unqualify`); `Some q` is new `as` on a relation |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
 | `Tables` | `eval_tables.ml` | |
 | `Catalog_source` | `eval_catalog_source.ml` | |

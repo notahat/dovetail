@@ -1283,7 +1283,8 @@ let test_cross_product_shared_columns_renders_each_column () =
   in
   Alcotest.(check string)
     "rendered shared columns error"
-    "cross: both sides have \"orders.id\", \"orders.amount\""
+    "cross: both sides have \"orders.id\", \"orders.amount\"; use `as` to give \
+     one side another qualifier"
     (Typecheck.render error)
 
 let test_join_over_row_input_reports_only_the_cross_product_error () =

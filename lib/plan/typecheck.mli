@@ -231,8 +231,9 @@ type error =
           would have columns no reference could tell apart. [columns] holds each
           shared column formatted as [qualifier.name], in the right input's
           order. The renderer turns it into
-          [cross: both sides have "users.id", ...]. Because a [join] lowers to a
-          [CrossProduct], a self-join reports this too. *)
+          [cross: both sides have "users.id", ...; use `as` to give one side
+           another qualifier]. Because a [join] lowers to a [CrossProduct], a
+          self-join reports this too. *)
   | Create_table_source_wrong_rung of { table_name : string; actual : rung }
       (** A [Create_table]'s source is neither a relation nor a relation type,
           so it gives no type for the new table. The renderer turns it into

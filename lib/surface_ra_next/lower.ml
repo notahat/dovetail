@@ -32,7 +32,9 @@ let positional_arguments ~function_name ~count arguments =
 (* Fails on [as] where it can't be used, naming [context], the function whose
    argument it is. *)
 let reject_as ~context =
-  failwith (Printf.sprintf "%s: `as` is only allowed in project's list" context)
+  failwith
+    (Printf.sprintf
+       "%s: `as` is only allowed in project's list or on a relation" context)
 
 (* The attribute [ast] names, in [project]'s list. *)
 let lower_attribute (ast : Ast.t) : Row.column_reference =
@@ -275,7 +277,8 @@ let lower_table_reference ~context (ast : Ast.t) =
       got "an expression"
   | As _ -> reject_as ~context
 
-(* The plan [ast] means in a relation position. [context] names the function
+(* The plan [ast] means in a relation position. [as] there gives every
+   attribute of the relation a new qualifier. [context] names the function
    whose argument this is, or ["query"] for a whole query, for the error on
    an expression. *)
 let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
@@ -301,7 +304,8 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
         (Printf.sprintf "%s: expected a relation, got an expression" context)
-  | As _ -> reject_as ~context
+  | As { value; name } ->
+      Requalify { input = lower_relation ~context value; qualifier = Some name }
 
 and lower_cross arguments : Plan.Logical.t =
   match positional_arguments ~function_name:"cross" ~count:2 arguments with

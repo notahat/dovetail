@@ -355,8 +355,9 @@ let named_value argument_expression =
 
 (* A single value: a constant, a row, a relation, a type, a parenthesised
    expression, or something starting with a name. Parentheses only group, so
-   they leave no node. [expression] parses the expression inside grouping
-   parentheses, and [argument_expression] each argument of a call. *)
+   they leave no node, but the expression inside them may be named with
+   [as], as in [(users as u)]. [expression] parses the expression inside
+   grouping parentheses, and [argument_expression] each argument of a call. *)
 let value ~expression ~argument_expression =
   let literal = scalar >>| fun value -> Ast.Literal value in
   peek_char >>= function
@@ -364,7 +365,8 @@ let value ~expression ~argument_expression =
   | Some '{' -> braced_value
   | Some '[' -> bracketed_value
   | Some '(' ->
-      char '(' *> commit *> whitespace *> expression <* whitespace <* expect ')'
+      char '(' *> commit *> whitespace *> expression
+      >>= optionally_named <* whitespace <* expect ')'
   | Some character when is_letter character ->
       literal <|> named_value argument_expression
   | _ -> fail "expected a value"

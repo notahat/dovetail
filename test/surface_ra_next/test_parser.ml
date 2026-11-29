@@ -430,6 +430,11 @@ let test_parses_as_on_a_stage_argument_without_parentheses () =
        ])
     "users | project id, name as full_name"
 
+let test_parses_as_inside_grouping_parentheses () =
+  check_parses_to "as"
+    (call "cross" [ As { value = Name "users"; name = "u" }; Name "orders" ])
+    "(users as u) | cross(orders)"
+
 let test_as_binds_more_loosely_than_a_comparison () =
   check_parses_to "as"
     (call "restrict"
@@ -887,6 +892,8 @@ let () =
             test_parses_as_on_a_call_argument;
           Alcotest.test_case "parses as on a stage argument without parentheses"
             `Quick test_parses_as_on_a_stage_argument_without_parentheses;
+          Alcotest.test_case "parses as inside grouping parentheses" `Quick
+            test_parses_as_inside_grouping_parentheses;
           Alcotest.test_case "as binds more loosely than a comparison" `Quick
             test_as_binds_more_loosely_than_a_comparison;
           Alcotest.test_case "rejects as inside a comparison" `Quick
