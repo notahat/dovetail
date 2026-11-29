@@ -1,3 +1,4 @@
+module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 module Row = Dovetail_core.Row
 module Scalar = Dovetail_core.Scalar
@@ -18,7 +19,7 @@ module Scalar = Dovetail_core.Scalar
    false] arms below mark places where Typecheck's guarantees keep
    bad cases from reaching the closure. *)
 let rec resolve_value row_kind :
-    Expression.t -> Scalar.kind * (Row.value -> Scalar.value) =
+    Plan.Physical.t Expression.t -> Scalar.kind * (Row.value -> Scalar.value) =
  fun expression ->
   match expression with
   | Literal value ->

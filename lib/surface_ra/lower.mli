@@ -36,7 +36,7 @@ val lower_comparison_op : Ast.comparison_op -> Expression.comparison_op
     share the same six constructors — with the helper existing for the layering.
 *)
 
-val lower_expression : Ast.expression -> Expression.t
+val lower_expression : Ast.expression -> Plan.Logical.t Expression.t
 (** [lower_expression expression] translates an AST-side expression into its
     {!Expression.t} counterpart. Pattern-matches each constructor and rebuilds
     the equivalent {!Expression.t}, recursing into sub-expressions and routing

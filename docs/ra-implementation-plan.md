@@ -526,7 +526,12 @@ Smaller findings from the same review:
     `'plan Expression.t` and
     `map_subqueries`, with `Logical` and `Physical` each filling in their
     own plan type. This touches many files but changes few lines in each,
-    as in the spike. The `Exists` case arrives with step 19.
+    as in the spike. The `Exists` case arrives with step 19. **Done**:
+    `Logical` and `Physical` hold `t Expression.t`, and `Translate`
+    converts each predicate with `map_subqueries`. Until `Exists` arrives,
+    `map_subqueries` only copies the tree, so its function parameter is
+    `_map_plan`. Lowerings and typecheck name `Logical.t Expression.t`, and
+    `Eval_expression` takes `Physical.t Expression.t`.
 18. **The scope stack**: typecheck and evaluation resolve names against a
     stack of rows. A bare name only looks in the innermost row, and a
     qualified name finds the innermost row with that qualifier. Adds the

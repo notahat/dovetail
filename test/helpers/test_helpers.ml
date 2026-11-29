@@ -184,29 +184,29 @@ let qualified_row_column_reference ~qualifier ~name : Row.column_reference =
   { qualifier = Some qualifier; name }
 
 (** An [Expression.t] referring to a bare (unqualified) column. *)
-let expression_column name : Expression.t = Column (row_column_reference name)
+let expression_column name : _ Expression.t = Column (row_column_reference name)
 
 (** An [Expression.t] referring to a qualified column. *)
-let expression_qualified_column ~qualifier ~name : Expression.t =
+let expression_qualified_column ~qualifier ~name : _ Expression.t =
   Column (qualified_row_column_reference ~qualifier ~name)
 
 (** An [Expression.t] wrapping a literal value. *)
-let expression_literal value : Expression.t = Literal value
+let expression_literal value : _ Expression.t = Literal value
 
 (** An [Expression.t] comparing two sub-expressions. The keyword arguments
     mirror the record fields so the call site reads close to the expression's
     source form. *)
-let expression_compare ~left ~op ~right : Expression.t =
+let expression_compare ~left ~op ~right : _ Expression.t =
   Compare { left; op; right }
 
 (** An [Expression.t] composing two sub-expressions with logical AND. *)
-let expression_and ~left ~right : Expression.t = And (left, right)
+let expression_and ~left ~right : _ Expression.t = And (left, right)
 
 (** An [Expression.t] composing two sub-expressions with logical OR. *)
-let expression_or ~left ~right : Expression.t = Or (left, right)
+let expression_or ~left ~right : _ Expression.t = Or (left, right)
 
 (** An [Expression.t] negating a sub-expression. *)
-let expression_not operand : Expression.t = Not operand
+let expression_not operand : _ Expression.t = Not operand
 
 (** An [Ast.expression] referring to a bare (unqualified) column. *)
 let ast_expression_column name : Surface_ra.Ast.expression =

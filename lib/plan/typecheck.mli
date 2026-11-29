@@ -71,9 +71,9 @@ type error =
       *)
   | Compare_kind_mismatch of {
       operator : string;
-      left : Expression.t;
+      left : Logical.t Expression.t;
       left_kind : Scalar.kind;
-      right : Expression.t;
+      right : Logical.t Expression.t;
       right_kind : Scalar.kind;
     }
       (** The two operands of a [Compare] inside an expression disagree on
@@ -85,7 +85,7 @@ type error =
   | Boolean_operand_required of {
       operator : string;
       logical_op : string;
-      operand : Expression.t;
+      operand : Logical.t Expression.t;
       operand_kind : Scalar.kind;
     }
       (** An [And], [Or], or [Not] node carries an operand whose scalar kind is
@@ -98,7 +98,7 @@ type error =
           resolve-time message used. *)
   | Predicate_not_boolean of {
       operator : string;
-      expression : Expression.t;
+      expression : Logical.t Expression.t;
       actual_kind : Scalar.kind;
     }
       (** The top expression in a predicate position (today: a [Restrict]'s

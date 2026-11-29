@@ -5,7 +5,7 @@ module Row = Dovetail_core.Row
 
 type t =
   | Scan of { table : string }
-  | Restrict of { input : t; predicate : Expression.t }
+  | Restrict of { input : t; predicate : t Expression.t }
   | Project of { input : t; columns : Projection.t }
   | CrossProduct of { left : t; right : t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }

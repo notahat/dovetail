@@ -41,7 +41,7 @@ type t =
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           deletes its storage subDB, all in the active write transaction.
           {!kind_of} reports a one-row [(dropped : string)] result. *)
-  | Filter of { input : t; predicate : Expression.t }
+  | Filter of { input : t; predicate : t Expression.t }
       (** [Filter { input; predicate }] yields the rows from [input] for which
           [predicate] holds. Kind and multiplicity tag are passed through from
           [input] -- filtering preserves whether the input is a set or a bag. *)
@@ -91,7 +91,7 @@ type t =
           affected-row count. {!Eval} handles it as a regular case, writing rows
           inside the active write transaction and producing the (insert_count :
           int64) result. *)
-  | NestedLoopJoin of { left : t; right : t; predicate : Expression.t }
+  | NestedLoopJoin of { left : t; right : t; predicate : t Expression.t }
       (** [NestedLoopJoin { left; right; predicate }] yields every (left, right)
           row pair for which [predicate] holds, executed as a nested loop with
           the right side materialised once and the predicate fused into the

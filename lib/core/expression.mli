@@ -34,29 +34,37 @@ type comparison_op =
   | Greater
   | GreaterEqual
 
-(** An expression node. *)
-type t =
+(** An expression node. ['plan] is the type of a subquery's plan, so the logical
+    and physical IRs can each hold their own plans inside expressions while
+    sharing one expression language. *)
+type 'plan t =
   | Literal of Scalar.value  (** A constant value. *)
   | Column of Row.column_reference
       (** A reference to a column in the surrounding row kind. The qualifier is
           set when the schema exposes same-named columns from different inputs.
       *)
-  | Compare of { left : t; op : comparison_op; right : t }
+  | Compare of { left : 'plan t; op : comparison_op; right : 'plan t }
       (** A comparison of two sub-expressions. The two sides' kinds must agree;
           the comparison's own kind is {!Scalar.Bool}. *)
-  | And of t * t
+  | And of 'plan t * 'plan t
       (** Boolean conjunction of two sub-expressions. Both operands must be of
           kind {!Scalar.Bool}. Evaluation goes left to right and short-circuits:
           the right operand is only read when the left is true. *)
-  | Or of t * t
+  | Or of 'plan t * 'plan t
       (** Boolean disjunction of two sub-expressions. Both operands must be of
           kind {!Scalar.Bool}. Evaluation short-circuits the same way: the right
           operand is only read when the left is false. *)
-  | Not of t
+  | Not of 'plan t
       (** Boolean negation of a sub-expression. The operand must be of kind
           {!Scalar.Bool}. *)
 
-val format : Format.formatter -> t -> unit
+val map_subqueries : ('a -> 'b) -> 'a t -> 'b t
+(** [map_subqueries map_plan expression] rebuilds [expression] with every
+    subquery plan passed through [map_plan], as translating a logical plan to a
+    physical one does. No expression holds a subquery yet, so today the result
+    has the same shape and [map_plan] is never called. *)
+
+val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
     [expression] to [formatter]. Column references render in the dotted form
     when qualified ([users.id]) and bare otherwise; string literals are

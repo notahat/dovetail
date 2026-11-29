@@ -46,7 +46,8 @@ let lower_comparison_op (op : Ast.comparison_op) : Expression.comparison_op =
   | Greater -> Greater
   | GreaterEqual -> GreaterEqual
 
-let rec lower_expression (expression : Ast.expression) : Expression.t =
+let rec lower_expression (expression : Ast.expression) :
+    Plan.Logical.t Expression.t =
   match expression with
   | Literal value -> Literal value
   | Column reference -> Column (lower_column_reference reference)

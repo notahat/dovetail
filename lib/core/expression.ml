@@ -6,13 +6,26 @@ type comparison_op =
   | Greater
   | GreaterEqual
 
-type t =
+type 'plan t =
   | Literal of Scalar.value
   | Column of Row.column_reference
-  | Compare of { left : t; op : comparison_op; right : t }
-  | And of t * t
-  | Or of t * t
-  | Not of t
+  | Compare of { left : 'plan t; op : comparison_op; right : 'plan t }
+  | And of 'plan t * 'plan t
+  | Or of 'plan t * 'plan t
+  | Not of 'plan t
+
+(* No case holds a subquery yet, so [_map_plan] is unused until [Exists]
+   arrives. *)
+let rec map_subqueries _map_plan expression =
+  let map = map_subqueries _map_plan in
+  match expression with
+  | Literal value -> Literal value
+  | Column reference -> Column reference
+  | Compare { left; op; right } ->
+      Compare { left = map left; op; right = map right }
+  | And (left, right) -> And (map left, map right)
+  | Or (left, right) -> Or (map left, map right)
+  | Not operand -> Not (map operand)
 
 let render_op = function
   | Equal -> "="

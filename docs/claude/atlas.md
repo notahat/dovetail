@@ -38,7 +38,7 @@ crosscut.
 | Qualifier (disambiguates joins) | `qualifier : string option` on `Row.field` / `column_reference` |
 | Replace or strip qualifiers (with collision detection) | `Row.requalify_kind` |
 | Resolve a column ref → (position, field) | `Row.find_field` |
-| Predicate expression tree | `Expression.t` (`core/expression.ml`) |
+| Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate` |
 | Comparison ops; literal/column leaves; and/or/not | `Expression.{comparison_op,Literal,Column,And,Or,Not}` |
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |

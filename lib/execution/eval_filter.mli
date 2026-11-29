@@ -17,7 +17,7 @@ val evaluate :
   Storage.Engine.environment ->
   'perm Storage.Engine.transaction ->
   input:Plan.Physical.t ->
-  predicate:Expression.t ->
+  predicate:Plan.Physical.t Expression.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval_relation environment transaction ~input ~predicate continue]

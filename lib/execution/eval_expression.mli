@@ -12,10 +12,11 @@
     module lives in [execution] because evaluating an expression will need to
     run plans once expressions can contain subqueries. *)
 
+module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 module Row = Dovetail_core.Row
 
-val resolve : Row.kind -> Expression.t -> Row.value -> bool
+val resolve : Row.kind -> Plan.Physical.t Expression.t -> Row.value -> bool
 (** [resolve row_kind expression] returns a closure that evaluates [expression]
     against a single row of kind [row_kind] as a boolean predicate. [resolve]
     does no validation of its own: it walks [expression] once, looks each

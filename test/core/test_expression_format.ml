@@ -1,8 +1,8 @@
 (** Tests for [Expression.format].
 
     Exercises the formatter across every node kind and every precedence-driven
-    paren-insertion case. The resolver-behaviour and resolver-error tests for
-    the same module live in [test_expression.ml]. *)
+    paren-insertion case. Evaluation tests live in
+    [test/execution/test_eval_expression.ml]. *)
 
 open Test_helpers
 

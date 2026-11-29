@@ -335,7 +335,7 @@ let two_column_row_kind : Row.kind =
   ]
 
 let test_restrict_with_unresolved_column_reports_structured_error () =
-  let predicate : Expression.t =
+  let predicate : Logical.t Expression.t =
     Compare
       {
         left = Column { qualifier = None; name = "missing" };
@@ -413,7 +413,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
         rows = [];
       }
   in
-  let predicate : Expression.t =
+  let predicate : Logical.t Expression.t =
     Compare
       {
         left = Column { qualifier = None; name = "id" };
@@ -445,7 +445,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
         "structured ambiguous" expected errors
 
 let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
-  let predicate : Expression.t =
+  let predicate : Logical.t Expression.t =
     Compare
       {
         left = Column { qualifier = None; name = "description" };
@@ -506,7 +506,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
         rows = [];
       }
   in
-  let predicate : Expression.t =
+  let predicate : Logical.t Expression.t =
     Compare
       {
         left = Column { qualifier = None; name = "active" };
@@ -541,7 +541,7 @@ let test_ordering_on_bool_renders_with_operator_prefix () =
 let test_restrict_skips_ordering_check_when_kinds_disagree () =
   (* When the two sides of a Compare have different kinds, the
      mismatch error is enough; we don't also emit an ordering error. *)
-  let predicate : Expression.t =
+  let predicate : Logical.t Expression.t =
     Compare
       {
         left = Column { qualifier = None; name = "description" };
@@ -559,7 +559,9 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
   (* A bare [Column "id"] predicate evaluates to Int64; the predicate
      position requires Bool. *)
-  let predicate : Expression.t = Column { qualifier = None; name = "id" } in
+  let predicate : Logical.t Expression.t =
+    Column { qualifier = None; name = "id" }
+  in
   let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
   let expected : Typecheck.error list =
     [
@@ -590,8 +592,10 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
 let test_restrict_with_non_bool_and_operand_reports_structured_error () =
   (* And requires Bool on both sides; supplying [id] (Int64) on the left
      and a Bool literal on the right fires one [Boolean_operand_required]. *)
-  let left_operand : Expression.t = Column { qualifier = None; name = "id" } in
-  let predicate : Expression.t =
+  let left_operand : Logical.t Expression.t =
+    Column { qualifier = None; name = "id" }
+  in
+  let predicate : Logical.t Expression.t =
     And (left_operand, Literal (Scalar.Bool true))
   in
   let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
@@ -628,8 +632,10 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
-  let operand : Expression.t = Column { qualifier = None; name = "id" } in
-  let predicate : Expression.t = Not operand in
+  let operand : Logical.t Expression.t =
+    Column { qualifier = None; name = "id" }
+  in
+  let predicate : Logical.t Expression.t = Not operand in
   let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
   let expected : Typecheck.error list =
     [

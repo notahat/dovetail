@@ -15,7 +15,9 @@ let select_where table predicate =
 
 (* A bare (unqualified) column reference, in the surface AST and in the IR. *)
 let ast_column name : Ast.expression = Ast.Column { qualifier = None; name }
-let ir_column name : Expression.t = Expression.Column { qualifier = None; name }
+
+let ir_column name : _ Expression.t =
+  Expression.Column { qualifier = None; name }
 
 (* A bare column reference for a select list, surface and IR. *)
 let ast_column_ref name : Ast.column_reference = { qualifier = None; name }

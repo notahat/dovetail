@@ -8,7 +8,7 @@ type t =
   | Create_table of { table_name : string; source : t }
   | CrossProduct of { left : t; right : t }
   | Drop_table of { table_name : string }
-  | Filter of { input : t; predicate : Expression.t }
+  | Filter of { input : t; predicate : t Expression.t }
   | FullScan of { table : string }
   | IndexedNestedLoopJoin of {
       outer : t;
@@ -18,7 +18,7 @@ type t =
     }
   | IndexLookup of { table : string; key : int64 }
   | Insert of { table : string; source : t }
-  | NestedLoopJoin of { left : t; right : t; predicate : Expression.t }
+  | NestedLoopJoin of { left : t; right : t; predicate : t Expression.t }
   | Project of { input : t; columns : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind

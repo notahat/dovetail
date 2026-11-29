@@ -27,20 +27,20 @@ type error =
     }
   | Compare_kind_mismatch of {
       operator : string;
-      left : Expression.t;
+      left : Logical.t Expression.t;
       left_kind : Scalar.kind;
-      right : Expression.t;
+      right : Logical.t Expression.t;
       right_kind : Scalar.kind;
     }
   | Boolean_operand_required of {
       operator : string;
       logical_op : string;
-      operand : Expression.t;
+      operand : Logical.t Expression.t;
       operand_kind : Scalar.kind;
     }
   | Predicate_not_boolean of {
       operator : string;
-      expression : Expression.t;
+      expression : Logical.t Expression.t;
       actual_kind : Scalar.kind;
     }
   | Unknown_table of { operator : string; table_name : string }
@@ -93,7 +93,7 @@ type error =
    renderer for [Boolean_operand_required]: "column %S" or "literal %s",
    naming a literal by its kind. Compound arms fall back to a generic
    label. *)
-let describe_expression : Expression.t -> string = function
+let describe_expression : Logical.t Expression.t -> string = function
   | Column reference ->
       Printf.sprintf "column %S" (Row.format_column_reference reference)
   | Literal value ->
@@ -498,7 +498,8 @@ and relation_kind_of ~catalog plan : Relation.kind =
    reference). [Compare] / [And] / [Or] / [Not] structurally return [Bool]
    regardless of whether their own validation passes, so kind-derivation
    for those nodes never cascades a [None] upward. *)
-let expression_kind ~row_kind (expression : Expression.t) : Scalar.kind option =
+let expression_kind ~row_kind (expression : Logical.t Expression.t) :
+    Scalar.kind option =
   match expression with
   | Literal value -> Some (Scalar.kind_of value)
   | Column reference -> (
@@ -541,8 +542,8 @@ let check_boolean_operand ~operator ~logical_op ~row_kind operand : error list =
    kind and ordering checks, and [And] / [Or] / [Not] operand-kind checks.
    [operator] becomes the user-facing prefix on every error emitted by this
    walk. *)
-let rec check_expression ~operator ~row_kind (expression : Expression.t) :
-    error list =
+let rec check_expression ~operator ~row_kind
+    (expression : Logical.t Expression.t) : error list =
   match expression with
   | Literal _ -> []
   | Column reference -> (

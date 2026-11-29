@@ -224,7 +224,7 @@ let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table. [context] names
    the function whose argument this is, for the error on a call. *)
-let rec lower_expression ~context (ast : Ast.t) : Expression.t =
+let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   match ast with
   | Name name -> Column { qualifier = None; name }
   | Qualified_name { qualifier; name } ->
