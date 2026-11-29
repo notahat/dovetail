@@ -3,6 +3,7 @@ module Plan = Dovetail_plan
 module Relation = Dovetail_core.Relation
 module Expression = Dovetail_core.Expression
 module Term = Dovetail_core.Term
+module Row = Dovetail_core.Row
 
 (* CPS bind; see [Table_access] for the rationale. *)
 let ( let* ) action continue = action continue
@@ -11,8 +12,8 @@ let ( let* ) action continue = action continue
    [let*], right side materialised -- with the predicate resolved against
    the combined row kind and evaluated per (left, right) pair before the
    combined row is emitted. *)
-let evaluate ~eval_relation environment transaction ~left ~right ~predicate
-    continue =
+let evaluate ~eval_relation ~eval_subquery ~enclosing environment transaction
+    ~left ~right ~predicate continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation environment transaction left
   in
@@ -27,7 +28,8 @@ let evaluate ~eval_relation environment transaction ~left ~right ~predicate
     }
   in
   let evaluate_predicate =
-    Eval_expression.resolve ~enclosing:[] combined_kind.row_kind predicate
+    Eval_expression.resolve ~eval_subquery ~enclosing combined_kind.row_kind
+      predicate
   in
   let combined_value =
     Seq.flat_map

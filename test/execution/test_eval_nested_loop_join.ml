@@ -112,11 +112,48 @@ let test_nested_loop_join_kind_preserves_qualifiers () =
     "no refinements for derived relations" 0
     (List.length kind.refinements)
 
+(* [exists(wanted_ids | filter wanted = orders.id)] over a one-row literal
+   holding order id 2. The literal's attribute is unqualified, so
+   [orders.id] resolves in the joined row around the subquery. *)
+let order_is_wanted : Plan.Physical.t Dovetail_core.Expression.t =
+  Exists
+    (Filter
+       {
+         input =
+           Relation_literal
+             {
+               kind =
+                 {
+                   row_kind =
+                     [ { name = "wanted"; kind = Int64; qualifier = None } ];
+                   refinements = [];
+                 };
+               rows = [ [ Scalar.Int64 2L ] ];
+             };
+         predicate =
+           expression_compare
+             ~left:(expression_column "wanted")
+             ~op:Equal
+             ~right:(expression_qualified_column ~qualifier:"orders" ~name:"id");
+       })
+
+let test_nested_loop_join_runs_a_subquery_inside_each_pair () =
+  let _kind, rows =
+    evaluate_against_fixture (nested_loop_join_plan order_is_wanted)
+  in
+  let order_two = List.nth expected_orders_rows 1 in
+  Alcotest.(check row_list_testable)
+    "every user with order 2"
+    (List.map (fun user -> Array.append user order_two) expected_users_rows)
+    rows
+
 let () =
   Alcotest.run "eval_nested_loop_join"
     [
       ( "nested loop join",
         [
+          Alcotest.test_case "runs a subquery inside each (left, right) pair"
+            `Quick test_nested_loop_join_runs_a_subquery_inside_each_pair;
           Alcotest.test_case
             "yields the matched (user, order) pairs in left-outer-loop order"
             `Quick test_nested_loop_join_yields_matched_pairs;

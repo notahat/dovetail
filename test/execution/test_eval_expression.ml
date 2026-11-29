@@ -7,6 +7,34 @@
 
 open Dovetail_execution
 open Test_helpers
+module Plan = Dovetail_plan
+module Relation = Dovetail_core.Relation
+
+(* A subquery runner for expressions that hold no subqueries. *)
+let no_subqueries : Eval_recurse.eval_subquery =
+  {
+    eval_subquery =
+      (fun ~enclosing:_ _plan _continue -> Alcotest.fail "unexpected subquery");
+  }
+
+(* A stand-in for [Eval] that runs a subquery by handing its continuation the
+   rows [rows_for] gives for the enclosing rows, so a test can see which rows
+   the subquery runs inside. *)
+let eval_subquery_returning rows_for : Eval_recurse.eval_subquery =
+  {
+    eval_subquery =
+      (fun ~enclosing _plan continue ->
+        continue
+          ({
+             kind = { row_kind = []; refinements = [] };
+             value = List.to_seq (rows_for enclosing);
+           }
+            : [ `Set | `Bag ] Relation.t));
+  }
+
+(* The plan inside the [exists] tests. The stand-in runners ignore it. *)
+let exists_orders : Plan.Physical.t Expression.t =
+  Exists (FullScan { table = "orders" })
 
 (* The fixture's [users] schema, repeated here so the predicate tests are
    self-contained and don't need to spin up an LMDB environment. The
@@ -35,14 +63,16 @@ let orders_rows = expected_orders_rows
 (* Apply [predicate] to every users fixture row and return the survivors. *)
 let filter_users predicate =
   let evaluator =
-    Eval_expression.resolve ~enclosing:[] users_row_kind predicate
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      users_row_kind predicate
   in
   List.filter evaluator users_rows
 
 (* Apply [predicate] to every orders fixture row and return the survivors. *)
 let filter_orders predicate =
   let evaluator =
-    Eval_expression.resolve ~enclosing:[] orders_row_kind predicate
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      orders_row_kind predicate
   in
   List.filter evaluator orders_rows
 
@@ -215,7 +245,8 @@ let test_bare_bool_column_resolves_as_predicate () =
      resolves directly as a predicate; each row's verdict equals its
      [active] flag. *)
   let evaluator =
-    Eval_expression.resolve ~enclosing:[] users_row_kind
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      users_row_kind
       (expression_column "active")
   in
   let verdicts = List.map evaluator users_rows in
@@ -228,7 +259,8 @@ let test_bare_bool_literal_resolves_as_predicate () =
   (* A standalone Bool literal is a valid (degenerate) predicate; the
      verdict is constant across all rows. *)
   let always_true =
-    Eval_expression.resolve ~enclosing:[] users_row_kind
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      users_row_kind
       (expression_literal (Scalar.Bool true))
   in
   Alcotest.(check bool)
@@ -293,7 +325,8 @@ let test_and_short_circuits_on_false_left () =
       ~right:(expression_column "active")
   in
   let evaluator =
-    Eval_expression.resolve ~enclosing:[] users_row_kind predicate
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      users_row_kind predicate
   in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
   Alcotest.(check bool)
@@ -309,7 +342,8 @@ let test_or_short_circuits_on_true_left () =
       ~right:(expression_column "active")
   in
   let evaluator =
-    Eval_expression.resolve ~enclosing:[] users_row_kind predicate
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      users_row_kind predicate
   in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
   Alcotest.(check bool)
@@ -338,7 +372,8 @@ let alice : Row.t = { kind = users_row_kind; value = List.nth users_rows 0 }
 (* Apply [predicate] to every orders fixture row, inside Alice's row. *)
 let filter_orders_inside_alice predicate =
   let evaluator =
-    Eval_expression.resolve ~enclosing:[ alice ] orders_row_kind predicate
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[ alice ]
+      orders_row_kind predicate
   in
   List.filter evaluator orders_rows
 
@@ -366,9 +401,48 @@ let test_a_bare_name_reads_the_innermost_row () =
     [ List.nth orders_rows 1 ]
     matched
 
+let test_exists_runs_its_subquery_inside_the_current_row () =
+  let rows_for_alice_only (enclosing : Row.t list) =
+    match enclosing with
+    | current :: _ when current.value.(0) = Scalar.Int64 1L -> [ [||] ]
+    | _ -> []
+  in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning rows_for_alice_only)
+      ~enclosing:[] users_row_kind exists_orders
+  in
+  Alcotest.(check row_list_testable)
+    "only Alice"
+    [ List.nth users_rows 0 ]
+    (List.filter evaluator users_rows)
+
+let test_exists_keeps_the_enclosing_rows_outside_the_current_row () =
+  let rows_inside_alice (enclosing : Row.t list) =
+    match enclosing with
+    | [ current; outer ] when current.kind = orders_row_kind && outer = alice ->
+        [ [||] ]
+    | _ -> []
+  in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning rows_inside_alice)
+      ~enclosing:[ alice ] orders_row_kind exists_orders
+  in
+  Alcotest.(check row_list_testable)
+    "every order" orders_rows
+    (List.filter evaluator orders_rows)
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "exists",
+        [
+          Alcotest.test_case "runs its subquery inside the current row" `Quick
+            test_exists_runs_its_subquery_inside_the_current_row;
+          Alcotest.test_case "keeps the enclosing rows outside the current row"
+            `Quick test_exists_keeps_the_enclosing_rows_outside_the_current_row;
+        ] );
       ( "scope",
         [
           Alcotest.test_case "a qualified name reads an enclosing row" `Quick

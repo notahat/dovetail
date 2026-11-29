@@ -39,10 +39,11 @@ let resolve_column ~(enclosing : Row.t list) row_kind reference =
    every [And] / [Or] / [Not] operand has kind [Bool]. The [assert
    false] arms below mark places where Typecheck's guarantees keep
    bad cases from reaching the closure. *)
-let rec resolve_value ~enclosing row_kind :
+let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
+    row_kind :
     Plan.Physical.t Expression.t -> Scalar.kind * (Row.value -> Scalar.value) =
  fun expression ->
-  let resolve_value = resolve_value ~enclosing row_kind in
+  let resolve_value = resolve_value ~eval_subquery ~enclosing row_kind in
   match expression with
   | Literal value ->
       let kind = Scalar.kind_of value in
@@ -102,12 +103,20 @@ let rec resolve_value ~enclosing row_kind :
         | _ -> assert false
       in
       (Scalar.Bool, read)
-  (* No lowering produces [Exists] yet, so no plan holding one reaches
-     evaluation. *)
-  | Exists _ -> assert false
+  | Exists subquery ->
+      (* The subquery runs afresh for each row, inside that row. Its value
+         sequence is lazy, so the check stops at the first row it yields. *)
+      let read row =
+        let current : Row.t = { kind = row_kind; value = row } in
+        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) subquery
+          (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value)))
+      in
+      (Scalar.Bool, read)
 
-let resolve ~enclosing row_kind expression =
-  let _kind, read_value = resolve_value ~enclosing row_kind expression in
+let resolve ~eval_subquery ~enclosing row_kind expression =
+  let _kind, read_value =
+    resolve_value ~eval_subquery ~enclosing row_kind expression
+  in
   fun (row : Row.value) ->
     (* Typecheck guarantees the top expression has kind Bool; the
        non-Bool arm is unreachable. *)

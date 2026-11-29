@@ -9,9 +9,12 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 module Term = Dovetail_core.Term
+module Row = Dovetail_core.Row
 
 val evaluate :
   eval_relation:('perm, 'a) Eval_recurse.eval_relation ->
+  eval_subquery:Eval_recurse.eval_subquery ->
+  enclosing:Row.t list ->
   Storage.Engine.environment ->
   'perm Storage.Engine.transaction ->
   left:Plan.Physical.t ->
@@ -19,7 +22,8 @@ val evaluate :
   predicate:Plan.Physical.t Expression.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval_relation environment transaction ~left ~right ~predicate
-     continue] materialises [right] once, then for each [left]×[right] pair
-    emits the combined row when [predicate] holds. Fields are ordered left then
-    right; the predicate is resolved against the combined kind. *)
+(** [evaluate ~eval_relation ~eval_subquery ~enclosing environment transaction
+     ~left ~right ~predicate continue] materialises [right] once, then for each
+    [left]×[right] pair emits the combined row when [predicate] holds. Fields
+    are ordered left then right; the predicate is resolved against the combined
+    kind. [enclosing] and [eval_subquery] are as for {!Eval_filter.evaluate}. *)

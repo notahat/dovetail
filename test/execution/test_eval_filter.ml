@@ -88,9 +88,46 @@ let test_filter_column_equals_column_yields_no_rows () =
   in
   Alcotest.(check row_list_testable) "no rows where name = email" [] rows
 
+(* [exists(orders | filter orders.user_id = users.id)]: whether the user in
+   the enclosing row has any orders. *)
+let user_has_orders : Plan.Physical.t Dovetail_core.Expression.t =
+  Exists
+    (Filter
+       {
+         input = FullScan { table = "orders" };
+         predicate =
+           expression_compare
+             ~left:
+               (expression_qualified_column ~qualifier:"orders" ~name:"user_id")
+             ~op:Equal
+             ~right:(expression_qualified_column ~qualifier:"users" ~name:"id");
+       })
+
+let test_filter_exists_keeps_rows_whose_subquery_has_rows () =
+  let rows = evaluate_users_filter user_has_orders in
+  let user index = List.nth expected_users_rows index in
+  Alcotest.(check row_list_testable)
+    "every user but Dave"
+    [ user 0; user 1; user 2; user 4 ]
+    rows
+
+let test_filter_not_exists_keeps_rows_whose_subquery_is_empty () =
+  let rows = evaluate_users_filter (expression_not user_has_orders) in
+  Alcotest.(check row_list_testable)
+    "only Dave"
+    [ List.nth expected_users_rows 3 ]
+    rows
+
 let () =
   Alcotest.run "eval_filter"
     [
+      ( "exists",
+        [
+          Alcotest.test_case "keeps rows whose subquery has rows" `Quick
+            test_filter_exists_keeps_rows_whose_subquery_has_rows;
+          Alcotest.test_case "not exists keeps rows whose subquery is empty"
+            `Quick test_filter_not_exists_keeps_rows_whose_subquery_is_empty;
+        ] );
       ( "filter",
         [
           Alcotest.test_case "equality on int64 column yields the matching row"

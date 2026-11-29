@@ -570,7 +570,10 @@ Smaller findings from the same review:
       error of its own. A projection's names still resolve only in its
       input's row.
     - **Evaluation**: `Eval` threads the enclosing rows, and
-      `Eval_expression` runs a subquery once per row.
+      `Eval_expression` runs a subquery once per row. **Done**: `Eval.eval`
+      keeps its signature, wrapping an internal `eval_in ~enclosing`, and
+      only filter and nested-loop join take the enclosing rows and the
+      `Eval_recurse.eval_subquery` record.
     - **Lowering** `exists(...)` in the new syntax, with REPL tests.
     - **Guarding the indexed-join rewrite** so it fires only when the
       outer key column belongs to the join's outer side, not to an

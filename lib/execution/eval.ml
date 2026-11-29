@@ -1,12 +1,32 @@
 module Term = Dovetail_core.Term
+module Row = Dovetail_core.Row
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 
 (* CPS-shaped executor. Every operator is in continuation-passing form so
    the consumer's [continue] runs inside whatever cursor and resource
    scopes the plan opens, letting rows stream directly from live
-   cursors rather than being eagerly materialised. *)
-let rec eval environment transaction plan continue =
+   cursors rather than being eagerly materialised.
+
+   [enclosing] holds the rows around [plan], innermost first, when [plan]
+   is a subquery. The annotation makes [eval_in] polymorphic in the
+   continuation's result inside its own body: a subquery runs with a
+   continuation of its own, whose result differs from the enclosing plan's.
+   Operators other than filter and join get recursors that already carry
+   [enclosing], so they need not know about it. *)
+let rec eval_in :
+    'perm 'a. enclosing:Row.t list -> ('perm, 'a) Eval_recurse.eval =
+ fun ~enclosing environment transaction plan continue ->
+  let eval = eval_in ~enclosing in
+  let eval_relation = eval_relation_in ~enclosing in
+  let eval_subquery : Eval_recurse.eval_subquery =
+    {
+      eval_subquery =
+        (fun ~enclosing:subquery_enclosing subquery continue ->
+          eval_relation_in ~enclosing:subquery_enclosing environment transaction
+            subquery continue);
+    }
+  in
   match (plan : Plan.Physical.t) with
   | Catalog_source ->
       Eval_catalog_source.evaluate environment transaction continue
@@ -19,8 +39,8 @@ let rec eval environment transaction plan continue =
   | Drop_table { table_name } ->
       Eval_drop_table.evaluate environment transaction ~table_name continue
   | Filter { input; predicate } ->
-      Eval_filter.evaluate ~eval_relation environment transaction ~input
-        ~predicate continue
+      Eval_filter.evaluate ~eval_relation ~eval_subquery ~enclosing environment
+        transaction ~input ~predicate continue
   | FullScan { table } ->
       Eval_full_scan.evaluate environment transaction table continue
   | IndexedNestedLoopJoin
@@ -34,8 +54,8 @@ let rec eval environment transaction plan continue =
       Eval_insert.evaluate ~eval environment transaction ~target_table:table
         ~source continue
   | NestedLoopJoin { left; right; predicate } ->
-      Eval_nested_loop_join.evaluate ~eval_relation environment transaction
-        ~left ~right ~predicate continue
+      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery ~enclosing
+        environment transaction ~left ~right ~predicate continue
   | Project { input; columns } ->
       Eval_project.evaluate ~eval_relation environment transaction ~input
         ~columns continue
@@ -57,8 +77,10 @@ let rec eval environment transaction plan continue =
    produces a [Term.Relation_value]. The [Term.Relation_kind] arm only arises
    from the [Type_op] operator, which sits at the pipeline root and is never
    the input of another relational operator. *)
-and eval_relation environment transaction plan continue =
-  eval environment transaction plan (function
+and eval_relation_in :
+    'perm 'a. enclosing:Row.t list -> ('perm, 'a) Eval_recurse.eval_relation =
+ fun ~enclosing environment transaction plan continue ->
+  eval_in ~enclosing environment transaction plan (function
     | Term.Relation_value relation -> continue relation
     | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
     | Term.Row_value _ | Term.Row_kind _ | Term.Catalog_value _
@@ -68,3 +90,6 @@ and eval_relation environment transaction plan continue =
            arms have no constructors that wire into a relational sub-plan
            today. *)
         assert false)
+
+let eval environment transaction plan continue =
+  eval_in ~enclosing:[] environment transaction plan continue

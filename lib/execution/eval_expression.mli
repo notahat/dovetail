@@ -4,36 +4,41 @@
     {!Eval_filter} does for a predicate and {!Eval_nested_loop_join} for a
     join's condition. Name lookups and operator dispatch happen once, when the
     closure is built; each call then does only array indices and structural
-    comparisons.
+    comparisons, except that a subquery runs its plan once per call.
 
     Out of scope: checking the expression. {!Dovetail_plan.Typecheck} is the
     home for kind discipline and column resolution, and callers are expected to
     have run it. The expression type and its printing stay in [core]; this
-    module lives in [execution] because evaluating an expression will need to
-    run plans once expressions can contain subqueries. *)
+    module lives in [execution] because evaluating a subquery runs a plan. *)
 
 module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 module Row = Dovetail_core.Row
 
 val resolve :
+  eval_subquery:Eval_recurse.eval_subquery ->
   enclosing:Row.t list ->
   Row.kind ->
   Plan.Physical.t Expression.t ->
   Row.value ->
   bool
-(** [resolve ~enclosing row_kind expression] returns a closure that evaluates
-    [expression] against a single row of kind [row_kind] as a boolean predicate.
-    [resolve] does no validation of its own: it walks [expression] once, looks
-    each [Column] up, and assembles operator closures. [And] and [Or]
-    short-circuit, reading their right operand only when the left one doesn't
-    decide the result.
+(** [resolve ~eval_subquery ~enclosing row_kind expression] returns a closure
+    that evaluates [expression] against a single row of kind [row_kind] as a
+    boolean predicate. [resolve] does no validation of its own: it walks
+    [expression] once, looks each [Column] up, and assembles operator closures.
+    [And] and [Or] short-circuit, reading their right operand only when the left
+    one doesn't decide the result.
 
     [enclosing] holds the rows around the one being evaluated, innermost first,
     as for a predicate inside a subquery; it is empty at the top level. Names
     resolve by {!Row.find_in_scope}, so a qualified name can reach an enclosing
     row. A column of an enclosing row is read once, when the closure is built,
     so the closure must be rebuilt when the enclosing rows change.
+
+    An [Exists] runs its subquery through [eval_subquery] once per row, with
+    that row pushed onto [enclosing], and is true when the subquery yields any
+    row. Each run rebuilds the subquery's own closures, as the rule above
+    requires.
 
     Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} against
     [row_kind]. Every column resolves uniquely, every [Compare]'s operands agree

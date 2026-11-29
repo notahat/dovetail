@@ -90,7 +90,8 @@ Execution support modules (not operators): `table_access.ml` (cursor/scan
 access — all storage reads funnel here), `row_writer.ml` (insert/seed
 writes; PK-collision probe in `write_one_row`), `table_provisioning.ml`
 (create/drop), `mutation_result.ml`, `eval_recurse.ml` (**misnamed** — holds
-CPS type aliases only; there is no `Recurse` operator).
+CPS recursor types only, including the polymorphic `eval_subquery` record
+that filter and join use to run subqueries; there is no `Recurse` operator).
 
 **Optimizer rewrites** — `Plan.Translate` (`plan/translate.ml`); most arms
 pass logical → same-named physical, plus two rewrites (their guard/match

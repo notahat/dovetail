@@ -11,6 +11,7 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Term = Dovetail_core.Term
 module Relation = Dovetail_core.Relation
+module Row = Dovetail_core.Row
 
 type ('perm, 'a) eval =
   Storage.Engine.environment ->
@@ -32,3 +33,20 @@ type ('perm, 'a) eval_relation =
   constraint 'perm = [< `Read | `Write > `Read ]
 (** The relation-form recursor: evaluates a relational sub-plan and hands the
     consumer its [Relation.t] directly. Most operators take this form. *)
+
+type eval_subquery = {
+  eval_subquery :
+    'a.
+    enclosing:Row.t list ->
+    Plan.Physical.t ->
+    ([ `Set | `Bag ] Relation.t -> 'a) ->
+    'a;
+}
+(** The subquery recursor, for an operator whose expressions hold subqueries.
+    [eval_subquery ~enclosing subquery continue] evaluates [subquery] in the
+    same environment and transaction as the plan holding it, with [enclosing] as
+    the rows around it, innermost first, and hands [continue] the result. Unlike
+    the other recursors it is polymorphic in [continue]'s result, so one
+    operator can run subqueries for a [bool] verdict while its own continuation
+    returns something else; a record is how OCaml carries a polymorphic function
+    as a value. *)
