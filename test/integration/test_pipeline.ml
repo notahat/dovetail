@@ -558,7 +558,7 @@ let test_unqualify_after_join_rejects_collision () =
   with_query_failure ~label:"collision on bare id"
     ~expected:
       (Failure
-         "Unqualify: collision on \"id\": fields \"users.id\" and \"orders.id\"")
+         "unqualify: collision on \"id\": fields \"users.id\" and \"orders.id\"")
     "users | join orders on users.id = orders.user_id | project users.id, \
      orders.id | unqualify"
 

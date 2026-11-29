@@ -291,8 +291,14 @@ before step 10, numbered 9a to 9c so the later step numbers stay put:
     name those; an unknown table says `scan:`, which isn't anything the
     user typed; and the old syntax's own lowering errors stay
     capitalised, since that code goes at the switch-over.
-  - **Eval-time messages**: `Create table:`, `Insert:`, `Drop table:`,
-    `Unqualify:` and `Join:` in `execution`, to the same rule.
+  - **Eval-time messages.** **Done**: `create table:`, `insert:`,
+    `drop table:`, `unqualify:` and `join:` in `execution` follow the same
+    rule. `Eval:` in `Table_access` keeps its module prefix, as a broken
+    precondition. Rough edge left: the `join:` errors come from the
+    indexed nested loop join, which the planner picks for a `restrict`
+    over `cross` too, so a query with no `join` in it would see `join:`.
+    Typecheck likely stops those cases first, making them preconditions
+    rather than user errors.
 
 Smaller findings from the same review:
 

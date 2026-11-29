@@ -120,9 +120,6 @@ from that paragraph.
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
   the prefix (`Projection.resolve: ...`, `Relation.assemble_tuple: ...`).
-- Some eval-time messages still use the older capitalised prefixes
-  (`Create table:`, `Insert:`, `Drop table:`, `Unqualify:`, `Join:`).
-  New messages follow the lowercase rule.
 - Prefer `failwith` for user-reachable failures; reserve
   `invalid_arg` for argument-shape precondition violations that callers
   could and should have prevented (e.g. `assemble_tuple`'s length checks).

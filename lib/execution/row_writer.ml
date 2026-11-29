@@ -9,7 +9,7 @@ module Relation = Dovetail_core.Relation
    ambiguous: we won't silently drop the qualifier. The error names every
    offending field and points at the [unqualify] operator as the explicit
    strip. [error_prefix] is the already-formatted operator-named prefix
-   (e.g. [Insert: into "orders"]) the caller supplies. *)
+   (e.g. [insert: into "orders"]) the caller supplies. *)
 let reject_qualified_source_for_target ~error_prefix ~source_row_kind =
   let qualified_fields =
     List.filter
@@ -98,7 +98,7 @@ let write_one_row ~error_prefix ~target_kind ~target_map ~write_transaction
    qualifier-rejection check on the source, builds the source-to-target
    position map once, then iterates source rows through [write_one_row].
    Returns the number of rows written. [error_prefix] is the already-
-   formatted operator-named prefix (e.g. [Insert: into "orders"]) the
+   formatted operator-named prefix (e.g. [insert: into "orders"]) the
    caller supplies; it appears in every user-facing error this helper or
    its callees raise. *)
 let write_source_rows_into_table ~error_prefix ~target_kind ~target_map

@@ -17,7 +17,7 @@ let evaluate environment transaction ~table_name continue =
   in
   (match Storage.Catalog.get environment write_transaction ~table_name with
   | Some _ -> ()
-  | None -> failwith (Printf.sprintf "Drop table: %S: no such table" table_name));
+  | None -> failwith (Printf.sprintf "drop table: %S: no such table" table_name));
   Storage.Engine.drop_map environment write_transaction
     ~name:(Storage.Catalog.table_subdb_name table_name);
   Storage.Catalog.delete environment write_transaction ~table_name;

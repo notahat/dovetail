@@ -18,7 +18,7 @@ val reject_qualified_source_for_target :
     sinks store rows under bare names, so a qualified source -- typically the
     output of a join -- is ambiguous; the error names every offending field and
     points at the [unqualify] operator. [error_prefix] is the already-formatted
-    operator-named prefix (e.g. [Insert: into "orders"]) the caller supplies. *)
+    operator-named prefix (e.g. [insert: into "orders"]) the caller supplies. *)
 
 val write_source_rows_into_table :
   error_prefix:string ->

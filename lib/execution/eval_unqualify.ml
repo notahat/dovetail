@@ -9,7 +9,7 @@ module Term = Dovetail_core.Term
 let unqualify_row_kind input_row_kind =
   match Row.unqualify_kind input_row_kind with
   | Ok stripped_row_kind -> stripped_row_kind
-  | Error detail -> failwith (Printf.sprintf "Unqualify: %s" detail)
+  | Error detail -> failwith (Printf.sprintf "unqualify: %s" detail)
 
 (* Run [input] and hand [continue] the same value under an unqualified kind.
    A relation input passes its row sequence through unchanged with a new

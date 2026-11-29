@@ -41,7 +41,7 @@ let evaluate ~eval_relation environment transaction ~target_table ~source
     Table_access.lookup_table_resources environment write_transaction
       target_table
   in
-  let error_prefix = Printf.sprintf "Insert: into %S" target_table in
+  let error_prefix = Printf.sprintf "insert: into %S" target_table in
   eval_relation environment transaction source (fun source_relation ->
       let affected_rows =
         Row_writer.write_source_rows_into_table ~error_prefix ~target_kind

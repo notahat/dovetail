@@ -30,13 +30,13 @@ let stamp_qualifier_on_kind ~qualifier (kind : Relation.kind) : Relation.kind =
 (* Run the five structural checks on a target [kind] proposed for
    [table_name]: non-empty fields; no duplicate field names; non-empty
    primary key; PK columns drawn from the field list; no duplicate PK
-   columns. Raises [Failure] with a [Create table: %S: ...] prefix on
+   columns. Raises [Failure] with a [create table: %S: ...] prefix on
    the first failing rule. Used by the seeded create_table evaluator,
    whose derived kind isn't visible to [Plan.Typecheck]; the empty form
    gets the same checks at typecheck time. *)
 let validate_target_kind ~table_name (kind : Relation.kind) =
   let fail detail =
-    failwith (Printf.sprintf "Create table: %S: %s" table_name detail)
+    failwith (Printf.sprintf "create table: %S: %s" table_name detail)
   in
   let field_names =
     List.map (fun (field : Row.field) -> field.name) kind.row_kind
@@ -58,7 +58,7 @@ let validate_target_kind ~table_name (kind : Relation.kind) =
       fail (Printf.sprintf "primary key column %S appears twice" name)
   | None -> ()
 
-(* Raise a [Create table: %S: table already exists] error if the catalog
+(* Raise a [create table: %S: table already exists] error if the catalog
    already binds [table_name]. Shared between the empty and seeded
    create_table evaluators. *)
 let reject_existing_table environment transaction ~table_name =
@@ -66,7 +66,7 @@ let reject_existing_table environment transaction ~table_name =
   | None -> ()
   | Some _ ->
       failwith
-        (Printf.sprintf "Create table: %S: table already exists" table_name)
+        (Printf.sprintf "create table: %S: table already exists" table_name)
 
 (* Provision storage and catalog for a new table named [table_name] with
    shape [kind]. Creates the storage subDB before writing the catalog

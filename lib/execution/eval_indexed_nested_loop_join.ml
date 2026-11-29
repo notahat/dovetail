@@ -18,13 +18,13 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
     match Row.find_field outer_row_kind outer_key_column with
     | Ok result -> result
     | Error message ->
-        failwith (Printf.sprintf "Join: outer key column: %s" message)
+        failwith (Printf.sprintf "join: outer key column: %s" message)
   in
   match field.kind with
   | Int64 -> position
   | other_kind ->
       failwith
-        (Printf.sprintf "Join: requires int64 outer key column, got %s for %S"
+        (Printf.sprintf "join: requires int64 outer key column, got %s for %S"
            (Scalar.kind_to_string other_kind)
            (Row.format_column_reference outer_key_column))
 
