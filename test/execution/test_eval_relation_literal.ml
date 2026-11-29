@@ -46,7 +46,7 @@ let test_kind_is_the_declared_kind () =
     (List.map (fun (field : Row.field) -> field.name) relation.kind.row_kind);
   Alcotest.(check (list string))
     "field kinds come from the declared kind"
-    [ "Int64"; "String"; "Bool" ]
+    [ "int64"; "string"; "bool" ]
     (List.map
        (fun (field : Row.field) -> Scalar.kind_to_string field.kind)
        relation.kind.row_kind);

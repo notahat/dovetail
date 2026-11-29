@@ -24,7 +24,7 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
   | Int64 -> position
   | other_kind ->
       failwith
-        (Printf.sprintf "Join: requires Int64 outer key column, got %s for %S"
+        (Printf.sprintf "Join: requires int64 outer key column, got %s for %S"
            (Scalar.kind_to_string other_kind)
            (Row.format_column_reference outer_key_column))
 

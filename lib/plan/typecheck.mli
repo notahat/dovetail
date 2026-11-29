@@ -75,7 +75,7 @@ type error =
           appears in (for example ["Restrict"]); [left] / [right] are the
           operand sub-expressions, included so the renderer can show them as
           source text, as in
-          [Restrict: can't compare name (String) with 1 (Int64)]. *)
+          [Restrict: can't compare name (string) with 1 (int64)]. *)
   | Boolean_operand_required of {
       operator : string;
       logical_op : string;

@@ -30,15 +30,13 @@ val kind_of : value -> kind
     when checking that two terms in a comparison have agreeing kinds. *)
 
 val kind_to_string : kind -> string
-(** Render a kind as a short capitalised name ([Int64], [String], [Bool]).
-    Intended for type-mismatch error messages and EXPLAIN-style output. *)
+(** Render a kind as its surface-syntax keyword: [int64], [string] or [bool].
+    This is the one spelling a user sees for a type, in result headings and
+    error messages alike. *)
 
 val format_kind : Format.formatter -> kind -> unit
-(** [format_kind formatter kind] writes [kind] to [formatter] as the lowercase
-    surface-syntax keyword: [int64], [string], or [bool]. This is the form a
-    user sees when a type appears in the surface language — distinct from
-    {!kind_to_string}'s capitalised form, which is for internal / EXPLAIN-style
-    output. *)
+(** [format_kind formatter kind] writes [kind] to [formatter], spelled as
+    {!kind_to_string} spells it. *)
 
 val format : Format.formatter -> value -> unit
 (** [format formatter value] writes [value] to [formatter] in source-like form:

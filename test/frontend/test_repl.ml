@@ -437,7 +437,7 @@ let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
     run_with_input ~surface:`Ra_next [ "users | restrict(name = 1)" ]
   in
   check_contains "comparison type mismatch" output
-    "error: Restrict: can't compare name (String) with 1 (Int64)"
+    "error: Restrict: can't compare name (string) with 1 (int64)"
 
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =

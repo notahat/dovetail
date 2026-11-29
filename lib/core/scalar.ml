@@ -7,15 +7,12 @@ let kind_of : value -> kind = function
   | Bool _ -> Bool
 
 let kind_to_string : kind -> string = function
-  | Int64 -> "Int64"
-  | String -> "String"
-  | Bool -> "Bool"
+  | Int64 -> "int64"
+  | String -> "string"
+  | Bool -> "bool"
 
-let format_kind formatter (kind : kind) =
-  match kind with
-  | Int64 -> Format.pp_print_string formatter "int64"
-  | String -> Format.pp_print_string formatter "string"
-  | Bool -> Format.pp_print_string formatter "bool"
+let format_kind formatter kind =
+  Format.pp_print_string formatter (kind_to_string kind)
 
 let format formatter = function
   | Int64 number -> Format.pp_print_string formatter (Int64.to_string number)

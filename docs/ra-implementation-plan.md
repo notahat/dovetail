@@ -138,8 +138,11 @@ end-to-end tests get their data from the existing test fixtures.
      relation or an expression from the operator it belongs to, and reports
      the wrong kind ("cross: expected a relation, got an expression").
    - **A clearer comparison type error.** **Done.** Both syntaxes now say
-     "Restrict: can't compare name (String) with 1 (Int64)", showing each
+     "Restrict: can't compare name (string) with 1 (int64)", showing each
      operand as written.
+   - **Lowercase type names in errors.** **Done.** Errors spelled types
+     with capitals (`Int64`) while headings used the surface keywords
+     (`int64`). Every user-facing message now uses the keywords.
    - **`true`, `false` and reserved words.**
    - **`and`, `or`, `not` and grouping parentheses.**
 6. **Calls without parentheses**: the whitespace rule, bare names after `|`,

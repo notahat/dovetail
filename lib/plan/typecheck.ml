@@ -171,13 +171,13 @@ let render = function
       let operand_description = describe_expression operand in
       let operand_kind_name = Scalar.kind_to_string operand_kind in
       if logical_op = "not" then
-        Printf.sprintf "%s: %s requires a Bool operand: %s is %s" operator
+        Printf.sprintf "%s: %s requires a bool operand: %s is %s" operator
           logical_op operand_description operand_kind_name
       else
-        Printf.sprintf "%s: %s requires Bool operands: %s is %s" operator
+        Printf.sprintf "%s: %s requires bool operands: %s is %s" operator
           logical_op operand_description operand_kind_name
   | Predicate_not_boolean { operator; expression = _; actual_kind } ->
-      Printf.sprintf "%s: predicate position requires Bool, got %s" operator
+      Printf.sprintf "%s: predicate position requires bool, got %s" operator
         (Scalar.kind_to_string actual_kind)
   | Unknown_table { operator = "Insert"; table_name } ->
       Printf.sprintf "Insert: into %S: unknown table" table_name

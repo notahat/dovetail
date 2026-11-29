@@ -207,7 +207,7 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered kind-mismatch error"
-    "Insert: into \"orders\": column \"amount\" expects Int64, got String"
+    "Insert: into \"orders\": column \"amount\" expects int64, got string"
     (Typecheck.render error)
 
 (* A two-column literal used as the input of [Restrict] / [Project] tests
@@ -385,7 +385,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered compare mismatch"
-    "Restrict: can't compare description (String) with 1 (Int64)"
+    "Restrict: can't compare description (string) with 1 (int64)"
     (Typecheck.render error)
 
 let test_restrict_with_ordering_on_bool_reports_structured_error () =
@@ -435,7 +435,7 @@ let test_ordering_on_bool_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered ordering error"
-    "Restrict: ordering operator > is not defined for Bool"
+    "Restrict: ordering operator > is not defined for bool"
     (Typecheck.render error)
 
 let test_restrict_skips_ordering_check_when_kinds_disagree () =
@@ -484,7 +484,7 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered predicate-kind error"
-    "Restrict: predicate position requires Bool, got Int64"
+    "Restrict: predicate position requires bool, got int64"
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_and_operand_reports_structured_error () =
@@ -524,7 +524,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered and-operand error"
-    "Restrict: and requires Bool operands: column \"id\" is Int64"
+    "Restrict: and requires bool operands: column \"id\" is int64"
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
@@ -560,7 +560,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered not-operand error"
-    "Restrict: not requires a Bool operand: column \"id\" is Int64"
+    "Restrict: not requires a bool operand: column \"id\" is int64"
     (Typecheck.render error)
 
 let test_project_with_unresolved_column_reports_structured_error () =
@@ -715,7 +715,7 @@ let test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix ()
   in
   Alcotest.(check string)
     "rendered relation literal kind mismatch"
-    "Relation literal: row 0: column \"id\" expects Int64, got String"
+    "Relation literal: row 0: column \"id\" expects int64, got string"
     (Typecheck.render error)
 
 let test_tables_over_non_catalog_input_reports_structured_error () =

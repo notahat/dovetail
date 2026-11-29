@@ -351,7 +351,7 @@ let test_cross_then_ambiguous_restrict_raises () =
 
 let test_restrict_with_non_bool_expression_raises () =
   with_query_failure ~label:"non-Bool predicate from int64 column"
-    ~expected:(Failure "Restrict: predicate position requires Bool, got Int64")
+    ~expected:(Failure "Restrict: predicate position requires bool, got int64")
     "users | restrict id"
 
 let test_type_on_users_yields_relation_type () =
@@ -381,7 +381,7 @@ let test_type_over_type_raises_at_lower () =
 
 let test_restrict_with_ordering_on_bool_raises () =
   with_query_failure ~label:"ordering operator on Bool operands"
-    ~expected:(Failure "Restrict: ordering operator > is not defined for Bool")
+    ~expected:(Failure "Restrict: ordering operator > is not defined for bool")
     "users | restrict active > false"
 
 let scalar_value_testable : Scalar.value Alcotest.testable =
@@ -541,7 +541,7 @@ let test_typed_relation_literal_rejects_kind_mismatch () =
   with_query_failure ~label:"row value kind doesn't match the declared kind"
     ~expected:
       (Failure
-         "Relation literal: row 0: column \"id\" expects Int64, got String")
+         "Relation literal: row 0: column \"id\" expects int64, got string")
     "relation (id: int64) { (\"oops\") }"
 
 let test_unqualify_after_join_strips_qualifiers () =
