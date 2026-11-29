@@ -34,6 +34,7 @@ val run :
   ?show_logical:bool ->
   ?show_physical:bool ->
   ?surface:surface ->
+  ?record_query:(string -> unit) ->
   Storage.Engine.environment ->
   read_line:(prompt:string -> input) ->
   output:Format.formatter ->
@@ -57,6 +58,12 @@ val run :
 
     [?surface] selects which parser/lower pair processes each query; it defaults
     to [`Ra], matching the binary's no-flag default.
+
+    [?record_query] is called with each query just before it is processed,
+    whether or not it then succeeds: the whole query, with a query's lines
+    joined by line breaks. Blank lines and abandoned queries aren't recorded.
+    The binary uses it to keep one history entry per query; it defaults to doing
+    nothing.
 
     When [?show_logical] is [true] (default [false]), the logical plan the
     surface lowers to is printed to [output] before typechecking. When

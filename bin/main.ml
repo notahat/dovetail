@@ -49,39 +49,45 @@ let load_history ~history_path =
       (LNoise.history_load ~filename:history_path)
 
 (* Adapt linenoise to [Repl.run]'s [read_line] callback, giving the user
-   line editing and history. Each non-blank line is added to the history
-   and, when there is a [history_path], saved straight away, so a crash
-   loses nothing. Ctrl-C returns [Interrupted], and Ctrl-D [End_of_input].
+   line editing. Ctrl-C returns [Interrupted], and Ctrl-D [End_of_input].
    Relies on [LNoise.catch_break] being on, so linenoise raises [Sys.Break]
    for Ctrl-C rather than reporting it as end of input. *)
-let read_line_with_editing ~history_path ~prompt : Frontend.Repl.input =
+let read_line_with_editing ~prompt : Frontend.Repl.input =
   match LNoise.linenoise prompt with
   | exception Sys.Break -> Interrupted
   | None -> End_of_input
-  | Some line ->
-      if String.trim line <> "" then begin
-        (* linenoise reports an [Error] when [line] repeats the previous
-           entry, which it skips on purpose, so the result is ignored. *)
-        ignore (LNoise.history_add line);
-        Option.iter
-          (fun history_path ->
-            warn_on_history_error ~action:"saving"
-              (LNoise.history_save ~filename:history_path))
-          history_path
-      end;
-      Line line
+  | Some line -> Line line
 
-(* Choose the REPL's line reader. A terminal gets line editing and
-   history; piped input gets the plain reader, so scripted runs print
-   their prompts as before and don't touch the history file. *)
-let choose_read_line () =
+(* Add [query] to linenoise's history and, when there is a [history_path],
+   save it straight away, so a crash loses nothing. linenoise's history
+   file holds one entry per line, so a query's lines are trimmed and joined
+   with spaces; that changes only a string literal holding a line break. *)
+let add_to_history ~history_path query =
+  let entry =
+    String.split_on_char '\n' query |> List.map String.trim |> String.concat " "
+  in
+  (* linenoise reports an [Error] when [entry] repeats the previous one,
+     which it skips on purpose, so the result is ignored. *)
+  ignore (LNoise.history_add entry);
+  Option.iter
+    (fun history_path ->
+      warn_on_history_error ~action:"saving"
+        (LNoise.history_save ~filename:history_path))
+    history_path
+
+(* Choose how the REPL reads input and what it does with each query,
+   returned as [Repl.run]'s [read_line] and [record_query]. A terminal gets
+   line editing and history, with one history entry per query; piped input
+   gets the plain reader, so scripted runs print their prompts as before
+   and don't touch the history file. *)
+let choose_reader () =
   if Unix.isatty Unix.stdin then begin
     let history_path = history_path () in
     Option.iter (fun history_path -> load_history ~history_path) history_path;
     LNoise.catch_break true;
-    read_line_with_editing ~history_path
+    (read_line_with_editing, add_to_history ~history_path)
   end
-  else read_line_from_stdin
+  else (read_line_from_stdin, ignore)
 
 let () =
   let {
@@ -99,5 +105,6 @@ let () =
     (fun () ->
       if demo_data then Frontend.Demo_data.run environment;
       let surface = if sql then `Sql else `Ra in
-      Frontend.Repl.run ~show_logical ~show_physical ~surface environment
-        ~read_line:(choose_read_line ()) ~output:Format.std_formatter)
+      let read_line, record_query = choose_reader () in
+      Frontend.Repl.run ~show_logical ~show_physical ~surface ~record_query
+        environment ~read_line ~output:Format.std_formatter)

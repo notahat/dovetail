@@ -367,6 +367,39 @@ let test_a_parse_error_points_into_a_later_line () =
   check_contains "pointer" output
     "parse error: expected ')'\n  project (id\n             ^\n"
 
+(* The queries [Repl.run] records when given [inputs] as successive reads. *)
+let record_queries inputs =
+  let recorded = ref [] in
+  with_fixture_environment (fun environment ->
+      let remaining = ref inputs in
+      let read_line ~prompt:_ : Repl.input =
+        match !remaining with
+        | [] -> End_of_input
+        | input :: rest ->
+            remaining := rest;
+            input
+      in
+      Repl.run environment ~read_line
+        ~record_query:(fun query -> recorded := query :: !recorded)
+        ~output:(Format.make_formatter (fun _ _ _ -> ()) ignore));
+  List.rev !recorded
+
+let test_records_each_query_once () =
+  Alcotest.(check (list string))
+    "recorded"
+    [ "users"; "users |\nproject name" ]
+    (record_queries [ Line "users"; Line "users |"; Line "project name" ])
+
+let test_records_a_query_that_fails () =
+  Alcotest.(check (list string))
+    "recorded" [ "users | bogus" ]
+    (record_queries [ Line "users | bogus" ])
+
+let test_doesnt_record_blank_lines_or_abandoned_queries () =
+  Alcotest.(check (list string))
+    "recorded" []
+    (record_queries [ Line "  "; Interrupted; Line "users |"; Interrupted ])
+
 let test_the_sql_surface_reads_one_line_per_query () =
   let output = run_with_input ~surface:`Sql [ "SELECT (" ] in
   Alcotest.(check bool)
@@ -889,6 +922,12 @@ let () =
             test_a_parse_error_points_into_a_later_line;
           Alcotest.test_case "the SQL surface reads one line per query" `Quick
             test_the_sql_surface_reads_one_line_per_query;
+          Alcotest.test_case "records each query once" `Quick
+            test_records_each_query_once;
+          Alcotest.test_case "records a query that fails" `Quick
+            test_records_a_query_that_fails;
+          Alcotest.test_case "doesn't record blank lines or abandoned queries"
+            `Quick test_doesnt_record_blank_lines_or_abandoned_queries;
           Alcotest.test_case "aunknown table reports an error and continues"
             `Quick test_unknown_table_reports_error_and_continues;
           Alcotest.test_case "across call prints the combined rows" `Quick

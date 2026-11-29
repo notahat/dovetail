@@ -202,4 +202,7 @@ matters:
   queries may span lines (continued while brackets are open or after a
   trailing `|` or `,`); SQL is one statement per line. No `--help` (usage
   printed only on a bad command line). Line editing and history (linenoise, `~/.dovetail_history`)
-  apply only when stdin is a terminal; `bin/main.ml` picks the reader.
+  apply only when stdin is a terminal; `bin/main.ml` picks the reader
+  (`choose_reader`). History holds one entry per query, through
+  `Repl.run`'s `record_query`, with a multi-line query's lines joined by
+  spaces.

@@ -1,8 +1,9 @@
 # RA redesign: implementation plan
 
-Status: the switch-over is done, through step 31: the new syntax is the REPL's
-only RA language, and the old surface is deleted. Step 32, multi-line input,
-is still to do. Steps marked **Done** are complete. This plans how to build
+Status: done, through step 32: the new syntax is the REPL's only RA
+language, the old surface is deleted, and queries can span lines. What's
+left is the rough edges listed at the end. Steps marked **Done** are
+complete. This plans how to build
 the language described in [`ra-language-design.md`](ra-language-design.md),
 and the Strategy section describes the switch-over as it was planned, with
 the temporary names it used. The detail of
@@ -343,7 +344,8 @@ steps 28 to 31 needs multi-line input.
       history file holds one entry per line, so the binary joins a
       multi-line query's lines with spaces; a string literal holding a line
       break is the one case that changes meaning. Also the navigation docs
-      and both RA docs' status lines.
+      and both RA docs' status lines. **Done**, as `?record_query`, so step
+      32 is done. A query abandoned with Ctrl-C isn't recorded.
 
 ## Known rough edges
 

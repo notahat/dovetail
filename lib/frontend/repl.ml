@@ -168,9 +168,10 @@ let rec read_rest_of_query ~read_line ~surface query =
     | End_of_input -> Cut_short query
 
 let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
-    environment ~read_line ~output =
+    ?(record_query = ignore) environment ~read_line ~output =
   let prompt = prompt_for surface in
   let process query =
+    record_query query;
     process_query environment ~output ~show_logical ~show_physical ~surface
       query;
     (* A blank line sets each response apart from the next prompt. *)
