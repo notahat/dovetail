@@ -257,6 +257,16 @@ steps 28 to 31 needs multi-line input.
     Move `lib/surface_ra_next/` into `lib/surface_ra/`. The docs' `next> `
     prompts become `> `, as does the doctest harness's, and the README and
     tutorial lose their notes on `--ra-next`.
+    1. The `--demo-data` script, in the new syntax. **Done.**
+    2. The new syntax becomes the default, with the `> ` prompt, and the
+       frontend drops the old one and `--ra-next`. The tests, doctests and
+       docs follow. Large, but mechanical.
+    3. The `ra_next` test names in `test_repl` lose the prefix.
+    4. Delete `lib/surface_ra/`, its tests, and the old AST builders in
+       `test_helpers`.
+    5. Move `lib/surface_ra_next/` into `lib/surface_ra/`.
+    6. `Requalify`'s qualifier becomes a plain string.
+    7. Collapse `Catalog_source` and `Tables` into one leaf.
 31. Finish the navigation docs for the switch-over (the library rename and
     the deleted modules), and change the status lines of both RA docs.
 

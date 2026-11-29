@@ -13,9 +13,9 @@ module Storage := Dovetail_storage
 
 val script : string list
 (** The example-table creation and row-insertion statements, one per element, in
-    the order they must execute. Each element is a single REPL line: a
-    [<type-expr> | create table <name>] sink or a
-    [<relation-literal> | insert into <table>] pipeline. *)
+    the order they must execute. Each element is a single REPL line in the
+    redesigned RA syntax: a [<relation-type> | create <name>] sink or a
+    [<relation-literal> | insert into: <table>] pipeline. *)
 
 val run : Storage.Engine.environment -> unit
 (** [run environment] seeds the example tables into [environment] by feeding

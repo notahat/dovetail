@@ -8,32 +8,17 @@ let demo_tables = [ "users"; "orders" ]
 
 let script =
   [
-    "(id: int64, name: string, email: string, active: bool, primary key (id)) \
-     | create table users";
-    "relation (id: int64, name: string, email: string, active: bool) { (1, \
-     \"Alice\", \"alice@example.com\", true) } | insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (2, \
-     \"Bob\", \"bob@example.com\", false) } | insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (3, \
-     \"Carol\", \"carol@example.com\", true) } | insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (4, \
-     \"Dave\", \"dave@example.com\", true) } | insert into users";
-    "relation (id: int64, name: string, email: string, active: bool) { (5, \
-     \"Eve\", \"eve@example.com\", false) } | insert into users";
-    "(id: int64, user_id: int64, description: string, amount: int64, primary \
-     key (id)) | create table orders";
-    "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (1, 1, \"Coffee\", 5) } | insert into orders";
-    "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (2, 1, \"Bagel\", 4) } | insert into orders";
-    "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (3, 2, \"Tea\", 3) } | insert into orders";
-    "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (4, 3, \"Sandwich\", 8) } | insert into orders";
-    "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (5, 3, \"Cake\", 6) } | insert into orders";
-    "relation (id: int64, user_id: int64, description: string, amount: int64) \
-     { (6, 5, \"Cookie\", 2) } | insert into orders";
+    "[{id: int64 key, name: string, email: string, active: bool}] | create \
+     users";
+    "{id, name, email, active}[(1, \"Alice\", \"alice@example.com\", true), \
+     (2, \"Bob\", \"bob@example.com\", false), (3, \"Carol\", \
+     \"carol@example.com\", true), (4, \"Dave\", \"dave@example.com\", true), \
+     (5, \"Eve\", \"eve@example.com\", false)] | insert into: users";
+    "[{id: int64 key, user_id: int64, description: string, amount: int64}] | \
+     create orders";
+    "{id, user_id, description, amount}[(1, 1, \"Coffee\", 5), (2, 1, \
+     \"Bagel\", 4), (3, 2, \"Tea\", 3), (4, 3, \"Sandwich\", 8), (5, 3, \
+     \"Cake\", 6), (6, 5, \"Cookie\", 2)] | insert into: orders";
   ]
 
 (* True when every name in {!demo_tables} is already present in the
@@ -89,6 +74,8 @@ let run environment =
   else
     let buffer = Buffer.create 256 in
     let output = Format.formatter_of_buffer buffer in
-    Repl.run environment ~read_line:(read_line_from_list script) ~output;
+    Repl.run ~surface:`Ra_next environment
+      ~read_line:(read_line_from_list script)
+      ~output;
     Format.pp_print_flush output ();
     raise_on_script_failure buffer
