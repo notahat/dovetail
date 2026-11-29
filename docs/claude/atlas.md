@@ -131,7 +131,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Concept | Symbol (file) |
 |---|---|
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
-| Typecheck error type (~19 variants) / render | `Typecheck.error` / `Typecheck.render` |
+| Typecheck error type (one variant per check) / render | `Typecheck_error.t` / `Typecheck_error.render` (`plan/typecheck_error.ml`), re-exported as `Typecheck.error` / `Typecheck.render` |
 | Rung classification (Scalar/Row/Relation/Catalog/Kind) | `Plan_kind.rung`, `Plan_kind.classify` (re-exported as `Typecheck.rung`) |
 | Static kind of a sub-plan's term, every rung | `Plan_kind.derive` (a `Core.Term.kind`), `Plan_kind.derive_relation` (`plan/plan_kind.ml`); expressions: `Typecheck.expression_kind` |
 | Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |
