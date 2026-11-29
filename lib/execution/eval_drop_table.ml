@@ -1,4 +1,5 @@
 module Storage = Dovetail_storage
+module Plan = Dovetail_plan
 open Dovetail_core
 
 (* Drop [table_name] and its rows, rejecting an unknown table first with the
@@ -9,4 +10,8 @@ let evaluate environment write_transaction ~table_name continue =
   | None -> failwith (Printf.sprintf "drop: %S: no such table" table_name));
   Storage.Table.drop environment write_transaction ~table_name;
   continue
-    (Term.Relation_value (Mutation_result.relation ~verb:"dropped" table_name))
+    (Term.Relation_value
+       {
+         kind = Plan.Result_kind.drop_table;
+         value = Seq.return [| Scalar.String table_name |];
+       })

@@ -2,14 +2,6 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* The static row shape [tables] reports: a one-column [name : string] row,
-   one row per table in the input catalog. *)
-let tables_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "name"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
 (* Walk [input]'s [Catalog_value] and stream one row per (table_name, _)
    entry as a [`Set]-tagged relation with kind [(name: string)]. The
    non-catalog arms are unreachable: [Plan.Typecheck] rejects a [Tables]
@@ -23,7 +15,8 @@ let evaluate ~eval environment transaction ~input continue =
         let value = List.to_seq catalog.relations |> Seq.map row_of_entry in
         continue
           (Term.Relation_value
-             ({ kind = tables_result_kind; value } : [ `Set | `Bag ] Relation.t))
+             ({ kind = Plan.Result_kind.tables; value }
+               : [ `Set | `Bag ] Relation.t))
     | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
     | Term.Row_kind _ | Term.Relation_value _ | Term.Relation_kind _
     | Term.Catalog_kind _ ->

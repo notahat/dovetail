@@ -5,7 +5,7 @@
     (that is [Plan.Typecheck], which has done so before any create runs),
     storing the table (that is [Storage.Table.create]), writing the seed rows
     (that is {!Row_writer}) and building the result relation (that is
-    {!Mutation_result}). *)
+    {!Eval_create_table}). *)
 
 module Storage := Dovetail_storage
 open Dovetail_core

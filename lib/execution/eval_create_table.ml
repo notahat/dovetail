@@ -19,7 +19,11 @@ let create_new_table environment write_transaction ~table_name
 let evaluate ~eval environment write_transaction ~table_name ~source continue =
   let created () =
     continue
-      (Term.Relation_value (Mutation_result.relation ~verb:"created" table_name))
+      (Term.Relation_value
+         {
+           kind = Plan.Result_kind.create_table;
+           value = Seq.return [| Scalar.String table_name |];
+         })
   in
   eval environment write_transaction source (function
     | Term.Relation_kind source_kind ->

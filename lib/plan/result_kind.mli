@@ -1,0 +1,23 @@
+(** The fixed relation kinds that the mutation and catalog-listing operators
+    report.
+
+    [insert], [create], [drop] and [tables] each hand back a small relation
+    whose shape doesn't depend on their input. {!Typecheck} and {!Physical}
+    report these kinds statically, and the evaluators build their result
+    relations with them, so the static and runtime shapes can't drift apart.
+    None of the kinds carries a qualifier or a key: each describes an evaluation
+    result, not a stored table. *)
+
+open Dovetail_core
+
+val insert : Relation.kind
+(** One [insert_count : int64] column: how many rows the insert wrote. *)
+
+val create_table : Relation.kind
+(** One [created : string] column: the name of the table just created. *)
+
+val drop_table : Relation.kind
+(** One [dropped : string] column: the name of the table just dropped. *)
+
+val tables : Relation.kind
+(** One [name : string] column: one row per table in the catalog. *)

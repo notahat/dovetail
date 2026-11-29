@@ -2,20 +2,10 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* The static row shape an insert reports: a one-column [insert_count : int64]
-   row. The kind has no refinements -- the relation describes an evaluation
-   result, not a stored table. *)
-let insert_result_kind : Relation.kind =
-  {
-    row_kind =
-      [ { name = "insert_count"; kind = Scalar.Int64; qualifier = None } ];
-    refinements = [];
-  }
-
 (* Wrap a row count as the one-row [insert_count : int64] relation. *)
 let insert_result_relation count : [ `Set | `Bag ] Relation.t =
   {
-    kind = insert_result_kind;
+    kind = Plan.Result_kind.insert;
     value = Seq.return [| Scalar.Int64 (Int64.of_int count) |];
   }
 

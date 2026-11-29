@@ -365,34 +365,6 @@ let check_insert_source_columns ~table_name ~target_kind ~source_row_kind =
     if column_errors <> [] then column_errors
     else check_insert_value_kinds ~table_name ~target_kind ~source_row_kind
 
-(* Fixed result kinds for the mutation and catalog-projecting operators,
-   mirroring the values their evaluators hand back. Kept inline here so
-   [kind_of] does not pull a dependency on [Physical]. *)
-let insert_result_kind : Relation.kind =
-  {
-    row_kind =
-      [ { name = "insert_count"; kind = Scalar.Int64; qualifier = None } ];
-    refinements = [];
-  }
-
-let drop_table_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "dropped"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
-let create_table_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "created"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
-let tables_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "name"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
 (* Whether [row_kind] has a column with [field]'s qualifier and name. *)
 let has_same_column (row_kind : Row.kind) (field : Row.field) =
   List.exists
@@ -463,7 +435,7 @@ let rec term_kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
       Relation
         { row_kind = left_row_kind @ right_only_fields; refinements = [] }
   | Relation_literal { kind; rows = _ } -> Relation kind
-  | Insert _ -> Relation insert_result_kind
+  | Insert _ -> Relation Result_kind.insert
   | Requalify { input; qualifier } -> (
       match term_kind_of ~catalog input with
       | Relation input_kind ->
@@ -474,9 +446,9 @@ let rec term_kind_of ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
             }
       | Row row_kind -> Row (requalify_or_keep ~qualifier row_kind)
       | Scalar _ | Catalog _ | Kind _ -> Relation empty_relation_kind)
-  | Drop_table _ -> Relation drop_table_result_kind
-  | Create_table _ -> Relation create_table_result_kind
-  | Tables _ -> Relation tables_result_kind
+  | Drop_table _ -> Relation Result_kind.drop_table
+  | Create_table _ -> Relation Result_kind.create_table
+  | Tables _ -> Relation Result_kind.tables
   | Scalar_literal value -> Scalar (Scalar.kind_of value)
   | Row_literal { fields } -> Row (Row.kind_of_fields fields)
   | Catalog_source -> Catalog catalog

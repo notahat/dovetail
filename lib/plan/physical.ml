@@ -139,43 +139,6 @@ and format_subqueries formatter indent expression =
 
 let format formatter plan = format_at formatter 0 plan
 
-(* The static result kind of an [Insert]: a one-column
-   [insert_count : int64] row. Mirrors the runtime value [Eval_insert.evaluate]
-   produces. *)
-let insert_result_kind : Relation.kind =
-  {
-    row_kind =
-      [ { name = "insert_count"; kind = Scalar.Int64; qualifier = None } ];
-    refinements = [];
-  }
-
-(* The static result kind of [Create_table]: a one-column [created : string]
-   row carrying the newly-created table's name. Mirrors the runtime value the
-   evaluator produces. *)
-let create_table_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "created"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
-(* The static result kind of [Drop_table]: a one-column [dropped : string]
-   row carrying the just-dropped table's name. *)
-let drop_table_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "dropped"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
-(* The static result kind of [Tables]: a one-column [name : string] row, one
-   per table in the input catalog. Kept deliberately minimal -- no qualifier
-   and no primary-key refinement -- so the relation composes cleanly with
-   downstream operators. *)
-let tables_result_kind : Relation.kind =
-  {
-    row_kind = [ { name = "name"; kind = Scalar.String; qualifier = None } ];
-    refinements = [];
-  }
-
 (* Look up [table] in [catalog] or raise a user-readable [Failure]. *)
 let lookup_table_kind ~catalog table =
   match catalog table with
@@ -198,11 +161,11 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          the evaluator. The explicit failure surfaces any future caller that
          asks for a relation kind it can't provide. *)
       assert false
-  | Create_table _ -> create_table_result_kind
+  | Create_table _ -> Result_kind.create_table
   | CrossProduct { left; right } | NestedLoopJoin { left; right; _ } ->
       concatenated_kind (kind_of ~catalog left).row_kind
         (kind_of ~catalog right).row_kind
-  | Drop_table _ -> drop_table_result_kind
+  | Drop_table _ -> Result_kind.drop_table
   | Filter { input; _ } -> kind_of ~catalog input
   | FullScan { table } | IndexLookup { table; _ } ->
       lookup_table_kind ~catalog table
@@ -212,7 +175,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
       match inner_position with
       | `Left -> concatenated_kind inner_row_kind outer_row_kind
       | `Right -> concatenated_kind outer_row_kind inner_row_kind)
-  | Insert _ -> insert_result_kind
+  | Insert _ -> Result_kind.insert
   | Project { input; columns } ->
       let projected_kind, _project_row =
         Projection.resolve (kind_of ~catalog input) columns
@@ -230,7 +193,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          scalar input itself, and [Typecheck] rejects a scalar input to
          every other operator, so no plan reaches this arm. *)
       assert false
-  | Tables _ -> tables_result_kind
+  | Tables _ -> Result_kind.tables
   | Type_op _ | Relation_type_literal _ | Row_type_literal _ ->
       (* These yield a type, not a relation, so they have no relation kind
          of their own. [Lower] rejects a [type] over a type, and

@@ -89,7 +89,7 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 Execution support modules (not operators): `table_access.ml` (cursor/scan
 access — all storage reads funnel here), `row_writer.ml` (insert/seed
 writes; PK-collision probe in `write_one_row`), `table_provisioning.ml`
-(create/drop), `mutation_result.ml`, `eval_recurse.ml` (**misnamed** — holds
+(create/drop), `eval_recurse.ml` (**misnamed** — holds
 CPS recursor types only, including the polymorphic `eval_subquery` record
 that filter and join use to run subqueries; there is no `Recurse` operator).
 
@@ -139,6 +139,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Insert shape checks (by bare name, any source) | `check_insert` (`check_insert_repeated_columns`, `check_insert_columns`, `check_insert_value_kinds`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
+| Fixed result kinds of insert/create/drop/tables | `Plan.Result_kind` (`plan/result_kind.ml`) |
 
 ## Storage
 
