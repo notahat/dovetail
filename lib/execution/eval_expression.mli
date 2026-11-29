@@ -4,7 +4,8 @@
     {!Eval_filter} does for a predicate and {!Eval_nested_loop_join} for a
     join's condition. Name lookups and operator dispatch happen once, when the
     closure is built; each call then does only array indices and structural
-    comparisons, except that a subquery runs its plan once per call.
+    comparisons, except that a subquery runs its plan once per call. A whole
+    query that is an expression is evaluated once, outside any row.
 
     Out of scope: checking the expression. {!Dovetail_plan.Typecheck} is the
     home for kind discipline and column resolution, and callers are expected to
@@ -52,3 +53,18 @@ val resolve :
     value's kind, every [Only]'s subquery has one attribute, and the whole
     expression is [Bool]. The closure fails with [assert false] if a violation
     reaches it. *)
+
+val evaluate :
+  eval_subquery:Eval_recurse.eval_subquery ->
+  Plan.Physical.t Expression.t ->
+  Scalar.value
+(** [evaluate ~eval_subquery expression] is the value of [expression] outside
+    any row, as for a whole query that is an expression, such as [1 = 1] or
+    [only(r)]. It is any scalar, not only a [Bool]. Subqueries run through
+    [eval_subquery] as for {!resolve}, inside a row with no attributes.
+
+    Raises [Failure] as {!resolve}'s closure does.
+
+    Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} with no
+    rows in scope, so it holds no [Column], and otherwise as for {!resolve},
+    except that its kind may be any scalar kind. *)

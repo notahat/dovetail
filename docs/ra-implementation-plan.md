@@ -194,21 +194,30 @@ cleanups that make `in` and `only` smaller.
     "query: expected a relation, got an expression". The old syntax prints
     a bare literal such as `1` through `Logical.Scalar_literal`, which the
     new syntax never produces, so the switch-over would lose that without
-    this step. A bare name at the top level stays a table. In three
+    this step. A bare name at the top level stays a table. In five
     commits:
     - **27a. `expression_kind` moves into `Plan_kind`** (refactor, covered
       by the existing tests), since it now depends only on
       `Plan_kind.derive_relation`, and deriving a top-level expression's
       kind will need it. **Done.**
-    - **27b. A plan node for an expression**, in `Logical` and `Physical`,
+    - A plan node for an expression, in `Logical` and `Physical`,
       replacing `Scalar_literal`, since a literal is one kind of
-      expression. Typecheck checks it with an empty scope, so `x = 1`
-      reports an unknown attribute. `Plan_kind.derive` needs a kind even
-      when the expression's is unknown, which typecheck's errors then
-      cover. Evaluation reads the expression against an empty row and
-      gives a `Term.Scalar_value`, through a new `Eval_expression` entry
-      point beside `resolve`, which narrows to a bool. Unit tests only.
-    - **27c. Lowering**: a query that is a literal, comparison, `and`, `or`,
+      expression. Split three ways, as one commit would touch about a
+      dozen library files and eight test files:
+      - **27b. `Eval_expression.evaluate`**, beside `resolve`, which
+        narrows to a bool: the value of an expression outside any row.
+        Unit tests only. **Done.**
+      - **27c. The `Physical` node.** Evaluation gives a
+        `Term.Scalar_value` through `evaluate`, and `type` of the node
+        needs the expression's kind without running it. `Translate`
+        turns `Logical.Scalar_literal` into the node holding a literal,
+        so the old syntax keeps working.
+      - **27d. The `Logical` node.** Typecheck checks it with an empty
+        scope, so `x = 1` reports an unknown attribute.
+        `Plan_kind.derive` needs a kind even when the expression's is
+        unknown, which typecheck's errors then cover. The old lowering
+        makes the node from a literal.
+    - **27e. Lowering**: a query that is a literal, comparison, `and`, `or`,
       `not`, `in`, `exists` or `only` lowers to the new node, with an
       end-to-end test.
 

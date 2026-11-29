@@ -1,4 +1,4 @@
-(** Tests for [Eval_expression.resolve].
+(** Tests for [Eval_expression.resolve] and [Eval_expression.evaluate].
 
     Exercises evaluation and the resolve-time validation errors across every
     node kind in the tree. Formatter tests live in
@@ -523,9 +523,51 @@ let test_only_fails_on_no_rows () =
   Alcotest.check_raises "no rows" (Failure "only: expected one row, got 0")
     (fun () -> ignore (evaluator (List.nth users_rows 0)))
 
+let scalar_value_testable : Scalar.value Alcotest.testable =
+  Alcotest.testable Scalar.format ( = )
+
+let test_evaluate_gives_a_literal's_value () =
+  let expression : Plan.Physical.t Expression.t =
+    Literal (Scalar.String "hello")
+  in
+  Alcotest.(check scalar_value_testable)
+    "hello" (Scalar.String "hello")
+    (Eval_expression.evaluate ~eval_subquery:no_subqueries expression)
+
+let test_evaluate_gives_a_comparison's_result () =
+  let expression : Plan.Physical.t Expression.t =
+    expression_compare
+      ~left:(expression_literal (Int64 1L))
+      ~operator:Less
+      ~right:(expression_literal (Int64 2L))
+  in
+  Alcotest.(check scalar_value_testable)
+    "true" (Scalar.Bool true)
+    (Eval_expression.evaluate ~eval_subquery:no_subqueries expression)
+
+let test_evaluate_gives_an_only's_value () =
+  let seven _enclosing = [ [| Scalar.Int64 7L |] ] in
+  let expression : Plan.Physical.t Expression.t =
+    Only (FullScan { table = "sevens" })
+  in
+  Alcotest.(check scalar_value_testable)
+    "seven" (Scalar.Int64 7L)
+    (Eval_expression.evaluate
+       ~eval_subquery:(eval_subquery_returning seven)
+       expression)
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "evaluate",
+        [
+          Alcotest.test_case "gives a literal's value" `Quick
+            test_evaluate_gives_a_literal's_value;
+          Alcotest.test_case "gives a comparison's result" `Quick
+            test_evaluate_gives_a_comparison's_result;
+          Alcotest.test_case "gives an only's value" `Quick
+            test_evaluate_gives_an_only's_value;
+        ] );
       ( "only",
         [
           Alcotest.test_case "is the single value of its subquery" `Quick

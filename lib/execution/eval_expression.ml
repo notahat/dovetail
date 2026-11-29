@@ -130,3 +130,6 @@ let resolve ~eval_subquery ~enclosing row_kind expression =
     match read_value row with
     | Scalar.Bool flag -> flag
     | _ -> assert false
+
+let evaluate ~eval_subquery expression =
+  resolve_value ~eval_subquery ~enclosing:[] [] expression [||]

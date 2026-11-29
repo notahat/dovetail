@@ -42,6 +42,7 @@ crosscut.
 | Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists`, `In` and `Only` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |
 | Comparison operators; literal/column leaves; and/or/not | `Expression.{comparison_operator,Literal,Column,And,Or,Not}` |
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
+| Value of an expression outside any row | `Eval_expression.evaluate` (`execution/eval_expression.ml`) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |
 | Primary key (the only refinement) | `Relation.Primary_key of string list` |
 | Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |
