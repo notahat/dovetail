@@ -7,8 +7,8 @@
     transaction kind — the caller routes write plans to a write transaction via
     [Logical.required_access] before [Eval] runs. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

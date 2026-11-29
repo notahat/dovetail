@@ -15,8 +15,8 @@
     materialise their right input because the outer loop re-iterates it. *)
 
 open Dovetail_core
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 
 val eval :
   Storage.Engine.environment ->

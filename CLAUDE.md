@@ -136,27 +136,32 @@ from that paragraph.
 ## Cross-library aliases
 
 The sub-library layout means lib-internal files reach across library
-boundaries to use modules from sibling sub-libraries. Two styles:
+boundaries to use modules from sibling sub-libraries.
 
-- **Library alias.** `module Plan = Dovetail_plan` at the top of the file;
-  references become `Plan.Logical.t`. The prefix keeps group membership
-  visible at the call site ("this is the plan vocabulary"), which is
-  worth signal when the sibling library names a localised concern.
-- **Open.** `open Dovetail_core` at the top of the file; references stay
-  unqualified (`Scalar.value`). One line per file, and unlike a
-  `module X = ...` alias in a `.mli`, an `open` adds nothing to the
-  module's exported signature.
+**The `.mli` is the export list.** Every declaration in it is public,
+and `module X = M` is a declaration: it exports a submodule `X`. So in
+a `.mli`, bring names into scope only with scope directives, which
+change name lookup inside the file and export nothing:
 
-**Rule of thumb:** library alias by default; `open Dovetail_core` for
-`core`. Its types (`Scalar`, `Row`, `Relation`, `Term`, `Catalog`,
-`Expression`) are pervasive enough that a `Core.` prefix on every
-reference would add noise without signal. Localised sublibraries
-(`storage`, `plan`, `surface_ra`, `surface_sql`, `surface_ra_next`,
-`execution`, `frontend`) carry meaningful prefixes, so they get the
-library-alias form: `Storage.Engine.X`, `Plan.Logical.X`,
-`Execution.Eval.X`, `Frontend.Cli.X`. Put the `open` in each `.ml` and
-`.mli` that uses core, not in the dune `flags`, so a reader can see
-where the names come from.
+- `open Dovetail_core` for `core`.
+- `module Plan := Dovetail_plan` (a local substitution) for any other
+  library.
+
+Write `module X = M` in a `.mli` only to deliberately export a
+submodule. In a `.ml`, the `.mli` already hides anything it doesn't
+declare, so use `open Dovetail_core` and `module Plan = Dovetail_plan`
+there (`:=` is only allowed in signatures).
+
+**Which form for which library.** `core` gets an `open`: its types
+(`Scalar`, `Row`, `Relation`, `Term`, `Catalog`, `Expression`) are
+pervasive enough that a `Core.` prefix on every reference would add
+noise without signal. The localised sublibraries (`storage`, `plan`,
+`surface_ra`, `surface_sql`, `surface_ra_next`, `execution`,
+`frontend`) get a library alias, so the prefix keeps group membership
+visible at the call site: `Storage.Engine.X`, `Plan.Logical.X`,
+`Execution.Eval.X`, `Frontend.Cli.X`. Put the `open` in each file that
+uses core, not in the dune `flags`, so a reader can see where the
+names come from.
 
 **Tests open the library under test; everything else gets the
 normal aliases.** A test that exercises `Logical.classify` opens

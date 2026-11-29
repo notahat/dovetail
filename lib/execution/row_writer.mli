@@ -8,7 +8,7 @@
     provisioning the target table, and building the operators' result relations.
 *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 open Dovetail_core
 
 val write_source_rows_into_table :

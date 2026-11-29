@@ -6,7 +6,7 @@
     {!Row_writer}) and building the result relation (that is
     {!Mutation_result}). *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 open Dovetail_core
 
 val stamp_qualifier_on_kind : qualifier:string -> Relation.kind -> Relation.kind

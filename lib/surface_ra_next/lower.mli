@@ -14,7 +14,7 @@
     or attribute exists, and whether an expression's types fit, are checked
     later, by typecheck. *)
 
-module Plan = Dovetail_plan
+module Plan := Dovetail_plan
 
 val lower : Ast.t -> Plan.Logical.t
 (** [lower ast] is the logical plan for [ast], which must be a relation. A name

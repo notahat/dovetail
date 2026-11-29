@@ -4,7 +4,7 @@
     that table's rows. Out of scope: the [tables] projection over the catalog,
     which is its own operator. *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 open Dovetail_core
 
 val evaluate :

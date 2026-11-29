@@ -5,8 +5,8 @@
     scope: resolving the projection or detecting duplicate columns — those run
     in [Plan.Typecheck] before this. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

@@ -9,7 +9,7 @@
     lives in the operator modules and {!Eval}. *)
 
 open Dovetail_core
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 
 val lookup_table_resources :
   Storage.Engine.environment ->

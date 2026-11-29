@@ -90,6 +90,7 @@ every stage?"
 
 Convention (also in `CLAUDE.md`, always loaded): `open Dovetail_core` in each
 file that uses `core`, because its types are pervasive and a prefix would be
-noise; alias every other library whole (`module Plan =
-Dovetail_plan`) so the call site keeps the prefix as signal. Tests open the
-library under test and alias the rest.
+noise; alias every other library whole so the call site keeps the prefix as
+signal. The alias is `module Plan = Dovetail_plan` in a `.ml` and
+`module Plan := Dovetail_plan` in a `.mli`, so interfaces don't export it.
+Tests open the library under test and alias the rest.

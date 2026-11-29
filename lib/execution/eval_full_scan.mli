@@ -4,7 +4,7 @@
     the consumer a relation backed by it. Out of scope: any filtering or
     projection — those are their own operators layered on top. *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 open Dovetail_core
 
 val evaluate :

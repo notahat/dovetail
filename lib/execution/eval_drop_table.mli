@@ -3,7 +3,7 @@
     Removes a table from the catalog and storage. Out of scope: any cascade to
     dependent objects — there are none in the model today. *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 open Dovetail_core
 
 val evaluate :

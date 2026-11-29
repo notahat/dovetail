@@ -7,8 +7,8 @@
     handle both the relation and row arms. Out of scope: deciding when
     qualifiers are needed; this operator only applies the one it is given. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val requalify_row_kind : qualifier:string option -> Row.kind -> Row.kind

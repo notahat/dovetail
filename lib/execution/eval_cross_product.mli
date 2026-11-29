@@ -4,8 +4,8 @@
     sub-plans are evaluated through the [eval_relation] recursor handed in by
     {!Eval}. Out of scope: any join predicate — that is [NestedLoopJoin]. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

@@ -5,7 +5,7 @@
     operator it denotes. The result is independent of how the user wrote the
     query, so later stages can reason in algebraic terms. *)
 
-module Plan = Dovetail_plan
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val lower_column_reference : Ast.column_reference -> Row.column_reference

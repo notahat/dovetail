@@ -6,8 +6,8 @@
     scope: joins not keyed on the inner's primary key — those are
     [NestedLoopJoin]. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

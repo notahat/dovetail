@@ -14,7 +14,7 @@
     select lowers to a [Project] over that FROM/WHERE sub-plan, keeping the
     columns in the order written. *)
 
-module Plan = Dovetail_plan
+module Plan := Dovetail_plan
 
 val lower : Ast.t -> Plan.Logical.t
 (** [lower ast] lowers a parsed SQL statement to a logical plan.

@@ -4,8 +4,8 @@
     pulling any rows. Out of scope: evaluating the input for its rows — this
     operator only ever inspects shape. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

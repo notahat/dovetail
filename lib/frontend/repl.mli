@@ -12,7 +12,7 @@
     streams, while tests pass list-backed and buffer-backed adapters to drive
     the loop in-process. *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 
 type surface = [ `Ra | `Sql | `Ra_next ]
 (** The surface language a session speaks. Chosen once at launch -- one surface

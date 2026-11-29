@@ -7,7 +7,7 @@
     doctest harness; the two are deliberately decoupled and free to drift. *)
 
 open Dovetail_core
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 
 val users_rows : Row.value list
 (** The five [users] rows, in primary-key order. Exposed so tests that compare

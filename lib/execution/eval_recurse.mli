@@ -7,8 +7,8 @@
     recursors as a parameter. This module holds only the types, so it depends on
     neither {!Eval} nor the operator modules. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 type ('perm, 'a) eval =

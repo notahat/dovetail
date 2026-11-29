@@ -3,7 +3,7 @@
     Probes a table's storage by a single primary-key value, yielding the one
     matching row or none. Out of scope: range scans and multi-key lookups. *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 open Dovetail_core
 
 val evaluate :

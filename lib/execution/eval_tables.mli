@@ -5,8 +5,8 @@
     full-term form, since its input is a catalog rather than a relation. Out of
     scope: any column other than the table name. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

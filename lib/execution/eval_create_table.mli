@@ -8,8 +8,8 @@
     Out of scope: checking the type's shape, which [Plan.Typecheck] has done
     before any create runs, and choosing the transaction kind. *)
 
-module Storage = Dovetail_storage
-module Plan = Dovetail_plan
+module Storage := Dovetail_storage
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :

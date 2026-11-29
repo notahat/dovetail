@@ -9,7 +9,7 @@
     layer, but the two are deliberately decoupled: either is free to evolve
     without touching the other. *)
 
-module Storage = Dovetail_storage
+module Storage := Dovetail_storage
 
 val script : string list
 (** The example-table creation and row-insertion statements, one per element, in

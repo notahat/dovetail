@@ -11,7 +11,7 @@
     have run it. The expression type and its printing stay in [core]; this
     module lives in [execution] because evaluating a subquery runs a plan. *)
 
-module Plan = Dovetail_plan
+module Plan := Dovetail_plan
 open Dovetail_core
 
 val resolve :
