@@ -127,7 +127,7 @@ let test_rejects_an_expression_where_a_relation_is_expected () =
     (call "cross" [ positional (Name "users"); positional users_name_is_bob ])
 
 let test_rejects_an_expression_as_the_whole_query () =
-  check_lowering_fails "query" "Query: expected a relation, got an expression"
+  check_lowering_fails "query" "query: expected a relation, got an expression"
     (Literal (Int64 1L))
 
 let test_rejects_a_call_where_an_expression_is_expected () =
@@ -231,7 +231,8 @@ let test_lowers_a_row_to_a_row_literal () =
     (Lower.lower (Row fields))
 
 let test_rejects_a_row_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "Row: attribute users.id appears twice"
+  check_lowering_fails "repeated"
+    "row literal: attribute users.id appears twice"
     (Row
        [
          ({ qualifier = Some "users"; name = "id" }, Int64 1L);
@@ -292,12 +293,12 @@ let test_puts_each_rows_values_in_the_first_rows_order () =
 
 let test_rejects_rows_with_different_attributes () =
   let message =
-    "Relation literal: rows have different attributes: {id, name} and {id}"
+    "relation literal: rows have different attributes: {id, name} and {id}"
   in
   check_lowering_fails "missing attribute" message
     (Relation [ [ (id, Int64 1L); (name, String "Alice") ]; [ (id, Int64 2L) ] ]);
   check_lowering_fails "different attribute"
-    "Relation literal: rows have different attributes: {id} and {users.id}"
+    "relation literal: rows have different attributes: {id} and {users.id}"
     (Relation
        [
          [ (id, Int64 1L) ];
@@ -305,7 +306,7 @@ let test_rejects_rows_with_different_attributes () =
        ])
 
 let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
-  check_lowering_fails "repeated" "Row: attribute id appears twice"
+  check_lowering_fails "repeated" "row literal: attribute id appears twice"
     (Relation [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ])
 
 let test_rejects_a_relation_where_an_expression_is_expected () =
@@ -355,7 +356,7 @@ let test_lowers_a_positional_relation_without_a_key_to_one_with_no_key () =
 
 let test_rejects_a_positional_row_of_the_wrong_length () =
   check_lowering_fails "short row"
-    "Relation literal: expected 2 values per row, got 1"
+    "relation literal: expected 2 values per row, got 1"
     (Positional_relation
        {
          heading =
@@ -367,7 +368,7 @@ let test_rejects_a_positional_row_of_the_wrong_length () =
        })
 
 let test_rejects_a_heading_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "Heading: attribute id appears twice"
+  check_lowering_fails "repeated" "relation literal: attribute id appears twice"
     (Positional_relation
        {
          heading =
@@ -420,7 +421,7 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
 
 let test_rejects_an_empty_relation_missing_a_type () =
   check_lowering_fails "untyped"
-    "Relation literal: an empty relation needs a type for name"
+    "relation literal: an empty relation needs a type for name"
     (Positional_relation
        {
          heading =
@@ -441,7 +442,7 @@ let test_lowers_a_row_type_to_a_row_type_literal () =
     (Lower.lower (Row_type [ (id, Int64); (name, String) ]))
 
 let test_rejects_a_row_type_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "Row type: attribute id appears twice"
+  check_lowering_fails "repeated" "row type: attribute id appears twice"
     (Row_type [ (id, Int64); (id, String) ])
 
 let test_lowers_a_relation_type_to_a_relation_type_literal () =
@@ -460,7 +461,7 @@ let test_lowers_a_relation_type_to_a_relation_type_literal () =
           { attribute_types = [ (id, Int64); (name, String) ]; key = [ id ] }))
 
 let test_rejects_a_relation_type_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "Relation type: attribute id appears twice"
+  check_lowering_fails "repeated" "relation type: attribute id appears twice"
     (Relation_type { attribute_types = [ (id, Int64); (id, Int64) ]; key = [] })
 
 let test_rejects_the_type_of_a_type_literal () =

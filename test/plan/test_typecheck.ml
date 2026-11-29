@@ -103,7 +103,7 @@ let test_insert_with_missing_columns_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered missing-columns error"
-    "Insert: into \"orders\": missing column(s): description, amount"
+    "insert: into \"orders\": missing column(s): description, amount"
     (Typecheck.render error)
 
 let test_insert_with_unknown_columns_renders_with_insert_prefix () =
@@ -113,7 +113,7 @@ let test_insert_with_unknown_columns_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered unknown-columns error"
-    "Insert: into \"orders\": unknown column(s): colour"
+    "insert: into \"orders\": unknown column(s): colour"
     (Typecheck.render error)
 
 let test_insert_with_both_missing_and_unknown_renders_both_halves () =
@@ -123,7 +123,7 @@ let test_insert_with_both_missing_and_unknown_renders_both_halves () =
   in
   Alcotest.(check string)
     "rendered combined error"
-    "Insert: into \"orders\": missing column(s): amount; unknown column(s): \
+    "insert: into \"orders\": missing column(s): amount; unknown column(s): \
      colour"
     (Typecheck.render error)
 
@@ -132,7 +132,7 @@ let test_insert_into_unknown_table_reports_structured_error () =
     insert_literal ~table:"widgets" ~pairs:[ ("id", Scalar.Int64 1L) ]
   in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "Insert"; table_name = "widgets" } ]
+    [ Unknown_table { operator = "insert"; table_name = "widgets" } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
   | Ok _ -> Alcotest.fail "expected an Unknown_table error"
@@ -142,16 +142,16 @@ let test_insert_into_unknown_table_reports_structured_error () =
 
 let test_unknown_table_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Unknown_table { operator = "Insert"; table_name = "widgets" }
+    Unknown_table { operator = "insert"; table_name = "widgets" }
   in
   Alcotest.(check string)
     "rendered insert-target unknown-table error"
-    "Insert: into \"widgets\": unknown table" (Typecheck.render error)
+    "insert: into \"widgets\": unknown table" (Typecheck.render error)
 
 let test_scan_of_unknown_table_reports_structured_error () =
   let plan : Logical.t = Scan { table = "ghost" } in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "Scan"; table_name = "ghost" } ]
+    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected an Unknown_table error"
@@ -161,10 +161,10 @@ let test_scan_of_unknown_table_reports_structured_error () =
 
 let test_unknown_table_renders_with_scan_prefix () =
   let error : Typecheck.error =
-    Unknown_table { operator = "Scan"; table_name = "ghost" }
+    Unknown_table { operator = "scan"; table_name = "ghost" }
   in
   Alcotest.(check string)
-    "rendered scan unknown-table error" "Scan: unknown table \"ghost\""
+    "rendered scan unknown-table error" "scan: unknown table \"ghost\""
     (Typecheck.render error)
 
 let test_insert_with_kind_mismatch_reports_structured_error () =
@@ -207,7 +207,7 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered kind-mismatch error"
-    "Insert: into \"orders\": column \"amount\" expects int64, got string"
+    "insert: into \"orders\": column \"amount\" expects int64, got string"
     (Typecheck.render error)
 
 (* A two-column literal used as the input of [Restrict] / [Project] tests
@@ -250,7 +250,7 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
         {
           column_reference = { qualifier = None; name = "missing" };
           available_row_kind = two_column_row_kind;
-          operator = "Restrict";
+          operator = "restrict";
         };
     ]
   in
@@ -266,11 +266,11 @@ let test_restrict_unknown_column_renders_with_restrict_prefix () =
       {
         column_reference = { qualifier = None; name = "missing" };
         available_row_kind = two_column_row_kind;
-        operator = "Restrict";
+        operator = "restrict";
       }
   in
   Alcotest.(check string)
-    "rendered unknown column" "Restrict: unknown column \"missing\""
+    "rendered unknown column" "restrict: unknown column \"missing\""
     (Typecheck.render error)
 
 let test_restrict_qualified_unknown_renders_dotted () =
@@ -279,11 +279,11 @@ let test_restrict_qualified_unknown_renders_dotted () =
       {
         column_reference = { qualifier = Some "users"; name = "id" };
         available_row_kind = two_column_row_kind;
-        operator = "Restrict";
+        operator = "restrict";
       }
   in
   Alcotest.(check string)
-    "rendered qualified unknown" "Restrict: unknown column \"users.id\""
+    "rendered qualified unknown" "restrict: unknown column \"users.id\""
     (Typecheck.render error)
 
 let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
@@ -334,7 +334,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
               { name = "id"; kind = Int64; qualifier = Some "left" };
               { name = "id"; kind = Int64; qualifier = Some "right" };
             ];
-          operator = "Restrict";
+          operator = "restrict";
         };
     ]
   in
@@ -358,7 +358,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
     [
       Compare_kind_mismatch
         {
-          operator = "Restrict";
+          operator = "restrict";
           left = Column { qualifier = None; name = "description" };
           left_kind = String;
           right = Literal (Scalar.Int64 1L);
@@ -376,7 +376,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Compare_kind_mismatch
       {
-        operator = "Restrict";
+        operator = "restrict";
         left = Column { qualifier = None; name = "description" };
         left_kind = String;
         right = Literal (Scalar.Int64 1L);
@@ -385,7 +385,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered compare mismatch"
-    "Restrict: can't compare description (string) with 1 (int64)"
+    "restrict: can't compare description (string) with 1 (int64)"
     (Typecheck.render error)
 
 let test_restrict_with_ordering_on_bool_reports_structured_error () =
@@ -418,7 +418,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
   let expected : Typecheck.error list =
     [
       Ordering_operator_on_unordered_kind
-        { operator = "Restrict"; comparison_op = Greater; kind = Bool };
+        { operator = "restrict"; comparison_op = Greater; kind = Bool };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -431,11 +431,11 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
 let test_ordering_on_bool_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Ordering_operator_on_unordered_kind
-      { operator = "Restrict"; comparison_op = Greater; kind = Bool }
+      { operator = "restrict"; comparison_op = Greater; kind = Bool }
   in
   Alcotest.(check string)
     "rendered ordering error"
-    "Restrict: ordering operator > is not defined for bool"
+    "restrict: ordering operator > is not defined for bool"
     (Typecheck.render error)
 
 let test_restrict_skips_ordering_check_when_kinds_disagree () =
@@ -464,7 +464,7 @@ let test_restrict_with_non_bool_predicate_reports_structured_error () =
   let expected : Typecheck.error list =
     [
       Predicate_not_boolean
-        { operator = "Restrict"; expression = predicate; actual_kind = Int64 };
+        { operator = "restrict"; expression = predicate; actual_kind = Int64 };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -477,14 +477,14 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Predicate_not_boolean
       {
-        operator = "Restrict";
+        operator = "restrict";
         expression = Column { qualifier = None; name = "id" };
         actual_kind = Int64;
       }
   in
   Alcotest.(check string)
     "rendered predicate-kind error"
-    "Restrict: predicate position requires bool, got int64"
+    "restrict: predicate position requires bool, got int64"
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_and_operand_reports_structured_error () =
@@ -499,7 +499,7 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
     [
       Boolean_operand_required
         {
-          operator = "Restrict";
+          operator = "restrict";
           logical_op = "and";
           operand = left_operand;
           operand_kind = Int64;
@@ -516,7 +516,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Boolean_operand_required
       {
-        operator = "Restrict";
+        operator = "restrict";
         logical_op = "and";
         operand = Column { qualifier = None; name = "id" };
         operand_kind = Int64;
@@ -524,7 +524,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered and-operand error"
-    "Restrict: and requires bool operands: column \"id\" is int64"
+    "restrict: and requires bool operands: column \"id\" is int64"
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
@@ -535,7 +535,7 @@ let test_restrict_with_non_bool_not_operand_reports_structured_error () =
     [
       Boolean_operand_required
         {
-          operator = "Restrict";
+          operator = "restrict";
           logical_op = "not";
           operand;
           operand_kind = Int64;
@@ -552,7 +552,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Boolean_operand_required
       {
-        operator = "Restrict";
+        operator = "restrict";
         logical_op = "not";
         operand = Column { qualifier = None; name = "id" };
         operand_kind = Int64;
@@ -560,7 +560,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered not-operand error"
-    "Restrict: not requires a bool operand: column \"id\" is int64"
+    "restrict: not requires a bool operand: column \"id\" is int64"
     (Typecheck.render error)
 
 let test_project_with_unresolved_column_reports_structured_error () =
@@ -577,7 +577,7 @@ let test_project_with_unresolved_column_reports_structured_error () =
         {
           column_reference = { qualifier = None; name = "missing" };
           available_row_kind = two_column_row_kind;
-          operator = "Project";
+          operator = "project";
         };
     ]
   in
@@ -606,13 +606,13 @@ let test_project_emits_one_error_per_unresolved_column () =
         {
           column_reference = { qualifier = None; name = "missing_one" };
           available_row_kind = two_column_row_kind;
-          operator = "Project";
+          operator = "project";
         };
       Unresolved_column
         {
           column_reference = { qualifier = None; name = "missing_two" };
           available_row_kind = two_column_row_kind;
-          operator = "Project";
+          operator = "project";
         };
     ]
   in
@@ -637,7 +637,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
     [
       Projection_duplicate_column
         {
-          operator = "Project";
+          operator = "project";
           column_reference = { qualifier = None; name = "id" };
         };
     ]
@@ -652,12 +652,12 @@ let test_projection_duplicate_renders_with_project_prefix () =
   let error : Typecheck.error =
     Projection_duplicate_column
       {
-        operator = "Project";
+        operator = "project";
         column_reference = { qualifier = None; name = "id" };
       }
   in
   Alcotest.(check string)
-    "rendered duplicate" "Project: duplicate column \"id\""
+    "rendered duplicate" "project: duplicate column \"id\""
     (Typecheck.render error)
 
 let test_project_unknown_column_renders_with_project_prefix () =
@@ -666,11 +666,11 @@ let test_project_unknown_column_renders_with_project_prefix () =
       {
         column_reference = { qualifier = None; name = "missing" };
         available_row_kind = two_column_row_kind;
-        operator = "Project";
+        operator = "project";
       }
   in
   Alcotest.(check string)
-    "rendered project unknown" "Project: unknown column \"missing\""
+    "rendered project unknown" "project: unknown column \"missing\""
     (Typecheck.render error)
 
 let test_relation_literal_with_kind_mismatch_reports_structured_error () =
@@ -715,7 +715,7 @@ let test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix ()
   in
   Alcotest.(check string)
     "rendered relation literal kind mismatch"
-    "Relation literal: row 0: column \"id\" expects int64, got string"
+    "relation literal: row 0: column \"id\" expects int64, got string"
     (Typecheck.render error)
 
 let keyed_on_id : Relation.kind =
@@ -779,7 +779,7 @@ let test_relation_literal_repeated_key_renders_the_key () =
   in
   Alcotest.(check string)
     "rendered repeated key"
-    "Relation literal: more than one row has id = 1, name = \"Alice\""
+    "relation literal: more than one row has id = 1, name = \"Alice\""
     (Typecheck.render error)
 
 let test_relation_literal_with_distinct_keys_passes () =
@@ -828,7 +828,7 @@ let test_relation_literal_unknown_key_column_renders_the_column () =
   in
   Alcotest.(check string)
     "rendered unknown key column"
-    "Relation literal: key column \"bogus\" is not in the type"
+    "relation literal: key column \"bogus\" is not in the type"
     (Typecheck.render error)
 
 let test_tables_over_non_catalog_input_reports_structured_error () =
@@ -847,8 +847,8 @@ let test_tables_over_non_catalog_input_reports_structured_error () =
 let test_tables_input_wrong_rung_renders_with_tables_prefix () =
   let error : Typecheck.error = Tables_input_wrong_rung { actual = Scalar } in
   Alcotest.(check string)
-    "rendered tables rung error" "Tables: expected a catalog input, got scalar"
-    (Typecheck.render error)
+    "rendered tables rung error"
+    "tables: expected a catalog input, got a scalar" (Typecheck.render error)
 
 let test_unqualify_over_catalog_input_reports_structured_error () =
   (* [Catalog_source] is the catalog rung. [Unqualify] only makes sense on
@@ -869,7 +869,7 @@ let test_unqualify_input_wrong_rung_renders_with_unqualify_prefix () =
   in
   Alcotest.(check string)
     "rendered unqualify rung error"
-    "Unqualify: expected a relation or row input, got catalog"
+    "unqualify: expected a relation or row input, got a catalog"
     (Typecheck.render error)
 
 let test_insert_from_row_input_reports_structured_error () =
@@ -939,13 +939,13 @@ let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
   let error : Typecheck.error = Restrict_input_wrong_rung { actual = Row } in
   Alcotest.(check string)
     "rendered restrict rung error"
-    "Restrict: expected a relation input, got row" (Typecheck.render error)
+    "restrict: expected a relation input, got a row" (Typecheck.render error)
 
 let test_wrong_rung_error_calls_a_kind_a_type () =
   let error : Typecheck.error = Restrict_input_wrong_rung { actual = Kind } in
   Alcotest.(check string)
     "rendered restrict rung error"
-    "Restrict: expected a relation input, got type" (Typecheck.render error)
+    "restrict: expected a relation input, got a type" (Typecheck.render error)
 
 let test_project_over_scalar_input_reports_structured_error () =
   let plan : Logical.t =
@@ -968,7 +968,7 @@ let test_project_input_wrong_rung_renders_with_project_prefix () =
   let error : Typecheck.error = Project_input_wrong_rung { actual = Scalar } in
   Alcotest.(check string)
     "rendered project rung error"
-    "Project: expected a relation input, got scalar" (Typecheck.render error)
+    "project: expected a relation input, got a scalar" (Typecheck.render error)
 
 let test_cross_product_over_row_input_reports_structured_error () =
   let plan : Logical.t =
@@ -989,7 +989,7 @@ let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
   in
   Alcotest.(check string)
     "rendered cross product rung error"
-    "Cross product: expected a relation input, got row" (Typecheck.render error)
+    "cross: expected a relation input, got a row" (Typecheck.render error)
 
 let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
   let plan : Logical.t =
@@ -1014,7 +1014,7 @@ let test_cross_product_shared_columns_renders_each_column () =
   in
   Alcotest.(check string)
     "rendered shared columns error"
-    "Cross product: both sides have \"orders.id\", \"orders.amount\""
+    "cross: both sides have \"orders.id\", \"orders.amount\""
     (Typecheck.render error)
 
 let test_join_over_row_input_reports_only_the_cross_product_error () =
@@ -1069,7 +1069,7 @@ let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
   in
   Alcotest.(check string)
     "rendered create table rung error"
-    "Create table: \"widgets\": expected a relation input, got row"
+    "create table: \"widgets\": expected a relation input, got a row"
     (Typecheck.render error)
 
 let test_insert_source_wrong_rung_renders_with_insert_prefix () =
@@ -1078,7 +1078,7 @@ let test_insert_source_wrong_rung_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered insert rung error"
-    "Insert: into \"orders\": expected a relation input, got row"
+    "insert: into \"orders\": expected a relation input, got a row"
     (Typecheck.render error)
 
 let test_restrict_ambiguous_bare_renders_with_match_list () =
@@ -1091,12 +1091,12 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
             { name = "id"; kind = Int64; qualifier = Some "left" };
             { name = "id"; kind = Int64; qualifier = Some "right" };
           ];
-        operator = "Restrict";
+        operator = "restrict";
       }
   in
   Alcotest.(check string)
     "rendered ambiguous"
-    "Restrict: ambiguous column reference \"id\": matches \"left.id\" and \
+    "restrict: ambiguous column reference \"id\": matches \"left.id\" and \
      \"right.id\""
     (Typecheck.render error)
 
@@ -1131,7 +1131,7 @@ let test_create_table_empty_no_fields_renders_with_create_table_prefix () =
     Create_table_empty_no_fields { table_name = "widgets" }
   in
   Alcotest.(check string)
-    "rendered no-fields" "Create table: \"widgets\": column list is empty"
+    "rendered no-fields" "create table: \"widgets\": column list is empty"
     (Typecheck.render error)
 
 let test_create_table_empty_with_duplicate_field_reports_structured_error () =
@@ -1165,7 +1165,7 @@ let test_create_table_empty_duplicate_field_renders_with_create_table_prefix ()
   in
   Alcotest.(check string)
     "rendered duplicate field"
-    "Create table: \"widgets\": column \"id\" appears twice"
+    "create table: \"widgets\": column \"id\" appears twice"
     (Typecheck.render error)
 
 let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
@@ -1193,7 +1193,7 @@ let test_create_table_empty_primary_key_empty_renders_with_create_table_prefix
   in
   Alcotest.(check string)
     "rendered empty primary key"
-    "Create table: \"widgets\": primary key is empty" (Typecheck.render error)
+    "create table: \"widgets\": primary key is empty" (Typecheck.render error)
 
 let test_create_table_empty_with_unknown_primary_key_column_reports_structured_error
     () =
@@ -1226,7 +1226,7 @@ let test_create_table_empty_primary_key_unknown_column_renders_with_create_table
   in
   Alcotest.(check string)
     "rendered unknown primary key column"
-    "Create table: \"widgets\": primary key column \"missing\" not in column \
+    "create table: \"widgets\": primary key column \"missing\" not in column \
      list"
     (Typecheck.render error)
 
@@ -1265,7 +1265,7 @@ let test_create_table_empty_primary_key_duplicate_column_renders_with_create_tab
   in
   Alcotest.(check string)
     "rendered duplicate primary key column"
-    "Create table: \"widgets\": primary key column \"id\" appears twice"
+    "create table: \"widgets\": primary key column \"id\" appears twice"
     (Typecheck.render error)
 
 let test_create_table_empty_with_well_formed_kind_passes () =
@@ -1420,7 +1420,7 @@ let () =
           Alcotest.test_case
             "Restrict over a row input produces a structured error" `Quick
             test_restrict_over_row_input_reports_structured_error;
-          Alcotest.test_case "Restrict over a type literal reports a kind input"
+          Alcotest.test_case "Restrict over a type literal reports a type input"
             `Quick test_restrict_over_type_literal_reports_a_kind_input;
           Alcotest.test_case "Restrict rung error renders with Restrict prefix"
             `Quick test_restrict_input_wrong_rung_renders_with_restrict_prefix;
@@ -1435,7 +1435,7 @@ let () =
             "Cross product over a row input produces a structured error" `Quick
             test_cross_product_over_row_input_reports_structured_error;
           Alcotest.test_case
-            "Cross product rung error renders with Cross product prefix" `Quick
+            "Cross product rung error renders with cross prefix" `Quick
             test_cross_product_input_wrong_rung_renders_with_cross_product_prefix;
           Alcotest.test_case
             "Cross product of a table with itself reports the shared columns"

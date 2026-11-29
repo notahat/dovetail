@@ -345,13 +345,13 @@ let test_cross_then_ambiguous_restrict_raises () =
   with_query_failure ~label:"ambiguous unqualified column"
     ~expected:
       (Failure
-         "Restrict: ambiguous column reference \"id\": matches \"users.id\" \
+         "restrict: ambiguous column reference \"id\": matches \"users.id\" \
           and \"orders.id\"")
     "users | cross orders | restrict id = 3"
 
 let test_restrict_with_non_bool_expression_raises () =
   with_query_failure ~label:"non-Bool predicate from int64 column"
-    ~expected:(Failure "Restrict: predicate position requires bool, got int64")
+    ~expected:(Failure "restrict: predicate position requires bool, got int64")
     "users | restrict id"
 
 let test_type_on_users_yields_relation_type () =
@@ -381,7 +381,7 @@ let test_type_over_type_raises_at_lower () =
 
 let test_restrict_with_ordering_on_bool_raises () =
   with_query_failure ~label:"ordering operator on Bool operands"
-    ~expected:(Failure "Restrict: ordering operator > is not defined for bool")
+    ~expected:(Failure "restrict: ordering operator > is not defined for bool")
     "users | restrict active > false"
 
 let scalar_value_testable : Scalar.value Alcotest.testable =
@@ -541,7 +541,7 @@ let test_typed_relation_literal_rejects_kind_mismatch () =
   with_query_failure ~label:"row value kind doesn't match the declared kind"
     ~expected:
       (Failure
-         "Relation literal: row 0: column \"id\" expects int64, got string")
+         "relation literal: row 0: column \"id\" expects int64, got string")
     "relation (id: int64) { (\"oops\") }"
 
 let test_unqualify_after_join_strips_qualifiers () =
@@ -614,7 +614,7 @@ let test_catalog_pipe_tables_pipe_type_renders_one_column_kind () =
 
 let test_tables_over_non_catalog_input_raises_user_facing_error () =
   with_query_failure ~label:"tables over a scalar literal"
-    ~expected:(Failure "Tables: expected a catalog input, got scalar")
+    ~expected:(Failure "tables: expected a catalog input, got a scalar")
     "42 | tables"
 
 let test_catalog_pipe_type_renders_fixture_catalog_kind () =
@@ -777,7 +777,8 @@ let () =
             "[catalog | tables | type] renders the (name: string) relation kind"
             `Quick test_catalog_pipe_tables_pipe_type_renders_one_column_kind;
           Alcotest.test_case
-            "[42 | tables] raises Tables: expected a catalog input, got scalar"
+            "[42 | tables] raises tables: expected a catalog input, got a \
+             scalar"
             `Quick test_tables_over_non_catalog_input_raises_user_facing_error;
         ] );
       ( "scalar literal source",

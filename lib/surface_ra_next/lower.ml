@@ -53,7 +53,7 @@ let rec check_for_repeated_attributes ~context
 
 (* Fails on an attribute that appears twice in a row literal's [fields]. *)
 let check_row_for_repeated_attributes (fields : Ast.field list) =
-  check_for_repeated_attributes ~context:"Row" (List.map fst fields)
+  check_for_repeated_attributes ~context:"row literal" (List.map fst fields)
 
 let lower_row fields : Plan.Logical.t =
   check_row_for_repeated_attributes fields;
@@ -80,7 +80,7 @@ let values_in_order_of ~first_row (row : Ast.field list) =
   then
     failwith
       (Printf.sprintf
-         "Relation literal: rows have different attributes: %s and %s"
+         "relation literal: rows have different attributes: %s and %s"
          (describe_attributes first_row)
          (describe_attributes row));
   List.map (fun (attribute, _) -> List.assoc attribute row) first_row
@@ -148,7 +148,7 @@ let positional_heading_field ~first_row index
     | None, None ->
         failwith
           (Printf.sprintf
-             "Relation literal: an empty relation needs a type for %s"
+             "relation literal: an empty relation needs a type for %s"
              (Row.format_column_reference heading_attribute.attribute))
   in
   heading_field heading_attribute.attribute kind
@@ -167,13 +167,13 @@ let lower_positional_relation (heading : Ast.heading_attribute list) rows :
         heading_attribute.attribute)
       heading
   in
-  check_for_repeated_attributes ~context:"Heading" attributes;
+  check_for_repeated_attributes ~context:"relation literal" attributes;
   let attribute_count = List.length attributes in
   let check_length row =
     let value_count = List.length row in
     if value_count <> attribute_count then
       failwith
-        (Printf.sprintf "Relation literal: expected %d values per row, got %d"
+        (Printf.sprintf "relation literal: expected %d values per row, got %d"
            attribute_count value_count)
   in
   List.iter check_length rows;
@@ -197,12 +197,12 @@ let type_fields ~context (attribute_types : Ast.attribute_type list) =
     attribute_types
 
 let lower_row_type attribute_types : Plan.Logical.t =
-  Row_type_literal (type_fields ~context:"Row type" attribute_types)
+  Row_type_literal (type_fields ~context:"row type" attribute_types)
 
 let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
   Relation_type_literal
     {
-      row_kind = type_fields ~context:"Relation type" attribute_types;
+      row_kind = type_fields ~context:"relation type" attribute_types;
       refinements = key_refinements key;
     }
 
@@ -240,7 +240,7 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
       failwith (Printf.sprintf "%s: expected an expression, got a type" context)
 
 (* The plan [ast] means in a relation position. [context] names the function
-   whose argument this is, or ["Query"] for a whole query, for the error on
+   whose argument this is, or ["query"] for a whole query, for the error on
    an expression. *)
 let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   match ast with
@@ -320,4 +320,4 @@ and lower_type arguments : Plan.Logical.t =
   | [ input ] -> Type_op { input = lower_relation ~context:"type" input }
   | _ -> assert false (* positional_arguments checked the count *)
 
-let lower ast = lower_relation ~context:"Query" ast
+let lower ast = lower_relation ~context:"query" ast

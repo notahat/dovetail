@@ -279,7 +279,20 @@ before step 10, numbered 9a to 9c so the later step numbers stay put:
   and "Restrict: expected a relation input, got type". Lowering's
   literal errors also use several prefixes ("Row:", "Heading:",
   "Relation literal:", "Row type:"). One tidy-up makes the capitalisation,
-  the articles and the prefixes agree.
+  the articles and the prefixes agree. In two parts:
+  - **Typecheck and lowering.** **Done**: every prefix is lowercase and
+    names what the user wrote, the operator as typed (`restrict:`,
+    `cross:`, `insert:`, `create table:`) or the kind of literal
+    (`row literal:`, `relation literal:`, `row type:`,
+    `relation type:`). A heading's errors use `relation literal:`. Rung
+    errors gain an article ("got a row"). Typecheck is shared, so the old
+    syntax's messages change too, and CLAUDE.md records the rule. Rough
+    edges left: `join` lowers to `restrict` over `cross`, so its errors
+    name those; an unknown table says `scan:`, which isn't anything the
+    user typed; and the old syntax's own lowering errors stay
+    capitalised, since that code goes at the switch-over.
+  - **Eval-time messages**: `Create table:`, `Insert:`, `Drop table:`,
+    `Unqualify:` and `Join:` in `execution`, to the same rule.
 
 Smaller findings from the same review:
 

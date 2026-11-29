@@ -61,7 +61,7 @@ type error =
           than one match across qualifiers); the renderer distinguishes them
           from [column_reference] against [available_row_kind]. [operator] names
           the user-facing operator the reference appears in (for example
-          ["Restrict"], ["Project"]); the renderer uses it as the error prefix.
+          ["restrict"], ["project"]); the renderer uses it as the error prefix.
       *)
   | Compare_kind_mismatch of {
       operator : string;
@@ -72,10 +72,10 @@ type error =
     }
       (** The two operands of a [Compare] inside an expression disagree on
           scalar kind. [operator] names the user-facing operator the expression
-          appears in (for example ["Restrict"]); [left] / [right] are the
+          appears in (for example ["restrict"]); [left] / [right] are the
           operand sub-expressions, included so the renderer can show them as
           source text, as in
-          [Restrict: can't compare name (string) with 1 (int64)]. *)
+          [restrict: can't compare name (string) with 1 (int64)]. *)
   | Boolean_operand_required of {
       operator : string;
       logical_op : string;
@@ -84,7 +84,7 @@ type error =
     }
       (** An [And], [Or], or [Not] node carries an operand whose scalar kind is
           not [Bool]. [operator] names the user-facing operator the expression
-          appears in (for example ["Restrict"]) and becomes the renderer's
+          appears in (for example ["restrict"]) and becomes the renderer's
           prefix; [logical_op] is the source word for the offending node
           (["and"], ["or"], or ["not"]) so the renderer can echo it back.
           [operand] is the offending sub-expression, included so the renderer
@@ -104,7 +104,7 @@ type error =
   | Unknown_table of { operator : string; table_name : string }
       (** A query refers to a table that does not exist in the catalog snapshot.
           [operator] names the user-facing operator the reference appears in
-          ([{"Scan"}] for a source table, [{"Insert"}] for an insert target) and
+          ([{"scan"}] for a source table, [{"insert"}] for an insert target) and
           becomes the renderer's prefix; [table_name] is the missing table's
           name. *)
   | Projection_duplicate_column of {
@@ -112,7 +112,7 @@ type error =
       column_reference : Row.column_reference;
     }
       (** A [Project]'s column list names the same column twice. [operator]
-          names the user-facing operator (today: always ["Project"]) and becomes
+          names the user-facing operator (today: always ["project"]) and becomes
           the renderer's prefix; [column_reference] carries the duplicated
           reference for the renderer to echo back. Emitted once per duplicate
           occurrence beyond the first, so a column listed three times produces
@@ -141,7 +141,7 @@ type error =
   | Create_table_empty_no_fields of { table_name : string }
       (** A [Create_table_empty] declares an empty column list. The user typed a
           type expression like [() | create table foo]; the renderer turns this
-          into [Create table: "foo": column list is empty]. *)
+          into [create table: "foo": column list is empty]. *)
   | Create_table_empty_duplicate_field of {
       table_name : string;
       column : string;
@@ -170,48 +170,49 @@ type error =
   | Tables_input_wrong_rung of { actual : rung }
       (** A [Tables] operator's input is not a catalog. [actual] is the
           best-effort rung classification of the input subtree. The renderer
-          turns it into [Tables: expected a catalog input, got <actual>]. *)
+          turns it into [tables: expected a catalog input, got <actual>], with
+          [<actual>] as in "a scalar". *)
   | Unqualify_input_wrong_rung of { actual : rung }
       (** An [Unqualify] operator's input is neither a relation nor a row.
           [actual] is the best-effort rung classification of the input subtree.
           The renderer turns it into
-          [Unqualify: expected a relation or row input, got <actual>]. *)
+          [unqualify: expected a relation or row input, got <actual>]. *)
   | Insert_source_wrong_rung of { table_name : string; actual : rung }
       (** An [Insert]'s source is not a relation: for example a row literal
           piped into [insert into]. [actual] is the best-effort rung
           classification of the source subtree. The renderer turns it into
-          [Insert: into "<table_name>": expected a relation input, got <actual>].
+          [insert: into "<table_name>": expected a relation input, got <actual>].
       *)
   | Restrict_input_wrong_rung of { actual : rung }
       (** A [Restrict]'s input is not a relation. The predicate's column checks
           are skipped, since a non-relation input has no columns to check them
           against. The renderer turns it into
-          [Restrict: expected a relation input, got <actual>]. *)
+          [restrict: expected a relation input, got <actual>]. *)
   | Project_input_wrong_rung of { actual : rung }
       (** A [Project]'s input is not a relation. The column-list checks are
           skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
-          into [Project: expected a relation input, got <actual>]. *)
+          into [project: expected a relation input, got <actual>]. *)
   | Cross_product_input_wrong_rung of { actual : rung }
       (** A [CrossProduct]'s left input is not a relation. Neither surface can
           yet put a non-relation on the right, so only the left is checked. A
           [join] lowers to a [Restrict] over a [CrossProduct], so a non-relation
           piped into [join] reports this error. The renderer turns it into
-          [Cross product: expected a relation input, got <actual>]. *)
+          [cross: expected a relation input, got <actual>]. *)
   | Cross_product_shared_columns of { columns : string list }
       (** A [CrossProduct]'s two inputs share columns: the same qualifier and
           name on both sides, as in a table crossed with itself. The result
           would have columns no reference could tell apart. [columns] holds each
           shared column formatted as [qualifier.name], in the right input's
           order. The renderer turns it into
-          [Cross product: both sides have "users.id", ...]. Because a [join]
-          lowers to a [CrossProduct], a self-join reports this too. *)
+          [cross: both sides have "users.id", ...]. Because a [join] lowers to a
+          [CrossProduct], a self-join reports this too. *)
   | Create_table_seeded_source_wrong_rung of {
       table_name : string;
       actual : rung;
     }
       (** A [Create_table_seeded]'s source is not a relation, so it has no rows
           or kind to seed the table from. The renderer turns it into
-          [Create table: "<table_name>": expected a relation input, got
+          [create table: "<table_name>": expected a relation input, got
            <actual>]. *)
   | Ordering_operator_on_unordered_kind of {
       operator : string;
@@ -226,9 +227,10 @@ type error =
           the same node. *)
 
 val render : error -> string
-(** [render error] formats [error] for a human reader, with an operator-named
-    prefix matching what the user wrote (for example [Insert: ...],
-    [Restrict: ...]). *)
+(** [render error] formats [error] for a human reader, with a lowercase prefix
+    naming what the user wrote: the operator, spelled as the user types it (for
+    example [insert: ...], [restrict: ...], [cross: ...]), or the kind of
+    literal (for example [relation literal: ...]). *)
 
 val typecheck :
   catalog:Catalog.kind -> Logical.t -> (Logical.t, error list) result

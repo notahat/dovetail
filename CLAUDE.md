@@ -106,17 +106,23 @@ from that paragraph.
 
 ## Error messages
 
-- Every user-facing error string starts with a prefix that names the
-  user-facing concept the error belongs to: `Prefix: detail` or
-  `Prefix: operation: detail` when the operation is worth naming
-  (`Translate: insert into "orders": ...`,
-  `Eval: insert into "orders": ...`, `Projection.resolve: ...`,
-  `Relation.assemble_tuple: ...`, `Drop table: "orders": no such
-  table`). The prefix usually matches a module name, since the
-  user-facing concept and the module that implements it usually line
-  up. When they don't — e.g. `Eval_drop_table` is implementation
-  detail, but the user typed a `drop table` operator — the prefix
-  names the user-facing concept (`Drop table:`), not the module.
+- Every user-facing error string starts with a lowercase prefix that
+  names what the user wrote: `prefix: detail`, or
+  `prefix: operation: detail` when the operation is worth naming. For an
+  operator, the prefix is the operator spelled as the user types it
+  (`restrict: ...`, `cross: ...`, `insert: into "orders": ...`,
+  `create table: "widgets": ...`), not the plan node behind it, so
+  `cross` gives `cross:` rather than "Cross product". For a literal or
+  type, the prefix names its kind (`relation literal: ...`,
+  `row type: ...`). The prefix names the user-facing concept, not the
+  module: `Eval_drop_table` is implementation detail, but the user typed
+  `drop table`, so its errors start `drop table:`.
+- Errors the user can't trace to anything they wrote, such as a broken
+  precondition reported by a library function, keep the module name as
+  the prefix (`Projection.resolve: ...`, `Relation.assemble_tuple: ...`).
+- Some eval-time messages still use the older capitalised prefixes
+  (`Create table:`, `Insert:`, `Drop table:`, `Unqualify:`, `Join:`).
+  New messages follow the lowercase rule.
 - Prefer `failwith` for user-reachable failures; reserve
   `invalid_arg` for argument-shape precondition violations that callers
   could and should have prevented (e.g. `assemble_tuple`'s length checks).

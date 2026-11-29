@@ -199,7 +199,7 @@ let test_insert_from_row_literal_reports_error_and_continues () =
       ]
   in
   check_contains "rejects the row input" output
-    "error: Insert: into \"orders\": expected a relation input, got row";
+    "error: insert: into \"orders\": expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
 
 (* A row literal is not a relation, so [restrict] rejects it with an error
@@ -207,7 +207,7 @@ let test_insert_from_row_literal_reports_error_and_continues () =
 let test_restrict_over_row_literal_reports_error_and_continues () =
   let output = run_with_input [ "(id = 1) | restrict id = 1"; "users" ] in
   check_contains "rejects the row input" output
-    "error: Restrict: expected a relation input, got row";
+    "error: restrict: expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
 
 (* A join lowers to a cross product, so a row piped into [join] is reported
@@ -217,7 +217,7 @@ let test_join_over_row_literal_reports_error_and_continues () =
     run_with_input [ "(id = 1) | join orders on orders.user_id = id"; "users" ]
   in
   check_contains "rejects the row input" output
-    "error: Cross product: expected a relation input, got row";
+    "error: cross: expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
 
 (* A row literal is not a relation, so [create table] rejects it as a seed,
@@ -225,7 +225,7 @@ let test_join_over_row_literal_reports_error_and_continues () =
 let test_create_table_from_row_literal_reports_error_and_continues () =
   let output = run_with_input [ "(id = 1) | create table widgets"; "users" ] in
   check_contains "rejects the row input" output
-    "error: Create table: \"widgets\": expected a relation input, got row";
+    "error: create table: \"widgets\": expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
 
 (* [type] reports the kind of a row that [unqualify] has stripped, not just
@@ -428,13 +428,13 @@ let test_self_cross_product_reports_error_and_continues () =
     run_with_input [ "users | cross users | project users.id"; "users" ]
   in
   check_contains "self cross product" output
-    "error: Cross product: both sides have \"users.id\"";
+    "error: cross: both sides have \"users.id\"";
   check_contains "loop continues after self cross product" output "Alice"
 
 let test_ra_next_self_cross_product_reports_error () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, users)" ] in
   check_contains "ra-next self cross product" output
-    "error: Cross product: both sides have \"users.id\""
+    "error: cross: both sides have \"users.id\""
 
 let test_ra_next_pipe_prints_combined_rows () =
   let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
@@ -474,7 +474,7 @@ let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
     run_with_input ~surface:`Ra_next [ "users | restrict(name = 1)" ]
   in
   check_contains "comparison type mismatch" output
-    "error: Restrict: can't compare name (string) with 1 (int64)"
+    "error: restrict: can't compare name (string) with 1 (int64)"
 
 let test_ra_next_runs_stages_without_parentheses () =
   let output =
@@ -546,7 +546,7 @@ let test_ra_next_reports_a_type_mismatch_between_rows () =
     run_with_input ~surface:`Ra_next [ "[{id: 1}, {id: \"two\"}]" ]
   in
   check_contains "type mismatch" output
-    "error: Relation literal: row 1: column \"id\" expects int64, got string"
+    "error: relation literal: row 1: column \"id\" expects int64, got string"
 
 let test_ra_next_prints_a_positional_relation_with_its_key () =
   let output =
@@ -606,7 +606,7 @@ let test_ra_next_checks_values_against_declared_types () =
     run_with_input ~surface:`Ra_next [ "{id: string}[(\"a\"), (2)]" ]
   in
   check_contains "declared type mismatch" output
-    "error: Relation literal: row 1: column \"id\" expects string, got int64"
+    "error: relation literal: row 1: column \"id\" expects string, got int64"
 
 let test_ra_next_rejects_a_repeated_key_value () =
   let output =
@@ -614,7 +614,7 @@ let test_ra_next_rejects_a_repeated_key_value () =
       [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ]
   in
   check_contains "repeated key" output
-    "error: Relation literal: more than one row has id = 1"
+    "error: relation literal: more than one row has id = 1"
 
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =

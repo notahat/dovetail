@@ -128,12 +128,13 @@ let multiset_difference ~expected ~actual =
   let extra = List.filter (fun name -> not (List.mem name expected)) actual in
   (missing, extra)
 
+(* [rung] with its article, as in "got a row". *)
 let render_rung : rung -> string = function
-  | Scalar -> "scalar"
-  | Row -> "row"
-  | Relation -> "relation"
-  | Catalog -> "catalog"
-  | Kind -> "type"
+  | Scalar -> "a scalar"
+  | Row -> "a row"
+  | Relation -> "a relation"
+  | Catalog -> "a catalog"
+  | Kind -> "a type"
 
 let render = function
   | Insert_column_mismatch { table_name; missing; extra } ->
@@ -148,10 +149,10 @@ let render = function
         else
           [ Printf.sprintf "unknown column(s): %s" (String.concat ", " extra) ]
       in
-      Printf.sprintf "Insert: into %S: %s" table_name
+      Printf.sprintf "insert: into %S: %s" table_name
         (String.concat "; " halves)
   | Insert_kind_mismatch { table_name; column; expected; actual } ->
-      Printf.sprintf "Insert: into %S: column %S expects %s, got %s" table_name
+      Printf.sprintf "insert: into %S: column %S expects %s, got %s" table_name
         column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
@@ -182,63 +183,63 @@ let render = function
   | Predicate_not_boolean { operator; expression = _; actual_kind } ->
       Printf.sprintf "%s: predicate position requires bool, got %s" operator
         (Scalar.kind_to_string actual_kind)
-  | Unknown_table { operator = "Insert"; table_name } ->
-      Printf.sprintf "Insert: into %S: unknown table" table_name
+  | Unknown_table { operator = "insert"; table_name } ->
+      Printf.sprintf "insert: into %S: unknown table" table_name
   | Unknown_table { operator; table_name } ->
       Printf.sprintf "%s: unknown table %S" operator table_name
   | Projection_duplicate_column { operator; column_reference } ->
       Printf.sprintf "%s: duplicate column %S" operator
         (Row.format_column_reference column_reference)
   | Relation_literal_kind_mismatch { row_index; column; expected; actual } ->
-      Printf.sprintf "Relation literal: row %d: column %S expects %s, got %s"
+      Printf.sprintf "relation literal: row %d: column %S expects %s, got %s"
         row_index column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
   | Relation_literal_unknown_key_column { column } ->
-      Printf.sprintf "Relation literal: key column %S is not in the type" column
+      Printf.sprintf "relation literal: key column %S is not in the type" column
   | Relation_literal_repeated_key { key } ->
       let describe_key_column (column, value) =
         column ^ " = " ^ Scalar.to_string value
       in
-      Printf.sprintf "Relation literal: more than one row has %s"
+      Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))
   | Create_table_empty_no_fields { table_name } ->
-      Printf.sprintf "Create table: %S: column list is empty" table_name
+      Printf.sprintf "create table: %S: column list is empty" table_name
   | Create_table_empty_duplicate_field { table_name; column } ->
-      Printf.sprintf "Create table: %S: column %S appears twice" table_name
+      Printf.sprintf "create table: %S: column %S appears twice" table_name
         column
   | Create_table_empty_primary_key_empty { table_name } ->
-      Printf.sprintf "Create table: %S: primary key is empty" table_name
+      Printf.sprintf "create table: %S: primary key is empty" table_name
   | Create_table_empty_primary_key_unknown_column { table_name; column } ->
       Printf.sprintf
-        "Create table: %S: primary key column %S not in column list" table_name
+        "create table: %S: primary key column %S not in column list" table_name
         column
   | Create_table_empty_primary_key_duplicate_column { table_name; column } ->
-      Printf.sprintf "Create table: %S: primary key column %S appears twice"
+      Printf.sprintf "create table: %S: primary key column %S appears twice"
         table_name column
   | Tables_input_wrong_rung { actual } ->
-      Printf.sprintf "Tables: expected a catalog input, got %s"
+      Printf.sprintf "tables: expected a catalog input, got %s"
         (render_rung actual)
   | Unqualify_input_wrong_rung { actual } ->
-      Printf.sprintf "Unqualify: expected a relation or row input, got %s"
+      Printf.sprintf "unqualify: expected a relation or row input, got %s"
         (render_rung actual)
   | Insert_source_wrong_rung { table_name; actual } ->
-      Printf.sprintf "Insert: into %S: expected a relation input, got %s"
+      Printf.sprintf "insert: into %S: expected a relation input, got %s"
         table_name (render_rung actual)
   | Restrict_input_wrong_rung { actual } ->
-      Printf.sprintf "Restrict: expected a relation input, got %s"
+      Printf.sprintf "restrict: expected a relation input, got %s"
         (render_rung actual)
   | Project_input_wrong_rung { actual } ->
-      Printf.sprintf "Project: expected a relation input, got %s"
+      Printf.sprintf "project: expected a relation input, got %s"
         (render_rung actual)
   | Cross_product_input_wrong_rung { actual } ->
-      Printf.sprintf "Cross product: expected a relation input, got %s"
+      Printf.sprintf "cross: expected a relation input, got %s"
         (render_rung actual)
   | Cross_product_shared_columns { columns } ->
-      Printf.sprintf "Cross product: both sides have %s"
+      Printf.sprintf "cross: both sides have %s"
         (String.concat ", " (List.map (Printf.sprintf "%S") columns))
   | Create_table_seeded_source_wrong_rung { table_name; actual } ->
-      Printf.sprintf "Create table: %S: expected a relation input, got %s"
+      Printf.sprintf "create table: %S: expected a relation input, got %s"
         table_name (render_rung actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_op; kind } ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
@@ -301,7 +302,7 @@ let check_insert_value_kinds ~table_name ~(target_kind : Relation.kind)
 let check_insert ~(catalog : Catalog.kind) ~table ~(source : Logical.t) :
     error list =
   match List.assoc_opt table catalog.relation_kinds with
-  | None -> [ Unknown_table { operator = "Insert"; table_name = table } ]
+  | None -> [ Unknown_table { operator = "insert"; table_name = table } ]
   | Some target_kind -> (
       match source with
       | Relation_literal { kind = literal_kind; _ } ->
@@ -737,7 +738,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Scan { table } -> (
       match List.assoc_opt table catalog.relation_kinds with
       | Some _ -> []
-      | None -> [ Unknown_table { operator = "Scan"; table_name = table } ])
+      | None -> [ Unknown_table { operator = "scan"; table_name = table } ])
   | Relation_literal { kind; rows } ->
       check_relation_literal ~kind ~rows
       @ check_relation_literal_key ~kind ~rows
@@ -778,11 +779,11 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       | Relation ->
           let input_row_kind = (relation_kind_of ~catalog input).row_kind in
           let column_errors =
-            check_column_references ~operator:"Project" ~row_kind:input_row_kind
+            check_column_references ~operator:"project" ~row_kind:input_row_kind
               columns
           in
           let duplicate_errors =
-            check_duplicate_columns ~operator:"Project" columns
+            check_duplicate_columns ~operator:"project" columns
           in
           input_errors @ column_errors @ duplicate_errors
       | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])
@@ -792,11 +793,11 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       | Relation ->
           let input_row_kind = (relation_kind_of ~catalog input).row_kind in
           let predicate_errors =
-            check_expression ~operator:"Restrict" ~row_kind:input_row_kind
+            check_expression ~operator:"restrict" ~row_kind:input_row_kind
               predicate
           in
           let predicate_kind_errors =
-            check_predicate_kind ~operator:"Restrict" ~row_kind:input_row_kind
+            check_predicate_kind ~operator:"restrict" ~row_kind:input_row_kind
               predicate
           in
           input_errors @ predicate_errors @ predicate_kind_errors
