@@ -1,12 +1,12 @@
 (** Doctest extractor and verifier for markdown files containing REPL sessions.
 
     A fenced code block (triple-backtick) is treated as a REPL session if and
-    only if its first non-blank line starts with a REPL prompt — [> ] for the
-    relational-algebra surface, [sql> ] for the SQL surface. The prompt names
-    the surface the whole session runs on. Inside a session, every line starting
-    with the session's prompt is a query; the lines that follow (up to the next
-    prompt or the end of the block) are the expected rendered output of that
-    query.
+    only if its first non-blank line starts with a REPL prompt: [> ] for the
+    relational-algebra surface, [next> ] for its redesigned syntax, [sql> ] for
+    the SQL surface. The prompt names the surface the whole session runs on.
+    Inside a session, every line starting with the session's prompt is a query;
+    the lines that follow (up to the next prompt or the end of the block) are
+    the expected rendered output of that query.
 
     Fenced blocks that don't start with a prompt -- shell snippets, OCaml code,
     ASCII diagrams -- pass through untouched. The convention is unambiguous
@@ -32,7 +32,7 @@ type query = { source : string; expected_output : string }
 
 type session = {
   block_starts_at_line : int;
-  surface : [ `Ra | `Sql ];
+  surface : [ `Ra | `Ra_next | `Sql ];
   queries : query list;
 }
 
@@ -48,7 +48,10 @@ let fence_marker = "```"
 
 (** The prompt that opens each query line of a session, per surface. Matches
     what {!Frontend.Repl} prints, so a pasted transcript doctests verbatim. *)
-let prompt_marker_for = function `Ra -> "> " | `Sql -> "sql> "
+let prompt_marker_for = function
+  | `Ra -> "> "
+  | `Ra_next -> "next> "
+  | `Sql -> "sql> "
 
 (** [starts_with prefix string] is [true] when [string] begins with [prefix]. *)
 let starts_with prefix string =
@@ -62,15 +65,15 @@ let is_fence line = starts_with fence_marker line
 
 (** The convention: a block is a session iff its first non-blank line opens with
     a REPL prompt, and the prompt names the surface the session runs on. Returns
-    [None] for non-session blocks. The SQL prompt is checked first out of
-    caution, though neither prompt is a prefix of the other. *)
+    [None] for non-session blocks. No prompt is a prefix of another, so the
+    order they're checked in doesn't matter. *)
 let surface_of_block lines =
   match List.find_opt (fun line -> String.trim line <> "") lines with
   | None -> None
   | Some line ->
-      if starts_with (prompt_marker_for `Sql) line then Some `Sql
-      else if starts_with (prompt_marker_for `Ra) line then Some `Ra
-      else None
+      List.find_opt
+        (fun surface -> starts_with (prompt_marker_for surface) line)
+        [ `Sql; `Ra_next; `Ra ]
 
 type pending_query = { source : string; output_lines_reversed : string list }
 (** A query whose expected-output lines are still being accumulated. The lines
