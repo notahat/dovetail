@@ -1482,6 +1482,117 @@ let test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint () =
     "restrict: no attribute \"email\"; qualify it to refer to an enclosing row"
     (Typecheck.render error)
 
+let users_row_kind : Row.kind =
+  [
+    { name = "id"; kind = Int64; qualifier = Some "users" };
+    { name = "email"; kind = String; qualifier = Some "users" };
+  ]
+
+let purchases_row_kind : Row.kind =
+  [
+    { name = "id"; kind = Int64; qualifier = Some "purchases" };
+    { name = "user_id"; kind = Int64; qualifier = Some "purchases" };
+  ]
+
+let users_and_purchases_catalog : Catalog.kind =
+  {
+    relation_kinds =
+      [
+        ("users", { row_kind = users_row_kind; refinements = [] });
+        ("purchases", { row_kind = purchases_row_kind; refinements = [] });
+      ];
+  }
+
+(* [users | restrict exists(subquery)]. *)
+let users_where_exists subquery : Logical.t =
+  Restrict { input = Scan { table = "users" }; predicate = Exists subquery }
+
+(* [purchases | restrict <column> = users.id]. *)
+let purchases_matching_users_id column : Logical.t =
+  Restrict
+    {
+      input = Scan { table = "purchases" };
+      predicate =
+        Compare
+          {
+            left = Column column;
+            op = Equal;
+            right = Column { qualifier = Some "users"; name = "id" };
+          };
+    }
+
+let test_exists_subquery_resolves_a_qualified_name_in_an_enclosing_row () =
+  let plan =
+    users_where_exists
+      (purchases_matching_users_id
+         { qualifier = Some "purchases"; name = "user_id" })
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got: %s"
+        (String.concat " | " (List.map Typecheck.render errors))
+
+let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
+  let plan =
+    users_where_exists
+      (purchases_matching_users_id { qualifier = None; name = "email" })
+  in
+  let expected : Typecheck.error list =
+    [
+      Unresolved_column
+        {
+          column_reference = { qualifier = None; name = "email" };
+          scope = [ purchases_row_kind; users_row_kind ];
+          operator = "restrict";
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "whole scope" expected errors
+
+let test_exists_reports_errors_inside_its_subquery () =
+  let plan = users_where_exists (Scan { table = "missing" }) in
+  let expected : Typecheck.error list =
+    [ Unknown_table { operator = "scan"; table_name = "missing" } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "subquery error" expected errors
+
+let test_exists_over_a_row_reports_structured_error () =
+  let plan = users_where_exists id_row_literal in
+  let expected : Typecheck.error list =
+    [ Exists_input_wrong_rung { actual = Row } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Exists_input_wrong_rung error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "exists rung error" expected errors
+
+let test_exists_input_wrong_rung_renders_with_exists_prefix () =
+  let error : Typecheck.error = Exists_input_wrong_rung { actual = Row } in
+  Alcotest.(check string)
+    "rendered exists rung error" "exists: expected a relation input, got a row"
+    (Typecheck.render error)
+
+let test_exists_over_a_drop_reports_a_write () =
+  let plan = users_where_exists (Drop_table { table_name = "purchases" }) in
+  let expected : Typecheck.error list = [ Exists_subquery_writes ] in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected an Exists_subquery_writes error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "exists write" expected errors
+
+let test_exists_subquery_writes_renders_with_exists_prefix () =
+  Alcotest.(check string)
+    "rendered exists write error"
+    "exists: a subquery can't insert, create or drop"
+    (Typecheck.render Exists_subquery_writes)
+
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
@@ -1779,6 +1890,25 @@ let () =
             "unresolved column in an enclosing row renders the qualify hint"
             `Quick
             test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint;
+        ] );
+      ( "exists",
+        [
+          Alcotest.test_case
+            "a subquery resolves a qualified name in an enclosing row" `Quick
+            test_exists_subquery_resolves_a_qualified_name_in_an_enclosing_row;
+          Alcotest.test_case
+            "a subquery reports a bare name against the whole scope" `Quick
+            test_exists_subquery_reports_a_bare_name_against_the_whole_scope;
+          Alcotest.test_case "reports errors inside its subquery" `Quick
+            test_exists_reports_errors_inside_its_subquery;
+          Alcotest.test_case "over a row produces a structured error" `Quick
+            test_exists_over_a_row_reports_structured_error;
+          Alcotest.test_case "rung error renders with exists prefix" `Quick
+            test_exists_input_wrong_rung_renders_with_exists_prefix;
+          Alcotest.test_case "over a drop reports a write" `Quick
+            test_exists_over_a_drop_reports_a_write;
+          Alcotest.test_case "write error renders with exists prefix" `Quick
+            test_exists_subquery_writes_renders_with_exists_prefix;
         ] );
       ( "project unresolved column",
         [

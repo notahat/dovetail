@@ -565,7 +565,10 @@ Smaller findings from the same review:
       evaluation have `assert false` arms until their parts land.
     - **Typecheck**: `collect_errors` takes the enclosing rows, a subquery
       is checked with its operator's scope as its enclosing rows, and a
-      write inside a subquery is an error.
+      write inside a subquery is an error. **Done**: the write check uses
+      `Logical.required_access`, and a subquery that isn't a relation is an
+      error of its own. A projection's names still resolve only in its
+      input's row.
     - **Evaluation**: `Eval` threads the enclosing rows, and
       `Eval_expression` runs a subquery once per row.
     - **Lowering** `exists(...)` in the new syntax, with REPL tests.

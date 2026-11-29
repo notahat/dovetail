@@ -80,6 +80,8 @@ type error =
   | Insert_source_wrong_rung of { table_name : string; actual : rung }
   | Restrict_input_wrong_rung of { actual : rung }
   | Project_input_wrong_rung of { actual : rung }
+  | Exists_input_wrong_rung of { actual : rung }
+  | Exists_subquery_writes
   | Cross_product_input_wrong_rung of { actual : rung }
   | Cross_product_shared_columns of { columns : string list }
   | Create_table_source_wrong_rung of { table_name : string; actual : rung }
@@ -265,6 +267,10 @@ let render = function
   | Project_input_wrong_rung { actual } ->
       Printf.sprintf "project: expected a relation input, got %s"
         (render_rung actual)
+  | Exists_input_wrong_rung { actual } ->
+      Printf.sprintf "exists: expected a relation input, got %s"
+        (render_rung actual)
+  | Exists_subquery_writes -> "exists: a subquery can't insert, create or drop"
   | Cross_product_input_wrong_rung { actual } ->
       Printf.sprintf "cross: expected a relation input, got %s"
         (render_rung actual)
@@ -539,44 +545,6 @@ let check_boolean_operand ~operator ~logical_op ~scope operand : error list =
         Boolean_operand_required { operator; logical_op; operand; operand_kind };
       ]
 
-(* Walk [expression] once, accumulating every typecheck error it carries.
-   Covers unresolved column references at every [Column] node, per-[Compare]
-   kind and ordering checks, and [And] / [Or] / [Not] operand-kind checks.
-   [operator] becomes the user-facing prefix on every error emitted by this
-   walk. [scope] is the row kinds names resolve against, innermost first. *)
-let rec check_expression ~operator ~scope (expression : Logical.t Expression.t)
-    : error list =
-  match expression with
-  | Literal _ -> []
-  | Column reference -> (
-      match Row.find_in_scope scope reference with
-      | Ok _ -> []
-      | Error _ ->
-          [
-            Unresolved_column { column_reference = reference; scope; operator };
-          ])
-  | Compare { left; op; right } ->
-      let left_errors = check_expression ~operator ~scope left in
-      let right_errors = check_expression ~operator ~scope right in
-      let compare_errors = check_compare ~operator ~scope ~left ~op ~right in
-      left_errors @ right_errors @ compare_errors
-  | And (left, right) ->
-      check_expression ~operator ~scope left
-      @ check_expression ~operator ~scope right
-      @ check_boolean_operand ~operator ~logical_op:"and" ~scope left
-      @ check_boolean_operand ~operator ~logical_op:"and" ~scope right
-  | Or (left, right) ->
-      check_expression ~operator ~scope left
-      @ check_expression ~operator ~scope right
-      @ check_boolean_operand ~operator ~logical_op:"or" ~scope left
-      @ check_boolean_operand ~operator ~logical_op:"or" ~scope right
-  | Not operand ->
-      check_expression ~operator ~scope operand
-      @ check_boolean_operand ~operator ~logical_op:"not" ~scope operand
-  (* No lowering produces [Exists] yet, so no plan holding one reaches
-     typecheck. *)
-  | Exists _ -> assert false
-
 (* Check that the top expression in a predicate position has scalar kind
    [Bool]. Emits at most one [Predicate_not_boolean]. As with
    {!check_boolean_operand}, an unknown kind (unresolved column at the top
@@ -822,9 +790,11 @@ let check_insert ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
       | Scalar _ | Catalog _ | Kind _ -> [])
 
 (* Post-order walk: gather errors from each subtree, then add any errors
-   contributed by the operator itself. *)
-let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
-    =
+   contributed by the operator itself. [enclosing] holds the row kinds around
+   [plan], innermost first, when [plan] is a subquery; names in [plan]'s
+   predicates can resolve against them. *)
+let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
+    error list =
   match plan with
   | Scan { table } -> (
       match List.assoc_opt table catalog.relation_kinds with
@@ -836,9 +806,9 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
   | Scalar_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Drop_table _ | Catalog_source ->
       []
-  | Type_op { input } -> collect_errors ~catalog input
+  | Type_op { input } -> collect_errors ~catalog ~enclosing input
   | Create_table { table_name; source } ->
-      let source_errors = collect_errors ~catalog source in
+      let source_errors = collect_errors ~catalog ~enclosing source in
       (* The new table's kind is a relation source's own kind, or the kind a
          relation type source stands for. A source with errors of its own
          has a degraded kind, so checking it would report false errors. *)
@@ -857,7 +827,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       in
       source_errors @ create_errors
   | Tables { input } ->
-      let input_errors = collect_errors ~catalog input in
+      let input_errors = collect_errors ~catalog ~enclosing input in
       let rung_errors =
         match rung_of ~catalog input with
         | Catalog -> []
@@ -865,7 +835,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       in
       input_errors @ rung_errors
   | Requalify { input; qualifier } ->
-      let input_errors = collect_errors ~catalog input in
+      let input_errors = collect_errors ~catalog ~enclosing input in
       (* Every field takes the same qualifier, so two fields collide exactly
          when they share a bare name. *)
       let repeated_column_errors row_kind =
@@ -885,7 +855,7 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       in
       input_errors @ requalify_errors
   | Project { input; columns } -> (
-      let input_errors = collect_errors ~catalog input in
+      let input_errors = collect_errors ~catalog ~enclosing input in
       match rung_of ~catalog input with
       | Relation ->
           let input_kind = relation_kind_of ~catalog input in
@@ -907,12 +877,12 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
           input_errors @ column_errors @ duplicate_errors
       | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])
   | Restrict { input; predicate } -> (
-      let input_errors = collect_errors ~catalog input in
+      let input_errors = collect_errors ~catalog ~enclosing input in
       match rung_of ~catalog input with
       | Relation ->
-          let scope = [ (relation_kind_of ~catalog input).row_kind ] in
+          let scope = (relation_kind_of ~catalog input).row_kind :: enclosing in
           let predicate_errors =
-            check_expression ~operator:"restrict" ~scope predicate
+            check_expression ~catalog ~operator:"restrict" ~scope predicate
           in
           let predicate_kind_errors =
             check_predicate_kind ~operator:"restrict" ~scope predicate
@@ -930,11 +900,11 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
           ~left_row_kind:(relation_kind_of ~catalog left).row_kind
           ~right_row_kind:(relation_kind_of ~catalog right).row_kind
       in
-      collect_errors ~catalog left
-      @ collect_errors ~catalog right
+      collect_errors ~catalog ~enclosing left
+      @ collect_errors ~catalog ~enclosing right
       @ rung_errors @ shared_column_errors
   | Insert { table; source } ->
-      let source_errors = collect_errors ~catalog source in
+      let source_errors = collect_errors ~catalog ~enclosing source in
       let rung_errors =
         match rung_of ~catalog source with
         | Relation | Row -> []
@@ -946,7 +916,60 @@ let rec collect_errors ~(catalog : Catalog.kind) (plan : Logical.t) : error list
       in
       source_errors @ rung_errors @ insert_errors
 
+(* Walk [expression] once, accumulating every typecheck error it carries.
+   Covers unresolved column references at every [Column] node, per-[Compare]
+   kind and ordering checks, [And] / [Or] / [Not] operand-kind checks, and
+   each subquery, checked as a plan whose enclosing rows are [scope].
+   [operator] becomes the user-facing prefix on every error emitted by this
+   walk. [scope] is the row kinds names resolve against, innermost first. *)
+and check_expression ~catalog ~operator ~scope
+    (expression : Logical.t Expression.t) : error list =
+  let check_expression = check_expression ~catalog ~operator ~scope in
+  match expression with
+  | Literal _ -> []
+  | Column reference -> (
+      match Row.find_in_scope scope reference with
+      | Ok _ -> []
+      | Error _ ->
+          [
+            Unresolved_column { column_reference = reference; scope; operator };
+          ])
+  | Compare { left; op; right } ->
+      let left_errors = check_expression left in
+      let right_errors = check_expression right in
+      let compare_errors = check_compare ~operator ~scope ~left ~op ~right in
+      left_errors @ right_errors @ compare_errors
+  | And (left, right) ->
+      check_expression left @ check_expression right
+      @ check_boolean_operand ~operator ~logical_op:"and" ~scope left
+      @ check_boolean_operand ~operator ~logical_op:"and" ~scope right
+  | Or (left, right) ->
+      check_expression left @ check_expression right
+      @ check_boolean_operand ~operator ~logical_op:"or" ~scope left
+      @ check_boolean_operand ~operator ~logical_op:"or" ~scope right
+  | Not operand ->
+      check_expression operand
+      @ check_boolean_operand ~operator ~logical_op:"not" ~scope operand
+  | Exists subquery -> check_subquery ~catalog ~enclosing:scope subquery
+
+(* Errors in an [exists]'s [subquery]: its own errors, checked with
+   [enclosing] as the rows around it, then whether it yields a relation and
+   whether it writes. *)
+and check_subquery ~catalog ~enclosing subquery : error list =
+  let subquery_errors = collect_errors ~catalog ~enclosing subquery in
+  let rung_errors =
+    match rung_of ~catalog subquery with
+    | Relation -> []
+    | actual -> [ Exists_input_wrong_rung { actual } ]
+  in
+  let write_errors =
+    match Logical.required_access subquery with
+    | `Read -> []
+    | `Write -> [ Exists_subquery_writes ]
+  in
+  subquery_errors @ rung_errors @ write_errors
+
 let typecheck ~catalog plan =
-  match collect_errors ~catalog plan with
+  match collect_errors ~catalog ~enclosing:[] plan with
   | [] -> Ok plan
   | errors -> Error errors

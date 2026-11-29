@@ -221,6 +221,14 @@ type error =
       (** A [Project]'s input is not a relation. The column-list checks are
           skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
           into [project: expected a relation input, got <actual>]. *)
+  | Exists_input_wrong_rung of { actual : rung }
+      (** An [exists]'s subquery is not a relation. The renderer turns it into
+          [exists: expected a relation input, got <actual>]. *)
+  | Exists_subquery_writes
+      (** An [exists]'s subquery inserts, creates or drops a table. Subqueries
+          are read-only, since one runs once per row of its operator's input.
+          The renderer turns it into
+          [exists: a subquery can't insert, create or drop]. *)
   | Cross_product_input_wrong_rung of { actual : rung }
       (** A [CrossProduct]'s left input is not a relation. Neither surface can
           yet put a non-relation on the right, so only the left is checked. A
