@@ -1,6 +1,6 @@
 # RA redesign: implementation plan
 
-Status: draft, still being refined. This plans how to build the language
+Status: agreed, not started. This plans how to build the language
 described in [`ra-language-design.md`](ra-language-design.md).
 
 ## Strategy
@@ -27,22 +27,29 @@ removed while parsing. Lowering works out which operator a call means from
 its name, and checks what kind of argument each parameter gets. That carries
 "operators are functions" through into the code.
 
-Each step below is one commit, with a unit test and an end-to-end test, at
-roughly 5 files or 200 lines.
+Each step below is one feature, delivered in one or more commits. Each
+commit has a unit test and an end-to-end test, and stays at roughly 5 files
+or 200 lines. Steps that add a plan operator usually split in two: the
+operator, tested with hand-built plans, then its syntax with an end-to-end
+test. Expect around 35 to 45 commits in all.
+
+Some commits can't have an end-to-end test. A refactor with no change in
+behaviour is covered by the existing tests, and a change with no syntax to
+reach it yet gets unit tests only. Each such step says so.
+
+Each step updates the `docs/claude/` navigation docs for the code it
+touches, as the project's CLAUDE.md asks.
 
 ## Phase 1: Subquery spike
 
 Today `Expression.t` lives in `core`, and `Logical.t` lives in `plan`, which
 depends on `core`. That means an expression can't contain a plan.
 
-1. **Spike, then decide.** A throwaway branch to try the suggested shape:
-   expressions generic over the subquery type (`'plan Expression.t`, with
+1. **Spike, then decide** (done). A throwaway branch to try expressions
+   generic over the subquery type (`'plan Expression.t`, with
    `Exists of 'plan`), which `Logical` and `Physical` each fill in with their
-   own plan type. Evaluating an expression would then take a callback for
-   running a subplan, plus a stack of enclosing rows. The spike also checks
-   what this does to the SQL surface, which shares `Expression.t`. The
-   outcome is recorded here before Phase 2 starts, so the new lowering is
-   written against the right shape.
+   own plan type, evaluated against a stack of enclosing rows. The spike also
+   checked what this does to the SQL surface, which shares `Expression.t`.
 
 ### Spike outcome
 
@@ -69,90 +76,140 @@ Findings that shape the real implementation:
   enclosing plan's returns anything.
 - Opening a cursor inside a lazy filter, while the outer cursor is still
   being read, works in LMDB.
-- The spike passes subqueries to a callback that answers only yes or no.
-  `in` and `only` need the subquery's rows, so the real callback should hand
-  over the row sequence, which needs a record with a polymorphic field.
+- The spike runs subqueries through a callback passed into `core`, because
+  expression evaluation lives in `core`, which can't run plans. Step 16
+  moves expression evaluation into `execution`, where it receives the
+  recursive evaluator the way the operators already do, so the callback
+  goes. The callback also answers only yes or no, but `in` and `only` need
+  the subquery's rows. Whatever runs a subquery has to work for more than
+  one result type, which needs a record with a polymorphic field.
+- The generic expression type stays. It reflects that `Logical` and
+  `Physical` share one expression language but have different plan types,
+  not a layering problem.
+- Rewriting subqueries into semi-joins and anti-joins would avoid nesting
+  plans in expressions altogether, but can't express `only` as a value or
+  `exists` under `or`. It remains a possible later optimization.
 - `Unresolved_column` holds a single row kind. The spike added a separate
   error for names inside subqueries; the real version should hold the whole
   scope instead.
 - Plan printing shows `exists(...)` rather than the subquery's plan.
-- There's no optimization: each subquery runs in full for every outer row.
+- There's no optimization: each subquery re-runs for every outer row.
+  `exists` stops at the first matching row, because the row sequence is
+  lazy, but `not exists` with no match, and `in`, read the whole subquery.
+- The naive evaluation isn't locked in. `translate` can later choose better
+  strategies, as it already does for key lookups. In rising order of
+  effort: run an uncorrelated subquery once, treat outer references as
+  constants so the key rewrite applies inside a subquery, and rewrite
+  `exists`, `not exists` and `in` into semi-joins and anti-joins backed by
+  a hash join. The design doc's rules that subqueries are read-only, and
+  that `only` may fail regardless of short-circuiting, keep those rewrites
+  allowed.
 
 ## Phase 2: Minimal new surface
 
-2. **AST and parser for the expression language**: scalars, qualified names,
-   comparisons, `and`, `or`, `not` and `in`.
-3. **Calls with parentheses**, named arguments, and removing the pipe while
-   parsing.
-4. **Calls without parentheses**: the whitespace rule, bare names after `|`,
+A thin slice first, so the new syntax runs end to end from the first commit,
+then the language grows one piece at a time. Until literals arrive, the
+end-to-end tests get their data from the existing test fixtures.
+
+2. **A table name, end to end**: the new library, an AST holding only a
+   name, a parser for a bare name, lowering to `Scan`, and `` `Ra_next ``
+   wired into the REPL and CLI behind a hidden flag. `users` runs.
+3. **Calls with parentheses**: the generic `Call` node, positional and named
+   arguments, and lowering a call to an operator by name, checking argument
+   kinds and labels. `cross(users, orders)` is the first operator, since it
+   needs no expressions.
+4. **The pipe**, removed while parsing: `users | cross(orders)`.
+5. **The expression language and `restrict`**: scalars, qualified names,
+   comparisons, `and`, `or` and `not`. `in` waits for subqueries.
+6. **Calls without parentheses**: the whitespace rule, bare names after `|`,
    and their parse errors ("a call inside an argument needs parentheses",
    and the "`restrict(` with no space" message).
-5. **Lowering table names and the query operators** (`restrict`, `project`,
-   `cross`, `join`, `type`): matching a call to an operator, and checking
-   argument kinds and labels.
-6. **Wire `` `Ra_next `` into the REPL and CLI** behind a hidden flag.
+7. **The remaining query operators**: `project`, `join` and `type`.
 
 ## Phase 3: Features, one at a time
 
 Each step runs from parser to evaluation, making the underlying changes the
-feature needs. Literals come first because later end-to-end tests need data.
+feature needs. Literals come first so the rest of Phase 3's end-to-end tests
+can bring their own data.
 
-7. **Row and relation literals**: rows, relations with named rows, and
-   positional relations with a heading.
-8. **Type literals**: row and relation types, `key`, and empty relations.
-9. **`insert into:`** with a relation or row subject, matching attributes by
-   bare name, ignoring qualifiers, with an error when two bare names
-   collide. This replaces the `reject_qualified_source_for_target` "pipe
-   through unqualify" rule in `row_writer.ml`. Includes the "expected a
-   table reference" check.
-10. **`create` and `drop`**: `create` from a relation or a relation type,
+8. **Row and relation literals**: rows, relations with named rows, and
+   positional relations with a heading. Likely one commit for each.
+9. **Type literals**: row and relation types, `key`, and empty relations.
+10. **`insert into:`** with a relation or row subject, matching attributes by
+    bare name, ignoring qualifiers, with an error when two bare names
+    collide. This replaces the `reject_qualified_source_for_target` "pipe
+    through unqualify" rule in `row_writer.ml`. Includes the "expected a
+    table reference" check. The matching is shared code, so the old
+    syntax's tests for the rejection error change too.
+11. **`create` and `drop`**: `create` from a relation or a relation type,
     including `x | type | create t`, whose type typecheck works out before
     running. Errors when the type has no key, for a row type, and for a
     built-in name.
-11. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
+12. **The `tables` value**: a leaf that returns `[{name: string}]`. The old
     `Catalog_source` and `Tables` go when the old surface does.
-12. **Keys survive where provable**: `project` keeps the key if the key
+13. **Keys survive where provable**: `project` keeps the key if the key
     attribute survives, and `restrict` keeps it. `Projection.resolve`
-    empties the key today.
-13. **`as` in `project`**: a `Rename` operator in `Logical`, `Physical` and
+    empties the key today. This changes the old syntax's behaviour too, so
+    some of its tests change.
+14. **`as` in `project`**: a `Rename` operator in `Logical`, `Physical` and
     `Eval`, plus the parse error for `as` where it isn't allowed.
-14. **`as` on a relation**: a `Requalify` operator, for self-joins.
-15. **The scope stack**: typecheck and evaluation resolve names against a
+15. **`as` on a relation**: a `Requalify` operator, for self-joins.
+16. **Move expression evaluation into `execution`** (preparatory refactor,
+    no behaviour change, covered by the existing tests).
+    `Expression.resolve` moves from `core` into a new
+    `Eval_expression` module. `core` keeps the expression type, name
+    resolution and printing. Once subqueries arrive, evaluating an
+    expression has to run plans, which `core` can't do. In `execution`,
+    `Eval_expression` receives the recursive evaluator the same way the
+    operators do, through `Eval_recurse`, so there's no special callback.
+17. **Make expressions generic over the subquery type** (preparatory
+    refactor, no behaviour change, covered by the existing tests):
+    `'plan Expression.t` and
+    `map_subqueries`, with `Logical` and `Physical` each filling in their
+    own plan type. This touches many files but changes few lines in each,
+    as in the spike. The `Exists` case arrives with step 19.
+18. **The scope stack**: typecheck and evaluation resolve names against a
     stack of rows. A bare name only looks in the innermost row, and a
     qualified name finds the innermost row with that qualifier. Adds the
-    "qualify it to refer to an enclosing row" error. Shaped by the spike.
-16. **`exists`**, re-evaluated once per outer row. No optimization.
-17. **`in`**, which needs exactly one attribute.
-18. **`only`**, which needs one attribute and gives a runtime error unless
+    "qualify it to refer to an enclosing row" error, and `Unresolved_column`
+    holds the whole scope rather than one row kind. Shaped by the spike.
+    Unit tests only: no syntax reaches an enclosing row until step 19.
+19. **`exists`**, re-evaluated once per outer row. No optimization.
+    Includes the typecheck error for a write inside a subquery, since this
+    is where subqueries first appear, and plan printing that shows the
+    subquery's plan.
+20. **`in`**, which needs exactly one attribute. Adds `in` to the expression
+    parser as an infix operator.
+21. **`only`**, which needs one attribute and gives a runtime error unless
     there's exactly one row.
 
 ## Phase 4: Output and the REPL
 
-19. **A new printer for the literal syntax**: bare names unless they
+22. **A new printer for the literal syntax**: bare names unless they
     collide, types only for an empty relation, the key marked, and aligned
-    columns. It goes in a new module, used only by `` `Ra_next ``.
-20. **Multi-line input**: count brackets while ignoring strings, continue
+    columns. It goes in a new module, used only by `` `Ra_next ``. End-to-end
+    tests that assert rows are unaffected; tests that assert printed REPL
+    output change.
+23. **Multi-line input**: count brackets while ignoring strings, continue
     when a line ends with `|` or `,`, show the `.. ` prompt, and store one
     history entry per query. This belongs in `Repl.run` and the reader.
 
 ## Phase 5: Switching over
 
-21. Move `test_pipeline`, `test_repl` and `test_dovetail` to the new syntax,
+24. Move `test_pipeline`, `test_repl` and `test_dovetail` to the new syntax,
     a few at a time.
-22. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
+25. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
     honest.
-23. Make the new syntax the default. Delete the old AST, parser and
+26. Make the new syntax the default. Delete the old AST, parser and
     lowering, `Unqualify`, `Catalog_source` and `Tables`. Move
     `lib/surface_ra_next/` into `lib/surface_ra/`.
-24. Update the `docs/claude/` navigation docs, and change the status line of
-    the design doc.
+27. Finish the navigation docs for the switch-over (the library rename and
+    the deleted modules), and change the status lines of both RA docs.
 
 ## Risks
 
-- **The spike's outcome may reshape Phase 3.** If expressions can't easily
-  hold subplans, steps 15 to 18 change, and possibly step 2's AST.
 - **Spacing rule in angstrom.** angstrom has no separate tokenizer, so
   telling `name(` from `name (` means handling whitespace carefully only at
-  the start of a stage. That's doable, but step 4 may need splitting.
-- **Size limit.** Steps 7, 10, 21 and 23 are likely to go over the size
-  limit and may need splitting.
+  the start of a stage. That's doable, but step 6 may need splitting.
+- **Size limit.** Steps 8, 11, 22, 24 and 26 are likely to span several
+  commits.

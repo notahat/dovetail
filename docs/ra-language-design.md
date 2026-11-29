@@ -426,6 +426,18 @@ do from the start:
 A relation is never converted to a scalar implicitly, as SQL does with scalar
 subqueries; `only` makes it explicit.
 
+Two rules leave the implementation free to evaluate subqueries however is
+fastest, whether by re-running them per row, running them once, or rewriting
+them into joins:
+
+- **Subqueries are read-only.** A subquery can't contain `insert`, `create`
+  or `drop`, so how many times it runs is never visible. The typechecker
+  rejects a write inside a subquery.
+- **`only` may fail even where short-circuiting would skip it.** In
+  `x > 5 and price = only(...)`, the `only` may be evaluated for rows that
+  fail `x > 5`, and its error reported. A query is correct only if every
+  `only` in it would succeed. SQL treats scalar subqueries the same way.
+
 Everything else (aggregates, `extend`, `union`, set difference, arithmetic)
 waits. Aggregates bring their own design question, grouping, and are what
 scalar subqueries are mainly for.
@@ -623,6 +635,8 @@ place to teach them. These need their own messages:
   built-in name".
 - `only` on a relation without exactly one row: "only: expected one row, got
   3".
+- A write inside a subquery: "exists: a subquery can't insert, create or
+  drop", naming whichever of `exists`, `in` or `only` holds it.
 - A bare name that only exists in an enclosing row: "no attribute
   `author_id`; qualify it to refer to an enclosing row".
 - A row where an operator needs a relation: "restrict: expected a relation,
