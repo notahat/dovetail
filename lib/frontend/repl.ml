@@ -37,7 +37,13 @@ let parse_then_lower parse lower line =
    type unifies here even though the parse/lower pair differs by surface. *)
 let parse_and_lower surface line =
   match surface with
-  | `Ra -> parse_then_lower Surface_ra.Parser.parse Surface_ra.Lower.lower line
+  | `Ra ->
+      let parse line =
+        Result.map_error
+          (fun (error : Surface_ra.Parser.error) -> error.message)
+          (Surface_ra.Parser.parse line)
+      in
+      parse_then_lower parse Surface_ra.Lower.lower line
   | `Sql ->
       parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
 

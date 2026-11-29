@@ -74,10 +74,13 @@
     operators, is ignored. The parser doesn't know which functions exist;
     {!Lower} checks that. *)
 
-type error = string
-(** A parse error message, naming the first thing that went wrong, such as
-    ["expected ')'"] or ["\"and\" is a reserved word"]. It carries no position.
-*)
+type error = { message : string; offset : int }
+(** A parse error. [message] names the first thing that went wrong, such as
+    ["expected ')'"] or ["\"and\" is a reserved word"]. [offset] is the byte
+    offset into the input where parsing failed, counting from 0, with line
+    breaks counted like any other character. It is the input's length when the
+    input ended too soon. A failure found only after reading a whole word, such
+    as a reserved word, is placed just after the word. *)
 
 val parse : string -> (Ast.t, error) result
 (** [parse input] parses [input] as a complete query. The whole input must be

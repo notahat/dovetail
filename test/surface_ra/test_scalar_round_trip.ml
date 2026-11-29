@@ -26,7 +26,8 @@ let check_round_trip (value : Scalar.value) =
         (Printf.sprintf "round trip of %S" printed)
         value parsed_value
   | Ok _ -> Alcotest.failf "%S parsed to something other than a literal" printed
-  | Error message -> Alcotest.failf "%S failed to parse: %s" printed message
+  | Error { message; _ } ->
+      Alcotest.failf "%S failed to parse: %s" printed message
 
 let test_round_trip_int64_positive () = check_round_trip (Scalar.Int64 42L)
 let test_round_trip_int64_negative () = check_round_trip (Scalar.Int64 (-7L))

@@ -304,7 +304,9 @@ steps 28 to 31 needs multi-line input.
     - **32a. Parse errors carry an offset.** `Parser.error` becomes
       `{ message; offset }`, the byte offset where parsing failed, read from
       angstrom's `Unbuffered` failure state rather than `Buffered`'s. The
-      REPL still prints only the message. Unit tests only.
+      REPL still prints only the message. Unit tests only. **Done.** The
+      leftover-character error now peeks rather than reads, so it points
+      at the character.
     - **32b. The REPL points at the error.** After `parse error: ...`, the
       REPL prints the line holding the offset, indented two spaces, and a
       `^` under the failing column. A small pure module in `frontend` finds
@@ -351,6 +353,10 @@ Parse errors:
   some errors are vague: `[{id: int64}, {id: 1}]` reports "expected ']'".
 - `as` isn't parsed on a pipeline head without parentheses: `users as u |
   ...` needs `(users as u) | ...`.
+- An error found after reading a whole word, such as a reserved word or "a
+  call inside an argument needs parentheses", is placed just after the
+  word rather than at its start, since angstrom can't fail at an earlier
+  offset.
 
 Literals:
 

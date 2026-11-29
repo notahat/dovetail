@@ -366,7 +366,7 @@ let test_type_over_type_raises_at_lower () =
   let ast =
     match Surface_ra.Parser.parse "users | type | type" with
     | Ok plan -> plan
-    | Error message -> Alcotest.failf "parse failed: %s" message
+    | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a type"
     (Failure "type: input is already a type") (fun () ->
@@ -459,7 +459,7 @@ let test_row_literal_type_over_type_raises_at_lower () =
   let ast =
     match Surface_ra.Parser.parse "{id: 1} | type | type" with
     | Ok plan -> plan
-    | Error message -> Alcotest.failf "parse failed: %s" message
+    | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a row's type"
     (Failure "type: input is already a type") (fun () ->
@@ -529,7 +529,7 @@ let render_query_against_fixture query =
       let ast =
         match Surface_ra.Parser.parse query with
         | Ok plan -> plan
-        | Error message -> Alcotest.failf "parse failed: %s" message
+        | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
       in
       let logical = Surface_ra.Lower.lower ast in
       let catalog = make_catalog environment transaction in
@@ -558,7 +558,7 @@ let test_scalar_literal_type_over_type_raises_at_lower () =
   let ast =
     match Surface_ra.Parser.parse "42 | type | type" with
     | Ok plan -> plan
-    | Error message -> Alcotest.failf "parse failed: %s" message
+    | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
   in
   Alcotest.check_raises "type applied to a scalar's type"
     (Failure "type: input is already a type") (fun () ->

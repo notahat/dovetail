@@ -85,7 +85,7 @@ let ast_testable : Ast.t Alcotest.testable =
 let check_parses_to label expected input =
   match Parser.parse input with
   | Ok ast -> Alcotest.check ast_testable label expected ast
-  | Error message ->
+  | Error { message; _ } ->
       Alcotest.failf "%s: expected Ok, got Error %S" label message
 
 let check_rejects label input =
@@ -96,7 +96,13 @@ let check_rejects label input =
 let check_rejects_with label expected_message input =
   match Parser.parse input with
   | Ok _ -> Alcotest.failf "%s: expected a parse error for %S" label input
-  | Error message -> Alcotest.(check string) label expected_message message
+  | Error { message; _ } ->
+      Alcotest.(check string) label expected_message message
+
+let check_fails_at label expected_offset input =
+  match Parser.parse input with
+  | Ok _ -> Alcotest.failf "%s: expected a parse error for %S" label input
+  | Error { offset; _ } -> Alcotest.(check int) label expected_offset offset
 
 let positional value : Ast.argument = { label = None; value }
 let named label value : Ast.argument = { label = Some label; value }
@@ -459,6 +465,21 @@ let test_reports_an_unterminated_string () =
 
 let test_reports_a_minus_sign_without_digits () =
   check_rejects_with "minus" "expected a digit" "users | restrict(id = -x)"
+
+let test_reports_where_trailing_input_starts () =
+  check_fails_at "trailing" 5 "users;"
+
+let test_reports_where_a_value_was_expected () =
+  check_fails_at "after comparison" 22 "users | restrict(id = )"
+
+let test_reports_the_end_of_input_for_a_missing_parenthesis () =
+  check_fails_at "call" 19 "cross(users, orders"
+
+let test_counts_line_breaks_in_the_offset () =
+  check_fails_at "second line" 6 "users\n;"
+
+let test_places_a_reserved_word_error_just_after_the_word () =
+  check_fails_at "reserved word" 16 "cross(users, and)"
 
 let call name arguments : Ast.t =
   Call { name; arguments = List.map positional arguments }
@@ -945,6 +966,17 @@ let () =
             test_reports_an_unterminated_string;
           Alcotest.test_case "reports a minus sign without digits" `Quick
             test_reports_a_minus_sign_without_digits;
+          Alcotest.test_case "reports where trailing input starts" `Quick
+            test_reports_where_trailing_input_starts;
+          Alcotest.test_case "reports where a value was expected" `Quick
+            test_reports_where_a_value_was_expected;
+          Alcotest.test_case
+            "reports the end of input for a missing parenthesis" `Quick
+            test_reports_the_end_of_input_for_a_missing_parenthesis;
+          Alcotest.test_case "counts line breaks in the offset" `Quick
+            test_counts_line_breaks_in_the_offset;
+          Alcotest.test_case "places a reserved word error just after the word"
+            `Quick test_places_a_reserved_word_error_just_after_the_word;
         ] );
       ( "as",
         [

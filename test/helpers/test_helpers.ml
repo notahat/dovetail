@@ -145,7 +145,7 @@ let make_catalog environment transaction table_name =
 let lower_query query =
   match Surface_ra.Parser.parse query with
   | Ok ast -> Surface_ra.Lower.lower ast
-  | Error message -> Alcotest.failf "parse failed: %s" message
+  | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
 
 (* Typecheck [logical] against the stored catalog and translate it, as the
    REPL does. Raises [Failure] carrying the rendered errors, joined by
