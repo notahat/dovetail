@@ -171,12 +171,13 @@ cleanups that make `in` and `only` smaller.
       subquery as it does `exists`'s, and gives `only` no known type yet.
       Unit tests only, with no syntax yet. **Done.**
     - **26c. Typecheck refactor** (no change in behaviour, covered by the
-      existing tests): `expression_kind` takes the catalog, and
-      `In_subquery_attribute_count` becomes `Subquery_attribute_count
-      { function_name; count }`, so `only` can reuse it.
+      existing tests): `In_subquery_attribute_count` becomes
+      `Subquery_attribute_count { function_name; count }`, so `only` can
+      reuse it. **Done.**
     - **26d. Typecheck's `only` checks**: exactly one attribute, and that
       attribute's type as `only`'s type, so `year > only(...)` is checked
-      like any comparison. Unit tests only.
+      like any comparison. `expression_kind` takes the catalog here, since
+      `only` is the first case to read it. Unit tests only.
     - **26e. The syntax**: lowering an `only(r)` call, which the parser
       already reads, `describe` calling it an expression, and an
       end-to-end test.

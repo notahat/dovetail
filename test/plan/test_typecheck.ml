@@ -1702,10 +1702,10 @@ let test_in_reports_a_subquery_with_two_attributes () =
       (Scan { table = "purchases" })
   in
   let expected : Typecheck.error list =
-    [ In_subquery_attribute_count { count = 2 } ]
+    [ Subquery_attribute_count { function_name = "in"; count = 2 } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an In_subquery_attribute_count error"
+  | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
   | Error errors ->
       Alcotest.(check error_list_testable) "attribute count" expected errors
 
@@ -1713,7 +1713,8 @@ let test_in_attribute_count_renders_with_in_prefix () =
   Alcotest.(check string)
     "rendered attribute count error"
     "in: expected a subquery with one attribute, got 2"
-    (Typecheck.render (In_subquery_attribute_count { count = 2 }))
+    (Typecheck.render
+       (Subquery_attribute_count { function_name = "in"; count = 2 }))
 
 let test_in_reports_a_value_of_another_type () =
   let value : Logical.t Expression.t =

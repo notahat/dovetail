@@ -357,7 +357,10 @@ and check_in_attribute ~catalog ~scope ~value subquery : error list =
           ]
       | Some _ | None -> [])
   | attributes ->
-      [ In_subquery_attribute_count { count = List.length attributes } ]
+      [
+        Subquery_attribute_count
+          { function_name = "in"; count = List.length attributes };
+      ]
 
 let typecheck ~catalog plan =
   match collect_errors ~catalog ~enclosing:[] plan with

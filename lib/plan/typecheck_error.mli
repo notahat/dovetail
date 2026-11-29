@@ -219,10 +219,13 @@ type t =
           [function_name] is the function that holds it, such as [exists]. The
           renderer turns it into
           [<function_name>: a subquery can't insert, create or drop]. *)
-  | In_subquery_attribute_count of { count : int }
-      (** An [in]'s subquery has [count] attributes rather than one. Checked
-          only when the subquery has no errors of its own. The renderer turns it
-          into [in: expected a subquery with one attribute, got <count>]. *)
+  | Subquery_attribute_count of { function_name : string; count : int }
+      (** A subquery that must give one value per row, such as an [in]'s, has
+          [count] attributes rather than one. [function_name] is the function
+          that holds it. Checked only when the subquery has no errors of its
+          own. The renderer turns it into
+          [<function_name>: expected a subquery with one attribute, got <count>].
+      *)
   | In_kind_mismatch of {
       value : Logical.t Expression.t;
       value_kind : Scalar.kind;
