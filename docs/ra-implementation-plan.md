@@ -2,7 +2,7 @@
 
 Status: done, through step 32: the new syntax is the REPL's only RA
 language, the old surface is deleted, and queries can span lines. What's
-left is steps 33 to 36, from a review against the design doc, and the rough
+left is steps 34 to 36, from a review against the design doc, and the rough
 edges listed at the end. Steps marked **Done** are
 complete. This plans how to build
 the language described in [`ra-language-design.md`](ra-language-design.md),
@@ -379,7 +379,9 @@ A review of the finished code against the design doc found these.
       name, as it does the fields. This is over the usual size, at about 25
       files, because every test that builds a key changes with the type, but
       most are one-line edits. It changes the stored catalog format, so
-      existing environments have to be recreated.
+      existing environments have to be recreated. **Done**, so step 33 is
+      done. A repeated key value's error now gives the key's qualifier too,
+      as in "more than one row has b.id = 2", as do `create`'s key errors.
 34. **Reserve `let`.** The design reserves it now so `let` bindings can
     arrive without breaking queries, but `{let: 1}` parses today. One entry
     in `Parser.reserved_words`.

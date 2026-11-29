@@ -27,11 +27,14 @@ let test_prints_rows_under_a_heading_of_names () =
 
 let test_marks_the_key () =
   check_prints "key" "{id key, name}[\n  (1, \"Alice\")\n]"
-    (relation ~key:[ "id" ] id_and_name [ [ Int64 1L; String "Alice" ] ])
+    (relation
+       ~key:[ { qualifier = None; name = "id" } ]
+       id_and_name
+       [ [ Int64 1L; String "Alice" ] ])
 
 let test_prints_types_for_an_empty_relation () =
   check_prints "empty" "{id: int64 key, name: string}[]"
-    (relation ~key:[ "id" ] id_and_name [])
+    (relation ~key:[ { qualifier = None; name = "id" } ] id_and_name [])
 
 let test_qualifies_only_names_that_collide () =
   check_prints "collision"
@@ -84,7 +87,7 @@ let relation_type ?(key = []) fields : [ `Bag ] Term.t =
 
 let test_prints_a_relation_type_in_brackets () =
   check_prints "relation type" "[{id: int64 key, name: string}]"
-    (relation_type ~key:[ "id" ] id_and_name)
+    (relation_type ~key:[ { qualifier = None; name = "id" } ] id_and_name)
 
 let test_qualifies_only_colliding_names_in_a_relation_type () =
   check_prints "collision" "[{users.id: int64, name: string, orders.id: int64}]"
@@ -92,6 +95,15 @@ let test_qualifies_only_colliding_names_in_a_relation_type () =
        [
          field ~qualifier:"users" "id" Int64;
          field ~qualifier:"users" "name" String;
+         field ~qualifier:"orders" "id" Int64;
+       ])
+
+let test_marks_only_the_key_when_names_collide () =
+  check_prints "collision" "[{users.id: int64, orders.id: int64 key}]"
+    (relation_type
+       ~key:[ { qualifier = Some "orders"; name = "id" } ]
+       [
+         field ~qualifier:"users" "id" Int64;
          field ~qualifier:"orders" "id" Int64;
        ])
 
@@ -143,6 +155,8 @@ let () =
             test_prints_a_relation_type_in_brackets;
           Alcotest.test_case "qualifies only colliding names in a relation type"
             `Quick test_qualifies_only_colliding_names_in_a_relation_type;
+          Alcotest.test_case "marks only the key when names collide" `Quick
+            test_marks_only_the_key_when_names_collide;
           Alcotest.test_case "prints a row type in braces" `Quick
             test_prints_a_row_type_in_braces;
           Alcotest.test_case "prints a row with named values" `Quick

@@ -23,7 +23,10 @@ let id_row_kind : Row.kind = [ { name = "id"; kind = Int64; qualifier = None } ]
 let test_relation_type_literal_yields_its_relation_type () =
   with_environment_and_transaction @@ fun environment transaction ->
   let kind : Relation.kind =
-    { row_kind = id_row_kind; refinements = [ Primary_key [ "id" ] ] }
+    {
+      row_kind = id_row_kind;
+      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+    }
   in
   Eval.eval_read environment transaction (Relation_type_literal kind) (function
     | Term.Relation_kind yielded ->

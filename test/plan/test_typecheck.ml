@@ -5,6 +5,7 @@
     form for each error class. *)
 
 open Dovetail_plan
+open Test_helpers
 open Dovetail_core
 
 let empty_catalog : Catalog.kind = { relation_kinds = [] }
@@ -28,7 +29,7 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 (* Build an [Insert] of a [Relation_literal] whose [kind] is derived from the
@@ -125,19 +126,13 @@ let test_insert_with_both_missing_and_unknown_renders_both_halves () =
 
 (* [orders_kind]'s columns, qualified to "orders_archive" instead. *)
 let orders_archive_kind : Relation.kind =
-  {
-    orders_kind with
-    row_kind =
-      List.map
-        (fun (field : Row.field) -> { field with qualifier = Some "archive" })
-        orders_kind.row_kind;
-  }
+  Result.get_ok (Relation.requalify_kind ~qualifier:"archive" orders_kind)
 
 (* A table whose only column shares a bare name with [orders]' [id]. *)
 let users_kind : Relation.kind =
   {
     row_kind = [ { name = "id"; kind = Int64; qualifier = Some "users" } ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let insert_catalog : Catalog.kind =
@@ -283,7 +278,7 @@ let test_create_of_existing_table_reports_structured_error () =
   let new_table_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ "id" ] ];
+      refinements = [ Primary_key [ row_column_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -926,7 +921,7 @@ let keyed_on_id : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ row_column_reference "id" ] ];
   }
 
 let test_relation_literal_with_a_repeated_key_reports_structured_error () =
@@ -943,7 +938,10 @@ let test_relation_literal_with_a_repeated_key_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Relation_literal_repeated_key { key = [ ("id", Scalar.Int64 1L) ] } ]
+    [
+      Relation_literal_repeated_key
+        { key = [ (row_column_reference "id", Scalar.Int64 1L) ] };
+    ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Relation_literal_repeated_key error"
@@ -965,7 +963,10 @@ let test_relation_literal_reports_each_repeated_key_once () =
       }
   in
   let expected : Typecheck.error list =
-    [ Relation_literal_repeated_key { key = [ ("id", Scalar.Int64 1L) ] } ]
+    [
+      Relation_literal_repeated_key
+        { key = [ (row_column_reference "id", Scalar.Int64 1L) ] };
+    ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Relation_literal_repeated_key error"
@@ -976,7 +977,13 @@ let test_relation_literal_reports_each_repeated_key_once () =
 let test_relation_literal_repeated_key_renders_the_key () =
   let error : Typecheck.error =
     Relation_literal_repeated_key
-      { key = [ ("id", Scalar.Int64 1L); ("name", Scalar.String "Alice") ] }
+      {
+        key =
+          [
+            (row_column_reference "id", Scalar.Int64 1L);
+            (row_column_reference "name", Scalar.String "Alice");
+          ];
+      }
   in
   Alcotest.(check string)
     "rendered repeated key"
@@ -1009,7 +1016,7 @@ let test_relation_literal_with_an_unknown_key_column_reports_structured_error ()
         kind =
           {
             row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-            refinements = [ Primary_key [ "bogus" ] ];
+            refinements = [ Primary_key [ row_column_reference "bogus" ] ];
           };
         rows = [ [ Scalar.Int64 1L ] ];
       }
@@ -1402,7 +1409,8 @@ let test_create_table_from_a_qualified_source_matches_bare_names () =
                 { name = "id"; kind = Int64; qualifier = Some "users" };
                 { name = "id"; kind = Int64; qualifier = Some "orders" };
               ];
-            refinements = [ Primary_key [ "id" ] ];
+            refinements =
+              [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
           };
         rows = [];
       }
@@ -1889,12 +1897,15 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ row_column_reference "id" ] ];
   }
 
 let test_create_table_empty_with_no_fields_reports_structured_error () =
   let kind : Relation.kind =
-    { row_kind = []; refinements = [ Primary_key [ "id" ] ] }
+    {
+      row_kind = [];
+      refinements = [ Primary_key [ row_column_reference "id" ] ];
+    }
   in
   let plan : Logical.t =
     Create_table { table_name = "widgets"; source = Relation_type_literal kind }
@@ -1924,7 +1935,7 @@ let test_create_table_empty_with_duplicate_field_reports_structured_error () =
           { name = "id"; kind = Int64; qualifier = None };
           { name = "id"; kind = String; qualifier = None };
         ];
-      refinements = [ Primary_key [ "id" ] ];
+      refinements = [ Primary_key [ row_column_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -1983,7 +1994,7 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ "missing" ] ];
+      refinements = [ Primary_key [ row_column_reference "missing" ] ];
     }
   in
   let plan : Logical.t =
@@ -2022,7 +2033,8 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
           { name = "id"; kind = Int64; qualifier = None };
           { name = "name"; kind = String; qualifier = None };
         ];
-      refinements = [ Primary_key [ "id"; "id" ] ];
+      refinements =
+        [ Primary_key [ row_column_reference "id"; row_column_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -2062,7 +2074,13 @@ let typecheck_create_errors (kind : Relation.kind) =
 
 let test_create_table_with_a_composite_key_reports_it () =
   let kind =
-    { widgets_kind with refinements = [ Primary_key [ "id"; "name" ] ] }
+    {
+      widgets_kind with
+      refinements =
+        [
+          Primary_key [ row_column_reference "id"; row_column_reference "name" ];
+        ];
+    }
   in
   Alcotest.(check error_list_testable)
     "structured composite key"
@@ -2084,7 +2102,12 @@ let test_create_table_composite_key_renders_its_columns () =
     (Typecheck.render error)
 
 let test_create_table_with_a_string_key_reports_its_type () =
-  let kind = { widgets_kind with refinements = [ Primary_key [ "name" ] ] } in
+  let kind =
+    {
+      widgets_kind with
+      refinements = [ Primary_key [ row_column_reference "name" ] ];
+    }
+  in
   Alcotest.(check error_list_testable)
     "structured key type"
     [

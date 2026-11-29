@@ -43,9 +43,10 @@ let test_index_lookup_preserves_table_kind () =
      its primary-key refinement, so downstream operators see the same shape
      they would from a [FullScan]. *)
   let kind, _rows = evaluate_index_lookup ~table:"users" ~key:1L in
-  Alcotest.(check (list (list string)))
-    "primary key carried through" [ [ "id" ] ]
-    (List.map (function Relation.Primary_key keys -> keys) kind.refinements);
+  Alcotest.(check (list string))
+    "primary key carried through" [ "users.id" ]
+    (List.map Row.format_column_reference
+       (Relation.primary_key_references kind));
   let field_names =
     List.map (fun (field : Row.field) -> field.name) kind.row_kind
   in

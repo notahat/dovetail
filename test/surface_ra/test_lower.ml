@@ -585,7 +585,7 @@ let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
                  { qualifier = None; name = "id"; kind = Int64 };
                  { qualifier = None; name = "name"; kind = String };
                ];
-             refinements = [ Primary_key [ "id" ] ];
+             refinements = [ Primary_key [ id ] ];
            };
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
        })
@@ -667,7 +667,7 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
          kind =
            {
              row_kind = [ { qualifier = None; name = "id"; kind = Int64 } ];
-             refinements = [ Primary_key [ "id" ] ];
+             refinements = [ Primary_key [ id ] ];
            };
          rows = [];
        })
@@ -704,6 +704,30 @@ let test_rejects_a_row_type_with_a_repeated_attribute () =
   check_lowering_fails "repeated" "row type: attribute id appears twice"
     (Row_type [ (id, Int64); (id, String) ])
 
+let test_keeps_the_qualifier_of_a_key () =
+  let users_id : Dovetail_core.Row.column_reference =
+    { qualifier = Some "users"; name = "id" }
+  in
+  let orders_id : Dovetail_core.Row.column_reference =
+    { qualifier = Some "orders"; name = "id" }
+  in
+  Alcotest.check logical_testable "[{users.id: int64, orders.id: int64 key}]"
+    (Relation_type_literal
+       {
+         row_kind =
+           [
+             { qualifier = Some "users"; name = "id"; kind = Int64 };
+             { qualifier = Some "orders"; name = "id"; kind = Int64 };
+           ];
+         refinements = [ Primary_key [ orders_id ] ];
+       })
+    (Lower.lower
+       (Relation_type
+          {
+            attribute_types = [ (users_id, Int64); (orders_id, Int64) ];
+            key = [ orders_id ];
+          }))
+
 let test_lowers_a_relation_type_to_a_relation_type_literal () =
   Alcotest.check logical_testable "[{id: int64 key, name: string}]"
     (Relation_type_literal
@@ -713,7 +737,7 @@ let test_lowers_a_relation_type_to_a_relation_type_literal () =
              { qualifier = None; name = "id"; kind = Int64 };
              { qualifier = None; name = "name"; kind = String };
            ];
-         refinements = [ Primary_key [ "id" ] ];
+         refinements = [ Primary_key [ id ] ];
        })
     (Lower.lower
        (Relation_type
@@ -961,6 +985,8 @@ let () =
             `Quick test_rejects_a_row_type_with_a_repeated_attribute;
           Alcotest.test_case "lowers a relation type to a relation type literal"
             `Quick test_lowers_a_relation_type_to_a_relation_type_literal;
+          Alcotest.test_case "keeps the qualifier of a key" `Quick
+            test_keeps_the_qualifier_of_a_key;
           Alcotest.test_case "rejects a relation type with a repeated attribute"
             `Quick test_rejects_a_relation_type_with_a_repeated_attribute;
           Alcotest.test_case "rejects the type of a type literal" `Quick

@@ -43,7 +43,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Value of an expression outside any row | `Eval_expression.evaluate` (`execution/eval_expression.ml`) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |
-| Primary key (the only refinement) | `Relation.Primary_key of string list`; `Relation.primary_key_fields` finds its fields and their positions |
+| Primary key (the only refinement) | `Relation.Primary_key of Row.column_reference list`, each matching a field's qualifier and name exactly (`Row.reference_of_field`); `Relation.primary_key_fields` finds its fields and their positions |
 | Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |
 | Split/assemble row by PK vs non-PK | `Relation.split_row` / `assemble_row` |
 | Catalog: table-name → relation kind | `Catalog.kind` (`core/catalog.ml`) |
@@ -182,7 +182,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
-- **Primary keys.** Core type allows `Primary_key of string list`
+- **Primary keys.** Core type allows `Primary_key of Row.column_reference list`
   (multi-column, any kind); `Relation.split_row`/`assemble_row` handle
   composites. But **storage encodes single-column `Int64` PK only**
   (`Row_codec.check_key_shape`, `TODO(composite-pk)`),

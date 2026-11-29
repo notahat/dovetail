@@ -10,7 +10,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let users_rows : Row.value list =
@@ -31,7 +31,7 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 let orders_rows : Row.value list =

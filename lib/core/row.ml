@@ -10,8 +10,10 @@ let format_column_reference = function
   | { qualifier = Some qualifier; name } -> qualifier ^ "." ^ name
   | { qualifier = None; name } -> name
 
-let format_field_name (field : field) =
-  format_column_reference { qualifier = field.qualifier; name = field.name }
+let reference_of_field (field : field) : column_reference =
+  { qualifier = field.qualifier; name = field.name }
+
+let format_field_name field = format_column_reference (reference_of_field field)
 
 (* Walk [row_kind], pairing each field with its zero-based position and
    keeping the ones whose name matches [name]. *)

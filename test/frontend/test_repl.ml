@@ -683,6 +683,51 @@ let test_rejects_a_repeated_key_value () =
   check_contains "repeated key" output
     "error: relation literal: more than one row has id = 1"
 
+let test_reads_back_a_type_with_a_qualified_key () =
+  let relation_type = "[{authors.id: int64, books.id: int64 key}]" in
+  Alcotest.(check string)
+    "round trip" relation_type
+    (first_result (run_with_input [ relation_type ]))
+
+let test_reads_back_a_relation_with_a_qualified_key () =
+  let relation = "{a.id key, b.id}[\n  (1, 2)\n]" in
+  Alcotest.(check string)
+    "round trip" relation
+    (first_result (run_with_input [ "{a.id key, b.id}[(1, 2)]" ]))
+
+let test_checks_a_qualified_key_for_repeated_values () =
+  let output =
+    run_with_input
+      [ "{a.id, b.id key}[(1, 2), (1, 3)]"; "{a.id, b.id key}[(1, 2), (3, 2)]" ]
+  in
+  check_contains "repeats outside the key are allowed" output
+    "{a.id, b.id key}[\n  (1, 2),\n  (1, 3)\n]";
+  check_contains "repeated key" output
+    "error: relation literal: more than one row has b.id = 2"
+
+let test_project_drops_a_key_whose_name_another_attribute_shares () =
+  let output =
+    run_with_input [ "{a.id key, b.id}[(1, 2)] | project b.id | type" ]
+  in
+  check_contains "no key" output "[{id: int64}]"
+
+let test_project_keeps_a_qualified_key () =
+  let output =
+    run_with_input [ "{a.id, b.id key}[(1, 2)] | project b.id, a.id | type" ]
+  in
+  check_contains "key kept" output "[{b.id: int64 key, a.id: int64}]"
+
+let test_as_keeps_the_key () =
+  let output = run_with_input [ "(users as u) | project id | type" ] in
+  check_contains "key kept" output "[{id: int64 key}]"
+
+let test_create_from_a_requalified_relation_keeps_the_key () =
+  let output =
+    run_with_input [ "(users as u) | create archive"; "archive | type" ]
+  in
+  check_contains "key kept" output
+    "[{id: int64 key, name: string, email: string, active: bool}]"
+
 (* The insert reports its count, and a later read in the same session sees
    the new row. *)
 let test_insert_into_writes_the_rows () =
@@ -1009,6 +1054,20 @@ let () =
             test_checks_values_against_declared_types;
           Alcotest.test_case "rejects a repeated key value" `Quick
             test_rejects_a_repeated_key_value;
+          Alcotest.test_case "reads back a type with a qualified key" `Quick
+            test_reads_back_a_type_with_a_qualified_key;
+          Alcotest.test_case "reads back a relation with a qualified key" `Quick
+            test_reads_back_a_relation_with_a_qualified_key;
+          Alcotest.test_case "checks a qualified key for repeated values" `Quick
+            test_checks_a_qualified_key_for_repeated_values;
+          Alcotest.test_case
+            "project drops a key whose name another attribute shares" `Quick
+            test_project_drops_a_key_whose_name_another_attribute_shares;
+          Alcotest.test_case "project keeps a qualified key" `Quick
+            test_project_keeps_a_qualified_key;
+          Alcotest.test_case "as keeps the key" `Quick test_as_keeps_the_key;
+          Alcotest.test_case "create from a requalified relation keeps the key"
+            `Quick test_create_from_a_requalified_relation_keeps_the_key;
           Alcotest.test_case "insert into writes the rows" `Quick
             test_insert_into_writes_the_rows;
           Alcotest.test_case "insert into writes a row" `Quick

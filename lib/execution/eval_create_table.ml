@@ -3,21 +3,16 @@ module Plan = Dovetail_plan
 open Dovetail_core
 
 (* Store a new table named [table_name] with [source_kind]'s columns and key,
-   each column qualified by the new table's name to match the rest of the
-   catalog, and return it. *)
-let create_new_table environment write_transaction ~table_name
-    (source_kind : Relation.kind) =
-  let target_kind : Relation.kind =
-    {
-      source_kind with
-      row_kind =
-        List.map
-          (fun (field : Row.field) ->
-            { field with qualifier = Some table_name })
-          source_kind.row_kind;
-    }
-  in
-  Storage.Table.create environment write_transaction ~table_name target_kind
+   both qualified by the new table's name to match the rest of the catalog,
+   and return it. *)
+let create_new_table environment write_transaction ~table_name source_kind =
+  match Relation.requalify_kind ~qualifier:table_name source_kind with
+  | Ok target_kind ->
+      Storage.Table.create environment write_transaction ~table_name target_kind
+  | Error _ ->
+      (* Typecheck rejects a [Create_table] whose columns repeat a bare
+         name. *)
+      assert false
 
 (* Evaluate [source], then create [table_name] from what it yields: an empty
    table for a relation type, or a seeded one for a relation. *)

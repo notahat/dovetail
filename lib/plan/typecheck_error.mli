@@ -127,7 +127,9 @@ type t =
   | Relation_literal_unknown_key_column of { column : string }
       (** A [Relation_literal]'s declared key names [column], which isn't one of
           its declared columns. *)
-  | Relation_literal_repeated_key of { key : (string * Scalar.value) list }
+  | Relation_literal_repeated_key of {
+      key : (Row.column_reference * Scalar.value) list;
+    }
       (** Two rows of a [Relation_literal] have the same key: each key column
           paired with the shared value, in key order. One error per repeated key
           value, however many rows share it. Not checked when the key names an

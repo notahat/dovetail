@@ -161,15 +161,7 @@ let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
    key. *)
 let key_refinements (key_attributes : Row.column_reference list) :
     Relation.refinement list =
-  match key_attributes with
-  | [] -> []
-  | _ ->
-      [
-        Primary_key
-          (List.map
-             (fun (attribute : Row.column_reference) -> attribute.name)
-             key_attributes);
-      ]
+  match key_attributes with [] -> [] | _ -> [ Primary_key key_attributes ]
 
 (* The attributes of [heading] marked [key]. *)
 let heading_key_attributes (heading : Ast.heading_attribute list) =

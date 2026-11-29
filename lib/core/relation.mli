@@ -16,8 +16,14 @@
 (** A constraint that a relation's contents must satisfy, beyond its row shape.
     The list of refinements on a {!kind} grows as new kinds of constraint arrive
     (uniqueness, check expressions, cardinality bounds, …); for now only the
-    primary key is represented. *)
-type refinement = Primary_key of string list
+    primary key is represented.
+
+    Each reference in a [Primary_key] has exactly the qualifier and name of one
+    of the relation's fields. A bare reference names a field with no qualifier,
+    rather than any field with that name, so a key is never ambiguous when
+    fields share a bare name. Anything that changes a field's qualifier or name
+    must change the key to match. *)
+type refinement = Primary_key of Row.column_reference list
 
 type kind = { row_kind : Row.kind; refinements : refinement list }
 (** The shape and refinements of a relation: a {!Row.kind} declaring the row
@@ -31,10 +37,11 @@ type 'tag t = {
 (** A relation tagged with its multiplicity semantics: a {!kind} describing the
     row shape and refinements, plus a lazy sequence of rows in that shape. *)
 
-val primary_key_names : kind -> string list
-(** [primary_key_names kind] returns the primary-key column names from [kind]'s
-    refinements, in declared order, or the empty list when no [Primary_key]
-    refinement is present. *)
+val primary_key_references : kind -> Row.column_reference list
+(** [primary_key_references kind] returns references to the primary-key columns
+    from [kind]'s refinements, in declared order, or the empty list when no
+    [Primary_key] refinement is present. Unlike {!primary_key_fields}, it
+    doesn't need the columns to exist. *)
 
 val primary_key_fields : kind -> (int * Row.field) list
 (** [primary_key_fields kind] returns the fields that make up [kind]'s primary
@@ -45,9 +52,9 @@ val primary_key_fields : kind -> (int * Row.field) list
     guarantees. A violation fails with [assert false]. *)
 
 val requalify_kind : qualifier:string -> kind -> (kind, string) result
-(** [requalify_kind ~qualifier kind] returns [kind] with every field's qualifier
-    replaced by [qualifier], and the same key. Returns [Error message] if two
-    fields share a bare name, as {!Row.requalify_kind} does. *)
+(** [requalify_kind ~qualifier kind] returns [kind] with every qualifier, in its
+    fields and its key alike, replaced by [qualifier]. Returns [Error message]
+    if two fields share a bare name, as {!Row.requalify_kind} does. *)
 
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(primary_key_values, non_primary_key_values)],

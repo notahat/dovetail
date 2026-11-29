@@ -60,7 +60,7 @@ let test_find_fails_when_the_rows_are_missing () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ "id" ] ];
+      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
     }
   in
   (* Storage offers no way to break a table, so this reaches past [Table] and
@@ -82,7 +82,8 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = Some "widgets" };
         { name = "label"; kind = String; qualifier = Some "widgets" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements =
+      [ Primary_key [ { qualifier = Some "widgets"; name = "id" } ] ];
   }
 
 let first_widget : Row.value = [| Int64 1L; String "sprocket" |]

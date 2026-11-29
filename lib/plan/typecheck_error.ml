@@ -50,7 +50,9 @@ type t =
       actual : Scalar.kind;
     }
   | Relation_literal_unknown_key_column of { column : string }
-  | Relation_literal_repeated_key of { key : (string * Scalar.value) list }
+  | Relation_literal_repeated_key of {
+      key : (Row.column_reference * Scalar.value) list;
+    }
   | Create_table_no_fields of { table_name : string }
   | Create_table_repeated_column of { table_name : string; column : string }
   | Create_table_no_key of { table_name : string }
@@ -208,7 +210,7 @@ let render = function
       Printf.sprintf "relation literal: key column %S is not in the type" column
   | Relation_literal_repeated_key { key } ->
       let describe_key_column (column, value) =
-        column ^ " = " ^ Scalar.to_string value
+        Row.format_column_reference column ^ " = " ^ Scalar.to_string value
       in
       Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))

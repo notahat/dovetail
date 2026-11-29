@@ -22,7 +22,7 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
   }
 
 (* A single-row relation literal of [widgets_kind]. *)
@@ -89,12 +89,10 @@ let test_creates_a_table_from_the_type_of_a_table () =
     "the new table has users' columns"
     [ "id"; "name"; "email"; "active" ]
     (List.map (fun (field : Row.field) -> field.name) kind.row_kind);
-  Alcotest.(check (list (list string)))
-    "and users' key" [ [ "id" ] ]
-    (List.filter_map
-       (fun (refinement : Relation.refinement) ->
-         match refinement with Primary_key columns -> Some columns)
-       kind.refinements)
+  Alcotest.(check (list string))
+    "and users' key, qualified by the new table's name" [ "users_shape.id" ]
+    (List.map Row.format_column_reference
+       (Relation.primary_key_references kind))
 
 let test_seeds_a_table_from_a_relation () =
   with_fixture_environment @@ fun environment ->

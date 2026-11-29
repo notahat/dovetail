@@ -35,6 +35,11 @@ val format_column_reference : column_reference -> string
 (** Render a [column_reference] in its source form: dotted [qualifier.name] when
     qualified, bare [name] when unqualified. *)
 
+val reference_of_field : field -> column_reference
+(** [reference_of_field field] is the reference with exactly [field]'s qualifier
+    and name. Comparing it with another reference tests for an exact match,
+    unlike {!find_field}, where a bare name matches any qualifier. *)
+
 val format_field_name : field -> string
 (** Render a [field]'s display name in source form: dotted [qualifier.name] when
     the field carries a qualifier, bare [name] otherwise. *)

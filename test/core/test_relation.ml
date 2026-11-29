@@ -13,7 +13,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let row_testable = Alcotest.testable (Fmt.of_to_string (fun _ -> "<row>")) ( = )
@@ -31,7 +31,7 @@ let mid_pk_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "active"; kind = Bool; qualifier = None };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
   }
 
 let composite_pk_kind : Relation.kind =
@@ -42,7 +42,14 @@ let composite_pk_kind : Relation.kind =
         { name = "name"; kind = String; qualifier = None };
         { name = "id"; kind = Int64; qualifier = None };
       ];
-    refinements = [ Primary_key [ "tenant"; "id" ] ];
+    refinements =
+      [
+        Primary_key
+          [
+            { qualifier = None; name = "tenant" };
+            { qualifier = None; name = "id" };
+          ];
+      ];
   }
 
 let test_assembles_in_field_order_with_leading_pk () =
@@ -156,7 +163,7 @@ let test_split_rejects_wrong_length_row () =
        "Relation.split_row: row has 2 value(s) but kind declares 4 field(s)")
     (fun () -> ignore (Relation.split_row users_kind row))
 
-let test_requalify_replaces_qualifiers_and_keeps_the_key () =
+let test_requalify_replaces_qualifiers_in_fields_and_key () =
   let expected : Relation.kind =
     {
       row_kind =
@@ -165,7 +172,8 @@ let test_requalify_replaces_qualifiers_and_keeps_the_key () =
           { name = "id"; kind = Int64; qualifier = Some "people" };
           { name = "active"; kind = Bool; qualifier = Some "people" };
         ];
-      refinements = [ Primary_key [ "id" ] ];
+      refinements =
+        [ Primary_key [ { qualifier = Some "people"; name = "id" } ] ];
     }
   in
   Alcotest.(check bool)
@@ -196,10 +204,36 @@ let test_key_fields_come_with_their_positions () =
 
 let test_key_fields_are_in_key_order () =
   let kind : Relation.kind =
-    { composite_pk_kind with refinements = [ Primary_key [ "id"; "tenant" ] ] }
+    {
+      composite_pk_kind with
+      refinements =
+        [
+          Primary_key
+            [
+              { qualifier = None; name = "id" };
+              { qualifier = None; name = "tenant" };
+            ];
+        ];
+    }
   in
   Alcotest.(check (list int))
     "positions" [ 2; 0 ]
+    (List.map fst (Relation.primary_key_fields kind))
+
+let test_key_fields_match_the_qualifier () =
+  let kind : Relation.kind =
+    {
+      row_kind =
+        [
+          { name = "id"; kind = Int64; qualifier = Some "users" };
+          { name = "id"; kind = Int64; qualifier = Some "orders" };
+        ];
+      refinements =
+        [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+    }
+  in
+  Alcotest.(check (list int))
+    "positions" [ 1 ]
     (List.map fst (Relation.primary_key_fields kind))
 
 let test_no_key_has_no_key_fields () =
@@ -217,13 +251,15 @@ let () =
             test_key_fields_come_with_their_positions;
           Alcotest.test_case "gives the fields in key order" `Quick
             test_key_fields_are_in_key_order;
+          Alcotest.test_case "tells fields apart by their qualifiers" `Quick
+            test_key_fields_match_the_qualifier;
           Alcotest.test_case "gives nothing when there is no key" `Quick
             test_no_key_has_no_key_fields;
         ] );
       ( "requalify_kind",
         [
-          Alcotest.test_case "replaces every qualifier and keeps the key" `Quick
-            test_requalify_replaces_qualifiers_and_keeps_the_key;
+          Alcotest.test_case "replaces every qualifier, the key's included"
+            `Quick test_requalify_replaces_qualifiers_in_fields_and_key;
           Alcotest.test_case "rejects fields that share a bare name" `Quick
             test_requalify_rejects_a_bare_name_collision;
         ] );

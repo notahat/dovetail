@@ -1,4 +1,4 @@
-type refinement = Primary_key of string list
+type refinement = Primary_key of Row.column_reference list
 type kind = { row_kind : Row.kind; refinements : refinement list }
 
 type 'tag t = {
@@ -7,32 +7,44 @@ type 'tag t = {
 }
   constraint 'tag = [< `Set | `Bag ]
 
-(* Extract the primary-key column names from a kind's refinements. Returns
-   the empty list when no [Primary_key] refinement is present. *)
-let primary_key_names (kind : kind) =
+let primary_key_references (kind : kind) =
   List.find_map (function Primary_key keys -> Some keys) kind.refinements
   |> Option.value ~default:[]
 
+(* [refinement] with the qualifier of every column it names replaced by
+   [qualifier]. *)
+let requalify_refinement ~qualifier (Primary_key references) =
+  Primary_key
+    (List.map
+       (fun (reference : Row.column_reference) ->
+         { reference with qualifier = Some qualifier })
+       references)
+
 let requalify_kind ~qualifier (kind : kind) =
   Result.map
-    (fun row_kind -> { kind with row_kind })
+    (fun row_kind ->
+      {
+        row_kind;
+        refinements =
+          List.map (requalify_refinement ~qualifier) kind.refinements;
+      })
     (Row.requalify_kind ~qualifier kind.row_kind)
 
-(* The field of [row_kind] named [primary_key_name], with its zero-based
-   position. *)
-let find_primary_key_field (row_kind : Row.kind) primary_key_name =
+(* The field of [row_kind] that [reference] names exactly, with its
+   zero-based position. *)
+let find_primary_key_field (row_kind : Row.kind) reference =
   let rec find position = function
     | [] ->
         (* Typecheck rejects a key that names a missing field. *)
         assert false
-    | (field : Row.field) :: _ when field.name = primary_key_name ->
+    | field :: _ when Row.reference_of_field field = reference ->
         (position, field)
     | _ :: rest -> find (position + 1) rest
   in
   find 0 row_kind
 
 let primary_key_fields (kind : kind) =
-  List.map (find_primary_key_field kind.row_kind) (primary_key_names kind)
+  List.map (find_primary_key_field kind.row_kind) (primary_key_references kind)
 
 let split_row (kind : kind) row =
   let expected_length = List.length kind.row_kind in

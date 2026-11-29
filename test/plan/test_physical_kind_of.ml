@@ -13,7 +13,7 @@ let users_kind : Relation.kind =
         { name = "name"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let orders_kind : Relation.kind =
@@ -24,7 +24,7 @@ let orders_kind : Relation.kind =
         { name = "user_id"; kind = Int64; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 (* A catalog stub that knows about [users] and [orders]. Any other table name
@@ -236,7 +236,8 @@ let test_create_table_from_a_type_returns_created_kind () =
           Relation_type_literal
             {
               row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-              refinements = [ Primary_key [ "id" ] ];
+              refinements =
+                [ Primary_key [ { qualifier = None; name = "id" } ] ];
             };
       }
   in
@@ -269,11 +270,12 @@ let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   let expected : Relation.kind =
     {
       row_kind = List.map requalify users_kind.row_kind;
-      refinements = users_kind.refinements;
+      refinements = [ Primary_key [ { qualifier = Some "u"; name = "id" } ] ];
     }
   in
   Alcotest.(check relation_kind_testable)
-    "Requalify replaces the qualifier of every field of the input kind" expected
+    "Requalify replaces every qualifier in the input kind, key included"
+    expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_requalify_rejects_collision_on_bare_name () =

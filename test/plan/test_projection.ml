@@ -16,8 +16,12 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
+
+(* [kind]'s key attributes as they're written in a query. *)
+let key_names kind =
+  List.map Row.format_column_reference (Relation.primary_key_references kind)
 
 let users_rows = expected_users_rows
 
@@ -141,16 +145,14 @@ let test_keeps_the_key_when_the_key_attribute_is_projected () =
     resolve_users [ row_column_reference "id"; row_column_reference "name" ]
   in
   Alcotest.(check (list string))
-    "key kept" [ "id" ]
-    (Relation.primary_key_names projected_kind)
+    "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_keeps_the_key_when_the_projection_reorders_attributes () =
   let projected_kind, _project_row =
     resolve_users [ row_column_reference "email"; row_column_reference "id" ]
   in
   Alcotest.(check (list string))
-    "key kept" [ "id" ]
-    (Relation.primary_key_names projected_kind)
+    "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_drops_the_key_when_the_key_attribute_is_left_out () =
   let projected_kind, _project_row =
@@ -184,8 +186,26 @@ let test_renaming_the_key_attribute_renames_the_key () =
       ]
   in
   Alcotest.(check (list string))
-    "key renamed" [ "user_id" ]
-    (Relation.primary_key_names projected_kind)
+    "key renamed" [ "users.user_id" ] (key_names projected_kind)
+
+let test_drops_the_key_when_only_its_namesake_is_projected () =
+  let kind : Relation.kind =
+    {
+      row_kind =
+        [
+          { name = "id"; kind = Int64; qualifier = Some "users" };
+          { name = "id"; kind = Int64; qualifier = Some "orders" };
+        ];
+      refinements =
+        [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    }
+  in
+  let projected_kind, _project_row =
+    Projection.resolve kind
+      (Projection.of_references
+         [ qualified_row_column_reference ~qualifier:"orders" ~name:"id" ])
+  in
+  Alcotest.(check (list string)) "no key" [] (key_names projected_kind)
 
 let test_keeps_the_key_under_its_own_name_when_also_projected_renamed () =
   let projected_kind, _project_row =
@@ -196,8 +216,7 @@ let test_keeps_the_key_under_its_own_name_when_also_projected_renamed () =
       ]
   in
   Alcotest.(check (list string))
-    "key kept" [ "id" ]
-    (Relation.primary_key_names projected_kind)
+    "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_renamed_attribute_takes_its_value_from_the_input () =
   let _projected_kind, project_row =
@@ -276,6 +295,8 @@ let () =
             test_keeps_the_key_when_the_projection_reorders_attributes;
           Alcotest.test_case "drops the key when the key attribute is left out"
             `Quick test_drops_the_key_when_the_key_attribute_is_left_out;
+          Alcotest.test_case "drops the key when only its namesake is projected"
+            `Quick test_drops_the_key_when_only_its_namesake_is_projected;
           Alcotest.test_case "renames an attribute, keeping its qualifier"
             `Quick test_renames_an_attribute_keeping_its_qualifier;
           Alcotest.test_case "renaming the key attribute renames the key" `Quick

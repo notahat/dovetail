@@ -31,7 +31,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 (* An orders kind with a single int64 primary key. Same shape as the
@@ -45,7 +45,7 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 (* A second table whose primary key is also a single Int64 [id]. Used to
@@ -58,7 +58,7 @@ let admins_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = Some "admins" };
         { name = "level"; kind = Int64; qualifier = Some "admins" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "admins"; name = "id" } ] ];
   }
 
 (* A catalog that knows about [users] and [orders]. The canonical test

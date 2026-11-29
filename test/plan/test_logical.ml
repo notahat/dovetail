@@ -255,7 +255,7 @@ let users_kind : Dovetail_core.Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
   }
 
 let test_drop_table_requires_write_access () =
@@ -317,7 +317,8 @@ let test_create_table_renders_a_relation_source_indented () =
               kind =
                 {
                   row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-                  refinements = [ Primary_key [ "id" ] ];
+                  refinements =
+                    [ Primary_key [ { qualifier = None; name = "id" } ] ];
                 };
               rows = [ [ Scalar.Int64 7L ] ];
             };

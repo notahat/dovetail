@@ -50,18 +50,20 @@ let resolve_item input_row_kind item =
    every one of its attributes is projected. An attribute projected more than
    once takes the name of its first occurrence. *)
 let surviving_refinements (input_kind : Relation.kind) resolved =
-  let result_name key_name =
+  let result_reference key_reference =
     List.find_map
       (fun item ->
-        if item.input_field.name = key_name then Some item.output_field.name
+        if Row.reference_of_field item.input_field = key_reference then
+          Some (Row.reference_of_field item.output_field)
         else None)
       resolved
   in
   List.filter_map
-    (fun (Relation.Primary_key names) ->
-      let result_names = List.map result_name names in
-      if List.mem None result_names then None
-      else Some (Relation.Primary_key (List.filter_map Fun.id result_names)))
+    (fun (Relation.Primary_key references) ->
+      let result_references = List.map result_reference references in
+      if List.mem None result_references then None
+      else
+        Some (Relation.Primary_key (List.filter_map Fun.id result_references)))
     input_kind.refinements
 
 let resolve (input_kind : Relation.kind) columns =

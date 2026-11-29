@@ -29,7 +29,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 (* A catalog that knows only about [users] with the standard kind. Tests
@@ -317,7 +317,14 @@ let test_composite_pk_does_not_fold () =
           { name = "id"; kind = Int64; qualifier = Some "users" };
           { name = "tenant"; kind = Int64; qualifier = Some "users" };
         ];
-      refinements = [ Primary_key [ "id"; "tenant" ] ];
+      refinements =
+        [
+          Primary_key
+            [
+              { qualifier = Some "users"; name = "id" };
+              { qualifier = Some "users"; name = "tenant" };
+            ];
+        ];
     }
   in
   let predicate = id_equals_int64_literal 5L in
@@ -335,7 +342,8 @@ let test_string_pk_does_not_fold () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = Some "users" } ];
-      refinements = [ Primary_key [ "id" ] ];
+      refinements =
+        [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
     }
   in
   let predicate = id_equals_int64_literal 5L in

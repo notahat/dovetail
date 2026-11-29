@@ -14,7 +14,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ "id" ] ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let test_decode_row_round_trips_a_users_row () =
@@ -45,7 +45,14 @@ let composite_kind : Relation.kind =
         { name = "left_id"; kind = Int64; qualifier = None };
         { name = "right_id"; kind = Int64; qualifier = None };
       ];
-    refinements = [ Primary_key [ "left_id"; "right_id" ] ];
+    refinements =
+      [
+        Primary_key
+          [
+            { qualifier = None; name = "left_id" };
+            { qualifier = None; name = "right_id" };
+          ];
+      ];
   }
 
 let test_check_key_shape_accepts_a_single_int64_key () =
@@ -61,7 +68,7 @@ let test_check_key_shape_rejects_a_non_int64_key () =
   let string_key_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = None } ];
-      refinements = [ Primary_key [ "id" ] ];
+      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
     }
   in
   Alcotest.check_raises "string primary key"

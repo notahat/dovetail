@@ -60,18 +60,18 @@ let duplicates_in_order items =
    guarantees. *)
 let check_relation_literal_key ~(kind : Relation.kind)
     ~(rows : Scalar.value list list) : Typecheck_error.t list =
-  let field_names =
-    List.map (fun (field : Row.field) -> field.name) kind.row_kind
-  in
-  let key_names = Relation.primary_key_names kind in
-  let unknown_key_names =
-    List.filter (fun name -> not (List.mem name field_names)) key_names
+  let columns = List.map Row.reference_of_field kind.row_kind in
+  let key_columns = Relation.primary_key_references kind in
+  let unknown_key_columns =
+    List.filter (fun column -> not (List.mem column columns)) key_columns
   in
   let key_of row =
-    let named_values = List.combine field_names row in
-    List.map (fun name -> (name, List.assoc name named_values)) key_names
+    let column_values = List.combine columns row in
+    List.map
+      (fun column -> (column, List.assoc column column_values))
+      key_columns
   in
-  match (key_names, unknown_key_names) with
+  match (key_columns, unknown_key_columns) with
   | [], _ -> []
   | _, [] ->
       let add_if_new found key =
@@ -84,7 +84,9 @@ let check_relation_literal_key ~(kind : Relation.kind)
       List.map (fun key -> Relation_literal_repeated_key { key }) repeated_keys
   | _, unknown ->
       List.map
-        (fun column -> Relation_literal_unknown_key_column { column })
+        (fun column ->
+          Relation_literal_unknown_key_column
+            { column = Row.format_column_reference column })
         unknown
 
 let check_relation_literal ~kind ~rows =
@@ -101,41 +103,46 @@ let check_key_storable ~table_name (kind : Relation.kind) :
     if List.mem column columns then columns else columns @ [ column ]
   in
   let columns =
-    List.fold_left add_if_new [] (Relation.primary_key_names kind)
+    List.fold_left add_if_new [] (Relation.primary_key_references kind)
   in
   match columns with
   | [] -> []
   | [ column ] -> (
       match
         List.find_opt
-          (fun (field : Row.field) -> field.name = column)
+          (fun field -> Row.reference_of_field field = column)
           kind.row_kind
       with
       | None | Some { kind = Int64; _ } -> []
       | Some field ->
           [
             Create_table_unsupported_key_kind
-              { table_name; column; kind = field.kind };
+              {
+                table_name;
+                column = Row.format_column_reference column;
+                kind = field.kind;
+              };
           ])
   | columns ->
       (* TODO(composite-pk): accept a composite key once storage can hold
          one. *)
-      [ Create_table_composite_key { table_name; columns } ]
+      [
+        Create_table_composite_key
+          { table_name; columns = List.map Row.format_column_reference columns };
+      ]
 
 let check_new_table_kind ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let field_names =
-    List.map (fun (field : Row.field) -> field.name) kind.row_kind
-  in
+  let columns = List.map Row.reference_of_field kind.row_kind in
   let no_fields_errors =
-    if field_names = [] then [ Create_table_no_fields { table_name } ] else []
+    if columns = [] then [ Create_table_no_fields { table_name } ] else []
   in
   let repeated_column_errors =
     List.map
       (fun column -> Create_table_repeated_column { table_name; column })
       (Row.repeated_bare_names kind.row_kind)
   in
-  let primary_key = Relation.primary_key_names kind in
+  let primary_key = Relation.primary_key_references kind in
   let no_key_errors =
     if primary_key = [] then [ Create_table_no_key { table_name } ] else []
   in
@@ -143,20 +150,22 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
      column would trivially be "unknown", which is just noise atop the
      no-fields error. *)
   let primary_key_unknown_errors =
-    if field_names = [] then []
+    if columns = [] then []
     else
       List.filter_map
         (fun column ->
-          if List.mem column field_names then None
+          if List.mem column columns then None
           else
             Some
-              (Create_table_primary_key_unknown_column { table_name; column }))
+              (Create_table_primary_key_unknown_column
+                 { table_name; column = Row.format_column_reference column }))
         primary_key
   in
   let primary_key_duplicate_errors =
     List.map
       (fun column ->
-        Create_table_primary_key_duplicate_column { table_name; column })
+        Create_table_primary_key_duplicate_column
+          { table_name; column = Row.format_column_reference column })
       (duplicates_in_order primary_key)
   in
   no_fields_errors @ repeated_column_errors @ no_key_errors
