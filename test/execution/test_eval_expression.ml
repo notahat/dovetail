@@ -469,9 +469,74 @@ let test_in_runs_its_subquery_inside_the_current_row () =
     [ List.nth users_rows 0; List.nth users_rows 2; List.nth users_rows 3 ]
     (List.filter evaluator users_rows)
 
+(* [id = only(...)], over users. The stand-in runners ignore the plan. *)
+let id_is_only_subquery : Plan.Physical.t Expression.t =
+  expression_compare ~left:(expression_column "id") ~operator:Equal
+    ~right:(Only (FullScan { table = "ids" } : Plan.Physical.t))
+
+let test_only_is_the_single_value_of_its_subquery () =
+  let id_two _enclosing = [ [| Scalar.Int64 2L |] ] in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning id_two)
+      ~enclosing:[] users_row_kind id_is_only_subquery
+  in
+  Alcotest.(check row_list_testable)
+    "only Bob"
+    [ List.nth users_rows 1 ]
+    (List.filter evaluator users_rows)
+
+let test_only_runs_its_subquery_inside_the_current_row () =
+  let the_current_id (enclosing : Row.t list) =
+    match enclosing with
+    | current :: _ -> [ [| current.value.(0) |] ]
+    | [] -> []
+  in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning the_current_id)
+      ~enclosing:[] users_row_kind id_is_only_subquery
+  in
+  Alcotest.(check row_list_testable)
+    "every user" users_rows
+    (List.filter evaluator users_rows)
+
+let test_only_fails_on_several_rows () =
+  let three_ids _enclosing =
+    [ [| Scalar.Int64 1L |]; [| Int64 2L |]; [| Int64 3L |] ]
+  in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning three_ids)
+      ~enclosing:[] users_row_kind id_is_only_subquery
+  in
+  Alcotest.check_raises "three rows" (Failure "only: expected one row, got 3")
+    (fun () -> ignore (evaluator (List.nth users_rows 0)))
+
+let test_only_fails_on_no_rows () =
+  let no_ids _enclosing = [] in
+  let evaluator =
+    Eval_expression.resolve
+      ~eval_subquery:(eval_subquery_returning no_ids)
+      ~enclosing:[] users_row_kind id_is_only_subquery
+  in
+  Alcotest.check_raises "no rows" (Failure "only: expected one row, got 0")
+    (fun () -> ignore (evaluator (List.nth users_rows 0)))
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "only",
+        [
+          Alcotest.test_case "is the single value of its subquery" `Quick
+            test_only_is_the_single_value_of_its_subquery;
+          Alcotest.test_case "runs its subquery inside the current row" `Quick
+            test_only_runs_its_subquery_inside_the_current_row;
+          Alcotest.test_case "fails on several rows" `Quick
+            test_only_fails_on_several_rows;
+          Alcotest.test_case "fails on no rows" `Quick
+            test_only_fails_on_no_rows;
+        ] );
       ( "in",
         [
           Alcotest.test_case "is true when the subquery holds the value" `Quick

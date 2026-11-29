@@ -35,7 +35,8 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
    determined cleanly (currently: an unresolved [Column] reference).
    [Compare] / [And] / [Or] / [Not] structurally return [Bool] regardless of
    whether their own validation passes, so kind-derivation for those nodes
-   never cascades a [None] upward. *)
+   never cascades a [None] upward. An [Only]'s kind is currently always
+   [None], since working it out needs the catalog. *)
 let expression_kind ~scope (expression : Logical.t Expression.t) :
     Scalar.kind option =
   match expression with
@@ -45,6 +46,7 @@ let expression_kind ~scope (expression : Logical.t Expression.t) :
       | Ok { field; _ } -> Some field.kind
       | Error _ -> None)
   | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Some Scalar.Bool
+  | Only _ -> None
 
 (* Errors specific to a single [Compare] node: kind agreement between the
    two operand sub-expressions, then ordering-operator compatibility
@@ -315,6 +317,8 @@ and check_expression ~catalog ~operator ~scope
       with
       | [] -> value_errors @ check_in_attribute ~catalog ~scope ~value subquery
       | subquery_errors -> value_errors @ subquery_errors)
+  | Only subquery ->
+      check_subquery ~catalog ~enclosing:scope ~function_name:"only" subquery
 
 (* Errors in a [subquery] held by the function [function_name]: its own
    errors, checked with [enclosing] as the rows around it, then whether it

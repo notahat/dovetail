@@ -105,6 +105,20 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
               (Seq.exists
                  (fun (subquery_row : Row.value) -> subquery_row.(0) = sought)
                  relation.value))
+  | Only subquery ->
+      (* As for [Exists], the subquery runs afresh for each row. Every row is
+         counted, so the error can say how many there were. Typecheck
+         guarantees a single attribute. *)
+      fun row ->
+        let current : Row.t = { kind = row_kind; value = row } in
+        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) subquery
+          (fun relation ->
+            match List.of_seq relation.value with
+            | [ only_row ] -> only_row.(0)
+            | rows ->
+                failwith
+                  (Printf.sprintf "only: expected one row, got %d"
+                     (List.length rows)))
 
 let resolve ~eval_subquery ~enclosing row_kind expression =
   let read_value =

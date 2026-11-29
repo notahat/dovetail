@@ -169,7 +169,7 @@ cleanups that make `in` and `only` smaller.
       and subquery listing in `Expression`. Evaluation counts the subquery's
       rows and fails unless there is exactly one. Typecheck only checks the
       subquery as it does `exists`'s, and gives `only` no known type yet.
-      Unit tests only, with no syntax yet.
+      Unit tests only, with no syntax yet. **Done.**
     - **26c. Typecheck refactor** (no change in behaviour, covered by the
       existing tests): `expression_kind` takes the catalog, and
       `In_subquery_attribute_count` becomes `Subquery_attribute_count

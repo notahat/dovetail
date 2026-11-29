@@ -1765,6 +1765,30 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
 
+(* [users | restrict id = only(subquery)]. *)
+let users_where_id_is_only subquery : Logical.t =
+  Restrict
+    {
+      input = Scan { table = "users" };
+      predicate =
+        Compare
+          {
+            left = Column { qualifier = None; name = "id" };
+            operator = Equal;
+            right = Only subquery;
+          };
+    }
+
+let test_only_over_a_drop_reports_a_write_naming_only () =
+  let plan = users_where_id_is_only (Drop_table { table_name = "purchases" }) in
+  let expected : Typecheck.error list =
+    [ Subquery_writes { function_name = "only" } ]
+  in
+  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "only write" expected errors
+
 (* A well-formed two-column kind with a single-column primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
@@ -2274,6 +2298,11 @@ let () =
             test_in_kind_mismatch_renders_with_in_prefix;
           Alcotest.test_case "skips its own checks when the subquery has errors"
             `Quick test_in_skips_its_own_checks_when_the_subquery_has_errors;
+        ] );
+      ( "only",
+        [
+          Alcotest.test_case "over a drop reports a write naming only" `Quick
+            test_only_over_a_drop_reports_a_write_naming_only;
         ] );
       ( "project unresolved column",
         [

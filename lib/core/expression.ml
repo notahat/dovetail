@@ -19,6 +19,7 @@ type 'plan t =
   | Not of 'plan t
   | Exists of 'plan
   | In of { value : 'plan t; subquery : 'plan }
+  | Only of 'plan
 
 let rec map_subqueries map_plan expression =
   let map = map_subqueries map_plan in
@@ -33,13 +34,14 @@ let rec map_subqueries map_plan expression =
   | Exists plan -> Exists (map_plan plan)
   | In { value; subquery } ->
       In { value = map value; subquery = map_plan subquery }
+  | Only plan -> Only (map_plan plan)
 
 let rec subqueries = function
   | Literal _ | Column _ -> []
   | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
       subqueries left @ subqueries right
   | Not operand -> subqueries operand
-  | Exists plan -> [ plan ]
+  | Exists plan | Only plan -> [ plan ]
   | In { value; subquery } -> subqueries value @ [ subquery ]
 
 let render_operator = function
@@ -61,7 +63,7 @@ let precedence_compare = 4
 let precedence_atom = 5
 
 let precedence_of = function
-  | Literal _ | Column _ | Exists _ -> precedence_atom
+  | Literal _ | Column _ | Exists _ | Only _ -> precedence_atom
   | Compare _ | In _ -> precedence_compare
   | Not _ -> precedence_not
   | And _ -> precedence_and
@@ -101,6 +103,7 @@ let rec format_at min_precedence formatter expression =
     | Not operand ->
         Format.fprintf formatter "not %a" (format_at precedence_not) operand
     | Exists _ -> Format.pp_print_string formatter "exists(...)"
+    | Only _ -> Format.pp_print_string formatter "only(...)"
     | In { value; _ } ->
         Format.fprintf formatter "%a in (...)"
           (format_at (precedence_compare + 1))

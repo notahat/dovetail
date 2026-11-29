@@ -3,8 +3,8 @@
     An [Expression.t] is an algebraic expression that produces a {!Scalar.value}
     when evaluated against a {!Row.value}. The tree's leaves are literals and
     column references; its internal nodes are comparisons and boolean
-    composition ([and], [or], [not]), plus [exists] and [in], which hold a
-    subquery's plan. Column references carry a {!Row.column_reference} so a
+    composition ([and], [or], [not]), plus [exists], [in] and [only], which hold
+    a subquery's plan. Column references carry a {!Row.column_reference} so a
     qualifier (set when a cross product or join exposes same-named columns from
     different inputs) is preserved end to end.
 
@@ -71,6 +71,11 @@ type 'plan t =
       (** Whether [value] appears in a subquery's single attribute. The subquery
           is evaluated once per row, as for {!Exists}, and its attribute's kind
           must agree with [value]'s. The kind is {!Scalar.Bool}. *)
+  | Only of 'plan
+      (** The single value of a subquery with one attribute and one row. The
+          subquery is evaluated once per row, as for {!Exists}, and its
+          attribute's kind is the expression's kind. Evaluation fails when the
+          subquery yields any other number of rows. *)
 
 val map_subqueries : ('a -> 'b) -> 'a t -> 'b t
 (** [map_subqueries map_plan expression] rebuilds [expression] with every
@@ -87,7 +92,8 @@ val format : Format.formatter -> 'plan t -> unit
     [expression] to [formatter]. Column references render in the dotted form
     when qualified ([users.id]) and bare otherwise; string literals are
     double-quoted (no escape handling); comparisons render as
-    [left <operator> right]. A subquery renders as [exists(...)] or
-    [value in (...)], since [core] can't print a plan; plan printing shows the
-    subquery's plan separately. The output is meant for EXPLAIN-style debug
-    printing, not for round-tripping back through the parser. *)
+    [left <operator> right]. A subquery renders as [exists(...)],
+    [value in (...)] or [only(...)], since [core] can't print a plan; plan
+    printing shows the subquery's plan separately. The output is meant for
+    EXPLAIN-style debug printing, not for round-tripping back through the
+    parser. *)

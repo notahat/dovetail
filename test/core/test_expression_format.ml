@@ -221,6 +221,14 @@ let test_format_not_of_in_omits_parens () =
   in
   Alcotest.(check string) "not id in (...)" "not id in (...)" rendered
 
+let test_format_only_elides_the_subquery () =
+  let rendered =
+    format_to_string
+      (expression_compare ~left:(expression_column "year") ~operator:Greater
+         ~right:(Only "books"))
+  in
+  Alcotest.(check string) "year > only(...)" "year > only(...)" rendered
+
 let () =
   Alcotest.run "expression_format"
     [
@@ -276,5 +284,7 @@ let () =
             test_format_in_elides_the_subquery;
           Alcotest.test_case "not of an in binds the in tighter (no parens)"
             `Quick test_format_not_of_in_omits_parens;
+          Alcotest.test_case "only elides its subquery" `Quick
+            test_format_only_elides_the_subquery;
         ] );
     ]

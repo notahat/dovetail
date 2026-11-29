@@ -39,11 +39,16 @@ val resolve :
     row. Each run rebuilds the subquery's own closures, as the rule above
     requires. An [In] runs its subquery the same way, and is true when a row's
     single value equals the [In]'s value, which is read from the row first. Both
-    stop reading the subquery's rows once the answer is known.
+    stop reading the subquery's rows once the answer is known. An [Only] runs
+    its subquery the same way, and is the single value of its single row.
+
+    Raises [Failure] when an [Only]'s subquery yields no rows or several, as in
+    ["only: expected one row, got 3"].
 
     Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} against
     [row_kind]. Every column resolves uniquely, every [Compare]'s operands agree
     on kind (and ordering operators only see ordered kinds), every [And] / [Or]
     / [Not] operand is [Bool], every [In]'s subquery has one attribute of its
-    value's kind, and the whole expression is [Bool]. The closure fails with
-    [assert false] if a violation reaches it. *)
+    value's kind, every [Only]'s subquery has one attribute, and the whole
+    expression is [Bool]. The closure fails with [assert false] if a violation
+    reaches it. *)
