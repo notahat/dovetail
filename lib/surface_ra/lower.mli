@@ -27,9 +27,11 @@ val lower : Ast.t -> Plan.Logical.t
     - A name is a scan of the table with that name, except the built-in
       [tables], which lists the catalog's tables as [[{name: string}]].
     - [cross(a, b)] is the cross product of [a] and [b].
-    - [restrict(r, p)] keeps the rows of [r] for which [p] holds.
+    - [restrict(r, p)] keeps the rows of [r] for which [p] holds. [where] is
+      another name for it.
     - [project(r, a, b)] keeps the named attributes of [r], in that order, and
-      [project(r, a as c)] renames [a] to [c], keeping its qualifier.
+      [project(r, a as c)] renames [a] to [c], keeping its qualifier. [select]
+      is another name for it.
     - [join(a, b, on: p)] is the cross product of [a] and [b] restricted by [p],
       since the plan has no join of its own.
     - [type(r)] is the type of [r], a relation, row or expression.

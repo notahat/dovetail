@@ -91,6 +91,20 @@ let test_lowers_restrict_to_a_restriction () =
        (call "restrict"
           [ positional (Name "users"); positional users_name_is_bob ]))
 
+let test_lowers_where_to_a_restriction () =
+  Alcotest.check logical_testable "where(users, active)"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate = Column { qualifier = None; name = "active" };
+       })
+    (Lower.lower
+       (call "where" [ positional (Name "users"); positional (Name "active") ]))
+
+let test_names_where_in_its_errors () =
+  check_lowering_fails "one argument" "where: expected 2 arguments, got 1"
+    (call "where" [ positional (Name "users") ])
+
 let test_lowers_a_bare_name_in_an_expression_to_a_column () =
   Alcotest.check logical_testable "restrict(users, active)"
     (Restrict
@@ -327,6 +341,20 @@ let test_rejects_as_on_an_expression_in_project () =
          positional users;
          positional (As { value = users_name_is_bob; name = "is_bob" });
        ])
+
+let test_lowers_select_to_a_projection () =
+  Alcotest.check logical_testable "select(users, name)"
+    (Project
+       {
+         input = Scan { table = "users" };
+         columns =
+           Plan.Projection.of_references [ { qualifier = None; name = "name" } ];
+       })
+    (Lower.lower (call "select" [ positional users; positional (Name "name") ]))
+
+let test_names_select_in_its_errors () =
+  check_lowering_fails "comparison" "select: expected an attribute name"
+    (call "select" [ positional users; positional users_name_is_bob ])
 
 let test_rejects_project_with_no_attributes () =
   check_lowering_fails "no attributes"
@@ -772,6 +800,10 @@ let () =
         [
           Alcotest.test_case "lowers restrict to a restriction" `Quick
             test_lowers_restrict_to_a_restriction;
+          Alcotest.test_case "lowers where to a restriction" `Quick
+            test_lowers_where_to_a_restriction;
+          Alcotest.test_case "names where in its errors" `Quick
+            test_names_where_in_its_errors;
           Alcotest.test_case "lowers a bare name in an expression to a column"
             `Quick test_lowers_a_bare_name_in_an_expression_to_a_column;
           Alcotest.test_case "lowers and, or and not" `Quick
@@ -828,6 +860,10 @@ let () =
         [
           Alcotest.test_case "lowers project to a projection" `Quick
             test_lowers_project_to_a_projection;
+          Alcotest.test_case "lowers select to a projection" `Quick
+            test_lowers_select_to_a_projection;
+          Alcotest.test_case "names select in its errors" `Quick
+            test_names_select_in_its_errors;
           Alcotest.test_case "rejects project with no attributes" `Quick
             test_rejects_project_with_no_attributes;
           Alcotest.test_case "lowers as in project to a rename" `Quick

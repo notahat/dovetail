@@ -411,6 +411,9 @@ The subject is the first parameter, the one the pipe fills.
 | create     | `create(s, t)`             | `s \| create t`          |
 | drop       | `drop(t)`                  | `drop t`                 |
 
+`where` is another name for `restrict`, and `select` for `project`, for
+readers who know SQL.
+
 Three functions turn a relation into a value, so subqueries have something to
 do from the start:
 

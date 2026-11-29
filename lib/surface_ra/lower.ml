@@ -65,19 +65,21 @@ let fail_expected ~context ~expected ast =
   failwith
     (Printf.sprintf "%s: expected %s, got %s" context expected (describe ast))
 
-(* The attribute [ast] names, in [project]'s list. *)
-let lower_attribute (ast : Ast.t) : Row.column_reference =
+(* The attribute [ast] names, in [project]'s list. [function_name] is how
+   the user spelled [project], for the error. *)
+let lower_attribute ~function_name (ast : Ast.t) : Row.column_reference =
   match ast with
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
-  | _ -> failwith "project: expected an attribute name"
+  | _ -> failwith (function_name ^ ": expected an attribute name")
 
-(* One item of [project]'s list: an attribute, optionally renamed with [as]. *)
-let lower_projection_item (ast : Ast.t) : Plan.Projection.item =
+(* One item of [project]'s list: an attribute, optionally renamed with [as].
+   [function_name] is as for [lower_attribute]. *)
+let lower_projection_item ~function_name (ast : Ast.t) : Plan.Projection.item =
   match ast with
   | As { value; name } ->
-      { attribute = lower_attribute value; new_name = Some name }
-  | _ -> { attribute = lower_attribute ast; new_name = None }
+      { attribute = lower_attribute ~function_name value; new_name = Some name }
+  | _ -> { attribute = lower_attribute ~function_name ast; new_name = None }
 
 (* Fails on an attribute that appears twice in [attributes], qualifier and
    name alike. The message starts with [context], naming what holds the
@@ -320,8 +322,10 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Name "tables" -> Tables
   | Name table_name -> Scan { table = table_name }
   | Call { name = "cross"; arguments } -> lower_cross arguments
-  | Call { name = "restrict"; arguments } -> lower_restrict arguments
-  | Call { name = "project"; arguments } -> lower_project arguments
+  | Call { name = ("restrict" | "where") as function_name; arguments } ->
+      lower_restrict ~function_name arguments
+  | Call { name = ("project" | "select") as function_name; arguments } ->
+      lower_project ~function_name arguments
   | Call { name = "join"; arguments } -> lower_join arguments
   | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name = "insert"; arguments } -> lower_insert arguments
@@ -360,22 +364,26 @@ and lower_cross arguments : Plan.Logical.t =
       right = lower_relation ~context:"cross" right;
     }
 
-and lower_restrict arguments : Plan.Logical.t =
-  let input, predicate = two_arguments ~function_name:"restrict" arguments in
+(* [function_name] is how the user spelled [restrict], which also answers
+   to [where], for errors. *)
+and lower_restrict ~function_name arguments : Plan.Logical.t =
+  let input, predicate = two_arguments ~function_name arguments in
   Restrict
     {
-      input = lower_relation ~context:"restrict" input;
-      predicate = lower_expression ~context:"restrict" predicate;
+      input = lower_relation ~context:function_name input;
+      predicate = lower_expression ~context:function_name predicate;
     }
 
-and lower_project arguments : Plan.Logical.t =
-  match unlabelled_arguments ~function_name:"project" arguments with
-  | [] | [ _ ] -> failwith "project: expected at least one attribute"
+(* [function_name] is how the user spelled [project], which also answers to
+   [select], for errors. *)
+and lower_project ~function_name arguments : Plan.Logical.t =
+  match unlabelled_arguments ~function_name arguments with
+  | [] | [ _ ] -> failwith (function_name ^ ": expected at least one attribute")
   | input :: attributes ->
       Project
         {
-          input = lower_relation ~context:"project" input;
-          columns = List.map lower_projection_item attributes;
+          input = lower_relation ~context:function_name input;
+          columns = List.map (lower_projection_item ~function_name) attributes;
         }
 
 (* A join is a cross product restricted by the [on:] predicate, as the

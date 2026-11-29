@@ -12,7 +12,7 @@ the wrong stage's name finds nothing.
 
 | Concept | Surface (SQL/RA) | Logical (`plan/logical.ml`) | Physical (`plan/physical.ml`) |
 |---|---|---|---|
-| Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` | `Restrict` | `Filter` |
+| Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Base-table read | a table name | `Scan` | `FullScan` *or* `IndexLookup` |
 | Join | RA `join` | *(none — `Restrict(CrossProduct …)`)* | `NestedLoopJoin` / `IndexedNestedLoopJoin` |
 

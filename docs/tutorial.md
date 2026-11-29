@@ -123,6 +123,9 @@ A condition compares attributes and values with `=`, `<>`, `<`, `<=`, `>`, or
 `>=`, and you can combine conditions with `and`, `or`, and `not`, for example
 `restrict year >= 1970 and year < 1980`.
 
+If you know SQL, `where` and `select` work too, as other names for `restrict`
+and `project`: `books | where year < 1980 | select title, year`.
+
 ## Inspect a type
 
 Sometimes you want a table's type rather than its contents. The `type`
