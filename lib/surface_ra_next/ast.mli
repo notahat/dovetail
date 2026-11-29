@@ -6,8 +6,9 @@
 
     Operators are ordinary functions, so the AST has one generic [Call] node
     rather than a node per operator. Which operator a call means, and whether
-    its arguments fit, is decided by {!Lower}. Infix syntax, such as a
-    comparison, has a node of its own, since it can't be written as a call.
+    its arguments fit, is decided by {!Lower}. Operator syntax, such as a
+    comparison or [and], has a node of its own, since it can't be written as a
+    call. Grouping parentheses leave no node.
 
     The AST doesn't separate relations from expressions: [users] is a table in
     [cross(users, orders)] but an attribute in [restrict(orders, users)]. Which
@@ -28,6 +29,9 @@ type t =
       operator : Dovetail_core.Expression.comparison_op;
       right : t;
     }  (** A comparison, such as [id <= 2]. *)
+  | And of t * t  (** [left and right]. *)
+  | Or of t * t  (** [left or right]. *)
+  | Not of t  (** [not operand]. *)
   | Call of { name : string; arguments : argument list }
       (** A function call, such as [cross(users, orders)]. *)
 

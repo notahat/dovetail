@@ -440,6 +440,15 @@ let test_ra_next_restrict_compares_with_a_bool_literal () =
   check_contains "keeps Eve" output "Eve";
   Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
 
+let test_ra_next_restrict_combines_conditions () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "users | restrict((id = 1 or id = 2) and not (name = \"Bob\"))" ]
+  in
+  check_contains "keeps Alice" output "Alice";
+  Alcotest.(check bool) "drops Bob" false (contains_substring output "Bob");
+  Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
+
 let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
   let output =
     run_with_input ~surface:`Ra_next [ "users | restrict(name = 1)" ]
@@ -569,6 +578,8 @@ let () =
             test_ra_next_restrict_keeps_only_matching_rows;
           Alcotest.test_case "ra-next restrict compares with a bool literal"
             `Quick test_ra_next_restrict_compares_with_a_bool_literal;
+          Alcotest.test_case "ra-next restrict combines conditions" `Quick
+            test_ra_next_restrict_combines_conditions;
           Alcotest.test_case
             "ra-next restrict reports a comparison type mismatch" `Quick
             test_ra_next_restrict_reports_a_comparison_type_mismatch;

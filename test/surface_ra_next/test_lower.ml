@@ -98,6 +98,30 @@ let test_lowers_a_bare_name_in_an_expression_to_a_column () =
        (call "restrict"
           [ positional (Name "users"); positional (Name "active") ]))
 
+let test_lowers_and_or_and_not () =
+  let active : Ast.t = Name "active" in
+  Alcotest.check logical_testable "restrict(users, not active or active and x)"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate =
+           Or
+             ( Not (Column { qualifier = None; name = "active" }),
+               And
+                 ( Column { qualifier = None; name = "active" },
+                   Column { qualifier = None; name = "x" } ) );
+       })
+    (Lower.lower
+       (call "restrict"
+          [
+            positional (Name "users");
+            positional (Or (Not active, And (active, Name "x")));
+          ]))
+
+let test_rejects_a_boolean_expression_where_a_relation_is_expected () =
+  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+    (call "cross" [ positional (Name "users"); positional (Not (Name "a")) ])
+
 let test_rejects_an_expression_where_a_relation_is_expected () =
   check_lowering_fails "cross" "cross: expected a relation, got an expression"
     (call "cross" [ positional (Name "users"); positional users_name_is_bob ])
@@ -144,6 +168,11 @@ let () =
             test_lowers_restrict_to_a_restriction;
           Alcotest.test_case "lowers a bare name in an expression to a column"
             `Quick test_lowers_a_bare_name_in_an_expression_to_a_column;
+          Alcotest.test_case "lowers and, or and not" `Quick
+            test_lowers_and_or_and_not;
+          Alcotest.test_case
+            "rejects a boolean expression where a relation is expected" `Quick
+            test_rejects_a_boolean_expression_where_a_relation_is_expected;
           Alcotest.test_case
             "rejects an expression where a relation is expected" `Quick
             test_rejects_an_expression_where_a_relation_is_expected;

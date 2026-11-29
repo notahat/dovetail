@@ -130,8 +130,8 @@ end-to-end tests get their data from the existing test fixtures.
    an argument can itself be a pipeline, and a stage must be a call with
    parentheses until step 6.
 5. **The expression language and `restrict`**: scalars, qualified names,
-   comparisons, `and`, `or` and `not`. `in` waits for subqueries. In
-   progress, as three commits:
+   comparisons, `and`, `or` and `not`. `in` waits for subqueries. **Done**,
+   in three commits plus two error-message tidy-ups:
    - **`restrict` with one comparison.** **Done**: names, qualified names,
      int64 and string literals, and the six comparisons, as dedicated AST
      nodes rather than calls. Lowering decides whether an argument is a
@@ -148,7 +148,10 @@ end-to-end tests get their data from the existing test fixtures.
      Using a reserved word as a name is rejected, but only a bare `not`
      gets the "reserved word" message; inside a call, angstrom backtracks
      and reports `end_of_input`. Step 6 should fix this.
-   - **`and`, `or`, `not` and grouping parentheses.**
+   - **`and`, `or`, `not` and grouping parentheses.** **Done**, with the
+     old parser's precedence. Parentheses hold a whole expression, pipes
+     included, so `(users | restrict(active)) | cross(orders)` works.
+     Because `not` is a keyword, `not(x)` means `not (x)`, not a call.
 6. **Calls without parentheses**: the whitespace rule, bare names after `|`,
    and their parse errors ("a call inside an argument needs parentheses",
    and the "`restrict(` with no space" message). Also make parse errors

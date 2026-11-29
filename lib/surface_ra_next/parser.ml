@@ -105,11 +105,13 @@ let named_value expression =
         Ast.Call { name = first; arguments } )
   <|> return (Ast.Name first)
 
-(* A single value: a literal, or something starting with a name. *)
+(* A single value: a literal, a parenthesised expression, or something
+   starting with a name. Parentheses only group, so they leave no node. *)
 let value expression =
   peek_char >>= function
   | Some '"' -> string_literal
   | Some ('-' | '0' .. '9') -> integer
+  | Some '(' -> char '(' *> whitespace *> expression <* whitespace <* char ')'
   | _ -> boolean <|> named_value expression
 
 (* A value, optionally compared with a second value. Only one comparison is
@@ -122,6 +124,37 @@ let comparison expression =
       whitespace *> value expression >>| fun right ->
       Ast.Compare { left; operator; right } )
 
+(* The reserved word [expected], as a whole word. *)
+let keyword expected =
+  word >>= fun found ->
+  if String.equal found expected then return ()
+  else fail (Printf.sprintf "expected %s" expected)
+
+(* A comparison, preceded by any number of [not]s. [not] binds more loosely
+   than a comparison, so [not id = 1] means [not (id = 1)]. *)
+let negation expression =
+  fix (fun negation ->
+      keyword "not" *> whitespace *> negation
+      >>| (fun operand -> Ast.Not operand)
+      <|> comparison expression)
+
+(* One or more [operand]s joined by the reserved word [operator_word],
+   grouped from the left, so [a and b and c] is [(a and b) and c]. *)
+let chain operand ~operator_word ~combine =
+  operand >>= fun first ->
+  many (whitespace *> keyword operator_word *> whitespace *> operand)
+  >>| fun rest -> List.fold_left combine first rest
+
+(* A boolean expression. [and] binds more tightly than [or], so
+   [a or b and c] means [a or (b and c)]. *)
+let disjunction expression =
+  let conjunction =
+    chain (negation expression) ~operator_word:"and" ~combine:(fun left right ->
+        Ast.And (left, right))
+  in
+  chain conjunction ~operator_word:"or" ~combine:(fun left right ->
+      Ast.Or (left, right))
+
 (* A pipeline stage: a call whose first argument will be the piped value.
    Returns a function that builds the call once that value is known. *)
 let stage expression =
@@ -131,12 +164,12 @@ let stage expression =
 
 let pipe = whitespace *> char '|' *> whitespace
 
-(* An expression: a comparison (or a single value) followed by any number of
-   piped stages. The pipe binds most loosely of all. The pipe is removed here,
-   so [a | f(b) | g(c)] becomes [g(f(a, b), c)]. *)
+(* An expression: a boolean expression (or a single value) followed by any
+   number of piped stages. The pipe binds most loosely of all. The pipe is
+   removed here, so [a | f(b) | g(c)] becomes [g(f(a, b), c)]. *)
 let expression =
   fix (fun expression ->
-      comparison expression >>= fun first ->
+      disjunction expression >>= fun first ->
       many (pipe *> stage expression) >>| fun stages ->
       List.fold_left (fun piped build_call -> build_call piped) first stages)
 

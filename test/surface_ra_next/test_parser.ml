@@ -23,6 +23,11 @@ let rec describe : Ast.t -> string = function
       Printf.sprintf "Compare(%s %s %s)" (describe left)
         (describe_comparison_operator operator)
         (describe right)
+  | And (left, right) ->
+      Printf.sprintf "And(%s, %s)" (describe left) (describe right)
+  | Or (left, right) ->
+      Printf.sprintf "Or(%s, %s)" (describe left) (describe right)
+  | Not operand -> Printf.sprintf "Not(%s)" (describe operand)
   | Call { name; arguments } ->
       Printf.sprintf "Call %s(%s)" name
         (String.concat ", " (List.map describe_argument arguments))
@@ -219,7 +224,7 @@ let test_rejects_a_reserved_word_in_a_qualified_name () =
   check_rejects "attribute" "users.not"
 
 let test_rejects_a_reserved_word_as_a_function_name () =
-  check_rejects "call" "not(users)"
+  check_rejects "stage" "users | not(active)"
 
 let compare left operator right : Ast.t = Compare { left; operator; right }
 
@@ -260,6 +265,53 @@ let test_parses_a_comparison_inside_an_argument () =
            ];
        })
     "users | restrict(users.name = \"Bob\")"
+
+let test_parses_and () =
+  check_parses_to "and" (And (Name "a", Name "b")) "a and b"
+
+let test_parses_or () = check_parses_to "or" (Or (Name "a", Name "b")) "a or b"
+let test_parses_not () = check_parses_to "not" (Not (Name "a")) "not a"
+
+let test_chains_and_from_left_to_right () =
+  check_parses_to "and chain"
+    (And (And (Name "a", Name "b"), Name "c"))
+    "a and b and c"
+
+let test_binds_and_more_tightly_than_or () =
+  check_parses_to "or then and"
+    (Or (Name "a", And (Name "b", Name "c")))
+    "a or b and c";
+  check_parses_to "and then or"
+    (Or (And (Name "a", Name "b"), Name "c"))
+    "a and b or c"
+
+let test_binds_not_more_loosely_than_a_comparison () =
+  check_parses_to "not comparison"
+    (Not (compare (Name "id") Equal (Literal (Int64 1L))))
+    "not id = 1"
+
+let test_allows_not_to_repeat () =
+  check_parses_to "not not" (Not (Not (Name "a"))) "not not a"
+
+let test_groups_with_parentheses () =
+  check_parses_to "grouped"
+    (And (Or (Name "a", Name "b"), Name "c"))
+    "(a or b) and c"
+
+let test_allows_a_pipeline_inside_parentheses () =
+  check_parses_to "grouped pipeline"
+    (cross (Name "users") (Name "orders"))
+    "( users | cross(orders) )"
+
+let test_reads_names_that_start_with_a_keyword () =
+  check_parses_to "android and order"
+    (And (Name "android", Name "order"))
+    "android and order"
+
+let test_rejects_and_with_nothing_after_it () =
+  check_rejects "dangling and" "a and"
+
+let test_rejects_an_unclosed_parenthesis () = check_rejects "unclosed" "(a or b"
 
 let () =
   Alcotest.run "ra_next_parser"
@@ -351,5 +403,29 @@ let () =
             test_rejects_a_chained_comparison;
           Alcotest.test_case "parses a comparison inside an argument" `Quick
             test_parses_a_comparison_inside_an_argument;
+        ] );
+      ( "boolean operators",
+        [
+          Alcotest.test_case "parses and" `Quick test_parses_and;
+          Alcotest.test_case "parses or" `Quick test_parses_or;
+          Alcotest.test_case "parses not" `Quick test_parses_not;
+          Alcotest.test_case "chains and from left to right" `Quick
+            test_chains_and_from_left_to_right;
+          Alcotest.test_case "binds and more tightly than or" `Quick
+            test_binds_and_more_tightly_than_or;
+          Alcotest.test_case "binds not more loosely than a comparison" `Quick
+            test_binds_not_more_loosely_than_a_comparison;
+          Alcotest.test_case "allows not to repeat" `Quick
+            test_allows_not_to_repeat;
+          Alcotest.test_case "groups with parentheses" `Quick
+            test_groups_with_parentheses;
+          Alcotest.test_case "allows a pipeline inside parentheses" `Quick
+            test_allows_a_pipeline_inside_parentheses;
+          Alcotest.test_case "reads names that start with a keyword" `Quick
+            test_reads_names_that_start_with_a_keyword;
+          Alcotest.test_case "rejects and with nothing after it" `Quick
+            test_rejects_and_with_nothing_after_it;
+          Alcotest.test_case "rejects an unclosed parenthesis" `Quick
+            test_rejects_an_unclosed_parenthesis;
         ] );
     ]

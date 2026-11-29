@@ -7,6 +7,9 @@ type t =
       operator : Dovetail_core.Expression.comparison_op;
       right : t;
     }
+  | And of t * t
+  | Or of t * t
+  | Not of t
   | Call of { name : string; arguments : argument list }
 
 and argument = { label : string option; value : t }

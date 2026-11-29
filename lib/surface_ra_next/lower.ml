@@ -35,6 +35,11 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
           op = operator;
           right = lower_expression ~context right;
         }
+  | And (left, right) ->
+      And (lower_expression ~context left, lower_expression ~context right)
+  | Or (left, right) ->
+      Or (lower_expression ~context left, lower_expression ~context right)
+  | Not operand -> Not (lower_expression ~context operand)
   | Call { name; _ } ->
       failwith
         (Printf.sprintf "%s: expected an expression, got a call to %s" context
@@ -49,7 +54,7 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "cross"; arguments } -> lower_cross arguments
   | Call { name = "restrict"; arguments } -> lower_restrict arguments
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
-  | Qualified_name _ | Literal _ | Compare _ ->
+  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
         (Printf.sprintf "%s: expected a relation, got an expression" context)
 
