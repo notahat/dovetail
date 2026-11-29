@@ -161,18 +161,18 @@ where the names come from.
 **Tests open the library under test; everything else gets the
 normal aliases.** A test that exercises `Logical.classify` opens
 `Dovetail_plan` and refers to `Logical.classify` unqualified. Other
-libraries the test happens to mention — say `Execution.Eval` for a
+libraries the test happens to mention (say `Execution.Eval` for a
 pipeline subtest inside a translate test, or `Plan.Physical.t` from
-a `surface_ra` test — get the same `module X = Dovetail_X` library
+a `surface_ra` test) get the same `module X = Dovetail_X` library
 aliases that lib code uses, and the call sites pay the prefix.
-`core` types stay on per-module aliases everywhere
-(`module Scalar = Dovetail_core.Scalar`) for the same noise-vs-signal
-reason lib code uses them. Integration tests in `test/integration/`
-have no single SUT, so all libraries get the `module X = …`
-treatment there.
+Any test that uses `core` opens `Dovetail_core` itself, for the same
+noise-vs-signal reason lib code does. Integration tests in
+`test/integration/` have no single SUT, so every library other than
+`core` gets the `module X = …` treatment there.
 
 `test/helpers/` is library-shaped (a helpers library), so it
-follows lib code's convention straight through — no opens.
+follows lib code's convention straight through: `open Dovetail_core`,
+library aliases for the rest, and no opens of other libraries.
 
 ## Tooling
 

@@ -7,7 +7,7 @@
 
 open Dovetail_plan
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 let format_to_string plan =
   let buffer = Buffer.create 128 in

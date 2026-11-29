@@ -21,7 +21,7 @@
     [docs/design/type-system.md]. *)
 
 open Dovetail_surface_ra
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (* Polymorphic equality is safe for [Scalar.value] -- it is a plain
    algebraic data type. The printer in the testable mirrors [Scalar.format]

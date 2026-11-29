@@ -3,7 +3,7 @@
     the pipeline grammar; these tests exercise the new productions directly. *)
 
 open Dovetail_surface_ra
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (* Comparing [type_expression] structurally is enough; the testable's pretty-
    printer prints a fixed tag because Alcotest only displays it on failure. *)

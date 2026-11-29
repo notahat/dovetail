@@ -12,7 +12,7 @@
 
 open Dovetail_plan
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 let test_scan_requires_read_access () =
   let plan : Logical.t = Scan { table = "users" } in

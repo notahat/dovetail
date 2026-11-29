@@ -8,9 +8,7 @@
 
 open Dovetail_execution
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 

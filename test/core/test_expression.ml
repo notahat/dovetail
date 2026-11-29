@@ -1,5 +1,6 @@
 (** Tests for [Expression.map_subqueries] and [Expression.subqueries]. *)
 
+open Dovetail_core
 open Test_helpers
 
 (* Render an [Expression.t] to a string via [Expression.format]. *)

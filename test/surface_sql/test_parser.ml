@@ -1,7 +1,7 @@
 (** Tests for [Parser]. *)
 
 open Dovetail_surface_sql
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 let ast_testable = Alcotest.testable (Fmt.of_to_string (fun _ -> "<ast>")) ( = )
 

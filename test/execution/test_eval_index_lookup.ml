@@ -2,7 +2,7 @@
 
 open Dovetail_execution
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 

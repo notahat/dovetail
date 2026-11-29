@@ -1,7 +1,7 @@
 (** End-to-end tests for [Eval] on [Physical.CrossProduct]. *)
 
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 module Plan = Dovetail_plan
 
 let users_cross_orders_plan : Plan.Physical.t =

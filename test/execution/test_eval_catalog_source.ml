@@ -2,10 +2,9 @@
 
 open Dovetail_execution
 open Test_helpers
-module Catalog = Dovetail_core.Catalog
+open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-module Term = Dovetail_core.Term
 
 (* Dispatch on the [Term.Catalog_value] arm or fail the running test with a
    description of the wrong arm. Mirrors the per-arm helpers in the other

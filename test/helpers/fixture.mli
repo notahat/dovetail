@@ -6,7 +6,7 @@
     same shape through the surface for the [--demo-data] REPL flag and the
     doctest harness; the two are deliberately decoupled and free to drift. *)
 
-module Row = Dovetail_core.Row
+open Dovetail_core
 module Storage = Dovetail_storage
 
 val users_rows : Row.value list

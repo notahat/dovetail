@@ -4,6 +4,7 @@
     paren-insertion case. Evaluation tests live in
     [test/execution/test_eval_expression.ml]. *)
 
+open Dovetail_core
 open Test_helpers
 
 (* Render an [Expression.t] to a string via [Expression.format]. *)

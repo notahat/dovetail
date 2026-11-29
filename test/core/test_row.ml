@@ -1,5 +1,6 @@
 (** Tests for [Row]. *)
 
+open Dovetail_core
 open Test_helpers
 
 let users_row_kind : Row.kind =

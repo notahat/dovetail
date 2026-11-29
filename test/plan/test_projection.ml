@@ -2,9 +2,7 @@
 
 open Dovetail_plan
 open Test_helpers
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (* The fixture's [users] kind, repeated here so the projection tests are
    self-contained and don't need to spin up an LMDB environment. The

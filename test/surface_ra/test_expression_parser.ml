@@ -7,7 +7,7 @@
 
 open Dovetail_surface_ra
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 let predicate_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<predicate>")) ( = )

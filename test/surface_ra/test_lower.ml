@@ -5,9 +5,7 @@ open Test_helpers
 module Execution = Dovetail_execution
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 let logical_testable : Plan.Logical.t Alcotest.testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical-plan>")) ( = )

@@ -1,7 +1,7 @@
 (** End-to-end tests for [Eval] on [Physical.NestedLoopJoin]. *)
 
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 module Plan = Dovetail_plan
 
 (* The matched (user, order) pairs that a join on

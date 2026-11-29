@@ -8,8 +8,7 @@ open Dovetail_execution
 open Test_helpers
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 (* Type literals don't read storage, but [Eval.eval] still needs a
    transaction, so the tests run in an empty environment. *)

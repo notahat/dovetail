@@ -1,5 +1,4 @@
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 module Storage = Dovetail_storage
 
 let users_kind : Relation.kind =

@@ -7,8 +7,7 @@
 *)
 
 open Test_helpers
-module Scalar = Dovetail_core.Scalar
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 module Plan = Dovetail_plan
 module Execution = Dovetail_execution
 module Storage = Dovetail_storage
@@ -422,8 +421,6 @@ let test_bool_literal_then_type_yields_bool_kind () =
 
 (* Row literal source — end-to-end through every layer, producing a
    [Term.Row_value] (or a [Term.Row_kind] when followed by [| type]). *)
-
-module Row = Dovetail_core.Row
 
 let row_testable : Row.t Alcotest.testable = Alcotest.testable Row.format ( = )
 

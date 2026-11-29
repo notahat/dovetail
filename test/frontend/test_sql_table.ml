@@ -5,9 +5,7 @@
     footer. *)
 
 open Dovetail_frontend
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* Build a [Row.field] with an optional qualifier, defaulting to the bare
    (unqualified) form a single-table scan produces. *)

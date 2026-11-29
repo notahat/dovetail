@@ -2,9 +2,7 @@
 
 open Dovetail_surface_sql
 module Plan = Dovetail_plan
-module Expression = Dovetail_core.Expression
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 let logical_testable : Plan.Logical.t Alcotest.testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical-plan>")) ( = )

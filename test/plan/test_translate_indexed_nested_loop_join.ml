@@ -17,8 +17,7 @@
 
 open Dovetail_plan
 open Test_helpers
-module Relation = Dovetail_core.Relation
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 (* A users kind with a single int64 primary key, identical to
    [Fixture.users_kind] but rebuilt in-test so unit tests don't need

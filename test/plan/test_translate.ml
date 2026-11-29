@@ -6,9 +6,7 @@ open Dovetail_plan
 open Test_helpers
 module Execution = Dovetail_execution
 module Storage = Dovetail_storage
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 let test_scan_lowers_to_full_scan () =
   let logical = Logical.Scan { table = "users" } in

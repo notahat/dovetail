@@ -2,7 +2,7 @@
 
 open Test_helpers
 module Storage = Dovetail_storage
-module Catalog = Dovetail_core.Catalog
+open Dovetail_core
 
 let users_kind : Relation.kind =
   {

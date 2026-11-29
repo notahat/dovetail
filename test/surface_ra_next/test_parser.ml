@@ -1,9 +1,7 @@
 (** Tests for [Parser]. *)
 
 open Dovetail_surface_ra_next
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Expression = Dovetail_core.Expression
+open Dovetail_core
 
 let describe_comparison_operator : Expression.comparison_op -> string = function
   | Equal -> "="

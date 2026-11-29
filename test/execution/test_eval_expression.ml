@@ -8,7 +8,7 @@
 open Dovetail_execution
 open Test_helpers
 module Plan = Dovetail_plan
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 (* A subquery runner for expressions that hold no subqueries. *)
 let no_subqueries : Eval_recurse.eval_subquery =

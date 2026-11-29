@@ -10,9 +10,7 @@ open Dovetail_execution
 open Test_helpers
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 
 let expect_row_value callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Row_value row -> callback row

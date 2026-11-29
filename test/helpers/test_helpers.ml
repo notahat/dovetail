@@ -17,11 +17,7 @@
       that run a query through parse / lower / translate / eval, so end-to-end
       tests don't have to restate the boilerplate. *)
 
-module Expression = Dovetail_core.Expression
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
-module Scalar = Dovetail_core.Scalar
-module Term = Dovetail_core.Term
+open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Surface_ra = Dovetail_surface_ra

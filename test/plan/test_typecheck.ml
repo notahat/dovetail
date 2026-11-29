@@ -5,11 +5,7 @@
     form for each error class. *)
 
 open Dovetail_plan
-module Catalog = Dovetail_core.Catalog
-module Expression = Dovetail_core.Expression
-module Scalar = Dovetail_core.Scalar
-module Relation = Dovetail_core.Relation
-module Row = Dovetail_core.Row
+open Dovetail_core
 
 let empty_catalog : Catalog.kind = { relation_kinds = [] }
 

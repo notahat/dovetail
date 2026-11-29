@@ -4,7 +4,7 @@ open Dovetail_execution
 open Test_helpers
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-module Scalar = Dovetail_core.Scalar
+open Dovetail_core
 
 let test_tables_over_catalog_source_streams_table_names () =
   with_fixture_environment @@ fun environment ->

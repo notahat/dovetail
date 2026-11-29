@@ -1,10 +1,7 @@
 (** Tests for [Printer]. *)
 
 open Dovetail_surface_ra_next
-module Scalar = Dovetail_core.Scalar
-module Row = Dovetail_core.Row
-module Relation = Dovetail_core.Relation
-module Term = Dovetail_core.Term
+open Dovetail_core
 
 let field ?qualifier name kind : Row.field = { name; kind; qualifier }
 

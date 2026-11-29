@@ -3,6 +3,7 @@
 
 open Dovetail_plan
 open Test_helpers
+open Dovetail_core
 
 let users_kind : Relation.kind =
   {

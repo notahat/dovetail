@@ -14,9 +14,8 @@
 open Dovetail_plan
 open Test_helpers
 module Execution = Dovetail_execution
-module Relation = Dovetail_core.Relation
+open Dovetail_core
 module Storage = Dovetail_storage
-module Scalar = Dovetail_core.Scalar
 
 (* A users kind with a single int64 primary key. Matches what
    [Fixture.users_kind] writes, but rebuilt in-test so the unit tests
