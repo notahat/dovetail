@@ -46,9 +46,11 @@ let words_after_a_value = "as" :: binary_operator_words
 
 (* Words with a fixed meaning, which can't be used as names anywhere. Type
    names are reserved so that a type can be told from a value, as in
-   [{id: int64}] and [{id: 1}]. *)
+   [{id: int64}] and [{id: 1}]. [let] has no meaning yet. Reserving it means
+   that adding [let] bindings won't break queries that use it as a name. *)
 let reserved_words =
-  words_after_a_value @ [ "not"; "true"; "false"; "int64"; "string"; "bool" ]
+  words_after_a_value
+  @ [ "not"; "let"; "true"; "false"; "int64"; "string"; "bool" ]
 
 (* A name: a word that isn't reserved. *)
 let name =

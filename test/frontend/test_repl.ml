@@ -312,6 +312,15 @@ let test_parse_error_shows_the_message_after_the_prefix () =
   check_contains "parse error message" output
     "parse error: \"and\" is a reserved word"
 
+let test_let_is_reserved () =
+  let check_is_reserved query =
+    check_contains query (run_with_input [ query ])
+      "parse error: \"let\" is a reserved word"
+  in
+  check_is_reserved "let recent = 1";
+  check_is_reserved "{let: 1}";
+  check_is_reserved "[{id: int64 key}] | create(let)"
+
 let test_parse_error_points_at_the_failing_column () =
   let output = run_with_input [ "users | project (id" ] in
   check_contains "pointer" output
@@ -955,6 +964,7 @@ let () =
             `Quick test_parse_error_shows_the_message_after_the_prefix;
           Alcotest.test_case "a parse error points at the failing column" `Quick
             test_parse_error_points_at_the_failing_column;
+          Alcotest.test_case "let is reserved" `Quick test_let_is_reserved;
           Alcotest.test_case "continues a query after a trailing pipe" `Quick
             test_continues_a_query_after_a_trailing_pipe;
           Alcotest.test_case "continues a query while a bracket is open" `Quick

@@ -2,7 +2,7 @@
 
 Status: done, through step 32: the new syntax is the REPL's only RA
 language, the old surface is deleted, and queries can span lines. What's
-left is steps 34 to 36, from a review against the design doc, and the rough
+left is steps 35 and 36, from a review against the design doc, and the rough
 edges listed at the end. Steps marked **Done** are
 complete. This plans how to build
 the language described in [`ra-language-design.md`](ra-language-design.md),
@@ -384,7 +384,7 @@ A review of the finished code against the design doc found these.
       as in "more than one row has b.id = 2", as do `create`'s key errors.
 34. **Reserve `let`.** The design reserves it now so `let` bindings can
     arrive without breaking queries, but `{let: 1}` parses today. One entry
-    in `Parser.reserved_words`.
+    in `Parser.reserved_words`. **Done.**
 35. **The row-where-a-relation-is-needed message.** `{id: 4} | restrict id
     > 2` reports "restrict: expected a relation input, got a row", where the
     design asks for "restrict: expected a relation, got a row; wrap it in

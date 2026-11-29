@@ -267,12 +267,13 @@ let test_parses_true_and_false () =
 let test_parses_a_name_that_starts_with_a_reserved_word () =
   check_parses_to "android" (Name "android") "android";
   check_parses_to "order_id" (Name "order_id") "order_id";
-  check_parses_to "trueish" (Name "trueish") "trueish"
+  check_parses_to "trueish" (Name "trueish") "trueish";
+  check_parses_to "letter" (Name "letter") "letter"
 
 let test_rejects_a_reserved_word_as_a_name () =
   List.iter
     (fun word -> check_rejects word word)
-    [ "and"; "or"; "not"; "in"; "int64"; "string"; "bool" ]
+    [ "and"; "or"; "not"; "in"; "let"; "int64"; "string"; "bool" ]
 
 let test_rejects_a_reserved_word_in_a_qualified_name () =
   check_rejects "qualifier" "and.id";
