@@ -21,13 +21,13 @@ order (each depends only on rows above it):
 | `surface_sql` | `core`, `plan` | angstrom |
 | `surface_ra_next` | `core`, `plan` | angstrom |
 | `execution` | `core`, `storage`, `plan` | — |
-| `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `surface_ra_next`, `execution` | — |
-
-`surface_ra_next` is the redesigned RA language, built alongside
-`surface_ra` behind the hidden `--ra-next` flag. It will replace
-`surface_ra` and take its name. Its plan is
-[`docs/ra-implementation-plan.md`](../ra-implementation-plan.md).
+| `frontend` | `core`, `storage`, `plan`, `surface_sql`, `surface_ra_next`, `execution` | — |
 | `bin` | `frontend`, `storage` | — |
+
+`surface_ra_next` is the redesigned RA language, which the REPL now speaks.
+`surface_ra`, the old syntax, is no longer used by the frontend and is due
+to be deleted, after which `surface_ra_next` takes its name. The plan is
+[`docs/ra-implementation-plan.md`](../ra-implementation-plan.md).
 
 `core` is the foundation everyone shares; `frontend` is the apex that wires
 everything together. Nothing forms a cycle — it's a strict DAG.

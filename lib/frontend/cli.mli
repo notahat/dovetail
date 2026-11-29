@@ -10,7 +10,6 @@ type options = {
   show_physical : bool;
   demo_data : bool;
   sql : bool;
-  ra_next : bool;
   environment_path : string;
 }
 (** Parsed argument set. [environment_path] is the directory the LMDB
@@ -21,10 +20,7 @@ type options = {
     appears in the argument list; the binary uses it to decide whether to seed
     the example tables on boot. [sql] becomes [true] only when [--sql] appears;
     the binary uses it to select the SQL surface for the session (default is the
-    relational-algebra surface). [ra_next] becomes [true] only when [--ra-next]
-    appears, and selects the redesigned relational-algebra surface. That flag is
-    left out of the usage line while the surface is being built. [--sql] and
-    [--ra-next] together are a usage error. *)
+    relational-algebra surface). *)
 
 val default_environment_path : string
 (** Path used when no positional argument is supplied -- a sibling directory of

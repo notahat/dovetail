@@ -15,9 +15,9 @@ the layering doc.
 | `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations, catalog; expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
 | `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
-| `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR. |
+| `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | Old RA-surface parser, AST, lowering to logical IR. No longer used by the REPL; due to be deleted. |
 | `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
-| `dovetail_surface_ra_next` (`.surface_ra_next`) | `lib/surface_ra_next/` | Redesigned RA surface, being built to replace `surface_ra`; selected by the hidden `--ra-next` flag. |
+| `dovetail_surface_ra_next` (`.surface_ra_next`) | `lib/surface_ra_next/` | RA-surface parser, AST, lowering, and result printer. The REPL's default surface; due to take over the `surface_ra` name. |
 | `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
 | `dovetail_frontend` (`.frontend`) | `lib/frontend/` | REPL loop, CLI, result rendering, demo data. |
 

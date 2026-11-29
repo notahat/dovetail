@@ -74,8 +74,6 @@ let run environment =
   else
     let buffer = Buffer.create 256 in
     let output = Format.formatter_of_buffer buffer in
-    Repl.run ~surface:`Ra_next environment
-      ~read_line:(read_line_from_list script)
-      ~output;
+    Repl.run environment ~read_line:(read_line_from_list script) ~output;
     Format.pp_print_flush output ();
     raise_on_script_failure buffer

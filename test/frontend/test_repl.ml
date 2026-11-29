@@ -6,12 +6,12 @@ open Test_helpers
 (** Run the REPL against a populated environment with [lines] as input,
     capturing all formatter output as a string. [show_logical] and
     [show_physical] default to [false], matching the binary's defaults, and
-    [surface] defaults to the redesigned RA syntax. *)
-let run_with_input ?(show_logical = false) ?(show_physical = false)
-    ?(surface = `Ra_next) lines =
+    [surface] defaults to the REPL's own default. *)
+let run_with_input ?(show_logical = false) ?(show_physical = false) ?surface
+    lines =
   with_fixture_environment @@ fun environment ->
   with_captured_formatter @@ fun formatter ->
-  Repl.run ~show_logical ~show_physical ~surface environment
+  Repl.run ~show_logical ~show_physical ?surface environment
     ~read_line:(read_line_from_list ~output:formatter lines)
     ~output:formatter
 
@@ -22,7 +22,7 @@ let check_contains label output expected =
 
 let test_eof_alone_exits_after_one_prompt () =
   let output = run_with_input [] in
-  Alcotest.(check string) "single prompt" "next> " output
+  Alcotest.(check string) "single prompt" "> " output
 
 let test_passes_the_surface_prompt_to_read_line () =
   let prompts = ref [] in
@@ -36,10 +36,10 @@ let test_passes_the_surface_prompt_to_read_line () =
 
 let test_blank_line_separates_each_response_from_the_next_prompt () =
   let output = run_with_input [ "users | restrict id = 1"; "nonexistent" ] in
-  check_contains "after a result" output "]\n\nnext> ";
+  check_contains "after a result" output "]\n\n> ";
   Alcotest.(check bool)
     "after an error" true
-    (String.ends_with ~suffix:"\n\nnext> " output)
+    (String.ends_with ~suffix:"\n\n> " output)
 
 let test_blank_lines_are_skipped_without_error () =
   let output = run_with_input [ ""; "   "; "users" ] in
@@ -268,37 +268,31 @@ let test_sql_eval_error_continues_loop () =
   check_contains "sql eval error" output "error:";
   check_contains "loop continues after sql eval error" output "Alice"
 
-let test_ra_next_session_uses_the_next_prompt () =
-  let output = run_with_input ~surface:`Ra_next [] in
-  Alcotest.(check string) "ra-next prompt" "next> " output
-
 let test_ra_next_table_name_prints_all_five_rows () =
-  let output = run_with_input ~surface:`Ra_next [ "users" ] in
+  let output = run_with_input [ "users" ] in
   List.iter
     (fun name -> check_contains "ra-next users query" output name)
     [ "Alice"; "Bob"; "Carol"; "Dave"; "Eve" ]
 
 let test_ra_next_prints_a_relation_as_a_literal () =
-  let output = run_with_input ~surface:`Ra_next [ "users" ] in
+  let output = run_with_input [ "users" ] in
   check_contains "relation literal" output
     "{id key, name, email, active}[\n\
     \  (1, \"Alice\", \"alice@example.com\", true),"
 
 let test_ra_next_prints_an_empty_relation_with_types () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | restrict id > 99" ]
-  in
+  let output = run_with_input [ "users | restrict id > 99" ] in
   check_contains "empty relation" output
     "{id: int64 key, name: string, email: string, active: bool}[]"
 
 let test_ra_next_parse_error_continues_loop () =
-  let output = run_with_input ~surface:`Ra_next [ "1users"; "users" ] in
+  let output = run_with_input [ "1users"; "users" ] in
   check_contains "ra-next parse error" output "parse error";
   check_contains "loop continues after ra-next parse error" output "Alice"
 
 let test_ra_next_reports_typecheck_errors_that_used_to_crash () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "users | project nosuch | restrict id = 1";
         "users | project id, name as id | restrict users.id = 1";
@@ -315,19 +309,19 @@ let test_ra_next_reports_typecheck_errors_that_used_to_crash () =
   check_contains "loop continues" output "Alice"
 
 let test_ra_next_parse_error_shows_the_message_after_the_prefix () =
-  let output = run_with_input ~surface:`Ra_next [ "cross(users, and)" ] in
+  let output = run_with_input [ "cross(users, and)" ] in
   check_contains "ra-next parse error message" output
     "parse error: \"and\" is a reserved word"
 
 let test_ra_next_cross_call_prints_combined_rows () =
-  let output = run_with_input ~surface:`Ra_next [ "cross(users, orders)" ] in
+  let output = run_with_input [ "cross(users, orders)" ] in
   check_contains "cross heading" output
     "{users.id, name, email, active, orders.id, user_id, description, amount}[";
   check_contains "cross row" output
     "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
 
 let test_ra_next_self_cross_product_reports_error () =
-  let output = run_with_input ~surface:`Ra_next [ "cross(users, users)" ] in
+  let output = run_with_input [ "cross(users, users)" ] in
   check_contains "ra-next self cross product" output
     "error: cross: both sides have \"users.id\", \"users.name\", \
      \"users.email\", \"users.active\"; use `as` to give one side another \
@@ -335,7 +329,7 @@ let test_ra_next_self_cross_product_reports_error () =
 
 let test_ra_next_self_join_with_as_pairs_rows () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "join(users, users as other, on: users.id = other.id) | project \
          users.name, other.email";
@@ -345,7 +339,7 @@ let test_ra_next_self_join_with_as_pairs_rows () =
 
 let test_ra_next_exists_keeps_rows_with_a_match () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "users | restrict exists(orders | restrict user_id = users.id)" ]
   in
   check_contains "keeps Alice" output "Alice";
@@ -354,7 +348,7 @@ let test_ra_next_exists_keeps_rows_with_a_match () =
 
 let test_ra_next_not_exists_keeps_rows_without_a_match () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "users | restrict not exists(orders | restrict user_id = users.id)" ]
   in
   check_contains "keeps Dave" output "Dave";
@@ -362,7 +356,7 @@ let test_ra_next_not_exists_keeps_rows_without_a_match () =
 
 let test_ra_next_exists_asks_to_qualify_an_enclosing_attribute () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "users | restrict exists(orders | restrict email = \"x\")" ]
   in
   check_contains "qualify hint" output
@@ -370,30 +364,26 @@ let test_ra_next_exists_asks_to_qualify_an_enclosing_attribute () =
      enclosing row"
 
 let test_ra_next_exists_rejects_a_subquery_that_writes () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | restrict exists(drop(orders))" ]
-  in
+  let output = run_with_input [ "users | restrict exists(drop(orders))" ] in
   check_contains "write in a subquery" output
     "error: exists: a subquery can't insert, create or drop"
 
 let test_ra_next_in_keeps_rows_whose_value_is_in_the_subquery () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "users | restrict id in (orders | project user_id) | project name" ]
   in
   check_contains "keeps Alice" output "\"Alice\"";
   Alcotest.(check bool) "drops Dave" false (contains_substring output "Dave")
 
 let test_ra_next_in_reports_a_subquery_with_several_attributes () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | restrict id in orders" ]
-  in
+  let output = run_with_input [ "users | restrict id in orders" ] in
   check_contains "attribute count" output
     "error: in: expected a subquery with one attribute, got 4"
 
 let test_ra_next_only_compares_with_the_single_value_of_a_subquery () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "users | restrict id = only(orders | restrict description = \"Tea\" | \
          project user_id) | project name";
@@ -404,7 +394,7 @@ let test_ra_next_only_compares_with_the_single_value_of_a_subquery () =
 
 let test_ra_next_only_reports_a_subquery_with_several_rows () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "users | restrict id = only(orders | restrict user_id = 1 | project id)";
       ]
@@ -412,27 +402,26 @@ let test_ra_next_only_reports_a_subquery_with_several_rows () =
   check_contains "row count" output "only: expected one row, got 2"
 
 let test_ra_next_prints_the_value_of_a_comparison () =
-  let output = run_with_input ~surface:`Ra_next [ "1 < 2" ] in
+  let output = run_with_input [ "1 < 2" ] in
   check_contains "the comparison holds" output "true"
 
 let test_ra_next_prints_the_value_of_only () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "only(users | restrict id = 2 | project name)" ]
+    run_with_input [ "only(users | restrict id = 2 | project name)" ]
   in
   check_contains "Bob's name" output "\"Bob\""
 
 let test_ra_next_type_of_an_expression_is_its_scalar_type () =
-  let output = run_with_input ~surface:`Ra_next [ "1 = 1 | type" ] in
+  let output = run_with_input [ "1 = 1 | type" ] in
   check_contains "bool" output "bool"
 
 let test_ra_next_reports_an_attribute_in_a_whole_query_expression () =
-  let output = run_with_input ~surface:`Ra_next [ "x = 1" ] in
+  let output = run_with_input [ "x = 1" ] in
   check_contains "nothing in scope" output "error: query: unknown column \"x\""
 
 let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "cross(users, orders) | restrict orders.id = orders.user_id" ]
   in
   check_contains "order 1 belongs to user 1" output "\"Coffee\"";
@@ -440,7 +429,7 @@ let test_ra_next_restrict_on_an_equality_within_one_side_of_a_cross () =
 
 let test_ra_next_exists_joins_against_an_enclosing_row () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "users | restrict exists(cross(orders, users as other) | restrict \
          orders.id = users.id) | project name";
@@ -450,15 +439,13 @@ let test_ra_next_exists_joins_against_an_enclosing_row () =
   Alcotest.(check bool) "no error" false (contains_substring output "error:")
 
 let test_ra_next_pipe_prints_combined_rows () =
-  let output = run_with_input ~surface:`Ra_next [ "users | cross(orders)" ] in
+  let output = run_with_input [ "users | cross(orders)" ] in
   check_contains "pipe heading" output "description, amount}[";
   check_contains "pipe row" output
     "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
 
 let test_ra_next_restrict_keeps_only_matching_rows () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | restrict(users.id <= 2)" ]
-  in
+  let output = run_with_input [ "users | restrict(users.id <= 2)" ] in
   check_contains "restrict keeps Alice" output "Alice";
   check_contains "restrict keeps Bob" output "Bob";
   Alcotest.(check bool)
@@ -466,16 +453,14 @@ let test_ra_next_restrict_keeps_only_matching_rows () =
     (contains_substring output "Carol")
 
 let test_ra_next_restrict_compares_with_a_bool_literal () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | restrict(active = false)" ]
-  in
+  let output = run_with_input [ "users | restrict(active = false)" ] in
   check_contains "keeps Bob" output "Bob";
   check_contains "keeps Eve" output "Eve";
   Alcotest.(check bool) "drops Alice" false (contains_substring output "Alice")
 
 let test_ra_next_restrict_combines_conditions () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "users | restrict((id = 1 or id = 2) and not (name = \"Bob\"))" ]
   in
   check_contains "keeps Alice" output "Alice";
@@ -483,15 +468,13 @@ let test_ra_next_restrict_combines_conditions () =
   Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
 
 let test_ra_next_restrict_reports_a_comparison_type_mismatch () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | restrict(name = 1)" ]
-  in
+  let output = run_with_input [ "users | restrict(name = 1)" ] in
   check_contains "comparison type mismatch" output
     "error: restrict: can't compare name (string) with 1 (int64)"
 
 let test_ra_next_runs_stages_without_parentheses () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "users | restrict id <= 2 | cross orders | restrict users.id = \
          orders.user_id";
@@ -502,9 +485,7 @@ let test_ra_next_runs_stages_without_parentheses () =
   Alcotest.(check bool) "drops Carol" false (contains_substring output "Carol")
 
 let test_ra_next_project_keeps_only_the_named_attributes () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project name, users.id" ]
-  in
+  let output = run_with_input [ "users | project name, users.id" ] in
   check_contains "projected heading" output "{name, id key}[";
   check_contains "projected row" output "(\"Alice\", 1)";
   Alcotest.(check bool)
@@ -513,7 +494,7 @@ let test_ra_next_project_keeps_only_the_named_attributes () =
 
 let test_ra_next_join_keeps_matching_pairs () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "users | join orders, on: users.id = orders.user_id | project name, \
          description";
@@ -525,46 +506,39 @@ let test_ra_next_join_keeps_matching_pairs () =
     (contains_substring output "(\"Bob\", \"Coffee\")")
 
 let test_ra_next_type_prints_the_relation_type () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project name | type" ]
-  in
+  let output = run_with_input [ "users | project name | type" ] in
   check_contains "relation type" output "[{name: string}]"
 
 let test_ra_next_prints_a_row_literal_as_written () =
   let row = "{id: 1, name: \"Alice\", active: true}" in
-  let output = run_with_input ~surface:`Ra_next [ row ] in
-  check_contains "row round trip" output ("next> " ^ row)
+  let output = run_with_input [ row ] in
+  check_contains "row round trip" output ("> " ^ row)
 
 let test_ra_next_type_of_a_row_is_a_row_type () =
-  let output = run_with_input ~surface:`Ra_next [ "{id: 1} | type" ] in
+  let output = run_with_input [ "{id: 1} | type" ] in
   check_contains "row type" output "{id: int64}"
 
 let test_ra_next_prints_named_rows_as_a_positional_relation () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "[{id: 1, name: \"Alice\"}, {name: \"Bob\", id: 2}]" ]
+    run_with_input [ "[{id: 1, name: \"Alice\"}, {name: \"Bob\", id: 2}]" ]
   in
   check_contains "positional relation" output
     "{id, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
 
 let test_ra_next_restricts_a_relation_literal () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "[{id: 1}, {id: 2}, {id: 3}] | restrict id >= 2" ]
+    run_with_input [ "[{id: 1}, {id: 2}, {id: 3}] | restrict id >= 2" ]
   in
   check_contains "kept rows" output "{id}[\n  (2),\n  (3)\n]"
 
 let test_ra_next_reports_a_type_mismatch_between_rows () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "[{id: 1}, {id: \"two\"}]" ]
-  in
+  let output = run_with_input [ "[{id: 1}, {id: \"two\"}]" ] in
   check_contains "type mismatch" output
     "error: relation literal: row 1: column \"id\" expects int64, got string"
 
 let test_ra_next_prints_a_positional_relation_with_its_key () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]" ]
+    run_with_input [ "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]" ]
   in
   check_contains "positional relation" output
     "{id key, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
@@ -572,60 +546,46 @@ let test_ra_next_prints_a_positional_relation_with_its_key () =
 (* The text of the first result in a REPL session's [output]: everything
    between the first prompt and the blank line before the next. *)
 let first_result output =
-  let prompt = "next> " in
+  let prompt = "> " in
   let start = String.length prompt in
   let rec find_end index =
-    if String.sub output index (String.length "\n\nnext> ") = "\n\nnext> " then
-      index
+    if String.sub output index (String.length "\n\n> ") = "\n\n> " then index
     else find_end (index + 1)
   in
   String.sub output start (find_end start - start)
 
 let test_ra_next_reads_back_a_printed_relation () =
-  let printed = first_result (run_with_input ~surface:`Ra_next [ "users" ]) in
+  let printed = first_result (run_with_input [ "users" ]) in
   let as_one_line =
     String.map (function '\n' -> ' ' | other -> other) printed
   in
-  let reprinted =
-    first_result (run_with_input ~surface:`Ra_next [ as_one_line ])
-  in
+  let reprinted = first_result (run_with_input [ as_one_line ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
 let test_ra_next_reads_back_a_printed_empty_relation () =
-  let printed =
-    first_result
-      (run_with_input ~surface:`Ra_next [ "users | restrict id > 99" ])
-  in
-  let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
+  let printed = first_result (run_with_input [ "users | restrict id > 99" ]) in
+  let reprinted = first_result (run_with_input [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
 let test_ra_next_reads_back_a_printed_relation_type () =
-  let printed =
-    first_result (run_with_input ~surface:`Ra_next [ "users | type" ])
-  in
-  let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
+  let printed = first_result (run_with_input [ "users | type" ]) in
+  let reprinted = first_result (run_with_input [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
 let test_ra_next_reads_back_a_printed_row_type () =
   let printed =
-    first_result
-      (run_with_input ~surface:`Ra_next [ "{id: 1, name: \"Alice\"} | type" ])
+    first_result (run_with_input [ "{id: 1, name: \"Alice\"} | type" ])
   in
-  let reprinted = first_result (run_with_input ~surface:`Ra_next [ printed ]) in
+  let reprinted = first_result (run_with_input [ printed ]) in
   Alcotest.(check string) "round trip" printed reprinted
 
 let test_ra_next_checks_values_against_declared_types () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "{id: string}[(\"a\"), (2)]" ]
-  in
+  let output = run_with_input [ "{id: string}[(\"a\"), (2)]" ] in
   check_contains "declared type mismatch" output
     "error: relation literal: row 1: column \"id\" expects string, got int64"
 
 let test_ra_next_rejects_a_repeated_key_value () =
-  let output =
-    run_with_input ~surface:`Ra_next
-      [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ]
-  in
+  let output = run_with_input [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ] in
   check_contains "repeated key" output
     "error: relation literal: more than one row has id = 1"
 
@@ -633,7 +593,7 @@ let test_ra_next_rejects_a_repeated_key_value () =
    the new row. *)
 let test_ra_next_insert_into_writes_the_rows () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "{id, user_id, description, amount}[(9, 1, \"Pretzel\", 4)] | insert \
          into: orders";
@@ -645,7 +605,7 @@ let test_ra_next_insert_into_writes_the_rows () =
 
 let test_ra_next_insert_into_writes_a_row () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "{id: 9, user_id: 1, description: \"Pretzel\", amount: 4} | insert \
          into: orders";
@@ -657,47 +617,38 @@ let test_ra_next_insert_into_writes_a_row () =
 
 let test_ra_next_insert_into_an_expression_reports_error () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "orders | insert into: (orders | restrict id > 2)" ]
+    run_with_input [ "orders | insert into: (orders | restrict id > 2)" ]
   in
   check_contains "table reference required" output
     "error: insert: expected a table reference, got a relation"
 
 let test_ra_next_create_from_a_relation_copies_the_rows () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [ "{id key, name}[(1, \"Alice\")] | create archive"; "archive" ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied row" output "{id key, name}[\n  (1, \"Alice\")\n]"
 
 let test_ra_next_create_from_a_table_copies_its_rows () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | create archive"; "archive" ]
-  in
+  let output = run_with_input [ "users | create archive"; "archive" ] in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied row" output "\"Alice\""
 
 let test_ra_next_create_from_a_row_type_reports_error () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "{id: int64} | create archive" ]
-  in
+  let output = run_with_input [ "{id: int64} | create archive" ] in
   check_contains "row type rejected" output
     "error: create: \"archive\": expected a relation type, got a row type; \
      wrap it in `[ ]`"
 
 let test_ra_next_create_without_a_key_reports_error () =
-  let output =
-    run_with_input ~surface:`Ra_next
-      [ "{id, name}[(1, \"a\")] | create archive" ]
-  in
+  let output = run_with_input [ "{id, name}[(1, \"a\")] | create archive" ] in
   check_contains "no key" output
     "error: create: \"archive\": the type has no key; mark one attribute `key`"
 
 let test_ra_next_create_with_a_string_key_reports_error () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "[{name: string key}] | create archive"; "archive" ]
+    run_with_input [ "[{name: string key}] | create archive"; "archive" ]
   in
   check_contains "string key" output
     "error: create: \"archive\": key name is string; only an int64 key is \
@@ -705,74 +656,60 @@ let test_ra_next_create_with_a_string_key_reports_error () =
   check_contains "nothing created" output "unknown table \"archive\""
 
 let test_ra_next_create_named_tables_reports_error () =
-  let output = run_with_input ~surface:`Ra_next [ "users | create tables" ] in
+  let output = run_with_input [ "users | create tables" ] in
   check_contains "built-in name" output
     "error: create: `tables` is a built-in name"
 
 let test_ra_next_project_of_one_attribute_spelled_two_ways_reports_error () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project name, users.name" ]
-  in
+  let output = run_with_input [ "users | project name, users.name" ] in
   check_contains "duplicate" output
     "error: project: duplicate column \"users.name\""
 
 let test_ra_next_project_renames_with_as () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project id, name as full_name" ]
-  in
+  let output = run_with_input [ "users | project id, name as full_name" ] in
   check_contains "renamed heading" output
     "{id key, full_name}[\n  (1, \"Alice\")"
 
 let test_ra_next_renaming_the_key_attribute_renames_the_key () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "users | project id as user_id, name | type" ]
+    run_with_input [ "users | project id as user_id, name | type" ]
   in
   check_contains "renamed key" output "[{user_id: int64 key, name: string}]"
 
 let test_ra_next_rename_onto_another_attribute_reports_error () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project id, name as id" ]
-  in
+  let output = run_with_input [ "users | project id, name as id" ] in
   check_contains "duplicate" output
     "error: project: duplicate column \"users.id\""
 
 let test_ra_next_project_keeps_the_key () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project id, name" ]
-  in
+  let output = run_with_input [ "users | project id, name" ] in
   check_contains "key marked" output "{id key, name}["
 
 let test_ra_next_create_from_a_projection_that_keeps_the_key () =
   let output =
-    run_with_input ~surface:`Ra_next
-      [ "users | project id, name | create archive"; "archive" ]
+    run_with_input [ "users | project id, name | create archive"; "archive" ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied rows" output "{id key, name}[\n  (1, \"Alice\")"
 
 let test_ra_next_create_from_a_projection_without_the_key_reports_error () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "users | project name | create archive" ]
-  in
+  let output = run_with_input [ "users | project name | create archive" ] in
   check_contains "no key" output
     "error: create: \"archive\": the type has no key; mark one attribute `key`"
 
 let test_ra_next_tables_lists_the_tables () =
-  let output = run_with_input ~surface:`Ra_next [ "tables" ] in
+  let output = run_with_input [ "tables" ] in
   check_contains "tables heading" output "{name}[";
   check_contains "orders listed" output "(\"orders\")";
   check_contains "users listed" output "(\"users\")"
 
 let test_ra_next_tables_composes_with_restrict () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "tables | restrict name = \"users\"" ]
-  in
+  let output = run_with_input [ "tables | restrict name = \"users\"" ] in
   check_contains "only users" output "{name}[\n  (\"users\")\n]"
 
 let test_ra_next_create_from_a_type_makes_an_empty_table () =
   let output =
-    run_with_input ~surface:`Ra_next
+    run_with_input
       [
         "orders | type | create archive";
         "{id: 9, user_id: 1, description: \"Pretzel\", amount: 4} | insert \
@@ -787,26 +724,22 @@ let test_ra_next_create_from_a_type_makes_an_empty_table () =
   check_contains "inserted row" output "\"Pretzel\""
 
 let test_ra_next_drop_removes_the_table () =
-  let output = run_with_input ~surface:`Ra_next [ "drop users"; "users" ] in
+  let output = run_with_input [ "drop users"; "users" ] in
   check_contains "drop result" output "{dropped}[\n  (\"users\")\n]";
   check_contains "users is gone" output "error:"
 
 let test_ra_next_drop_of_an_expression_reports_error () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "drop (users | restrict id = 1)" ]
-  in
+  let output = run_with_input [ "drop (users | restrict id = 1)" ] in
   check_contains "table reference required" output
     "error: drop: expected a table reference, got a relation"
 
 let test_ra_next_unknown_function_reports_error_and_continues () =
-  let output =
-    run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
-  in
+  let output = run_with_input [ "frobnicate(users)"; "users" ] in
   check_contains "unknown function" output "error: frobnicate: no such function";
   check_contains "loop continues after unknown function" output "Alice"
 
 let test_ra_next_unknown_table_reports_error_and_continues () =
-  let output = run_with_input ~surface:`Ra_next [ "nonexistent"; "users" ] in
+  let output = run_with_input [ "nonexistent"; "users" ] in
   check_contains "ra-next unknown table" output "error:";
   check_contains "loop continues after ra-next unknown table" output "Alice"
 
@@ -869,8 +802,6 @@ let () =
             test_sql_parse_error_continues_loop;
           Alcotest.test_case "loop continues after a SQL eval error" `Quick
             test_sql_eval_error_continues_loop;
-          Alcotest.test_case "the ra-next session uses the next> prompt" `Quick
-            test_ra_next_session_uses_the_next_prompt;
           Alcotest.test_case "a ra-next table name prints all five rows" `Quick
             test_ra_next_table_name_prints_all_five_rows;
           Alcotest.test_case "ra-next prints a relation as a literal" `Quick

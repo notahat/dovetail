@@ -47,11 +47,11 @@ wrapping a `Relation.t`.
 **2. Parse.** Two surfaces, one shared IR. Both use angstrom (`open
 Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
 grammar root `statement`, one `Select` node. RA:
-`lib/surface_ra/parser.ml`, root `program_parser` → `pipeline_parser`. The
-two ASTs are separate (`surface_sql/ast.ml`, `surface_ra/ast.ml`) and
-reference only core `Scalar`; all other meaning appears after lowering. A
-third surface, `lib/surface_ra_next/`, is the redesigned RA language under
-construction; the REPL picks it with `` `Ra_next `` (the `--ra-next` flag).
+`lib/surface_ra_next/parser.ml`, which the REPL uses for `` `Ra ``. The two
+ASTs are separate (`surface_sql/ast.ml`, `surface_ra_next/ast.ml`) and
+reference only core `Scalar`; all other meaning appears after lowering. The
+old RA syntax in `lib/surface_ra/` is no longer wired into the REPL and is
+due to be deleted.
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
 dissolves: SQL `WHERE`→`Restrict`, `FROM`→`Scan`, column list→`Project`
@@ -115,9 +115,8 @@ once per row, with that row pushed onto the enclosing rows.
 
 **8. Render.** `format_term` branches on surface for output style only: SQL
 prints a psql-style aligned table (`Sql_table.format`, does **not**
-round-trip), RA prints canonical form that round-trips as RA input
-(`Term.format`), and the redesigned RA surface prints its own literal syntax
-(`Surface_ra_next.Printer.format`).
+round-trip), and RA prints its own literal syntax, which round-trips as RA
+input (`Surface_ra_next.Printer.format`).
 
 ## Forks off the spine
 

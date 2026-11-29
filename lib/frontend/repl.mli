@@ -15,12 +15,11 @@
 
 module Storage := Dovetail_storage
 
-type surface = [ `Ra | `Sql | `Ra_next ]
+type surface = [ `Ra | `Sql ]
 (** The surface language a session speaks. Chosen once at launch -- one surface
     per REPL run, with no per-line auto-detection or mode command. [`Ra] is the
     relational-algebra surface (prompt [> ]); [`Sql] the SQL surface (prompt
-    [sql> ]); [`Ra_next] the redesigned relational-algebra surface that will
-    replace [`Ra] (prompt [next> ]). All three lower to the same logical IR. *)
+    [sql> ]). Both lower to the same logical IR. *)
 
 val run :
   ?show_logical:bool ->

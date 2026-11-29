@@ -1,16 +1,14 @@
 open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-module Surface_ra = Dovetail_surface_ra
 module Surface_sql = Dovetail_surface_sql
 module Surface_ra_next = Dovetail_surface_ra_next
 module Execution = Dovetail_execution
 
 (* Which surface language the session speaks. One surface per REPL run,
    chosen at launch; there is no per-line auto-detection or mode command.
-   [`Ra] is the relational-algebra surface, [`Sql] the SQL one, and
-   [`Ra_next] the redesigned relational-algebra surface. *)
-type surface = [ `Ra | `Sql | `Ra_next ]
+   [`Ra] is the relational-algebra surface and [`Sql] the SQL one. *)
+type surface = [ `Ra | `Sql ]
 
 (* Raised inside a transaction when [Typecheck] reports one or more
    user-facing errors. The transaction's exception path aborts cleanly and
@@ -20,7 +18,7 @@ exception Typecheck_failed of Plan.Typecheck.error list
 
 (* The prompt for each surface, so a transcript shows which language is
    live. *)
-let prompt_for = function `Ra -> "> " | `Sql -> "sql> " | `Ra_next -> "next> "
+let prompt_for = function `Ra -> "> " | `Sql -> "sql> "
 
 (* Parse [line] with [parse], then lower the resulting AST with [lower].
    The two stages fail differently: [parse] returns an [Error] for a syntax
@@ -39,12 +37,11 @@ let parse_then_lower parse lower line =
    type unifies here even though the parse/lower pair differs by surface. *)
 let parse_and_lower surface line =
   match surface with
-  | `Ra -> parse_then_lower Surface_ra.Parser.parse Surface_ra.Lower.lower line
-  | `Sql ->
-      parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
-  | `Ra_next ->
+  | `Ra ->
       parse_then_lower Surface_ra_next.Parser.parse Surface_ra_next.Lower.lower
         line
+  | `Sql ->
+      parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
 
 (* Translate [logical_plan] inside [transaction] and, when the matching
    [show_*] flag is true, dump the logical and/or chosen physical plan to
@@ -68,16 +65,13 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
   physical_plan
 
 (* Render an evaluated [term] to [output] in the surface's result style. The
-   SQL surface shows a result relation as a psql-style table, and the
-   redesigned RA surface prints results as its own literals. The RA surface
-   (and any non-relation SQL term) keeps the canonical {!Term.format} form,
-   which round-trips as RA input. No trailing newline -- the caller adds the
-   cut. *)
+   SQL surface shows a result relation as a psql-style table. Everything else
+   prints as an RA literal, which round-trips as RA input. No trailing
+   newline -- the caller adds the cut. *)
 let format_term ~surface output term =
   match (surface, term) with
   | `Sql, Term.Relation_value relation -> Sql_table.format output relation
-  | `Ra_next, _ -> Surface_ra_next.Printer.format output term
-  | _ -> Term.format output term
+  | _ -> Surface_ra_next.Printer.format output term
 
 (* Translate [logical_plan] inside [transaction], run the resulting physical
    plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]), and pretty-print

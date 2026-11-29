@@ -44,15 +44,9 @@ let run_binary ?(extra_flags = []) ~environment_path ~stdin_text () =
         stderr_text);
   stdout_text
 
-(* The flag that selects the redesigned RA syntax, which the RA tests here are
-   written in. *)
-let ra_next = [ "--ra-next" ]
-
 let test_users_query_prints_fixture_rows () =
   with_temp_directory @@ fun environment_path ->
-  let stdout_text =
-    run_binary ~extra_flags:ra_next ~environment_path ~stdin_text:"users\n" ()
-  in
+  let stdout_text = run_binary ~environment_path ~stdin_text:"users\n" () in
   List.iter
     (fun name ->
       if not (contains_substring stdout_text name) then
@@ -63,7 +57,7 @@ let test_users_query_prints_fixture_rows () =
 let test_users_join_orders_prints_matched_pairs () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
-    run_binary ~extra_flags:ra_next ~environment_path
+    run_binary ~environment_path
       ~stdin_text:"users | join orders, on: users.id = orders.user_id\n" ()
   in
   (* Dave (user 4) has no orders, so he must not appear; the other four
@@ -96,9 +90,7 @@ let test_create_table_empty_form_creates_and_reports () =
   let stdin_text =
     "[{id: int64 key, name: string}] | create widgets\ntables\n"
   in
-  let stdout_text =
-    run_binary ~extra_flags:ra_next ~environment_path ~stdin_text ()
-  in
+  let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "widgets"; "created" ]
 
 let test_create_table_seeded_form_creates_and_seeds () =
@@ -106,17 +98,13 @@ let test_create_table_seeded_form_creates_and_seeds () =
   let stdin_text =
     "{id key, name}[(1, \"alice\")] | create greeters\ngreeters\n"
   in
-  let stdout_text =
-    run_binary ~extra_flags:ra_next ~environment_path ~stdin_text ()
-  in
+  let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "greeters"; "created"; "alice" ]
 
 let test_drop_table_leaf_drops_and_reports () =
   with_temp_directory @@ fun environment_path ->
   let stdin_text = "drop orders\ntables\n" in
-  let stdout_text =
-    run_binary ~extra_flags:ra_next ~environment_path ~stdin_text ()
-  in
+  let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "orders"; "dropped" ]
 
 (* The SQL surface, fully wired: launching with [--sql] selects it for the

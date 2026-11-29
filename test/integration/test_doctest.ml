@@ -100,8 +100,7 @@ sql> SELECT name FROM users WHERE id = 1
   | [ session ] -> (
       (match session.surface with
       | `Sql -> ()
-      | `Ra | `Ra_next ->
-          Alcotest.fail "expected the session to carry the SQL surface");
+      | `Ra -> Alcotest.fail "expected the session to carry the SQL surface");
       match session.queries with
       | [ query ] ->
           check_query ~source:"SELECT name FROM users WHERE id = 1"
@@ -126,31 +125,11 @@ some table
   | [ first; second ] -> (
       (match first.surface with
       | `Ra -> ()
-      | `Ra_next | `Sql ->
-          Alcotest.fail "expected the first session on the RA surface");
+      | `Sql -> Alcotest.fail "expected the first session on the RA surface");
       match second.surface with
       | `Sql -> ()
-      | `Ra | `Ra_next ->
-          Alcotest.fail "expected the second session on the SQL surface")
+      | `Ra -> Alcotest.fail "expected the second session on the SQL surface")
   | _ -> Alcotest.fail "expected exactly two sessions"
-
-let test_next_prompt_block_is_a_session_in_the_new_syntax () =
-  let markdown = {|```
-next> users
-some rows
-```
-|} in
-  match extract_expecting_count ~count:1 markdown with
-  | [ session ] -> (
-      (match session.surface with
-      | `Ra_next -> ()
-      | `Ra | `Sql ->
-          Alcotest.fail "expected the session to carry the new RA syntax");
-      match session.queries with
-      | [ query ] ->
-          check_query ~source:"users" ~expected_output:"some rows\n" query
-      | _ -> Alcotest.fail "expected exactly one query")
-  | _ -> Alcotest.fail "expected exactly one session"
 
 let test_trailing_ellipsis_accepts_extra_actual_rows () =
   (* `users` prints a relation literal with five rows. The doc here
@@ -160,9 +139,9 @@ let test_trailing_ellipsis_accepts_extra_actual_rows () =
   let markdown =
     {|```
 > users
-relation (users.id: int64, users.name: string, users.email: string, users.active: bool, primary key (id)) {
+{id key, name, email, active}[
   (1, "Alice", "alice@example.com", true),
-  (2, "Bob", "bob@example.com", false),
+  (2, "Bob",   "bob@example.com",   false),
 ...
 ```
 |}
@@ -184,7 +163,7 @@ let test_ellipsis_only_recognised_on_its_own_line () =
   let markdown =
     {|```
 > users
-relation (users.id: int64, users.name: string, users.email: string, users.active: bool, primary key (id)) {
+{id key, name, email, active}[
   (1, "Alice ...", "alice@example.com", true),
 ```
 |}
@@ -228,11 +207,9 @@ let test_sql_session_verifies_through_the_sql_surface () =
          %s"
         error.actual_output
 
-let test_next_session_verifies_in_the_new_syntax () =
-  (* A relation literal in brackets is a parse error in the old syntax, so a
-     pass proves the session ran in the new one. *)
+let test_ra_session_verifies_through_the_ra_surface () =
   let markdown = {|```
-next> [{id: 1}] | restrict id = 1
+> [{id: 1}] | restrict id = 1
 {id}[
   (1)
 ]
@@ -244,7 +221,7 @@ next> [{id: 1}] | restrict id = 1
   | Ok () -> ()
   | Error error ->
       Alcotest.failf
-        "expected the next> session to verify in the new syntax\n\
+        "expected the > session to verify through the RA surface\n\
          --- actual ---\n\
          %s"
         error.actual_output
@@ -290,9 +267,6 @@ let () =
             `Quick test_sql_prompt_block_is_recognised_as_sql_session;
           Alcotest.test_case "each block carries its own surface" `Quick
             test_each_block_carries_its_own_surface;
-          Alcotest.test_case
-            "a fenced block starting with next> is a session in the new syntax"
-            `Quick test_next_prompt_block_is_a_session_in_the_new_syntax;
         ] );
       ( "verifier",
         [
@@ -305,7 +279,7 @@ let () =
             test_ellipsis_only_recognised_on_its_own_line;
           Alcotest.test_case "an sql> session verifies through the SQL surface"
             `Quick test_sql_session_verifies_through_the_sql_surface;
-          Alcotest.test_case "a next> session verifies in the new syntax" `Quick
-            test_next_session_verifies_in_the_new_syntax;
+          Alcotest.test_case "a > session verifies through the RA surface"
+            `Quick test_ra_session_verifies_through_the_ra_surface;
         ] );
     ]

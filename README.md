@@ -32,14 +32,9 @@ of demo tables (`users` and `orders`) already loaded:
 
 ```sh
 container build -t dovetail .
-container run -it --rm dovetail            # RA REPL (the default)
-container run -it --rm dovetail --ra-next  # RA REPL, in its new syntax
-container run -it --rm dovetail --sql      # SQL REPL
+container run -it --rm dovetail        # RA REPL (the default)
+container run -it --rm dovetail --sql  # SQL REPL
 ```
-
-The RA language is partway through a redesign. The examples here and in the
-tutorial use the new syntax, so start the REPL with `--ra-next` to follow
-along; it will become the default soon.
 
 The image is built from an ordinary `Dockerfile`, so if you use Docker instead,
 swap `docker` in for `container` in those commands.
@@ -54,7 +49,7 @@ With the demo tables loaded, ask the RA REPL for each user's name and whether
 they're active:
 
 ```
-next> users | project name, active
+> users | project name, active
 {name, active}[
   ("Alice", true),
   ("Bob",   false),
@@ -85,7 +80,7 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
 - **Row order isn't guaranteed.** With no `ORDER BY`, the order rows come back
   in is unspecified and may change.
 - **No `DISTINCT`, `UPDATE`, or `DELETE`.** Subqueries are limited to
-  `exists`, `in`, and `only`, and only in the new RA syntax.
+  `exists`, `in`, and `only`, and only in RA.
 - **Three column types only:** `int64`, `string`, and `bool`. No floats,
   dates, nulls, or text search.
 - **Primary keys are a single `int64` column.** Every table needs one.

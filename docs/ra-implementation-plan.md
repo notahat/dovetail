@@ -260,7 +260,10 @@ steps 28 to 31 needs multi-line input.
     1. The `--demo-data` script, in the new syntax. **Done.**
     2. The new syntax becomes the default, with the `> ` prompt, and the
        frontend drops the old one and `--ra-next`. The tests, doctests and
-       docs follow. Large, but mechanical.
+       docs follow. Large, but mechanical. **Done.** `--ra-next` is now
+       an unknown argument, so it's taken as the environment path, like
+       any other unknown flag. The navigation docs got a note that
+       `surface_ra` is unused.
     3. The `ra_next` test names in `test_repl` lose the prefix.
     4. Delete `lib/surface_ra/`, its tests, and the old AST builders in
        `test_helpers`.

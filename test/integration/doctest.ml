@@ -2,11 +2,11 @@
 
     A fenced code block (triple-backtick) is treated as a REPL session if and
     only if its first non-blank line starts with a REPL prompt: [> ] for the
-    relational-algebra surface, [next> ] for its redesigned syntax, [sql> ] for
-    the SQL surface. The prompt names the surface the whole session runs on.
-    Inside a session, every line starting with the session's prompt is a query;
-    the lines that follow (up to the next prompt or the end of the block) are
-    the expected rendered output of that query.
+    relational-algebra surface, [sql> ] for the SQL surface. The prompt names
+    the surface the whole session runs on. Inside a session, every line starting
+    with the session's prompt is a query; the lines that follow (up to the next
+    prompt or the end of the block) are the expected rendered output of that
+    query.
 
     Fenced blocks that don't start with a prompt -- shell snippets, OCaml code,
     ASCII diagrams -- pass through untouched. The convention is unambiguous
@@ -32,7 +32,7 @@ type query = { source : string; expected_output : string }
 
 type session = {
   block_starts_at_line : int;
-  surface : [ `Ra | `Ra_next | `Sql ];
+  surface : [ `Ra | `Sql ];
   queries : query list;
 }
 
@@ -48,10 +48,7 @@ let fence_marker = "```"
 
 (** The prompt that opens each query line of a session, per surface. Matches
     what {!Frontend.Repl} prints, so a pasted transcript doctests verbatim. *)
-let prompt_marker_for = function
-  | `Ra -> "> "
-  | `Ra_next -> "next> "
-  | `Sql -> "sql> "
+let prompt_marker_for = function `Ra -> "> " | `Sql -> "sql> "
 
 (** [starts_with prefix string] is [true] when [string] begins with [prefix]. *)
 let starts_with prefix string =
@@ -73,7 +70,7 @@ let surface_of_block lines =
   | Some line ->
       List.find_opt
         (fun surface -> starts_with (prompt_marker_for surface) line)
-        [ `Sql; `Ra_next; `Ra ]
+        [ `Sql; `Ra ]
 
 type pending_query = { source : string; output_lines_reversed : string list }
 (** A query whose expected-output lines are still being accumulated. The lines

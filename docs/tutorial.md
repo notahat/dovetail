@@ -8,9 +8,8 @@ We'll build a tiny library: a table of `authors` and a table of `books`.
 
 First, start the REPL. If you haven't already, see
 [Run it](../README.md#run-it) in the README. Everything here uses the **RA**
-(relational-algebra) REPL in its new syntax, which you start with the
-`--ra-next` flag and whose prompt is `next> `. The last section switches to
-SQL.
+(relational-algebra) REPL, the default, whose prompt is `>`. The last section
+switches to SQL.
 
 The prompt supports the usual line editing: arrow keys move around, up and
 down step through earlier queries, Ctrl-C clears the line, and Ctrl-D quits.
@@ -22,7 +21,7 @@ A query is just something you type at the prompt. The simplest is a bare value,
 which Dovetail evaluates and prints straight back:
 
 ```
-next> 42
+> 42
 42
 ```
 
@@ -40,7 +39,7 @@ You write that type as a row type in square brackets, which makes it a
 relation type, and pipe it into `create` with the table's name:
 
 ```
-next> [{id: int64 key, name: string}] | create authors
+> [{id: int64 key, name: string}] | create authors
 {created}[
   ("authors")
 ]
@@ -59,7 +58,7 @@ into:`, naming the table. Strings go in double quotes, and you can insert
 several rows at once:
 
 ```
-next> {id, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler")] | insert into: authors
+> {id, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler")] | insert into: authors
 {insert_count}[
   (3)
 ]
@@ -75,7 +74,7 @@ job.
 Naming a table on its own reads every row:
 
 ```
-next> authors
+> authors
 {id key, name}[
   (1, "Ursula K. Le Guin"),
   (2, "Terry Pratchett"),
@@ -92,14 +91,14 @@ Now the same two steps for `books`. Each book carries an `author_id` pointing
 at the author who wrote it; we'll use that to join the tables shortly.
 
 ```
-next> [{id: int64 key, author_id: int64, title: string, year: int64}] | create books
+> [{id: int64 key, author_id: int64, title: string, year: int64}] | create books
 {created}[
   ("books")
 ]
 ```
 
 ```
-next> {id, author_id, title, year}[(1, 1, "A Wizard of Earthsea", 1968), (2, 1, "The Dispossessed", 1974), (3, 2, "Mort", 1987), (4, 2, "Going Postal", 2004), (5, 3, "Kindred", 1979)] | insert into: books
+> {id, author_id, title, year}[(1, 1, "A Wizard of Earthsea", 1968), (2, 1, "The Dispossessed", 1974), (3, 2, "Mort", 1987), (4, 2, "Going Postal", 2004), (5, 3, "Kindred", 1979)] | insert into: books
 {insert_count}[
   (5)
 ]
@@ -112,7 +111,7 @@ match a condition, and `project` keeps only the attributes you name. Chain them
 with pipes:
 
 ```
-next> books | restrict year < 1980 | project title, year
+> books | restrict year < 1980 | project title, year
 {title, year}[
   ("A Wizard of Earthsea", 1968),
   ("The Dispossessed",     1974),
@@ -131,7 +130,7 @@ operator reports the attributes, their types, and the key, without printing
 any rows:
 
 ```
-next> books | type
+> books | type
 [{id: int64 key, author_id: int64, title: string, year: int64}]
 ```
 
@@ -144,7 +143,7 @@ holds; an author with no books simply wouldn't appear. To match each book to
 its author, join on `authors.id = books.author_id`:
 
 ```
-next> authors | join books, on: authors.id = books.author_id
+> authors | join books, on: authors.id = books.author_id
 {authors.id, name, books.id, author_id, title, year}[
   (1, "Ursula K. Le Guin", 1, 1, "A Wizard of Earthsea", 1968),
   (1, "Ursula K. Le Guin", 2, 1, "The Dispossessed",     1974),
@@ -161,7 +160,7 @@ their table names. A join result is wide, so you'll usually follow it with
 `project` to keep just the attributes you care about:
 
 ```
-next> authors | join books, on: authors.id = books.author_id | project name, title
+> authors | join books, on: authors.id = books.author_id | project name, title
 {name, title}[
   ("Ursula K. Le Guin", "A Wizard of Earthsea"),
   ("Ursula K. Le Guin", "The Dispossessed"),
@@ -205,14 +204,14 @@ combine data, which is most of the time.
 `drop` removes a table and everything in it:
 
 ```
-next> drop books
+> drop books
 {dropped}[
   ("books")
 ]
 ```
 
 ```
-next> drop authors
+> drop authors
 {dropped}[
   ("authors")
 ]
