@@ -273,10 +273,3 @@ val evaluate_against_fixture : Plan.Physical.t -> Relation.kind * Row.value list
 val contains_substring : string -> string -> bool
 (** [contains_substring haystack needle] is [true] if [needle] appears anywhere
     in [haystack]. *)
-
-val count_substring : string -> string -> int
-(** [count_substring haystack needle] is the number of (possibly overlapping)
-    occurrences of [needle] in [haystack]. Returns [0] when [needle] is empty or
-    longer than [haystack]. Useful when an assertion needs to count occurrences
-    rather than test for presence, such as checking that a table name appears in
-    exactly one listing block of a REPL transcript. *)

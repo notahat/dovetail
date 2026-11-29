@@ -5,9 +5,10 @@ open Test_helpers
 
 (** Run the REPL against a populated environment with [lines] as input,
     capturing all formatter output as a string. [show_logical] and
-    [show_physical] default to [false], matching the binary's defaults. *)
+    [show_physical] default to [false], matching the binary's defaults, and
+    [surface] defaults to the redesigned RA syntax. *)
 let run_with_input ?(show_logical = false) ?(show_physical = false)
-    ?(surface = `Ra) lines =
+    ?(surface = `Ra_next) lines =
   with_fixture_environment @@ fun environment ->
   with_captured_formatter @@ fun formatter ->
   Repl.run ~show_logical ~show_physical ~surface environment
@@ -21,7 +22,7 @@ let check_contains label output expected =
 
 let test_eof_alone_exits_after_one_prompt () =
   let output = run_with_input [] in
-  Alcotest.(check string) "single prompt" "> " output
+  Alcotest.(check string) "single prompt" "next> " output
 
 let test_passes_the_surface_prompt_to_read_line () =
   let prompts = ref [] in
@@ -35,29 +36,10 @@ let test_passes_the_surface_prompt_to_read_line () =
 
 let test_blank_line_separates_each_response_from_the_next_prompt () =
   let output = run_with_input [ "users | restrict id = 1"; "nonexistent" ] in
-  check_contains "after a result" output "}\n\n> ";
+  check_contains "after a result" output "]\n\nnext> ";
   Alcotest.(check bool)
     "after an error" true
-    (String.ends_with ~suffix:"\n\n> " output)
-
-let test_users_query_prints_all_five_rows () =
-  let output = run_with_input [ "users" ] in
-  List.iter
-    (fun name -> check_contains "users query" output name)
-    [ "Alice"; "Bob"; "Carol"; "Dave"; "Eve" ];
-  check_contains "users query" output "alice@example.com"
-
-let test_parse_error_continues_loop () =
-  let output = run_with_input [ "1users"; "users" ] in
-  check_contains "after parse error" output "parse error";
-  (* Loop must keep running after the bad line, so the second query gets
-     a chance to print its rows. *)
-  check_contains "after parse error" output "Alice"
-
-let test_eval_error_continues_loop () =
-  let output = run_with_input [ "nonexistent_table"; "users" ] in
-  check_contains "after eval error" output "error:";
-  check_contains "after eval error" output "Alice"
+    (String.ends_with ~suffix:"\n\nnext> " output)
 
 let test_blank_lines_are_skipped_without_error () =
   let output = run_with_input [ ""; "   "; "users" ] in
@@ -153,55 +135,24 @@ let test_show_physical_prints_plan_before_results () =
     "plan precedes the result rows" true
     (plan_position < row_position)
 
-(* End-to-end: a user-typed insert pipeline runs through parse / lower /
-   translate / eval, commits the row inside a write transaction, and prints
-   a one-row [(insert_count : int64)] relation reporting the affected-row
-   count. The follow-up restrict query confirms the row landed in storage
-   and is readable. *)
-let test_insert_into_orders_writes_row_and_reports_count () =
-  let output =
-    run_with_input
-      [
-        "relation (id: int64, user_id: int64, description: string, amount: \
-         int64) { (9, 1, \"Pretzel\", 9) } | insert into orders";
-        "orders | restrict id = 9";
-      ]
-  in
-  check_contains "insert result column header" output "insert_count";
-  check_contains "insert result count cell" output "(1)";
-  check_contains "inserted row's description" output "Pretzel";
-  check_contains "inserted row's id field" output "(9, 1, \"Pretzel\""
-
 (* Insert matches columns by bare name, so a join whose sides both have an
    [id] is ambiguous. The error names the repeated name. *)
 let test_insert_from_join_with_a_repeated_name_is_rejected () =
   let output =
     run_with_input
       [
-        "users | join orders on users.id = orders.user_id | insert into orders";
+        "users | join orders, on: users.id = orders.user_id | insert into: \
+         orders";
       ]
   in
   check_contains "rejects the repeated name" output
     "error: insert: into \"orders\": two attributes named \"id\"; project or \
      rename one"
 
-(* [insert into] accepts a row as well as a relation, writing it as one row. *)
-let test_insert_from_row_literal_writes_the_row () =
-  let output =
-    run_with_input
-      [
-        "(id = 9, user_id = 1, description = \"Pretzel\", amount = 4) | insert \
-         into orders";
-        "orders | restrict id = 9";
-      ]
-  in
-  check_contains "insert count" output "(1)";
-  check_contains "inserted row" output "(9, 1, \"Pretzel\", 4)"
-
 (* A row literal is not a relation, so [restrict] rejects it with an error
    rather than crashing the REPL. *)
 let test_restrict_over_row_literal_reports_error_and_continues () =
-  let output = run_with_input [ "(id = 1) | restrict id = 1"; "users" ] in
+  let output = run_with_input [ "{id: 1} | restrict id = 1"; "users" ] in
   check_contains "rejects the row input" output
     "error: restrict: expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
@@ -210,28 +161,19 @@ let test_restrict_over_row_literal_reports_error_and_continues () =
    against the cross product rather than crashing the REPL. *)
 let test_join_over_row_literal_reports_error_and_continues () =
   let output =
-    run_with_input [ "(id = 1) | join orders on orders.user_id = id"; "users" ]
+    run_with_input [ "{id: 1} | join orders, on: orders.user_id = id"; "users" ]
   in
   check_contains "rejects the row input" output
     "error: cross: expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
 
-(* A row literal is not a relation, so [create table] rejects it as a seed,
-   naming the user-facing operator rather than an internal one. *)
+(* A row literal is not a relation, so [create] rejects it as a seed, naming
+   the user-facing operator rather than an internal one. *)
 let test_create_table_from_row_literal_reports_error_and_continues () =
-  let output = run_with_input [ "(id = 1) | create table widgets"; "users" ] in
+  let output = run_with_input [ "{id: 1} | create widgets"; "users" ] in
   check_contains "rejects the row input" output
     "error: create: \"widgets\": expected a relation input, got a row";
   check_contains "loop continues after the error" output "Alice"
-
-(* [type] reports the kind of a row that [unqualify] has stripped, not just
-   of a bare row literal. *)
-let test_type_over_unqualified_row_prints_the_row_type () =
-  let output =
-    run_with_input [ "(orders.id = 1, name = \"x\") | unqualify | type" ]
-  in
-  check_contains "prints the unqualified row type" output
-    "(id: int64, name: string)"
 
 (* The full join | project | insert into chain: the sink matches the
    projected columns to the target's by bare name, so their qualifiers don't
@@ -242,86 +184,33 @@ let test_join_then_project_inserts_by_bare_name () =
   let output =
     run_with_input
       [
-        "(id: int64, user_id: int64, primary key (id)) | create table joined";
-        "users | join orders on users.id = orders.user_id | project orders.id, \
-         orders.user_id | insert into joined";
+        "[{id: int64 key, user_id: int64}] | create joined";
+        "users | join orders, on: users.id = orders.user_id | project \
+         orders.id, orders.user_id | insert into: joined";
       ]
   in
   check_contains "insert succeeds and reports six affected rows" output "(6)"
-
-(* End-to-end: the pipe-source leaf [drop table <name>] parses,
-   classifies as a write, removes the catalog entry and storage subDB
-   inside a write transaction, and yields a one-row [(dropped: string)]
-   relation naming the dropped table. The follow-up [catalog | tables]
-   confirms the table is gone while its sibling remains. *)
-let test_drop_table_removes_table_and_reports_status () =
-  let output = run_with_input [ "drop table users"; "catalog | tables" ] in
-  check_contains "drop result header" output "relation (dropped: string)";
-  check_contains "drop result row" output "(\"users\")";
-  check_contains "orders still listed after drop" output "(\"orders\")";
-  (* Positional rendering drops column names, so the drop-result row
-     [("users")] and a catalog-listing row would render identically; an
-     absence check can't tell them apart. Since [users] is dropped, the
-     quoted name appears exactly once across the transcript -- in the drop
-     result, not the catalog listing. *)
-  Alcotest.(check int)
-    "users named once, in the drop result only" 1
-    (count_substring output "\"users\"")
 
 (* The "no such table" error path: dropping an unseeded table raises in
    [Eval], the REPL catches it via its generic error guard, prints the
    failure with the [drop: ...: no such table] prefix, and
    continues so the follow-up query still executes. *)
 let test_drop_nonexistent_table_reports_error_and_continues () =
-  let output =
-    run_with_input [ "drop table nonexistent"; "catalog | tables" ]
-  in
+  let output = run_with_input [ "drop nonexistent"; "tables" ] in
   check_contains "no-such-table error" output
     "drop: \"nonexistent\": no such table";
   check_contains "loop continues after drop error" output "(\"users\")";
   check_contains "loop continues after drop error" output "(\"orders\")"
-
-let test_relation_literal_alone_prints_one_row () =
-  let output =
-    run_with_input
-      [
-        "relation (id: int64, name: string, amount: int64) { (7, \"Pretzel\", \
-         9) }";
-      ]
-  in
-  (* Bare field names, no qualifier prefix, in the literal's row kind. *)
-  check_contains "literal row kind" output
-    "relation (id: int64, name: string, amount: int64)";
-  (* The literal's own values appear in the row, positionally. *)
-  check_contains "literal row" output "(7, \"Pretzel\", 9)"
 
 (* A relation literal whose row supplies the wrong number of values fails
    during lowering, not parsing. The REPL catches that validation failure,
    reports it as [error: ...], and keeps looping, so the follow-up query
    still runs -- a recoverable error, not a fatal one. *)
 let test_relation_literal_arity_mismatch_reports_error_and_continues () =
-  let output =
-    run_with_input [ "relation (id: int64, name: string) { (1) }"; "users" ]
-  in
+  let output = run_with_input [ "{id: int64, name: string}[(1)]"; "users" ] in
   check_contains "arity error reported with the error prefix" output
-    "error: relation literal: row has 1 value(s) but the type declares 2 \
-     column(s)";
+    "error: relation literal: expected 2 values per row, got 1";
   check_contains "loop continues after the lowering error" output "Alice"
-
-(* End-to-end proof that the REPL's [Relation_value] dispatch produces the
-   canonical relation-literal form and that the embedded row kind and
-   per-row literals carry the join's qualifiers. *)
-let test_post_join_renders_canonical_qualified_literal () =
-  let output =
-    run_with_input [ "users | join orders on users.id = orders.user_id" ]
-  in
-  check_contains "canonical literal preamble with qualified row kind" output
-    "relation (users.id: int64, users.name: string,";
-  (* Rows render positionally, so a joined row carries both sides' values in
-     order. Alice (users.id 1) matched with her first order (Coffee) is one
-     such row; its left and right halves appear together. *)
-  check_contains "value from the join's left side" output "(1, \"Alice\"";
-  check_contains "value from the join's right side" output "\"Coffee\", 5)"
 
 (* The SQL surface runs end-to-end in-process: a [~surface:`Sql] session
    parses [SELECT * FROM users] with the SQL parser, lowers it to the same
@@ -436,14 +325,6 @@ let test_ra_next_cross_call_prints_combined_rows () =
     "{users.id, name, email, active, orders.id, user_id, description, amount}[";
   check_contains "cross row" output
     "(1, \"Alice\", \"alice@example.com\", true,  1, 1, \"Coffee\",   5)"
-
-let test_self_cross_product_reports_error_and_continues () =
-  let output =
-    run_with_input [ "users | cross users | project users.id"; "users" ]
-  in
-  check_contains "self cross product" output
-    "error: cross: both sides have \"users.id\"";
-  check_contains "loop continues after self cross product" output "Alice"
 
 let test_ra_next_self_cross_product_reports_error () =
   let output = run_with_input ~surface:`Ra_next [ "cross(users, users)" ] in
@@ -941,12 +822,6 @@ let () =
           Alcotest.test_case
             "a blank line separates each response from the next prompt" `Quick
             test_blank_line_separates_each_response_from_the_next_prompt;
-          Alcotest.test_case "the users query prints all five rows" `Quick
-            test_users_query_prints_all_five_rows;
-          Alcotest.test_case "loop continues after a parse error" `Quick
-            test_parse_error_continues_loop;
-          Alcotest.test_case "loop continues after an eval error" `Quick
-            test_eval_error_continues_loop;
           Alcotest.test_case "blank and whitespace-only lines are skipped"
             `Quick test_blank_lines_are_skipped_without_error;
           Alcotest.test_case "show-physical defaults off and omits the plan"
@@ -962,44 +837,26 @@ let () =
           Alcotest.test_case "both show flags print logical before physical"
             `Quick test_both_show_flags_print_logical_then_physical;
           Alcotest.test_case
-            "a bare relation literal prints as a one-row relation" `Quick
-            test_relation_literal_alone_prints_one_row;
-          Alcotest.test_case
             "a relation literal with a wrong-arity row reports an error and \
              continues"
             `Quick
             test_relation_literal_arity_mismatch_reports_error_and_continues;
           Alcotest.test_case
-            "insert into orders writes the row and prints the insert_count \
-             relation"
-            `Quick test_insert_into_orders_writes_row_and_reports_count;
-          Alcotest.test_case
             "insert into rejects a join with a repeated bare name" `Quick
             test_insert_from_join_with_a_repeated_name_is_rejected;
-          Alcotest.test_case "insert into writes a row literal as one row"
-            `Quick test_insert_from_row_literal_writes_the_row;
           Alcotest.test_case
             "restrict rejects a row literal and the loop continues" `Quick
             test_restrict_over_row_literal_reports_error_and_continues;
           Alcotest.test_case "join rejects a row literal and the loop continues"
             `Quick test_join_over_row_literal_reports_error_and_continues;
           Alcotest.test_case
-            "create table rejects a row literal and the loop continues" `Quick
+            "create rejects a row literal and the loop continues" `Quick
             test_create_table_from_row_literal_reports_error_and_continues;
-          Alcotest.test_case "type over an unqualified row prints the row type"
-            `Quick test_type_over_unqualified_row_prints_the_row_type;
           Alcotest.test_case
             "join | project | insert into chain writes the rows by bare name"
             `Quick test_join_then_project_inserts_by_bare_name;
-          Alcotest.test_case
-            "[drop table <name>] removes the table and yields a result row"
-            `Quick test_drop_table_removes_table_and_reports_status;
-          Alcotest.test_case
-            "[drop table <missing>] reports the error and continues" `Quick
-            test_drop_nonexistent_table_reports_error_and_continues;
-          Alcotest.test_case
-            "a post-join relation renders as the canonical qualified literal"
-            `Quick test_post_join_renders_canonical_qualified_literal;
+          Alcotest.test_case "[drop <missing>] reports the error and continues"
+            `Quick test_drop_nonexistent_table_reports_error_and_continues;
           Alcotest.test_case "a SQL SELECT * session prints all five rows"
             `Quick test_sql_select_star_prints_all_five_rows;
           Alcotest.test_case "a SQL SELECT * session renders a psql-style table"
@@ -1036,9 +893,6 @@ let () =
           Alcotest.test_case
             "a ra-next unknown function reports an error and continues" `Quick
             test_ra_next_unknown_function_reports_error_and_continues;
-          Alcotest.test_case
-            "a self cross product reports an error and continues" `Quick
-            test_self_cross_product_reports_error_and_continues;
           Alcotest.test_case "a ra-next self cross product reports an error"
             `Quick test_ra_next_self_cross_product_reports_error;
           Alcotest.test_case "ra-next self join with as pairs rows" `Quick

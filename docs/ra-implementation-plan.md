@@ -240,7 +240,8 @@ steps 28 to 31 needs multi-line input.
        row tests went too: `{}` doesn't parse in the new syntax.
     2. `test_repl`'s old-syntax tests, folding them into the `--ra-next`
        ones they duplicate, with the new syntax as `run_with_input`'s
-       default.
+       default. **Done.** The `~surface:`Ra_next` arguments and the
+       `ra_next` test names stay until step 30 renames the surface.
     3. `test_dovetail`'s RA tests, run with `--ra-next`.
 29. Rewrite `docs/tutorial.md` in the new syntax. The doctests keep it
     honest. If its queries get too long for one line, do step 32 first.
