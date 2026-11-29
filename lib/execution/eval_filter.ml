@@ -1,9 +1,7 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
-
-(* CPS bind; see [Table_access] for the rationale. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 (* Stream the input through [eval_relation], then wrap its value seq in a
    [Seq.filter] guarded by the resolved predicate. The kind is unchanged.

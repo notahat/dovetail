@@ -1,8 +1,6 @@
 module Storage = Dovetail_storage
 open Dovetail_core
-
-(* CPS bind; see [Table_access] for the rationale. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 (* Enumerate the catalog's table names in cursor order, then fold across them
    with [Table_access.build_table_relation] so every per-table cursor is open

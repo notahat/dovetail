@@ -1,8 +1,6 @@
 open Dovetail_core
 module Storage = Dovetail_storage
-
-(* CPS bind; see [Table_access] for the rationale. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 (* Open the cursor for the duration of [continue] and hand it a relation
    whose rows are pulled lazily from the live cursor. *)

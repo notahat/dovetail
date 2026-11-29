@@ -1,9 +1,7 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
-
-(* CPS bind; see [Table_access] for the rationale. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 (* Same shape as [Eval_cross_product] -- left and right sequenced via
    [let*], right side materialised -- with the predicate resolved against

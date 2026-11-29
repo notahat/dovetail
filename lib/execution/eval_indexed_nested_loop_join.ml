@@ -1,9 +1,7 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
-
-(* CPS bind; see [Table_access] for the rationale. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 (* Resolve [outer_key_column] against the outer relation's row kind and
    verify that the resolved field is the [Int64] kind required by the

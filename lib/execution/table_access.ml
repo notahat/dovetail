@@ -1,12 +1,6 @@
 open Dovetail_core
 module Storage = Dovetail_storage
-
-(* A binding operator for CPS-shaped actions. [let* x = action in body]
-   desugars to [( let* ) action (fun x -> body)], which here is just
-   [action (fun x -> body)] -- the operator is the identity. It exists
-   purely to flatten the nested continuations of the storage helpers, whose
-   final argument is the continuation. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 let find_table environment transaction table_name =
   match Storage.Table.find environment transaction ~table_name with

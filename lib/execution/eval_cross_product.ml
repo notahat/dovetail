@@ -1,9 +1,7 @@
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
-
-(* CPS bind; see [Table_access] for the rationale. *)
-let ( let* ) action continue = action continue
+open Continuation_syntax
 
 (* Sequence the left scope and then the right scope via [let*]; the body
    below runs inside both. The right side is materialised via [List.of_seq]

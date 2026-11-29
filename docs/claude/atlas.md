@@ -88,7 +88,8 @@ describes *what*: `Scan`, `Restrict` (σ), `Project` (π), `CrossProduct`,
 
 Execution support modules (not operators): `table_access.ml` (cursor/scan
 access — all storage reads funnel here), `row_writer.ml` (insert/seed
-writes; PK-collision probe in `write_one_row`), `eval_recurse.ml` (**misnamed** — holds
+writes; PK-collision probe in `write_one_row`), `continuation_syntax.ml`
+(the `let*` that flattens CPS code), `eval_recurse.ml` (**misnamed** — holds
 CPS recursor types only, including the polymorphic `eval_subquery` record
 that filter and join use to run subqueries; there is no `Recurse` operator).
 
