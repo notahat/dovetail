@@ -13,6 +13,15 @@ type t =
   | Call of { name : string; arguments : argument list }
   | Row of field list
   | Relation of field list list
+  | Positional_relation of {
+      heading : heading_attribute list;
+      rows : Dovetail_core.Scalar.value list list;
+    }
 
 and argument = { label : string option; value : t }
 and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
+
+and heading_attribute = {
+  attribute : Dovetail_core.Row.column_reference;
+  is_key : bool;
+}

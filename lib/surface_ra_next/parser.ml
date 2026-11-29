@@ -50,6 +50,13 @@ let name =
     fail (Printf.sprintf "%S is a reserved word" word)
   else return word
 
+(* The word [expected], as a whole word, such as the reserved word [and] or
+   the [key] marker. *)
+let keyword expected =
+  word >>= fun found ->
+  if String.equal found expected then return ()
+  else fail (Printf.sprintf "expected %s" expected)
+
 (* [true] or [false]. *)
 let boolean : Scalar.value t =
   word >>= function
@@ -93,11 +100,35 @@ let attribute_name : Row.column_reference t =
   >>| (fun name : Row.column_reference -> { qualifier = Some first; name })
   <|> return { Row.qualifier = None; name = first }
 
-(* One attribute of a row literal, with its value, as in [id: 1]. The colon
-   must follow the name with no space between, as a label's does. *)
-let row_field =
+(* One entry in braces, which may belong to a row, as [id: 1] does, or to a
+   heading, as [id] and [id key] do. Which one isn't known until after the
+   closing brace. *)
+type brace_entry = {
+  attribute : Row.column_reference;
+  value : Scalar.value option;
+  is_key : bool;
+}
+
+(* A brace entry: an attribute name, then optionally a colon and a literal,
+   then optionally the [key] marker. The colon must follow the name with no
+   space between, as a label's does. An entry with neither must be followed
+   by a comma or the closing brace, so that [{id 1}] reports the missing
+   colon. *)
+let brace_entry =
   attribute_name >>= fun attribute ->
-  expect ':' *> whitespace *> scalar >>| fun value -> (attribute, value)
+  option None (char ':' *> commit *> whitespace *> scalar >>| Option.some)
+  >>= fun value ->
+  option false (take_while1 is_whitespace *> keyword "key" *> return true)
+  >>= fun is_key ->
+  let check_what_follows =
+    match (value, is_key) with
+    | None, false -> (
+        whitespace *> peek_char >>= function
+        | Some (',' | '}') -> return ()
+        | _ -> fail "expected ':'")
+    | _ -> return ()
+  in
+  check_what_follows >>| fun () -> { attribute; value; is_key }
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
@@ -143,18 +174,62 @@ let argument_list expression =
   | _ -> comma_separated (argument expression) )
   <* whitespace <* expect ')'
 
-(* The fields of a row literal: one or more, comma-separated, in braces, as
-   in [{id: 1, name: "Alice"}]. *)
-let row_fields =
-  expect '{' *> commit *> whitespace *> comma_separated row_field
+(* One or more comma-separated brace entries, in braces. *)
+let braces =
+  expect '{' *> commit *> whitespace *> comma_separated brace_entry
   <* whitespace <* expect '}'
 
-let row = row_fields >>| fun fields -> Ast.Row fields
+(* [entries] as a row's fields, or a failure naming the first entry that
+   can't belong to a row. *)
+let row_fields entries =
+  let problem entry =
+    match entry with
+    | { is_key = true; _ } -> Some "a row can't have a key"
+    | { value = None; attribute; _ } ->
+        Some
+          (Printf.sprintf "expected a value for %s"
+             (Row.format_column_reference attribute))
+    | { value = Some _; _ } -> None
+  in
+  let field entry = (entry.attribute, Option.get entry.value) in
+  match List.find_map problem entries with
+  | Some message -> fail message
+  | None -> return (List.map field entries)
+
+(* [entries] as a heading, or a failure if any entry gives a value. *)
+let heading entries =
+  if List.exists (fun entry -> Option.is_some entry.value) entries then
+    fail "a heading can't give values"
+  else
+    return
+      (List.map
+         (fun entry : Ast.heading_attribute ->
+           { attribute = entry.attribute; is_key = entry.is_key })
+         entries)
+
+(* A row of a positional relation literal: comma-separated literals in
+   parentheses, as in [(1, "Alice")]. *)
+let positional_row =
+  expect '(' *> commit *> whitespace *> comma_separated scalar
+  <* whitespace <* expect ')'
+
+(* Something starting with braces: a row literal, as in [{id: 1}], or a
+   positional relation literal, whose heading is directly followed by its
+   rows in brackets, as in [{id key, name}[(1, "Alice"), (2, "Bob")]]. *)
+let row_or_positional_relation =
+  braces >>= fun entries ->
+  peek_char >>= function
+  | Some '[' ->
+      heading entries >>= fun heading ->
+      char '[' *> whitespace *> comma_separated positional_row
+      <* whitespace <* expect ']'
+      >>| fun rows -> Ast.Positional_relation { heading; rows }
+  | _ -> row_fields entries >>| fun fields -> Ast.Row fields
 
 (* A relation literal with named rows: one or more comma-separated rows in
    brackets, as in [[{id: 1}, {id: 2}]]. *)
 let relation =
-  char '[' *> commit *> whitespace *> comma_separated row_fields
+  char '[' *> commit *> whitespace *> comma_separated (braces >>= row_fields)
   <* whitespace <* expect ']'
   >>| fun rows -> Ast.Relation rows
 
@@ -193,7 +268,7 @@ let value ~expression ~argument_expression =
   let literal = scalar >>| fun value -> Ast.Literal value in
   peek_char >>= function
   | Some ('"' | '-' | '0' .. '9') -> literal
-  | Some '{' -> row
+  | Some '{' -> row_or_positional_relation
   | Some '[' -> relation
   | Some '(' ->
       char '(' *> commit *> whitespace *> expression <* whitespace <* expect ')'
@@ -210,12 +285,6 @@ let comparison value =
     ( whitespace *> comparison_operator >>= fun operator ->
       commit *> whitespace *> value >>| fun right ->
       Ast.Compare { left; operator; right } )
-
-(* The reserved word [expected], as a whole word. *)
-let keyword expected =
-  word >>= fun found ->
-  if String.equal found expected then return ()
-  else fail (Printf.sprintf "expected %s" expected)
 
 (* A comparison, preceded by any number of [not]s. [not] binds more loosely
    than a comparison, so [not id = 1] means [not (id = 1)]. *)

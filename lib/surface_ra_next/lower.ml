@@ -2,6 +2,7 @@ module Plan = Dovetail_plan
 module Expression = Dovetail_core.Expression
 module Row = Dovetail_core.Row
 module Scalar = Dovetail_core.Scalar
+module Relation = Dovetail_core.Relation
 
 (* The values of [arguments], which must all be positional. Fails, naming
    [function_name], on a named argument. *)
@@ -33,23 +34,29 @@ let lower_attribute (ast : Ast.t) : Row.column_reference =
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
   | Literal _ | Compare _ | And _ | Or _ | Not _ | Call _ | Row _ | Relation _
-    ->
+  | Positional_relation _ ->
       failwith "project: expected an attribute name"
 
-(* Fails on an attribute that appears twice in a row literal's [fields],
-   qualifier and name alike. *)
-let rec check_for_repeated_attributes (fields : Ast.field list) =
-  match fields with
+(* Fails on an attribute that appears twice in [attributes], qualifier and
+   name alike. The message starts with [context], naming what holds the
+   attributes. *)
+let rec check_for_repeated_attributes ~context
+    (attributes : Row.column_reference list) =
+  match attributes with
   | [] -> ()
-  | (attribute, _) :: rest ->
-      if List.mem_assoc attribute rest then
+  | attribute :: rest ->
+      if List.mem attribute rest then
         failwith
-          (Printf.sprintf "Row: attribute %s appears twice"
+          (Printf.sprintf "%s: attribute %s appears twice" context
              (Row.format_column_reference attribute));
-      check_for_repeated_attributes rest
+      check_for_repeated_attributes ~context rest
+
+(* Fails on an attribute that appears twice in a row literal's [fields]. *)
+let check_row_for_repeated_attributes (fields : Ast.field list) =
+  check_for_repeated_attributes ~context:"Row" (List.map fst fields)
 
 let lower_row fields : Plan.Logical.t =
-  check_for_repeated_attributes fields;
+  check_row_for_repeated_attributes fields;
   Row_literal { fields }
 
 (* [fields]' attributes in braces, as in [{id, users.name}]. *)
@@ -78,9 +85,9 @@ let values_in_order_of ~first_row (row : Ast.field list) =
          (describe_attributes row));
   List.map (fun (attribute, _) -> List.assoc attribute row) first_row
 
-(* The heading field for a row literal's [field]: its attribute, with the
-   type of its value. *)
-let heading_field ((attribute : Row.column_reference), value) : Row.field =
+(* The field of a relation literal's type for [attribute], whose type is
+   [value]'s. *)
+let heading_field (attribute : Row.column_reference) value : Row.field =
   {
     qualifier = attribute.qualifier;
     name = attribute.name;
@@ -94,15 +101,67 @@ let heading_field ((attribute : Row.column_reference), value) : Row.field =
    Fails on rows with different attributes, or a repeated attribute within a
    row. Whether the values' types agree is checked later, by typecheck. *)
 let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
-  List.iter check_for_repeated_attributes rows;
+  List.iter check_row_for_repeated_attributes rows;
+  match rows with
+  | [] -> assert false (* the parser requires at least one row *)
+  | first_row :: _ ->
+      let field (attribute, value) = heading_field attribute value in
+      Relation_literal
+        {
+          kind = { row_kind = List.map field first_row; refinements = [] };
+          rows = List.map (values_in_order_of ~first_row) rows;
+        }
+
+(* The key of a positional relation literal with [heading]: the attributes
+   marked [key], or no key when none is marked.
+
+   TODO(composite-pk): several marked attributes make one composite key, to
+   match how the printer marks one. The design has no syntax for a composite
+   key. *)
+let heading_key (heading : Ast.heading_attribute list) :
+    Relation.refinement list =
+  let key_names =
+    List.filter_map
+      (fun (heading_attribute : Ast.heading_attribute) ->
+        if heading_attribute.is_key then Some heading_attribute.attribute.name
+        else None)
+      heading
+  in
+  if key_names = [] then [] else [ Primary_key key_names ]
+
+(* The relation literal with [heading] and positional [rows]. Its types come
+   from the first row's values. Fails on a repeated attribute in the heading,
+   or a row whose length differs from the heading's. Whether the values'
+   types agree is checked later, by typecheck. *)
+let lower_positional_relation (heading : Ast.heading_attribute list) rows :
+    Plan.Logical.t =
+  let attributes =
+    List.map
+      (fun (heading_attribute : Ast.heading_attribute) ->
+        heading_attribute.attribute)
+      heading
+  in
+  check_for_repeated_attributes ~context:"Heading" attributes;
+  let attribute_count = List.length attributes in
+  let check_length row =
+    let value_count = List.length row in
+    if value_count <> attribute_count then
+      failwith
+        (Printf.sprintf "Relation literal: expected %d values per row, got %d"
+           attribute_count value_count)
+  in
+  List.iter check_length rows;
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
       Relation_literal
         {
           kind =
-            { row_kind = List.map heading_field first_row; refinements = [] };
-          rows = List.map (values_in_order_of ~first_row) rows;
+            {
+              row_kind = List.map2 heading_field attributes first_row;
+              refinements = heading_key heading;
+            };
+          rows;
         }
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
@@ -132,7 +191,7 @@ let rec lower_expression ~context (ast : Ast.t) : Expression.t =
            name)
   | Row _ ->
       failwith (Printf.sprintf "%s: expected an expression, got a row" context)
-  | Relation _ ->
+  | Relation _ | Positional_relation _ ->
       failwith
         (Printf.sprintf "%s: expected an expression, got a relation" context)
 
@@ -150,6 +209,8 @@ let rec lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
   | Relation rows -> lower_relation_literal rows
+  | Positional_relation { heading; rows } ->
+      lower_positional_relation heading rows
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ ->
       failwith
         (Printf.sprintf "%s: expected a relation, got an expression" context)

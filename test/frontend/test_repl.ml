@@ -548,6 +548,36 @@ let test_ra_next_reports_a_type_mismatch_between_rows () =
   check_contains "type mismatch" output
     "error: Relation literal: row 1: column \"id\" expects int64, got string"
 
+let test_ra_next_prints_a_positional_relation_with_its_key () =
+  let output =
+    run_with_input ~surface:`Ra_next
+      [ "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]" ]
+  in
+  check_contains "positional relation" output
+    "{id key, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
+
+(* The text of the first result in a REPL session's [output]: everything
+   between the first prompt and the blank line before the next. *)
+let first_result output =
+  let prompt = "next> " in
+  let start = String.length prompt in
+  let rec find_end index =
+    if String.sub output index (String.length "\n\nnext> ") = "\n\nnext> " then
+      index
+    else find_end (index + 1)
+  in
+  String.sub output start (find_end start - start)
+
+let test_ra_next_reads_back_a_printed_relation () =
+  let printed = first_result (run_with_input ~surface:`Ra_next [ "users" ]) in
+  let as_one_line =
+    String.map (function '\n' -> ' ' | other -> other) printed
+  in
+  let reprinted =
+    first_result (run_with_input ~surface:`Ra_next [ as_one_line ])
+  in
+  Alcotest.(check string) "round trip" printed reprinted
+
 let test_ra_next_unknown_function_reports_error_and_continues () =
   let output =
     run_with_input ~surface:`Ra_next [ "frobnicate(users)"; "users" ]
@@ -701,5 +731,9 @@ let () =
             test_ra_next_restricts_a_relation_literal;
           Alcotest.test_case "ra-next reports a type mismatch between rows"
             `Quick test_ra_next_reports_a_type_mismatch_between_rows;
+          Alcotest.test_case "ra-next prints a positional relation with its key"
+            `Quick test_ra_next_prints_a_positional_relation_with_its_key;
+          Alcotest.test_case "ra-next reads back a printed relation" `Quick
+            test_ra_next_reads_back_a_printed_relation;
         ] );
     ]

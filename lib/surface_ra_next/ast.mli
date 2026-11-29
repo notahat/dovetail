@@ -40,6 +40,13 @@ type t =
   | Relation of field list list
       (** A relation literal with named rows, such as [[{id: 1}, {id: 2}]]: one
           or more rows, in the order written. *)
+  | Positional_relation of {
+      heading : heading_attribute list;
+      rows : Dovetail_core.Scalar.value list list;
+    }
+      (** A relation literal with a heading and positional rows, such as
+          [{id key, name}[(1, "Alice"), (2, "Bob")]]. Each row's values are in
+          the heading's order. *)
 
 and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written
@@ -47,3 +54,9 @@ and argument = { label : string option; value : t }
 
 and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
 (** One attribute of a row literal, with its value. *)
+
+and heading_attribute = {
+  attribute : Dovetail_core.Row.column_reference;
+  is_key : bool;  (** Whether the attribute is marked [key]. *)
+}
+(** One attribute of a positional relation literal's heading. *)

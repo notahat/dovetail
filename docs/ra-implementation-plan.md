@@ -209,7 +209,17 @@ can bring their own data.
      type. Two rough edges come from `Relation_literal` itself: duplicate
      rows are kept, as in `[{id: 1}, {id: 1}]`, and typecheck's type
      mismatch message counts rows from 0, so the second row is "row 1".
-9. **Type literals**: row and relation types, `key`, and empty relations.
+   - **Positional relations.** **Done**: `{id key, name}[(1, "Alice")]`,
+     with types taken from the first row. The `key` marker came forward
+     from step 9, so a printed table can be read back in; a REPL test
+     prints `users`, reads it back on one line and checks the output
+     matches. Several marked attributes make one composite key, matching
+     the printer (`TODO(composite-pk)`). The heading must be directly
+     followed by `[`. Types in the heading, and an empty relation, wait
+     for step 9. Repeated key values, as in `{id key}[(1), (1)]`, aren't
+     rejected yet.
+9. **Type literals**: row and relation types, `key` in a relation type, types
+   in a heading, and empty relations.
 10. **`insert into:`** with a relation or row subject, matching attributes by
     bare name, ignoring qualifiers, with an error when two bare names
     collide. This replaces the `reject_qualified_source_for_target` "pipe

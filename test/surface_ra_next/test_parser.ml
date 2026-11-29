@@ -36,6 +36,18 @@ let rec describe : Ast.t -> string = function
   | Relation rows ->
       Printf.sprintf "Relation [%s]"
         (String.concat ", " (List.map describe_fields rows))
+  | Positional_relation { heading; rows } ->
+      Printf.sprintf "Positional_relation {%s}[%s]"
+        (String.concat ", " (List.map describe_heading_attribute heading))
+        (String.concat ", " (List.map describe_positional_row rows))
+
+and describe_heading_attribute ({ attribute; is_key } : Ast.heading_attribute) =
+  Row.format_column_reference attribute ^ if is_key then " key" else ""
+
+and describe_positional_row values =
+  Printf.sprintf "(%s)"
+    (String.concat ", "
+       (List.map (fun value -> describe (Literal value)) values))
 
 and describe_fields fields =
   Printf.sprintf "{%s}" (String.concat ", " (List.map describe_field fields))
@@ -531,6 +543,72 @@ let test_reports_a_missing_closing_bracket () =
 let test_rejects_an_empty_relation_without_a_type () =
   check_rejects_with "empty" "expected '{'" "[]"
 
+let test_reports_a_named_row_without_values () =
+  check_rejects_with "heading as a row" "expected a value for id" "[{id}]"
+
+let heading_attribute ?(is_key = false) name : Ast.heading_attribute =
+  { attribute = bare name; is_key }
+
+let test_parses_a_positional_relation () =
+  check_parses_to "positional"
+    (Positional_relation
+       {
+         heading =
+           [ heading_attribute ~is_key:true "id"; heading_attribute "name" ];
+         rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
+       })
+    "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]"
+
+let test_ignores_whitespace_and_newlines_in_a_positional_relation () =
+  check_parses_to "printed form"
+    (Positional_relation
+       {
+         heading =
+           [ heading_attribute ~is_key:true "id"; heading_attribute "name" ];
+         rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
+       })
+    "{ id key , name }[\n  (1, \"Alice\"),\n  (2,  \"Bob\" )\n]"
+
+let test_parses_qualified_attributes_in_a_heading () =
+  check_parses_to "qualified"
+    (Positional_relation
+       {
+         heading =
+           [
+             {
+               attribute = { qualifier = Some "users"; name = "id" };
+               is_key = false;
+             };
+             {
+               attribute = { qualifier = Some "orders"; name = "id" };
+               is_key = false;
+             };
+           ];
+         rows = [ [ Int64 1L; Int64 2L ] ];
+       })
+    "{users.id, orders.id}[(1, 2)]"
+
+let test_reads_braces_without_a_bracket_as_a_row () =
+  check_rejects_with "heading alone" "expected a value for id" "{id, name}";
+  check_rejects_with "space before bracket" "expected a value for id"
+    "{id} [(1)]"
+
+let test_rejects_a_key_in_a_row () =
+  check_rejects_with "key in row" "a row can't have a key" "{id: 1 key}"
+
+let test_rejects_a_value_in_a_heading () =
+  check_rejects_with "value in heading" "a heading can't give values"
+    "{id: 1}[(1)]"
+
+let test_reports_a_positional_row_without_parentheses () =
+  check_rejects_with "bare value" "expected '('" "{id}[1]"
+
+let test_reports_a_missing_closing_parenthesis_in_a_positional_row () =
+  check_rejects_with "unclosed row" "expected ')'" "{id}[(1]"
+
+let test_reports_a_missing_closing_bracket_after_positional_rows () =
+  check_rejects_with "unclosed relation" "expected ']'" "{id}[(1)"
+
 let () =
   Alcotest.run "ra_next_parser"
     [
@@ -743,5 +821,28 @@ let () =
             test_reports_a_missing_closing_bracket;
           Alcotest.test_case "rejects an empty relation without a type" `Quick
             test_rejects_an_empty_relation_without_a_type;
+          Alcotest.test_case "reports a named row without values" `Quick
+            test_reports_a_named_row_without_values;
+          Alcotest.test_case "parses a positional relation" `Quick
+            test_parses_a_positional_relation;
+          Alcotest.test_case
+            "ignores whitespace and newlines in a positional relation" `Quick
+            test_ignores_whitespace_and_newlines_in_a_positional_relation;
+          Alcotest.test_case "parses qualified attributes in a heading" `Quick
+            test_parses_qualified_attributes_in_a_heading;
+          Alcotest.test_case "reads braces without a bracket as a row" `Quick
+            test_reads_braces_without_a_bracket_as_a_row;
+          Alcotest.test_case "rejects a key in a row" `Quick
+            test_rejects_a_key_in_a_row;
+          Alcotest.test_case "rejects a value in a heading" `Quick
+            test_rejects_a_value_in_a_heading;
+          Alcotest.test_case "reports a positional row without parentheses"
+            `Quick test_reports_a_positional_row_without_parentheses;
+          Alcotest.test_case
+            "reports a missing closing parenthesis in a positional row" `Quick
+            test_reports_a_missing_closing_parenthesis_in_a_positional_row;
+          Alcotest.test_case
+            "reports a missing closing bracket after positional rows" `Quick
+            test_reports_a_missing_closing_bracket_after_positional_rows;
         ] );
     ]

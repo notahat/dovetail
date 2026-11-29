@@ -21,6 +21,13 @@
     - A relation is one or more comma-separated rows in brackets, as in
       [[{id: 1}, {id: 2}]]. [[]] is an error, since it has no rows to give the
       relation a type.
+    - A relation can instead be written as a heading directly followed by
+      positional rows in brackets, as in
+      [{id key, name}[(1, "Alice"), (2, "Bob")]]. A heading is one or more
+      comma-separated attribute names in braces, each optionally marked [key].
+      A positional row is one or more comma-separated literals in parentheses.
+      Braces not directly followed by [[] are a row, so [{id, name}] and
+      [{id} [(1)]] are errors asking for a value.
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
       Comparisons don't chain, so [1 < id < 3] is an error.
     - A boolean expression combines comparisons, or single values, with [not],

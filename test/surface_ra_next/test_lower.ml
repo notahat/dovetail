@@ -314,6 +314,70 @@ let test_rejects_a_relation_where_an_expression_is_expected () =
     (call "restrict"
        [ positional users; positional (Relation [ [ (id, Int64 1L) ] ]) ])
 
+let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
+  Alcotest.check logical_testable "{id key, name}[(1, \"Alice\")]"
+    (Relation_literal
+       {
+         kind =
+           {
+             row_kind =
+               [
+                 { qualifier = None; name = "id"; kind = Int64 };
+                 { qualifier = None; name = "name"; kind = String };
+               ];
+             refinements = [ Primary_key [ "id" ] ];
+           };
+         rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
+       })
+    (Lower.lower
+       (Positional_relation
+          {
+            heading =
+              [
+                { attribute = id; is_key = true };
+                { attribute = name; is_key = false };
+              ];
+            rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
+          }))
+
+let test_lowers_a_positional_relation_without_a_key_to_one_with_no_key () =
+  match
+    Lower.lower
+      (Positional_relation
+         {
+           heading = [ { attribute = id; is_key = false } ];
+           rows = [ [ Int64 1L ] ];
+         })
+  with
+  | Relation_literal { kind; _ } ->
+      Alcotest.(check bool) "no refinements" true (kind.refinements = [])
+  | _ -> Alcotest.fail "expected a relation literal"
+
+let test_rejects_a_positional_row_of_the_wrong_length () =
+  check_lowering_fails "short row"
+    "Relation literal: expected 2 values per row, got 1"
+    (Positional_relation
+       {
+         heading =
+           [
+             { attribute = id; is_key = false };
+             { attribute = name; is_key = false };
+           ];
+         rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L ] ];
+       })
+
+let test_rejects_a_heading_with_a_repeated_attribute () =
+  check_lowering_fails "repeated" "Heading: attribute id appears twice"
+    (Positional_relation
+       {
+         heading =
+           [
+             { attribute = id; is_key = false };
+             { attribute = id; is_key = false };
+           ];
+         rows = [ [ Int64 1L; Int64 2L ] ];
+       })
+
 let () =
   Alcotest.run "ra_next_lower"
     [
@@ -396,5 +460,17 @@ let () =
           Alcotest.test_case
             "rejects a relation where an expression is expected" `Quick
             test_rejects_a_relation_where_an_expression_is_expected;
+          Alcotest.test_case
+            "lowers a positional relation with its key, inferring its types"
+            `Quick
+            test_lowers_a_positional_relation_with_its_key_inferring_its_types;
+          Alcotest.test_case
+            "lowers a positional relation without a key to one with no key"
+            `Quick
+            test_lowers_a_positional_relation_without_a_key_to_one_with_no_key;
+          Alcotest.test_case "rejects a positional row of the wrong length"
+            `Quick test_rejects_a_positional_row_of_the_wrong_length;
+          Alcotest.test_case "rejects a heading with a repeated attribute"
+            `Quick test_rejects_a_heading_with_a_repeated_attribute;
         ] );
     ]
