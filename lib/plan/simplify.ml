@@ -9,13 +9,6 @@ let merge_restrict ~predicate (input : Logical.t) : Logical.t =
       Restrict { input; predicate = And (earlier_predicate, predicate) }
   | input -> Restrict { input; predicate }
 
-(* Restrict [input], which is already simplified, by all of [conjuncts]. With
-   no conjuncts, that's just [input]. *)
-let restrict_by_conjuncts conjuncts input =
-  match Expression.build_conjunction conjuncts with
-  | None -> input
-  | Some predicate -> merge_restrict ~predicate input
-
 (* Whether [conjunct], from a restrict over a cross product, can move into the
    side whose relation kind is [side_kind]. *)
 let can_move_into (side_kind : Relation.kind) conjunct =
@@ -27,10 +20,19 @@ let can_move_into (side_kind : Relation.kind) conjunct =
   && Expression.subqueries conjunct = []
   && List.for_all is_from_side columns
 
+(* Restrict [input], which is already simplified, by [predicate], moving each
+   conjunct as far down as it can go. *)
+let rec restrict ~catalog ~predicate (input : Logical.t) : Logical.t =
+  match merge_restrict ~predicate input with
+  | Restrict { input = CrossProduct { left; right }; predicate } ->
+      restrict_cross_product ~catalog ~predicate ~left ~right
+  | restricted -> restricted
+
 (* Restrict the cross product of [left] and [right], which are already
-   simplified, by [predicate], moving each conjunct that can move into a
-   side. *)
-let restrict_cross_product ~catalog ~predicate ~left ~right =
+   simplified, by [predicate]. Conjuncts that move into a side go through
+   [restrict], so they can keep moving. The rest have nowhere to go, and
+   passing them back to [restrict] would never end. *)
+and restrict_cross_product ~catalog ~predicate ~left ~right : Logical.t =
   let partition_movable side conjuncts =
     let side_kind = Plan_kind.derive_relation ~catalog side in
     List.partition (can_move_into side_kind) conjuncts
@@ -41,19 +43,21 @@ let restrict_cross_product ~catalog ~predicate ~left ~right =
   let right_conjuncts, remaining_conjuncts =
     partition_movable right other_conjuncts
   in
-  restrict_by_conjuncts remaining_conjuncts
-    (Logical.CrossProduct
-       {
-         left = restrict_by_conjuncts left_conjuncts left;
-         right = restrict_by_conjuncts right_conjuncts right;
-       })
-
-(* Restrict [input], which is already simplified, by [predicate]. *)
-let restrict ~catalog ~predicate (input : Logical.t) : Logical.t =
-  match merge_restrict ~predicate input with
-  | Restrict { input = CrossProduct { left; right }; predicate } ->
-      restrict_cross_product ~catalog ~predicate ~left ~right
-  | restricted -> restricted
+  let restrict_side conjuncts side =
+    match Expression.build_conjunction conjuncts with
+    | None -> side
+    | Some predicate -> restrict ~catalog ~predicate side
+  in
+  let product : Logical.t =
+    CrossProduct
+      {
+        left = restrict_side left_conjuncts left;
+        right = restrict_side right_conjuncts right;
+      }
+  in
+  match Expression.build_conjunction remaining_conjuncts with
+  | None -> product
+  | Some predicate -> Restrict { input = product; predicate }
 
 (* Every operator is listed, so that a new one can't be missed here. *)
 let rec simplify ~catalog (plan : Logical.t) : Logical.t =

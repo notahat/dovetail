@@ -23,9 +23,10 @@
       cross product, so this covers joins too. Each conjunct, a part of the
       predicate joined by [and], moves on its own. It moves when all its columns
       come from one side, unless it has no columns or has a subquery. A moved
-      conjunct goes after any restrict the side already has. Currently it stops
-      there, even when the side is itself a cross product. The conjuncts that
-      can't move stay above the product, in their original order.
+      conjunct goes after any restrict the side already has. When the side is
+      itself a cross product or join, the conjunct keeps moving down in the same
+      way. The conjuncts that can't move stay above the product, in their
+      original order.
 
     A conjunct with a subquery stays put because the names inside the subquery
     could mean something else lower down, and an [only] in it could fail on rows

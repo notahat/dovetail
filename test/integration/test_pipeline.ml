@@ -363,6 +363,30 @@ let test_restrict_above_a_join_in_a_correlated_subquery () =
         [ List.nth expected_users_rows 0 ]
         rows)
 
+(* Each of the first five [expected_join_rows] followed by the user whose id is
+   the order's id. No user has the sixth order's id. *)
+let expected_nested_join_rows : Row.value list =
+  List.mapi
+    (fun index user -> Array.append (List.nth expected_join_rows index) user)
+    expected_users_rows
+
+let test_key_restrict_above_nested_joins_keeps_the_matching_row () =
+  with_query_result
+    "users | join orders, on: users.id = orders.user_id | join (users as m), \
+     on: orders.id = m.id | restrict orders.id = 2" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice, their bagel, and Bob"
+        [ List.nth expected_nested_join_rows 1 ]
+        rows)
+
+let test_conditions_above_nested_products_all_apply () =
+  with_query_result
+    "users | cross orders | cross (users as m) | restrict users.id = \
+     orders.user_id and orders.id = m.id" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "each order with its user and the user whose id is its id"
+        expected_nested_join_rows rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -773,6 +797,11 @@ let () =
             "a restrict above a join in a correlated subquery keeps the right \
              rows"
             `Quick test_restrict_above_a_join_in_a_correlated_subquery;
+          Alcotest.test_case
+            "a key restrict above nested joins keeps the matching row" `Quick
+            test_key_restrict_above_nested_joins_keeps_the_matching_row;
+          Alcotest.test_case "join conditions above nested products all apply"
+            `Quick test_conditions_above_nested_products_all_apply;
         ] );
       ( "type",
         [

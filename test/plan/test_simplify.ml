@@ -180,6 +180,40 @@ let test_keeps_conjuncts_in_order () =
          orders
       |> restrict (expression_and ~left:join_condition ~right:same_id))
 
+let managers : Logical.t = Requalify { input = users; qualifier = "managers" }
+
+let test_moves_a_conjunct_through_nested_products () =
+  check_simplifies "into a product on the left"
+    ~from:(cross (cross users orders) managers |> restrict orders_paid)
+    ~expected:(cross (cross users (orders |> restrict orders_paid)) managers);
+  check_simplifies "into a product on the right"
+    ~from:(cross managers (cross users orders) |> restrict orders_paid)
+    ~expected:(cross managers (cross users (orders |> restrict orders_paid)))
+
+let test_moves_a_conjunct_through_a_nested_join () =
+  check_simplifies "past the join's own condition"
+    ~from:
+      (cross (cross users orders |> restrict join_condition) managers
+      |> restrict users_active)
+    ~expected:
+      (cross
+         (cross (users |> restrict users_active) orders
+         |> restrict join_condition)
+         managers)
+
+let test_moves_each_condition_to_the_product_it_joins () =
+  let manager_condition =
+    equals (column "orders" "id") (column "managers" "id")
+  in
+  check_simplifies "two joins"
+    ~from:
+      (cross (cross users orders) managers
+      |> restrict (expression_and ~left:join_condition ~right:manager_condition)
+      )
+    ~expected:
+      (cross (cross users orders |> restrict join_condition) managers
+      |> restrict manager_condition)
+
 (* Check that a restrict by [predicate] stays above [users | cross orders]. *)
 let check_stays label predicate =
   let plan = cross users orders |> restrict predicate in
@@ -289,6 +323,12 @@ let () =
             `Quick test_moved_conjuncts_go_after_a_side's_own_restrict;
           Alcotest.test_case "keeps conjuncts in order" `Quick
             test_keeps_conjuncts_in_order;
+          Alcotest.test_case "moves a conjunct through nested products" `Quick
+            test_moves_a_conjunct_through_nested_products;
+          Alcotest.test_case "moves a conjunct through a nested join" `Quick
+            test_moves_a_conjunct_through_a_nested_join;
+          Alcotest.test_case "moves each condition to the product it joins"
+            `Quick test_moves_each_condition_to_the_product_it_joins;
           Alcotest.test_case "does not move a conjunct that uses both sides"
             `Quick test_does_not_move_a_conjunct_that_uses_both_sides;
           Alcotest.test_case "does not move a conjunct without columns" `Quick

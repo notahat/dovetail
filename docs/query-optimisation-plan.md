@@ -250,7 +250,8 @@ edits are small.
 - **4b-1. A single cross product**, with everything above except nested joins.
   **Done.** A moved conjunct stays directly above its side, or merges with the
   side's own restrict.
-- **4b-2. Nested cross products.** Moved conjuncts keep moving down.
+- **4b-2. Nested cross products.** Moved conjuncts keep moving down. **Done**,
+  so step 4 is done.
 
 4b-1 can make one kind of join do more work. When a join matches both tables'
 keys, as in `users.id = orders.id`, either side can be the inner. A moved

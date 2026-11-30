@@ -92,9 +92,31 @@ let test_restrict_on_the_inner's_key_above_a_join_looks_it_up_once () =
     ~row_pairs:order_count
     "users | join orders, on: users.id = orders.user_id | restrict users.id = 1"
 
+let test_key_restrict_above_nested_joins_looks_up_one_row_per_table () =
+  check_query_work ~rows_scanned:0 ~key_lookups:3 ~row_pairs:0
+    "users | join orders, on: users.id = orders.user_id | join (users as m), \
+     on: orders.id = m.id | restrict orders.id = 2"
+
+let test_conditions_above_nested_products_consider_no_pairs () =
+  (* Each order is matched with a user by key, then with another. *)
+  check_query_work ~rows_scanned:order_count ~key_lookups:(2 * order_count)
+    ~row_pairs:0
+    "users | cross orders | cross (users as m) | restrict users.id = \
+     orders.user_id and orders.id = m.id"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "restricts above nested joins",
+        [
+          Alcotest.test_case
+            "a key restrict above nested joins looks up one row per table"
+            `Quick
+            test_key_restrict_above_nested_joins_looks_up_one_row_per_table;
+          Alcotest.test_case
+            "join conditions above nested products consider no pairs" `Quick
+            test_conditions_above_nested_products_consider_no_pairs;
+        ] );
       ( "restricts above a join",
         [
           Alcotest.test_case
