@@ -87,6 +87,13 @@ val subqueries : 'plan t -> 'plan list
     right, as plan printing shows them. Subqueries nested inside a subquery's
     own plan are not included. *)
 
+val columns : 'plan t -> Row.column_reference list
+(** [columns expression] lists the column references [expression] holds, left to
+    right, repeating any that appear more than once. References inside a
+    subquery's plan are not included, even those that refer to the row
+    [expression] is evaluated against. So the list only covers everything
+    [expression] reads from that row when {!subqueries} is empty. *)
+
 val flatten_conjunction : 'plan t -> 'plan t list
 (** [flatten_conjunction expression] lists the conjuncts of [expression], the
     parts joined by [and], from left to right. However the [and]s are nested,

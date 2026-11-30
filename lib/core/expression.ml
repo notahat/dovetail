@@ -44,6 +44,13 @@ let rec subqueries = function
   | Exists plan | Only plan -> [ plan ]
   | In { value; subquery } -> subqueries value @ [ subquery ]
 
+let rec columns = function
+  | Column reference -> [ reference ]
+  | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
+      columns left @ columns right
+  | Not operand | In { value = operand; _ } -> columns operand
+  | Literal _ | Exists _ | Only _ -> []
+
 let rec flatten_conjunction = function
   | And (left, right) -> flatten_conjunction left @ flatten_conjunction right
   | conjunct -> [ conjunct ]

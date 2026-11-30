@@ -1,4 +1,5 @@
-(** Tests for [Expression.map_subqueries] and [Expression.subqueries]. *)
+(** Tests for [Expression.map_subqueries], [Expression.subqueries] and
+    [Expression.columns]. *)
 
 open Dovetail_core
 open Test_helpers
@@ -75,6 +76,45 @@ let test_subqueries_is_empty_without_subqueries () =
   in
   Alcotest.(check (list int)) "no plans" [] (Expression.subqueries expression)
 
+(* Check the columns [expression] uses, each written in its source form. *)
+let check_columns label expected (expression : int Expression.t) =
+  Alcotest.(check (list string))
+    label expected
+    (List.map Row.format_column_reference (Expression.columns expression))
+
+let test_columns_lists_columns_left_to_right () =
+  check_columns "columns in order"
+    [ "users.id"; "user_id"; "active"; "orders.amount" ]
+    (Or
+       ( Compare
+           {
+             left = expression_qualified_column ~qualifier:"users" ~name:"id";
+             operator = Equal;
+             right = expression_column "user_id";
+           },
+         And
+           ( Not (expression_column "active"),
+             expression_qualified_column ~qualifier:"orders" ~name:"amount" ) ))
+
+let test_columns_keeps_repeated_columns () =
+  check_columns "both references" [ "active"; "active" ]
+    (And (expression_column "active", Not (expression_column "active")))
+
+let test_columns_includes_an_in_value () =
+  check_columns "the value's column" [ "id" ]
+    (In { value = expression_column "id"; subquery = 1 })
+
+let test_columns_is_empty_without_direct_columns () =
+  check_columns "no columns" []
+    (And
+       ( Exists 1,
+         Compare
+           {
+             left = Only 2;
+             operator = Equal;
+             right = Literal (Scalar.Int64 1L);
+           } ))
+
 let () =
   Alcotest.run "expression"
     [
@@ -99,5 +139,16 @@ let () =
             test_subqueries_lists_an_only_subquery;
           Alcotest.test_case "is empty without subqueries" `Quick
             test_subqueries_is_empty_without_subqueries;
+        ] );
+      ( "columns",
+        [
+          Alcotest.test_case "lists columns left to right" `Quick
+            test_columns_lists_columns_left_to_right;
+          Alcotest.test_case "keeps repeated columns" `Quick
+            test_columns_keeps_repeated_columns;
+          Alcotest.test_case "includes the columns in an in's value" `Quick
+            test_columns_includes_an_in_value;
+          Alcotest.test_case "is empty without any columns of its own" `Quick
+            test_columns_is_empty_without_direct_columns;
         ] );
     ]

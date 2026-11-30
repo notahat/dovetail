@@ -222,7 +222,7 @@ edits are small.
 
 - **4a. Add `Expression.columns`.** It lists the columns an expression uses
   directly, not those in its subqueries. `Expression.subqueries` already says
-  whether there are any. Unit tests only.
+  whether there are any. Unit tests only. **Done.**
 - **4b. Push conjuncts into a cross product's sides.** This covers joins too,
   since a join is a restrict over a cross product. `Simplify` now takes the
   catalog, and uses `Plan_kind.derive_relation` to find each side's columns.
