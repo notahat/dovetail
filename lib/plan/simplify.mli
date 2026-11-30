@@ -13,7 +13,7 @@
     same type as the original, including the order of its attributes and its
     key. The rows may come in a different order, because relations are sets.
 
-    It does two things:
+    It does three things:
 
     - It merges adjacent restricts. The merged predicate joins the original ones
       with [and], in the order they applied. Merging is safe whatever they hold,
@@ -23,15 +23,23 @@
       cross product, so this covers joins too. Each conjunct, a part of the
       predicate joined by [and], moves on its own. It moves when all its columns
       come from one side, unless it has no columns or has a subquery. A moved
-      conjunct goes after any restrict the side already has. When the side is
-      itself a cross product or join, the conjunct keeps moving down in the same
-      way. The conjuncts that can't move stay above the product, in their
-      original order.
+      conjunct goes after any restrict the side already has.
+    - It moves a restrict over a project below the project, closer to any table
+      or join there. Each conjunct moves on its own, when all its columns are in
+      the project's result, unless it has no columns or has a subquery. Its
+      columns take the names they have below the project, which can differ when
+      the project renames attributes.
+
+    Moved conjuncts keep moving down through any more cross products, joins and
+    projects they reach. The ones that can't move stay where they are, in their
+    original order.
 
     A conjunct with a subquery stays put because the names inside the subquery
     could mean something else lower down, and an [only] in it could fail on rows
     it would never have seen. A conjunct that uses an enclosing row's column
-    stays put too, since that column comes from neither side. *)
+    stays put too. That column isn't in either side of a product or in a
+    project's result, but its name could still match an attribute that the
+    project drops. *)
 
 open Dovetail_core
 

@@ -406,6 +406,36 @@ let test_restrict_on_a_renamed_table's_old_name_uses_the_enclosing_row () =
         [ List.nth expected_users_rows 0 ]
         rows)
 
+let test_key_restrict_above_a_project_keeps_the_projected_row () =
+  with_query_result "users | project id, name | restrict id = 1" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice's id and name"
+        [ [| Scalar.Int64 1L; Scalar.String "Alice" |] ]
+        rows)
+
+(* Above the project, [user_id] is the amount. The first order is the only one
+   with an amount of 5, and the sixth is the only one from user 5. *)
+let test_restrict_above_a_project_that_swaps_names_uses_the_new_names () =
+  with_query_result
+    "orders | project id, user_id as amount, amount as user_id | restrict \
+     user_id = 5" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "the order with an amount of 5"
+        [ [| Scalar.Int64 1L; Scalar.Int64 1L; Scalar.Int64 5L |] ]
+        rows)
+
+(* The project drops the subquery's own [users] columns, so [users.id] is the
+   enclosing user's id. Below the project, it would be the subquery's, and
+   every user would be kept. *)
+let test_restrict_above_a_project_can_use_the_enclosing_row () =
+  with_query_result
+    "users | restrict exists(orders | cross users | project orders.id | \
+     restrict users.id = 1)" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "only Alice"
+        [ List.nth expected_users_rows 0 ]
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -814,6 +844,19 @@ let () =
             "a restrict on a renamed table's old name uses the enclosing row"
             `Quick
             test_restrict_on_a_renamed_table's_old_name_uses_the_enclosing_row;
+        ] );
+      ( "restricts above a project",
+        [
+          Alcotest.test_case
+            "a key restrict above a project keeps the projected row" `Quick
+            test_key_restrict_above_a_project_keeps_the_projected_row;
+          Alcotest.test_case
+            "a restrict above a project that swaps names uses the new names"
+            `Quick
+            test_restrict_above_a_project_that_swaps_names_uses_the_new_names;
+          Alcotest.test_case
+            "a restrict above a project can use the enclosing row" `Quick
+            test_restrict_above_a_project_can_use_the_enclosing_row;
         ] );
       ( "restricts above a join",
         [

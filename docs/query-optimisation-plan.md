@@ -290,7 +290,13 @@ use a key lookup there.
   files and 280 lines, so it's two commits:
   - **5b-1. Add `Expression.map_columns`**, which 5c needs too. Unit tests
     only. **Done.**
-  - **5b-2. Move the conjuncts**, with everything above.
+  - **5b-2. Move the conjuncts**, with everything above. **Done.** A join
+    condition above a project can now give an indexed join. The risky case for
+    enclosing rows is a project that drops all of a table's attributes, as in
+    `exists(orders | cross users | project orders.id | restrict users.id =
+    1)`. There, `users.id` means an enclosing row, but below the project it
+    would mean the inner one. Restricts can now reach a join below a project,
+    so 4b-1's trade-off applies there too.
 - **5c. Push conjuncts through `as`, except over a bare table.** Each
   column's position is the same above and below the `as`, so the field below
   gives its old name. Tests include:

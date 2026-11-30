@@ -118,9 +118,33 @@ let test_restrict_on_a_renamed_inner's_key_above_a_join_looks_it_up_once () =
     ~row_pairs:order_count
     "(users as u) | join orders, on: u.id = orders.user_id | restrict u.id = 1"
 
+let test_key_restrict_above_a_project_does_one_lookup () =
+  check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
+    "users | project id, name | restrict id = 1"
+
+let test_restrict_on_a_key_renamed_by_a_project_does_one_lookup () =
+  check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
+    "users | project id as user_id, name | restrict user_id = 1"
+
+let test_join_condition_above_a_project_uses_an_indexed_join () =
+  check_does_a_lookup_per_order
+    "users | cross orders | project users.id as buyer, name, user_id | \
+     restrict buyer = user_id"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "restricts above a project",
+        [
+          Alcotest.test_case "a key restrict above a project does one lookup"
+            `Quick test_key_restrict_above_a_project_does_one_lookup;
+          Alcotest.test_case
+            "a restrict on a key renamed by a project does one lookup" `Quick
+            test_restrict_on_a_key_renamed_by_a_project_does_one_lookup;
+          Alcotest.test_case
+            "a join condition above a project uses an indexed join" `Quick
+            test_join_condition_above_a_project_uses_an_indexed_join;
+        ] );
       ( "key lookups on renamed tables",
         [
           Alcotest.test_case

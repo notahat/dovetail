@@ -9,16 +9,26 @@ let merge_restrict ~predicate (input : Logical.t) : Logical.t =
       Restrict { input; predicate = And (earlier_predicate, predicate) }
   | input -> Restrict { input; predicate }
 
-(* Whether [conjunct], from a restrict over a cross product, can move into the
-   side whose relation kind is [side_kind]. *)
-let can_move_into (side_kind : Relation.kind) conjunct =
-  let is_from_side reference =
-    Result.is_ok (Row.find_field side_kind.row_kind reference)
+(* Split [conjuncts], from a restrict over an operator, into those that can
+   move below the operator and those that can't. [row_kind] has the columns
+   that a conjunct can take with it: one side's for a cross product, or the
+   result's for a project. *)
+let partition_movable (row_kind : Row.kind) conjuncts =
+  let is_in_row reference = Result.is_ok (Row.find_field row_kind reference) in
+  let can_move conjunct =
+    let columns = Expression.columns conjunct in
+    columns <> []
+    && Expression.subqueries conjunct = []
+    && List.for_all is_in_row columns
   in
-  let columns = Expression.columns conjunct in
-  columns <> []
-  && Expression.subqueries conjunct = []
-  && List.for_all is_from_side columns
+  List.partition can_move conjuncts
+
+(* Restrict [input] by the [conjuncts] that can't move below it. They mustn't
+   go through [restrict], which would try to move them again and never end. *)
+let keep_above conjuncts (input : Logical.t) : Logical.t =
+  match Expression.build_conjunction conjuncts with
+  | None -> input
+  | Some predicate -> Restrict { input; predicate }
 
 (* Restrict [input], which is already simplified, by [predicate], moving each
    conjunct as far down as it can go. *)
@@ -26,38 +36,56 @@ let rec restrict ~catalog ~predicate (input : Logical.t) : Logical.t =
   match merge_restrict ~predicate input with
   | Restrict { input = CrossProduct { left; right }; predicate } ->
       restrict_cross_product ~catalog ~predicate ~left ~right
+  | Restrict { input = Project { input; columns }; predicate } ->
+      restrict_project ~catalog ~predicate ~input ~columns
   | restricted -> restricted
 
+(* Restrict [input], which is already simplified, by the [conjuncts] that have
+   moved down to it, which can keep moving. *)
+and move_into ~catalog conjuncts input =
+  match Expression.build_conjunction conjuncts with
+  | None -> input
+  | Some predicate -> restrict ~catalog ~predicate input
+
 (* Restrict the cross product of [left] and [right], which are already
-   simplified, by [predicate]. Conjuncts that move into a side go through
-   [restrict], so they can keep moving. The rest have nowhere to go, and
-   passing them back to [restrict] would never end. *)
+   simplified, by [predicate]. *)
 and restrict_cross_product ~catalog ~predicate ~left ~right : Logical.t =
-  let partition_movable side conjuncts =
-    let side_kind = Plan_kind.derive_relation ~catalog side in
-    List.partition (can_move_into side_kind) conjuncts
-  in
+  let row_kind side = (Plan_kind.derive_relation ~catalog side).row_kind in
   let left_conjuncts, other_conjuncts =
-    partition_movable left (Expression.flatten_conjunction predicate)
+    partition_movable (row_kind left) (Expression.flatten_conjunction predicate)
   in
   let right_conjuncts, remaining_conjuncts =
-    partition_movable right other_conjuncts
+    partition_movable (row_kind right) other_conjuncts
   in
-  let restrict_side conjuncts side =
-    match Expression.build_conjunction conjuncts with
-    | None -> side
-    | Some predicate -> restrict ~catalog ~predicate side
+  CrossProduct
+    {
+      left = move_into ~catalog left_conjuncts left;
+      right = move_into ~catalog right_conjuncts right;
+    }
+  |> keep_above remaining_conjuncts
+
+(* Restrict the projection of [input], which is already simplified, onto
+   [columns] by [predicate]. Each item of [columns] gives the attribute at the
+   same position in the result, so a moved conjunct's columns take their names
+   below the project from the items at their positions. *)
+and restrict_project ~catalog ~predicate ~input ~columns : Logical.t =
+  let { row_kind; _ } : Relation.kind =
+    Plan_kind.derive_relation ~catalog (Project { input; columns })
   in
-  let product : Logical.t =
-    CrossProduct
-      {
-        left = restrict_side left_conjuncts left;
-        right = restrict_side right_conjuncts right;
-      }
+  let moved_conjuncts, remaining_conjuncts =
+    partition_movable row_kind (Expression.flatten_conjunction predicate)
   in
-  match Expression.build_conjunction remaining_conjuncts with
-  | None -> product
-  | Some predicate -> Restrict { input = product; predicate }
+  let reference_below reference =
+    match Row.find_field row_kind reference with
+    | Ok (position, _field) -> (List.nth columns position).Projection.attribute
+    (* [partition_movable] only moves conjuncts whose columns are all found. *)
+    | Error _ -> assert false
+  in
+  let conjuncts_below =
+    List.map (Expression.map_columns reference_below) moved_conjuncts
+  in
+  Project { input = move_into ~catalog conjuncts_below input; columns }
+  |> keep_above remaining_conjuncts
 
 (* Every operator is listed, so that a new one can't be missed here. *)
 let rec simplify ~catalog (plan : Logical.t) : Logical.t =

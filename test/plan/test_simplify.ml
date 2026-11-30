@@ -236,6 +236,115 @@ let test_does_not_move_a_conjunct_that_uses_an_enclosing_row () =
   check_stays "a side and the enclosing row"
     (equals users_active enclosing_active)
 
+let project columns input : Logical.t = Project { input; columns }
+
+let item ?new_name qualifier name : Projection.item =
+  { attribute = qualified_row_column_reference ~qualifier ~name; new_name }
+
+let id_and_active = [ item "users" "id"; item "users" "active" ]
+
+let test_moves_a_conjunct_through_a_project () =
+  check_simplifies "users are filtered first"
+    ~from:(users |> project id_and_active |> restrict users_active)
+    ~expected:(users |> restrict users_active |> project id_and_active)
+
+let test_uses_a_renamed_attribute's_name_below_a_project () =
+  let columns = [ item "users" "id"; item "users" "active" ~new_name:"paid" ] in
+  let expected = users |> restrict users_active |> project columns in
+  check_simplifies "qualified"
+    ~from:(users |> project columns |> restrict (column "users" "paid"))
+    ~expected;
+  check_simplifies "bare"
+    ~from:(users |> project columns |> restrict (expression_column "paid"))
+    ~expected
+
+let test_uses_swapped_names_below_a_project () =
+  let columns =
+    [
+      item "users" "active" ~new_name:"admin";
+      item "users" "admin" ~new_name:"active";
+    ]
+  in
+  check_simplifies "each name becomes the other"
+    ~from:
+      (users |> project columns
+      |> restrict
+           (expression_or ~left:users_active
+              ~right:(expression_not users_admin)))
+    ~expected:
+      (users
+      |> restrict
+           (expression_or ~left:users_admin
+              ~right:(expression_not users_active))
+      |> project columns)
+
+let test_moves_a_conjunct_through_two_projects () =
+  let inner_columns = [ item "users" "active" ~new_name:"enabled" ] in
+  let outer_columns = [ item "users" "enabled" ~new_name:"current" ] in
+  check_simplifies "the name changes at each project"
+    ~from:
+      (users |> project inner_columns |> project outer_columns
+      |> restrict (column "users" "current"))
+    ~expected:
+      (users |> restrict users_active |> project inner_columns
+     |> project outer_columns)
+
+let test_moves_a_conjunct_through_a_project_into_a_product () =
+  let columns = [ item "users" "id"; item "orders" "paid" ~new_name:"done" ] in
+  check_simplifies "orders are filtered first"
+    ~from:
+      (cross users orders |> project columns
+      |> restrict (column "orders" "done"))
+    ~expected:(cross users (orders |> restrict orders_paid) |> project columns)
+
+let test_moves_a_conjunct_from_a_product_through_a_project () =
+  check_simplifies "users are filtered first"
+    ~from:
+      (cross (users |> project id_and_active) orders |> restrict users_active)
+    ~expected:
+      (cross (users |> restrict users_active |> project id_and_active) orders)
+
+let test_conjuncts_moved_through_a_project_go_after_an_earlier_restrict () =
+  check_simplifies "one restrict, with the earlier predicate first"
+    ~from:
+      (users |> restrict users_admin |> project id_and_active
+     |> restrict users_active)
+    ~expected:
+      (users
+      |> restrict (expression_and ~left:users_admin ~right:users_active)
+      |> project id_and_active)
+
+let test_moves_only_some_conjuncts_through_a_project () =
+  let exists_orders : Logical.t Expression.t = Exists orders in
+  check_simplifies "the subquery stays above"
+    ~from:
+      (users |> project id_and_active
+      |> restrict (expression_and ~left:exists_orders ~right:users_active))
+    ~expected:
+      (users |> restrict users_active |> project id_and_active
+     |> restrict exists_orders)
+
+(* Check that a restrict by [predicate] stays above a project that keeps only
+   [orders.id] from [users | cross orders]. *)
+let check_stays_above_project label predicate =
+  let plan =
+    cross users orders |> project [ item "orders" "id" ] |> restrict predicate
+  in
+  check_simplifies label ~from:plan ~expected:plan
+
+let test_does_not_move_an_unmovable_conjunct_through_a_project () =
+  check_stays_above_project "no columns"
+    (expression_literal (Scalar.Bool false));
+  check_stays_above_project "subquery"
+    (In { value = column "orders" "id"; subquery = users })
+
+(* The project drops every column of [users], so [users.active] belongs to an
+   enclosing row. Below the project, it would mean the [users] there. *)
+let test_does_not_move_an_enclosing_row's_column_through_a_project () =
+  check_stays_above_project "only the enclosing row" users_active;
+  check_stays_above_project "a projected column and the enclosing row"
+    (equals (column "orders" "id") (column "users" "id"))
+
 (* Check that [Simplify] merges the restricts in the plan [wrap] is given,
    wherever [wrap] puts it. *)
 let check_simplifies_inside label wrap =
@@ -338,6 +447,32 @@ let () =
           Alcotest.test_case
             "does not move a conjunct that uses an enclosing row" `Quick
             test_does_not_move_a_conjunct_that_uses_an_enclosing_row;
+        ] );
+      ( "moving restricts through a project",
+        [
+          Alcotest.test_case "moves a conjunct through a project" `Quick
+            test_moves_a_conjunct_through_a_project;
+          Alcotest.test_case "uses a renamed attribute's name below" `Quick
+            test_uses_a_renamed_attribute's_name_below_a_project;
+          Alcotest.test_case "uses swapped names below" `Quick
+            test_uses_swapped_names_below_a_project;
+          Alcotest.test_case "moves a conjunct through two projects" `Quick
+            test_moves_a_conjunct_through_two_projects;
+          Alcotest.test_case "moves a conjunct into a product below" `Quick
+            test_moves_a_conjunct_through_a_project_into_a_product;
+          Alcotest.test_case "moves a conjunct from a product above" `Quick
+            test_moves_a_conjunct_from_a_product_through_a_project;
+          Alcotest.test_case "moved conjuncts go after an earlier restrict"
+            `Quick
+            test_conjuncts_moved_through_a_project_go_after_an_earlier_restrict;
+          Alcotest.test_case "moves only the conjuncts that can move" `Quick
+            test_moves_only_some_conjuncts_through_a_project;
+          Alcotest.test_case
+            "does not move a conjunct with no columns or with a subquery" `Quick
+            test_does_not_move_an_unmovable_conjunct_through_a_project;
+          Alcotest.test_case
+            "does not move a conjunct that uses an enclosing row" `Quick
+            test_does_not_move_an_enclosing_row's_column_through_a_project;
         ] );
       ( "whole plan",
         [
