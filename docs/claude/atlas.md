@@ -139,6 +139,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
 | Insert shape checks (by bare name, any source) | `Insert_check.check` (`plan/insert_check.ml`) |
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check.check_relation_literal`, `Relation_kind_check.check_new_table_kind` (`plan/relation_kind_check.ml`) |
+| Merge adjacent restricts (logical → logical; not in the pipeline yet) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
 | Fixed result kinds of insert/create/drop/tables | `Plan.Result_kind` (`plan/result_kind.ml`) |

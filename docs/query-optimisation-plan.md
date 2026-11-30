@@ -112,6 +112,7 @@ or the duplicate key check in `insert`. They belong in `execution`, because
 - **2b. Add `Simplify`, which merges adjacent restricts.** Unit tests cover
   three restricts in a row, the order of the predicates, and restricts inside
   subqueries and the sources of `insert` and `create`. Nothing calls it yet.
+  **Done.**
 - **2c. Run `Simplify` before `Translate`**, in both the REPL and
   `test_helpers`. End-to-end tests check two things:
   - `users | restrict active | restrict id = 1` does one key lookup and scans
