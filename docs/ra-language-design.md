@@ -1,7 +1,7 @@
 # RA language redesign
 
 Status: implemented, and the REPL's RA language, apart from the gaps listed
-under "Gaps found reviewing against the design" and "Known rough edges" in
+under "Known rough edges" in
 [`ra-implementation-plan.md`](ra-implementation-plan.md). Where this doc says
 "current" or "today", it means the RA language before this redesign.
 

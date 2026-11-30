@@ -138,7 +138,7 @@ type t =
       (** The kind a create gives its new table, declared or taken from a seed
           source, has no columns. The user typed a type expression like
           [() | create table foo]; the renderer turns this into
-          [create: "foo": column list is empty]. *)
+          [create: "foo": attribute list is empty]. *)
   | Create_table_repeated_column of { table_name : string; column : string }
       (** Two of the new table's columns share the bare name [column], whatever
           their qualifiers, as in a join of two tables that both have an [id].
@@ -181,9 +181,8 @@ type t =
       (** A [Requalify] operator's input is neither a relation nor a row.
           [qualifier] is the operator's new qualifier, and [actual] is the
           best-effort rung classification of the input subtree. The renderer
-          turns it into
-          [as: "q": expected a relation or row input, got <actual>], naming the
-          [as q] the user wrote. *)
+          turns it into [as: "q": expected a relation or row, got <actual>],
+          naming the [as q] the user wrote. *)
   | Requalify_repeated_column of { qualifier : string; column : string }
       (** A [Requalify] operator's input has two fields with the bare name
           [column], which would collide once both take [qualifier]. Emitted once
@@ -194,7 +193,7 @@ type t =
       (** An [Insert]'s source is neither a relation nor a row: for example a
           type piped into [insert into]. [actual] is the best-effort rung
           classification of the source subtree. The renderer turns it into
-          [insert: into "<table_name>": expected a relation or row input, got
+          [insert: into "<table_name>": expected a relation or row, got
            <actual>]. *)
   | Restrict_input_wrong_rung of { actual : Plan_kind.rung }
       (** A [Restrict]'s input is not a relation. The predicate's column checks

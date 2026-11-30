@@ -101,12 +101,12 @@ type t =
     }
 
 (* Source-flavoured description of an expression node, used inside the
-   renderer for [Boolean_operand_required]: "column %S" or "literal %s",
+   renderer for [Boolean_operand_required]: "attribute %S" or "literal %s",
    naming a literal by its kind. Compound arms fall back to a generic
    label. *)
 let describe_expression : Logical.t Expression.t -> string = function
   | Column reference ->
-      Printf.sprintf "column %S" (Row.format_column_reference reference)
+      Printf.sprintf "attribute %S" (Row.format_column_reference reference)
   | Literal value ->
       Printf.sprintf "literal %s" (Scalar.kind_to_string (Scalar.kind_of value))
   | Compare _ -> "comparison expression"
@@ -155,18 +155,21 @@ let render = function
         (if missing = [] then []
          else
            [
-             Printf.sprintf "missing column(s): %s" (String.concat ", " missing);
+             Printf.sprintf "missing attribute(s): %s"
+               (String.concat ", " missing);
            ])
         @
         if extra = [] then []
         else
-          [ Printf.sprintf "unknown column(s): %s" (String.concat ", " extra) ]
+          [
+            Printf.sprintf "unknown attribute(s): %s" (String.concat ", " extra);
+          ]
       in
       Printf.sprintf "insert: into %S: %s" table_name
         (String.concat "; " halves)
   | Insert_kind_mismatch { table_name; column; expected; actual } ->
-      Printf.sprintf "insert: into %S: column %S expects %s, got %s" table_name
-        column
+      Printf.sprintf "insert: into %S: attribute %S expects %s, got %s"
+        table_name column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
   | Insert_repeated_column { table_name; column } ->
@@ -210,15 +213,16 @@ let render = function
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
   | Projection_duplicate_column { operator; column_reference } ->
-      Printf.sprintf "%s: duplicate column %S" operator
+      Printf.sprintf "%s: duplicate attribute %S" operator
         (Row.format_column_reference column_reference)
   | Relation_literal_kind_mismatch { row_index; column; expected; actual } ->
-      Printf.sprintf "relation literal: row %d: column %S expects %s, got %s"
+      Printf.sprintf "relation literal: row %d: attribute %S expects %s, got %s"
         row_index column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
   | Relation_literal_unknown_key_column { column } ->
-      Printf.sprintf "relation literal: key column %S is not in the type" column
+      Printf.sprintf "relation literal: key attribute %S is not in the type"
+        column
   | Relation_literal_repeated_key { key } ->
       let describe_key_column (column, value) =
         Row.format_column_reference column ^ " = " ^ Scalar.to_string value
@@ -226,7 +230,7 @@ let render = function
       Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))
   | Create_table_no_fields { table_name } ->
-      Printf.sprintf "create: %S: column list is empty" table_name
+      Printf.sprintf "create: %S: attribute list is empty" table_name
   | Create_table_repeated_column { table_name; column } ->
       Printf.sprintf
         "create: %S: two attributes named %S; project or rename one" table_name
@@ -248,13 +252,14 @@ let render = function
         table_name column
         (Scalar.kind_to_string kind)
   | Create_table_primary_key_unknown_column { table_name; column } ->
-      Printf.sprintf "create: %S: primary key column %S not in column list"
-        table_name column
+      Printf.sprintf
+        "create: %S: primary key attribute %S not in attribute list" table_name
+        column
   | Create_table_primary_key_duplicate_column { table_name; column } ->
-      Printf.sprintf "create: %S: primary key column %S appears twice"
+      Printf.sprintf "create: %S: primary key attribute %S appears twice"
         table_name column
   | Requalify_input_wrong_rung { qualifier; actual } ->
-      Printf.sprintf "%s: expected a relation or row input, got %s"
+      Printf.sprintf "%s: expected a relation or row, got %s"
         (requalify_prefix qualifier)
         (render_rung actual)
   | Requalify_repeated_column { qualifier; column } ->
@@ -262,7 +267,7 @@ let render = function
         (requalify_prefix qualifier)
         column
   | Insert_source_wrong_rung { table_name; actual } ->
-      Printf.sprintf "insert: into %S: expected a relation or row input, got %s"
+      Printf.sprintf "insert: into %S: expected a relation or row, got %s"
         table_name (render_rung actual)
   | Restrict_input_wrong_rung { actual } ->
       "restrict: " ^ render_relation_expected actual

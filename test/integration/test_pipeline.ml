@@ -512,7 +512,7 @@ let test_typed_relation_literal_rejects_kind_mismatch () =
   with_query_failure ~label:"row value kind doesn't match the declared kind"
     ~expected:
       (Failure
-         "relation literal: row 0: column \"id\" expects int64, got string")
+         "relation literal: row 0: attribute \"id\" expects int64, got string")
     "{id: int64}[(\"oops\")]"
 
 (* Parse [query] through the full parse / lower / translate / eval pipeline

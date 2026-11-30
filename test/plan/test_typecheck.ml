@@ -100,7 +100,7 @@ let test_insert_with_missing_columns_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered missing-columns error"
-    "insert: into \"orders\": missing column(s): description, amount"
+    "insert: into \"orders\": missing attribute(s): description, amount"
     (Typecheck.render error)
 
 let test_insert_with_unknown_columns_renders_with_insert_prefix () =
@@ -110,7 +110,7 @@ let test_insert_with_unknown_columns_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered unknown-columns error"
-    "insert: into \"orders\": unknown column(s): colour"
+    "insert: into \"orders\": unknown attribute(s): colour"
     (Typecheck.render error)
 
 let test_insert_with_both_missing_and_unknown_renders_both_halves () =
@@ -120,8 +120,8 @@ let test_insert_with_both_missing_and_unknown_renders_both_halves () =
   in
   Alcotest.(check string)
     "rendered combined error"
-    "insert: into \"orders\": missing column(s): amount; unknown column(s): \
-     colour"
+    "insert: into \"orders\": missing attribute(s): amount; unknown \
+     attribute(s): colour"
     (Typecheck.render error)
 
 (* [orders_kind]'s columns, qualified to "orders_archive" instead. *)
@@ -340,7 +340,7 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered kind-mismatch error"
-    "insert: into \"orders\": column \"amount\" expects int64, got string"
+    "insert: into \"orders\": attribute \"amount\" expects int64, got string"
     (Typecheck.render error)
 
 (* A two-column literal used as the input of [Restrict] / [Project] tests
@@ -663,7 +663,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered and-operand error"
-    "restrict: and requires bool operands: column \"id\" is int64"
+    "restrict: and requires bool operands: attribute \"id\" is int64"
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
@@ -701,7 +701,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered not-operand error"
-    "restrict: not requires a bool operand: column \"id\" is int64"
+    "restrict: not requires a bool operand: attribute \"id\" is int64"
     (Typecheck.render error)
 
 let test_project_with_unresolved_column_reports_structured_error () =
@@ -853,7 +853,7 @@ let test_projection_duplicate_renders_with_project_prefix () =
       }
   in
   Alcotest.(check string)
-    "rendered duplicate" "project: duplicate column \"id\""
+    "rendered duplicate" "project: duplicate attribute \"id\""
     (Typecheck.render error)
 
 let test_project_unknown_column_renders_with_project_prefix () =
@@ -911,7 +911,7 @@ let test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix ()
   in
   Alcotest.(check string)
     "rendered relation literal kind mismatch"
-    "relation literal: row 0: column \"id\" expects int64, got string"
+    "relation literal: row 0: attribute \"id\" expects int64, got string"
     (Typecheck.render error)
 
 let keyed_on_id : Relation.kind =
@@ -1036,7 +1036,7 @@ let test_relation_literal_unknown_key_column_renders_the_column () =
   in
   Alcotest.(check string)
     "rendered unknown key column"
-    "relation literal: key column \"bogus\" is not in the type"
+    "relation literal: key attribute \"bogus\" is not in the type"
     (Typecheck.render error)
 
 let test_requalify_over_scalar_input_reports_structured_error () =
@@ -1061,7 +1061,7 @@ let test_as_input_wrong_rung_renders_with_as_prefix () =
   in
   Alcotest.(check string)
     "rendered as rung error"
-    "as: \"t\": expected a relation or row input, got a scalar"
+    "as: \"t\": expected a relation or row, got a scalar"
     (Typecheck.render error)
 
 (* A literal with two attributes named [id], one qualified [a] and one
@@ -1446,7 +1446,7 @@ let test_insert_source_wrong_rung_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered insert rung error"
-    "insert: into \"orders\": expected a relation or row input, got a scalar"
+    "insert: into \"orders\": expected a relation or row, got a scalar"
     (Typecheck.render error)
 
 let test_restrict_ambiguous_bare_renders_with_match_list () =
@@ -1929,7 +1929,7 @@ let test_create_table_empty_no_fields_renders_with_create_table_prefix () =
     Create_table_no_fields { table_name = "widgets" }
   in
   Alcotest.(check string)
-    "rendered no-fields" "create: \"widgets\": column list is empty"
+    "rendered no-fields" "create: \"widgets\": attribute list is empty"
     (Typecheck.render error)
 
 let test_create_table_empty_with_duplicate_field_reports_structured_error () =
@@ -2026,7 +2026,8 @@ let test_create_table_empty_primary_key_unknown_column_renders_with_create_table
   in
   Alcotest.(check string)
     "rendered unknown primary key column"
-    "create: \"widgets\": primary key column \"missing\" not in column list"
+    "create: \"widgets\": primary key attribute \"missing\" not in attribute \
+     list"
     (Typecheck.render error)
 
 let test_create_table_empty_with_duplicate_primary_key_column_reports_structured_error
@@ -2066,7 +2067,7 @@ let test_create_table_empty_primary_key_duplicate_column_renders_with_create_tab
   in
   Alcotest.(check string)
     "rendered duplicate primary key column"
-    "create: \"widgets\": primary key column \"id\" appears twice"
+    "create: \"widgets\": primary key attribute \"id\" appears twice"
     (Typecheck.render error)
 
 let typecheck_create_errors (kind : Relation.kind) =

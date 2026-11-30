@@ -305,7 +305,7 @@ let test_reports_typecheck_errors_that_used_to_crash () =
   check_contains "unknown projected column" output
     "error: project: unknown attribute \"nosuch\"";
   check_contains "duplicate projected column" output
-    "error: project: duplicate column \"users.id\"";
+    "error: project: duplicate attribute \"users.id\"";
   check_contains "row on the right of cross" output
     "error: cross: expected a relation, got a row; wrap it in `[ ]` to make a \
      one-row relation";
@@ -642,7 +642,7 @@ let test_restricts_a_relation_literal () =
 let test_reports_a_type_mismatch_between_rows () =
   let output = run_with_input [ "[{id: 1}, {id: \"two\"}]" ] in
   check_contains "type mismatch" output
-    "error: relation literal: row 1: column \"id\" expects int64, got string"
+    "error: relation literal: row 1: attribute \"id\" expects int64, got string"
 
 let test_prints_a_positional_relation_with_its_key () =
   let output =
@@ -690,7 +690,7 @@ let test_reads_back_a_printed_row_type () =
 let test_checks_values_against_declared_types () =
   let output = run_with_input [ "{id: string}[(\"a\"), (2)]" ] in
   check_contains "declared type mismatch" output
-    "error: relation literal: row 1: column \"id\" expects string, got int64"
+    "error: relation literal: row 1: attribute \"id\" expects string, got int64"
 
 let test_rejects_a_repeated_key_value () =
   let output = run_with_input [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ] in
@@ -816,7 +816,7 @@ let test_create_named_tables_reports_error () =
 let test_project_of_one_attribute_spelled_two_ways_reports_error () =
   let output = run_with_input [ "users | project name, users.name" ] in
   check_contains "duplicate" output
-    "error: project: duplicate column \"users.name\""
+    "error: project: duplicate attribute \"users.name\""
 
 let test_project_renames_with_as () =
   let output = run_with_input [ "users | project id, name as full_name" ] in
@@ -832,7 +832,7 @@ let test_renaming_the_key_attribute_renames_the_key () =
 let test_rename_onto_another_attribute_reports_error () =
   let output = run_with_input [ "users | project id, name as id" ] in
   check_contains "duplicate" output
-    "error: project: duplicate column \"users.id\""
+    "error: project: duplicate attribute \"users.id\""
 
 let test_project_keeps_the_key () =
   let output = run_with_input [ "users | project id, name" ] in

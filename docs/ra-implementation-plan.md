@@ -1,13 +1,13 @@
 # RA redesign: implementation plan
 
-Status: done, through step 32: the new syntax is the REPL's only RA
-language, the old surface is deleted, and queries can span lines. What's
-left is step 36, from a review against the design doc, and the rough
-edges listed at the end. Steps marked **Done** are
-complete. This plans how to build
-the language described in [`ra-language-design.md`](ra-language-design.md),
-and the Strategy section describes the switch-over as it was planned, with
-the temporary names it used. The detail of
+Status: done, through step 36: the new syntax is the REPL's only RA
+language, the old surface is deleted, queries can span lines, and the gaps
+found in a review against the design doc are fixed. What's left is the
+rough edges listed at the end. Steps marked **Done** are complete. This
+plans how to build the language described in
+[`ra-language-design.md`](ra-language-design.md), and the Strategy section
+describes the switch-over as it was planned, with the temporary names it
+used. The detail of
 finished steps lives in the git log; this doc keeps a line or two for each,
 plus what's left and the rough edges still open.
 
@@ -404,7 +404,7 @@ A review of the finished code against the design doc found these.
     - **36b. `Typecheck_error`'s own messages.** Only the word changes, so
       the insert wording under "Error wording" below stays a rough edge.
       The `as` and `insert` errors for the wrong kind of input also drop the
-      word "input", to match step 35's.
+      word "input", to match step 35's. **Done**, so step 36 is done.
 
 ## Known rough edges
 
@@ -449,7 +449,7 @@ Error wording:
 - `insert into: tables` and `drop tables` report an unknown table rather
   than a built-in name.
 - Typecheck's insert messages differ from the design doc's: "missing
-  column(s): ..." rather than "orders has no attribute `isbn`".
+  attribute(s): ..." rather than "orders has no attribute `isbn`".
 
 Planning and types:
 
