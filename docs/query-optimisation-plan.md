@@ -167,7 +167,8 @@ user for every order.
   - **Context 1. Add the record**, and use it in `eval.ml` and the operators
     that don't run other plans: full scan, index lookup, `tables`, `type` and
     `drop`. `eval.ml` converts between the record and the old arguments for
-    the other operators.
+    the other operators. **Done.** `Table_access` changes in Context 2, since
+    operators on both sides of the split call it.
   - **Context 2. Use it in the recursors**, and in the operators that run
     other plans, and remove the conversions. This is about 18 files, because
     the recursors' types and the operators have to change together, but most

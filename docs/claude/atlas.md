@@ -89,6 +89,9 @@ listing the table names). **No `Join`** — a join is
 
 Execution support modules (not operators): `table_access.ml` (cursor/scan
 access and PK lookups, counting each row read and lookup),
+`eval_context.ml` (the state for one run of a plan: environment,
+transaction, enclosing rows and work counts; so far only `eval.ml` and the
+operators that don't run other plans take it),
 `work_counts.ml` (those counts, plus the row pairs `NestedLoopJoin` and
 `CrossProduct` consider; passed to `Eval.eval_read` / `eval_write` as the
 optional `work_counts`), `row_writer.ml` (insert/seed

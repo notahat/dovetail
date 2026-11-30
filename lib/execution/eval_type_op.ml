@@ -49,7 +49,8 @@ let expression_kind ~catalog (expression : Plan.Physical.t Expression.t) :
    under a single dispatch (perhaps a polymorphic [Term.kind_of] returning
    a kind-arm-tagged term) is a future refactor; today each arm wears its
    own seam. *)
-let evaluate environment transaction ~input continue =
+let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input
+    continue =
   let catalog table_name =
     Storage.Table.find_kind environment transaction ~table_name
   in

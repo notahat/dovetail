@@ -3,7 +3,8 @@ open Continuation_syntax
 
 (* Open the cursor for the duration of [continue] and hand it a relation
    whose rows are pulled lazily from the live cursor. *)
-let evaluate ~work_counts environment transaction table_name continue =
+let evaluate ({ environment; transaction; work_counts; _ } : _ Eval_context.t)
+    table_name continue =
   let* relation =
     Table_access.build_table_relation ~work_counts environment transaction
       ~table_name
