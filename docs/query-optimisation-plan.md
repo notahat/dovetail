@@ -1,7 +1,8 @@
 # Query optimisation: implementation plan
 
-Status: slice 1 is finished. Slices 2 and 3 haven't been started, and need
-planning in detail first. Steps marked **Done** are complete.
+Status: slice 1 is finished. Slice 2 is planned in detail, but hasn't been
+started. Slice 3 needs planning in detail first. Steps marked **Done** are
+complete.
 
 `Translate` could already use key lookups and indexed joins, but it only
 recognised exact plan shapes, so small changes to a query stopped it using
@@ -340,18 +341,251 @@ use a key lookup there.
 
 Every subquery currently reruns each time its expression is evaluated, usually
 once per row. A subquery that doesn't use the current row only needs to run
-once while the enclosing rows stay the same. Plan this slice in detail before
-starting it. Roughly:
+once while the enclosing rows stay the same.
 
-1. Work out which enclosing rows a subquery uses, including through nested
-   subqueries. This needs to follow the same name rules as typecheck.
-2. Run `exists` and `only` once, if they don't use the current row.
-3. Do the same for `in`, keeping its values in a hash set. `id in (orders |
-   project user_id)` then takes roughly N + M work instead of up to N × M.
+The commit and review rules are the same as for slice 1. These are the rows
+scanned by some example queries. The counts before slice 2 were measured, and
+the ones after it were worked out by hand. 13a replaces those with measured
+ones.
 
-Run them when first needed, not up front. With no outer rows, a subquery does
-no work, and `only` can't fail. If a nested subquery uses an outer row but not
-its own current row, it has to run again when that outer row changes.
+| Query | Before | After |
+| --- | --- | --- |
+| `users \| restrict exists(orders \| restrict amount > 100)` | 35 | 11 |
+| `users \| restrict id = only(orders \| restrict amount = 8 \| project user_id)` | 35 | 11 |
+| `users \| restrict id in (orders \| project user_id)` | 25 | 12 |
+| `orders \| restrict user_id in (users \| project id)` | 21 | 12 |
+| `users \| restrict exists(orders \| restrict exists((users as u) \| restrict u.id = users.id and not u.active))` | 122 | 47 |
+| `users \| restrict id = 1 and id in (orders \| project user_id)` | 1, and 1 key lookup | the same |
+| `users \| restrict exists(orders \| restrict user_id = users.id)` | 25 | the same |
+
+In the fifth query, the innermost subquery uses the outer `users` row, but not
+the `orders` row. It runs once for each user, instead of once for each order
+checked. The last query's subquery uses its current row, so it still runs once
+per row.
+
+### Design
+
+**Which subqueries can run once.** A subquery's **outer references** are the
+column names in it that don't refer to its own rows. At each operator in the
+subquery that has an expression:
+
+1. Collect the expression's columns, and the outer references of any
+   subqueries in it.
+2. Drop the bare names. They never reach an enclosing row.
+3. Drop the names whose qualifier is in that operator's row kind. They refer
+   to that row, or are errors that typecheck has already rejected.
+
+The rest are outer references. The subquery uses the current row if any of
+them has a qualifier in the row kind its expression is evaluated against.
+Otherwise, it can run once. Nested subqueries need no extra rules, and nothing
+has to track a stack of scopes.
+
+This has to use the row kind at each operator, not the tables the subquery
+scans. In `exists(orders | cross users | project orders.id | restrict users.id
+= 1)`, `users.id` is an outer reference, because the `project` drops the inner
+one. It also has to compare qualifiers, not whole names, because an inner row
+hides an outer one with the same qualifier.
+
+**Work it out on the physical plan, in `Translate`.** That's the plan that
+runs, after `Simplify` has moved its restricts, and `Physical.kind_of` already
+gives its row kinds. Doing it during evaluation would repeat the work each
+time an operator runs, and `--show-physical` couldn't show the result. Watching
+which rows a subquery reads as it runs wouldn't be safe: `and` and `or` can
+skip a nested subquery the first time, then run it for a later row.
+
+**Record it beside the subquery's plan.** `Physical.t`'s expressions hold a
+`Physical.subquery` instead of a plan:
+
+```ocaml
+and subquery = { plan : t; runs : runs }
+and runs = Once | Once_per_row
+```
+
+`Expression.t` is already polymorphic in what a subquery holds, so it doesn't
+change, and neither do logical plans. `Once` means once each time the operator
+holding the subquery runs, not once per query.
+
+**Keep the result in the closure that `Eval_expression.resolve` returns.**
+Operators build that closure each time they run, and the enclosing rows can't
+change while they're running. So the result lasts exactly as long as it's
+valid, and there's no cache to clear. `exists` and `only` each use a `lazy`
+value. It's filled when first needed, so a subquery that's never reached does
+no work, and its `only` can't fail. Only plain values are kept, never rows
+that depend on an open cursor. The first run can have the current row in
+scope as usual, since the subquery doesn't use it.
+
+A subquery that uses no enclosing rows still runs again each time the
+operator holding it does. That happens when it's nested in a subquery that
+runs once per row. It never runs more often than it does now. See "Left out
+for now".
+
+**`in` reads the whole subquery only when it needs a second run:**
+
+1. The first evaluation stops at the first match, as it does now, but keeps
+   the values it read in a hash set. If there's no match, it has read every
+   value, so the set is complete.
+2. Later evaluations check the set first. If the value is there, the answer is
+   true. If it isn't and the set is complete, the answer is false.
+3. Otherwise, the subquery runs a second time and reads every value, which
+   completes the set. It never runs again.
+
+With N outer rows and M subquery rows, that's at most N + 2M rows scanned when
+each side is one table scan, instead of up to N + N × M.
+
+This can do more work than now in one case: the first match comes early, a
+later value isn't in the set, and few enough rows are checked that stopping
+early each time would have been cheaper. `users | restrict id < 3 and id in
+(orders | project user_id)` goes from 9 rows scanned to 12. The extra is less
+than one full run of the subquery, each time the operator runs. The set also
+uses memory for the subquery's distinct values. The alternatives are worse:
+
+- **Reading everything the first time** is simpler, but also costs more when
+  only one value is checked, as in the `id = 1` query in the table. That's
+  common inside a correlated subquery, where the cost repeats for every outer
+  row.
+- **Always stopping at the first match** never does more work than now. But if
+  every value matches, as with a foreign key, it can still take N × M work.
+- **Pausing the subquery and continuing it later** would avoid both problems,
+  but its cursor would have to stay open between rows. That means opening
+  subqueries before an operator produces its rows, and changing joins so they
+  don't read a side as soon as they're opened.
+
+**Writes mustn't be visible to the query making them.** `insert` writes each
+row as it reads its source, and `create` makes the table before reading its
+source. So subqueries can see those writes, and running them once would change
+the results. Both of these are wrong today:
+
+- With an empty `archive` table, `users | restrict not exists(archive) |
+  insert into: archive` inserts 1 row instead of 5. After the first insert,
+  `archive` isn't empty.
+- `users | restrict exists(tables | restrict name = "snapshot") | create
+  snapshot` copies all 5 users, when the restrict alone matches none.
+
+The language design says the number of times a subquery runs is never
+visible. Step 7 makes that true, including for subqueries that run once per
+row. This has to come first, or step 11 would change what some inserts do.
+
+### 7. Read a write's source before writing
+
+- **7a. Read all the source rows before writing any of them.** `insert` reads
+  them before its first write, and `create` before it makes the table. The
+  cost is holding the source in memory. Evaluator and end-to-end tests cover
+  both queries above. End-to-end tests also cover an insert whose correlated
+  subquery reads the target table. About 5 files.
+
+### 8. Find outer references
+
+- **8a. Add `Plan.Outer_references`**, which lists a physical plan's outer
+  references. It also makes `Row.has_qualifier` public. It only works out an
+  operator's row kind if its expression has a qualified name left to check.
+  Nothing calls it yet, so there are only unit tests. About 6 files, mostly
+  tests. They cover:
+  - bare names, inner names and outer names, including inside `in`'s value
+  - each operator that has an expression: a filter, a nested loop join, and an
+    indexed join's inner predicate, with and without an inner qualifier. The
+    inner predicate sees only the inner row, not the combined one.
+  - `(users as u) | restrict users.id = 1`, where `users.id` is an outer
+    reference, and a restrict above a `project` that drops every `users`
+    attribute
+  - an inner qualifier that hides an outer one
+  - nested subqueries whose names refer to the middle row, the outermost row
+    or both.
+
+### 9. Record how often a subquery runs
+
+Both commits are refactors, with no change in behaviour.
+
+- **9a. Add `Physical.expression`**, a name for `Physical.t Expression.t`, and
+  use it in signatures and type annotations. This is a small edit in each of
+  about 10 files, and means 9b doesn't have to change them all.
+- **9b. Add `Physical.subquery`**, with every subquery marked `Once_per_row`.
+  This changes the plan type, its printing, `Translate`, `Eval_expression`,
+  the `type` operator and the tests that build physical subqueries. Those
+  tests get a `Test_helpers` function that builds one. It's about 14 files,
+  because the type has to change everywhere at once, but most of the edits are
+  mechanical. The evaluator still passes a plain plan to `eval_subquery`, so
+  `Eval_recurse` doesn't change.
+
+### 10. Run subqueries once in the evaluator
+
+Nothing produces `Once` until step 11, so there are only unit tests. They use
+a stand-in for `eval_subquery` that counts its runs. All three kinds of
+subquery come before step 11, so a plan never says a subquery runs once when
+it doesn't.
+
+- **10a. Run `exists` and `only` once.** Tests check that:
+  - `Once` runs the subquery once for several rows, and `Once_per_row` still
+    runs it for each row
+  - a subquery doesn't run if there are no rows, or if `and` or `or` skips it
+  - an `only` fails only when it's needed, with the same error as before
+  - a new closure runs the subquery again, so a change of enclosing row gives
+    a new answer.
+- **10b. Run `in` at most twice.** The set goes in its own module,
+  `Subquery_values`, which is created with a function that runs the subquery.
+  Tests count both runs and rows read. They cover:
+  - a first match that stops early
+  - a repeated value, which doesn't run the subquery again
+  - a first value with no match, which completes the set in one run
+  - a second run that completes the set, with no runs after that
+  - an empty subquery
+  - string and boolean values
+  - a subquery that's never needed, and a new closure, as for 10a.
+
+### 11. Choose which subqueries run once
+
+- **11a. Mark them in `Translate`, and show it in the plan.**
+  `translate_predicate` also takes the row kind the predicate is evaluated
+  against, and works it out only if a subquery has outer references. A join's
+  leftover conditions use the joined row. A moved inner predicate keeps its
+  marks, because it still sees the same row. `--show-physical` prints
+  `subquery (same for every row):` for `Once`. That's also accurate for a
+  nested subquery, where "runs once" could be taken to mean once per query.
+
+  Before writing the real rule, try the unsafe one: treat a name as the
+  subquery's own if the subquery scans a table with that name. The tests
+  should catch it. Unit tests check the marks for each kind of predicate.
+  End-to-end tests check the rows for these queries, in which `users.id` means
+  an enclosing row:
+  - `users | restrict exists((users as u) | restrict users.id = 1)`
+  - `users | restrict exists(orders | cross users | project orders.id |
+    restrict users.id = 1)`
+  - `users | restrict exists((users as u) | restrict u.id = users.id and
+    u.active)`
+  - the fifth query in the table, where a saved result has to change with the
+    outer row.
+
+  Work tests cover every query in the table. `test_physical` gets a test for
+  the new line, and `atlas.md` mentions it. The join test in `test_query_work`
+  that runs a subquery per row will need updating. That join goes from 16 rows
+  scanned to 12, and stays at 30 row pairs until step 12. `test_work_counts`
+  builds its plan by hand, so it doesn't change. About 8 files, and probably
+  over 200 lines with tests. If it's much bigger, move the printing into its
+  own commit before this one.
+
+### 12. Let a filter whose subqueries run once be a join's inner predicate
+
+Step 3 ruled out filters with subqueries, because an inner predicate is
+checked once per successful lookup. That reason doesn't apply when every
+subquery in the filter is marked `Once`.
+
+- **12a. Allow them in `inner_candidate`.** A filter with any `Once_per_row`
+  subquery is still ruled out. An unfiltered inner is still preferred. Unit
+  tests cover both marks, and a filter with one of each. End-to-end,
+  `join (users | restrict exists(orders)), orders, on: users.id =
+  orders.user_id` should go from 12 rows scanned and 30 row pairs after step
+  11 to 7 rows scanned and 6 key lookups. With `id in (orders | project
+  user_id)` as the restrict, it should go from 18 rows scanned and 24 row
+  pairs to 13 rows scanned and 6 key lookups. Another test checks that a join
+  with a correlated restrict stays a nested loop. About 4 files.
+
+### 13. Finish the slice
+
+- **13a. Bring the docs up to date.** Replace the worked-out counts above with
+  measured ones. Check the docs that say a subquery runs once per row:
+  `expression.mli`, `eval_expression.mli`, `typecheck_error.mli`,
+  `flow-spine.md` and the glossary. Earlier steps should already have updated
+  the ones they made out of date. Also fix "Limits & absences" in `atlas.md`,
+  which says there's no `IN`, although RA has `in (...)`.
 
 ## Slice 3: hash joins
 
@@ -385,6 +619,16 @@ how to count the work.
   to `orders` is still a nested loop, with 11 rows scanned and 18 row pairs.
   With the restrict above the `as`, it's an indexed join, with 6 rows scanned
   and 6 key lookups.
+- **Keeping a subquery's result between runs of its operator.** In `users |
+  restrict exists(orders | restrict orders.user_id = users.id and
+  exists(users as u))`, the innermost subquery uses no enclosing rows, but
+  still runs once for each user with orders. Running it once per query would
+  need a cache in `Eval_context` that can tell subqueries apart, and knows
+  which enclosing rows each result depends on. That query scans 29 rows, and
+  only 3 could be saved.
+- **Moving conjuncts with subqueries**, even ones that run once. Their names
+  could change meaning, including names inside the subquery, as described
+  under "When a restrict can move".
 - **Bare key names in join conditions.** An indexed join needs the inner's key
   to be qualified, as in `users.id`, even when `id` alone would be
   unambiguous.
