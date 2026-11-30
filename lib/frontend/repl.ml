@@ -74,7 +74,8 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
     Storage.Table.find_kind environment transaction ~table_name
   in
   let physical_plan =
-    Plan.Translate.translate ~catalog (Plan.Simplify.simplify logical_plan)
+    Plan.Translate.translate ~catalog
+      (Plan.Simplify.simplify ~catalog:catalog_snapshot logical_plan)
   in
   if show_physical then Plan.Physical.format output physical_plan;
   physical_plan

@@ -7,8 +7,10 @@
     worth executing as something other than the literal translation: an equality
     on a primary key becomes [IndexLookup], and a restrict over a cross product
     becomes a [NestedLoopJoin] (further folded into [IndexedNestedLoopJoin] when
-    the join is on a primary key). Future rules -- predicate pushdown,
-    projection pushdown -- will sit alongside these. *)
+    the join is on a primary key).
+
+    These rules only match particular shapes of plan. {!Simplify} runs first,
+    and rearranges the plan so that more of it has those shapes. *)
 
 open Dovetail_core
 
@@ -32,8 +34,5 @@ val translate :
     is harmless: the rewrites just don't fire.
 
     The [NestedLoopJoin] rewrite fires on shape alone -- it does not inspect
-    which inputs [pred] references. So
-    [Restrict (CrossProduct (L, R), one_sided_pred)] still becomes a
-    [NestedLoopJoin], even though pushing [one_sided_pred] down onto the
-    relevant input would produce a better plan. Predicate pushdown is a
-    separate, future rewrite. *)
+    which inputs [pred] references. Moving the parts of [pred] that use only one
+    input down onto that input is {!Simplify}'s job. *)

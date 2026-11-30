@@ -7,11 +7,55 @@ open Dovetail_core
 let logical_testable : Logical.t Alcotest.testable =
   Alcotest.testable Logical.format ( = )
 
+(* A table's kind, with a field for each of [columns]. *)
+let table_kind table columns : Relation.kind =
+  {
+    row_kind =
+      List.map
+        (fun (name, kind) : Row.field -> { name; kind; qualifier = Some table })
+        columns;
+    refinements = [];
+  }
+
+let catalog : Catalog.kind =
+  {
+    relation_kinds =
+      [
+        ( "users",
+          table_kind "users"
+            [
+              ("id", Scalar.Int64);
+              ("active", Scalar.Bool);
+              ("admin", Scalar.Bool);
+              ("verified", Scalar.Bool);
+            ] );
+        ( "orders",
+          table_kind "orders"
+            [
+              ("id", Scalar.Int64);
+              ("user_id", Scalar.Int64);
+              ("paid", Scalar.Bool);
+            ] );
+      ];
+  }
+
 let check_simplifies label ~from ~expected =
-  Alcotest.check logical_testable label expected (Simplify.simplify from)
+  Alcotest.check logical_testable label expected
+    (Simplify.simplify ~catalog from)
 
 let users : Logical.t = Scan { table = "users" }
+let orders : Logical.t = Scan { table = "orders" }
 let restrict predicate input : Logical.t = Restrict { input; predicate }
+let cross left right : Logical.t = CrossProduct { left; right }
+let column qualifier name = expression_qualified_column ~qualifier ~name
+let equals left right = expression_compare ~left ~operator:Equal ~right
+let users_active = column "users" "active"
+let users_admin = column "users" "admin"
+let orders_paid = column "orders" "paid"
+
+(* [users.id = orders.user_id], which uses both sides of [users | cross
+   orders]. *)
+let join_condition = equals (column "users" "id") (column "orders" "user_id")
 
 (* Two restricts in a row, as in [users | restrict active | restrict admin],
    and the one restrict they merge into. *)
@@ -44,20 +88,12 @@ let test_merges_three_restricts_in_order () =
               ~right:(expression_column "verified")))
 
 let test_merges_restricts_over_a_cross_product () =
-  let product : Logical.t =
-    CrossProduct { left = users; right = Scan { table = "orders" } }
-  in
+  let same_id = equals (column "users" "id") (column "orders" "id") in
   check_simplifies "one restrict"
-    ~from:
-      (product
-      |> restrict (expression_column "active")
-      |> restrict (expression_column "admin"))
+    ~from:(cross users orders |> restrict join_condition |> restrict same_id)
     ~expected:
-      (product
-      |> restrict
-           (expression_and
-              ~left:(expression_column "active")
-              ~right:(expression_column "admin")))
+      (cross users orders
+      |> restrict (expression_and ~left:join_condition ~right:same_id))
 
 let test_does_not_merge_restricts_with_an_operator_between_them () =
   let plan =
@@ -72,6 +108,99 @@ let test_does_not_merge_restricts_with_an_operator_between_them () =
 
 let test_leaves_a_plan_with_nothing_to_merge_unchanged () =
   check_simplifies "unchanged" ~from:merged ~expected:merged
+
+let test_moves_a_conjunct_into_the_left_side () =
+  check_simplifies "users are filtered first"
+    ~from:
+      (cross users orders
+      |> restrict (expression_and ~left:join_condition ~right:users_active))
+    ~expected:
+      (cross (users |> restrict users_active) orders |> restrict join_condition)
+
+let test_moves_a_conjunct_into_the_right_side () =
+  check_simplifies "orders are filtered first"
+    ~from:
+      (cross users orders
+      |> restrict (expression_and ~left:join_condition ~right:orders_paid))
+    ~expected:
+      (cross users (orders |> restrict orders_paid) |> restrict join_condition)
+
+let test_removes_a_restrict_whose_conjuncts_all_move () =
+  check_simplifies "no restrict above the product"
+    ~from:
+      (cross users orders
+      |> restrict (expression_and ~left:users_active ~right:orders_paid))
+    ~expected:
+      (cross (users |> restrict users_active) (orders |> restrict orders_paid))
+
+let test_moves_conjuncts_with_bare_names () =
+  check_simplifies "each to the side with its column"
+    ~from:
+      (cross users orders
+      |> restrict
+           (expression_and ~left:(expression_column "paid")
+              ~right:(expression_column "active")))
+    ~expected:
+      (cross
+         (users |> restrict (expression_column "active"))
+         (orders |> restrict (expression_column "paid")))
+
+let test_moves_a_conjunct_into_a_renamed_side () =
+  let renamed : Logical.t = Requalify { input = users; qualifier = "u" } in
+  check_simplifies "the restrict stays above the rename"
+    ~from:(cross renamed orders |> restrict (column "u" "active"))
+    ~expected:(cross (renamed |> restrict (column "u" "active")) orders)
+
+let test_moves_a_conjunct_from_a_later_restrict () =
+  check_simplifies "users are filtered first"
+    ~from:
+      (cross users orders |> restrict join_condition |> restrict users_active)
+    ~expected:
+      (cross (users |> restrict users_active) orders |> restrict join_condition)
+
+let test_moved_conjuncts_go_after_a_side's_own_restrict () =
+  check_simplifies "one restrict, with the side's own predicate first"
+    ~from:(cross (users |> restrict users_admin) orders |> restrict users_active)
+    ~expected:
+      (cross
+         (users
+         |> restrict (expression_and ~left:users_admin ~right:users_active))
+         orders)
+
+let test_keeps_conjuncts_in_order () =
+  let same_id = equals (column "users" "id") (column "orders" "id") in
+  check_simplifies "both the conjuncts that move and those that stay"
+    ~from:
+      (cross users orders |> restrict users_active |> restrict join_condition
+     |> restrict users_admin |> restrict same_id)
+    ~expected:
+      (cross
+         (users
+         |> restrict (expression_and ~left:users_active ~right:users_admin))
+         orders
+      |> restrict (expression_and ~left:join_condition ~right:same_id))
+
+(* Check that a restrict by [predicate] stays above [users | cross orders]. *)
+let check_stays label predicate =
+  let plan = cross users orders |> restrict predicate in
+  check_simplifies label ~from:plan ~expected:plan
+
+let test_does_not_move_a_conjunct_that_uses_both_sides () =
+  check_stays "comparison" join_condition;
+  check_stays "or" (expression_or ~left:users_active ~right:orders_paid)
+
+let test_does_not_move_a_conjunct_without_columns () =
+  check_stays "literal" (expression_literal (Scalar.Bool false))
+
+let test_does_not_move_a_conjunct_with_a_subquery () =
+  check_stays "in" (In { value = column "users" "id"; subquery = users });
+  check_stays "only" (equals (column "users" "id") (Only users))
+
+let test_does_not_move_a_conjunct_that_uses_an_enclosing_row () =
+  let enclosing_active = column "customers" "active" in
+  check_stays "only the enclosing row" enclosing_active;
+  check_stays "a side and the enclosing row"
+    (equals users_active enclosing_active)
 
 (* Check that [Simplify] merges the restricts in the plan [wrap] is given,
    wherever [wrap] puts it. *)
@@ -141,6 +270,34 @@ let () =
             test_does_not_merge_restricts_with_an_operator_between_them;
           Alcotest.test_case "leaves a plan with nothing to merge unchanged"
             `Quick test_leaves_a_plan_with_nothing_to_merge_unchanged;
+        ] );
+      ( "moving restricts into a cross product",
+        [
+          Alcotest.test_case "moves a conjunct into the left side" `Quick
+            test_moves_a_conjunct_into_the_left_side;
+          Alcotest.test_case "moves a conjunct into the right side" `Quick
+            test_moves_a_conjunct_into_the_right_side;
+          Alcotest.test_case "removes a restrict whose conjuncts all move"
+            `Quick test_removes_a_restrict_whose_conjuncts_all_move;
+          Alcotest.test_case "moves conjuncts with bare names" `Quick
+            test_moves_conjuncts_with_bare_names;
+          Alcotest.test_case "moves a conjunct into a renamed side" `Quick
+            test_moves_a_conjunct_into_a_renamed_side;
+          Alcotest.test_case "moves a conjunct from a later restrict" `Quick
+            test_moves_a_conjunct_from_a_later_restrict;
+          Alcotest.test_case "moved conjuncts go after a side's own restrict"
+            `Quick test_moved_conjuncts_go_after_a_side's_own_restrict;
+          Alcotest.test_case "keeps conjuncts in order" `Quick
+            test_keeps_conjuncts_in_order;
+          Alcotest.test_case "does not move a conjunct that uses both sides"
+            `Quick test_does_not_move_a_conjunct_that_uses_both_sides;
+          Alcotest.test_case "does not move a conjunct without columns" `Quick
+            test_does_not_move_a_conjunct_without_columns;
+          Alcotest.test_case "does not move a conjunct with a subquery" `Quick
+            test_does_not_move_a_conjunct_with_a_subquery;
+          Alcotest.test_case
+            "does not move a conjunct that uses an enclosing row" `Quick
+            test_does_not_move_a_conjunct_that_uses_an_enclosing_row;
         ] );
       ( "whole plan",
         [

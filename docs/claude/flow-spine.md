@@ -71,9 +71,10 @@ transaction without committing. `Typecheck.render` turns each error into
 user text.
 
 **6. Simplify, then translate — the optimizer.** `Plan.Simplify`
-(`lib/plan/simplify.ml`) rearranges the logical plan, merging adjacent
-restricts, so that more plans have the shapes `Translate` recognises.
-`--show-logical` prints the plan from before typecheck, so it doesn't show
+(`lib/plan/simplify.ml`) rearranges the logical plan, so that more plans have
+the shapes `Translate` recognises. It merges adjacent restricts and moves
+conjuncts into the sides of cross products, using the same catalog snapshot as
+typecheck to find each side's columns. `--show-logical` prints the plan from before typecheck, so it doesn't show
 this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural operators pass through; the interesting work is the
 PK-aware rewrites:
 - `Restrict(Scan, pk = K)` → `IndexLookup`

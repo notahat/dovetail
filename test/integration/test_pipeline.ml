@@ -333,6 +333,36 @@ let test_renamed_table's_old_name_means_the_enclosing_row () =
         (List.map (List.nth expected_users_rows) [ 0; 1; 2; 4 ])
         rows)
 
+let test_key_restrict_above_a_join_keeps_the_matching_pair () =
+  with_query_result
+    "users | join orders, on: users.id = orders.user_id | restrict orders.id = \
+     2" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice and their bagel"
+        [ List.nth expected_join_rows 1 ]
+        rows)
+
+let test_restricts_on_both_sides_of_a_join_both_apply () =
+  with_query_result
+    "users | join orders, on: users.id = orders.user_id | restrict active and \
+     amount > 5" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Carol's orders, which both cost more than 5"
+        (List.map (List.nth expected_join_rows) [ 3; 4 ])
+        rows)
+
+(* [users.id] is the enclosing user's id, and the other conjuncts each use one
+   side of the join. *)
+let test_restrict_above_a_join_in_a_correlated_subquery () =
+  with_query_result
+    "users | restrict exists((join (users as u), orders, on: u.id = \
+     orders.user_id) | restrict u.id = users.id and u.active and orders.amount \
+     < 6)" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice, the only active user with an order under 6"
+        [ List.nth expected_users_rows 0 ]
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -731,6 +761,18 @@ let () =
           Alcotest.test_case
             "a renamed table's old name means the enclosing row" `Quick
             test_renamed_table's_old_name_means_the_enclosing_row;
+        ] );
+      ( "restricts above a join",
+        [
+          Alcotest.test_case
+            "a key restrict above a join keeps the matching pair" `Quick
+            test_key_restrict_above_a_join_keeps_the_matching_pair;
+          Alcotest.test_case "restricts on both sides of a join both apply"
+            `Quick test_restricts_on_both_sides_of_a_join_both_apply;
+          Alcotest.test_case
+            "a restrict above a join in a correlated subquery keeps the right \
+             rows"
+            `Quick test_restrict_above_a_join_in_a_correlated_subquery;
         ] );
       ( "type",
         [

@@ -78,9 +78,35 @@ let test_self_join_considers_no_pairs () =
   check_does_a_lookup_per_order
     "join orders, (orders as o), on: orders.user_id = o.id"
 
+let test_key_restrict_above_a_join_looks_up_one_row_from_each_side () =
+  check_query_work ~rows_scanned:0 ~key_lookups:2 ~row_pairs:0
+    "users | join orders, on: users.id = orders.user_id | restrict orders.id = \
+     2"
+
+let test_restrict_on_the_inner_above_a_join_considers_no_pairs () =
+  check_does_a_lookup_per_order
+    "users | join orders, on: users.id = orders.user_id | restrict users.active"
+
+let test_restrict_on_the_inner's_key_above_a_join_looks_it_up_once () =
+  check_query_work ~rows_scanned:order_count ~key_lookups:1
+    ~row_pairs:order_count
+    "users | join orders, on: users.id = orders.user_id | restrict users.id = 1"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "restricts above a join",
+        [
+          Alcotest.test_case
+            "a key restrict above a join looks up one row from each side" `Quick
+            test_key_restrict_above_a_join_looks_up_one_row_from_each_side;
+          Alcotest.test_case
+            "a restrict on the inner above a join considers no pairs" `Quick
+            test_restrict_on_the_inner_above_a_join_considers_no_pairs;
+          Alcotest.test_case
+            "a restrict on the inner's key above a join looks it up once" `Quick
+            test_restrict_on_the_inner's_key_above_a_join_looks_it_up_once;
+        ] );
       ( "renamed inner",
         [
           Alcotest.test_case "a join with a renamed inner considers no pairs"

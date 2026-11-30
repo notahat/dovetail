@@ -13,13 +13,29 @@
     same type as the original, including the order of its attributes and its
     key. The rows may come in a different order, because relations are sets.
 
-    Currently it only merges adjacent restricts. *)
+    It does two things:
 
-val simplify : Logical.t -> Logical.t
-(** [simplify plan] is [plan] with each run of adjacent restricts merged into
-    one, throughout the plan: in every operator's input, in the sources of
-    writes, and in subqueries.
+    - It merges adjacent restricts. The merged predicate joins the original ones
+      with [and], in the order they applied. Merging is safe whatever they hold,
+      including subqueries, because they all already saw the same row.
+    - It moves a restrict over a cross product into the product's sides, so that
+      each side is filtered before rows are paired. A join is a restrict over a
+      cross product, so this covers joins too. Each conjunct, a part of the
+      predicate joined by [and], moves on its own. It moves when all its columns
+      come from one side, unless it has no columns or has a subquery. A moved
+      conjunct goes after any restrict the side already has. Currently it stops
+      there, even when the side is itself a cross product. The conjuncts that
+      can't move stay above the product, in their original order.
 
-    The merged predicate joins the original ones with [and], in the order they
-    applied. Merging is safe whatever they hold, including subqueries, because
-    they all already saw the same row. *)
+    A conjunct with a subquery stays put because the names inside the subquery
+    could mean something else lower down, and an [only] in it could fail on rows
+    it would never have seen. A conjunct that uses an enclosing row's column
+    stays put too, since that column comes from neither side. *)
+
+open Dovetail_core
+
+val simplify : catalog:Catalog.kind -> Logical.t -> Logical.t
+(** [simplify ~catalog plan] is [plan] rearranged as the module overview
+    describes, throughout the plan: in every operator's input, in the sources of
+    writes, and in subqueries. [catalog] must be the one [plan] passed
+    {!Typecheck} with. It gives the columns of the tables [plan] scans. *)

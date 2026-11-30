@@ -170,7 +170,7 @@ let typecheck_and_translate environment transaction logical =
   | Ok typechecked ->
       Plan.Translate.translate
         ~catalog:(make_catalog environment transaction)
-        (Plan.Simplify.simplify typechecked)
+        (Plan.Simplify.simplify ~catalog:catalog_snapshot typechecked)
 
 (* Run [query] through the whole read pipeline against the standard fixture,
    handing [continue] the term it evaluates to. The work done is added to

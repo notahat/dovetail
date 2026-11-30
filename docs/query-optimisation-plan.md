@@ -245,8 +245,22 @@ edits are small.
     every order.
   - a correlated subquery containing a join gives the right rows.
 
-If 4b goes over about 200 lines, split it into two commits: first a single
-cross product, then nested ones.
+4b went over about 200 lines, so it's two commits:
+
+- **4b-1. A single cross product**, with everything above except nested joins.
+  **Done.** A moved conjunct stays directly above its side, or merges with the
+  side's own restrict.
+- **4b-2. Nested cross products.** Moved conjuncts keep moving down.
+
+4b-1 can make one kind of join do more work. When a join matches both tables'
+keys, as in `users.id = orders.id`, either side can be the inner. A moved
+restrict makes step 3 prefer the other side, the one without the restrict. If
+the restricted table is bigger and the restrict keeps most of its rows, that's
+the worse choice. With `restrict amount > 1` above that join, the demo data
+goes from 5 rows scanned and 5 lookups (with the restrict checked above the
+join) to 6 of each. `restrict amount > 5` does less work: 6 rows scanned and 2
+lookups. Without table sizes, `Translate` can't tell which is better. This is
+the same choice it already makes when the restrict is written below the join.
 
 ### 5. Handle `as` and `project`
 
