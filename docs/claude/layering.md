@@ -73,7 +73,7 @@ thin orchestration.
 | New scalar kind, or row/relation/expression concept | `core` |
 | New relational operator | `plan` (`logical.ml` + `physical.ml` + `translate.ml` + `typecheck.ml`), then `execution` (`eval_<op>.ml`), then `surface_*` if it has syntax |
 | New SQL or RA syntax (no new operator) | the relevant `surface_sql` / `surface_ra` (parser + ast + lower) |
-| New on-disk encoding, index, or catalog change | `storage` |
+| New on-disk encoding, index, or catalog change | `storage`, with a new `Format_version.current_version` |
 | New way to read or write a table's rows | `storage/table.ml`; operators in `execution` go through `Storage.Table`, not `Engine` maps |
 | New CLI flag, prompt, or output format | `frontend` |
 

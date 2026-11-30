@@ -26,9 +26,13 @@
       environment written by one compiler is not guaranteed to read back under
       another.
     - Any change to the shape of {!Relation.kind} (or anything it transitively
-      reaches) invalidates every environment already on disk. There is no
-      version tag and no migration path; the working assumption is that the
-      catalog format is replaced wholesale once a hand-rolled encoding lands. *)
+      reaches) invalidates every environment already on disk, and needs a new
+      version in {!Format_version} so that those environments are rejected
+      rather than misread. There is no migration path; the working assumption is
+      that the catalog format is replaced wholesale once a hand-rolled encoding
+      lands.
+
+    This module doesn't check the version itself. *)
 
 open Dovetail_core
 

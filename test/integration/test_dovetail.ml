@@ -14,10 +14,9 @@ let binary_path = "../../bin/main.exe"
 (** Run [binary_path] with [environment_path] as its argument, sending
     [stdin_text] as standard input. The [--demo-data] flag is passed so the
     example tables are seeded before the REPL takes over -- this test fixes the
-    binary's read path against known rows. Returns the captured stdout as a
-    string. Asserts the binary exited cleanly (code 0); on non-zero, signal, or
-    stop, fails the test with stderr included so the failure mode is visible. *)
-let run_binary ?(extra_flags = []) ~environment_path ~stdin_text () =
+    binary's read path against known rows. Returns how the binary exited, with
+    its captured stdout and stderr. *)
+let run_binary_to_exit ?(extra_flags = []) ~environment_path ~stdin_text () =
   let environment_variables = Unix.environment () in
   let argv =
     Array.of_list
@@ -31,6 +30,15 @@ let run_binary ?(extra_flags = []) ~environment_path ~stdin_text () =
   let stdout_text = In_channel.input_all stdout_chan in
   let stderr_text = In_channel.input_all stderr_chan in
   let status = Unix.close_process_full (stdout_chan, stdin_chan, stderr_chan) in
+  (status, stdout_text, stderr_text)
+
+(** Run the binary as {!run_binary_to_exit} does, and return its stdout. Asserts
+    the binary exited cleanly (code 0); on non-zero, signal, or stop, fails the
+    test with stderr included so the failure mode is visible. *)
+let run_binary ?extra_flags ~environment_path ~stdin_text () =
+  let status, stdout_text, stderr_text =
+    run_binary_to_exit ?extra_flags ~environment_path ~stdin_text ()
+  in
   (match status with
   | Unix.WEXITED 0 -> ()
   | Unix.WEXITED code ->
@@ -205,9 +213,42 @@ let test_sql_unknown_projected_column_reports_error () =
   in
   expect_stdout_contains stdout_text [ "error:" ]
 
+let test_reopens_an_environment_it_created () =
+  with_temp_directory @@ fun environment_path ->
+  let create = "{id key, name}[(1, \"alice\")] | create greeters\n" in
+  ignore (run_binary ~environment_path ~stdin_text:create ());
+  let stdout_text = run_binary ~environment_path ~stdin_text:"greeters\n" () in
+  expect_stdout_contains stdout_text [ "alice" ]
+
+(* The fixture's tables are written without a format version, as they were
+   before versions were recorded. The environment is closed before the binary
+   opens it. *)
+let test_rejects_an_incompatible_environment () =
+  with_temp_directory @@ fun environment_path ->
+  with_environment environment_path Fixture.populate_if_empty;
+  let status, stdout_text, stderr_text =
+    run_binary_to_exit ~environment_path ~stdin_text:"users\n" ()
+  in
+  Alcotest.(check bool) "exits with code 1" true (status = Unix.WEXITED 1);
+  Alcotest.(check string) "runs no queries" "" stdout_text;
+  Alcotest.(check string)
+    "error"
+    (Printf.sprintf
+       "error: database %S: made by an incompatible version of Dovetail; \
+        delete it or use a new path\n"
+       environment_path)
+    stderr_text
+
 let () =
   Alcotest.run "dovetail"
     [
+      ( "format version",
+        [
+          Alcotest.test_case "reopens an environment it created" `Slow
+            test_reopens_an_environment_it_created;
+          Alcotest.test_case "rejects an incompatible environment" `Slow
+            test_rejects_an_incompatible_environment;
+        ] );
       ( "binary",
         [
           Alcotest.test_case "users query prints fixture rows to stdout" `Slow

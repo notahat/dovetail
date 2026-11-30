@@ -145,6 +145,7 @@ core `Scalar`; all other meaning appears after lowering.
 |---|---|
 | LMDB env / txn / map types | `Engine.environment`/`transaction`/`map` (`storage/engine.ml`) |
 | Env lifecycle | `Engine.open_environment` / `close_environment` |
+| Stored format version (subDB `"format"`): record it, or reject an incompatible environment | `Format_version.check_or_record` (`storage/format_version.ml`); called by `bin/main.ml`, not by `open_environment` |
 | Read vs write transaction scoping | `Engine.with_read_transaction` / `with_write_transaction` |
 | Named subDB handles | `Engine.open_map` / `create_map` / `drop_map` |
 | KV ops; ordered cursor scan | `Engine.put`/`get`/`delete`; `Engine.with_iter_seq` |
@@ -190,8 +191,10 @@ matters:
   representable but not persistable.
 - **No secondary indexes** — only the PK-as-key subDB; no index subDBs.
 - **On-disk format is `Marshal`** (catalog + row values) — tied to the OCaml
-  runtime version, no version tag or migration (`TODO(catalog-format)`); any
-  `Relation.kind` change invalidates existing environments.
+  runtime version, which isn't checked, with no migration
+  (`TODO(catalog-format)`). Any change to `Relation.kind`, `Scalar.value`, a
+  type they contain, or an encoding invalidates existing environments, and
+  needs a new `Format_version.current_version` so they're rejected.
 - **Scalars:** only `Int64`/`String`/`Bool` — no float, null/option, date, or
   blob. `Scalar.format` does no quote-escaping, so strings containing `"` do
   not round-trip.

@@ -19,10 +19,12 @@
     to the table view and deliberately diverges from this canonical form. *)
 
 (** The static kind of a value, used in schemas to declare the type of a column.
-*)
+    Saved in table kinds, so changing this type needs a new version in storage's
+    [Format_version]. *)
 type kind = Int64 | String | Bool
 
-(** A runtime value. *)
+(** A runtime value. Saved in rows, so changing this type needs a new version in
+    storage's [Format_version]. *)
 type value = Int64 of int64 | String of string | Bool of bool
 
 val kind_of : value -> kind

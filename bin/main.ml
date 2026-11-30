@@ -1,8 +1,8 @@
-(* Entry point: parse argv via [Frontend.Cli], open the environment,
-   optionally seed the example tables via [Frontend.Demo_data] when the
-   [--demo-data] flag is set, and hand off to the REPL. The bulk of the
-   work lives in [Frontend.*] so it's testable without spawning a
-   subprocess. *)
+(* Entry point: parse argv via [Frontend.Cli], open the environment and
+   check its format with [Storage.Format_version], optionally seed the
+   example tables via [Frontend.Demo_data] when the [--demo-data] flag is
+   set, and hand off to the REPL. The bulk of the work lives in
+   [Frontend.*] so it's testable without spawning a subprocess. *)
 
 module Storage = Dovetail_storage
 module Frontend = Dovetail_frontend
@@ -89,22 +89,37 @@ let choose_reader () =
   end
   else (read_line_from_stdin, ignore)
 
+(* Seed [environment] if [options] ask for it, then run the REPL over it until
+   the input ends. *)
+let run_session (options : Frontend.Cli.options) environment =
+  if options.demo_data then Frontend.Demo_data.run environment;
+  let surface = if options.sql then `Sql else `Ra in
+  let read_line, record_query = choose_reader () in
+  Frontend.Repl.run ~show_logical:options.show_logical
+    ~show_physical:options.show_physical ~surface ~record_query environment
+    ~read_line ~output:Format.std_formatter
+
+(* Run a session over [environment] and return the exit code. If its stored
+   format isn't the current one, report that on [stderr] instead, without
+   reading any of its tables. *)
+let run (options : Frontend.Cli.options) environment =
+  match Storage.Format_version.check_or_record environment with
+  | Ok () ->
+      run_session options environment;
+      0
+  | Error `Incompatible ->
+      Printf.eprintf
+        "error: database %S: made by an incompatible version of Dovetail; \
+         delete it or use a new path\n"
+        options.environment_path;
+      1
+
 let () =
-  let {
-    Frontend.Cli.show_logical;
-    show_physical;
-    demo_data;
-    sql;
-    environment_path;
-  } =
-    parse_argv_or_exit Sys.argv
-  in
-  let environment = Storage.Engine.open_environment environment_path in
-  Fun.protect
-    ~finally:(fun () -> Storage.Engine.close_environment environment)
-    (fun () ->
-      if demo_data then Frontend.Demo_data.run environment;
-      let surface = if sql then `Sql else `Ra in
-      let read_line, record_query = choose_reader () in
-      Frontend.Repl.run ~show_logical ~show_physical ~surface ~record_query
-        environment ~read_line ~output:Format.std_formatter)
+  let options = parse_argv_or_exit Sys.argv in
+  let environment = Storage.Engine.open_environment options.environment_path in
+  (* [exit] doesn't run [finally], so it's only called once the environment
+     is closed. *)
+  exit
+    (Fun.protect
+       ~finally:(fun () -> Storage.Engine.close_environment environment)
+       (fun () -> run options environment))

@@ -13,7 +13,8 @@
 type field = { name : string; kind : Scalar.kind; qualifier : string option }
 (** A single column declaration: the column's name, its value kind, and an
     optional qualifier that disambiguates same-named columns across joined
-    inputs. *)
+    inputs. Saved as part of a {!Relation.kind}, so changing this type needs a
+    new version in storage's [Format_version]. *)
 
 type kind = field list
 (** The shape of a row: an ordered list of fields. *)
@@ -29,7 +30,9 @@ type t = { kind : kind; value : value }
 type column_reference = { qualifier : string option; name : string }
 (** A reference to a column by name, with an optional qualifier. The parser
     produces [{ qualifier = None; name }] for the bare form [name] and
-    [{ qualifier = Some q; name }] for the dotted form [q.name]. *)
+    [{ qualifier = Some q; name }] for the dotted form [q.name]. Saved in a
+    {!Relation.kind}'s key, so changing this type needs a new version in
+    storage's [Format_version]. *)
 
 val format_column_reference : column_reference -> string
 (** Render a [column_reference] in its source form: dotted [qualifier.name] when

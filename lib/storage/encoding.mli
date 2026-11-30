@@ -7,7 +7,9 @@
 
     Row value encoding is currently [Marshal]-based. The Marshal coupling to
     OCaml's runtime representation is accepted for now and will be replaced with
-    hand-rolled binary alongside composite-key encoding. *)
+    hand-rolled binary alongside composite-key encoding.
+
+    Changing either encoding needs a new version in {!Format_version}. *)
 
 open Dovetail_core
 

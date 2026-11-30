@@ -1,3 +1,8 @@
 (tests
- (names test_storage test_encoding test_row_codec test_table)
+ (names
+  test_storage
+  test_encoding
+  test_row_codec
+  test_table
+  test_format_version)
  (libraries alcotest dovetail.core dovetail.storage test_helpers))
