@@ -21,6 +21,7 @@ module Storage := Dovetail_storage
 module Plan := Dovetail_plan
 
 val eval_read :
+  ?work_counts:Work_counts.t ->
   Storage.Engine.environment ->
   [> `Read ] Storage.Engine.transaction ->
   Plan.Physical.t ->
@@ -31,6 +32,9 @@ val eval_read :
     invokes [continue] with the resulting term. A relation's [value] sequence
     must be consumed inside [continue]; using it after [continue] returns is
     undefined behaviour.
+
+    The work done is added to [work_counts], if given. Because rows are read
+    lazily, that includes work done while [continue] consumes the result.
 
     [plan] must not write: it must be one that [Logical.required_access] reports
     as [`Read]. A plan holding [Insert], [Create_table] or [Drop_table] goes to
@@ -43,6 +47,7 @@ val eval_read :
     storage is found to be corrupt. *)
 
 val eval_write :
+  ?work_counts:Work_counts.t ->
   Storage.Engine.environment ->
   [ `Read | `Write ] Storage.Engine.transaction ->
   Plan.Physical.t ->

@@ -6,10 +6,10 @@ open Dovetail_core
    is [Seq.empty] or [Seq.return _] -- a regular OCaml seq, not a live cursor
    -- so there is no resource scope to keep open across [continue]; the
    relation can safely be consumed at any point. *)
-let evaluate environment transaction ~table ~key continue =
+let evaluate ~work_counts environment transaction ~table ~key continue =
   let stored_table = Table_access.find_table environment transaction table in
   let value =
-    match Storage.Table.lookup stored_table transaction key with
+    match Table_access.lookup_row ~work_counts stored_table transaction key with
     | None -> Seq.empty
     | Some row -> Seq.return row
   in

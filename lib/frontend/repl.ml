@@ -93,7 +93,7 @@ let format_term ~surface output term =
    relation; rendering is delegated to [format_term], which picks the
    surface's result style. *)
 let print_result environment transaction ~evaluate ~output ~show_logical
-    ~show_physical ~surface logical_plan =
+    ~show_physical ~surface logical_plan : unit =
   let physical_plan =
     translate_in environment transaction ~output ~show_logical ~show_physical
       logical_plan

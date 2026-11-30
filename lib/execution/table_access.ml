@@ -12,7 +12,17 @@ let find_table environment transaction table_name =
    is valid only while [continue] runs. The multiplicity tag is left
    polymorphic; callers commit to [`Bag] (the full-scan source) or [`Set]
    (the catalog source) at the call site. *)
-let build_table_relation environment transaction ~table_name continue =
+let build_table_relation ~work_counts environment transaction ~table_name
+    continue =
   let table = find_table environment transaction table_name in
-  let* value = Storage.Table.with_rows table transaction in
+  let* rows = Storage.Table.with_rows table transaction in
+  let count_row row =
+    Work_counts.record_scanned_row work_counts;
+    row
+  in
+  let value = Seq.map count_row rows in
   continue ({ kind = Storage.Table.kind table; value } : _ Relation.t)
+
+let lookup_row ~work_counts table transaction key =
+  Work_counts.record_key_lookup work_counts;
+  Storage.Table.lookup table transaction key

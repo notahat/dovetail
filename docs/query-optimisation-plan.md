@@ -1,6 +1,6 @@
 # Query optimisation: implementation plan
 
-Status: planned, not started.
+Status: slice 1 is under way. Steps marked **Done** are complete.
 
 `Translate` can already use key lookups and indexed joins, but it only
 recognises exact plan shapes, so small changes to a query stop it using them.
@@ -94,7 +94,8 @@ or the duplicate key check in `insert`. They belong in `execution`, because
 - **1a. Count rows scanned and key lookups.** `eval_read` and `eval_write`
   take an optional `Work_counts.t`, which is passed to the operators that
   read tables. Evaluator tests include a subquery and a scan that stops
-  early.
+  early. **Done.** `Table_access` does the counting, through a new
+  `lookup_row` and the existing `build_table_relation`.
 - **1b. Count row pairs** in `NestedLoopJoin` and `CrossProduct`.
 - **1c. Print the counts with `--show-physical`**, after the result. Rows are
   read lazily, so the counts aren't complete until the result has been

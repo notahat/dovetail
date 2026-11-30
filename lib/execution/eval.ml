@@ -16,26 +16,32 @@ module Plan = Dovetail_plan
 
    [write_transaction] is [Some transaction] when the caller came through
    [eval_write], and is the same transaction typed as one that can write. The
-   write operators take it instead of [transaction]. *)
+   write operators take it instead of [transaction].
+
+   [work_counts] is the same for the whole query, subqueries included. *)
 let rec eval_in :
     'perm 'a.
+    work_counts:Work_counts.t ->
     enclosing:Row.t list ->
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
     ('perm, 'a) Eval_recurse.eval =
- fun ~enclosing ~write_transaction environment transaction plan continue ->
-  let eval = eval_in ~enclosing ~write_transaction in
-  let eval_relation = eval_relation_in ~enclosing ~write_transaction in
+ fun ~work_counts ~enclosing ~write_transaction environment transaction plan
+     continue ->
+  let eval = eval_in ~work_counts ~enclosing ~write_transaction in
+  let eval_relation =
+    eval_relation_in ~work_counts ~enclosing ~write_transaction
+  in
   let eval_subquery : Eval_recurse.eval_subquery =
     {
       eval_subquery =
         (fun ~enclosing:subquery_enclosing subquery continue ->
-          eval_relation_in ~enclosing:subquery_enclosing ~write_transaction
-            environment transaction subquery continue);
+          eval_relation_in ~work_counts ~enclosing:subquery_enclosing
+            ~write_transaction environment transaction subquery continue);
     }
   in
   (* A write operator recurses with the write transaction, so it gets its own
      recursor instance at that transaction's type. *)
-  let eval_writing = eval_in ~enclosing ~write_transaction in
+  let eval_writing = eval_in ~work_counts ~enclosing ~write_transaction in
   let require_write_transaction () =
     match write_transaction with
     | Some write_transaction -> write_transaction
@@ -62,14 +68,16 @@ let rec eval_in :
       Eval_filter.evaluate ~eval_relation ~eval_subquery ~enclosing environment
         transaction ~input ~predicate continue
   | FullScan { table } ->
-      Eval_full_scan.evaluate environment transaction table continue
+      Eval_full_scan.evaluate ~work_counts environment transaction table
+        continue
   | IndexedNestedLoopJoin
       { outer; inner_table; outer_key_column; inner_position } ->
-      Eval_indexed_nested_loop_join.evaluate ~eval_relation environment
-        transaction ~outer ~inner_table ~outer_key_column ~inner_position
-        continue
+      Eval_indexed_nested_loop_join.evaluate ~eval_relation ~work_counts
+        environment transaction ~outer ~inner_table ~outer_key_column
+        ~inner_position continue
   | IndexLookup { table; key } ->
-      Eval_index_lookup.evaluate environment transaction ~table ~key continue
+      Eval_index_lookup.evaluate ~work_counts environment transaction ~table
+        ~key continue
   | Insert { table; source } ->
       Eval_insert.evaluate ~eval:eval_writing environment
         (require_write_transaction ())
@@ -98,11 +106,14 @@ let rec eval_in :
    the input of another relational operator. *)
 and eval_relation_in :
     'perm 'a.
+    work_counts:Work_counts.t ->
     enclosing:Row.t list ->
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
     ('perm, 'a) Eval_recurse.eval_relation =
- fun ~enclosing ~write_transaction environment transaction plan continue ->
-  eval_in ~enclosing ~write_transaction environment transaction plan (function
+ fun ~work_counts ~enclosing ~write_transaction environment transaction plan
+     continue ->
+  eval_in ~work_counts ~enclosing ~write_transaction environment transaction
+    plan (function
     | Term.Relation_value relation -> continue relation
     | Term.Relation_kind _ | Term.Scalar_value _ | Term.Scalar_kind _
     | Term.Row_value _ | Term.Row_kind _ ->
@@ -111,10 +122,12 @@ and eval_relation_in :
            no constructors that wire into a relational sub-plan today. *)
         assert false)
 
-let eval_read environment transaction plan continue =
-  eval_in ~enclosing:[] ~write_transaction:None environment transaction plan
-    continue
-
-let eval_write environment transaction plan continue =
-  eval_in ~enclosing:[] ~write_transaction:(Some transaction) environment
+let eval_read ?(work_counts = Work_counts.create ()) environment transaction
+    plan continue =
+  eval_in ~work_counts ~enclosing:[] ~write_transaction:None environment
     transaction plan continue
+
+let eval_write ?(work_counts = Work_counts.create ()) environment transaction
+    plan continue =
+  eval_in ~work_counts ~enclosing:[] ~write_transaction:(Some transaction)
+    environment transaction plan continue

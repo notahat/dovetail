@@ -1,0 +1,103 @@
+(** Tests for the work [Eval] counts in a [Work_counts.t] as a plan runs. *)
+
+open Dovetail_execution
+open Test_helpers
+open Dovetail_core
+module Plan = Dovetail_plan
+module Storage = Dovetail_storage
+
+(* Evaluate [plan] against the fixture, use its rows with [consume], and
+   return the work counted. *)
+let count_work ?(consume = fun rows -> Seq.iter ignore rows) plan =
+  let work_counts = Work_counts.create () in
+  with_fixture_environment @@ fun environment ->
+  Storage.Engine.with_read_transaction environment (fun transaction ->
+      Eval.eval_read ~work_counts environment transaction plan
+        (expect_relation (fun relation -> consume relation.value)));
+  work_counts
+
+let check_counts ~rows_scanned ~key_lookups (work_counts : Work_counts.t) =
+  Alcotest.(check int) "rows scanned" rows_scanned work_counts.rows_scanned;
+  Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups
+
+let user_count = List.length expected_users_rows
+let order_count = List.length expected_orders_rows
+
+let test_full_scan_counts_every_row () =
+  let work_counts = count_work (FullScan { table = "users" }) in
+  check_counts ~rows_scanned:user_count ~key_lookups:0 work_counts
+
+let test_abandoned_scan_counts_only_rows_read () =
+  let consume rows = Seq.iter ignore (Seq.take 2 rows) in
+  let work_counts = count_work ~consume (FullScan { table = "users" }) in
+  check_counts ~rows_scanned:2 ~key_lookups:0 work_counts
+
+let test_lookup_that_finds_a_row_counts_once () =
+  let work_counts = count_work (IndexLookup { table = "users"; key = 1L }) in
+  check_counts ~rows_scanned:0 ~key_lookups:1 work_counts
+
+let test_lookup_that_misses_counts_once () =
+  let work_counts = count_work (IndexLookup { table = "users"; key = 99L }) in
+  check_counts ~rows_scanned:0 ~key_lookups:1 work_counts
+
+let test_indexed_join_counts_a_lookup_per_outer_row () =
+  let work_counts =
+    count_work
+      (IndexedNestedLoopJoin
+         {
+           outer = FullScan { table = "orders" };
+           inner_table = "users";
+           outer_key_column =
+             qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+           inner_position = `Left;
+         })
+  in
+  check_counts ~rows_scanned:order_count ~key_lookups:order_count work_counts
+
+let test_subquery_work_is_counted_each_time_it_runs () =
+  (* [exists] stops at the first order, so each user adds one scanned row. *)
+  let work_counts =
+    count_work
+      (Filter
+         {
+           input = FullScan { table = "users" };
+           predicate = Exists (FullScan { table = "orders" });
+         })
+  in
+  check_counts ~rows_scanned:(user_count * 2) ~key_lookups:0 work_counts
+
+let test_write_counts_its_source_but_not_key_checks () =
+  let work_counts = Work_counts.create () in
+  with_fixture_environment @@ fun environment ->
+  Storage.Engine.with_write_transaction environment (fun transaction ->
+      Eval.eval_write ~work_counts environment transaction
+        (Create_table
+           { table_name = "users_copy"; source = FullScan { table = "users" } })
+        (fun _term -> ()));
+  check_counts ~rows_scanned:user_count ~key_lookups:0 work_counts
+
+let () =
+  Alcotest.run "work_counts"
+    [
+      ( "rows scanned",
+        [
+          Alcotest.test_case "counts every row of a full scan" `Quick
+            test_full_scan_counts_every_row;
+          Alcotest.test_case "counts only the rows read from an abandoned scan"
+            `Quick test_abandoned_scan_counts_only_rows_read;
+          Alcotest.test_case "counts a subquery's work each time it runs" `Quick
+            test_subquery_work_is_counted_each_time_it_runs;
+          Alcotest.test_case
+            "counts a write's source but not its duplicate key checks" `Quick
+            test_write_counts_its_source_but_not_key_checks;
+        ] );
+      ( "key lookups",
+        [
+          Alcotest.test_case "counts a lookup that finds a row" `Quick
+            test_lookup_that_finds_a_row_counts_once;
+          Alcotest.test_case "counts a lookup that misses" `Quick
+            test_lookup_that_misses_counts_once;
+          Alcotest.test_case "counts a lookup per outer row of an indexed join"
+            `Quick test_indexed_join_counts_a_lookup_per_outer_row;
+        ] );
+    ]
