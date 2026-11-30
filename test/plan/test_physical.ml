@@ -125,14 +125,10 @@ let test_index_lookup_renders_with_table_and_key () =
 
 let test_indexed_nested_loop_join_renders_with_inner_position_left () =
   let plan : Physical.t =
-    IndexedNestedLoopJoin
-      {
-        outer = orders_full_scan;
-        inner_table = "users";
-        outer_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
-        inner_position = `Left;
-      }
+    indexed_join ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
     "IndexedNestedLoopJoin renders header fields and indents outer"
@@ -143,14 +139,10 @@ let test_indexed_nested_loop_join_renders_with_inner_position_left () =
 
 let test_indexed_nested_loop_join_renders_with_inner_position_right () =
   let plan : Physical.t =
-    IndexedNestedLoopJoin
-      {
-        outer = orders_full_scan;
-        inner_table = "users";
-        outer_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
-        inner_position = `Right;
-      }
+    indexed_join ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Right orders_full_scan
   in
   Alcotest.(check string)
     "IndexedNestedLoopJoin renders inner_position=Right"

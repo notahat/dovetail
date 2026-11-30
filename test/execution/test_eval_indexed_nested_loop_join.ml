@@ -48,13 +48,9 @@ let orders_id_column =
   qualified_row_column_reference ~qualifier:"orders" ~name:"id"
 
 let canonical_indexed_join_plan inner_position : Plan.Physical.t =
-  IndexedNestedLoopJoin
-    {
-      outer = FullScan { table = "orders" };
-      inner_table = "users";
-      outer_key_column = orders_user_id_column;
-      inner_position;
-    }
+  indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
+    ~inner_position
+    (FullScan { table = "orders" })
 
 let test_indexed_join_left_yields_matched_pairs () =
   let _kind, rows =
@@ -121,13 +117,9 @@ let test_indexed_join_right_kind_has_outer_then_inner_fields () =
    rows instead of six. *)
 let test_indexed_join_drops_outer_rows_whose_probe_misses () =
   let plan : Plan.Physical.t =
-    IndexedNestedLoopJoin
-      {
-        outer = FullScan { table = "orders" };
-        inner_table = "users";
-        outer_key_column = orders_id_column;
-        inner_position = `Left;
-      }
+    indexed_join ~inner_table:"users" ~outer_key_column:orders_id_column
+      ~inner_position:`Left
+      (FullScan { table = "orders" })
   in
   let _kind, rows = evaluate_against_fixture plan in
   Alcotest.(check int) "five rows -- order 6 misses" 5 (List.length rows)

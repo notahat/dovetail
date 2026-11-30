@@ -112,13 +112,9 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
   Alcotest.(check physical_testable)
     "Restrict(CrossProduct, users.id = orders.user_id) -> \
      IndexedNestedLoopJoin streaming orders, probing users"
-    (Physical.IndexedNestedLoopJoin
-       {
-         outer = Physical.FullScan { table = "orders" };
-         inner_table = "users";
-         outer_key_column = orders_user_id_column;
-         inner_position = `Left;
-       })
+    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_position:`Left
+       (FullScan { table = "orders" }))
     physical
 
 let test_mirrored_equality_folds_to_the_same_indexed_join () =
@@ -145,13 +141,9 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
   in
   Alcotest.(check physical_testable)
     "mirrored PK equality produces the same indexed join"
-    (Physical.IndexedNestedLoopJoin
-       {
-         outer = Physical.FullScan { table = "orders" };
-         inner_table = "users";
-         outer_key_column = orders_user_id_column;
-         inner_position = `Left;
-       })
+    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_position:`Left
+       (FullScan { table = "orders" }))
     physical
 
 let test_syntactic_flip_picks_users_as_inner_with_right_position () =
@@ -176,13 +168,9 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   in
   Alcotest.(check physical_testable)
     "users on the right -> inner_position = Right"
-    (Physical.IndexedNestedLoopJoin
-       {
-         outer = Physical.FullScan { table = "orders" };
-         inner_table = "users";
-         outer_key_column = orders_user_id_column;
-         inner_position = `Right;
-       })
+    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_position:`Right
+       (FullScan { table = "orders" }))
     physical
 
 let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
@@ -212,13 +200,9 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
   in
   Alcotest.(check physical_testable)
     "both qualify -> right (admins) is the inner"
-    (Physical.IndexedNestedLoopJoin
-       {
-         outer = Physical.FullScan { table = "users" };
-         inner_table = "admins";
-         outer_key_column = users_id_column;
-         inner_position = `Right;
-       })
+    (indexed_join ~inner_table:"admins" ~outer_key_column:users_id_column
+       ~inner_position:`Right
+       (FullScan { table = "users" }))
     physical
 
 let test_inner_candidate_wrapped_in_project_falls_back () =
@@ -402,15 +386,11 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
     (Physical.Filter
        {
          input =
-           Physical.IndexedNestedLoopJoin
-             {
-               outer = Physical.FullScan { table = "admins" };
-               inner_table = "users";
-               outer_key_column =
-                 qualified_row_column_reference ~qualifier:"admins"
-                   ~name:"level";
-               inner_position = `Left;
-             };
+           indexed_join ~inner_table:"users"
+             ~outer_key_column:
+               (qualified_row_column_reference ~qualifier:"admins" ~name:"level")
+             ~inner_position:`Left
+             (FullScan { table = "admins" });
          predicate = users_active_equals_admins_id;
        })
     physical
@@ -453,13 +433,9 @@ let test_nested_and_tree_flattens_before_partitioning () =
     (Physical.Filter
        {
          input =
-           Physical.IndexedNestedLoopJoin
-             {
-               outer = Physical.FullScan { table = "orders" };
-               inner_table = "users";
-               outer_key_column = orders_user_id_column;
-               inner_position = `Left;
-             };
+           indexed_join ~inner_table:"users"
+             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             (FullScan { table = "orders" });
          predicate = expression_and ~left:r1 ~right:r2;
        })
     physical
@@ -494,13 +470,9 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
     (Physical.Filter
        {
          input =
-           Physical.IndexedNestedLoopJoin
-             {
-               outer = Physical.FullScan { table = "orders" };
-               inner_table = "users";
-               outer_key_column = orders_user_id_column;
-               inner_position = `Left;
-             };
+           indexed_join ~inner_table:"users"
+             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             (FullScan { table = "orders" });
          predicate = residual;
        })
     physical
@@ -535,13 +507,9 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
     (Physical.Filter
        {
          input =
-           Physical.IndexedNestedLoopJoin
-             {
-               outer = Physical.FullScan { table = "orders" };
-               inner_table = "users";
-               outer_key_column = orders_user_id_column;
-               inner_position = `Left;
-             };
+           indexed_join ~inner_table:"users"
+             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             (FullScan { table = "orders" });
          predicate = residual;
        })
     physical
@@ -728,13 +696,9 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
     (Physical.Filter
        {
          input =
-           Physical.IndexedNestedLoopJoin
-             {
-               outer = Physical.FullScan { table = "orders" };
-               inner_table = "users";
-               outer_key_column = orders_user_id_column;
-               inner_position = `Left;
-             };
+           indexed_join ~inner_table:"users"
+             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             (FullScan { table = "orders" });
          predicate = orders_id_equals_orders_user_id;
        })
     physical

@@ -154,6 +154,17 @@ val expression_or :
 val expression_not : 'plan Expression.t -> 'plan Expression.t
 (** An [Expression.t] negating a sub-expression. *)
 
+val indexed_join :
+  inner_table:string ->
+  outer_key_column:Row.column_reference ->
+  inner_position:[ `Left | `Right ] ->
+  Plan.Physical.t ->
+  Plan.Physical.t
+(** [indexed_join ~inner_table ~outer_key_column ~inner_position outer] is the
+    [Plan.Physical.IndexedNestedLoopJoin] with those fields. Tests build the
+    node through this function, so that adding a field to it doesn't mean
+    editing all of them. *)
+
 (** {1 Pipeline integration}
 
     The [with_query_*] helpers run a query, written in the RA syntax, the way

@@ -150,7 +150,28 @@ user for every order.
 
 - **3a. Build indexed joins through a test helper** (test-only). Many tests
   build the node directly. With a helper, 3b and 3d can add a field without
-  editing all of them.
+  editing all of them. **Done**, as `Test_helpers.indexed_join`.
+- **Evaluation context** (refactor, between 3a and 3b). Adding the work
+  counts meant changing every operator that passes them on, and 3b would add
+  to that. `Eval_context.t` groups the state that describes one run of a
+  plan: the environment, the transaction, the enclosing rows and the work
+  counts. Three things stay out of it:
+  - `Eval_expression` still takes `eval_subquery` and `enclosing`, so its
+    tests don't need a database.
+  - The recursors stay as arguments, so an operator's signature shows whether
+    it runs other plans.
+  - The write transaction stays a separate argument in `eval.ml`, so only
+    write operators get it.
+
+  In two commits:
+  - **Context 1. Add the record**, and use it in `eval.ml` and the operators
+    that don't run other plans: full scan, index lookup, `tables`, `type` and
+    `drop`. `eval.ml` converts between the record and the old arguments for
+    the other operators.
+  - **Context 2. Use it in the recursors**, and in the operators that run
+    other plans, and remove the conversions. This is about 18 files, because
+    the recursors' types and the operators have to change together, but most
+    of the edits are mechanical.
 - **3b. Add `inner_predicate` to the physical join**, including printing it
   and any subqueries it has. Nothing produces it yet, so there are only unit
   tests. They cover a lookup that finds a row the predicate rejects, a bare

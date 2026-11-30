@@ -121,14 +121,11 @@ let test_nested_loop_join_concatenates_row_kinds () =
 
 let test_indexed_nested_loop_join_left_puts_inner_first () =
   let plan : Physical.t =
-    IndexedNestedLoopJoin
-      {
-        outer = FullScan { table = "orders" };
-        inner_table = "users";
-        outer_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
-        inner_position = `Left;
-      }
+    indexed_join ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Left
+      (FullScan { table = "orders" })
   in
   let expected : Relation.kind =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
@@ -139,14 +136,11 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
 
 let test_indexed_nested_loop_join_right_puts_outer_first () =
   let plan : Physical.t =
-    IndexedNestedLoopJoin
-      {
-        outer = FullScan { table = "orders" };
-        inner_table = "users";
-        outer_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
-        inner_position = `Right;
-      }
+    indexed_join ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Right
+      (FullScan { table = "orders" })
   in
   let expected : Relation.kind =
     { row_kind = orders_kind.row_kind @ users_kind.row_kind; refinements = [] }

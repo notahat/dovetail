@@ -45,14 +45,11 @@ let test_lookup_that_misses_counts_once () =
 let test_indexed_join_counts_a_lookup_per_outer_row () =
   let work_counts =
     count_work
-      (IndexedNestedLoopJoin
-         {
-           outer = FullScan { table = "orders" };
-           inner_table = "users";
-           outer_key_column =
-             qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
-           inner_position = `Left;
-         })
+      (indexed_join ~inner_table:"users"
+         ~outer_key_column:
+           (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+         ~inner_position:`Left
+         (FullScan { table = "orders" }))
   in
   check_counts ~rows_scanned:order_count ~key_lookups:order_count work_counts
 
