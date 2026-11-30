@@ -151,6 +151,38 @@ let test_indexed_nested_loop_join_renders_with_inner_position_right () =
     \  FullScan(orders)\n"
     (format_to_string plan)
 
+let test_indexed_nested_loop_join_renders_its_inner_predicate () =
+  let plan : Physical.t =
+    indexed_join ~inner_predicate:id_equals_three ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Left orders_full_scan
+  in
+  Alcotest.(check string)
+    "inner_predicate follows the other fields"
+    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+     inner_position=Left, inner_predicate=id = 3)\n\
+    \  FullScan(orders)\n"
+    (format_to_string plan)
+
+let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
+  let plan : Physical.t =
+    indexed_join ~inner_predicate:(Exists orders_for_the_user)
+      ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Left orders_full_scan
+  in
+  Alcotest.(check string)
+    "subquery after the outer"
+    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+     inner_position=Left, inner_predicate=exists(...))\n\
+    \  FullScan(orders)\n\
+    \  subquery:\n\
+    \    Filter(users.id = orders.user_id)\n\
+    \      FullScan(orders)\n"
+    (format_to_string plan)
+
 let test_type_op_renders_header_with_indented_input () =
   let plan : Physical.t = Type_op { input = users_full_scan } in
   Alcotest.(check string)
@@ -283,6 +315,11 @@ let () =
           Alcotest.test_case
             "IndexedNestedLoopJoin renders with inner_position=Right" `Quick
             test_indexed_nested_loop_join_renders_with_inner_position_right;
+          Alcotest.test_case "IndexedNestedLoopJoin renders its inner predicate"
+            `Quick test_indexed_nested_loop_join_renders_its_inner_predicate;
+          Alcotest.test_case
+            "IndexedNestedLoopJoin renders each subquery after its outer" `Quick
+            test_indexed_nested_loop_join_renders_each_subquery_after_its_outer;
           Alcotest.test_case "Type renders header with indented input" `Quick
             test_type_op_renders_header_with_indented_input;
           Alcotest.test_case "Expression renders inline" `Quick

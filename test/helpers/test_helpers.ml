@@ -129,9 +129,10 @@ let expression_and ~left ~right : _ Expression.t = And (left, right)
 let expression_or ~left ~right : _ Expression.t = Or (left, right)
 let expression_not operand : _ Expression.t = Not operand
 
-let indexed_join ~inner_table ~outer_key_column ~inner_position outer :
-    Plan.Physical.t =
-  IndexedNestedLoopJoin { outer; inner_table; outer_key_column; inner_position }
+let indexed_join ?inner_predicate ~inner_table ~outer_key_column ~inner_position
+    outer : Plan.Physical.t =
+  IndexedNestedLoopJoin
+    { outer; inner_table; inner_predicate; outer_key_column; inner_position }
 
 let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value relation -> callback relation

@@ -177,7 +177,9 @@ user for every order.
 - **3b. Add `inner_predicate` to the physical join**, including printing it
   and any subqueries it has. Nothing produces it yet, so there are only unit
   tests. They cover a lookup that finds a row the predicate rejects, a bare
-  name that's on both sides, and a subquery in the predicate.
+  name that's on both sides, and a subquery in the predicate. **Done.** One
+  more test runs the join inside a subquery, to check that the predicate sees
+  the enclosing row and not the join's outer row.
 - **3c. Let `Translate` use a filtered table as the inner**, unless its
   restrict can become an `IndexLookup`. Tests cover both cases, and check that
   the first does no row pairs. End-to-end, `join (users | restrict id > 2),

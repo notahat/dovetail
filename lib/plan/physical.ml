@@ -10,6 +10,7 @@ type t =
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
+      inner_predicate : t Expression.t option;
       outer_key_column : Row.column_reference;
       inner_position : [ `Left | `Right ];
     }
@@ -58,16 +59,24 @@ let rec format_at formatter indent plan =
   | FullScan { table } ->
       Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
   | IndexedNestedLoopJoin
-      { outer; inner_table; outer_key_column; inner_position } ->
+      { outer; inner_table; inner_predicate; outer_key_column; inner_position }
+    ->
       let inner_position_label =
         match inner_position with `Left -> "Left" | `Right -> "Right"
       in
+      let format_inner_predicate formatter predicate =
+        Format.fprintf formatter ", inner_predicate=%a" Expression.format
+          predicate
+      in
       Format.fprintf formatter
-        "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s)@\n"
+        "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s%a)@\n"
         prefix inner_table
         (Row.format_column_reference outer_key_column)
-        inner_position_label;
-      format_at formatter (indent + 1) outer
+        inner_position_label
+        (Format.pp_print_option format_inner_predicate)
+        inner_predicate;
+      format_at formatter (indent + 1) outer;
+      Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
   | IndexLookup { table; key } ->
       Format.fprintf formatter "%sIndexLookup(%s, key=%Ld)@\n" prefix table key
   | Insert { table; source } ->

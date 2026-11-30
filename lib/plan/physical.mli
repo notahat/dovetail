@@ -49,14 +49,23 @@ type t =
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
+      inner_predicate : t Expression.t option;
       outer_key_column : Row.column_reference;
       inner_position : [ `Left | `Right ];
     }
-      (** [IndexedNestedLoopJoin { outer; inner_table; outer_key_column;
-           inner_position }] streams [outer] and probes [inner_table]'s storage
-          subDB once per outer row by the value at [outer_key_column], joining
-          on the inner's primary key. Per-row cost is O(log |inner|) rather than
-          the O(|inner|) of a plain nested-loop join.
+      (** [IndexedNestedLoopJoin { outer; inner_table; inner_predicate;
+           outer_key_column; inner_position }] streams [outer] and probes
+          [inner_table]'s storage subDB once per outer row by the value at
+          [outer_key_column], joining on the inner's primary key. Per-row cost
+          is O(log |inner|) rather than the O(|inner|) of a plain nested-loop
+          join.
+
+          [inner_predicate], when there is one, filters the inner: a row the
+          probe finds joins only if the predicate holds for it. The predicate's
+          names resolve in the inner row alone, then in any enclosing rows,
+          never in the outer row. That's why it can't be a [Filter] above the
+          join: there, a bare name could be ambiguous, and a name meant for an
+          enclosing row could match a column of [outer].
 
           [outer_key_column] names a column in [outer]'s schema; its per-row
           value is the key passed to [Storage.Table.lookup]. Its kind is
@@ -176,7 +185,8 @@ val format : Format.formatter -> t -> unit
     by its distinguishing parameters inside parentheses ([FullScan(table)],
     [Filter(predicate)], [Project(columns)], [IndexLookup(table, key=KEY)],
     [NestedLoopJoin(predicate)],
-    [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)],
+    [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)], with
+    [inner_predicate=...] added when there is one,
     [RelationLiteral(columns=..., rows=N)], [Insert(table)]). [CrossProduct] is
     the only operator that renders bare, because its two children are themselves
     the interesting information. The output is for EXPLAIN-style debug printing

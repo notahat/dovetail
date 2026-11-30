@@ -14,13 +14,23 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
 
 (* Stream the [outer] sub-plan and probe [inner_table]'s storage by the
    outer row's value at [outer_key_column]. Each outer row yields
-   one combined row when the probe hits, and is dropped when it misses.
+   one combined row when the probe hits a row that satisfies
+   [inner_predicate], and is dropped otherwise. The predicate is resolved
+   against the inner row kind and checked before the rows are combined, so
+   its names can't reach the outer row.
    The combined kind and rows are ordered by [inner_position]:
    [`Left] puts inner first, [`Right] puts outer first. *)
-let evaluate ~eval_relation context ~outer ~inner_table ~outer_key_column
-    ~inner_position continue =
+let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
+    ~inner_table ~inner_predicate ~outer_key_column ~inner_position continue =
   let inner_stored_table = Table_access.find_table context inner_table in
   let inner_kind = Storage.Table.kind inner_stored_table in
+  let satisfies_inner_predicate =
+    match inner_predicate with
+    | None -> Fun.const true
+    | Some predicate ->
+        Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
+          inner_kind.row_kind predicate
+  in
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context outer
   in
@@ -43,9 +53,11 @@ let evaluate ~eval_relation context ~outer ~inner_table ~outer_key_column
   in
   let probe_outer_row outer_row =
     match outer_row.(outer_key_position) with
-    | Scalar.Int64 key ->
-        Table_access.lookup_row context inner_stored_table key
-        |> Option.map (fun inner_row -> combine_rows ~inner_row ~outer_row)
+    | Scalar.Int64 key -> (
+        match Table_access.lookup_row context inner_stored_table key with
+        | Some inner_row when satisfies_inner_predicate inner_row ->
+            Some (combine_rows ~inner_row ~outer_row)
+        | Some _ | None -> None)
     | _ ->
         (* The column's static kind is [Int64], so every row's value is. *)
         assert false

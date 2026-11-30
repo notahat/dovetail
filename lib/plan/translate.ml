@@ -259,7 +259,13 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
       } -> (
       let join =
         Physical.IndexedNestedLoopJoin
-          { outer; inner_table; outer_key_column; inner_position }
+          {
+            outer;
+            inner_table;
+            inner_predicate = None;
+            outer_key_column;
+            inner_position;
+          }
       in
       match Expression.build_conjunction residual_conjuncts with
       | None -> Some join

@@ -57,9 +57,11 @@ let rec eval_in :
         ~predicate continue
   | FullScan { table } -> Eval_full_scan.evaluate context table continue
   | IndexedNestedLoopJoin
-      { outer; inner_table; outer_key_column; inner_position } ->
-      Eval_indexed_nested_loop_join.evaluate ~eval_relation context ~outer
-        ~inner_table ~outer_key_column ~inner_position continue
+      { outer; inner_table; inner_predicate; outer_key_column; inner_position }
+    ->
+      Eval_indexed_nested_loop_join.evaluate ~eval_relation ~eval_subquery
+        context ~outer ~inner_table ~inner_predicate ~outer_key_column
+        ~inner_position continue
   | IndexLookup { table; key } ->
       Eval_index_lookup.evaluate context ~table ~key continue
   | Insert { table; source } ->

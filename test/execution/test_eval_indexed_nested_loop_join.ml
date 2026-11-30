@@ -124,6 +124,102 @@ let test_indexed_join_drops_outer_rows_whose_probe_misses () =
   let _kind, rows = evaluate_against_fixture plan in
   Alcotest.(check int) "five rows -- order 6 misses" 5 (List.length rows)
 
+(* The canonical join, keeping only the probed users that satisfy
+   [inner_predicate]. *)
+let filtered_indexed_join_plan ~inner_position inner_predicate : Plan.Physical.t
+    =
+  indexed_join ~inner_predicate ~inner_table:"users"
+    ~outer_key_column:orders_user_id_column ~inner_position
+    (FullScan { table = "orders" })
+
+let test_indexed_join_drops_rows_the_inner_predicate_rejects () =
+  let _kind, rows =
+    evaluate_against_fixture
+      (filtered_indexed_join_plan ~inner_position:`Left
+         (expression_column "active"))
+  in
+  let expected =
+    List.filteri
+      (fun index _row -> List.mem index [ 0; 1; 3; 4 ])
+      expected_user_then_order_rows
+  in
+  Alcotest.(check row_list_testable)
+    "only Alice's and Carol's orders" expected rows
+
+(* Both sides have an [id]. If it meant the order's, Bob's order 3 would be
+   kept too. *)
+let test_indexed_join_inner_predicate_bare_name_is_the_inner's () =
+  let _kind, rows =
+    evaluate_against_fixture
+      (filtered_indexed_join_plan ~inner_position:`Right
+         (expression_compare ~left:(expression_column "id") ~operator:Greater
+            ~right:(expression_literal (Scalar.Int64 2L))))
+  in
+  let expected =
+    List.filteri
+      (fun index _row -> List.mem index [ 3; 4; 5 ])
+      expected_order_then_user_rows
+  in
+  Alcotest.(check row_list_testable)
+    "only Carol's and Eve's orders" expected rows
+
+(* [exists(orders | filter orders.user_id = users.id and
+   orders.description = "Cake")]: whether the probed user ordered cake. *)
+let user_ordered_cake : Plan.Physical.t Expression.t =
+  Exists
+    (Filter
+       {
+         input = FullScan { table = "orders" };
+         predicate =
+           expression_and
+             ~left:
+               (expression_compare ~left:(Column orders_user_id_column)
+                  ~operator:Equal
+                  ~right:
+                    (expression_qualified_column ~qualifier:"users" ~name:"id"))
+             ~right:
+               (expression_compare
+                  ~left:
+                    (expression_qualified_column ~qualifier:"orders"
+                       ~name:"description")
+                  ~operator:Equal
+                  ~right:(expression_literal (Scalar.String "Cake")));
+       })
+
+let test_indexed_join_runs_a_subquery_in_the_inner_predicate () =
+  let _kind, rows =
+    evaluate_against_fixture
+      (filtered_indexed_join_plan ~inner_position:`Left user_ordered_cake)
+  in
+  let expected =
+    List.filteri
+      (fun index _row -> List.mem index [ 3; 4 ])
+      expected_user_then_order_rows
+  in
+  Alcotest.(check row_list_testable) "only Carol's orders" expected rows
+
+(* The join runs inside [exists], once for each order. The join's other side
+   is [orders] too, but the inner predicate only sees the probed user and the
+   enclosing order, so its [orders.id] is the enclosing order's. An order is
+   kept when its id is the id of a user with orders, which rules out order 4
+   (Dave has none) and order 6 (there's no user 6). *)
+let test_indexed_join_inner_predicate_sees_enclosing_rows () =
+  let join =
+    filtered_indexed_join_plan ~inner_position:`Left
+      (expression_compare
+         ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+         ~operator:Equal ~right:(Column orders_id_column))
+  in
+  let _kind, rows =
+    evaluate_against_fixture
+      (Filter { input = FullScan { table = "orders" }; predicate = Exists join })
+  in
+  let order index = List.nth expected_orders_rows index in
+  Alcotest.(check row_list_testable)
+    "orders 1, 2, 3 and 5"
+    [ order 0; order 1; order 2; order 4 ]
+    rows
+
 let () =
   Alcotest.run "eval_indexed_nested_loop_join"
     [
@@ -142,5 +238,16 @@ let () =
             test_indexed_join_right_kind_has_outer_then_inner_fields;
           Alcotest.test_case "outer rows with no matching inner row drop out"
             `Quick test_indexed_join_drops_outer_rows_whose_probe_misses;
+        ] );
+      ( "inner predicate",
+        [
+          Alcotest.test_case "drops rows whose inner row it rejects" `Quick
+            test_indexed_join_drops_rows_the_inner_predicate_rejects;
+          Alcotest.test_case "reads a bare name on both sides as the inner's"
+            `Quick test_indexed_join_inner_predicate_bare_name_is_the_inner's;
+          Alcotest.test_case "runs a subquery for the inner row" `Quick
+            test_indexed_join_runs_a_subquery_in_the_inner_predicate;
+          Alcotest.test_case "sees enclosing rows but not the outer row" `Quick
+            test_indexed_join_inner_predicate_sees_enclosing_rows;
         ] );
     ]

@@ -1,27 +1,34 @@
 (** The physical [IndexedNestedLoopJoin] operator.
 
     Streams the outer sub-plan and probes the inner table's storage once per
-    outer row, joining on the inner's primary key. The outer sub-plan is
-    evaluated through the [eval_relation] recursor handed in by {!Eval}. Out of
-    scope: joins not keyed on the inner's primary key — those are
-    [NestedLoopJoin]. *)
+    outer row, joining on the inner's primary key. An optional predicate filters
+    the inner rows the probes find. The outer sub-plan is evaluated through the
+    [eval_relation] recursor handed in by {!Eval}, and the predicate's
+    subqueries through [eval_subquery]. Out of scope: joins not keyed on the
+    inner's primary key — those are [NestedLoopJoin]. *)
 
 module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :
   eval_relation:('perm, 'a) Eval_recurse.eval_relation ->
+  eval_subquery:Eval_recurse.eval_subquery ->
   'perm Eval_context.t ->
   outer:Plan.Physical.t ->
   inner_table:string ->
+  inner_predicate:Plan.Physical.t Expression.t option ->
   outer_key_column:Row.column_reference ->
   inner_position:[ `Left | `Right ] ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval_relation context ~outer ~inner_table ~outer_key_column
-     ~inner_position continue] streams [outer] and probes [inner_table] by each
-    outer row's value at [outer_key_column], adding each probe to the context's
-    work counts. A hit yields one combined row; a miss drops the outer row.
-    [inner_position] orders the combined fields: [`Left] inner-first, [`Right]
-    outer-first. [outer_key_column] must resolve to an [Int64] column of
-    [outer]'s rows, which [Plan.Translate] and [Plan.Typecheck] guarantee. *)
+(** [evaluate ~eval_relation ~eval_subquery context ~outer ~inner_table
+     ~inner_predicate ~outer_key_column ~inner_position continue] streams
+    [outer] and probes [inner_table] by each outer row's value at
+    [outer_key_column], adding each probe to the context's work counts. A hit
+    yields one combined row, unless [inner_predicate] rejects the inner row; a
+    rejected row or a miss drops the outer row. The predicate's names resolve in
+    the inner row, then in the context's enclosing rows, never in the outer row.
+    A rejected row still counts as a probe. [inner_position] orders the combined
+    fields: [`Left] inner-first, [`Right] outer-first. [outer_key_column] must
+    resolve to an [Int64] column of [outer]'s rows, which [Plan.Translate] and
+    [Plan.Typecheck] guarantee. *)
