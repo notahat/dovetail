@@ -96,7 +96,7 @@ or the duplicate key check in `insert`. They belong in `execution`, because
   read tables. Evaluator tests include a subquery and a scan that stops
   early. **Done.** `Table_access` does the counting, through a new
   `lookup_row` and the existing `build_table_relation`.
-- **1b. Count row pairs** in `NestedLoopJoin` and `CrossProduct`.
+- **1b. Count row pairs** in `NestedLoopJoin` and `CrossProduct`. **Done.**
 - **1c. Print the counts with `--show-physical`**, after the result. Rows are
   read lazily, so the counts aren't complete until the result has been
   printed. Add a `test_repl` test. Also add a helper that gives integration

@@ -88,8 +88,9 @@ listing the table names). **No `Join`** — a join is
 
 Execution support modules (not operators): `table_access.ml` (cursor/scan
 access and PK lookups, counting each row read and lookup),
-`work_counts.ml` (the counts, passed to `Eval.eval_read` / `eval_write` as
-the optional `work_counts`), `row_writer.ml` (insert/seed
+`work_counts.ml` (those counts, plus the row pairs `NestedLoopJoin` and
+`CrossProduct` consider; passed to `Eval.eval_read` / `eval_write` as the
+optional `work_counts`), `row_writer.ml` (insert/seed
 writes; PK-collision probe in `write_one_row`), `continuation_syntax.ml`
 (the `let*` that flattens CPS code), `eval_recurse.ml` (**misnamed** — holds
 CPS recursor types only, including the polymorphic `eval_subquery` record

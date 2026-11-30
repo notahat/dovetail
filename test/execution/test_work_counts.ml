@@ -16,9 +16,11 @@ let count_work ?(consume = fun rows -> Seq.iter ignore rows) plan =
         (expect_relation (fun relation -> consume relation.value)));
   work_counts
 
-let check_counts ~rows_scanned ~key_lookups (work_counts : Work_counts.t) =
+let check_counts ?(row_pairs = 0) ~rows_scanned ~key_lookups
+    (work_counts : Work_counts.t) =
   Alcotest.(check int) "rows scanned" rows_scanned work_counts.rows_scanned;
-  Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups
+  Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups;
+  Alcotest.(check int) "row pairs" row_pairs work_counts.row_pairs
 
 let user_count = List.length expected_users_rows
 let order_count = List.length expected_orders_rows
@@ -53,6 +55,45 @@ let test_indexed_join_counts_a_lookup_per_outer_row () =
          })
   in
   check_counts ~rows_scanned:order_count ~key_lookups:order_count work_counts
+
+let test_cross_product_counts_every_pair () =
+  let work_counts =
+    count_work
+      (CrossProduct
+         {
+           left = FullScan { table = "users" };
+           right = FullScan { table = "orders" };
+         })
+  in
+  check_counts ~rows_scanned:(user_count + order_count) ~key_lookups:0
+    ~row_pairs:(user_count * order_count) work_counts
+
+let test_abandoned_cross_product_counts_only_pairs_made () =
+  (* All of the right side is read up front, but only one left row. *)
+  let consume rows = Seq.iter ignore (Seq.take 2 rows) in
+  let work_counts =
+    count_work ~consume
+      (CrossProduct
+         {
+           left = FullScan { table = "users" };
+           right = FullScan { table = "orders" };
+         })
+  in
+  check_counts ~rows_scanned:(1 + order_count) ~key_lookups:0 ~row_pairs:2
+    work_counts
+
+let test_nested_loop_join_counts_rejected_pairs () =
+  let work_counts =
+    count_work
+      (NestedLoopJoin
+         {
+           left = FullScan { table = "users" };
+           right = FullScan { table = "orders" };
+           predicate = expression_literal (Scalar.Bool false);
+         })
+  in
+  check_counts ~rows_scanned:(user_count + order_count) ~key_lookups:0
+    ~row_pairs:(user_count * order_count) work_counts
 
 let test_subquery_work_is_counted_each_time_it_runs () =
   (* [exists] stops at the first order, so each user adds one scanned row. *)
@@ -99,5 +140,15 @@ let () =
             test_lookup_that_misses_counts_once;
           Alcotest.test_case "counts a lookup per outer row of an indexed join"
             `Quick test_indexed_join_counts_a_lookup_per_outer_row;
+        ] );
+      ( "row pairs",
+        [
+          Alcotest.test_case "counts every pair of a cross product" `Quick
+            test_cross_product_counts_every_pair;
+          Alcotest.test_case
+            "counts only the pairs made by an abandoned cross product" `Quick
+            test_abandoned_cross_product_counts_only_pairs_made;
+          Alcotest.test_case "counts the pairs a nested loop join rejects"
+            `Quick test_nested_loop_join_counts_rejected_pairs;
         ] );
     ]

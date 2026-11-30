@@ -6,7 +6,8 @@ open Continuation_syntax
    because the outer loop over left rows re-iterates it -- a one-shot
    streaming seq can't be replayed, and streaming both sides would require
    a different join algorithm (hash, merge). *)
-let evaluate ~eval_relation environment transaction ~left ~right continue =
+let evaluate ~eval_relation ~work_counts environment transaction ~left ~right
+    continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation environment transaction left
   in
@@ -24,7 +25,9 @@ let evaluate ~eval_relation environment transaction ~left ~right continue =
     Seq.flat_map
       (fun left_row ->
         List.to_seq right_rows
-        |> Seq.map (fun right_row -> Array.append left_row right_row))
+        |> Seq.map (fun right_row ->
+            Work_counts.record_row_pair work_counts;
+            Array.append left_row right_row))
       left_relation.value
   in
   continue

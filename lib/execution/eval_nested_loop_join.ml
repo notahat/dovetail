@@ -5,8 +5,8 @@ open Continuation_syntax
    [let*], right side materialised -- with the predicate resolved against
    the combined row kind and evaluated per (left, right) pair before the
    combined row is emitted. *)
-let evaluate ~eval_relation ~eval_subquery ~enclosing environment transaction
-    ~left ~right ~predicate continue =
+let evaluate ~eval_relation ~eval_subquery ~work_counts ~enclosing environment
+    transaction ~left ~right ~predicate continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation environment transaction left
   in
@@ -29,6 +29,7 @@ let evaluate ~eval_relation ~eval_subquery ~enclosing environment transaction
       (fun left_row ->
         List.to_seq right_rows
         |> Seq.filter_map (fun right_row ->
+            Work_counts.record_row_pair work_counts;
             let combined = Array.append left_row right_row in
             if evaluate_predicate combined then Some combined else None))
       left_relation.value

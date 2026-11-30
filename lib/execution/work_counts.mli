@@ -8,8 +8,11 @@
     Rows are read lazily, so the counts are only complete once the plan's result
     has been consumed.
 
-    Only reads of a table's rows on behalf of the plan count. Reading the
-    catalog doesn't, and neither does checking for a duplicate key during a
+    Reads alone don't show the cost of a nested loop, which reads each input
+    once but compares every pair of rows, so pairs are counted too.
+
+    Only reads of a table's rows on behalf of the plan count as reads. Reading
+    the catalog doesn't, and neither does checking for a duplicate key during a
     write. *)
 
 type t = private {
@@ -17,6 +20,9 @@ type t = private {
       (** Rows read from a table's cursor, counted as they are read. *)
   mutable key_lookups : int;
       (** Lookups by primary key, whether or not they find a row. *)
+  mutable row_pairs : int;
+      (** Pairs of rows a nested loop join or cross product considers, whether
+          or not the join keeps them. *)
 }
 
 val create : unit -> t
@@ -27,3 +33,6 @@ val record_scanned_row : t -> unit
 
 val record_key_lookup : t -> unit
 (** [record_key_lookup work_counts] adds one to [key_lookups]. *)
+
+val record_row_pair : t -> unit
+(** [record_row_pair work_counts] adds one to [row_pairs]. *)

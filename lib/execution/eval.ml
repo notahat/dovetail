@@ -55,8 +55,8 @@ let rec eval_in :
         (require_write_transaction ())
         ~table_name ~source continue
   | CrossProduct { left; right } ->
-      Eval_cross_product.evaluate ~eval_relation environment transaction ~left
-        ~right continue
+      Eval_cross_product.evaluate ~eval_relation ~work_counts environment
+        transaction ~left ~right continue
   | Drop_table { table_name } ->
       Eval_drop_table.evaluate environment
         (require_write_transaction ())
@@ -83,8 +83,8 @@ let rec eval_in :
         (require_write_transaction ())
         ~target_table:table ~source continue
   | NestedLoopJoin { left; right; predicate } ->
-      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery ~enclosing
-        environment transaction ~left ~right ~predicate continue
+      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery ~work_counts
+        ~enclosing environment transaction ~left ~right ~predicate continue
   | Project { input; columns } ->
       Eval_project.evaluate ~eval_relation environment transaction ~input
         ~columns continue
