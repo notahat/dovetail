@@ -122,7 +122,8 @@ prints a psql-style aligned table (`Sql_table.format`, does **not**
 round-trip), and RA prints its own literal syntax, which round-trips as RA
 input (`Surface_ra.Printer.format`). With `--show-physical`, `print_result`
 then prints the query's `Work_counts.t`. Rendering is what pulls the rows, so
-the counts aren't complete until it's done.
+the counts aren't complete until it's done. With either `--show-*` flag, the
+plans, result and counts each get a heading (`Heading.print`).
 
 ## Forks off the spine
 

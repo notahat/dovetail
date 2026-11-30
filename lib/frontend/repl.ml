@@ -56,6 +56,13 @@ let parse_and_lower surface line =
       in
       parse_then_lower parse Surface_sql.Lower.lower line
 
+(* Print [plan] to [output] under [heading]. [format_plan] ends the plan's last
+   line, so the line break after it leaves a blank line before whatever comes
+   next, even if that's an error. *)
+let print_plan output ~heading format_plan plan =
+  Heading.print output heading;
+  Format.fprintf output "%a@\n" format_plan plan
+
 (* Typecheck, simplify and translate [logical_plan] inside [transaction] and,
    when the matching [show_*] flag is true, dump the logical plan as lowered
    and/or the chosen physical plan to [output]. Both plans share one helper so the
@@ -63,7 +70,8 @@ let parse_and_lower surface line =
    one place. *)
 let translate_in environment transaction ~output ~show_logical ~show_physical
     logical_plan =
-  if show_logical then Plan.Logical.format output logical_plan;
+  if show_logical then
+    print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
   let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
   let logical_plan =
     match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical_plan with
@@ -77,7 +85,9 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
     Plan.Translate.translate ~catalog
       (Plan.Simplify.simplify ~catalog:catalog_snapshot logical_plan)
   in
-  if show_physical then Plan.Physical.format output physical_plan;
+  if show_physical then
+    print_plan output ~heading:"Physical plan" Plan.Physical.format
+      physical_plan;
   physical_plan
 
 (* Render an evaluated [term] to [output] in the surface's result style. The
@@ -94,9 +104,10 @@ let format_term ~surface output term =
    the result to [output]. Insert plans produce a one-row
    [(insert_count : int64)] relation; query plans produce their result
    relation; rendering is delegated to [format_term], which picks the
-   surface's result style. When [show_physical] is true, the work counts
-   follow the result. Printing the result is what reads its rows, so the
-   counts aren't complete any earlier. *)
+   surface's result style. When either [show_*] flag is true, the result gets a
+   heading to set it apart from the plans. When [show_physical] is true, the
+   work counts follow the result. Printing the result is what reads its rows,
+   so the counts aren't complete any earlier. *)
 let print_result environment transaction ~evaluate ~output ~show_logical
     ~show_physical ~surface logical_plan =
   let physical_plan =
@@ -107,9 +118,13 @@ let print_result environment transaction ~evaluate ~output ~show_logical
   (* [~work_counts] would make [evaluate]'s argument a required one, which
      doesn't match the evaluators' optional one. *)
   evaluate ?work_counts:(Some work_counts) environment transaction physical_plan
-    (fun term -> Format.fprintf output "%a@\n" (format_term ~surface) term);
-  if show_physical then
-    Format.fprintf output "%a@\n" Execution.Work_counts.format work_counts
+    (fun term ->
+      if show_logical || show_physical then Heading.print output "Result";
+      Format.fprintf output "%a@\n" (format_term ~surface) term);
+  if show_physical then (
+    Format.fprintf output "@\n";
+    Heading.print output "Work counts";
+    Format.fprintf output "%a@\n" Execution.Work_counts.format work_counts)
 
 (* Run a single parsed query against [environment] and pretty-print the
    result to [output]. The plan's required access picks the transaction

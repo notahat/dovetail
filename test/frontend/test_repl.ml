@@ -148,7 +148,59 @@ let test_show_physical_prints_work_counts_after_results () =
     run_with_input ~show_physical:true [ "users | restrict active" ]
   in
   check_contains "counts follow the result" output
-    "]\nrows scanned: 5, key lookups: 0, row pairs: 0\n\n> "
+    "]\n\n\
+     == Work counts ==\n\
+     rows scanned: 5, key lookups: 0, row pairs: 0\n\n\
+     > "
+
+let test_show_flags_put_each_part_under_a_heading () =
+  let check_output label ~show_logical ~show_physical expected =
+    Alcotest.(check string)
+      label expected
+      (run_with_input ~show_logical ~show_physical [ "1" ])
+  in
+  let logical_plan = "== Logical plan ==\nExpression(1)\n\n" in
+  let physical_plan = "== Physical plan ==\nExpression(1)\n\n" in
+  let result = "== Result ==\n1\n\n" in
+  let work_counts =
+    "== Work counts ==\nrows scanned: 0, key lookups: 0, row pairs: 0\n\n"
+  in
+  check_output "both flags" ~show_logical:true ~show_physical:true
+    ("> " ^ logical_plan ^ physical_plan ^ result ^ work_counts ^ "> ");
+  check_output "only show-logical" ~show_logical:true ~show_physical:false
+    ("> " ^ logical_plan ^ result ^ "> ");
+  check_output "only show-physical" ~show_logical:false ~show_physical:true
+    ("> " ^ physical_plan ^ result ^ work_counts ^ "> ");
+  check_output "neither flag" ~show_logical:false ~show_physical:false
+    "> 1\n\n> "
+
+let test_only_headings_are_styled () =
+  let output =
+    with_fixture_environment @@ fun environment ->
+    with_captured_formatter @@ fun formatter ->
+    Heading.enable_styling formatter;
+    Repl.run ~show_logical:true environment
+      ~read_line:(read_line_from_list ~output:formatter [ "1" ])
+      ~output:formatter
+  in
+  Alcotest.(check string)
+    "styled headings, plain plan and result"
+    "> \027[1;36m== Logical plan ==\027[0m\n\
+     Expression(1)\n\n\
+     \027[1;36m== Result ==\027[0m\n\
+     1\n\n\
+     > "
+    output
+
+let test_blank_line_separates_the_logical_plan_from_an_error () =
+  Alcotest.(check string)
+    "no result heading"
+    "> == Logical plan ==\n\
+     Restrict(nope)\n\
+    \  Scan(users)\n\n\
+     error: restrict: unknown attribute \"nope\"\n\n\
+     > "
+    (run_with_input ~show_logical:true [ "users | restrict nope" ])
 
 let test_show_physical_defaults_off_omits_work_counts () =
   let output = run_with_input [ "users" ] in
@@ -941,6 +993,13 @@ let () =
           Alcotest.test_case
             "show-physical prints the work counts after the result" `Quick
             test_show_physical_prints_work_counts_after_results;
+          Alcotest.test_case "the show flags put each part under a heading"
+            `Quick test_show_flags_put_each_part_under_a_heading;
+          Alcotest.test_case "only headings are styled" `Quick
+            test_only_headings_are_styled;
+          Alcotest.test_case
+            "a blank line separates the logical plan from an error" `Quick
+            test_blank_line_separates_the_logical_plan_from_an_error;
           Alcotest.test_case
             "show-physical defaults off and omits the work counts" `Quick
             test_show_physical_defaults_off_omits_work_counts;
