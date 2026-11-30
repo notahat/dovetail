@@ -95,6 +95,7 @@ let test_merges_restricts_over_a_cross_product () =
       (cross users orders
       |> restrict (expression_and ~left:join_condition ~right:same_id))
 
+(* The second restrict has a subquery, so it can't move below the [as]. *)
 let test_does_not_merge_restricts_with_an_operator_between_them () =
   let plan =
     Logical.Requalify
@@ -102,7 +103,7 @@ let test_does_not_merge_restricts_with_an_operator_between_them () =
         input = users |> restrict (expression_column "active");
         qualifier = "u";
       }
-    |> restrict (expression_column "admin")
+    |> restrict (Exists orders)
   in
   check_simplifies "unchanged" ~from:plan ~expected:plan
 
@@ -345,6 +346,80 @@ let test_does_not_move_an_enclosing_row's_column_through_a_project () =
   check_stays_above_project "a projected column and the enclosing row"
     (equals (column "orders" "id") (column "users" "id"))
 
+let rename qualifier input : Logical.t = Requalify { input; qualifier }
+
+let test_moves_a_conjunct_through_an_as () =
+  let admins = users |> restrict users_admin in
+  let expected =
+    users
+    |> restrict (expression_and ~left:users_admin ~right:users_active)
+    |> rename "u"
+  in
+  check_simplifies "qualified"
+    ~from:(admins |> rename "u" |> restrict (column "u" "active"))
+    ~expected;
+  check_simplifies "bare"
+    ~from:(admins |> rename "u" |> restrict (expression_column "active"))
+    ~expected
+
+let test_moves_a_conjunct_through_an_as_and_a_project () =
+  let columns =
+    [ item "users" "id"; item "users" "active" ~new_name:"enabled" ]
+  in
+  check_simplifies "the qualifier changes, then the name"
+    ~from:
+      (users |> project columns |> rename "u" |> restrict (column "u" "enabled"))
+    ~expected:(users |> restrict users_active |> project columns |> rename "u")
+
+let test_moves_a_conjunct_to_just_above_a_renamed_table () =
+  check_simplifies "through the second as, but not the first"
+    ~from:(managers |> rename "u" |> restrict (column "u" "active"))
+    ~expected:(managers |> restrict (column "managers" "active") |> rename "u")
+
+let test_uses_a_bare_name_below_an_as_for_a_field_without_a_qualifier () =
+  let literal : Logical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind = [ { name = "active"; kind = Bool; qualifier = None } ];
+            refinements = [];
+          };
+        rows = [];
+      }
+  in
+  check_simplifies "bare"
+    ~from:(literal |> rename "u" |> restrict (column "u" "active"))
+    ~expected:(literal |> restrict (expression_column "active") |> rename "u")
+
+let test_does_not_move_a_conjunct_below_a_renamed_table's_as () =
+  let check_stays_above_managers label predicate =
+    let plan = managers |> restrict predicate in
+    check_simplifies label ~from:plan ~expected:plan
+  in
+  check_stays_above_managers "qualified" (column "managers" "active");
+  check_stays_above_managers "bare" (expression_column "active")
+
+(* Check that a restrict by [predicate] stays above
+   [(users | restrict users.admin) as u]. *)
+let check_stays_above_as label predicate =
+  let plan =
+    users |> restrict users_admin |> rename "u" |> restrict predicate
+  in
+  check_simplifies label ~from:plan ~expected:plan
+
+let test_does_not_move_an_unmovable_conjunct_through_an_as () =
+  check_stays_above_as "no columns" (expression_literal (Scalar.Bool false));
+  check_stays_above_as "subquery"
+    (In { value = column "u" "id"; subquery = orders })
+
+(* Above the [as], [users] means an enclosing row. Below it, [users] would mean
+   the table there. *)
+let test_does_not_move_an_enclosing_row's_column_through_an_as () =
+  check_stays_above_as "only the enclosing row" users_active;
+  check_stays_above_as "a renamed column and the enclosing row"
+    (equals (column "u" "id") (column "users" "id"))
+
 (* Check that [Simplify] merges the restricts in the plan [wrap] is given,
    wherever [wrap] puts it. *)
 let check_simplifies_inside label wrap =
@@ -473,6 +548,27 @@ let () =
           Alcotest.test_case
             "does not move a conjunct that uses an enclosing row" `Quick
             test_does_not_move_an_enclosing_row's_column_through_a_project;
+        ] );
+      ( "moving restricts through an as",
+        [
+          Alcotest.test_case "moves a conjunct through an as" `Quick
+            test_moves_a_conjunct_through_an_as;
+          Alcotest.test_case "moves a conjunct through an as and a project"
+            `Quick test_moves_a_conjunct_through_an_as_and_a_project;
+          Alcotest.test_case "moves a conjunct to just above a renamed table"
+            `Quick test_moves_a_conjunct_to_just_above_a_renamed_table;
+          Alcotest.test_case
+            "uses a bare name below for a field without a qualifier" `Quick
+            test_uses_a_bare_name_below_an_as_for_a_field_without_a_qualifier;
+          Alcotest.test_case
+            "does not move a conjunct below a renamed table's as" `Quick
+            test_does_not_move_a_conjunct_below_a_renamed_table's_as;
+          Alcotest.test_case
+            "does not move a conjunct with no columns or with a subquery" `Quick
+            test_does_not_move_an_unmovable_conjunct_through_an_as;
+          Alcotest.test_case
+            "does not move a conjunct that uses an enclosing row" `Quick
+            test_does_not_move_an_enclosing_row's_column_through_an_as;
         ] );
       ( "whole plan",
         [

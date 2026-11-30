@@ -131,9 +131,42 @@ let test_join_condition_above_a_project_uses_an_indexed_join () =
     "users | cross orders | project users.id as buyer, name, user_id | \
      restrict buyer = user_id"
 
+let test_key_restrict_above_a_renamed_restrict_does_one_lookup () =
+  check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
+    "((users | restrict active) as u) | restrict u.id = 1"
+
+let test_key_restrict_above_a_renamed_project_does_one_lookup () =
+  check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
+    "((users | project id, name) as u) | restrict u.id = 1"
+
+let test_join_condition_above_a_renamed_project_uses_an_indexed_join () =
+  check_does_a_lookup_per_order
+    "((users | cross orders | project users.id as buyer, name, user_id) as p) \
+     | restrict p.buyer = p.user_id"
+
+let test_restrict_above_a_join_still_allows_a_renamed_inner () =
+  check_does_a_lookup_per_order
+    "(users as u) | join orders, on: u.id = orders.user_id | restrict u.active"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "restricts above an as",
+        [
+          Alcotest.test_case
+            "a key restrict above a renamed restrict does one lookup" `Quick
+            test_key_restrict_above_a_renamed_restrict_does_one_lookup;
+          Alcotest.test_case
+            "a key restrict above a renamed project does one lookup" `Quick
+            test_key_restrict_above_a_renamed_project_does_one_lookup;
+          Alcotest.test_case
+            "a join condition above a renamed project uses an indexed join"
+            `Quick
+            test_join_condition_above_a_renamed_project_uses_an_indexed_join;
+          Alcotest.test_case
+            "a restrict above a join still allows a renamed inner" `Quick
+            test_restrict_above_a_join_still_allows_a_renamed_inner;
+        ] );
       ( "restricts above a project",
         [
           Alcotest.test_case "a key restrict above a project does one lookup"

@@ -12,7 +12,7 @@ let merge_restrict ~predicate (input : Logical.t) : Logical.t =
 (* Split [conjuncts], from a restrict over an operator, into those that can
    move below the operator and those that can't. [row_kind] has the columns
    that a conjunct can take with it: one side's for a cross product, or the
-   result's for a project. *)
+   result's for a project or an [as]. *)
 let partition_movable (row_kind : Row.kind) conjuncts =
   let is_in_row reference = Result.is_ok (Row.find_field row_kind reference) in
   let can_move conjunct =
@@ -37,7 +37,20 @@ let rec restrict ~catalog ~predicate (input : Logical.t) : Logical.t =
   | Restrict { input = CrossProduct { left; right }; predicate } ->
       restrict_cross_product ~catalog ~predicate ~left ~right
   | Restrict { input = Project { input; columns }; predicate } ->
-      restrict_project ~catalog ~predicate ~input ~columns
+      restrict_renaming ~catalog ~predicate
+        ~references_below:(Projection.references columns)
+        ~rebuild:(fun input -> Logical.Project { input; columns })
+        input
+  (* Below the [as], the restrict would stop [Translate] using the table as an
+     indexed join's inner. It can use a key lookup either way. *)
+  | Restrict { input = Requalify { input = Scan _; _ }; _ } as restricted ->
+      restricted
+  | Restrict { input = Requalify { input; qualifier }; predicate } ->
+      let input_kind = Plan_kind.derive_relation ~catalog input in
+      restrict_renaming ~catalog ~predicate
+        ~references_below:(List.map Row.reference_of_field input_kind.row_kind)
+        ~rebuild:(fun input -> Logical.Requalify { input; qualifier })
+        input
   | restricted -> restricted
 
 (* Restrict [input], which is already simplified, by the [conjuncts] that have
@@ -64,27 +77,30 @@ and restrict_cross_product ~catalog ~predicate ~left ~right : Logical.t =
     }
   |> keep_above remaining_conjuncts
 
-(* Restrict the projection of [input], which is already simplified, onto
-   [columns] by [predicate]. Each item of [columns] gives the attribute at the
-   same position in the result, so a moved conjunct's columns take their names
-   below the project from the items at their positions. *)
-and restrict_project ~catalog ~predicate ~input ~columns : Logical.t =
+(* Restrict an operator that can rename its input's attributes, a project or an
+   [as], by [predicate]. [input] is the operator's input, which is already
+   simplified, and [rebuild] puts the operator over a new input.
+   [references_below] has a reference for each attribute of the operator's
+   result, in order, giving its name in [input]. Moved conjuncts use those
+   names. *)
+and restrict_renaming ~catalog ~predicate ~references_below ~rebuild input :
+    Logical.t =
   let { row_kind; _ } : Relation.kind =
-    Plan_kind.derive_relation ~catalog (Project { input; columns })
+    Plan_kind.derive_relation ~catalog (rebuild input)
   in
   let moved_conjuncts, remaining_conjuncts =
     partition_movable row_kind (Expression.flatten_conjunction predicate)
   in
   let reference_below reference =
     match Row.find_field row_kind reference with
-    | Ok (position, _field) -> (List.nth columns position).Projection.attribute
+    | Ok (position, _field) -> List.nth references_below position
     (* [partition_movable] only moves conjuncts whose columns are all found. *)
     | Error _ -> assert false
   in
   let conjuncts_below =
     List.map (Expression.map_columns reference_below) moved_conjuncts
   in
-  Project { input = move_into ~catalog conjuncts_below input; columns }
+  rebuild (move_into ~catalog conjuncts_below input)
   |> keep_above remaining_conjuncts
 
 (* Every operator is listed, so that a new one can't be missed here. *)

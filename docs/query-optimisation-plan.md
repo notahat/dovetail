@@ -308,6 +308,13 @@ use a key lookup there.
   - a restrict over a bare renamed table, which stays where it is and can
     still be a join's inner.
 
+  **Done**, so step 5 is done. `project` and `as` share `restrict_renaming`.
+  They differ only in the names below and the operator that goes back on top.
+  The correlated query keeps every user whether or not the condition moves, so
+  its test adds `and u.active`. Only the active users are kept then, where
+  moving the condition would keep everyone. As with `project`, 4b-1's trade-off
+  now applies to joins below an `as`.
+
 ### 6. Finish the slice
 
 - **6a. Bring the docs up to date.** Rerun the queries under "What happens

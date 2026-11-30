@@ -105,9 +105,9 @@ that filter and join use to run subqueries; there is no `Recurse` operator).
 **Optimizer rewrites** — `Plan.Simplify` (`plan/simplify.ml`) first rearranges
 the logical plan, so that more plans fit the rewrites below. It merges
 adjacent `Restrict`s, and moves conjuncts into a `CrossProduct`'s sides and
-below a `Project`, on down through nested ones (gated by `partition_movable`).
-`restrict_project` renames a moved conjunct's columns to match the project's
-input. Then `Plan.Translate` (`plan/translate.ml`); most arms
+below a `Project` or `Requalify`, on down through nested ones (gated by
+`partition_movable`). `restrict_renaming` renames a moved conjunct's columns to
+match the operator's input. A `Restrict` over `Requalify(Scan)` stays put. Then `Plan.Translate` (`plan/translate.ml`); most arms
 pass logical → same-named physical, plus two rewrites (their guard/match
 helpers live in `translate.ml`):
 - `Restrict(Scan, pk = K)` → `IndexLookup` — gated by `scanned_table` and

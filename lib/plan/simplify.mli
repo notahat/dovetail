@@ -24,22 +24,25 @@
       predicate joined by [and], moves on its own. It moves when all its columns
       come from one side, unless it has no columns or has a subquery. A moved
       conjunct goes after any restrict the side already has.
-    - It moves a restrict over a project below the project, closer to any table
-      or join there. Each conjunct moves on its own, when all its columns are in
-      the project's result, unless it has no columns or has a subquery. Its
-      columns take the names they have below the project, which can differ when
-      the project renames attributes.
+    - It moves a restrict over a project or an [as] below it, closer to any
+      table or join there. Each conjunct moves on its own, when all its columns
+      are in the operator's result, unless it has no columns or has a subquery.
+      Its columns take the names they have below the operator. A restrict
+      directly over a renamed table stays put, as in
+      [(users as u) | restrict u.active]. {!Translate} can use a key lookup
+      there, or use the table as an indexed join's inner. It couldn't use it as
+      the inner with the restrict below the [as].
 
-    Moved conjuncts keep moving down through any more cross products, joins and
-    projects they reach. The ones that can't move stay where they are, in their
-    original order.
+    Moved conjuncts keep moving down through any more of these operators they
+    reach. The ones that can't move stay where they are, in their original
+    order.
 
     A conjunct with a subquery stays put because the names inside the subquery
     could mean something else lower down, and an [only] in it could fail on rows
     it would never have seen. A conjunct that uses an enclosing row's column
-    stays put too. That column isn't in either side of a product or in a
-    project's result, but its name could still match an attribute that the
-    project drops. *)
+    stays put too. That column isn't in either side of a product, or in the
+    result of a project or an [as]. But its name could still match an attribute
+    below, one that the project drops or the [as] renames. *)
 
 open Dovetail_core
 

@@ -436,6 +436,33 @@ let test_restrict_above_a_project_can_use_the_enclosing_row () =
         [ List.nth expected_users_rows 0 ]
         rows)
 
+let test_key_restrict_above_a_renamed_restrict_applies_both () =
+  with_query_result "((users | restrict active) as u) | restrict u.id = 1"
+    (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice is active"
+        [ List.nth expected_users_rows 0 ]
+        rows);
+  with_query_result "((users | restrict active) as u) | restrict u.id = 2"
+    (fun rows -> Alcotest.(check row_list_testable) "Bob is not active" [] rows)
+
+(* [users.id] is the enclosing user's id. Below the [as], it would be the same
+   user's id as [u.id], and every user would be kept. *)
+let test_restrict_above_an_as_can_use_the_enclosing_row () =
+  let check_keeps_active_users label query =
+    with_query_result query (fun rows ->
+        Alcotest.(check row_list_testable)
+          label
+          (List.map (List.nth expected_users_rows) [ 0; 2; 3 ])
+          rows)
+  in
+  check_keeps_active_users "over a table"
+    "users | restrict exists((users as u) | restrict u.id = users.id and \
+     u.active)";
+  check_keeps_active_users "over a restrict"
+    "users | restrict exists(((users | restrict active) as u) | restrict u.id \
+     = users.id)"
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -857,6 +884,14 @@ let () =
           Alcotest.test_case
             "a restrict above a project can use the enclosing row" `Quick
             test_restrict_above_a_project_can_use_the_enclosing_row;
+        ] );
+      ( "restricts above an as",
+        [
+          Alcotest.test_case
+            "a key restrict above a renamed restrict applies both" `Quick
+            test_key_restrict_above_a_renamed_restrict_applies_both;
+          Alcotest.test_case "a restrict above an as can use the enclosing row"
+            `Quick test_restrict_above_an_as_can_use_the_enclosing_row;
         ] );
       ( "restricts above a join",
         [
