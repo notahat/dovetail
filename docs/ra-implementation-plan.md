@@ -453,9 +453,10 @@ Error wording:
 
 Planning and types:
 
-- `Requalify` hides a table from the index rewrites: `(users as u) |
-  restrict u.id = 1` is a full scan and a filter, and in a self-join only
-  the side without `as` can be an indexed join's inner.
+- A table with a restrict below its `as`, such as `(users | restrict
+  active) as u`, can't be an indexed join's inner. With the restrict above
+  the `as`, it can. See "Left out for now" in
+  `query-optimisation-plan.md`.
 - A join can't feed `create`: the bare names repeat, which a `rename` or
   `remove` operator would solve, and a join's result has no key, though an
   equality on one side's whole key could carry the other side's key over.

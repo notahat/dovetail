@@ -81,10 +81,10 @@ PK-aware rewrites:
 - `Restrict(Scan, pk = K)` → `IndexLookup`, under a `Requalify` if the table
   is renamed
 - `Restrict(CrossProduct, pred)` → `NestedLoopJoin`, folded to
-  `IndexedNestedLoopJoin` when the join key is a PK
+  `IndexedNestedLoopJoin` when the join key is a PK; the inner table can be
+  renamed, filtered or both
 
-It needs the catalog handle for these rewrites and for `Insert` shape
-validation. If you're looking for "query planning" or "optimization," it is
+It needs the catalog handle for these rewrites. If you're looking for "query planning" or "optimization," it is
 all in these two modules — if a rewrite's guard doesn't match the plan shape, you fall
 through to the unoptimized operator (e.g. `FullScan`).
 

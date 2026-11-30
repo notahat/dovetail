@@ -1,27 +1,39 @@
 # Query optimisation: implementation plan
 
-Status: slice 1 is under way. Steps marked **Done** are complete.
+Status: slice 1 is finished. Slices 2 and 3 haven't been started, and need
+planning in detail first. Steps marked **Done** are complete.
 
-`Translate` can already use key lookups and indexed joins, but it only
-recognises exact plan shapes, so small changes to a query stop it using them.
-The first slice makes more queries use them. Later slices make subqueries
+`Translate` could already use key lookups and indexed joins, but it only
+recognised exact plan shapes, so small changes to a query stopped it using
+them. Slice 1 makes more queries use them. Later slices make subqueries
 cheaper and add hash joins.
 
-## What happens today
+## Example queries
 
-These are the plans for the demo data, as shown by `--show-physical`:
+These are the plans for the demo data, which has 5 users and 6 orders. The
+plans from before slice 1 are as shown by `--show-physical` then:
 
-| Query | Plan today | Step |
+| Query | Plan before slice 1 | Plan after slice 1 | Step |
+| --- | --- | --- | --- |
+| `users \| restrict active \| restrict id = 1` | full scan | key lookup, then a filter | 2 |
+| `join (users \| restrict active), orders, on: users.id = orders.user_id` | nested loop | indexed join with an inner predicate | 3 |
+| `(users as u) \| join orders, on: u.id = orders.user_id` | nested loop | indexed join with an inner qualifier | 3 |
+| `users \| join orders, on: users.id = orders.user_id \| restrict orders.id = 2` | indexed join over all of `orders`, then a filter | indexed join over a key lookup | 4 |
+| `(users as u) \| restrict u.id = 1` | full scan | key lookup, then the rename | 5 |
+| `users \| project id, name \| restrict id = 1` | full scan | key lookup, then the project | 5 |
+
+This is how much work they do, in the same order. The counts after slice 1
+were measured. The ones before it were worked out from the old plans, because
+work counts were only added in step 1.
+
+| Query | Work before slice 1 | Work after slice 1 |
 | --- | --- | --- |
-| `users \| restrict active \| restrict id = 1` | full scan | 2 |
-| `join (users \| restrict active), orders, on: users.id = orders.user_id` | nested loop | 3 |
-| `(users as u) \| join orders, on: u.id = orders.user_id` | nested loop | 3 |
-| `users \| join orders, on: users.id = orders.user_id \| restrict orders.id = 2` | indexed join over all of `orders`, then a filter | 4 |
-| `(users as u) \| restrict u.id = 1` | full scan | 5 |
-| `users \| project id, name \| restrict id = 1` | full scan | 5 |
-
-After step 4, the `orders.id = 2` query should need only two key lookups: one
-for the order and one for its user.
+| Two restricts | 5 rows scanned | 1 key lookup |
+| Join with a filtered side | 11 rows scanned, 18 row pairs | 6 rows scanned, 6 key lookups |
+| Join with a renamed side | 11 rows scanned, 30 row pairs | 6 rows scanned, 6 key lookups |
+| Key restrict above a join | 6 rows scanned, 6 key lookups | 2 key lookups |
+| Key restrict on a renamed table | 5 rows scanned | 1 key lookup |
+| Key restrict above a project | 5 rows scanned | 1 key lookup |
 
 ## Approach
 
@@ -317,10 +329,12 @@ use a key lookup there.
 
 ### 6. Finish the slice
 
-- **6a. Bring the docs up to date.** Rerun the queries under "What happens
-  today" and record their new plans and counts. Check that `docs/claude/`
+- **6a. Bring the docs up to date.** Rerun the queries under "Example
+  queries" and record their new plans and counts. Check that `docs/claude/`
   covers the new pass and the changes to indexed joins. Update the `as` rough
-  edge in `ra-implementation-plan.md`, and this doc's status.
+  edge in `ra-implementation-plan.md`, and this doc's status. **Done**, so
+  slice 1 is done. The rough edge is now only about a restrict below an `as`,
+  which is under "Left out for now".
 
 ## Slice 2: run some subqueries once
 
@@ -367,7 +381,10 @@ how to count the work.
   mostly just make the rows held in memory for joins smaller.
 - **Inners with a restrict below the `as`**, such as
   `(users | restrict active) as u`. The restrict uses the old names, so the
-  join would need to check it before applying the new qualifier.
+  join would need to check it before applying the new qualifier. Joining that
+  to `orders` is still a nested loop, with 11 rows scanned and 18 row pairs.
+  With the restrict above the `as`, it's an indexed join, with 6 rows scanned
+  and 6 key lookups.
 - **Bare key names in join conditions.** An indexed join needs the inner's key
   to be qualified, as in `users.id`, even when `id` alone would be
   unambiguous.

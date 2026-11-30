@@ -33,8 +33,8 @@ design decisions you must not violate:
 
 - **`plan` can't see `storage`.** The typechecker and optimizer never read
   the database. The catalog is **passed in** as a `~catalog` parameter — in
-  two shapes: `Typecheck.typecheck` takes a whole snapshot
-  (`catalog:Catalog.kind`), `Translate.translate` takes a lookup function
+  two shapes: `Typecheck.typecheck` and `Simplify.simplify` take a whole
+  snapshot (`catalog:Catalog.kind`), `Translate.translate` takes a lookup function
   (`catalog:(string -> Relation.kind option)`). The frontend fetches from
   storage and supplies both. Consequence: planning is pure and testable with
   no environment open — *don't* reach for `Storage` from inside `plan`;

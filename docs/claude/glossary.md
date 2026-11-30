@@ -92,8 +92,11 @@ The pipeline has two distinct "lowering" steps — don't conflate them:
   surface sugar.
 - **typecheck** (`Typecheck.typecheck`) — validates `Logical.t`, returns it
   unchanged or errors.
-- **translate** (`Translate.translate`) — `Logical.t` → `Physical.t`. This is
-  the **optimizer**, a *different* step from `lower`.
+- **simplify** (`Simplify.simplify`) — `Logical.t` → an equivalent
+  `Logical.t`, rearranged so that `translate` can run it with less work.
+- **translate** (`Translate.translate`) — `Logical.t` → `Physical.t`. Chooses
+  how to run the plan. With `simplify`, this is the **optimizer**, a
+  *different* step from `lower`.
 - **eval / evaluate** — `Eval.eval_read` (read plans) and `Eval.eval_write`
   (plans that write) are the dispatcher's two entry points; each operator's
   worker is `Eval_<op>.evaluate`. "eval" the loop, "evaluate" the

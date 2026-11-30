@@ -14,7 +14,7 @@ the layering doc.
 |---|---|---|
 | `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations; the catalog's kind; expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
-| `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, translate (the optimizer). |
+| `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, simplify and translate (together, the optimizer). |
 | `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR, and result printer. |
 | `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
 | `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
@@ -155,7 +155,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
 | Insert shape checks (by bare name, any source) | `Insert_check.check` (`plan/insert_check.ml`) |
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check.check_relation_literal`, `Relation_kind_check.check_new_table_kind` (`plan/relation_kind_check.ml`) |
-| Merge adjacent restricts; push restricts into cross products and joins (logical → logical, between typecheck and translate) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
+| Merge adjacent restricts; move restricts into cross products and joins, and below `project` and `as` (logical → logical, between typecheck and translate) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
 | Fixed result kinds of insert/create/drop/tables | `Plan.Result_kind` (`plan/result_kind.ml`) |
