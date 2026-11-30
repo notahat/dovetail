@@ -202,7 +202,8 @@ Two more rules, found while doing 3c, also stop queries doing more work:
   two rules above.
 - **3d. Add `inner_qualifier` to the physical join.** It affects `kind_of`,
   evaluation and printing. Nothing produces it yet, so there are only unit
-  tests.
+  tests. **Done.** One test checks that the table's own name in the inner
+  predicate means an enclosing row once the inner is renamed.
 - **3e. Let `Translate` use a renamed table as the inner**, with or without a
   restrict above the `as`. Join conditions match on the new qualifier, not
   the table's name. Tests include a self-join and a table that's both renamed

@@ -150,6 +150,25 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
     expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
+let test_indexed_nested_loop_join_renames_only_the_inner () =
+  let plan : Physical.t =
+    indexed_join ~inner_qualifier:"u" ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Right
+      (FullScan { table = "orders" })
+  in
+  let rename (field : Row.field) = { field with qualifier = Some "u" } in
+  let expected : Relation.kind =
+    {
+      row_kind = orders_kind.row_kind @ List.map rename users_kind.row_kind;
+      refinements = [];
+    }
+  in
+  Alcotest.(check relation_kind_testable)
+    "the inner's fields have the new qualifier" expected
+    (Physical.kind_of ~catalog:fixture_catalog plan)
+
 let test_relation_literal_returns_declared_kind () =
   let kind : Relation.kind =
     {
@@ -373,6 +392,9 @@ let () =
           Alcotest.test_case
             "IndexedNestedLoopJoin with `Right places outer first" `Quick
             test_indexed_nested_loop_join_right_puts_outer_first;
+          Alcotest.test_case
+            "IndexedNestedLoopJoin with a qualifier renames only the inner"
+            `Quick test_indexed_nested_loop_join_renames_only_the_inner;
           Alcotest.test_case
             "Relation_literal returns the kind it was built with" `Quick
             test_relation_literal_returns_declared_kind;

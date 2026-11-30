@@ -49,16 +49,22 @@ type t =
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
+      inner_qualifier : string option;
       inner_predicate : t Expression.t option;
       outer_key_column : Row.column_reference;
       inner_position : [ `Left | `Right ];
     }
-      (** [IndexedNestedLoopJoin { outer; inner_table; inner_predicate;
-           outer_key_column; inner_position }] streams [outer] and probes
-          [inner_table]'s storage subDB once per outer row by the value at
-          [outer_key_column], joining on the inner's primary key. Per-row cost
-          is O(log |inner|) rather than the O(|inner|) of a plain nested-loop
-          join.
+      (** [IndexedNestedLoopJoin { outer; inner_table; inner_qualifier;
+           inner_predicate; outer_key_column; inner_position }] streams [outer]
+          and probes [inner_table]'s storage subDB once per outer row by the
+          value at [outer_key_column], joining on the inner's primary key.
+          Per-row cost is O(log |inner|) rather than the O(|inner|) of a plain
+          nested-loop join.
+
+          [inner_qualifier], when there is one, replaces the qualifier of the
+          inner's fields, as [Requalify] does, both in the join's result and in
+          the names [inner_predicate] uses. {!Typecheck} rejects a rename that
+          would give two fields the same name.
 
           [inner_predicate], when there is one, filters the inner: a row the
           probe finds joins only if the predicate holds for it. The predicate's
@@ -168,8 +174,8 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     [catalog] supplies the kind for the [FullScan] / [IndexLookup] /
     [IndexedNestedLoopJoin] cases that reference a stored table; the other
     operators compute their kind from their inputs alone. Raises [Failure] when
-    [catalog] has no kind for a referenced table, or when a [Requalify] would
-    give two fields the same name.
+    [catalog] has no kind for a referenced table, or when a [Requalify] or an
+    [inner_qualifier] would give two fields the same name.
 
     [plan] must yield a relation: a [Type_op], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
@@ -186,7 +192,7 @@ val format : Format.formatter -> t -> unit
     [Filter(predicate)], [Project(columns)], [IndexLookup(table, key=KEY)],
     [NestedLoopJoin(predicate)],
     [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)], with
-    [inner_predicate=...] added when there is one,
+    [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [RelationLiteral(columns=..., rows=N)], [Insert(table)]). [CrossProduct] is
     the only operator that renders bare, because its two children are themselves
     the interesting information. The output is for EXPLAIN-style debug printing

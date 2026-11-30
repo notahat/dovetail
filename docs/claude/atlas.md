@@ -75,7 +75,7 @@ listing the table names). **No `Join`** — a join is
 | `Project` | `eval_project.ml` | |
 | `CrossProduct` | `eval_cross_product.ml` | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
-| `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row; optional `inner_predicate` filters the inner rows found |
+| `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row; optional `inner_qualifier` renames the inner (`Translate` always sets it to `None` for now), and optional `inner_predicate` filters the inner rows found |
 | `Requalify` | `eval_requalify.ml` | `as` on a relation; replaces every field's qualifier |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
 | `Tables` | `eval_tables.ml` | a leaf; one row per table name |

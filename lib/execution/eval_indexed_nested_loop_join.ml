@@ -16,20 +16,28 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
    outer row's value at [outer_key_column]. Each outer row yields
    one combined row when the probe hits a row that satisfies
    [inner_predicate], and is dropped otherwise. The predicate is resolved
-   against the inner row kind and checked before the rows are combined, so
-   its names can't reach the outer row.
+   against the inner row kind, renamed by [inner_qualifier], and checked
+   before the rows are combined, so its names can't reach the outer row.
+   Renaming changes only the kind, not the rows.
    The combined kind and rows are ordered by [inner_position]:
    [`Left] puts inner first, [`Right] puts outer first. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
-    ~inner_table ~inner_predicate ~outer_key_column ~inner_position continue =
+    ~inner_table ~inner_qualifier ~inner_predicate ~outer_key_column
+    ~inner_position continue =
   let inner_stored_table = Table_access.find_table context inner_table in
-  let inner_kind = Storage.Table.kind inner_stored_table in
+  let table_row_kind = (Storage.Table.kind inner_stored_table).row_kind in
+  let inner_row_kind =
+    match inner_qualifier with
+    | None -> table_row_kind
+    | Some qualifier ->
+        Eval_requalify.requalify_row_kind ~qualifier table_row_kind
+  in
   let satisfies_inner_predicate =
     match inner_predicate with
     | None -> Fun.const true
     | Some predicate ->
         Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
-          inner_kind.row_kind predicate
+          inner_row_kind predicate
   in
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context outer
@@ -40,8 +48,8 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
   in
   let combined_row_kind =
     match inner_position with
-    | `Left -> inner_kind.row_kind @ outer_relation.kind.row_kind
-    | `Right -> outer_relation.kind.row_kind @ inner_kind.row_kind
+    | `Left -> inner_row_kind @ outer_relation.kind.row_kind
+    | `Right -> outer_relation.kind.row_kind @ inner_row_kind
   in
   let combined_kind : Relation.kind =
     { row_kind = combined_row_kind; refinements = [] }

@@ -165,6 +165,21 @@ let test_indexed_nested_loop_join_renders_its_inner_predicate () =
     \  FullScan(orders)\n"
     (format_to_string plan)
 
+let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
+  let plan : Physical.t =
+    indexed_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
+      ~inner_table:"users"
+      ~outer_key_column:
+        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+      ~inner_position:`Left orders_full_scan
+  in
+  Alcotest.(check string)
+    "inner_qualifier comes before inner_predicate"
+    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+     inner_position=Left, inner_qualifier=u, inner_predicate=id = 3)\n\
+    \  FullScan(orders)\n"
+    (format_to_string plan)
+
 let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
   let plan : Physical.t =
     indexed_join ~inner_predicate:(Exists orders_for_the_user)
@@ -317,6 +332,8 @@ let () =
             test_indexed_nested_loop_join_renders_with_inner_position_right;
           Alcotest.test_case "IndexedNestedLoopJoin renders its inner predicate"
             `Quick test_indexed_nested_loop_join_renders_its_inner_predicate;
+          Alcotest.test_case "IndexedNestedLoopJoin renders its inner qualifier"
+            `Quick test_indexed_nested_loop_join_renders_its_inner_qualifier;
           Alcotest.test_case
             "IndexedNestedLoopJoin renders each subquery after its outer" `Quick
             test_indexed_nested_loop_join_renders_each_subquery_after_its_outer;

@@ -220,6 +220,67 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
     [ order 0; order 1; order 2; order 4 ]
     rows
 
+(* The canonical join, with the probed users renamed to [u]. *)
+let renamed_indexed_join_plan ?inner_predicate () : Plan.Physical.t =
+  indexed_join ~inner_qualifier:"u" ?inner_predicate ~inner_table:"users"
+    ~outer_key_column:orders_user_id_column ~inner_position:`Left
+    (FullScan { table = "orders" })
+
+let u_id = expression_qualified_column ~qualifier:"u" ~name:"id"
+
+let test_indexed_join_inner_qualifier_renames_only_the_inner () =
+  let kind, rows = evaluate_against_fixture (renamed_indexed_join_plan ()) in
+  Alcotest.(check (list string))
+    "fields are u.* followed by orders.*"
+    [
+      "u.id";
+      "u.name";
+      "u.email";
+      "u.active";
+      "orders.id";
+      "orders.user_id";
+      "orders.description";
+      "orders.amount";
+    ]
+    (List.map Row.format_field_name kind.row_kind);
+  Alcotest.(check row_list_testable)
+    "the rows are unchanged" expected_user_then_order_rows rows
+
+let test_indexed_join_inner_predicate_uses_the_inner_qualifier () =
+  let inner_predicate =
+    expression_compare ~left:u_id ~operator:Greater
+      ~right:(expression_literal (Scalar.Int64 2L))
+  in
+  let _kind, rows =
+    evaluate_against_fixture (renamed_indexed_join_plan ~inner_predicate ())
+  in
+  let expected =
+    List.filteri
+      (fun index _row -> List.mem index [ 3; 4; 5 ])
+      expected_user_then_order_rows
+  in
+  Alcotest.(check row_list_testable)
+    "only Carol's and Eve's orders" expected rows
+
+(* The join runs inside [exists], once for each user. Its inner is [users]
+   too, but renamed to [u], so [users.id] is the enclosing user's id. A user
+   is kept when they have orders. *)
+let test_indexed_join_inner_qualifier_hides_the_table_name () =
+  let inner_predicate =
+    expression_compare ~left:u_id ~operator:Equal
+      ~right:(expression_qualified_column ~qualifier:"users" ~name:"id")
+  in
+  let join = renamed_indexed_join_plan ~inner_predicate () in
+  let _kind, rows =
+    evaluate_against_fixture
+      (Filter { input = FullScan { table = "users" }; predicate = Exists join })
+  in
+  let user index = List.nth expected_users_rows index in
+  Alcotest.(check row_list_testable)
+    "every user but Dave"
+    [ user 0; user 1; user 2; user 4 ]
+    rows
+
 let () =
   Alcotest.run "eval_indexed_nested_loop_join"
     [
@@ -249,5 +310,14 @@ let () =
             test_indexed_join_runs_a_subquery_in_the_inner_predicate;
           Alcotest.test_case "sees enclosing rows but not the outer row" `Quick
             test_indexed_join_inner_predicate_sees_enclosing_rows;
+        ] );
+      ( "inner qualifier",
+        [
+          Alcotest.test_case "renames only the inner" `Quick
+            test_indexed_join_inner_qualifier_renames_only_the_inner;
+          Alcotest.test_case "is the one the inner predicate uses" `Quick
+            test_indexed_join_inner_predicate_uses_the_inner_qualifier;
+          Alcotest.test_case "hides the table name from the inner predicate"
+            `Quick test_indexed_join_inner_qualifier_hides_the_table_name;
         ] );
     ]

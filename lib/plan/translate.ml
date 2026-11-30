@@ -291,6 +291,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
           {
             outer;
             inner_table = table;
+            inner_qualifier = None;
             inner_predicate;
             outer_key_column;
             inner_position;

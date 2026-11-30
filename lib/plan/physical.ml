@@ -10,6 +10,7 @@ type t =
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
+      inner_qualifier : string option;
       inner_predicate : t Expression.t option;
       outer_key_column : Row.column_reference;
       inner_position : [ `Left | `Right ];
@@ -59,20 +60,31 @@ let rec format_at formatter indent plan =
   | FullScan { table } ->
       Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
   | IndexedNestedLoopJoin
-      { outer; inner_table; inner_predicate; outer_key_column; inner_position }
-    ->
+      {
+        outer;
+        inner_table;
+        inner_qualifier;
+        inner_predicate;
+        outer_key_column;
+        inner_position;
+      } ->
       let inner_position_label =
         match inner_position with `Left -> "Left" | `Right -> "Right"
+      in
+      let format_inner_qualifier formatter qualifier =
+        Format.fprintf formatter ", inner_qualifier=%s" qualifier
       in
       let format_inner_predicate formatter predicate =
         Format.fprintf formatter ", inner_predicate=%a" Expression.format
           predicate
       in
       Format.fprintf formatter
-        "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s%a)@\n"
+        "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
         prefix inner_table
         (Row.format_column_reference outer_key_column)
         inner_position_label
+        (Format.pp_print_option format_inner_qualifier)
+        inner_qualifier
         (Format.pp_print_option format_inner_predicate)
         inner_predicate;
       format_at formatter (indent + 1) outer;
@@ -153,6 +165,14 @@ let lookup_table_kind ~catalog table =
 let concatenated_kind left_row_kind right_row_kind : Relation.kind =
   { row_kind = left_row_kind @ right_row_kind; refinements = [] }
 
+(* [kind] with every qualifier replaced by [qualifier], raising [Failure] if
+   that would give two fields the same name. *)
+let requalify_kind ~qualifier kind =
+  match Relation.requalify_kind ~qualifier kind with
+  | Ok kind -> kind
+  | Error detail ->
+      failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
+
 let rec kind_of ~catalog (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Result_kind.create_table
@@ -163,9 +183,16 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
   | Filter { input; _ } -> kind_of ~catalog input
   | FullScan { table } | IndexLookup { table; _ } ->
       lookup_table_kind ~catalog table
-  | IndexedNestedLoopJoin { outer; inner_table; inner_position; _ } -> (
+  | IndexedNestedLoopJoin
+      { outer; inner_table; inner_qualifier; inner_position; _ } -> (
       let outer_row_kind = (kind_of ~catalog outer).row_kind in
-      let inner_row_kind = (lookup_table_kind ~catalog inner_table).row_kind in
+      let table_kind = lookup_table_kind ~catalog inner_table in
+      let inner_kind =
+        match inner_qualifier with
+        | None -> table_kind
+        | Some qualifier -> requalify_kind ~qualifier table_kind
+      in
+      let inner_row_kind = inner_kind.row_kind in
       match inner_position with
       | `Left -> concatenated_kind inner_row_kind outer_row_kind
       | `Right -> concatenated_kind outer_row_kind inner_row_kind)
@@ -194,8 +221,5 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          [Typecheck] rejects a type input to every other operator, so no
          plan reaches this arm. *)
       assert false
-  | Requalify { input; qualifier } -> (
-      match Relation.requalify_kind ~qualifier (kind_of ~catalog input) with
-      | Ok kind -> kind
-      | Error detail ->
-          failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail))
+  | Requalify { input; qualifier } ->
+      requalify_kind ~qualifier (kind_of ~catalog input)
