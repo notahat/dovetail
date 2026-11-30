@@ -2,16 +2,17 @@
 
     The rewrite widens the existing
     [Restrict (CrossProduct (left, right), predicate)] arm: when one side is a
-    [Scan], possibly under a [Restrict], whose catalog schema has a
-    single-column [Int64] primary key, and the predicate contains a cross-side
-    equality naming that PK column on exactly one side, translate emits an
-    [IndexedNestedLoopJoin] streaming the other side. The side's own [Restrict]
-    becomes the inner predicate, unless it holds a subquery or can become an
-    [IndexLookup], which rule the side out. The join's predicate is flattened
-    into a conjunct list; the first PK-equality conjunct is folded into the
-    indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
-    other shape (no matching PK, any other side, no PK-equality conjunct) falls
-    through to {!Physical.NestedLoopJoin}.
+    [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
+    schema has a single-column [Int64] primary key, and the predicate contains a
+    cross-side equality naming that PK column on exactly one side, translate
+    emits an [IndexedNestedLoopJoin] streaming the other side. A renamed side's
+    PK has its new qualifier. The side's own [Restrict] becomes the inner
+    predicate, unless it holds a subquery or can become an [IndexLookup], which
+    rule the side out. The join's predicate is flattened into a conjunct list;
+    the first PK-equality conjunct is folded into the indexed join, and any
+    remaining conjuncts become a wrapping [Filter]. Every other shape (no
+    matching PK, any other side, no PK-equality conjunct) falls through to
+    {!Physical.NestedLoopJoin}.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -884,9 +885,89 @@ let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
        })
     physical
 
+let rename qualifier input : Logical.t = Requalify { input; qualifier }
+let u_id_column = qualified_row_column_reference ~qualifier:"u" ~name:"id"
+
+let u_id_equals_orders_user_id =
+  expression_compare ~left:(Column u_id_column) ~operator:Equal
+    ~right:(Column orders_user_id_column)
+
+let test_a_renamed_table_can_be_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on u_id_equals_orders_user_id (rename "u" users) orders)
+  in
+  Alcotest.(check physical_testable)
+    "the new name becomes the inner qualifier"
+    (indexed_join ~inner_qualifier:"u" ~inner_table:"users"
+       ~outer_key_column:orders_user_id_column ~inner_position:`Left
+       (FullScan { table = "orders" }))
+    physical
+
+let test_a_renamed_and_filtered_table_can_be_the_inner () =
+  let u_active = expression_qualified_column ~qualifier:"u" ~name:"active" in
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on u_id_equals_orders_user_id
+         (restrict u_active (rename "u" users))
+         orders)
+  in
+  Alcotest.(check physical_testable)
+    "the join has both a qualifier and a predicate"
+    (indexed_join ~inner_qualifier:"u" ~inner_predicate:u_active
+       ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_position:`Left
+       (FullScan { table = "orders" }))
+    physical
+
+(* Both sides are [users], so only the qualifiers tell them apart. *)
+let test_a_self_join_uses_the_renamed_side () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on
+         (expression_compare ~left:(Column users_id_column) ~operator:Equal
+            ~right:(Column u_id_column))
+         users (rename "u" users))
+  in
+  Alcotest.(check physical_testable)
+    "users streams, and u is looked up"
+    (indexed_join ~inner_qualifier:"u" ~inner_table:"users"
+       ~outer_key_column:users_id_column ~inner_position:`Right
+       (FullScan { table = "users" }))
+    physical
+
+(* Inside a subquery, [users.id] can belong to an enclosing row. It isn't the
+   renamed table's key. *)
+let test_a_renamed_table's_old_name_is_not_its_key () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id (rename "u" users) orders)
+  in
+  Alcotest.(check physical_testable)
+    "the condition stays in a NestedLoopJoin"
+    (Physical.NestedLoopJoin
+       {
+         left =
+           Requalify { input = FullScan { table = "users" }; qualifier = "u" };
+         right = FullScan { table = "orders" };
+         predicate = users_id_equals_orders_user_id;
+       })
+    physical
+
 let () =
   Alcotest.run "translate_indexed_nested_loop_join"
     [
+      ( "renamed inner",
+        [
+          Alcotest.test_case "a renamed table can be the inner" `Quick
+            test_a_renamed_table_can_be_the_inner;
+          Alcotest.test_case "a renamed and filtered table can be the inner"
+            `Quick test_a_renamed_and_filtered_table_can_be_the_inner;
+          Alcotest.test_case "a self-join uses the renamed side" `Quick
+            test_a_self_join_uses_the_renamed_side;
+          Alcotest.test_case "a renamed table's old name isn't its key" `Quick
+            test_a_renamed_table's_old_name_is_not_its_key;
+        ] );
       ( "filtered inner",
         [
           Alcotest.test_case "a filtered table can be the inner" `Quick

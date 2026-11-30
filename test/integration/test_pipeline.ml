@@ -300,6 +300,39 @@ let test_join_with_a_filtered_inner_applies_its_restrict () =
         (List.map (List.nth expected_join_rows) [ 3; 4; 5 ])
         rows)
 
+let test_join_with_a_renamed_and_filtered_inner_applies_its_restrict () =
+  with_query_result
+    "(users as u) | restrict u.active | join orders, on: u.id = orders.user_id"
+    (fun rows ->
+      Alcotest.(check row_list_testable)
+        "only Alice's and Carol's orders"
+        (List.map (List.nth expected_join_rows) [ 0; 1; 3; 4 ])
+        rows)
+
+let test_self_join_pairs_each_row_with_the_row_its_column_names () =
+  with_query_result "join orders, (orders as o), on: orders.user_id = o.id"
+    (fun rows ->
+      let pair order_index other_index =
+        Array.append
+          (List.nth expected_orders_rows order_index)
+          (List.nth expected_orders_rows other_index)
+      in
+      Alcotest.(check row_list_testable)
+        "each order with the order whose id is its user_id"
+        [ pair 0 0; pair 1 0; pair 2 1; pair 3 2; pair 4 2; pair 5 4 ]
+        rows)
+
+(* [users.id] is the enclosing user's id, not the renamed table's key. If the
+   join used it as the key, every user would be kept. *)
+let test_renamed_table's_old_name_means_the_enclosing_row () =
+  with_query_result
+    "users | restrict exists((join (users as u), orders, on: users.id = \
+     orders.user_id))" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "every user but Dave"
+        (List.map (List.nth expected_users_rows) [ 0; 1; 2; 4 ])
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -685,6 +718,19 @@ let () =
         [
           Alcotest.test_case "a join with a filtered inner applies its restrict"
             `Quick test_join_with_a_filtered_inner_applies_its_restrict;
+        ] );
+      ( "renamed inner",
+        [
+          Alcotest.test_case
+            "a join with a renamed and filtered inner applies its restrict"
+            `Quick
+            test_join_with_a_renamed_and_filtered_inner_applies_its_restrict;
+          Alcotest.test_case
+            "a self-join pairs each row with the row its column names" `Quick
+            test_self_join_pairs_each_row_with_the_row_its_column_names;
+          Alcotest.test_case
+            "a renamed table's old name means the enclosing row" `Quick
+            test_renamed_table's_old_name_means_the_enclosing_row;
         ] );
       ( "type",
         [

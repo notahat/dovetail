@@ -210,6 +210,9 @@ Two more rules, found while doing 3c, also stop queries doing more work:
   and filtered. The rule for `IndexLookup` can't apply to renamed tables until
   5a makes them key lookups. It then applies without any more code, because
   `inner_candidate` looks at the translated plan. 5a has a test for it.
+  **Done**, so step 3 is done. Tests also check that the table's own name
+  isn't taken for the renamed table's key. In a subquery it can mean the
+  enclosing row, and using it as the key would give wrong rows.
 
 3b and 3d may each touch slightly more than five files, because adding a
 field affects the plan, its printing, evaluation and tests. Most of those

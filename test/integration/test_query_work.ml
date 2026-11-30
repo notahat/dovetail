@@ -62,9 +62,35 @@ let test_join_runs_a_side's_subquery_once_per_row_of_that_side () =
     "join (users | restrict exists(orders)), orders, on: users.id = \
      orders.user_id"
 
+let check_does_a_lookup_per_order query =
+  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
+    ~row_pairs:0 query
+
+let test_join_with_a_renamed_inner_considers_no_pairs () =
+  check_does_a_lookup_per_order
+    "(users as u) | join orders, on: u.id = orders.user_id"
+
+let test_join_with_a_renamed_and_filtered_inner_considers_no_pairs () =
+  check_does_a_lookup_per_order
+    "(users as u) | restrict u.active | join orders, on: u.id = orders.user_id"
+
+let test_self_join_considers_no_pairs () =
+  check_does_a_lookup_per_order
+    "join orders, (orders as o), on: orders.user_id = o.id"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "renamed inner",
+        [
+          Alcotest.test_case "a join with a renamed inner considers no pairs"
+            `Quick test_join_with_a_renamed_inner_considers_no_pairs;
+          Alcotest.test_case
+            "a join with a renamed and filtered inner considers no pairs" `Quick
+            test_join_with_a_renamed_and_filtered_inner_considers_no_pairs;
+          Alcotest.test_case "a self-join considers no pairs" `Quick
+            test_self_join_considers_no_pairs;
+        ] );
       ( "filtered inner",
         [
           Alcotest.test_case "a join with a filtered inner considers no pairs"

@@ -89,31 +89,38 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~table ~predicate =
                        }))))
 
 (* A side of a join that an indexed join could use as its inner: a table with
-   a single-column [Int64] primary key, and the predicate that filters it, if
-   there is one. *)
+   a single-column [Int64] primary key, the qualifier that renames it, if
+   there is one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
   table : string;
   primary_key_name : string;
+  inner_qualifier : string option;
   inner_predicate : Physical.t Expression.t option;
 }
 
-(* [side] as an inner candidate, if it's a full scan of a suitable table, or a
-   filter over one. Matching the translated side rules out one whose restrict
-   became an [IndexLookup]: it's cheaper to look up that one row than to probe
-   the table for every outer row. A filter with a subquery is ruled out too:
-   it runs the subquery once per row of the table, but as an inner predicate
-   it would run once per probe that hits, which can be far more often. *)
+(* [side] as an inner candidate, if it's a full scan of a suitable table, with
+   at most a rename over that and a filter over both. Matching the translated
+   side rules out one whose restrict became an [IndexLookup]: it's cheaper to
+   look up that one row than to probe the table for every outer row. A filter
+   with a subquery is ruled out too: it runs the subquery once per row of the
+   table, but as an inner predicate it would run once per probe that hits,
+   which can be far more often. *)
 let inner_candidate ~catalog (side : Physical.t) =
-  let candidate table inner_predicate =
+  let unfiltered_side, inner_predicate =
+    match side with
+    | Filter { input; predicate } when Expression.subqueries predicate = [] ->
+        (input, Some predicate)
+    | _ -> (side, None)
+  in
+  let candidate table inner_qualifier =
     Option.bind (catalog table) single_int64_primary_key
     |> Option.map (fun primary_key_name ->
-        { table; primary_key_name; inner_predicate })
+        { table; primary_key_name; inner_qualifier; inner_predicate })
   in
-  match side with
+  match unfiltered_side with
   | FullScan { table } -> candidate table None
-  | Filter { input = FullScan { table }; predicate }
-    when Expression.subqueries predicate = [] ->
-      candidate table (Some predicate)
+  | Requalify { input = FullScan { table }; qualifier } ->
+      candidate table (Some qualifier)
   | _ -> None
 
 (* [candidate], unless a predicate filters it. *)
@@ -122,14 +129,21 @@ let only_unfiltered candidate =
   | Some { inner_predicate = None; _ } -> candidate
   | Some { inner_predicate = Some _; _ } | None -> None
 
-(* True if [reference] is qualified to [table] and names [primary_key_name].
+(* True if [reference] names the primary key of [candidate]. A renamed table's
+   key has its new qualifier: in a subquery, the table's own name can mean an
+   enclosing row instead.
+
    The rewrite requires qualified references: a bare column couldn't be
    reliably attributed to a side of the cross product without resolving
    against a combined schema, and the canonical join queries already
    produce qualified references from the parser. *)
-let column_references_table_primary_key ~table ~primary_key_name
+let column_references_candidate_primary_key candidate
     (reference : Row.column_reference) =
-  reference.qualifier = Some table && reference.name = primary_key_name
+  let qualifier =
+    Option.value candidate.inner_qualifier ~default:candidate.table
+  in
+  reference.qualifier = Some qualifier
+  && reference.name = candidate.primary_key_name
 
 (* Recognise [predicate] as a column-on-column equality where exactly one
    side is the candidate inner's PK column. Returns the *other* column
@@ -137,8 +151,7 @@ let column_references_table_primary_key ~table ~primary_key_name
    neither or both sides match -- "both" rules out a self-join equality
    like [users.id = users.id]. Called once per conjunct by the partition
    walk below, so [predicate] here is always a single conjunct. *)
-let try_join_pk_column_equality ~table ~primary_key_name
-    (predicate : Logical.t Expression.t) =
+let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
       {
@@ -147,12 +160,10 @@ let try_join_pk_column_equality ~table ~primary_key_name
         right = Column right_reference;
       } ->
       let left_is_pk =
-        column_references_table_primary_key ~table ~primary_key_name
-          left_reference
+        column_references_candidate_primary_key candidate left_reference
       in
       let right_is_pk =
-        column_references_table_primary_key ~table ~primary_key_name
-          right_reference
+        column_references_candidate_primary_key candidate right_reference
       in
       if left_is_pk && not right_is_pk then Some right_reference
       else if right_is_pk && not left_is_pk then Some left_reference
@@ -189,8 +200,8 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
   let try_candidate candidate ~outer =
     match candidate with
     | None -> None
-    | Some ({ table; primary_key_name; _ } as inner) -> (
-        match try_join_pk_column_equality ~table ~primary_key_name conjunct with
+    | Some inner -> (
+        match try_join_pk_column_equality inner conjunct with
         | Some outer_key_column when has_column outer outer_key_column ->
             Some (inner, outer_key_column)
         | Some _ | None -> None)
@@ -281,7 +292,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
   | Some
       {
         outer;
-        inner = { table; inner_predicate; _ };
+        inner = { table; inner_qualifier; inner_predicate; _ };
         outer_key_column;
         inner_position;
         residual_conjuncts;
@@ -291,7 +302,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
           {
             outer;
             inner_table = table;
-            inner_qualifier = None;
+            inner_qualifier;
             inner_predicate;
             outer_key_column;
             inner_position;
