@@ -1,5 +1,5 @@
-(** Tests for [Expression.map_subqueries], [Expression.subqueries] and
-    [Expression.columns]. *)
+(** Tests for [Expression.map_subqueries], [Expression.subqueries],
+    [Expression.columns] and [Expression.map_columns]. *)
 
 open Dovetail_core
 open Test_helpers
@@ -115,9 +115,88 @@ let test_columns_is_empty_without_direct_columns () =
              right = Literal (Scalar.Int64 1L);
            } ))
 
+(* Put [reference] in table [t], whatever its qualifier was. *)
+let qualify_with_t (reference : Row.column_reference) =
+  { reference with qualifier = Some "t" }
+
+let test_map_columns_maps_every_column () =
+  let expression : int Expression.t =
+    Or
+      ( Compare
+          {
+            left = expression_qualified_column ~qualifier:"users" ~name:"id";
+            operator = Less;
+            right = expression_column "user_id";
+          },
+        And
+          ( Not (expression_column "active"),
+            Compare
+              {
+                left = Literal (Scalar.Int64 1L);
+                operator = Equal;
+                right = expression_column "amount";
+              } ) )
+  in
+  Alcotest.(check string)
+    "the same expression, with new references"
+    "t.id < t.user_id or not t.active and 1 = t.amount"
+    (format_to_string (Expression.map_columns qualify_with_t expression))
+
+let test_map_columns_can_swap_two_names () =
+  let swap (reference : Row.column_reference) =
+    match reference.name with
+    | "active" -> { reference with name = "admin" }
+    | "admin" -> { reference with name = "active" }
+    | _ -> reference
+  in
+  let expression : int Expression.t =
+    And (expression_column "active", Not (expression_column "admin"))
+  in
+  Alcotest.(check string)
+    "each name becomes the other" "admin and not active"
+    (format_to_string (Expression.map_columns swap expression))
+
+let test_map_columns_maps_an_in_value () =
+  let expression : int Expression.t =
+    In { value = expression_column "id"; subquery = 1 }
+  in
+  Alcotest.(check string)
+    "the value's column is mapped" "t.id in (...)"
+    (format_to_string (Expression.map_columns qualify_with_t expression))
+
+let test_map_columns_keeps_subqueries () =
+  let expression : int Expression.t =
+    And
+      ( Exists 1,
+        Compare
+          {
+            left = Only 2;
+            operator = Equal;
+            right = In { value = expression_column "id"; subquery = 3 };
+          } )
+  in
+  let mapped = Expression.map_columns qualify_with_t expression in
+  Alcotest.(check string)
+    "the same expression, with a new reference"
+    "exists(...) and only(...) = (t.id in (...))" (format_to_string mapped);
+  Alcotest.(check (list int))
+    "the same subqueries" [ 1; 2; 3 ]
+    (Expression.subqueries mapped)
+
 let () =
   Alcotest.run "expression"
     [
+      ( "map_columns",
+        [
+          Alcotest.test_case "maps every column" `Quick
+            test_map_columns_maps_every_column;
+          Alcotest.test_case "can swap two names" `Quick
+            test_map_columns_can_swap_two_names;
+          Alcotest.test_case "maps the columns in an in's value" `Quick
+            test_map_columns_maps_an_in_value;
+          Alcotest.test_case "keeps subqueries" `Quick
+            test_map_columns_keeps_subqueries;
+        ] );
       ( "map_subqueries",
         [
           Alcotest.test_case "keeps an expression without subqueries" `Quick

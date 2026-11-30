@@ -51,6 +51,18 @@ let rec columns = function
   | Not operand | In { value = operand; _ } -> columns operand
   | Literal _ | Exists _ | Only _ -> []
 
+let rec map_columns map_reference expression =
+  let map = map_columns map_reference in
+  match expression with
+  | Column reference -> Column (map_reference reference)
+  | Compare { left; operator; right } ->
+      Compare { left = map left; operator; right = map right }
+  | And (left, right) -> And (map left, map right)
+  | Or (left, right) -> Or (map left, map right)
+  | Not operand -> Not (map operand)
+  | In { value; subquery } -> In { value = map value; subquery }
+  | Literal _ | Exists _ | Only _ -> expression
+
 let rec flatten_conjunction = function
   | And (left, right) -> flatten_conjunction left @ flatten_conjunction right
   | conjunct -> [ conjunct ]

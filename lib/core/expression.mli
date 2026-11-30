@@ -94,6 +94,15 @@ val columns : 'plan t -> Row.column_reference list
     [expression] is evaluated against. So the list only covers everything
     [expression] reads from that row when {!subqueries} is empty. *)
 
+val map_columns :
+  (Row.column_reference -> Row.column_reference) -> 'plan t -> 'plan t
+(** [map_columns map_reference expression] rebuilds [expression] with each
+    reference that {!columns} lists passed through [map_reference]. Each is
+    mapped once, so swapping two names works. References inside a subquery's
+    plan are left alone, even those that refer to the row [expression] is
+    evaluated against. So this only renames everything [expression] reads from
+    that row when {!subqueries} is empty. *)
+
 val flatten_conjunction : 'plan t -> 'plan t list
 (** [flatten_conjunction expression] lists the conjuncts of [expression], the
     parts joined by [and], from left to right. However the [and]s are nested,

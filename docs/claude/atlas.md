@@ -41,6 +41,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists`, `In` and `Only` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |
 | Comparison operators; literal/column leaves; and/or/not | `Expression.{comparison_operator,Literal,Column,And,Or,Not}` |
 | Columns / subqueries an expression uses directly | `Expression.columns` / `Expression.subqueries` (neither looks inside a subquery's plan) |
+| Rename the columns an expression uses directly | `Expression.map_columns` (doesn't look inside a subquery's plan either) |
 | Split a predicate at its `and`s / join the parts again | `Expression.flatten_conjunction` / `build_conjunction` |
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Value of an expression outside any row | `Eval_expression.evaluate` (`execution/eval_expression.ml`) |

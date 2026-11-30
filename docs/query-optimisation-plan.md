@@ -285,7 +285,12 @@ use a key lookup there.
   column's position in the projected row, and the item at that position gives
   its name below. Tests include a renamed attribute, two swapped names, and a
   column from an enclosing row, which must not move. End-to-end,
-  `users | project id, name | restrict id = 1` does one key lookup.
+  `users | project id, name | restrict id = 1` does one key lookup. Together
+  with the function that renames a conjunct's columns, this would be about 11
+  files and 280 lines, so it's two commits:
+  - **5b-1. Add `Expression.map_columns`**, which 5c needs too. Unit tests
+    only. **Done.**
+  - **5b-2. Move the conjuncts**, with everything above.
 - **5c. Push conjuncts through `as`, except over a bare table.** Each
   column's position is the same above and below the `as`, so the field below
   gives its old name. Tests include:
