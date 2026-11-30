@@ -44,6 +44,15 @@ let rec subqueries = function
   | Exists plan | Only plan -> [ plan ]
   | In { value; subquery } -> subqueries value @ [ subquery ]
 
+let rec flatten_conjunction = function
+  | And (left, right) -> flatten_conjunction left @ flatten_conjunction right
+  | conjunct -> [ conjunct ]
+
+let build_conjunction = function
+  | [] -> None
+  | first :: rest ->
+      Some (List.fold_left (fun left right -> And (left, right)) first rest)
+
 let render_operator = function
   | Equal -> "="
   | NotEqual -> "<>"

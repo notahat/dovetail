@@ -37,17 +37,6 @@ let try_primary_key_equality_literal ~table ~primary_key_name
       Some key
   | _ -> None
 
-(* Flatten a conjunction tree into a list of leaf conjuncts, in
-   left-to-right order. [And] nodes nest arbitrarily -- both
-   [(a And b) And c] and [a And (b And c)] flatten to [[a; b; c]] -- so
-   the partitioning step below sees a flat list regardless of how the
-   parser associated the [and]s. Non-[And] expressions return as a
-   single-element list. *)
-let rec flatten_conjunction (expression : Logical.t Expression.t) =
-  match expression with
-  | And (left, right) -> flatten_conjunction left @ flatten_conjunction right
-  | leaf -> [ leaf ]
-
 (* Walk [conjuncts] in order looking for the first PK-equality with an
    [Int64] literal. If found, return the literal key plus the remaining
    conjuncts (with the matching one removed, order otherwise preserved).
@@ -67,18 +56,6 @@ let partition_primary_key_conjunct ~table ~primary_key_name conjuncts =
   in
   walk [] conjuncts
 
-(* Fold a non-empty list of conjuncts back into a left-associative [And]
-   tree, mirroring how the parser produces left-associative [and] chains.
-   Returns [None] for the empty list so the caller can omit the wrapping
-   [Filter] when every conjunct has been absorbed into the [IndexLookup]. *)
-let build_conjunction = function
-  | [] -> None
-  | first :: rest ->
-      Some
-        (List.fold_left
-           (fun left right : Logical.t Expression.t -> And (left, right))
-           first rest)
-
 (* Rewrite rule: collapse [Restrict (Scan table, predicate)] into an
    [IndexLookup] (optionally wrapped in a [Filter] carrying the other
    conjuncts) when [predicate] contains an equality between the scanned
@@ -94,14 +71,14 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~table ~predicate =
       match single_int64_primary_key kind with
       | None -> None
       | Some primary_key_name -> (
-          let conjuncts = flatten_conjunction predicate in
+          let conjuncts = Expression.flatten_conjunction predicate in
           match
             partition_primary_key_conjunct ~table ~primary_key_name conjuncts
           with
           | None -> None
           | Some (key, residual_conjuncts) -> (
               let lookup = Physical.IndexLookup { table; key } in
-              match build_conjunction residual_conjuncts with
+              match Expression.build_conjunction residual_conjuncts with
               | None -> Some lookup
               | Some residual ->
                   Some
@@ -266,7 +243,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
     let side_kind = Physical.kind_of ~catalog side in
     Result.is_ok (Row.find_field side_kind.row_kind reference)
   in
-  let conjuncts = flatten_conjunction predicate in
+  let conjuncts = Expression.flatten_conjunction predicate in
   match
     partition_join_pk_conjunct ~left:translated_left ~right:translated_right
       ~left_candidate ~right_candidate ~has_column conjuncts
@@ -284,7 +261,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
         Physical.IndexedNestedLoopJoin
           { outer; inner_table; outer_key_column; inner_position }
       in
-      match build_conjunction residual_conjuncts with
+      match Expression.build_conjunction residual_conjuncts with
       | None -> Some join
       | Some residual ->
           Some

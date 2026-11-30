@@ -108,7 +108,7 @@ or the duplicate key check in `insert`. They belong in `execution`, because
 
 - **2a. Move the conjunction helpers into `Expression`** (refactor).
   `flatten_conjunction` and `build_conjunction` move out of `Translate`, since
-  `Simplify` needs them too.
+  `Simplify` needs them too. **Done.**
 - **2b. Add `Simplify`, which merges adjacent restricts.** Unit tests cover
   three restricts in a row, the order of the predicates, and restricts inside
   subqueries and the sources of `insert` and `create`. Nothing calls it yet.

@@ -87,6 +87,18 @@ val subqueries : 'plan t -> 'plan list
     right, as plan printing shows them. Subqueries nested inside a subquery's
     own plan are not included. *)
 
+val flatten_conjunction : 'plan t -> 'plan t list
+(** [flatten_conjunction expression] lists the conjuncts of [expression], the
+    parts joined by [and], from left to right. However the [and]s are nested,
+    the list is flat: [(a and b) and c] and [a and (b and c)] both give
+    [[a; b; c]]. An expression that isn't an [and] is its own only conjunct. *)
+
+val build_conjunction : 'plan t list -> 'plan t option
+(** [build_conjunction conjuncts] joins [conjuncts] with [and], keeping their
+    order and nesting to the left as the parsers do. It is [None] when there are
+    no conjuncts, so the caller can leave out the operator that would have held
+    them. *)
+
 val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
     [expression] to [formatter]. Column references render in the dotted form
