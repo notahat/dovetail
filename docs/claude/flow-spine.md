@@ -77,7 +77,8 @@ conjuncts into the sides of cross products, using the same catalog snapshot as
 typecheck to find each side's columns. `--show-logical` prints the plan from before typecheck, so it doesn't show
 this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural operators pass through; the interesting work is the
 PK-aware rewrites:
-- `Restrict(Scan, pk = K)` → `IndexLookup`
+- `Restrict(Scan, pk = K)` → `IndexLookup`, under a `Requalify` if the table
+  is renamed
 - `Restrict(CrossProduct, pred)` → `NestedLoopJoin`, folded to
   `IndexedNestedLoopJoin` when the join key is a PK
 

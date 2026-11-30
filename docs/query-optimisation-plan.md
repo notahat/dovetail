@@ -277,6 +277,10 @@ use a key lookup there.
   - a correlated subquery over `users as u`, where `users.id = 1` means the
     enclosing row and must not become a lookup
   - a join whose renamed side has a key lookup, which must not be the inner.
+
+  **Done.** As expected, the join rule needed no code of its own. Step 4 moves
+  a restrict on `u.id` above a join down to the renamed table, so that becomes
+  a key lookup too.
 - **5b. Push conjuncts through `project`.** `Row.find_field` finds each
   column's position in the projected row, and the item at that position gives
   its name below. Tests include a renamed attribute, two swapped names, and a

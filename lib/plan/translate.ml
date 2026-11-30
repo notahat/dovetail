@@ -1,16 +1,16 @@
 open Dovetail_core
 
 (* Match a column reference against the scanned table's primary-key column.
-   A bare reference ([{ qualifier = None; name }]) matches if [name] is the
-   PK column's name; a qualified reference ([{ qualifier = Some q; name }])
-   matches only when [q] is the scanned table's name. *)
-let column_is_primary_key ~table ~primary_key_name
+   [table_qualifier] is the qualifier the table's columns have: its new one if
+   it's renamed, or its name if not. A bare reference matches if its name is
+   the PK column's name; a qualified one must also have [table_qualifier]. *)
+let column_is_primary_key ~table_qualifier ~primary_key_name
     (reference : Row.column_reference) =
   reference.name = primary_key_name
   &&
   match reference.qualifier with
   | None -> true
-  | Some qualifier -> qualifier = table
+  | Some qualifier -> qualifier = table_qualifier
 
 (* If [kind] has a single-column [Int64] primary key, return the PK column's
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None] --
@@ -22,18 +22,18 @@ let single_int64_primary_key (kind : Relation.kind) =
 
 (* Recognise [predicate] as a PK-equality with an [Int64] literal and pull
    the literal out. Both [pk = K] and [K = pk] match. The column reference
-   may be bare or qualified to the scanned table; any other qualifier is a
+   may be bare or qualified with [table_qualifier]; any other qualifier is a
    non-match. *)
-let try_primary_key_equality_literal ~table ~primary_key_name
+let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
     (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
       { left = Column reference; operator = Equal; right = Literal (Int64 key) }
-    when column_is_primary_key ~table ~primary_key_name reference ->
+    when column_is_primary_key ~table_qualifier ~primary_key_name reference ->
       Some key
   | Compare
       { left = Literal (Int64 key); operator = Equal; right = Column reference }
-    when column_is_primary_key ~table ~primary_key_name reference ->
+    when column_is_primary_key ~table_qualifier ~primary_key_name reference ->
       Some key
   | _ -> None
 
@@ -44,40 +44,60 @@ let try_primary_key_equality_literal ~table ~primary_key_name
    the first is folded into the lookup, the rest stay in the residual --
    the runtime [Filter] will then evaluate them against the fetched row,
    which is correct even when the constants disagree. *)
-let partition_primary_key_conjunct ~table ~primary_key_name conjuncts =
+let partition_primary_key_conjunct ~table_qualifier ~primary_key_name conjuncts
+    =
   let rec walk before = function
     | [] -> None
     | conjunct :: after -> (
         match
-          try_primary_key_equality_literal ~table ~primary_key_name conjunct
+          try_primary_key_equality_literal ~table_qualifier ~primary_key_name
+            conjunct
         with
         | Some key -> Some (key, List.rev_append before after)
         | None -> walk (conjunct :: before) after)
   in
   walk [] conjuncts
 
-(* Rewrite rule: collapse [Restrict (Scan table, predicate)] into an
-   [IndexLookup] (optionally wrapped in a [Filter] carrying the other
-   conjuncts) when [predicate] contains an equality between the scanned
-   table's [Int64] primary key and a literal. Returns [None] when any
-   precondition fails (no catalog entry, composite or non-[Int64] PK, no
-   PK-equality conjunct); the caller then falls back to
-   [Filter (FullScan ...)]. [translate_predicate] turns the residual
-   conjuncts into a physical expression. *)
-let rewrite_point_lookup ~translate_predicate ~catalog ~table ~predicate =
-  match catalog table with
+(* If [input] is just a table, return its name, along with its new qualifier
+   if it's renamed. *)
+let scanned_table (input : Logical.t) =
+  match input with
+  | Scan { table } -> Some (table, None)
+  | Requalify { input = Scan { table }; qualifier } ->
+      Some (table, Some qualifier)
+  | _ -> None
+
+(* Rewrite rule: collapse [Restrict (input, predicate)] into an [IndexLookup]
+   when [input] is a table, renamed or not, and [predicate] contains an
+   equality between the table's [Int64] primary key and a literal. A renamed
+   table's lookup is wrapped in a [Requalify]. Any other conjuncts go in a
+   [Filter] above that, because they use the new qualifier. Returns [None]
+   when any precondition fails (not a table, no catalog entry, composite or
+   non-[Int64] PK, no PK-equality conjunct); the caller then falls back to a
+   [Filter] over the translated input. [translate_predicate] turns the
+   residual conjuncts into a physical expression. *)
+let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
+  match scanned_table input with
   | None -> None
-  | Some kind -> (
-      match single_int64_primary_key kind with
+  | Some (table, new_qualifier) -> (
+      match Option.bind (catalog table) single_int64_primary_key with
       | None -> None
       | Some primary_key_name -> (
+          let table_qualifier = Option.value new_qualifier ~default:table in
           let conjuncts = Expression.flatten_conjunction predicate in
           match
-            partition_primary_key_conjunct ~table ~primary_key_name conjuncts
+            partition_primary_key_conjunct ~table_qualifier ~primary_key_name
+              conjuncts
           with
           | None -> None
           | Some (key, residual_conjuncts) -> (
-              let lookup = Physical.IndexLookup { table; key } in
+              let table_lookup = Physical.IndexLookup { table; key } in
+              let lookup =
+                match new_qualifier with
+                | None -> table_lookup
+                | Some qualifier ->
+                    Physical.Requalify { input = table_lookup; qualifier }
+              in
               match Expression.build_conjunction residual_conjuncts with
               | None -> Some lookup
               | Some residual ->
@@ -335,28 +355,19 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
       | None ->
           NestedLoopJoin
             { left; right; predicate = translate_predicate predicate })
-  (* PK point-lookup rewrite: fires when [predicate] is a bare equality
-     between the scanned table's PK column and an [Int64] literal. Falls
-     through to the general [Filter (FullScan ...)] form when the catalog
-     doesn't recognise the table, the PK isn't a single [Int64] column, or
-     the predicate isn't shaped right. *)
-  | Restrict { input = Scan { table }; predicate } -> (
+  (* Use a key lookup if [input] is a table and [predicate] gives its key;
+     otherwise, filter [input]. *)
+  | Restrict { input; predicate } -> (
       match
-        rewrite_point_lookup ~translate_predicate ~catalog ~table ~predicate
+        rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate
       with
       | Some plan -> plan
       | None ->
           Filter
             {
-              input = FullScan { table };
+              input = translate_relation ~catalog input;
               predicate = translate_predicate predicate;
             })
-  | Restrict { input; predicate } ->
-      Filter
-        {
-          input = translate_relation ~catalog input;
-          predicate = translate_predicate predicate;
-        }
   | Project { input; columns } ->
       Project { input = translate_relation ~catalog input; columns }
   | CrossProduct { left; right } ->

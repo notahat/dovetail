@@ -22,7 +22,10 @@ val translate :
     [Project] to [Project]; [CrossProduct] to [CrossProduct]. The first
     non-structural rewrite is [Restrict (CrossProduct (L, R), pred)] ->
     [NestedLoopJoin (L, R, pred)]. The [IndexLookup] rewrite on
-    [Restrict (Scan t, pk = K)] is why the catalog handle is needed.
+    [Restrict (Scan t, pk = K)] is why the catalog handle is needed. It also
+    works when [t] is renamed, giving a [Requalify] over the [IndexLookup]. The
+    key must then be bare or have the new qualifier: in a subquery, [t]'s own
+    name can mean an enclosing row.
 
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the

@@ -2,9 +2,11 @@
 
     The rewrite folds [Restrict (Scan t, pk = K)] into a single
     {!Physical.IndexLookup} when the catalog says [t] has a single-column
-    [Int64] primary key and the predicate is a bare PK-equality with an [Int64]
-    literal. Every other shape falls through to the existing
-    [Filter (FullScan ...)] form.
+    [Int64] primary key and one of the predicate's conjuncts is a PK-equality
+    with an [Int64] literal. A [Requalify] over the [Scan] stays, above the
+    lookup, and its qualifier replaces the table's name in the PK-equality. Any
+    other conjuncts go in a [Filter] above both. Every other shape falls through
+    to a [Filter] over the [FullScan].
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; a single end-to-end pipeline test threads through the real
@@ -375,6 +377,64 @@ let test_missing_pk_does_not_fold () =
        { input = Physical.FullScan { table = "users" }; predicate })
     physical
 
+let renamed_users_restricted_by predicate : Logical.t =
+  Restrict
+    {
+      input = Requalify { input = Scan { table = "users" }; qualifier = "u" };
+      predicate;
+    }
+
+let qualified_id_equals_five qualifier =
+  expression_compare
+    ~left:(expression_qualified_column ~qualifier ~name:"id")
+    ~operator:Equal
+    ~right:(expression_literal (Scalar.Int64 5L))
+
+let renamed_lookup : Physical.t =
+  Requalify
+    { input = IndexLookup { table = "users"; key = 5L }; qualifier = "u" }
+
+let test_renamed_table's_key_folds () =
+  let logical = renamed_users_restricted_by (qualified_id_equals_five "u") in
+  let physical = Translate.translate ~catalog:users_catalog logical in
+  Alcotest.(check physical_testable)
+    "the lookup goes below the rename" renamed_lookup physical
+
+let test_renamed_table's_bare_key_folds () =
+  let logical = renamed_users_restricted_by (id_equals_int64_literal 5L) in
+  let physical = Translate.translate ~catalog:users_catalog logical in
+  Alcotest.(check physical_testable)
+    "a bare id is the renamed table's key" renamed_lookup physical
+
+(* The other conjuncts use the new name, so they can't go below the rename. *)
+let test_renamed_table's_other_conjuncts_stay_above_the_rename () =
+  let u_active = expression_qualified_column ~qualifier:"u" ~name:"active" in
+  let logical =
+    renamed_users_restricted_by
+      (expression_and ~left:u_active ~right:(qualified_id_equals_five "u"))
+  in
+  let physical = Translate.translate ~catalog:users_catalog logical in
+  Alcotest.(check physical_testable)
+    "Filter(u.active, Requalify(u, IndexLookup(users, 5)))"
+    (Filter { input = renamed_lookup; predicate = u_active })
+    physical
+
+(* Inside a subquery, [users.id] can belong to an enclosing row. It isn't the
+   renamed table's key. *)
+let test_renamed_table's_old_name_does_not_fold () =
+  let predicate = qualified_id_equals_five "users" in
+  let logical = renamed_users_restricted_by predicate in
+  let physical = Translate.translate ~catalog:users_catalog logical in
+  Alcotest.(check physical_testable)
+    "stays as Filter(Requalify(FullScan))"
+    (Filter
+       {
+         input =
+           Requalify { input = FullScan { table = "users" }; qualifier = "u" };
+         predicate;
+       })
+    physical
+
 let test_index_lookup_pipeline_yields_one_row () =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
@@ -456,6 +516,18 @@ let () =
             test_string_pk_does_not_fold;
           Alcotest.test_case "table with no primary key does not fold" `Quick
             test_missing_pk_does_not_fold;
+        ] );
+      ( "renamed table",
+        [
+          Alcotest.test_case "a renamed table's key folds" `Quick
+            test_renamed_table's_key_folds;
+          Alcotest.test_case "a renamed table's bare key folds" `Quick
+            test_renamed_table's_bare_key_folds;
+          Alcotest.test_case
+            "a renamed table's other conjuncts stay above the rename" `Quick
+            test_renamed_table's_other_conjuncts_stay_above_the_rename;
+          Alcotest.test_case "a renamed table's old name does not fold" `Quick
+            test_renamed_table's_old_name_does_not_fold;
         ] );
       ( "pipeline",
         [

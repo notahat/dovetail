@@ -387,6 +387,25 @@ let test_conditions_above_nested_products_all_apply () =
         "each order with its user and the user whose id is its id"
         expected_nested_join_rows rows)
 
+let test_restrict_on_a_renamed_table's_key_applies_every_conjunct () =
+  with_query_result "(users as u) | restrict u.id = 1 and u.active" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice is active"
+        [ List.nth expected_users_rows 0 ]
+        rows);
+  with_query_result "(users as u) | restrict u.id = 2 and u.active" (fun rows ->
+      Alcotest.(check row_list_testable) "Bob is not active" [] rows)
+
+(* [users.id] is the enclosing user's id, not the renamed table's key. If it
+   were used for a key lookup, every user would be kept. *)
+let test_restrict_on_a_renamed_table's_old_name_uses_the_enclosing_row () =
+  with_query_result
+    "users | restrict exists((users as u) | restrict users.id = 1)" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "only Alice"
+        [ List.nth expected_users_rows 0 ]
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -785,6 +804,16 @@ let () =
           Alcotest.test_case
             "a renamed table's old name means the enclosing row" `Quick
             test_renamed_table's_old_name_means_the_enclosing_row;
+        ] );
+      ( "key lookups on renamed tables",
+        [
+          Alcotest.test_case
+            "a restrict on a renamed table's key applies every conjunct" `Quick
+            test_restrict_on_a_renamed_table's_key_applies_every_conjunct;
+          Alcotest.test_case
+            "a restrict on a renamed table's old name uses the enclosing row"
+            `Quick
+            test_restrict_on_a_renamed_table's_old_name_uses_the_enclosing_row;
         ] );
       ( "restricts above a join",
         [

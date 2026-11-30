@@ -104,9 +104,36 @@ let test_conditions_above_nested_products_consider_no_pairs () =
     "users | cross orders | cross (users as m) | restrict users.id = \
      orders.user_id and orders.id = m.id"
 
+let test_restrict_on_a_renamed_table's_key_does_one_lookup () =
+  check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
+    "(users as u) | restrict u.id = 1 and u.active"
+
+let test_join_with_one_renamed_inner_row_looks_it_up_once () =
+  check_query_work ~rows_scanned:order_count ~key_lookups:1
+    ~row_pairs:order_count
+    "(users as u) | restrict u.id = 1 | join orders, on: u.id = orders.user_id"
+
+let test_restrict_on_a_renamed_inner's_key_above_a_join_looks_it_up_once () =
+  check_query_work ~rows_scanned:order_count ~key_lookups:1
+    ~row_pairs:order_count
+    "(users as u) | join orders, on: u.id = orders.user_id | restrict u.id = 1"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "key lookups on renamed tables",
+        [
+          Alcotest.test_case
+            "a restrict on a renamed table's key does one lookup" `Quick
+            test_restrict_on_a_renamed_table's_key_does_one_lookup;
+          Alcotest.test_case
+            "a join with one renamed inner row looks it up once" `Quick
+            test_join_with_one_renamed_inner_row_looks_it_up_once;
+          Alcotest.test_case
+            "a restrict on a renamed inner's key above a join looks it up once"
+            `Quick
+            test_restrict_on_a_renamed_inner's_key_above_a_join_looks_it_up_once;
+        ] );
       ( "restricts above nested joins",
         [
           Alcotest.test_case

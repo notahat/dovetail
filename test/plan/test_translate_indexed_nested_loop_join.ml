@@ -954,11 +954,36 @@ let test_a_renamed_table's_old_name_is_not_its_key () =
        })
     physical
 
+let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on u_id_equals_orders_user_id
+         (restrict id_equals_one (rename "u" users))
+         orders)
+  in
+  Alcotest.(check physical_testable)
+    "users is looked up once, then renamed"
+    (Physical.NestedLoopJoin
+       {
+         left =
+           Requalify
+             {
+               input = IndexLookup { table = "users"; key = 1L };
+               qualifier = "u";
+             };
+         right = FullScan { table = "orders" };
+         predicate = u_id_equals_orders_user_id;
+       })
+    physical
+
 let () =
   Alcotest.run "translate_indexed_nested_loop_join"
     [
       ( "renamed inner",
         [
+          Alcotest.test_case
+            "a renamed side that becomes a key lookup isn't the inner" `Quick
+            test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner;
           Alcotest.test_case "a renamed table can be the inner" `Quick
             test_a_renamed_table_can_be_the_inner;
           Alcotest.test_case "a renamed and filtered table can be the inner"

@@ -107,7 +107,10 @@ adjacent `Restrict`s and moves conjuncts into a `CrossProduct`'s sides, and on
 down through nested ones (gated by `can_move_into`). Then `Plan.Translate` (`plan/translate.ml`); most arms
 pass logical → same-named physical, plus two rewrites (their guard/match
 helpers live in `translate.ml`):
-- `Restrict(Scan, pk = K)` → `IndexLookup` — gated by `single_int64_primary_key`.
+- `Restrict(Scan, pk = K)` → `IndexLookup` — gated by `scanned_table` and
+  `single_int64_primary_key`. If a `Requalify` renames the `Scan`, the key must
+  be bare or have the new qualifier. The result is
+  `Requalify(IndexLookup)`, with any other conjuncts in a `Filter` above.
 - `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` (else
   `NestedLoopJoin`) — gated by `inner_candidate`, which takes a translated
   side: a `FullScan`, possibly under a `Requalify` (becomes
