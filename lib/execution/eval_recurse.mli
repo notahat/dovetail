@@ -5,15 +5,16 @@
     directly: {!Eval} depends on the operator modules, so the reverse dependency
     would be a compile-time module cycle. Instead {!Eval} hands the operator one
     of these recursors as a parameter. This module holds only the types, so it
-    depends on neither {!Eval} nor the operator modules. *)
+    depends on neither {!Eval} nor the operator modules.
 
-module Storage := Dovetail_storage
+    An operator passes {!eval} or {!eval_relation} the context it was given, so
+    that its sub-plans run with the same state as it does. *)
+
 module Plan := Dovetail_plan
 open Dovetail_core
 
 type ('perm, 'a) eval =
-  Storage.Engine.environment ->
-  'perm Storage.Engine.transaction ->
+  'perm Eval_context.t ->
   Plan.Physical.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
@@ -23,8 +24,7 @@ type ('perm, 'a) eval =
     (requalify, tables) take this form. *)
 
 type ('perm, 'a) eval_relation =
-  Storage.Engine.environment ->
-  'perm Storage.Engine.transaction ->
+  'perm Eval_context.t ->
   Plan.Physical.t ->
   ([ `Set | `Bag ] Relation.t -> 'a) ->
   'a
@@ -42,8 +42,9 @@ type eval_subquery = {
 }
 (** The subquery recursor, for an operator whose expressions hold subqueries.
     [eval_subquery ~enclosing subquery continue] evaluates [subquery] in the
-    same environment and transaction as the plan holding it, with [enclosing] as
-    the rows around it, innermost first, and hands [continue] the result. Unlike
+    context of the plan holding it, but with [enclosing] as the rows around it,
+    innermost first, and hands [continue] the result. It takes only the rows, so
+    {!Eval_expression} needs no context and can be tested without one. Unlike
     the other recursors it is polymorphic in [continue]'s result, so one
     operator can run subqueries for a [bool] verdict while its own continuation
     returns something else; a record is how OCaml carries a polymorphic function

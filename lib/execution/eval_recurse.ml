@@ -1,18 +1,15 @@
-module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 
 type ('perm, 'a) eval =
-  Storage.Engine.environment ->
-  'perm Storage.Engine.transaction ->
+  'perm Eval_context.t ->
   Plan.Physical.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
   constraint 'perm = [< `Read | `Write > `Read ]
 
 type ('perm, 'a) eval_relation =
-  Storage.Engine.environment ->
-  'perm Storage.Engine.transaction ->
+  'perm Eval_context.t ->
   Plan.Physical.t ->
   ([ `Set | `Bag ] Relation.t -> 'a) ->
   'a

@@ -6,13 +6,13 @@ open Continuation_syntax
    [Seq.filter] guarded by the resolved predicate. The kind is unchanged.
    [Eval_expression.resolve] is a closure-builder -- column resolution and
    kind discipline run in [Plan.Typecheck] before we get here. *)
-let evaluate ~eval_relation ~eval_subquery ~enclosing environment transaction
-    ~input ~predicate continue =
+let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~input
+    ~predicate continue =
   let* (input_relation : [ `Set | `Bag ] Relation.t) =
-    eval_relation environment transaction input
+    eval_relation context input
   in
   let evaluate_predicate =
-    Eval_expression.resolve ~eval_subquery ~enclosing
+    Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
       input_relation.kind.row_kind predicate
   in
   continue

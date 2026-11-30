@@ -6,8 +6,8 @@
     [action (fun value -> body)], which keeps such code flat:
 
     {[
-    let* left = eval environment transaction left_plan in
-    let* right = eval environment transaction right_plan in
+    let* left = eval context left_plan in
+    let* right = eval context right_plan in
     continue (combine left right)
     ]}
 

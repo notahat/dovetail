@@ -172,7 +172,8 @@ user for every order.
   - **Context 2. Use it in the recursors**, and in the operators that run
     other plans, and remove the conversions. This is about 18 files, because
     the recursors' types and the operators have to change together, but most
-    of the edits are mechanical.
+    of the edits are mechanical. **Done.** It was 24 files in `execution`,
+    because `Table_access` changed too.
 - **3b. Add `inner_predicate` to the physical join**, including printing it
   and any subqueries it has. Nothing produces it yet, so there are only unit
   tests. They cover a lookup that finds a row the predicate rejects, a bare

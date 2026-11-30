@@ -16,8 +16,8 @@ let requalify_row_kind ~qualifier input_row_kind =
    new kind; a row input rebuilds the [Row.t] with the new kind. Other arms
    are internal invariant violations -- [Requalify] only sits over a
    relational or row-yielding sub-plan today. *)
-let evaluate ~eval environment transaction ~input ~qualifier continue =
-  eval environment transaction input (function
+let evaluate ~eval context ~input ~qualifier continue =
+  eval context input (function
     | Term.Relation_value relation ->
         let kind =
           requalified_kind (Relation.requalify_kind ~qualifier relation.kind)

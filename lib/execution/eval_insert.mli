@@ -6,20 +6,18 @@
     is written, or a row, written as the only one. Out of scope: choosing the
     transaction kind, which {!Eval.eval_write} has done. *)
 
-module Storage := Dovetail_storage
 module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :
   eval:([ `Read | `Write ], 'a) Eval_recurse.eval ->
-  Storage.Engine.environment ->
-  [ `Read | `Write ] Storage.Engine.transaction ->
+  [ `Read | `Write ] Eval_context.t ->
   target_table:string ->
   source:Plan.Physical.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval environment write_transaction ~target_table ~source
-     continue] evaluates [source] and writes its rows into [target_table],
-    handing [continue] a one-row relation counting the writes. Multi-row inserts
-    commit all-or-nothing: a raise (e.g. a primary-key collision) aborts the
-    in-flight write transaction, discarding earlier writes. *)
+(** [evaluate ~eval context ~target_table ~source continue] evaluates [source]
+    and writes its rows into [target_table], handing [continue] a one-row
+    relation counting the writes. Multi-row inserts commit all-or-nothing: a
+    raise (e.g. a primary-key collision) aborts the in-flight write transaction,
+    discarding earlier writes. *)

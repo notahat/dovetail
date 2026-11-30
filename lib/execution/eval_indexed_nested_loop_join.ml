@@ -17,14 +17,12 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
    one combined row when the probe hits, and is dropped when it misses.
    The combined kind and rows are ordered by [inner_position]:
    [`Left] puts inner first, [`Right] puts outer first. *)
-let evaluate ~eval_relation ~work_counts environment transaction ~outer
-    ~inner_table ~outer_key_column ~inner_position continue =
-  let inner_stored_table =
-    Table_access.find_table environment transaction inner_table
-  in
+let evaluate ~eval_relation context ~outer ~inner_table ~outer_key_column
+    ~inner_position continue =
+  let inner_stored_table = Table_access.find_table context inner_table in
   let inner_kind = Storage.Table.kind inner_stored_table in
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
-    eval_relation environment transaction outer
+    eval_relation context outer
   in
   let outer_key_position =
     resolve_int64_outer_key_position outer_relation.kind.row_kind
@@ -46,7 +44,7 @@ let evaluate ~eval_relation ~work_counts environment transaction ~outer
   let probe_outer_row outer_row =
     match outer_row.(outer_key_position) with
     | Scalar.Int64 key ->
-        Table_access.lookup_row ~work_counts inner_stored_table transaction key
+        Table_access.lookup_row context inner_stored_table key
         |> Option.map (fun inner_row -> combine_rows ~inner_row ~outer_row)
     | _ ->
         (* The column's static kind is [Int64], so every row's value is. *)

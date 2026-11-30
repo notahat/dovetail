@@ -6,7 +6,6 @@
     both the relation and row arms. Out of scope: deciding when qualifiers are
     needed; this operator only applies the one it is given. *)
 
-module Storage := Dovetail_storage
 module Plan := Dovetail_plan
 open Dovetail_core
 
@@ -20,14 +19,13 @@ val requalify_row_kind : qualifier:string -> Row.kind -> Row.kind
 
 val evaluate :
   eval:('perm, 'a) Eval_recurse.eval ->
-  Storage.Engine.environment ->
-  'perm Storage.Engine.transaction ->
+  'perm Eval_context.t ->
   input:Plan.Physical.t ->
   qualifier:string ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval environment transaction ~input ~qualifier continue]
-    evaluates [input] and hands [continue] the same value with every qualifier
-    replaced by [qualifier]: a relation passes its row sequence through
-    unchanged with a new kind; a row rebuilds the [Row.t]. Has the same
-    precondition as {!requalify_row_kind}. *)
+(** [evaluate ~eval context ~input ~qualifier continue] evaluates [input] and
+    hands [continue] the same value with every qualifier replaced by
+    [qualifier]: a relation passes its row sequence through unchanged with a new
+    kind; a row rebuilds the [Row.t]. Has the same precondition as
+    {!requalify_row_kind}. *)

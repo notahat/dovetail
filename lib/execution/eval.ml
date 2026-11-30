@@ -18,29 +18,13 @@ module Plan = Dovetail_plan
 let rec eval_in :
     'perm 'a.
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
-    ([< `Read | `Write > `Read ] as 'perm) Eval_context.t ->
-    Plan.Physical.t ->
-    ([ `Set | `Bag ] Term.t -> 'a) ->
-    'a =
+    ('perm, 'a) Eval_recurse.eval =
  fun ~write_transaction context plan continue ->
-  let { environment; transaction; enclosing; work_counts } : _ Eval_context.t =
-    context
-  in
-  (* The operators that run other plans pass the environment and transaction
-     to these recursors separately, so each one puts them back in a context.
-     The rest of the context stays the same. *)
-  let eval environment transaction =
-    eval_in ~write_transaction { context with environment; transaction }
-  in
-  let eval_relation environment transaction =
-    eval_relation_in ~write_transaction
-      { context with environment; transaction }
-  in
-  (* A write operator recurses with the write transaction, so it gets its own
-     recursor instance at that transaction's type. *)
-  let eval_writing environment transaction =
-    eval_in ~write_transaction { context with environment; transaction }
-  in
+  let eval = eval_in ~write_transaction in
+  let eval_relation = eval_relation_in ~write_transaction in
+  (* A write operator recurses with a context that can write, so it gets its
+     own recursor instance at that context's type. *)
+  let eval_writing = eval_in ~write_transaction in
   let eval_subquery : Eval_recurse.eval_subquery =
     {
       eval_subquery =
@@ -49,49 +33,43 @@ let rec eval_in :
             subquery continue);
     }
   in
-  let require_write_transaction () =
+  (* [context], but able to write. *)
+  let require_write_context () =
     match write_transaction with
-    | Some write_transaction -> write_transaction
+    | Some write_transaction -> { context with transaction = write_transaction }
     (* [Logical.required_access] reports [`Write] for every plan holding a
        write operator, and the caller routes such plans to [eval_write]. *)
     | None -> assert false
   in
   match (plan : Plan.Physical.t) with
   | Create_table { table_name; source } ->
-      Eval_create_table.evaluate ~eval:eval_writing environment
-        (require_write_transaction ())
+      Eval_create_table.evaluate ~eval:eval_writing (require_write_context ())
         ~table_name ~source continue
   | CrossProduct { left; right } ->
-      Eval_cross_product.evaluate ~eval_relation ~work_counts environment
-        transaction ~left ~right continue
+      Eval_cross_product.evaluate ~eval_relation context ~left ~right continue
   | Drop_table { table_name } ->
-      Eval_drop_table.evaluate
-        { context with transaction = require_write_transaction () }
-        ~table_name continue
+      Eval_drop_table.evaluate (require_write_context ()) ~table_name continue
   | Expression expression ->
       continue
         (Term.Scalar_value (Eval_expression.evaluate ~eval_subquery expression))
   | Filter { input; predicate } ->
-      Eval_filter.evaluate ~eval_relation ~eval_subquery ~enclosing environment
-        transaction ~input ~predicate continue
+      Eval_filter.evaluate ~eval_relation ~eval_subquery context ~input
+        ~predicate continue
   | FullScan { table } -> Eval_full_scan.evaluate context table continue
   | IndexedNestedLoopJoin
       { outer; inner_table; outer_key_column; inner_position } ->
-      Eval_indexed_nested_loop_join.evaluate ~eval_relation ~work_counts
-        environment transaction ~outer ~inner_table ~outer_key_column
-        ~inner_position continue
+      Eval_indexed_nested_loop_join.evaluate ~eval_relation context ~outer
+        ~inner_table ~outer_key_column ~inner_position continue
   | IndexLookup { table; key } ->
       Eval_index_lookup.evaluate context ~table ~key continue
   | Insert { table; source } ->
-      Eval_insert.evaluate ~eval:eval_writing environment
-        (require_write_transaction ())
+      Eval_insert.evaluate ~eval:eval_writing (require_write_context ())
         ~target_table:table ~source continue
   | NestedLoopJoin { left; right; predicate } ->
-      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery ~work_counts
-        ~enclosing environment transaction ~left ~right ~predicate continue
+      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
+        ~right ~predicate continue
   | Project { input; columns } ->
-      Eval_project.evaluate ~eval_relation environment transaction ~input
-        ~columns continue
+      Eval_project.evaluate ~eval_relation context ~input ~columns continue
   | Relation_literal { kind; rows } ->
       Eval_relation_literal.evaluate ~kind ~rows continue
   | Relation_type_literal kind -> continue (Term.Relation_kind kind)
@@ -100,8 +78,7 @@ let rec eval_in :
   | Tables -> Eval_tables.evaluate context continue
   | Type_op { input } -> Eval_type_op.evaluate context ~input continue
   | Requalify { input; qualifier } ->
-      Eval_requalify.evaluate ~eval environment transaction ~input ~qualifier
-        continue
+      Eval_requalify.evaluate ~eval context ~input ~qualifier continue
 
 (* CPS helper for internal recursion: a relational operator's sub-plan always
    produces a [Term.Relation_value]. The [Term.Relation_kind] arm only arises
@@ -110,10 +87,7 @@ let rec eval_in :
 and eval_relation_in :
     'perm 'a.
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
-    ([< `Read | `Write > `Read ] as 'perm) Eval_context.t ->
-    Plan.Physical.t ->
-    ([ `Set | `Bag ] Relation.t -> 'a) ->
-    'a =
+    ('perm, 'a) Eval_recurse.eval_relation =
  fun ~write_transaction context plan continue ->
   eval_in ~write_transaction context plan (function
     | Term.Relation_value relation -> continue relation

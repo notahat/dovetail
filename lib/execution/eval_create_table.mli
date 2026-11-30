@@ -9,18 +9,16 @@
     [Plan.Typecheck] has done before any create runs, and choosing the
     transaction kind, which {!Eval.eval_write} has done. *)
 
-module Storage := Dovetail_storage
 module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :
   eval:([ `Read | `Write ], 'a) Eval_recurse.eval ->
-  Storage.Engine.environment ->
-  [ `Read | `Write ] Storage.Engine.transaction ->
+  [ `Read | `Write ] Eval_context.t ->
   table_name:string ->
   source:Plan.Physical.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval environment write_transaction ~table_name ~source continue]
-    creates [table_name] from what [source] yields, handing [continue] the
-    one-row [(created : string)] result. *)
+(** [evaluate ~eval context ~table_name ~source continue] creates [table_name]
+    from what [source] yields, handing [continue] the one-row
+    [(created : string)] result. *)
