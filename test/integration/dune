@@ -1,5 +1,10 @@
 (tests
- (names test_pipeline test_dovetail test_documentation test_doctest)
+ (names
+  test_pipeline
+  test_query_work
+  test_dovetail
+  test_documentation
+  test_doctest)
  (libraries
   alcotest
   dovetail.core

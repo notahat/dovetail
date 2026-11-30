@@ -70,6 +70,8 @@ val run :
     [?show_physical] is [true] (default [false]), the physical plan chosen by
     [Plan.Translate.translate] is printed to [output] after translation. Both
     print before the query is evaluated; with both flags set they appear in
-    pipeline order (logical first). Intended for the binary's [--show-logical]
-    and [--show-physical] flags and for tests that want to assert on plan shape.
-*)
+    pipeline order (logical first). [?show_physical] also prints the work the
+    query did, as [Execution.Work_counts.format] does, on the line after its
+    result. A query that fails has no counts. Intended for the binary's
+    [--show-logical] and [--show-physical] flags and for tests that want to
+    assert on plan shape. *)

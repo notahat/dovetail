@@ -135,6 +135,19 @@ let test_show_physical_prints_plan_before_results () =
     "plan precedes the result rows" true
     (plan_position < row_position)
 
+let test_show_physical_prints_work_counts_after_results () =
+  let output =
+    run_with_input ~show_physical:true [ "users | restrict active" ]
+  in
+  check_contains "counts follow the result" output
+    "]\nrows scanned: 5, key lookups: 0, row pairs: 0\n\n> "
+
+let test_show_physical_defaults_off_omits_work_counts () =
+  let output = run_with_input [ "users" ] in
+  Alcotest.(check bool)
+    "no counts in default output" false
+    (contains_substring output "rows scanned")
+
 (* Insert matches columns by bare name, so a join whose sides both have an
    [id] is ambiguous. The error names the repeated name. *)
 let test_insert_from_join_with_a_repeated_name_is_rejected () =
@@ -915,6 +928,12 @@ let () =
           Alcotest.test_case
             "show-physical prints the plan before the result rows" `Quick
             test_show_physical_prints_plan_before_results;
+          Alcotest.test_case
+            "show-physical prints the work counts after the result" `Quick
+            test_show_physical_prints_work_counts_after_results;
+          Alcotest.test_case
+            "show-physical defaults off and omits the work counts" `Quick
+            test_show_physical_defaults_off_omits_work_counts;
           Alcotest.test_case "show-logical defaults off and omits the plan"
             `Quick test_show_logical_defaults_off_omits_plan;
           Alcotest.test_case

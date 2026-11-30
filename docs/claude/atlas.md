@@ -174,6 +174,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | Reading a query that spans lines, `.. ` prompt, Ctrl-C mid-query | `Repl.read_rest_of_query`, `Repl.continuation_prompt`, `Repl.input` |
 | Surface selection / prompt | `Repl.surface` (`[`Ra|`Sql]`), `Repl.prompt_for` |
 | Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |
+| Work counts after the result (`--show-physical`) | `Repl.print_result`, `Execution.Work_counts.format` |
 | RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
 | Parse error caret under the failing column (RA only) | `Error_pointer.format` (`frontend/error_pointer.ml`); offset from `Surface_ra.Parser.error` |
 | Whether an RA query needs another line (lexical bracket count, trailing `\|` or `,`) | `Multi_line.is_unfinished` (`frontend/multi_line.ml`) |

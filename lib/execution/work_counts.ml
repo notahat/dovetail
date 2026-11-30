@@ -14,3 +14,7 @@ let record_key_lookup work_counts =
 
 let record_row_pair work_counts =
   work_counts.row_pairs <- work_counts.row_pairs + 1
+
+let format formatter { rows_scanned; key_lookups; row_pairs } =
+  Format.fprintf formatter "rows scanned: %d, key lookups: %d, row pairs: %d"
+    rows_scanned key_lookups row_pairs

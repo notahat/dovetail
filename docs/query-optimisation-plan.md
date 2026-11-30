@@ -100,7 +100,9 @@ or the duplicate key check in `insert`. They belong in `execution`, because
 - **1c. Print the counts with `--show-physical`**, after the result. Rows are
   read lazily, so the counts aren't complete until the result has been
   printed. Add a `test_repl` test. Also add a helper that gives integration
-  tests a query's counts, so later steps can check them.
+  tests a query's counts, so later steps can check them. **Done**, so step 1
+  is done. The helper is `count_query_work`, and `test_query_work` holds the
+  end-to-end tests of how much work queries do.
 
 ### 2. Merge adjacent restricts
 

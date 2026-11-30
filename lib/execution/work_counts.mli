@@ -36,3 +36,7 @@ val record_key_lookup : t -> unit
 
 val record_row_pair : t -> unit
 (** [record_row_pair work_counts] adds one to [row_pairs]. *)
+
+val format : Format.formatter -> t -> unit
+(** [format formatter work_counts] writes the counts on one line, with no line
+    break, as in [rows scanned: 5, key lookups: 0, row pairs: 0]. *)

@@ -161,18 +161,26 @@ let typecheck_and_translate environment transaction logical =
         typechecked
 
 (* Run [query] through the whole read pipeline against the standard fixture,
-   handing [continue] the term it evaluates to. *)
-let with_query_term query continue =
+   handing [continue] the term it evaluates to. The work done is added to
+   [work_counts], if given. *)
+let with_query_term ?work_counts query continue =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let physical =
         typecheck_and_translate environment transaction (lower_query query)
       in
-      Execution.Eval.eval_read environment transaction physical continue)
+      Execution.Eval.eval_read ?work_counts environment transaction physical
+        continue)
 
 let with_query_result query check_rows =
   with_query_term query
     (expect_relation (fun relation -> check_rows (List.of_seq relation.value)))
+
+let count_query_work query =
+  let work_counts = Execution.Work_counts.create () in
+  with_query_term ~work_counts query
+    (expect_relation (fun relation -> Seq.iter ignore relation.value));
+  work_counts
 
 let with_query_kind query check_kind =
   with_query_term query (function

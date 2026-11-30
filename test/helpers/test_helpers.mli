@@ -25,6 +25,7 @@
 open Dovetail_core
 module Storage := Dovetail_storage
 module Plan := Dovetail_plan
+module Execution := Dovetail_execution
 module Frontend := Dovetail_frontend
 
 module Fixture = Fixture
@@ -188,6 +189,10 @@ val with_query_result : string -> (Row.value list -> 'a) -> 'a
     [check_rows] with the resulting list of rows. The temp directory, LMDB
     environment, fixture population, and read transaction are all set up and
     torn down around the call. *)
+
+val count_query_work : string -> Execution.Work_counts.t
+(** [count_query_work query] runs [query] as {!with_query_result} does, reads
+    all its rows, and returns the work that took. *)
 
 val with_query_kind : string -> (Relation.kind -> 'a) -> 'a
 (** [with_query_kind query check_kind] runs [query] through the full parse /

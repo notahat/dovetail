@@ -91,15 +91,22 @@ let format_term ~surface output term =
    the result to [output]. Insert plans produce a one-row
    [(insert_count : int64)] relation; query plans produce their result
    relation; rendering is delegated to [format_term], which picks the
-   surface's result style. *)
+   surface's result style. When [show_physical] is true, the work counts
+   follow the result. Printing the result is what reads its rows, so the
+   counts aren't complete any earlier. *)
 let print_result environment transaction ~evaluate ~output ~show_logical
-    ~show_physical ~surface logical_plan : unit =
+    ~show_physical ~surface logical_plan =
   let physical_plan =
     translate_in environment transaction ~output ~show_logical ~show_physical
       logical_plan
   in
-  evaluate environment transaction physical_plan (fun term ->
-      Format.fprintf output "%a@\n" (format_term ~surface) term)
+  let work_counts = Execution.Work_counts.create () in
+  (* [~work_counts] would make [evaluate]'s argument a required one, which
+     doesn't match the evaluators' optional one. *)
+  evaluate ?work_counts:(Some work_counts) environment transaction physical_plan
+    (fun term -> Format.fprintf output "%a@\n" (format_term ~surface) term);
+  if show_physical then
+    Format.fprintf output "%a@\n" Execution.Work_counts.format work_counts
 
 (* Run a single parsed query against [environment] and pretty-print the
    result to [output]. The plan's required access picks the transaction
