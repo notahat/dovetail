@@ -289,6 +289,17 @@ let test_join_condition_after_another_restrict_applies_both () =
         (List.map (List.nth expected_join_rows) [ 0; 1; 3; 4 ])
         rows)
 
+(* Both tables have an [id], so this also checks that the restrict's bare [id]
+   is still the user's. *)
+let test_join_with_a_filtered_inner_applies_its_restrict () =
+  with_query_result
+    "join (users | restrict id > 2), orders, on: users.id = orders.user_id"
+    (fun rows ->
+      Alcotest.(check row_list_testable)
+        "only Carol's and Eve's orders"
+        (List.map (List.nth expected_join_rows) [ 3; 4; 5 ])
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -669,6 +680,11 @@ let () =
           Alcotest.test_case
             "a join condition after another restrict applies both" `Quick
             test_join_condition_after_another_restrict_applies_both;
+        ] );
+      ( "filtered inner",
+        [
+          Alcotest.test_case "a join with a filtered inner applies its restrict"
+            `Quick test_join_with_a_filtered_inner_applies_its_restrict;
         ] );
       ( "type",
         [

@@ -38,9 +38,45 @@ let test_join_condition_after_another_restrict_uses_an_indexed_join () =
     "users | cross orders | restrict users.active | restrict users.id = \
      orders.user_id"
 
+let test_join_with_a_filtered_inner_considers_no_pairs () =
+  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
+    ~row_pairs:0
+    "join (users | restrict id > 2), orders, on: users.id = orders.user_id"
+
+let test_join_prefers_an_unfiltered_inner () =
+  (* Two orders cost more than 5, so only two users are looked up. *)
+  check_query_work ~rows_scanned:order_count ~key_lookups:2 ~row_pairs:0
+    "join users, (orders | restrict amount > 5), on: users.id = orders.id"
+
+let test_join_with_one_inner_row_looks_it_up_once () =
+  check_query_work ~rows_scanned:order_count ~key_lookups:1
+    ~row_pairs:order_count
+    "join (users | restrict id = 1), orders, on: users.id = orders.user_id"
+
+let test_join_runs_a_side's_subquery_once_per_row_of_that_side () =
+  (* [exists] stops at the first order, so the subquery scans one row for each
+     user. All the users pass. *)
+  check_query_work
+    ~rows_scanned:(user_count + user_count + order_count)
+    ~key_lookups:0 ~row_pairs:(user_count * order_count)
+    "join (users | restrict exists(orders)), orders, on: users.id = \
+     orders.user_id"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "filtered inner",
+        [
+          Alcotest.test_case "a join with a filtered inner considers no pairs"
+            `Quick test_join_with_a_filtered_inner_considers_no_pairs;
+          Alcotest.test_case "a join prefers an unfiltered inner" `Quick
+            test_join_prefers_an_unfiltered_inner;
+          Alcotest.test_case "a join with one inner row looks it up once" `Quick
+            test_join_with_one_inner_row_looks_it_up_once;
+          Alcotest.test_case
+            "a join runs a side's subquery once per row of that side" `Quick
+            test_join_runs_a_side's_subquery_once_per_row_of_that_side;
+        ] );
       ( "merged restricts",
         [
           Alcotest.test_case

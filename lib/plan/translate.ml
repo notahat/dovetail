@@ -88,21 +88,39 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~table ~predicate =
                          predicate = translate_predicate residual;
                        }))))
 
-(* If [logical] is a bare [Scan] whose catalog schema has a single-column
-   [Int64] primary key, return the table name and the PK column's name.
-   Anything else (a sub-plan that isn't a [Scan], an unknown table, a
-   composite or non-[Int64] PK) yields [None] and disqualifies the side
-   from being an indexed-join inner candidate. *)
-let inner_candidate ~catalog (logical : Logical.t) =
-  match logical with
-  | Scan { table } -> (
-      match catalog table with
-      | None -> None
-      | Some kind -> (
-          match single_int64_primary_key kind with
-          | None -> None
-          | Some primary_key_name -> Some (table, primary_key_name)))
+(* A side of a join that an indexed join could use as its inner: a table with
+   a single-column [Int64] primary key, and the predicate that filters it, if
+   there is one. *)
+type inner_candidate = {
+  table : string;
+  primary_key_name : string;
+  inner_predicate : Physical.t Expression.t option;
+}
+
+(* [side] as an inner candidate, if it's a full scan of a suitable table, or a
+   filter over one. Matching the translated side rules out one whose restrict
+   became an [IndexLookup]: it's cheaper to look up that one row than to probe
+   the table for every outer row. A filter with a subquery is ruled out too:
+   it runs the subquery once per row of the table, but as an inner predicate
+   it would run once per probe that hits, which can be far more often. *)
+let inner_candidate ~catalog (side : Physical.t) =
+  let candidate table inner_predicate =
+    Option.bind (catalog table) single_int64_primary_key
+    |> Option.map (fun primary_key_name ->
+        { table; primary_key_name; inner_predicate })
+  in
+  match side with
+  | FullScan { table } -> candidate table None
+  | Filter { input = FullScan { table }; predicate }
+    when Expression.subqueries predicate = [] ->
+      candidate table (Some predicate)
   | _ -> None
+
+(* [candidate], unless a predicate filters it. *)
+let only_unfiltered candidate =
+  match candidate with
+  | Some { inner_predicate = None; _ } -> candidate
+  | Some { inner_predicate = Some _; _ } | None -> None
 
 (* True if [reference] is qualified to [table] and names [primary_key_name].
    The rewrite requires qualified references: a bare column couldn't be
@@ -142,12 +160,12 @@ let try_join_pk_column_equality ~table ~primary_key_name
   | _ -> None
 
 (* Everything the indexed-join rewrite needs in order to emit the operator:
-   the chosen outer's physical sub-plan, the inner table, the outer's probe
+   the chosen outer's physical sub-plan, the chosen inner, the outer's probe
    column, the inner's position in the original [CrossProduct], and the
    conjuncts left over after the equality has been absorbed. *)
 type indexed_join_match = {
   outer : Physical.t;
-  inner_table : string;
+  inner : inner_candidate;
   outer_key_column : Row.column_reference;
   inner_position : [ `Left | `Right ];
   residual_conjuncts : Logical.t Expression.t list;
@@ -156,8 +174,8 @@ type indexed_join_match = {
 (* Match a single conjunct against the left/right candidates, applying
    the "both sides of the equality match" tiebreaker (prefer right as
    inner). [left] and [right] are the two sides already translated.
-   Returns the chosen outer's physical sub-plan, the inner
-   table, the outer's probe column, and the inner's logical position --
+   Returns the chosen outer's physical sub-plan, the chosen
+   inner, the outer's probe column, and the inner's logical position --
    the match-without-residual that the partition walker assembles into
    the full [indexed_join_match] record.
 
@@ -171,22 +189,22 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
   let try_candidate candidate ~outer =
     match candidate with
     | None -> None
-    | Some (table, primary_key_name) -> (
+    | Some ({ table; primary_key_name; _ } as inner) -> (
         match try_join_pk_column_equality ~table ~primary_key_name conjunct with
         | Some outer_key_column when has_column outer outer_key_column ->
-            Some (table, outer_key_column)
+            Some (inner, outer_key_column)
         | Some _ | None -> None)
   in
   match
     ( try_candidate left_candidate ~outer:right,
       try_candidate right_candidate ~outer:left )
   with
-  | Some _, Some (table, outer_key_column) ->
-      Some (left, table, outer_key_column, `Right)
-  | Some (table, outer_key_column), None ->
-      Some (right, table, outer_key_column, `Left)
-  | None, Some (table, outer_key_column) ->
-      Some (left, table, outer_key_column, `Right)
+  | Some _, Some (inner, outer_key_column) ->
+      Some (left, inner, outer_key_column, `Right)
+  | Some (inner, outer_key_column), None ->
+      Some (right, inner, outer_key_column, `Left)
+  | None, Some (inner, outer_key_column) ->
+      Some (left, inner, outer_key_column, `Right)
   | None, None -> None
 
 (* Walk [conjuncts] left-to-right; the first conjunct that matches a
@@ -203,11 +221,11 @@ let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
           try_match_conjunct ~left ~right ~left_candidate ~right_candidate
             ~has_column conjunct
         with
-        | Some (outer, inner_table, outer_key_column, inner_position) ->
+        | Some (outer, inner, outer_key_column, inner_position) ->
             Some
               {
                 outer;
-                inner_table;
+                inner;
                 outer_key_column;
                 inner_position;
                 residual_conjuncts = List.rev_append before after;
@@ -218,41 +236,52 @@ let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
 
 (* Rewrite rule: collapse [Restrict (CrossProduct(left, right), predicate)]
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
-   the residual conjuncts) when one side is a [Scan] of a table with a
-   single-column [Int64] PK and [predicate] contains a column-on-column
-   equality naming that PK and one of the other side's columns. Returns
-   [None] when no such match is found;
+   the residual conjuncts) when one side is an [inner_candidate] and
+   [predicate] contains a column-on-column equality naming its PK and one of
+   the other side's columns. Returns [None] when no such match is found;
    the caller then falls back to [NestedLoopJoin] with the original
    predicate.
 
-   Two layered choices when more than one shape qualifies: across
-   conjuncts, left-to-right order wins; within a single conjunct that
+   Three layered choices when more than one shape qualifies. An unfiltered
+   inner wins over a filtered one, whichever conjuncts they match: streaming
+   the filtered side means probing only for the rows that pass its filter,
+   where the other way round scans the whole unfiltered side. Then, across
+   conjuncts, left-to-right order wins. Then, within a single conjunct that
    names both candidates' PKs (e.g. [a.id = b.id] with both having PK
    [id]), the tiebreaker prefers the right side as the inner so the
    outer side preserves the logical [CrossProduct]'s column order.
-   [left] and [right] are the logical sides, which say which side could be
-   the inner; [translated_left] and [translated_right] are their physical
-   forms, so each side is translated only once however the match goes.
-   [translate_predicate] turns the residual conjuncts into their physical
-   form. *)
+   [left] and [right] are the sides already translated, so each is
+   translated only once however the match goes. [translate_predicate] turns
+   the residual conjuncts into their physical form. *)
 let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
-    ~translated_left ~translated_right ~predicate =
+    ~predicate =
   let left_candidate = inner_candidate ~catalog left in
   let right_candidate = inner_candidate ~catalog right in
   let has_column side reference =
     let side_kind = Physical.kind_of ~catalog side in
     Result.is_ok (Row.find_field side_kind.row_kind reference)
   in
-  let conjuncts = Expression.flatten_conjunction predicate in
-  match
-    partition_join_pk_conjunct ~left:translated_left ~right:translated_right
-      ~left_candidate ~right_candidate ~has_column conjuncts
-  with
+  let find_match ~left_candidate ~right_candidate =
+    partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
+      ~has_column
+      (Expression.flatten_conjunction predicate)
+  in
+  let unfiltered_match =
+    find_match
+      ~left_candidate:(only_unfiltered left_candidate)
+      ~right_candidate:(only_unfiltered right_candidate)
+  in
+  let chosen_match =
+    match unfiltered_match with
+    | Some _ -> unfiltered_match
+    | None -> find_match ~left_candidate ~right_candidate
+  in
+  match chosen_match with
   | None -> None
   | Some
       {
         outer;
-        inner_table;
+        inner = { table; inner_predicate; _ };
         outer_key_column;
         inner_position;
         residual_conjuncts;
@@ -261,8 +290,8 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
         Physical.IndexedNestedLoopJoin
           {
             outer;
-            inner_table;
-            inner_predicate = None;
+            inner_table = table;
+            inner_predicate;
             outer_key_column;
             inner_position;
           }
@@ -284,20 +313,16 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
      Try the indexed strategy first; fall through to [NestedLoopJoin]
      when no side has a PK-equality match against the predicate. *)
   | Restrict { input = CrossProduct { left; right }; predicate } -> (
-      let translated_left = translate_relation ~catalog left in
-      let translated_right = translate_relation ~catalog right in
+      let left = translate_relation ~catalog left in
+      let right = translate_relation ~catalog right in
       match
         rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left
-          ~right ~translated_left ~translated_right ~predicate
+          ~right ~predicate
       with
       | Some plan -> plan
       | None ->
           NestedLoopJoin
-            {
-              left = translated_left;
-              right = translated_right;
-              predicate = translate_predicate predicate;
-            })
+            { left; right; predicate = translate_predicate predicate })
   (* PK point-lookup rewrite: fires when [predicate] is a bare equality
      between the scanned table's PK column and an [Int64] literal. Falls
      through to the general [Filter (FullScan ...)] form when the catalog

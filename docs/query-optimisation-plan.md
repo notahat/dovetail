@@ -148,6 +148,18 @@ could match the join's other side.
 users.id = orders.user_id`, which looks up one user today, would look up a
 user for every order.
 
+Two more rules, found while doing 3c, also stop queries doing more work:
+
+- **Prefer an unfiltered inner**, whichever conjuncts the sides match. `join
+  users, (orders | restrict amount > 5), on: users.id = orders.id` already
+  streams the filtered orders and looks up a user for each. Preferring the
+  right side as the inner would scan all of `users` instead.
+- **Don't use a side as the inner if its restrict has a subquery.** The
+  subquery runs once per row of that side today, but would run once per
+  successful lookup, which can be far more often. So nothing produces an
+  inner predicate with a subquery yet, though the join supports them. Slice 2
+  could relax this for subqueries that only run once.
+
 - **3a. Build indexed joins through a test helper** (test-only). Many tests
   build the node directly. With a helper, 3b and 3d can add a field without
   editing all of them. **Done**, as `Test_helpers.indexed_join`.
@@ -184,6 +196,10 @@ user for every order.
   restrict can become an `IndexLookup`. Tests cover both cases, and check that
   the first does no row pairs. End-to-end, `join (users | restrict id > 2),
   orders, on: users.id = orders.user_id` checks that a bare `id` still works.
+  **Done.** `inner_candidate` now looks at each side's translated plan. A
+  restrict that can use a key lookup is already an `IndexLookup` there, so it
+  doesn't match, and that rule needs no code of its own. Tests also cover the
+  two rules above.
 - **3d. Add `inner_qualifier` to the physical join.** It affects `kind_of`,
   evaluation and printing. Nothing produces it yet, so there are only unit
   tests.
@@ -191,7 +207,8 @@ user for every order.
   restrict above the `as`. Join conditions match on the new qualifier, not
   the table's name. Tests include a self-join and a table that's both renamed
   and filtered. The rule for `IndexLookup` can't apply to renamed tables until
-  5a, so 5a extends it to them.
+  5a makes them key lookups. It then applies without any more code, because
+  `inner_candidate` looks at the translated plan. 5a has a test for it.
 
 3b and 3d may each touch slightly more than five files, because adding a
 field affects the plan, its printing, evaluation and tests. Most of those

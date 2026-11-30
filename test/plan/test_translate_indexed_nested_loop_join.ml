@@ -2,14 +2,16 @@
 
     The rewrite widens the existing
     [Restrict (CrossProduct (left, right), predicate)] arm: when one side is a
-    bare [Scan] whose catalog schema has a single-column [Int64] primary key,
-    and the predicate contains a cross-side equality naming that PK column on
-    exactly one side, translate emits an [IndexedNestedLoopJoin] streaming the
-    other side. The predicate is flattened into a conjunct list; the first
-    PK-equality conjunct is folded into the indexed join, and any remaining
-    conjuncts become a wrapping [Filter]. Every other shape (no matching PK,
-    non-bare scans, no PK-equality conjunct) falls through to
-    {!Physical.NestedLoopJoin}.
+    [Scan], possibly under a [Restrict], whose catalog schema has a
+    single-column [Int64] primary key, and the predicate contains a cross-side
+    equality naming that PK column on exactly one side, translate emits an
+    [IndexedNestedLoopJoin] streaming the other side. The side's own [Restrict]
+    becomes the inner predicate, unless it holds a subquery or can become an
+    [IndexLookup], which rule the side out. The join's predicate is flattened
+    into a conjunct list; the first PK-equality conjunct is folded into the
+    indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
+    other shape (no matching PK, any other side, no PK-equality conjunct) falls
+    through to {!Physical.NestedLoopJoin}.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -206,9 +208,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
     physical
 
 let test_inner_candidate_wrapped_in_project_falls_back () =
-  (* The rewrite only recognises bare [Scan]s as inner candidates,
-     because the inner has to bottom out at "open this table's storage
-     map". If a side is wrapped in [Project] (or any other operator),
+  (* The inner has to be a table the join can look rows up in, with at
+     most a restrict over it. If a side is wrapped in [Project],
      translation should fall through to a plain NestedLoopJoin. *)
   let logical : Logical.t =
     Restrict
@@ -703,9 +704,208 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
        })
     physical
 
+let restrict predicate input : Logical.t = Restrict { input; predicate }
+
+(* [Restrict (CrossProduct (left, right), condition)], as [join] lowers to. *)
+let join_on condition left right : Logical.t =
+  restrict condition (CrossProduct { left; right })
+
+let users : Logical.t = Scan { table = "users" }
+let orders : Logical.t = Scan { table = "orders" }
+let admins : Logical.t = Scan { table = "admins" }
+let active = expression_column "active"
+
+let amount_over_five =
+  expression_compare
+    ~left:(expression_column "amount")
+    ~operator:Greater
+    ~right:(expression_literal (Scalar.Int64 5L))
+
+let level_over_three =
+  expression_compare
+    ~left:(expression_column "level")
+    ~operator:Greater
+    ~right:(expression_literal (Scalar.Int64 3L))
+
+let id_equals_one =
+  expression_compare ~left:(expression_column "id") ~operator:Equal
+    ~right:(expression_literal (Scalar.Int64 1L))
+
+let users_id_equals_admins_id =
+  expression_compare ~left:(Column users_id_column) ~operator:Equal
+    ~right:(Column admins_id_column)
+
+let test_a_filtered_table_can_be_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id (restrict active users) orders)
+  in
+  Alcotest.(check physical_testable)
+    "the restrict becomes the inner predicate"
+    (indexed_join ~inner_predicate:active ~inner_table:"users"
+       ~outer_key_column:orders_user_id_column ~inner_position:`Left
+       (FullScan { table = "orders" }))
+    physical
+
+let test_both_sides_can_be_filtered () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id
+         (restrict amount_over_five orders)
+         (restrict active users))
+  in
+  Alcotest.(check physical_testable)
+    "the outer's restrict stays a Filter"
+    (indexed_join ~inner_predicate:active ~inner_table:"users"
+       ~outer_key_column:orders_user_id_column ~inner_position:`Right
+       (Filter
+          {
+            input = FullScan { table = "orders" };
+            predicate = amount_over_five;
+          }))
+    physical
+
+(* Making [admins] the inner would scan all of [users], instead of looking up
+   only the users whose admins pass the restrict. *)
+let test_an_unfiltered_inner_is_preferred () =
+  let physical =
+    Translate.translate ~catalog:users_and_admins_catalog
+      (join_on users_id_equals_admins_id users
+         (restrict level_over_three admins))
+  in
+  Alcotest.(check physical_testable)
+    "users is the inner, though admins is on the right"
+    (indexed_join ~inner_table:"users" ~outer_key_column:admins_id_column
+       ~inner_position:`Left
+       (Filter
+          {
+            input = FullScan { table = "admins" };
+            predicate = level_over_three;
+          }))
+    physical
+
+let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
+  let users_name_equals_admins_id =
+    expression_compare
+      ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
+      ~operator:Equal ~right:(Column admins_id_column)
+  in
+  let admins_level_column =
+    qualified_row_column_reference ~qualifier:"admins" ~name:"level"
+  in
+  let users_id_equals_admins_level =
+    expression_compare ~left:(Column users_id_column) ~operator:Equal
+      ~right:(Column admins_level_column)
+  in
+  let physical =
+    Translate.translate ~catalog:users_and_admins_catalog
+      (join_on
+         (expression_and ~left:users_name_equals_admins_id
+            ~right:users_id_equals_admins_level)
+         users
+         (restrict level_over_three admins))
+  in
+  Alcotest.(check physical_testable)
+    "users is the inner, though the first conjunct names admins' key"
+    (Filter
+       {
+         input =
+           indexed_join ~inner_table:"users"
+             ~outer_key_column:admins_level_column ~inner_position:`Left
+             (Filter
+                {
+                  input = FullScan { table = "admins" };
+                  predicate = level_over_three;
+                });
+         predicate = users_name_equals_admins_id;
+       })
+    physical
+
+let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id
+         (restrict id_equals_one users)
+         orders)
+  in
+  Alcotest.(check physical_testable)
+    "users is still looked up once"
+    (Physical.NestedLoopJoin
+       {
+         left = IndexLookup { table = "users"; key = 1L };
+         right = FullScan { table = "orders" };
+         predicate = users_id_equals_orders_user_id;
+       })
+    physical
+
+let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id
+         (restrict (expression_and ~left:id_equals_one ~right:active) users)
+         orders)
+  in
+  Alcotest.(check physical_testable)
+    "users is still looked up once, then filtered"
+    (Physical.NestedLoopJoin
+       {
+         left =
+           Filter
+             {
+               input = IndexLookup { table = "users"; key = 1L };
+               predicate = active;
+             };
+         right = FullScan { table = "orders" };
+         predicate = users_id_equals_orders_user_id;
+       })
+    physical
+
+(* As a [Filter], the subquery runs once per user. As an inner predicate, it
+   would run once per order. *)
+let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id
+         (restrict (Exists orders) users)
+         orders)
+  in
+  Alcotest.(check physical_testable)
+    "the subquery stays in a Filter on users"
+    (Physical.NestedLoopJoin
+       {
+         left =
+           Filter
+             {
+               input = FullScan { table = "users" };
+               predicate = Exists (FullScan { table = "orders" });
+             };
+         right = FullScan { table = "orders" };
+         predicate = users_id_equals_orders_user_id;
+       })
+    physical
+
 let () =
   Alcotest.run "translate_indexed_nested_loop_join"
     [
+      ( "filtered inner",
+        [
+          Alcotest.test_case "a filtered table can be the inner" `Quick
+            test_a_filtered_table_can_be_the_inner;
+          Alcotest.test_case "both sides can be filtered" `Quick
+            test_both_sides_can_be_filtered;
+          Alcotest.test_case "an unfiltered inner is preferred" `Quick
+            test_an_unfiltered_inner_is_preferred;
+          Alcotest.test_case
+            "an unfiltered inner is preferred in a later conjunct" `Quick
+            test_an_unfiltered_inner_is_preferred_in_a_later_conjunct;
+          Alcotest.test_case "a side that becomes a key lookup isn't the inner"
+            `Quick test_a_side_that_becomes_a_key_lookup_is_not_the_inner;
+          Alcotest.test_case
+            "a side that becomes a filtered key lookup isn't the inner" `Quick
+            test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner;
+          Alcotest.test_case "a side filtered by a subquery isn't the inner"
+            `Quick test_a_side_filtered_by_a_subquery_is_not_the_inner;
+        ] );
       ( "fold",
         [
           Alcotest.test_case
