@@ -135,6 +135,14 @@ let test_show_physical_prints_plan_before_results () =
     "plan precedes the result rows" true
     (plan_position < row_position)
 
+let test_simplifies_the_plan_before_translating_it () =
+  let output =
+    run_with_input ~show_physical:true
+      [ "users | restrict active | restrict id = 1" ]
+  in
+  check_contains "merged restricts use a key lookup" output
+    "Filter(active)\n  IndexLookup(users, key=1)\n"
+
 let test_show_physical_prints_work_counts_after_results () =
   let output =
     run_with_input ~show_physical:true [ "users | restrict active" ]
@@ -928,6 +936,8 @@ let () =
           Alcotest.test_case
             "show-physical prints the plan before the result rows" `Quick
             test_show_physical_prints_plan_before_results;
+          Alcotest.test_case "simplifies the plan before translating it" `Quick
+            test_simplifies_the_plan_before_translating_it;
           Alcotest.test_case
             "show-physical prints the work counts after the result" `Quick
             test_show_physical_prints_work_counts_after_results;

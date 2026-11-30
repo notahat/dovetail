@@ -147,8 +147,8 @@ let lower_query query =
   | Ok ast -> Surface_ra.Lower.lower ast
   | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
 
-(* Typecheck [logical] against the stored catalog and translate it, as the
-   REPL does. Raises [Failure] carrying the rendered errors, joined by
+(* Typecheck [logical] against the stored catalog, then simplify and translate
+   it, as the REPL does. Raises [Failure] carrying the rendered errors, joined by
    newlines, when typecheck rejects the plan. *)
 let typecheck_and_translate environment transaction logical =
   let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
@@ -158,7 +158,7 @@ let typecheck_and_translate environment transaction logical =
   | Ok typechecked ->
       Plan.Translate.translate
         ~catalog:(make_catalog environment transaction)
-        typechecked
+        (Plan.Simplify.simplify typechecked)
 
 (* Run [query] through the whole read pipeline against the standard fixture,
    handing [continue] the term it evaluates to. The work done is added to

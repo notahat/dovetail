@@ -56,9 +56,9 @@ let parse_and_lower surface line =
       in
       parse_then_lower parse Surface_sql.Lower.lower line
 
-(* Translate [logical_plan] inside [transaction] and, when the matching
-   [show_*] flag is true, dump the logical and/or chosen physical plan to
-   [output] around the translate call. Both plans share one helper so the
+(* Typecheck, simplify and translate [logical_plan] inside [transaction] and,
+   when the matching [show_*] flag is true, dump the logical plan as lowered
+   and/or the chosen physical plan to [output]. Both plans share one helper so the
    ordering (logical before physical, matching pipeline direction) lives in
    one place. *)
 let translate_in environment transaction ~output ~show_logical ~show_physical
@@ -73,7 +73,9 @@ let translate_in environment transaction ~output ~show_logical ~show_physical
   let catalog table_name =
     Storage.Table.find_kind environment transaction ~table_name
   in
-  let physical_plan = Plan.Translate.translate ~catalog logical_plan in
+  let physical_plan =
+    Plan.Translate.translate ~catalog (Plan.Simplify.simplify logical_plan)
+  in
   if show_physical then Plan.Physical.format output physical_plan;
   physical_plan
 

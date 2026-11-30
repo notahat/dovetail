@@ -17,8 +17,8 @@ contents for the whole journey:
   transaction is open;
 - then `evaluate_and_print`, which opens the read or write transaction
   (stage 4) and calls `print_result` **inside** it;
-- `print_result` wires the in-transaction stages: `translate_in` (typecheck
-  + translate, stages 5–6) then `Execution.Eval.eval_read` (stage 7) then render.
+- `print_result` wires the in-transaction stages: `translate_in` (typecheck,
+  then simplify + translate, stages 5–6) then `Execution.Eval.eval_read` (stage 7) then render.
 
 Read `process_query` and `print_result` and you've seen the whole spine
 wired together in two functions, instead of grepping it out of six
@@ -33,7 +33,7 @@ libraries.
 | 3 | Lower | `Surface_{ra,sql}.Lower.lower` | `Ast.t` → `Plan.Logical.t` |
 | 4 | Pick transaction | `Plan.Logical.required_access` | `Logical.t` → `` `Read``/`` `Write`` |
 | 5 | Typecheck | `Plan.Typecheck.typecheck` | `Logical.t` → `Logical.t` \| error list |
-| 6 | Translate | `Plan.Translate.translate` | `Logical.t` → `Plan.Physical.t` |
+| 6 | Simplify, then translate | `Plan.Simplify.simplify`, `Plan.Translate.translate` | `Logical.t` → `Logical.t` → `Plan.Physical.t` |
 | 7 | Evaluate | `Execution.Eval.eval_read` | `Physical.t` → `Term.t` (CPS) |
 | 8 | Render | `Repl.format_term` | `Term.t` → text |
 
@@ -70,8 +70,11 @@ catalog snapshot. On failure the REPL raises `Typecheck_failed` to abort the
 transaction without committing. `Typecheck.render` turns each error into
 user text.
 
-**6. Translate — the optimizer.** `Plan.Translate` (`lib/plan/translate.ml`)
-chooses *how*. Structural operators pass through; the interesting work is the
+**6. Simplify, then translate — the optimizer.** `Plan.Simplify`
+(`lib/plan/simplify.ml`) rearranges the logical plan, merging adjacent
+restricts, so that more plans have the shapes `Translate` recognises.
+`--show-logical` prints the plan from before typecheck, so it doesn't show
+this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural operators pass through; the interesting work is the
 PK-aware rewrites:
 - `Restrict(Scan, pk = K)` → `IndexLookup`
 - `Restrict(CrossProduct, pred)` → `NestedLoopJoin`, folded to
@@ -79,7 +82,7 @@ PK-aware rewrites:
 
 It needs the catalog handle for these rewrites and for `Insert` shape
 validation. If you're looking for "query planning" or "optimization," it is
-all here — if a rewrite's guard doesn't match the plan shape, you fall
+all in these two modules — if a rewrite's guard doesn't match the plan shape, you fall
 through to the unoptimized operator (e.g. `FullScan`).
 
 **7. Evaluate.** `Execution.Eval.eval_read` is a CPS streaming tree-walker: it

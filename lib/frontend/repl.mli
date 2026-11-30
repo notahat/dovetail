@@ -1,12 +1,12 @@
 (** Read-eval-print loop driving the full query pipeline.
 
     [run] reads queries from a caller-supplied source, parses and lowers each
-    one with the session's {!surface}, typechecks and translates the resulting
-    plan, evaluates it inside a read transaction (or a write transaction when
-    the plan writes), and pretty-prints the result to a caller-supplied
-    formatter in the surface's style. Each query is independent; the loop
-    continues across both parse errors and evaluation failures, so a bad query
-    doesn't take the whole session down.
+    one with the session's {!surface}, typechecks, simplifies and translates the
+    resulting plan, evaluates it inside a read transaction (or a write
+    transaction when the plan writes), and pretty-prints the result to a
+    caller-supplied formatter in the surface's style. Each query is independent;
+    the loop continues across both parse errors and evaluation failures, so a
+    bad query doesn't take the whole session down.
 
     On the RA surface, a query may span lines: while it is unfinished, as
     {!Multi_line.is_unfinished} decides, [run] keeps reading with the [.. ]

@@ -28,9 +28,29 @@ let test_join_without_key_considers_every_pair () =
     ~row_pairs:(user_count * order_count)
     "users | join orders, on: users.id < orders.user_id"
 
+let test_key_restrict_after_another_does_one_lookup () =
+  check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
+    "users | restrict active | restrict id = 1"
+
+let test_join_condition_after_another_restrict_uses_an_indexed_join () =
+  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
+    ~row_pairs:0
+    "users | cross orders | restrict users.active | restrict users.id = \
+     orders.user_id"
+
 let () =
   Alcotest.run "query_work"
     [
+      ( "merged restricts",
+        [
+          Alcotest.test_case
+            "a restrict on the key after another restrict does one lookup"
+            `Quick test_key_restrict_after_another_does_one_lookup;
+          Alcotest.test_case
+            "a join condition after another restrict uses an indexed join"
+            `Quick
+            test_join_condition_after_another_restrict_uses_an_indexed_join;
+        ] );
       ( "existing rewrites",
         [
           Alcotest.test_case "a restrict on the key does one lookup" `Quick

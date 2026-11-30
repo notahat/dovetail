@@ -120,6 +120,9 @@ or the duplicate key check in `insert`. They belong in `execution`, because
   - `users | cross orders | restrict users.active | restrict users.id =
     orders.user_id` becomes an indexed join.
 
+  **Done**, so step 2 is done. A `test_repl` test covers the REPL's own use
+  of `Simplify`, since `test_helpers` has its own pipeline.
+
 ### 3. Let a filtered or renamed table be a join's inner
 
 This has to come before step 4. Otherwise, moving `users.active` below a join

@@ -271,6 +271,24 @@ let test_indexed_join_with_trailing_restrict_yields_same_rows () =
         "trailing restrict yields the same rows as the on-clause [and] form"
         expected_join_rows_with_amount_at_least_five rows)
 
+let test_key_restrict_after_another_applies_both () =
+  with_query_result "users | restrict active | restrict id = 1" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Alice is active"
+        [ List.nth expected_users_rows 0 ]
+        rows);
+  with_query_result "users | restrict active | restrict id = 2" (fun rows ->
+      Alcotest.(check row_list_testable) "Bob is not active" [] rows)
+
+let test_join_condition_after_another_restrict_applies_both () =
+  with_query_result
+    "users | cross orders | restrict users.active | restrict users.id = \
+     orders.user_id" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "the orders of Alice and Carol, who are active"
+        (List.map (List.nth expected_join_rows) [ 0; 1; 3; 4 ])
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -645,6 +663,15 @@ let () =
             "cross with an ordering predicate keeps the NestedLoopJoin path"
             `Quick
             test_cross_with_ordering_predicate_still_uses_nested_loop_join;
+        ] );
+      ( "merged restricts",
+        [
+          Alcotest.test_case
+            "a restrict on the key after another restrict applies both" `Quick
+            test_key_restrict_after_another_applies_both;
+          Alcotest.test_case
+            "a join condition after another restrict applies both" `Quick
+            test_join_condition_after_another_restrict_applies_both;
         ] );
       ( "type",
         [

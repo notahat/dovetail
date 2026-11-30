@@ -97,7 +97,9 @@ writes; PK-collision probe in `write_one_row`), `continuation_syntax.ml`
 CPS recursor types only, including the polymorphic `eval_subquery` record
 that filter and join use to run subqueries; there is no `Recurse` operator).
 
-**Optimizer rewrites** — `Plan.Translate` (`plan/translate.ml`); most arms
+**Optimizer rewrites** — `Plan.Simplify` (`plan/simplify.ml`) first rearranges
+the logical plan, merging adjacent `Restrict`s, so that more plans fit the
+rewrites below. Then `Plan.Translate` (`plan/translate.ml`); most arms
 pass logical → same-named physical, plus two rewrites (their guard/match
 helpers live in `translate.ml`):
 - `Restrict(Scan, pk = K)` → `IndexLookup` — gated by `single_int64_primary_key`.
@@ -139,7 +141,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
 | Insert shape checks (by bare name, any source) | `Insert_check.check` (`plan/insert_check.ml`) |
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check.check_relation_literal`, `Relation_kind_check.check_new_table_kind` (`plan/relation_kind_check.ml`) |
-| Merge adjacent restricts (logical → logical; not in the pipeline yet) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
+| Merge adjacent restricts (logical → logical, between typecheck and translate) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
 | Fixed result kinds of insert/create/drop/tables | `Plan.Result_kind` (`plan/result_kind.ml`) |
