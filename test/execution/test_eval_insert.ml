@@ -258,16 +258,17 @@ let test_insert_reads_its_source_before_writing () =
   with_fixture_environment @@ fun environment ->
   let order_100_exists : Plan.Physical.expression =
     Exists
-      (Filter
-         {
-           input = FullScan { table = "orders" };
-           predicate =
-             expression_compare
-               ~left:
-                 (expression_qualified_column ~qualifier:"orders" ~name:"id")
-               ~operator:Equal
-               ~right:(expression_literal (Scalar.Int64 100L));
-         })
+      (physical_subquery
+         (Filter
+            {
+              input = FullScan { table = "orders" };
+              predicate =
+                expression_compare
+                  ~left:
+                    (expression_qualified_column ~qualifier:"orders" ~name:"id")
+                  ~operator:Equal
+                  ~right:(expression_literal (Scalar.Int64 100L));
+            }))
   in
   let new_orders : Plan.Physical.t =
     Relation_literal

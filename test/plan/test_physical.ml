@@ -81,9 +81,10 @@ let test_nested_loop_join_renders_predicate_and_both_inputs () =
     \  FullScan(orders)\n"
     (format_to_string plan)
 
-let orders_for_the_user : Physical.t =
-  Filter
-    { input = orders_full_scan; predicate = users_id_equals_orders_user_id }
+let orders_for_the_user : Physical.subquery =
+  physical_subquery
+    (Filter
+       { input = orders_full_scan; predicate = users_id_equals_orders_user_id })
 
 let test_filter_renders_each_subquery_after_its_input () =
   let plan : Physical.t =
@@ -217,7 +218,9 @@ let test_expression_renders_inline () =
     (format_to_string plan)
 
 let test_expression_renders_its_subqueries_below () =
-  let plan : Physical.t = Expression (Only users_full_scan) in
+  let plan : Physical.t =
+    Expression (Only (physical_subquery users_full_scan))
+  in
   Alcotest.(check string)
     "a subquery follows the expression"
     "Expression(only(...))\n  subquery:\n    FullScan(users)\n"

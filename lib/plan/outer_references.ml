@@ -77,7 +77,8 @@ and references_in_expression ~catalog ~row_kind expression =
   in
   let subquery_references =
     List.concat_map
-      (references_in_plan ~catalog)
+      (fun ({ plan; runs = _ } : Physical.subquery) ->
+        references_in_plan ~catalog plan)
       (Expression.subqueries expression)
   in
   match qualified_columns @ subquery_references with

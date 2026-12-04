@@ -166,8 +166,23 @@ type t =
           would collide; {!Typecheck} rejects that, {!kind_of} raises [Failure]
           on it, and evaluation assumes it never happens. *)
 
-and expression = t Expression.t
+and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)
+
+and subquery = { plan : t; runs : runs }
+(** A subquery in a physical plan, with how often it needs to run. *)
+
+(** How often a subquery needs to run while the operator holding it runs. *)
+and runs =
+  | Once
+      (** The subquery doesn't use the row its expression is evaluated against,
+          so it gives the same answer for every such row and can run once each
+          time the operator holding it runs. That's not once per query: an
+          operator inside another subquery runs again for each of that
+          subquery's runs. *)
+  | Once_per_row
+      (** The subquery may use the row its expression is evaluated against, so
+          it runs again for each row. *)
 
 val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
 (** [kind_of ~catalog plan] returns [plan]'s result kind — the {!Relation.kind}

@@ -90,18 +90,21 @@ let test_filter_column_equals_column_yields_no_rows () =
 
 (* [exists(orders | filter orders.user_id = users.id)]: whether the user in
    the enclosing row has any orders. *)
-let user_has_orders : Plan.Physical.t Dovetail_core.Expression.t =
+let user_has_orders : Plan.Physical.expression =
   Exists
-    (Filter
-       {
-         input = FullScan { table = "orders" };
-         predicate =
-           expression_compare
-             ~left:
-               (expression_qualified_column ~qualifier:"orders" ~name:"user_id")
-             ~operator:Equal
-             ~right:(expression_qualified_column ~qualifier:"users" ~name:"id");
-       })
+    (physical_subquery
+       (Filter
+          {
+            input = FullScan { table = "orders" };
+            predicate =
+              expression_compare
+                ~left:
+                  (expression_qualified_column ~qualifier:"orders"
+                     ~name:"user_id")
+                ~operator:Equal
+                ~right:
+                  (expression_qualified_column ~qualifier:"users" ~name:"id");
+          }))
 
 let test_filter_exists_keeps_rows_whose_subquery_has_rows () =
   let rows = evaluate_users_filter user_has_orders in

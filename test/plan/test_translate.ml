@@ -209,7 +209,8 @@ let test_expression_translates_its_subqueries () =
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "the subquery's scan becomes a full scan"
-    (Physical.Expression (Only (FullScan { table = "users" })))
+    (Physical.Expression
+       (Only (physical_subquery (FullScan { table = "users" }))))
     physical
 
 let test_row_literal_translates_through () =

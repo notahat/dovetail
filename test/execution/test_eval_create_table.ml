@@ -134,13 +134,15 @@ let test_reads_its_source_before_creating_the_table () =
   with_fixture_environment @@ fun environment ->
   let snapshot_exists : Plan.Physical.expression =
     Exists
-      (Filter
-         {
-           input = Tables;
-           predicate =
-             expression_compare ~left:(expression_column "name") ~operator:Equal
-               ~right:(expression_literal (Scalar.String "snapshot"));
-         })
+      (physical_subquery
+         (Filter
+            {
+              input = Tables;
+              predicate =
+                expression_compare ~left:(expression_column "name")
+                  ~operator:Equal
+                  ~right:(expression_literal (Scalar.String "snapshot"));
+            }))
   in
   check_creates ~table_name:"snapshot" environment
     (Create_table

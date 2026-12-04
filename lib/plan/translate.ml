@@ -337,7 +337,8 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
 
 let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
   let translate_predicate =
-    Expression.map_subqueries (translate_relation ~catalog)
+    Expression.map_subqueries (fun subquery : Physical.subquery ->
+        { plan = translate_relation ~catalog subquery; runs = Once_per_row })
   in
   match plan with
   | Scan { table } -> FullScan { table }

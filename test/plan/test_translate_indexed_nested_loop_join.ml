@@ -878,7 +878,8 @@ let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
            Filter
              {
                input = FullScan { table = "users" };
-               predicate = Exists (FullScan { table = "orders" });
+               predicate =
+                 Exists (physical_subquery (FullScan { table = "orders" }));
              };
          right = FullScan { table = "orders" };
          predicate = users_id_equals_orders_user_id;

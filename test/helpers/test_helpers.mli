@@ -154,6 +154,10 @@ val expression_or :
 val expression_not : 'plan Expression.t -> 'plan Expression.t
 (** An [Expression.t] negating a sub-expression. *)
 
+val physical_subquery : Plan.Physical.t -> Plan.Physical.subquery
+(** [physical_subquery plan] is [plan] as a subquery that runs once per row, for
+    a test that builds a physical [exists], [in] or [only] by hand. *)
+
 val indexed_join :
   ?inner_qualifier:string ->
   ?inner_predicate:Plan.Physical.expression ->

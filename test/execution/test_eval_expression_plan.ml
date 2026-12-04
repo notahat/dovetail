@@ -52,20 +52,21 @@ let one_less_than_two : Plan.Physical.t =
 let only_bobs_name : Plan.Physical.t =
   Expression
     (Only
-       (Project
-          {
-            input =
-              Filter
-                {
-                  input = FullScan { table = "users" };
-                  predicate =
-                    expression_compare ~left:(expression_column "id")
-                      ~operator:Equal
-                      ~right:(expression_literal (Int64 2L));
-                };
-            columns =
-              Plan.Projection.of_references [ row_column_reference "name" ];
-          }))
+       (physical_subquery
+          (Project
+             {
+               input =
+                 Filter
+                   {
+                     input = FullScan { table = "users" };
+                     predicate =
+                       expression_compare ~left:(expression_column "id")
+                         ~operator:Equal
+                         ~right:(expression_literal (Int64 2L));
+                   };
+               columns =
+                 Plan.Projection.of_references [ row_column_reference "name" ];
+             })))
 
 let test_int64_literal_evaluates_to_scalar_value () =
   eval_against_fixture (literal (Int64 42L))

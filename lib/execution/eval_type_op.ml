@@ -24,8 +24,8 @@ let expression_kind ~catalog (expression : Plan.Physical.expression) :
   match expression with
   | Literal value -> Scalar.kind_of value
   | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Bool
-  | Only subquery -> (
-      match (Plan.Physical.kind_of ~catalog subquery).row_kind with
+  | Only { plan; runs = _ } -> (
+      match (Plan.Physical.kind_of ~catalog plan).row_kind with
       | [ attribute ] -> attribute.kind
       (* Typecheck rejects an [only] whose subquery doesn't have exactly one
          attribute. *)

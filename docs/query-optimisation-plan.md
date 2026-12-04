@@ -508,7 +508,8 @@ Both commits are refactors, with no change in behaviour.
   tests get a `Test_helpers` function that builds one. It's about 14 files,
   because the type has to change everywhere at once, but most of the edits are
   mechanical. The evaluator still passes a plain plan to `eval_subquery`, so
-  `Eval_recurse` doesn't change.
+  `Eval_recurse` doesn't change. **Done**, so step 9 is done. The helper is
+  `Test_helpers.physical_subquery`. Printing ignores `runs` until step 11.
 
 ### 10. Run subqueries once in the evaluator
 

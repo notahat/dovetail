@@ -167,24 +167,26 @@ let test_indexed_join_inner_predicate_bare_name_is_the_inner's () =
    orders.description = "Cake")]: whether the probed user ordered cake. *)
 let user_ordered_cake : Plan.Physical.expression =
   Exists
-    (Filter
-       {
-         input = FullScan { table = "orders" };
-         predicate =
-           expression_and
-             ~left:
-               (expression_compare ~left:(Column orders_user_id_column)
-                  ~operator:Equal
-                  ~right:
-                    (expression_qualified_column ~qualifier:"users" ~name:"id"))
-             ~right:
-               (expression_compare
-                  ~left:
-                    (expression_qualified_column ~qualifier:"orders"
-                       ~name:"description")
-                  ~operator:Equal
-                  ~right:(expression_literal (Scalar.String "Cake")));
-       })
+    (physical_subquery
+       (Filter
+          {
+            input = FullScan { table = "orders" };
+            predicate =
+              expression_and
+                ~left:
+                  (expression_compare ~left:(Column orders_user_id_column)
+                     ~operator:Equal
+                     ~right:
+                       (expression_qualified_column ~qualifier:"users"
+                          ~name:"id"))
+                ~right:
+                  (expression_compare
+                     ~left:
+                       (expression_qualified_column ~qualifier:"orders"
+                          ~name:"description")
+                     ~operator:Equal
+                     ~right:(expression_literal (Scalar.String "Cake")));
+          }))
 
 let test_indexed_join_runs_a_subquery_in_the_inner_predicate () =
   let _kind, rows =
@@ -212,7 +214,11 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
   in
   let _kind, rows =
     evaluate_against_fixture
-      (Filter { input = FullScan { table = "orders" }; predicate = Exists join })
+      (Filter
+         {
+           input = FullScan { table = "orders" };
+           predicate = Exists (physical_subquery join);
+         })
   in
   let order index = List.nth expected_orders_rows index in
   Alcotest.(check row_list_testable)
@@ -273,7 +279,11 @@ let test_indexed_join_inner_qualifier_hides_the_table_name () =
   let join = renamed_indexed_join_plan ~inner_predicate () in
   let _kind, rows =
     evaluate_against_fixture
-      (Filter { input = FullScan { table = "users" }; predicate = Exists join })
+      (Filter
+         {
+           input = FullScan { table = "users" };
+           predicate = Exists (physical_subquery join);
+         })
   in
   let user index = List.nth expected_users_rows index in
   Alcotest.(check row_list_testable)

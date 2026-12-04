@@ -99,7 +99,8 @@ let test_subquery_work_is_counted_each_time_it_runs () =
       (Filter
          {
            input = FullScan { table = "users" };
-           predicate = Exists (FullScan { table = "orders" });
+           predicate =
+             Exists (physical_subquery (FullScan { table = "orders" }));
          })
   in
   check_counts ~rows_scanned:(user_count * 2) ~key_lookups:0 work_counts

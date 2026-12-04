@@ -85,33 +85,33 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
         | Scalar.Bool true -> Scalar.Bool false
         | Scalar.Bool false -> Scalar.Bool true
         | _ -> assert false)
-  | Exists subquery ->
+  | Exists { plan; runs = _ } ->
       (* The subquery runs afresh for each row, inside that row. Its value
          sequence is lazy, so the check stops at the first row it yields. *)
       fun row ->
         let current : Row.t = { kind = row_kind; value = row } in
-        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) subquery
+        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
           (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value)))
-  | In { value; subquery } ->
+  | In { value; subquery = { plan; runs = _ } } ->
       (* As for [Exists], the subquery runs afresh for each row and stops at
          the first match. Typecheck guarantees it has a single attribute. *)
       let read_value = resolve_value value in
       fun row ->
         let sought = read_value row in
         let current : Row.t = { kind = row_kind; value = row } in
-        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) subquery
+        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
           (fun relation ->
             Scalar.Bool
               (Seq.exists
                  (fun (subquery_row : Row.value) -> subquery_row.(0) = sought)
                  relation.value))
-  | Only subquery ->
+  | Only { plan; runs = _ } ->
       (* As for [Exists], the subquery runs afresh for each row. Every row is
          counted, so the error can say how many there were. Typecheck
          guarantees a single attribute. *)
       fun row ->
         let current : Row.t = { kind = row_kind; value = row } in
-        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) subquery
+        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
           (fun relation ->
             match List.of_seq relation.value with
             | [ only_row ] -> only_row.(0)

@@ -62,16 +62,17 @@ let test_an_in_value_can_be_an_outer_reference () =
           {
             value = qualified "users" "id";
             subquery =
-              Project
-                {
-                  input = scan "orders";
-                  columns =
-                    Projection.of_references
-                      [
-                        qualified_row_column_reference ~qualifier:"orders"
-                          ~name:"user_id";
-                      ];
-                };
+              physical_subquery
+                (Project
+                   {
+                     input = scan "orders";
+                     columns =
+                       Projection.of_references
+                         [
+                           qualified_row_column_reference ~qualifier:"orders"
+                             ~name:"user_id";
+                         ];
+                   });
           }))
 
 (* The catalog has no [ghost] table, so working out the filter's row kind
@@ -160,7 +161,10 @@ let test_an_inputs_outer_references_are_included () =
 let nested_subquery predicate =
   filter (scan "orders")
     (Exists
-       (filter (Requalify { input = scan "users"; qualifier = "u" }) predicate))
+       (physical_subquery
+          (filter
+             (Requalify { input = scan "users"; qualifier = "u" })
+             predicate)))
 
 let test_a_nested_name_for_the_middle_row_is_not_an_outer_reference () =
   check_outer_references "no outer references" []

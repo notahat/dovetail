@@ -27,7 +27,9 @@ type t =
   | Type_op of { input : t }
   | Requalify of { input : t; qualifier : string }
 
-and expression = t Expression.t
+and expression = subquery Expression.t
+and subquery = { plan : t; runs : runs }
+and runs = Once | Once_per_row
 
 (* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =
@@ -148,9 +150,9 @@ let rec format_at formatter indent plan =
 and format_subqueries formatter indent expression =
   let prefix = String.make (indent * 2) ' ' in
   List.iter
-    (fun subquery ->
+    (fun { plan; runs = _ } ->
       Format.fprintf formatter "%ssubquery:@\n" prefix;
-      format_at formatter (indent + 1) subquery)
+      format_at formatter (indent + 1) plan)
     (Expression.subqueries expression)
 
 let format formatter plan = format_at formatter 0 plan

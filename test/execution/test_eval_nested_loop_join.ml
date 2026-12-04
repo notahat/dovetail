@@ -115,27 +115,29 @@ let test_nested_loop_join_kind_preserves_qualifiers () =
 (* [exists(wanted_ids | filter wanted = orders.id)] over a one-row literal
    holding order id 2. The literal's attribute is unqualified, so
    [orders.id] resolves in the joined row around the subquery. *)
-let order_is_wanted : Plan.Physical.t Dovetail_core.Expression.t =
+let order_is_wanted : Plan.Physical.expression =
   Exists
-    (Filter
-       {
-         input =
-           Relation_literal
-             {
-               kind =
-                 {
-                   row_kind =
-                     [ { name = "wanted"; kind = Int64; qualifier = None } ];
-                   refinements = [];
-                 };
-               rows = [ [ Scalar.Int64 2L ] ];
-             };
-         predicate =
-           expression_compare
-             ~left:(expression_column "wanted")
-             ~operator:Equal
-             ~right:(expression_qualified_column ~qualifier:"orders" ~name:"id");
-       })
+    (physical_subquery
+       (Filter
+          {
+            input =
+              Relation_literal
+                {
+                  kind =
+                    {
+                      row_kind =
+                        [ { name = "wanted"; kind = Int64; qualifier = None } ];
+                      refinements = [];
+                    };
+                  rows = [ [ Scalar.Int64 2L ] ];
+                };
+            predicate =
+              expression_compare
+                ~left:(expression_column "wanted")
+                ~operator:Equal
+                ~right:
+                  (expression_qualified_column ~qualifier:"orders" ~name:"id");
+          }))
 
 let test_nested_loop_join_runs_a_subquery_inside_each_pair () =
   let _kind, rows =

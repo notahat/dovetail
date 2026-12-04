@@ -129,6 +129,9 @@ let expression_and ~left ~right : _ Expression.t = And (left, right)
 let expression_or ~left ~right : _ Expression.t = Or (left, right)
 let expression_not operand : _ Expression.t = Not operand
 
+let physical_subquery plan : Plan.Physical.subquery =
+  { plan; runs = Once_per_row }
+
 let indexed_join ?inner_qualifier ?inner_predicate ~inner_table
     ~outer_key_column ~inner_position outer : Plan.Physical.t =
   IndexedNestedLoopJoin
