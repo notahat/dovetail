@@ -1,7 +1,7 @@
 # Query optimisation: implementation plan
 
-Status: slice 1 is finished. Slice 2 is under way. Slice 3 needs planning in detail first. Steps marked **Done** are
-complete.
+Status: slices 1 and 2 are finished. Slice 3 needs planning in detail first.
+Steps marked **Done** are complete.
 
 `Translate` could already use key lookups and indexed joins, but it only
 recognised exact plan shapes, so small changes to a query stopped it using
@@ -169,8 +169,8 @@ Two more rules, found while doing 3c, also stop queries doing more work:
 - **Don't use a side as the inner if its restrict has a subquery.** The
   subquery runs once per row of that side today, but would run once per
   successful lookup, which can be far more often. So nothing produces an
-  inner predicate with a subquery yet, though the join supports them. Slice 2
-  could relax this for subqueries that only run once.
+  inner predicate with a subquery yet, though the join supports them. Step 12
+  relaxes this for subqueries that only run once.
 
 - **3a. Build indexed joins through a test helper** (test-only). Many tests
   build the node directly. With a helper, 3b and 3d can add a field without
@@ -343,9 +343,9 @@ once per row. A subquery that doesn't use the current row only needs to run
 once while the enclosing rows stay the same.
 
 The commit and review rules are the same as for slice 1. These are the rows
-scanned by some example queries. The counts before slice 2 were measured, and
-the ones after it were worked out by hand. 13a replaces those with measured
-ones.
+scanned by some example queries, measured with `--show-physical` before and
+after slice 2. The counts after it were worked out by hand first, and the
+measurements matched.
 
 | Query | Before | After |
 | --- | --- | --- |
@@ -361,6 +361,11 @@ In the fifth query, the innermost subquery uses the outer `users` row, but not
 the `orders` row. It runs once for each user, instead of once for each order
 checked. The last query's subquery uses its current row, so it still runs once
 per row.
+
+Step 12 also lets a join use a side filtered by a subquery that runs once as
+its inner. `join (users | restrict exists(orders)), orders, on: users.id =
+orders.user_id` went from 12 rows scanned and 30 row pairs after step 11 to 7
+rows scanned and 6 key lookups.
 
 ### Design
 
@@ -609,7 +614,10 @@ subquery in the filter is marked `Once`.
   `expression.mli`, `eval_expression.mli`, `typecheck_error.mli`,
   `flow-spine.md` and the glossary. Earlier steps should already have updated
   the ones they made out of date. Also fix "Limits & absences" in `atlas.md`,
-  which says there's no `IN`, although RA has `in (...)`.
+  which says there's no `IN`, although RA has `in (...)`. **Done**, so slice 2
+  is done. Every count in the table matched, as did the `id < 3` example under
+  "Design" and the 29 rows under "Left out for now". The other docs were
+  already up to date.
 
 ## Slice 3: hash joins
 
