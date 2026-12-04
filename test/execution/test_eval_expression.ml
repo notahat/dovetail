@@ -527,6 +527,152 @@ let test_only_fails_on_no_rows () =
   Alcotest.check_raises "no rows" (Failure "only: expected one row, got 0")
     (fun () -> ignore (evaluator (List.nth users_rows 0)))
 
+(* A stand-in for [Eval] like [eval_subquery_returning], paired with a count
+   of how many times a subquery has run. *)
+let counting_eval_subquery rows_for =
+  let run_count = ref 0 in
+  let returning = eval_subquery_returning rows_for in
+  let counting : Eval_recurse.eval_subquery =
+    {
+      eval_subquery =
+        (fun ~enclosing plan continue ->
+          incr run_count;
+          returning.eval_subquery ~enclosing plan continue);
+    }
+  in
+  (counting, run_count)
+
+let orders_subquery runs : Plan.Physical.subquery =
+  { plan = FullScan { table = "orders" }; runs }
+
+(* Count the subquery runs when [expression] is evaluated against [rows] of
+   users, through one closure. [rows_for] gives the subquery's rows. *)
+let count_runs ?(rows_for = fun _enclosing -> [ [||] ]) ?(rows = users_rows)
+    expression =
+  let eval_subquery, run_count = counting_eval_subquery rows_for in
+  let evaluator =
+    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+      expression
+  in
+  List.iter (fun row -> ignore (evaluator row)) rows;
+  !run_count
+
+let one_id _enclosing = [ [| Scalar.Int64 2L |] ]
+
+(* [id = only(orders)], with the subquery marked [runs]. *)
+let id_is_only_orders runs : Plan.Physical.expression =
+  expression_compare ~left:(expression_column "id") ~operator:Equal
+    ~right:(Only (orders_subquery runs))
+
+let test_exists_that_runs_once_runs_once_for_several_rows () =
+  Alcotest.(check int) "one run" 1 (count_runs (Exists (orders_subquery Once)))
+
+let test_exists_that_runs_once_per_row_runs_for_each_row () =
+  Alcotest.(check int)
+    "five runs" 5
+    (count_runs (Exists (orders_subquery Once_per_row)))
+
+let test_only_that_runs_once_runs_once_for_several_rows () =
+  Alcotest.(check int)
+    "one run" 1
+    (count_runs ~rows_for:one_id (id_is_only_orders Once))
+
+let test_only_that_runs_once_per_row_runs_for_each_row () =
+  Alcotest.(check int)
+    "five runs" 5
+    (count_runs ~rows_for:one_id (id_is_only_orders Once_per_row))
+
+let test_a_subquery_that_runs_once_gives_its_answer_for_every_row () =
+  let eval_subquery, _run_count = counting_eval_subquery one_id in
+  let evaluator =
+    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+      (id_is_only_orders Once)
+  in
+  Alcotest.(check row_list_testable)
+    "only Bob"
+    [ List.nth users_rows 1 ]
+    (List.filter evaluator users_rows)
+
+let test_a_subquery_that_runs_once_doesnt_run_without_rows () =
+  Alcotest.(check int)
+    "no runs" 0
+    (count_runs ~rows:[] (Exists (orders_subquery Once)))
+
+let test_a_subquery_that_runs_once_doesnt_run_when_and_skips_it () =
+  Alcotest.(check int)
+    "no runs" 0
+    (count_runs
+       (expression_and
+          ~left:(expression_literal (Scalar.Bool false))
+          ~right:(Exists (orders_subquery Once))))
+
+let test_a_subquery_that_runs_once_doesnt_run_when_or_skips_it () =
+  Alcotest.(check int)
+    "no runs" 0
+    (count_runs
+       (expression_or
+          ~left:(expression_literal (Scalar.Bool true))
+          ~right:(Exists (orders_subquery Once))))
+
+let three_ids _enclosing =
+  [ [| Scalar.Int64 1L |]; [| Scalar.Int64 2L |]; [| Scalar.Int64 3L |] ]
+
+let test_an_only_that_runs_once_doesnt_fail_when_skipped () =
+  let eval_subquery, _run_count = counting_eval_subquery three_ids in
+  let evaluator =
+    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+      (expression_and
+         ~left:(expression_literal (Scalar.Bool false))
+         ~right:(id_is_only_orders Once))
+  in
+  Alcotest.(check row_list_testable)
+    "no users" []
+    (List.filter evaluator users_rows)
+
+let test_an_only_that_runs_once_fails_when_needed () =
+  let eval_subquery, _run_count = counting_eval_subquery three_ids in
+  let evaluator =
+    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+      (id_is_only_orders Once)
+  in
+  Alcotest.check_raises "three rows" (Failure "only: expected one row, got 3")
+    (fun () -> ignore (evaluator (List.nth users_rows 0)))
+
+let test_a_new_closure_runs_the_subquery_again () =
+  let eval_subquery, run_count =
+    counting_eval_subquery (fun _enclosing -> [])
+  in
+  let run_through_a_new_closure () =
+    let evaluator =
+      Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+        (Exists (orders_subquery Once))
+    in
+    List.iter (fun row -> ignore (evaluator row)) users_rows
+  in
+  run_through_a_new_closure ();
+  run_through_a_new_closure ();
+  Alcotest.(check int) "two runs" 2 !run_count
+
+(* The subquery has rows only inside Alice, the outermost enclosing row, so a
+   closure built inside Bob must not reuse the answer from inside Alice. *)
+let test_a_new_closure_sees_new_enclosing_rows () =
+  let rows_inside_alice (enclosing : Row.t list) =
+    if List.mem alice enclosing then [ [||] ] else []
+  in
+  let eval_subquery, _run_count = counting_eval_subquery rows_inside_alice in
+  let orders_kept_inside outer =
+    let evaluator =
+      Eval_expression.resolve ~eval_subquery ~enclosing:[ outer ]
+        orders_row_kind
+        (Exists (orders_subquery Once))
+    in
+    List.length (List.filter evaluator orders_rows)
+  in
+  let bob : Row.t = { kind = users_row_kind; value = List.nth users_rows 1 } in
+  Alcotest.(check (pair int int))
+    "every order inside Alice, none inside Bob" (6, 0)
+    (orders_kept_inside alice, orders_kept_inside bob)
+
 let scalar_value_testable : Scalar.value Alcotest.testable =
   Alcotest.testable Scalar.format ( = )
 
@@ -569,6 +715,39 @@ let () =
             test_evaluate_gives_a_comparison's_result;
           Alcotest.test_case "gives an only's value" `Quick
             test_evaluate_gives_an_only's_value;
+        ] );
+      ( "running once",
+        [
+          Alcotest.test_case
+            "an exists that runs once runs once for several rows" `Quick
+            test_exists_that_runs_once_runs_once_for_several_rows;
+          Alcotest.test_case
+            "an exists that runs once per row runs for each row" `Quick
+            test_exists_that_runs_once_per_row_runs_for_each_row;
+          Alcotest.test_case "an only that runs once runs once for several rows"
+            `Quick test_only_that_runs_once_runs_once_for_several_rows;
+          Alcotest.test_case "an only that runs once per row runs for each row"
+            `Quick test_only_that_runs_once_per_row_runs_for_each_row;
+          Alcotest.test_case
+            "a subquery that runs once gives its answer for every row" `Quick
+            test_a_subquery_that_runs_once_gives_its_answer_for_every_row;
+          Alcotest.test_case
+            "a subquery that runs once doesn't run without rows" `Quick
+            test_a_subquery_that_runs_once_doesnt_run_without_rows;
+          Alcotest.test_case
+            "a subquery that runs once doesn't run when and skips it" `Quick
+            test_a_subquery_that_runs_once_doesnt_run_when_and_skips_it;
+          Alcotest.test_case
+            "a subquery that runs once doesn't run when or skips it" `Quick
+            test_a_subquery_that_runs_once_doesnt_run_when_or_skips_it;
+          Alcotest.test_case "an only that runs once doesn't fail when skipped"
+            `Quick test_an_only_that_runs_once_doesnt_fail_when_skipped;
+          Alcotest.test_case "an only that runs once fails when needed" `Quick
+            test_an_only_that_runs_once_fails_when_needed;
+          Alcotest.test_case "a new closure runs the subquery again" `Quick
+            test_a_new_closure_runs_the_subquery_again;
+          Alcotest.test_case "a new closure sees new enclosing rows" `Quick
+            test_a_new_closure_sees_new_enclosing_rows;
         ] );
       ( "only",
         [

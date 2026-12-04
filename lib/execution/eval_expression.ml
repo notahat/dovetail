@@ -19,6 +19,26 @@ let resolve_column ~(enclosing : Row.t list) row_kind reference =
      unreachable. *)
   | Error _ -> assert false
 
+(* [run_in_row], which runs a subquery inside a row, as a closure that runs it
+   as often as [runs] says. For [Once], the first row's answer is kept and
+   given for every later row, so the subquery runs on the first row that
+   needs it, and not at all if none does. The answer lasts as long as the
+   closure, which is rebuilt whenever the enclosing rows change, so it never
+   outlives them. A failed run keeps nothing, so the error comes from the row
+   that needed the answer. *)
+let run_as_often_as (runs : Plan.Physical.runs) run_in_row =
+  match runs with
+  | Once_per_row -> run_in_row
+  | Once -> (
+      let kept_answer = ref None in
+      fun row ->
+        match !kept_answer with
+        | Some answer -> answer
+        | None ->
+            let answer = run_in_row row in
+            kept_answer := Some answer;
+            answer)
+
 (* Walk [expression] once, producing the closure that reads its value. The
    closure shape is the whole point: name lookups and operator dispatch
    happen here, and the closure captures only the resolved positions and
@@ -85,15 +105,15 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
         | Scalar.Bool true -> Scalar.Bool false
         | Scalar.Bool false -> Scalar.Bool true
         | _ -> assert false)
-  | Exists { plan; runs = _ } ->
-      (* The subquery runs afresh for each row, inside that row. Its value
+  | Exists { plan; runs } ->
+      (* The subquery runs inside the row, as often as [runs] says. Its value
          sequence is lazy, so the check stops at the first row it yields. *)
-      fun row ->
-        let current : Row.t = { kind = row_kind; value = row } in
-        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
-          (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value)))
+      run_as_often_as runs (fun row ->
+          let current : Row.t = { kind = row_kind; value = row } in
+          eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
+            (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value))))
   | In { value; subquery = { plan; runs = _ } } ->
-      (* As for [Exists], the subquery runs afresh for each row and stops at
+      (* The subquery runs afresh for each row, inside that row, and stops at
          the first match. Typecheck guarantees it has a single attribute. *)
       let read_value = resolve_value value in
       fun row ->
@@ -105,20 +125,20 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
               (Seq.exists
                  (fun (subquery_row : Row.value) -> subquery_row.(0) = sought)
                  relation.value))
-  | Only { plan; runs = _ } ->
-      (* As for [Exists], the subquery runs afresh for each row. Every row is
-         counted, so the error can say how many there were. Typecheck
-         guarantees a single attribute. *)
-      fun row ->
-        let current : Row.t = { kind = row_kind; value = row } in
-        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
-          (fun relation ->
-            match List.of_seq relation.value with
-            | [ only_row ] -> only_row.(0)
-            | rows ->
-                failwith
-                  (Printf.sprintf "only: expected one row, got %d"
-                     (List.length rows)))
+  | Only { plan; runs } ->
+      (* As for [Exists], the subquery runs inside the row, as often as [runs]
+         says. Every row is counted, so the error can say how many there
+         were. Typecheck guarantees a single attribute. *)
+      run_as_often_as runs (fun row ->
+          let current : Row.t = { kind = row_kind; value = row } in
+          eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
+            (fun relation ->
+              match List.of_seq relation.value with
+              | [ only_row ] -> only_row.(0)
+              | rows ->
+                  failwith
+                    (Printf.sprintf "only: expected one row, got %d"
+                       (List.length rows))))
 
 let resolve ~eval_subquery ~enclosing row_kind expression =
   let read_value =

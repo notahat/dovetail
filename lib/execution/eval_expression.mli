@@ -4,8 +4,9 @@
     {!Eval_filter} does for a predicate and {!Eval_nested_loop_join} for a
     join's condition. Name lookups and operator dispatch happen once, when the
     closure is built; each call then does only array indices and structural
-    comparisons, except that a subquery runs its plan once per call. A whole
-    query that is an expression is evaluated once, outside any row.
+    comparisons, except that a subquery runs its plan, once per call or once per
+    closure, as its plan says. A whole query that is an expression is evaluated
+    once, outside any row.
 
     Out of scope: checking the expression. {!Dovetail_plan.Typecheck} is the
     home for kind discipline and column resolution, and callers are expected to
@@ -35,13 +36,17 @@ val resolve :
     row. A column of an enclosing row is read once, when the closure is built,
     so the closure must be rebuilt when the enclosing rows change.
 
-    An [Exists] runs its subquery through [eval_subquery] once per row, with
-    that row pushed onto [enclosing], and is true when the subquery yields any
-    row. Each run rebuilds the subquery's own closures, as the rule above
-    requires. An [In] runs its subquery the same way, and is true when a row's
-    single value equals the [In]'s value, which is read from the row first. Both
-    stop reading the subquery's rows once the answer is known. An [Only] runs
-    its subquery the same way, and is the single value of its single row.
+    An [Exists] runs its subquery through [eval_subquery], with the row pushed
+    onto [enclosing], and is true when the subquery yields any row. Each run
+    rebuilds the subquery's own closures, as the rule above requires. A subquery
+    marked [Once_per_row] runs for each row. One marked [Once] runs for the
+    first row that needs it, and its answer is given for every later row through
+    the same closure. A subquery that no row needs, because there are no rows or
+    [And] or [Or] skips it, doesn't run. An [Only] runs its subquery the same
+    way, and is the single value of its single row. An [In] currently runs its
+    subquery for each row, whatever its mark, and is true when a row's single
+    value equals the [In]'s value, which is read from the row first. [Exists]
+    and [In] stop reading the subquery's rows once the answer is known.
 
     Raises [Failure] when an [Only]'s subquery yields no rows or several, as in
     ["only: expected one row, got 3"].

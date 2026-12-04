@@ -525,6 +525,10 @@ it doesn't.
   - an `only` fails only when it's needed, with the same error as before
   - a new closure runs the subquery again, so a change of enclosing row gives
     a new answer.
+
+  **Done.** It keeps the answer in an `option ref` rather than a `lazy`
+  value, because the first run needs the current row, and a `lazy` can't
+  take one. A failed run keeps nothing.
 - **10b. Run `in` at most twice.** The set goes in its own module,
   `Subquery_values`, which is created with a function that runs the subquery.
   Tests count both runs and rows read. They cover:
