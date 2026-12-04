@@ -212,9 +212,9 @@ type t =
           [<function_name>: expected a relation, got <actual>]. *)
   | Subquery_writes of { function_name : string }
       (** A subquery inserts, creates or drops a table. Subqueries are
-          read-only, since one runs once per row of its operator's input.
-          [function_name] is the function that holds it, such as [exists]. The
-          renderer turns it into
+          read-only, since one may run once per row of its operator's input, and
+          how often it runs mustn't change the result. [function_name] is the
+          function that holds it, such as [exists]. The renderer turns it into
           [<function_name>: a subquery can't insert, create or drop]. *)
   | Subquery_attribute_count of { function_name : string; count : int }
       (** A subquery that must give one value per row, such as an [in]'s, has

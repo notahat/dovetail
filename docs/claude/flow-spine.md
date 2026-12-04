@@ -96,8 +96,10 @@ pulled from live LMDB cursors — **rows are only valid inside the
 continuation**; nothing is materialized except join inner inputs. The result
 is handed to the continuation as a `Term.t`, not returned. A subquery in a
 filter or join predicate re-enters the evaluator through `eval_in` in `eval.ml`,
-once per row, in a copy of the `Eval_context.t` with that row pushed onto
-`enclosing`.
+in a copy of the `Eval_context.t` with the current row pushed onto
+`enclosing`. It does that once per row, or, if `Translate` marked it `Once`,
+for the first row that needs it, and `Eval_expression` keeps the answer for
+the rest.
 
 - **Operator inventory:** the authoritative list is the `Physical.t`
   constructors (`lib/plan/physical.ml`); `eval.ml` dispatches one arm per

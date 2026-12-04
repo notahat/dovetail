@@ -210,7 +210,7 @@ let test_expression_translates_its_subqueries () =
   Alcotest.(check physical_testable)
     "the subquery's scan becomes a full scan"
     (Physical.Expression
-       (Only (physical_subquery (FullScan { table = "users" }))))
+       (Only { plan = FullScan { table = "users" }; runs = Once }))
     physical
 
 let test_row_literal_translates_through () =

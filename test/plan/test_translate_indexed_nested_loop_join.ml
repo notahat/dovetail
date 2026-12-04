@@ -861,8 +861,8 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
        })
     physical
 
-(* As a [Filter], the subquery runs once per user. As an inner predicate, it
-   would run once per order. *)
+(* A side filtered by a subquery stays a [Filter], currently even when the
+   subquery runs once, as this one does. *)
 let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
@@ -879,7 +879,7 @@ let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
              {
                input = FullScan { table = "users" };
                predicate =
-                 Exists (physical_subquery (FullScan { table = "orders" }));
+                 Exists { plan = FullScan { table = "orders" }; runs = Once };
              };
          right = FullScan { table = "orders" };
          predicate = users_id_equals_orders_user_id;

@@ -38,7 +38,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Replace qualifiers (with collision detection) | `Row.requalify_kind`; `Relation.requalify_kind` for a relation's kind, key included |
 | Resolve a column ref → (position, field) | `Row.find_field` |
 | Resolve a column ref against enclosing rows (bare = innermost only; qualified = innermost row with that qualifier) | `Row.find_in_scope` |
-| Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists`, `In` and `Only` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line |
+| Predicate expression tree | `'plan Expression.t` (`core/expression.ml`); `Logical` and `Physical` each fill in their own plan type, converted by `Expression.map_subqueries` in `Translate`; `Exists`, `In` and `Only` hold a subquery's plan, which `Logical.format` / `Physical.format` print under a `subquery:` line. A physical subquery is a `Physical.subquery`: its plan, and whether it runs `Once` or `Once_per_row`, which `Translate.subquery_runs` decides with `Outer_references`; `Physical.format` prints `subquery (same for every row):` for `Once` |
 | Comparison operators; literal/column leaves; and/or/not | `Expression.{comparison_operator,Literal,Column,And,Or,Not}` |
 | Columns / subqueries an expression uses directly | `Expression.columns` / `Expression.subqueries` (neither looks inside a subquery's plan) |
 | Rename the columns an expression uses directly | `Expression.map_columns` (doesn't look inside a subquery's plan either) |

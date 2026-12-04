@@ -53,14 +53,57 @@ let test_join_with_one_inner_row_looks_it_up_once () =
     ~row_pairs:order_count
     "join (users | restrict id = 1), orders, on: users.id = orders.user_id"
 
-let test_join_runs_a_side's_subquery_once_per_row_of_that_side () =
-  (* [exists] stops at the first order, so the subquery scans one row for each
-     user. All the users pass. *)
+let test_join_runs_a_side's_uncorrelated_subquery_once () =
+  (* [exists] stops at the first order, so the subquery scans one row. All the
+     users pass. *)
   check_query_work
-    ~rows_scanned:(user_count + user_count + order_count)
+    ~rows_scanned:(user_count + 1 + order_count)
     ~key_lookups:0 ~row_pairs:(user_count * order_count)
     "join (users | restrict exists(orders)), orders, on: users.id = \
      orders.user_id"
+
+let check_rows_scanned rows_scanned query =
+  check_query_work ~rows_scanned ~key_lookups:0 ~row_pairs:0 query
+
+(* No order costs more than 100, so the subquery reads every order, once. *)
+let test_an_uncorrelated_exists_runs_once () =
+  check_rows_scanned (user_count + order_count)
+    "users | restrict exists(orders | restrict amount > 100)"
+
+let test_an_uncorrelated_only_runs_once () =
+  check_rows_scanned (user_count + order_count)
+    "users | restrict id = only(orders | restrict amount = 8 | project user_id)"
+
+(* Alice's id matches the first order. Bob's isn't among the values read so
+   far, so a second run reads them all. *)
+let test_an_uncorrelated_in_runs_at_most_twice () =
+  check_rows_scanned
+    (user_count + 1 + order_count)
+    "users | restrict id in (orders | project user_id)"
+
+let test_an_in_whose_values_all_match_runs_at_most_twice () =
+  check_rows_scanned
+    (order_count + 1 + user_count)
+    "orders | restrict user_id in (users | project id)"
+
+(* The middle subquery runs once per user, and reads every order for the
+   active users, for whom the innermost subquery finds nothing. The innermost
+   subquery runs once per user too, not once per order, and reads every user
+   when it finds nothing. *)
+let test_a_nested_subquery_runs_once_per_enclosing_row () =
+  check_rows_scanned 47
+    "users | restrict exists(orders | restrict exists((users as u) | restrict \
+     u.id = users.id and not u.active))"
+
+let test_an_in_checked_once_stops_at_the_first_match () =
+  check_query_work ~rows_scanned:1 ~key_lookups:1 ~row_pairs:0
+    "users | restrict id = 1 and id in (orders | project user_id)"
+
+(* Each user's subquery reads orders until it finds one of theirs, or reads
+   them all. *)
+let test_a_correlated_subquery_still_runs_once_per_row () =
+  check_rows_scanned 25
+    "users | restrict exists(orders | restrict user_id = users.id)"
 
 let check_does_a_lookup_per_order query =
   check_query_work ~rows_scanned:order_count ~key_lookups:order_count
@@ -231,9 +274,25 @@ let () =
             test_join_prefers_an_unfiltered_inner;
           Alcotest.test_case "a join with one inner row looks it up once" `Quick
             test_join_with_one_inner_row_looks_it_up_once;
-          Alcotest.test_case
-            "a join runs a side's subquery once per row of that side" `Quick
-            test_join_runs_a_side's_subquery_once_per_row_of_that_side;
+          Alcotest.test_case "a join runs a side's uncorrelated subquery once"
+            `Quick test_join_runs_a_side's_uncorrelated_subquery_once;
+        ] );
+      ( "subqueries that run once",
+        [
+          Alcotest.test_case "an uncorrelated exists runs once" `Quick
+            test_an_uncorrelated_exists_runs_once;
+          Alcotest.test_case "an uncorrelated only runs once" `Quick
+            test_an_uncorrelated_only_runs_once;
+          Alcotest.test_case "an uncorrelated in runs at most twice" `Quick
+            test_an_uncorrelated_in_runs_at_most_twice;
+          Alcotest.test_case "an in whose values all match runs at most twice"
+            `Quick test_an_in_whose_values_all_match_runs_at_most_twice;
+          Alcotest.test_case "a nested subquery runs once per enclosing row"
+            `Quick test_a_nested_subquery_runs_once_per_enclosing_row;
+          Alcotest.test_case "an in checked once stops at the first match"
+            `Quick test_an_in_checked_once_stops_at_the_first_match;
+          Alcotest.test_case "a correlated subquery still runs once per row"
+            `Quick test_a_correlated_subquery_still_runs_once_per_row;
         ] );
       ( "merged restricts",
         [

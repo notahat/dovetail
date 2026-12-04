@@ -575,6 +575,14 @@ it doesn't.
   over 200 lines with tests. If it's much bigger, move the printing into its
   own commit before this one.
 
+  **Done**, so step 11 is done. The unsafe rule broke five end-to-end tests,
+  including all four above. Three of those queries already had tests from
+  slice 1, so only the fifth needed a new one. Every count in the table was
+  right. This step also updated the docs that said a subquery runs once per
+  row: `expression.mli`, `typecheck_error.mli`, `flow-spine.md` and the
+  glossary. `Translate` now needs a table's kind to mark a correlated
+  subquery, so a catalog that knows no tables makes it raise.
+
 ### 12. Let a filter whose subqueries run once be a join's inner predicate
 
 Step 3 ruled out filters with subqueries, because an inner predicate is

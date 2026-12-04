@@ -64,16 +64,17 @@ type 'plan t =
           {!Scalar.Bool}. *)
   | Exists of 'plan
       (** Whether a subquery returns any rows. The subquery is a relation plan
-          evaluated once per row the expression is evaluated against, and its
-          names can refer to that row by qualifier. The kind is {!Scalar.Bool}.
-      *)
+          evaluated inside the row the expression is evaluated against, and its
+          names can refer to that row by qualifier. A subquery that doesn't
+          refer to that row gives the same answer for every row, so it may run
+          only once. The kind is {!Scalar.Bool}. *)
   | In of { value : 'plan t; subquery : 'plan }
       (** Whether [value] appears in a subquery's single attribute. The subquery
-          is evaluated once per row, as for {!Exists}, and its attribute's kind
-          must agree with [value]'s. The kind is {!Scalar.Bool}. *)
+          is evaluated inside the row, as for {!Exists}, and its attribute's
+          kind must agree with [value]'s. The kind is {!Scalar.Bool}. *)
   | Only of 'plan
       (** The single value of a subquery with one attribute and one row. The
-          subquery is evaluated once per row, as for {!Exists}, and its
+          subquery is evaluated inside the row, as for {!Exists}, and its
           attribute's kind is the expression's kind. Evaluation fails when the
           subquery yields any other number of rows. *)
 

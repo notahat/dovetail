@@ -77,9 +77,11 @@ the wrong stage's name finds nothing.
   `project ... as`); there is no standalone rename operator.
 - **Subquery vs enclosing row.** A subquery is a plan inside an expression
   (`Expression.Exists`, written `exists(...)`, `Expression.In`, written
-  `x in (...)`, or `Expression.Only`, written `only(...)`). It runs once per row of the
-  operator holding it, and that row, with any rows around it, are its
-  **enclosing rows** (`~enclosing`, innermost first). Typecheck calls the
+  `x in (...)`, or `Expression.Only`, written `only(...)`). It runs inside a
+  row of the operator holding it, and that row, with any rows around it, are
+  its **enclosing rows** (`~enclosing`, innermost first). It runs once per
+  row, or only once while the operator runs if it doesn't use that row
+  (`Physical.runs`). Typecheck calls the
   same stack the `scope`, as row kinds. Only a qualified name reaches an
   enclosing row; a bare name looks in the innermost row only.
 

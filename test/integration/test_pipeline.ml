@@ -463,6 +463,18 @@ let test_restrict_above_an_as_can_use_the_enclosing_row () =
     "users | restrict exists(((users | restrict active) as u) | restrict u.id \
      = users.id)"
 
+(* The innermost subquery uses the enclosing user but not the order, so it
+   can run once per user rather than once per order. Its answer has to
+   change with the user: only inactive users are kept. *)
+let test_a_nested_subquery_follows_the_outermost_row () =
+  with_query_result
+    "users | restrict exists(orders | restrict exists((users as u) | restrict \
+     u.id = users.id and not u.active))" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "Bob and Eve"
+        (List.map (List.nth expected_users_rows) [ 1; 4 ])
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -892,6 +904,11 @@ let () =
             test_key_restrict_above_a_renamed_restrict_applies_both;
           Alcotest.test_case "a restrict above an as can use the enclosing row"
             `Quick test_restrict_above_an_as_can_use_the_enclosing_row;
+        ] );
+      ( "subqueries that run once",
+        [
+          Alcotest.test_case "a nested subquery follows the outermost row"
+            `Quick test_a_nested_subquery_follows_the_outermost_row;
         ] );
       ( "restricts above a join",
         [

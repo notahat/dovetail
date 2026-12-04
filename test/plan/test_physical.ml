@@ -99,6 +99,22 @@ let test_filter_renders_each_subquery_after_its_input () =
     \      FullScan(orders)\n"
     (format_to_string plan)
 
+let test_a_subquery_that_runs_once_says_so () =
+  let plan : Physical.t =
+    Filter
+      {
+        input = users_full_scan;
+        predicate = Exists { plan = orders_full_scan; runs = Once };
+      }
+  in
+  Alcotest.(check string)
+    "subquery labelled as the same for every row"
+    "Filter(exists(...))\n\
+    \  FullScan(users)\n\
+    \  subquery (same for every row):\n\
+    \    FullScan(orders)\n"
+    (format_to_string plan)
+
 let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
   let plan : Physical.t =
     NestedLoopJoin
@@ -322,6 +338,8 @@ let () =
             `Quick test_nested_loop_join_renders_predicate_and_both_inputs;
           Alcotest.test_case "Filter renders each subquery after its input"
             `Quick test_filter_renders_each_subquery_after_its_input;
+          Alcotest.test_case "a subquery that runs once says so" `Quick
+            test_a_subquery_that_runs_once_says_so;
           Alcotest.test_case
             "NestedLoopJoin renders each subquery after its inputs" `Quick
             test_nested_loop_join_renders_each_subquery_after_its_inputs;

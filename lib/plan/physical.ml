@@ -146,12 +146,19 @@ let rec format_at formatter indent plan =
 
 (* Print each subquery in [expression] as a [subquery:] line at [indent],
    with its plan one level deeper, so an operator's subqueries follow its
-   inputs. *)
+   inputs. A subquery that runs once says it's the same for every row, which
+   stays true when it's nested in another subquery, where "runs once" could
+   be taken to mean once per query. *)
 and format_subqueries formatter indent expression =
   let prefix = String.make (indent * 2) ' ' in
   List.iter
-    (fun { plan; runs = _ } ->
-      Format.fprintf formatter "%ssubquery:@\n" prefix;
+    (fun { plan; runs } ->
+      let label =
+        match runs with
+        | Once -> "subquery (same for every row):"
+        | Once_per_row -> "subquery:"
+      in
+      Format.fprintf formatter "%s%s@\n" prefix label;
       format_at formatter (indent + 1) plan)
     (Expression.subqueries expression)
 

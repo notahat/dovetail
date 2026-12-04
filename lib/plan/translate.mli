@@ -30,11 +30,20 @@ val translate :
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the
     checks on table existence and on an insert source's columns and kinds, so
-    translation validates nothing and does not fail.
+    translation validates nothing.
 
-    [catalog] is consulted only by the rewrites, which need a table's primary
-    key to recognise their patterns. A callback returning [None] for every name
-    is harmless: the rewrites just don't fire.
+    Each subquery is marked with how often it needs to run. It's [Once] unless
+    one of its outer references, as {!Outer_references} finds them, names the
+    row its expression is evaluated against: a filter's input row, a join's
+    combined row, or a key lookup's row. Then it's [Once_per_row]. A subquery in
+    a whole query that is an expression is evaluated outside any row, so it's
+    always [Once].
+
+    [catalog] gives the rewrites a table's primary key, so they can recognise
+    their patterns, and gives the row kinds that marking a subquery needs. A
+    callback returning [None] for every name just stops the rewrites firing,
+    unless a subquery has outer references, which need the kinds of the tables
+    involved. Then [translate] raises [Failure] as {!Physical.kind_of} does.
 
     The [NestedLoopJoin] rewrite fires on shape alone -- it does not inspect
     which inputs [pred] references. Moving the parts of [pred] that use only one
