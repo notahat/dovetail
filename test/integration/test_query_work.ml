@@ -53,14 +53,30 @@ let test_join_with_one_inner_row_looks_it_up_once () =
     ~row_pairs:order_count
     "join (users | restrict id = 1), orders, on: users.id = orders.user_id"
 
-let test_join_runs_a_side's_uncorrelated_subquery_once () =
-  (* [exists] stops at the first order, so the subquery scans one row. All the
-     users pass. *)
-  check_query_work
-    ~rows_scanned:(user_count + 1 + order_count)
-    ~key_lookups:0 ~row_pairs:(user_count * order_count)
+(* [exists] stops at the first order, so the subquery scans one row. *)
+let test_join_with_an_inner_filtered_by_exists_considers_no_pairs () =
+  check_query_work ~rows_scanned:(order_count + 1) ~key_lookups:order_count
+    ~row_pairs:0
     "join (users | restrict exists(orders)), orders, on: users.id = \
      orders.user_id"
+
+(* The first user looked up is Alice, whose id matches the first order. Bob's
+   isn't among the values read so far, so a second run reads them all. *)
+let test_join_with_an_inner_filtered_by_in_considers_no_pairs () =
+  check_query_work
+    ~rows_scanned:(order_count + 1 + order_count)
+    ~key_lookups:order_count ~row_pairs:0
+    "join (users | restrict id in (orders | project user_id)), orders, on: \
+     users.id = orders.user_id"
+
+(* The subquery uses the users row, so users stays a filtered side, scanned
+   with the subquery run once per user. Four users have orders and pass. *)
+let test_join_with_a_side_filtered_by_a_correlated_subquery_considers_every_pair
+    () =
+  check_query_work ~rows_scanned:(25 + order_count) ~key_lookups:0
+    ~row_pairs:(4 * order_count)
+    "join (users | restrict exists(orders | restrict user_id = users.id)), \
+     orders, on: users.id = orders.user_id"
 
 let check_rows_scanned rows_scanned query =
   check_query_work ~rows_scanned ~key_lookups:0 ~row_pairs:0 query
@@ -274,8 +290,17 @@ let () =
             test_join_prefers_an_unfiltered_inner;
           Alcotest.test_case "a join with one inner row looks it up once" `Quick
             test_join_with_one_inner_row_looks_it_up_once;
-          Alcotest.test_case "a join runs a side's uncorrelated subquery once"
-            `Quick test_join_runs_a_side's_uncorrelated_subquery_once;
+          Alcotest.test_case
+            "a join with an inner filtered by exists considers no pairs" `Quick
+            test_join_with_an_inner_filtered_by_exists_considers_no_pairs;
+          Alcotest.test_case
+            "a join with an inner filtered by in considers no pairs" `Quick
+            test_join_with_an_inner_filtered_by_in_considers_no_pairs;
+          Alcotest.test_case
+            "a join with a side filtered by a correlated subquery considers \
+             every pair"
+            `Quick
+            test_join_with_a_side_filtered_by_a_correlated_subquery_considers_every_pair;
         ] );
       ( "subqueries that run once",
         [

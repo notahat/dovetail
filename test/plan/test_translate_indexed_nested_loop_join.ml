@@ -7,12 +7,12 @@
     cross-side equality naming that PK column on exactly one side, translate
     emits an [IndexedNestedLoopJoin] streaming the other side. A renamed side's
     PK has its new qualifier. The side's own [Restrict] becomes the inner
-    predicate, unless it holds a subquery or can become an [IndexLookup], which
-    rule the side out. The join's predicate is flattened into a conjunct list;
-    the first PK-equality conjunct is folded into the indexed join, and any
-    remaining conjuncts become a wrapping [Filter]. Every other shape (no
-    matching PK, any other side, no PK-equality conjunct) falls through to
-    {!Physical.NestedLoopJoin}.
+    predicate, unless it holds a subquery that runs once per row or can become
+    an [IndexLookup], which rule the side out. The join's predicate is flattened
+    into a conjunct list; the first PK-equality conjunct is folded into the
+    indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
+    other shape (no matching PK, any other side, no PK-equality conjunct) falls
+    through to {!Physical.NestedLoopJoin}.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -861,9 +861,7 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
        })
     physical
 
-(* A side filtered by a subquery stays a [Filter], currently even when the
-   subquery runs once, as this one does. *)
-let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
+let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
       (join_on users_id_equals_orders_user_id
@@ -871,19 +869,77 @@ let test_a_side_filtered_by_a_subquery_is_not_the_inner () =
          orders)
   in
   Alcotest.(check physical_testable)
+    "the subquery becomes part of the inner predicate"
+    (indexed_join
+       ~inner_predicate:
+         (Exists { plan = FullScan { table = "orders" }; runs = Once })
+       ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_position:`Left
+       (FullScan { table = "orders" }))
+    physical
+
+let orders_user_id_equals_users_id =
+  expression_compare ~left:(Column orders_user_id_column) ~operator:Equal
+    ~right:(Column users_id_column)
+
+(* [exists(orders | restrict orders.user_id = users.id)], which uses the users
+   row, so it runs once per row of users. As an inner predicate it would run
+   once per probe instead, which can be far more often. *)
+let users_have_an_order : Logical.t Expression.t =
+  Exists (restrict orders_user_id_equals_users_id orders)
+
+let users_have_an_order_translated : Physical.expression =
+  Exists
+    {
+      plan =
+        Filter
+          {
+            input = FullScan { table = "orders" };
+            predicate = orders_user_id_equals_users_id;
+          };
+      runs = Once_per_row;
+    }
+
+(* The plan for a join of users, filtered by [predicate], with orders, where
+   users stays a filtered side of a nested loop join. *)
+let nested_loop_join_with_filtered_users predicate : Physical.t =
+  NestedLoopJoin
+    {
+      left = Filter { input = FullScan { table = "users" }; predicate };
+      right = FullScan { table = "orders" };
+      predicate = users_id_equals_orders_user_id;
+    }
+
+let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id
+         (restrict users_have_an_order users)
+         orders)
+  in
+  Alcotest.(check physical_testable)
     "the subquery stays in a Filter on users"
-    (Physical.NestedLoopJoin
-       {
-         left =
-           Filter
-             {
-               input = FullScan { table = "users" };
-               predicate =
-                 Exists { plan = FullScan { table = "orders" }; runs = Once };
-             };
-         right = FullScan { table = "orders" };
-         predicate = users_id_equals_orders_user_id;
-       })
+    (nested_loop_join_with_filtered_users users_have_an_order_translated)
+    physical
+
+let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inner
+    () =
+  let physical =
+    Translate.translate ~catalog:users_and_orders_catalog
+      (join_on users_id_equals_orders_user_id
+         (restrict
+            (expression_and ~left:(Exists orders) ~right:users_have_an_order)
+            users)
+         orders)
+  in
+  Alcotest.(check physical_testable)
+    "both subqueries stay in a Filter on users"
+    (nested_loop_join_with_filtered_users
+       (expression_and
+          ~left:
+            (Exists
+               { Physical.plan = FullScan { table = "orders" }; runs = Once })
+          ~right:users_have_an_order_translated))
     physical
 
 let rename qualifier input : Logical.t = Requalify { input; qualifier }
@@ -1010,8 +1066,19 @@ let () =
           Alcotest.test_case
             "a side that becomes a filtered key lookup isn't the inner" `Quick
             test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner;
-          Alcotest.test_case "a side filtered by a subquery isn't the inner"
-            `Quick test_a_side_filtered_by_a_subquery_is_not_the_inner;
+          Alcotest.test_case
+            "a side filtered by a subquery that runs once can be the inner"
+            `Quick
+            test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner;
+          Alcotest.test_case
+            "a side filtered by a subquery that runs per row isn't the inner"
+            `Quick
+            test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner;
+          Alcotest.test_case
+            "a side filtered by subqueries that run once and per row isn't the \
+             inner"
+            `Quick
+            test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inner;
         ] );
       ( "fold",
         [

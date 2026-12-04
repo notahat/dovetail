@@ -118,8 +118,8 @@ helpers live in `translate.ml`):
 - `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` (else
   `NestedLoopJoin`) — gated by `inner_candidate`, which takes a translated
   side: a `FullScan`, possibly under a `Requalify` (becomes
-  `inner_qualifier`), possibly under a subquery-free `Filter` (becomes
-  `inner_predicate`). An unfiltered inner is preferred.
+  `inner_qualifier`), possibly under a `Filter` whose subqueries all run
+  `Once` (becomes `inner_predicate`). An unfiltered inner is preferred.
 
 ## Operators that do NOT exist
 

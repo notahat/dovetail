@@ -475,6 +475,18 @@ let test_a_nested_subquery_follows_the_outermost_row () =
         (List.map (List.nth expected_users_rows) [ 1; 4 ])
         rows)
 
+(* Users is the indexed join's inner, so the subquery is checked once per
+   probe. Its answer still has to change with the user: only Alice and Carol
+   have orders costing more than 3. *)
+let test_a_join's_inner_filtered_by_in_keeps_the_right_pairs () =
+  with_query_result
+    "join (users | restrict id in (orders | restrict amount > 3 | project \
+     user_id)), orders, on: users.id = orders.user_id" (fun rows ->
+      Alcotest.(check row_list_testable)
+        "only Alice's and Carol's orders"
+        (List.map (List.nth expected_join_rows) [ 0; 1; 3; 4 ])
+        rows)
+
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for column-on-column
      equalities that name an inner's PK. An ordering predicate like
@@ -909,6 +921,9 @@ let () =
         [
           Alcotest.test_case "a nested subquery follows the outermost row"
             `Quick test_a_nested_subquery_follows_the_outermost_row;
+          Alcotest.test_case
+            "a join's inner filtered by in keeps the right pairs" `Quick
+            test_a_join's_inner_filtered_by_in_keeps_the_right_pairs;
         ] );
       ( "restricts above a join",
         [

@@ -130,13 +130,15 @@ type inner_candidate = {
    at most a rename over that and a filter over both. Matching the translated
    side rules out one whose restrict became an [IndexLookup]: it's cheaper to
    look up that one row than to probe the table for every outer row. A filter
-   with a subquery is ruled out too: it runs the subquery once per row of the
-   table, but as an inner predicate it would run once per probe that hits,
-   which can be far more often. *)
+   with a subquery that runs once per row is ruled out too: as an inner
+   predicate it would run once per probe that hits, which can be far more
+   often than once per row of the table. *)
 let inner_candidate ~catalog (side : Physical.t) =
+  let runs_once (subquery : Physical.subquery) = subquery.runs = Once in
   let unfiltered_side, inner_predicate =
     match side with
-    | Filter { input; predicate } when Expression.subqueries predicate = [] ->
+    | Filter { input; predicate }
+      when List.for_all runs_once (Expression.subqueries predicate) ->
         (input, Some predicate)
     | _ -> (side, None)
   in

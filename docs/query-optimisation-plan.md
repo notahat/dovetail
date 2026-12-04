@@ -597,7 +597,10 @@ subquery in the filter is marked `Once`.
   11 to 7 rows scanned and 6 key lookups. With `id in (orders | project
   user_id)` as the restrict, it should go from 18 rows scanned and 24 row
   pairs to 13 rows scanned and 6 key lookups. Another test checks that a join
-  with a correlated restrict stays a nested loop. About 4 files.
+  with a correlated restrict stays a nested loop. About 4 files. **Done**, so
+  step 12 is done. The counts came out as planned. An end-to-end test also
+  checks the rows a join gives when its inner is filtered by an `in`, since
+  that subquery's set is shared across every probe.
 
 ### 13. Finish the slice
 
