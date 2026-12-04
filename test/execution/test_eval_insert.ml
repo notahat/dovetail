@@ -256,7 +256,7 @@ let test_insert_writes_a_row_source () =
    insert writes both only if it reads its whole source before writing. *)
 let test_insert_reads_its_source_before_writing () =
   with_fixture_environment @@ fun environment ->
-  let order_100_exists : Plan.Physical.t Expression.t =
+  let order_100_exists : Plan.Physical.expression =
     Exists
       (Filter
          {

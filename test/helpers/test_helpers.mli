@@ -156,7 +156,7 @@ val expression_not : 'plan Expression.t -> 'plan Expression.t
 
 val indexed_join :
   ?inner_qualifier:string ->
-  ?inner_predicate:Plan.Physical.t Expression.t ->
+  ?inner_predicate:Plan.Physical.expression ->
   inner_table:string ->
   outer_key_column:Row.column_reference ->
   inner_position:[ `Left | `Right ] ->

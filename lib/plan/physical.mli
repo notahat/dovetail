@@ -30,7 +30,7 @@ type t =
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           deletes its storage subDB, all in the active write transaction.
           {!kind_of} reports a one-row [(dropped : string)] result. *)
-  | Expression of t Expression.t
+  | Expression of expression
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)]. {!Eval} reads it once, outside any row,
           and hands its value down the pipe as a {!Term.Scalar_value}. Typecheck
@@ -39,7 +39,7 @@ type t =
           operator's result is a scalar value, not a relation. The [Type_op]
           evaluator handles an [Expression] input specially, working out its
           {!Scalar.kind} without reading it. *)
-  | Filter of { input : t; predicate : t Expression.t }
+  | Filter of { input : t; predicate : expression }
       (** [Filter { input; predicate }] yields the rows from [input] for which
           [predicate] holds. Kind and multiplicity tag are passed through from
           [input] -- filtering preserves whether the input is a set or a bag. *)
@@ -50,7 +50,7 @@ type t =
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
-      inner_predicate : t Expression.t option;
+      inner_predicate : expression option;
       outer_key_column : Row.column_reference;
       inner_position : [ `Left | `Right ];
     }
@@ -104,7 +104,7 @@ type t =
           affected-row count. {!Eval} handles it as a regular case, writing rows
           inside the active write transaction and producing the (insert_count :
           int64) result. *)
-  | NestedLoopJoin of { left : t; right : t; predicate : t Expression.t }
+  | NestedLoopJoin of { left : t; right : t; predicate : expression }
       (** [NestedLoopJoin { left; right; predicate }] yields every (left, right)
           row pair for which [predicate] holds, executed as a nested loop with
           the right side materialised once and the predicate fused into the
@@ -165,6 +165,9 @@ type t =
           ({!Term.Row_value}) on the input. Two fields that share a bare name
           would collide; {!Typecheck} rejects that, {!kind_of} raises [Failure]
           on it, and evaluation assumes it never happens. *)
+
+and expression = t Expression.t
+(** An expression in a physical plan, whose subqueries are physical plans. *)
 
 val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
 (** [kind_of ~catalog plan] returns [plan]'s result kind — the {!Relation.kind}

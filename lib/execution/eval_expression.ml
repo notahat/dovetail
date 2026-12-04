@@ -35,7 +35,7 @@ let resolve_column ~(enclosing : Row.t list) row_kind reference =
    false] arms below mark places where Typecheck's guarantees keep
    bad cases from reaching the closure. *)
 let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
-    row_kind : Plan.Physical.t Expression.t -> Row.value -> Scalar.value =
+    row_kind : Plan.Physical.expression -> Row.value -> Scalar.value =
  fun expression ->
   let resolve_value = resolve_value ~eval_subquery ~enclosing row_kind in
   match expression with

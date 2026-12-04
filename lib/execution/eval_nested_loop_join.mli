@@ -14,7 +14,7 @@ val evaluate :
   'perm Eval_context.t ->
   left:Plan.Physical.t ->
   right:Plan.Physical.t ->
-  predicate:Plan.Physical.t Expression.t ->
+  predicate:Plan.Physical.expression ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval_relation ~eval_subquery context ~left ~right ~predicate

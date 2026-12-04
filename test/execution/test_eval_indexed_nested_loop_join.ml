@@ -165,7 +165,7 @@ let test_indexed_join_inner_predicate_bare_name_is_the_inner's () =
 
 (* [exists(orders | filter orders.user_id = users.id and
    orders.description = "Cake")]: whether the probed user ordered cake. *)
-let user_ordered_cake : Plan.Physical.t Expression.t =
+let user_ordered_cake : Plan.Physical.expression =
   Exists
     (Filter
        {

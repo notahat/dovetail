@@ -4,20 +4,20 @@ type t =
   | Create_table of { table_name : string; source : t }
   | CrossProduct of { left : t; right : t }
   | Drop_table of { table_name : string }
-  | Expression of t Expression.t
-  | Filter of { input : t; predicate : t Expression.t }
+  | Expression of expression
+  | Filter of { input : t; predicate : expression }
   | FullScan of { table : string }
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
-      inner_predicate : t Expression.t option;
+      inner_predicate : expression option;
       outer_key_column : Row.column_reference;
       inner_position : [ `Left | `Right ];
     }
   | IndexLookup of { table : string; key : int64 }
   | Insert of { table : string; source : t }
-  | NestedLoopJoin of { left : t; right : t; predicate : t Expression.t }
+  | NestedLoopJoin of { left : t; right : t; predicate : expression }
   | Project of { input : t; columns : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind
@@ -26,6 +26,8 @@ type t =
   | Tables
   | Type_op of { input : t }
   | Requalify of { input : t; qualifier : string }
+
+and expression = t Expression.t
 
 (* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =

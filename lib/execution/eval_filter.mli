@@ -15,7 +15,7 @@ val evaluate :
   eval_subquery:Eval_recurse.eval_subquery ->
   'perm Eval_context.t ->
   input:Plan.Physical.t ->
-  predicate:Plan.Physical.t Expression.t ->
+  predicate:Plan.Physical.expression ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval_relation ~eval_subquery context ~input ~predicate continue]

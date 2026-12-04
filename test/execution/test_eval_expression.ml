@@ -33,7 +33,7 @@ let eval_subquery_returning rows_for : Eval_recurse.eval_subquery =
   }
 
 (* The plan inside the [exists] tests. The stand-in runners ignore it. *)
-let exists_orders : Plan.Physical.t Expression.t =
+let exists_orders : Plan.Physical.expression =
   Exists (FullScan { table = "orders" })
 
 (* The fixture's [users] schema, repeated here so the predicate tests are
@@ -435,7 +435,7 @@ let test_exists_keeps_the_enclosing_rows_outside_the_current_row () =
     (List.filter evaluator orders_rows)
 
 (* [id in (...)], over users. The stand-in runners ignore the plan. *)
-let id_in_subquery : Plan.Physical.t Expression.t =
+let id_in_subquery : Plan.Physical.expression =
   In { value = expression_column "id"; subquery = FullScan { table = "ids" } }
 
 let test_in_is_true_when_the_subquery_holds_the_value () =
@@ -470,7 +470,7 @@ let test_in_runs_its_subquery_inside_the_current_row () =
     (List.filter evaluator users_rows)
 
 (* [id = only(...)], over users. The stand-in runners ignore the plan. *)
-let id_is_only_subquery : Plan.Physical.t Expression.t =
+let id_is_only_subquery : Plan.Physical.expression =
   expression_compare ~left:(expression_column "id") ~operator:Equal
     ~right:(Only (FullScan { table = "ids" } : Plan.Physical.t))
 
@@ -527,15 +527,13 @@ let scalar_value_testable : Scalar.value Alcotest.testable =
   Alcotest.testable Scalar.format ( = )
 
 let test_evaluate_gives_a_literal's_value () =
-  let expression : Plan.Physical.t Expression.t =
-    Literal (Scalar.String "hello")
-  in
+  let expression : Plan.Physical.expression = Literal (Scalar.String "hello") in
   Alcotest.(check scalar_value_testable)
     "hello" (Scalar.String "hello")
     (Eval_expression.evaluate ~eval_subquery:no_subqueries expression)
 
 let test_evaluate_gives_a_comparison's_result () =
-  let expression : Plan.Physical.t Expression.t =
+  let expression : Plan.Physical.expression =
     expression_compare
       ~left:(expression_literal (Int64 1L))
       ~operator:Less
@@ -547,7 +545,7 @@ let test_evaluate_gives_a_comparison's_result () =
 
 let test_evaluate_gives_an_only's_value () =
   let seven _enclosing = [ [| Scalar.Int64 7L |] ] in
-  let expression : Plan.Physical.t Expression.t =
+  let expression : Plan.Physical.expression =
     Only (FullScan { table = "sevens" })
   in
   Alcotest.(check scalar_value_testable)

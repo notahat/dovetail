@@ -19,7 +19,7 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
    worked out without reading it. An [Only]'s kind is its subquery's single
    attribute's, with [catalog] giving the kinds of the tables the subquery
    scans. *)
-let expression_kind ~catalog (expression : Plan.Physical.t Expression.t) :
+let expression_kind ~catalog (expression : Plan.Physical.expression) :
     Scalar.kind =
   match expression with
   | Literal value -> Scalar.kind_of value

@@ -132,7 +132,7 @@ let test_seeds_a_table_from_a_qualified_scan () =
    table is empty only if the create reads its source before making it. *)
 let test_reads_its_source_before_creating_the_table () =
   with_fixture_environment @@ fun environment ->
-  let snapshot_exists : Plan.Physical.t Expression.t =
+  let snapshot_exists : Plan.Physical.expression =
     Exists
       (Filter
          {

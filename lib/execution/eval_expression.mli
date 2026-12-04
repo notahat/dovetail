@@ -19,7 +19,7 @@ val resolve :
   eval_subquery:Eval_recurse.eval_subquery ->
   enclosing:Row.t list ->
   Row.kind ->
-  Plan.Physical.t Expression.t ->
+  Plan.Physical.expression ->
   Row.value ->
   bool
 (** [resolve ~eval_subquery ~enclosing row_kind expression] returns a closure
@@ -56,7 +56,7 @@ val resolve :
 
 val evaluate :
   eval_subquery:Eval_recurse.eval_subquery ->
-  Plan.Physical.t Expression.t ->
+  Plan.Physical.expression ->
   Scalar.value
 (** [evaluate ~eval_subquery expression] is the value of [expression] outside
     any row, as for a whole query that is an expression, such as [1 = 1] or

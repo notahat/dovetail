@@ -18,7 +18,7 @@ val evaluate :
   outer:Plan.Physical.t ->
   inner_table:string ->
   inner_qualifier:string option ->
-  inner_predicate:Plan.Physical.t Expression.t option ->
+  inner_predicate:Plan.Physical.expression option ->
   outer_key_column:Row.column_reference ->
   inner_position:[ `Left | `Right ] ->
   ([ `Set | `Bag ] Term.t -> 'a) ->

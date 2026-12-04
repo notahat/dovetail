@@ -501,7 +501,7 @@ Both commits are refactors, with no change in behaviour.
 
 - **9a. Add `Physical.expression`**, a name for `Physical.t Expression.t`, and
   use it in signatures and type annotations. This is a small edit in each of
-  about 10 files, and means 9b doesn't have to change them all.
+  about 10 files, and means 9b doesn't have to change them all. **Done.**
 - **9b. Add `Physical.subquery`**, with every subquery marked `Once_per_row`.
   This changes the plan type, its printing, `Translate`, `Eval_expression`,
   the `type` operator and the tests that build physical subqueries. Those

@@ -115,7 +115,7 @@ type inner_candidate = {
   table : string;
   primary_key_name : string;
   inner_qualifier : string option;
-  inner_predicate : Physical.t Expression.t option;
+  inner_predicate : Physical.expression option;
 }
 
 (* [side] as an inner candidate, if it's a full scan of a suitable table, with
