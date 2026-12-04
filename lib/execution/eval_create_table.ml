@@ -16,7 +16,8 @@ let create_new_table ({ environment; transaction; _ } : _ Eval_context.t)
       assert false
 
 (* Evaluate [source], then create [table_name] from what it yields: an empty
-   table for a relation type, or a seeded one for a relation. *)
+   table for a relation type, or a seeded one for a relation. A relation's rows
+   are all read before the table exists. *)
 let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
   let created () =
     continue
@@ -32,6 +33,7 @@ let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
         created ()
     | Term.Relation_value source_relation ->
         let error_prefix = Printf.sprintf "create: %S" table_name in
+        let source_relation = Row_writer.read_every_row source_relation in
         let target_table =
           create_new_table context ~table_name source_relation.kind
         in

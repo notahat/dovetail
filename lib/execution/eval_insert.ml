@@ -23,16 +23,19 @@ let relation_to_write : _ Term.t -> [ `Set | `Bag ] Relation.t = function
          or a row. *)
       assert false
 
-(* Evaluate the [source] sub-plan inside its own resource scope and write
-   each row it produces, or the row it is, into [target_table]. Hands
-   [continue] a one-row relation reporting how many rows were written. *)
+(* Evaluate the [source] sub-plan inside its own resource scope, read every
+   row it produces, or the row it is, then write them into [target_table].
+   Hands [continue] a one-row relation reporting how many rows were written. *)
 let evaluate ~eval (context : _ Eval_context.t) ~target_table ~source continue =
   let stored_table = Table_access.find_table context target_table in
   let error_prefix = Printf.sprintf "insert: into %S" target_table in
   eval context source (fun source_value ->
+      let source_relation =
+        Row_writer.read_every_row (relation_to_write source_value)
+      in
       let affected_rows =
         Row_writer.write_source_rows_into_table ~error_prefix
           ~target_table:stored_table ~write_transaction:context.transaction
-          ~source_relation:(relation_to_write source_value)
+          ~source_relation
       in
       continue (Term.Relation_value (insert_result_relation affected_rows)))

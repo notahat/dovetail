@@ -252,6 +252,65 @@ let test_insert_writes_a_row_source () =
                ]
                (List.of_seq relation.value))))
 
+(* Rows 100 and 101 pass the filter only while no order 100 exists, so the
+   insert writes both only if it reads its whole source before writing. *)
+let test_insert_reads_its_source_before_writing () =
+  with_fixture_environment @@ fun environment ->
+  let order_100_exists : Plan.Physical.t Expression.t =
+    Exists
+      (Filter
+         {
+           input = FullScan { table = "orders" };
+           predicate =
+             expression_compare
+               ~left:
+                 (expression_qualified_column ~qualifier:"orders" ~name:"id")
+               ~operator:Equal
+               ~right:(expression_literal (Scalar.Int64 100L));
+         })
+  in
+  let new_orders : Plan.Physical.t =
+    Relation_literal
+      {
+        kind =
+          kind_from_pairs
+            [
+              ("id", Scalar.Int64 0L);
+              ("user_id", Scalar.Int64 0L);
+              ("description", Scalar.String "");
+              ("amount", Scalar.Int64 0L);
+            ];
+        rows =
+          [
+            [
+              Scalar.Int64 100L;
+              Scalar.Int64 1L;
+              Scalar.String "A";
+              Scalar.Int64 1L;
+            ];
+            [
+              Scalar.Int64 101L;
+              Scalar.Int64 1L;
+              Scalar.String "B";
+              Scalar.Int64 2L;
+            ];
+          ];
+      }
+  in
+  let mutation : Plan.Physical.t =
+    Insert
+      {
+        table = "orders";
+        source = Filter { input = new_orders; predicate = Not order_100_exists };
+      }
+  in
+  Storage.Engine.with_write_transaction environment (fun transaction ->
+      Eval.eval_write environment transaction mutation
+        (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
+             Alcotest.(check row_list_testable)
+               "both rows are written" [ [| Scalar.Int64 2L |] ]
+               (List.of_seq relation.value))))
+
 let () =
   Alcotest.run "eval_insert"
     [
@@ -269,5 +328,7 @@ let () =
             test_insert_writes_a_qualified_source_by_bare_name;
           Alcotest.test_case "writes a row source as one row" `Quick
             test_insert_writes_a_row_source;
+          Alcotest.test_case "reads its source before writing" `Quick
+            test_insert_reads_its_source_before_writing;
         ] );
     ]

@@ -848,6 +848,40 @@ let test_insert_into_an_expression_reports_error () =
   check_contains "table reference required" output
     "error: insert: expected a table reference, got a relation"
 
+let test_insert_does_not_see_its_own_writes () =
+  let output =
+    run_with_input
+      [
+        "users | type | create archive";
+        "users | restrict not exists(archive) | insert into: archive";
+      ]
+  in
+  check_contains "every user inserted" output "{insert_count}[\n  (5)\n]"
+
+let test_insert_with_a_correlated_subquery_does_not_see_its_own_writes () =
+  let output =
+    run_with_input
+      [
+        "users | type | create archive";
+        "users | restrict not exists(archive | restrict archive.active = \
+         users.active) | insert into: archive";
+      ]
+  in
+  check_contains "every user inserted" output "{insert_count}[\n  (5)\n]"
+
+let test_create_does_not_see_its_own_table () =
+  let output =
+    run_with_input
+      [
+        "users | restrict exists(tables | restrict name = \"snapshot\") | \
+         create snapshot";
+        "snapshot";
+      ]
+  in
+  check_contains "table created" output "{created}[\n  (\"snapshot\")\n]";
+  if contains_substring output "\"Alice\"" then
+    Alcotest.fail "no users copied: output contains \"Alice\""
+
 let test_create_from_a_relation_copies_the_rows () =
   let output =
     run_with_input
@@ -1177,6 +1211,14 @@ let () =
             test_insert_into_writes_a_row;
           Alcotest.test_case "insert into an expression reports an error" `Quick
             test_insert_into_an_expression_reports_error;
+          Alcotest.test_case "insert doesn't see its own writes" `Quick
+            test_insert_does_not_see_its_own_writes;
+          Alcotest.test_case
+            "insert with a correlated subquery doesn't see its own writes"
+            `Quick
+            test_insert_with_a_correlated_subquery_does_not_see_its_own_writes;
+          Alcotest.test_case "create doesn't see its own table" `Quick
+            test_create_does_not_see_its_own_table;
           Alcotest.test_case "create from a relation copies the rows" `Quick
             test_create_from_a_relation_copies_the_rows;
           Alcotest.test_case "create from a type makes an empty table" `Quick

@@ -128,6 +128,35 @@ let test_seeds_a_table_from_a_qualified_scan () =
     "all five fixture user rows were copied" 5
     (List.length (stored_rows environment ~table_name:"users_copy"))
 
+(* The filter matches no users while [snapshot] doesn't exist, so the new
+   table is empty only if the create reads its source before making it. *)
+let test_reads_its_source_before_creating_the_table () =
+  with_fixture_environment @@ fun environment ->
+  let snapshot_exists : Plan.Physical.t Expression.t =
+    Exists
+      (Filter
+         {
+           input = Tables;
+           predicate =
+             expression_compare ~left:(expression_column "name") ~operator:Equal
+               ~right:(expression_literal (Scalar.String "snapshot"));
+         })
+  in
+  check_creates ~table_name:"snapshot" environment
+    (Create_table
+       {
+         table_name = "snapshot";
+         source =
+           Filter
+             {
+               input = FullScan { table = "users" };
+               predicate = snapshot_exists;
+             };
+       });
+  Alcotest.(check row_list_testable)
+    "no users are copied" []
+    (stored_rows environment ~table_name:"snapshot")
+
 let () =
   Alcotest.run "eval create_table"
     [
@@ -141,5 +170,7 @@ let () =
             test_seeds_a_table_from_a_relation;
           Alcotest.test_case "seeds a table from a qualified scan" `Quick
             test_seeds_a_table_from_a_qualified_scan;
+          Alcotest.test_case "reads its source before creating the table" `Quick
+            test_reads_its_source_before_creating_the_table;
         ] );
     ]

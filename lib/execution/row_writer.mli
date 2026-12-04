@@ -11,6 +11,13 @@
 module Storage := Dovetail_storage
 open Dovetail_core
 
+val read_every_row : 'multiplicity Relation.t -> 'multiplicity Relation.t
+(** [read_every_row source_relation] reads all of [source_relation]'s rows into
+    memory, and returns a relation that yields them from there. A writing
+    operator calls it before its first write, so the write can't change what its
+    source yields, even through a subquery that reads the table being written.
+*)
+
 val write_source_rows_into_table :
   error_prefix:string ->
   target_table:Storage.Table.t ->

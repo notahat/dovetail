@@ -1,6 +1,12 @@
 module Storage = Dovetail_storage
 open Dovetail_core
 
+let read_every_row (source_relation : _ Relation.t) =
+  {
+    source_relation with
+    value = List.to_seq (List.of_seq source_relation.value);
+  }
+
 (* For each target field, find the position in [source_row_kind] of the field
    with the same bare name, which supplies its value. [Plan.Typecheck]
    rejects an insert whose source is missing a target column or repeats a

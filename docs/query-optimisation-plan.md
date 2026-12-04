@@ -1,7 +1,6 @@
 # Query optimisation: implementation plan
 
-Status: slice 1 is finished. Slice 2 is planned in detail, but hasn't been
-started. Slice 3 needs planning in detail first. Steps marked **Done** are
+Status: slice 1 is finished. Slice 2 is under way. Slice 3 needs planning in detail first. Steps marked **Done** are
 complete.
 
 `Translate` could already use key lookups and indexed joins, but it only
@@ -471,7 +470,8 @@ row. This has to come first, or step 11 would change what some inserts do.
   them before its first write, and `create` before it makes the table. The
   cost is holding the source in memory. Evaluator and end-to-end tests cover
   both queries above. End-to-end tests also cover an insert whose correlated
-  subquery reads the target table. About 5 files.
+  subquery reads the target table. About 5 files. **Done**, so step 7 is
+  done. Both operators call `Row_writer.read_every_row`.
 
 ### 8. Find outer references
 
