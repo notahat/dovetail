@@ -1,6 +1,6 @@
 # Query optimisation: implementation plan
 
-Status: slices 1 and 2 are finished. Slice 3 needs planning in detail first.
+Status: slices 1 and 2 are finished. Slice 3 is planned and not started.
 Steps marked **Done** are complete.
 
 `Translate` could already use key lookups and indexed joins, but it only
@@ -621,10 +621,151 @@ subquery in the filter is marked `Once`.
 
 ## Slice 3: hash joins
 
-Use a hash join when a join has an equality between its two sides but can't
-use a key lookup. Other conditions are checked on the matching pairs. Plan
-this in detail after slice 2, including how to choose which side to hash and
-how to count the work.
+A join that can't use a key lookup is a nested loop, which compares every
+pair of rows. When the join condition has an equality between a column from
+each side, a hash join can do better. It reads the right side into a hash
+table keyed on that side's column, then streams the left side, and finds each
+left row's matches by looking up its key. Only the pairs with equal keys are
+considered. Other conditions are checked on those pairs.
+
+The commit and review rules are the same as for slice 1. These are the
+expected counts for the demo data, worked out by hand:
+
+| Query | Before | After |
+| --- | --- | --- |
+| `join ((users \| restrict active) as u), orders, on: u.id = orders.user_id` | 11 rows scanned, 18 row pairs | 11 rows scanned, 4 row pairs |
+| `(orders as a) \| join (orders as b), on: a.user_id = b.user_id` | 12 rows scanned, 36 row pairs | 12 rows scanned, 10 row pairs |
+| `join (users \| project id, name), orders, on: users.id = orders.user_id` | 11 rows scanned, 30 row pairs | 11 rows scanned, 6 row pairs |
+| `join (users \| restrict id = 1), orders, on: users.id = orders.user_id` | 6 rows scanned, 1 key lookup, 6 row pairs | 6 rows scanned, 1 key lookup, 2 row pairs |
+| `users \| join orders, on: users.id < orders.user_id` | 11 rows scanned, 30 row pairs | the same |
+
+The last query has no equality, so it stays a nested loop.
+
+### Design
+
+**When to use a hash join.** `Translate` tries an indexed join first, as now.
+If that doesn't apply, it looks for a hash join, and if that doesn't apply
+either, it uses a nested loop. A conjunct can be the hash join's key if it's an
+equality between two columns, one from each side. As for indexed joins,
+`has_column` checks that each column is one of its side's own. A column that
+belongs to neither side means an enclosing row, so a conjunct that uses one
+can't be the key. A bare name works if it's on only one side. Typecheck has
+already rejected one that's on both.
+
+An indexed join stays first, even though a hash join would sometimes do less
+work. `users | join orders, on: users.id = orders.user_id` scans 6 rows and
+does 6 key lookups as an indexed join. As a hash join, it would scan 11 rows
+and consider 6 pairs. Without table sizes, `Translate` can't tell which is
+cheaper in general, and a lookup avoids reading the inner table at all.
+
+**A hash join never does more work than the nested loop it replaces.** Both
+read each side once, and both hold the right side in memory. The hash join
+considers a subset of the pairs the nested loop would.
+
+**The other conjuncts go in a `Filter` above the join**, as they do for an
+indexed join, using `filter_by`. The join's rows are the same combined rows
+a nested loop's predicate sees, so the names in those conjuncts mean the same
+things, and their subqueries get the same marks. A subquery in them runs once
+per matching pair, instead of once per pair.
+
+**The physical node** is `HashJoin { left; right; left_key_column;
+right_key_column }`. Its kind is the same as `NestedLoopJoin`'s: `left`'s
+fields, then `right`'s, with no primary key. It prints as
+`HashJoin(left_key=..., right_key=...)`. The key columns are column
+references, resolved to positions when the join runs, as
+`IndexedNestedLoopJoin`'s `outer_key_column` is. Typecheck has made the two
+columns the same kind, so the hash table can use `Scalar.value` as its key,
+as `Subquery_values` does.
+
+**Rows come out in the nested loop's order.** Each left row's matches are
+kept in the right side's order, so a query gives its rows in the same order
+as before, and tests that depend on it don't change.
+
+### Decisions
+
+**Which side to hash.** Rows scanned and row pairs are the same whichever
+side is hashed. Only the memory used and the order of the rows differ.
+
+- **Always the right side** (recommended). The nested loop already holds the
+  right side in memory, so the hash join never holds more than now, and the
+  rows keep their order.
+- **Guess which side is smaller**, for example by hashing a side that's a key
+  lookup or a filter rather than a full scan. Without table sizes this would
+  sometimes guess wrong, and it would change the order of the rows. It also
+  saves nothing that the counts would show.
+
+**How to count the work.**
+
+- **Count each pair with equal keys as a row pair** (recommended). Row pairs
+  then still mean the pairs a join considers, and a hash join's count can be
+  compared directly with the nested loop it replaces. No new count is needed.
+  The rows read to build the hash table are already counted as rows scanned.
+- **Add a count of hash lookups**, one per left row. That's nearly always the
+  left side's rows scanned, so it would add little.
+
+**How many equalities to use as the key.**
+
+- **Only the first one** (recommended). Any others go in the `Filter` above,
+  with the other conjuncts. This matches indexed joins, which use one
+  equality. It's correct either way, and none of the example queries have
+  two.
+- **All of them, as a composite key.** This considers fewer pairs when there
+  are several equalities, but needs a list of key columns and a key made of
+  several values. It can be added later if a query needs it.
+
+### 14. Add a hash join to the physical plan
+
+- **14a. Add the `HashJoin` node.** This covers the type, `kind_of`, printing
+  and `Outer_references`. Its key columns are always the sides' own, so
+  `Outer_references` only needs to look in its sides. Nothing produces it yet,
+  so there are only unit tests. To keep this commit small, `Eval` runs the
+  node as a nested loop whose predicate is the key equality, so it gives the
+  right rows but no saving yet. Tests cover the kind and printing, the rows
+  for keys with several matches on each side, a left row with no match, and
+  outer references from a side's own filter. `atlas.md` gets the new node.
+  About 9 files, mostly small edits.
+- **14b. Evaluate it with a hash table**, in a new `Eval_hash_join`. This
+  replaces the nested loop from 14a. Work tests check that only pairs with
+  equal keys are counted, that each side is read once, and that rows come out
+  in the nested loop's order. The doc comment for `row_pairs` says what a hash
+  join counts. About 5 files.
+
+### 15. Choose hash joins in `Translate`
+
+- **15a. Use a hash join when an indexed join doesn't apply.** The first
+  conjunct that can be a key becomes it, and the others go in a `Filter`
+  above. Unit tests go in a new `test_translate_hash_join`, and cover:
+  - a key written either way round, as in `users.id = orders.user_id` and
+    `orders.user_id = users.id`
+  - bare names
+  - other conjuncts, including one with a subquery, which go in the `Filter`
+    with their marks
+  - an equality within one side, or with an enclosing row, which can't be
+    the key
+  - an `or`, or a condition with no equality, which stays a nested loop
+  - an indexed join that's still preferred.
+
+  Several tests in `test_translate_indexed_nested_loop_join` expect a nested
+  loop for a join with an equality, so they'll change to a hash join. One
+  checks that a catalog that knows no tables gives a nested loop. That test
+  goes, because `has_column` needs each side's kind to check a hash join's
+  key, so `Translate` will raise, as it already does for a correlated
+  subquery. About 4 files.
+- **15b. End-to-end tests** (test-only). Work tests cover every query in the
+  table. Four existing ones in `test_query_work` go from 6 row pairs to 2, and
+  the join with a correlated subquery goes from 24 row pairs to 6. Row tests
+  in `test_pipeline` cover a self-join with several matches on each side, and
+  `(orders as a) | join (orders as b), on: a.user_id = b.user_id and a.id <
+  b.id`, which should give 2 rows. About 2 files.
+
+### 16. Finish the slice
+
+- **16a. Bring the docs up to date.** Measure the counts in the table and
+  replace the worked-out ones. Update the `Physical` doc comments that call
+  hash joins a future addition, `flow-spine.md` and the glossary. Update "Left
+  out for now": a restrict below the `as` now gives a hash join, with 11 rows
+  scanned and 4 row pairs, though an indexed join would still do less. Update
+  the status at the top of this doc.
 
 ## Later
 
