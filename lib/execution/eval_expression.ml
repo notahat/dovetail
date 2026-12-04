@@ -39,6 +39,24 @@ let run_as_often_as (runs : Plan.Physical.runs) run_in_row =
             kept_answer := Some answer;
             answer)
 
+(* An [In]'s closure, where [read_value] reads the value sought from a row,
+   and [run_in_row row read] runs the subquery inside [row] and hands [read]
+   its values. Marked [Once_per_row], the subquery runs afresh for each row
+   and stops at the first match. Marked [Once], it runs at most twice,
+   through a [Subquery_values] that lasts as long as the closure. *)
+let resolve_in ~(runs : Plan.Physical.runs) ~read_value run_in_row =
+  match runs with
+  | Once_per_row ->
+      fun row ->
+        let sought = read_value row in
+        Scalar.Bool (run_in_row row (Seq.exists (fun value -> value = sought)))
+  | Once ->
+      let values = Subquery_values.create () in
+      fun row ->
+        let sought = read_value row in
+        Scalar.Bool
+          (Subquery_values.contains values ~run:(run_in_row row) sought)
+
 (* Walk [expression] once, producing the closure that reads its value. The
    closure shape is the whole point: name lookups and operator dispatch
    happen here, and the closure captures only the resolved positions and
@@ -112,19 +130,20 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
           let current : Row.t = { kind = row_kind; value = row } in
           eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
             (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value))))
-  | In { value; subquery = { plan; runs = _ } } ->
-      (* The subquery runs afresh for each row, inside that row, and stops at
-         the first match. Typecheck guarantees it has a single attribute. *)
+  | In { value; subquery = { plan; runs } } ->
+      (* The subquery runs inside the row, and hands over its single
+         attribute's values, which Typecheck guarantees it has. *)
       let read_value = resolve_value value in
-      fun row ->
-        let sought = read_value row in
+      let run_in_row row read =
         let current : Row.t = { kind = row_kind; value = row } in
         eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
           (fun relation ->
-            Scalar.Bool
-              (Seq.exists
-                 (fun (subquery_row : Row.value) -> subquery_row.(0) = sought)
+            read
+              (Seq.map
+                 (fun (subquery_row : Row.value) -> subquery_row.(0))
                  relation.value))
+      in
+      resolve_in ~runs ~read_value run_in_row
   | Only { plan; runs } ->
       (* As for [Exists], the subquery runs inside the row, as often as [runs]
          says. Every row is counted, so the error can say how many there

@@ -45,6 +45,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Split a predicate at its `and`s / join the parts again | `Expression.flatten_conjunction` / `build_conjunction` |
 | Compile expression → per-row bool predicate | `Eval_expression.resolve` (`execution/eval_expression.ml`; assumes typecheck ran) |
 | Value of an expression outside any row | `Eval_expression.evaluate` (`execution/eval_expression.ml`) |
+| An `in` whose subquery runs once: the values read so far, at most two runs | `Subquery_values.contains` (`execution/subquery_values.ml`) |
 | Relation shape (rows + refinements) | `Relation.kind` (`core/relation.ml`) |
 | Primary key (the only refinement) | `Relation.Primary_key of Row.column_reference list`, each matching a field's qualifier and name exactly (`Row.reference_of_field`); `Relation.primary_key_fields` finds its fields and their positions |
 | Kind-tagged lazy row stream | `Relation.t` (`'tag` = `[`Set|`Bag]` phantom) |

@@ -540,6 +540,10 @@ it doesn't.
   - string and boolean values
   - a subquery that's never needed, and a new closure, as for 10a.
 
+  **Done**, so step 10 is done. `Subquery_values.create` takes nothing, and
+  `contains` takes the function that runs the subquery, because that
+  function runs inside the current row, which changes with each question.
+
 ### 11. Choose which subqueries run once
 
 - **11a. Mark them in `Translate`, and show it in the plan.**

@@ -43,10 +43,14 @@ val resolve :
     first row that needs it, and its answer is given for every later row through
     the same closure. A subquery that no row needs, because there are no rows or
     [And] or [Or] skips it, doesn't run. An [Only] runs its subquery the same
-    way, and is the single value of its single row. An [In] currently runs its
-    subquery for each row, whatever its mark, and is true when a row's single
-    value equals the [In]'s value, which is read from the row first. [Exists]
-    and [In] stop reading the subquery's rows once the answer is known.
+    way, and is the single value of its single row. An [Exists] stops reading
+    the subquery's rows once it has one.
+
+    An [In] is true when a row's single value equals the [In]'s value, which is
+    read from the row first. Marked [Once_per_row], its subquery runs for each
+    row and stops at the first match. Marked [Once], it runs at most twice
+    through the same closure, keeping the values it reads, as {!Subquery_values}
+    describes, and doesn't run if no row needs it.
 
     Raises [Failure] when an [Only]'s subquery yields no rows or several, as in
     ["only: expected one row, got 3"].

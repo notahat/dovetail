@@ -673,6 +673,58 @@ let test_a_new_closure_sees_new_enclosing_rows () =
     "every order inside Alice, none inside Bob" (6, 0)
     (orders_kept_inside alice, orders_kept_inside bob)
 
+(* [id in (orders)], with the subquery marked [runs]. *)
+let id_in_orders runs : Plan.Physical.expression =
+  In { value = expression_column "id"; subquery = orders_subquery runs }
+
+let ids_one_and_three _enclosing = [ [| Scalar.Int64 1L |]; [| Int64 3L |] ]
+
+(* Alice's id is found early in the first run, and Bob's needs a second run
+   that reads every id. *)
+let test_an_in_that_runs_once_runs_at_most_twice () =
+  Alcotest.(check int)
+    "two runs" 2
+    (count_runs ~rows_for:ids_one_and_three (id_in_orders Once))
+
+let test_an_in_that_runs_once_per_row_runs_for_each_row () =
+  Alcotest.(check int)
+    "five runs" 5
+    (count_runs ~rows_for:ids_one_and_three (id_in_orders Once_per_row))
+
+let test_an_in_that_runs_once_gives_its_answer_for_every_row () =
+  let eval_subquery, _run_count = counting_eval_subquery ids_one_and_three in
+  let evaluator =
+    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+      (id_in_orders Once)
+  in
+  Alcotest.(check row_list_testable)
+    "Alice and Carol"
+    [ List.nth users_rows 0; List.nth users_rows 2 ]
+    (List.filter evaluator users_rows)
+
+let test_an_in_that_runs_once_doesnt_run_when_and_skips_it () =
+  Alcotest.(check int)
+    "no runs" 0
+    (count_runs ~rows_for:ids_one_and_three
+       (expression_and
+          ~left:(expression_literal (Scalar.Bool false))
+          ~right:(id_in_orders Once)))
+
+let test_a_new_closure_runs_an_ins_subquery_again () =
+  let eval_subquery, run_count =
+    counting_eval_subquery (fun _enclosing -> [])
+  in
+  let run_through_a_new_closure () =
+    let evaluator =
+      Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+        (id_in_orders Once)
+    in
+    List.iter (fun row -> ignore (evaluator row)) users_rows
+  in
+  run_through_a_new_closure ();
+  run_through_a_new_closure ();
+  Alcotest.(check int) "two runs" 2 !run_count
+
 let scalar_value_testable : Scalar.value Alcotest.testable =
   Alcotest.testable Scalar.format ( = )
 
@@ -748,6 +800,18 @@ let () =
             test_a_new_closure_runs_the_subquery_again;
           Alcotest.test_case "a new closure sees new enclosing rows" `Quick
             test_a_new_closure_sees_new_enclosing_rows;
+          Alcotest.test_case "an in that runs once runs at most twice" `Quick
+            test_an_in_that_runs_once_runs_at_most_twice;
+          Alcotest.test_case "an in that runs once per row runs for each row"
+            `Quick test_an_in_that_runs_once_per_row_runs_for_each_row;
+          Alcotest.test_case
+            "an in that runs once gives its answer for every row" `Quick
+            test_an_in_that_runs_once_gives_its_answer_for_every_row;
+          Alcotest.test_case
+            "an in that runs once doesn't run when and skips it" `Quick
+            test_an_in_that_runs_once_doesnt_run_when_and_skips_it;
+          Alcotest.test_case "a new closure runs an in's subquery again" `Quick
+            test_a_new_closure_runs_an_ins_subquery_again;
         ] );
       ( "only",
         [

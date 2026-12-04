@@ -18,6 +18,7 @@
   test_eval_row_literal
   test_eval_tables
   test_eval_type_literal
+  test_subquery_values
   test_work_counts)
  (libraries
   alcotest
