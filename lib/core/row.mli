@@ -76,6 +76,11 @@ val find_field : kind -> column_reference -> (int * field, string) result
     Unqualified references must match a unique field by name; if more than one
     field has the same name, the error names the conflicting qualifiers. *)
 
+val has_qualifier : string -> kind -> bool
+(** [has_qualifier qualifier row_kind] is whether any field of [row_kind] has
+    [qualifier]. A qualified name resolves against such a row, if one is in
+    scope, so the row hides any enclosing row with the same qualifier. *)
+
 type scoped_field = { depth : int; position : int; field : field }
 (** Where a reference resolved within a scope: [depth] counts rows outward from
     the innermost, which is 0, and [position] is the field's zero-based position

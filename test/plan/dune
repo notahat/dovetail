@@ -1,6 +1,7 @@
 (tests
  (names
   test_logical
+  test_outer_references
   test_physical
   test_physical_kind_of
   test_projection

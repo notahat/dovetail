@@ -491,6 +491,10 @@ row. This has to come first, or step 11 would change what some inserts do.
   - nested subqueries whose names refer to the middle row, the outermost row
     or both.
 
+  **Done**, so step 8 is done. Tests also check that a repeated reference is
+  listed once, that an input's outer references count, and that a filter with
+  no qualified names doesn't need its row kind.
+
 ### 9. Record how often a subquery runs
 
 Both commits are refactors, with no change in behaviour.

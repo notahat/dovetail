@@ -120,7 +120,6 @@ type scoped_field = { depth : int; position : int; field : field }
 let has_field_named name (row_kind : kind) =
   List.exists (fun (field : field) -> field.name = name) row_kind
 
-(* Whether any field of [row_kind] has [qualifier]. *)
 let has_qualifier qualifier (row_kind : kind) =
   List.exists (fun (field : field) -> field.qualifier = Some qualifier) row_kind
 

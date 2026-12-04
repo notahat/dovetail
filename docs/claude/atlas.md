@@ -158,6 +158,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Merge adjacent restricts; move restricts into cross products and joins, and below `project` and `as` (logical → logical, between typecheck and translate) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |
+| A subquery's outer references (names for an enclosing row), on the physical plan | `Plan.Outer_references.find` (`plan/outer_references.ml`) |
 | Fixed result kinds of insert/create/drop/tables | `Plan.Result_kind` (`plan/result_kind.ml`) |
 
 ## Storage
