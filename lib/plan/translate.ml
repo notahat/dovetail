@@ -71,6 +71,23 @@ let scanned_table (input : Logical.t) =
    over [plan] is translated with it, to mark its subqueries. *)
 let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
 
+(* [input] filtered by the conjuncts left over from a rewrite, or [input]
+   itself if there are none. [translate_predicate] turns them into a physical
+   expression, given the row kind they're evaluated against: [input]'s. *)
+let filter_by ~translate_predicate ~catalog conjuncts (input : Physical.t) :
+    Physical.t =
+  match Expression.build_conjunction conjuncts with
+  | None -> input
+  | Some predicate ->
+      Filter
+        {
+          input;
+          predicate =
+            translate_predicate
+              ~row_kind:(lazy_row_kind ~catalog input)
+              predicate;
+        }
+
 (* Rewrite rule: collapse [Restrict (input, predicate)] into an [IndexLookup]
    when [input] is a table, renamed or not, and [predicate] contains an
    equality between the table's [Int64] primary key and a literal. A renamed
@@ -78,9 +95,8 @@ let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
    [Filter] above that, because they use the new qualifier. Returns [None]
    when any precondition fails (not a table, no catalog entry, composite or
    non-[Int64] PK, no PK-equality conjunct); the caller then falls back to a
-   [Filter] over the translated input. [translate_predicate] turns the
-   residual conjuncts into a physical expression, given the row kind they're
-   evaluated against: the lookup's. *)
+   [Filter] over the translated input. [translate_predicate] is as for
+   [filter_by]. *)
 let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
   match scanned_table input with
   | None -> None
@@ -95,7 +111,7 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
               conjuncts
           with
           | None -> None
-          | Some (key, residual_conjuncts) -> (
+          | Some (key, residual_conjuncts) ->
               let table_lookup = Physical.IndexLookup { table; key } in
               let lookup =
                 match new_qualifier with
@@ -103,18 +119,9 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
                 | Some qualifier ->
                     Physical.Requalify { input = table_lookup; qualifier }
               in
-              match Expression.build_conjunction residual_conjuncts with
-              | None -> Some lookup
-              | Some residual ->
-                  Some
-                    (Physical.Filter
-                       {
-                         input = lookup;
-                         predicate =
-                           translate_predicate
-                             ~row_kind:(lazy_row_kind ~catalog lookup)
-                             residual;
-                       }))))
+              Some
+                (filter_by ~translate_predicate ~catalog residual_conjuncts
+                   lookup)))
 
 (* A side of a join that an indexed join could use as its inner: a table with
    a single-column [Int64] primary key, the qualifier that renames it, if
@@ -292,9 +299,8 @@ let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
    [id]), the tiebreaker prefers the right side as the inner so the
    outer side preserves the logical [CrossProduct]'s column order.
    [left] and [right] are the sides already translated, so each is
-   translated only once however the match goes. [translate_predicate] turns
-   the residual conjuncts into their physical form, given the row kind
-   they're evaluated against: the join's. *)
+   translated only once however the match goes. [translate_predicate] is as
+   for [filter_by]. *)
 let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
     ~predicate =
   let left_candidate = inner_candidate ~catalog left in
@@ -327,7 +333,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
         outer_key_column;
         inner_position;
         residual_conjuncts;
-      } -> (
+      } ->
       let join =
         Physical.IndexedNestedLoopJoin
           {
@@ -339,18 +345,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
             inner_position;
           }
       in
-      match Expression.build_conjunction residual_conjuncts with
-      | None -> Some join
-      | Some residual ->
-          Some
-            (Physical.Filter
-               {
-                 input = join;
-                 predicate =
-                   translate_predicate
-                     ~row_kind:(lazy_row_kind ~catalog join)
-                     residual;
-               }))
+      Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
 
 (* How often a subquery whose plan is [plan] needs to run, in an expression
    evaluated against rows of kind [row_kind]. It runs once unless one of its

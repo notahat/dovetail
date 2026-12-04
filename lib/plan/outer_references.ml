@@ -14,17 +14,6 @@ let is_outside (row_kind : Row.kind) (reference : Row.column_reference) =
   | Some qualifier -> not (Row.has_qualifier qualifier row_kind)
   | None -> false
 
-(* The row kind an indexed join's inner predicate is evaluated against: the
-   inner table's, renamed by [inner_qualifier] if there is one. *)
-let inner_row_kind ~catalog ~inner_table ~inner_qualifier =
-  let table : Physical.t = FullScan { table = inner_table } in
-  let inner : Physical.t =
-    match inner_qualifier with
-    | None -> table
-    | Some qualifier -> Requalify { input = table; qualifier }
-  in
-  (Physical.kind_of ~catalog inner).row_kind
-
 (* The outer references of [plan], possibly with repeats. *)
 let rec references_in_plan ~catalog (plan : Physical.t) =
   match plan with
@@ -47,7 +36,9 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
         | Some predicate ->
             references_in_expression ~catalog
               ~row_kind:
-                (lazy (inner_row_kind ~catalog ~inner_table ~inner_qualifier))
+                (lazy
+                  (Physical.inner_row_kind ~catalog ~inner_table
+                     ~inner_qualifier))
               predicate
       in
       references_in_plan ~catalog outer @ inner_references

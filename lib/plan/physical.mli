@@ -202,6 +202,17 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     Used by the [type] operator's evaluator to report the type of its input
     without materialising the input. *)
 
+val inner_row_kind :
+  catalog:(string -> Relation.kind option) ->
+  inner_table:string ->
+  inner_qualifier:string option ->
+  Row.kind
+(** [inner_row_kind ~catalog ~inner_table ~inner_qualifier] is the row kind of
+    an [IndexedNestedLoopJoin]'s inner rows: [inner_table]'s, with its qualifier
+    replaced by [inner_qualifier] if there is one. It's the row an
+    [inner_predicate] is evaluated against. Raises [Failure] as {!kind_of} does.
+*)
+
 val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,
     one operator per line, with each operator's inputs indented two spaces

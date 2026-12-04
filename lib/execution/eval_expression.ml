@@ -76,6 +76,13 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
     row_kind : Plan.Physical.expression -> Row.value -> Scalar.value =
  fun expression ->
   let resolve_value = resolve_value ~eval_subquery ~enclosing row_kind in
+  (* Run the subquery [plan] with [row] as its innermost enclosing row, so
+     names in [plan] can refer to [row]. [plan]'s result relation goes to
+     [continue]. *)
+  let run_inside row plan continue =
+    let current : Row.t = { kind = row_kind; value = row } in
+    eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan continue
+  in
   match expression with
   | Literal value -> fun (_row : Row.value) -> value
   | Column reference -> resolve_column ~enclosing row_kind reference
@@ -127,17 +134,14 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
       (* The subquery runs inside the row, as often as [runs] says. Its value
          sequence is lazy, so the check stops at the first row it yields. *)
       run_as_often_as runs (fun row ->
-          let current : Row.t = { kind = row_kind; value = row } in
-          eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
-            (fun relation -> Scalar.Bool (not (Seq.is_empty relation.value))))
+          run_inside row plan (fun relation ->
+              Scalar.Bool (not (Seq.is_empty relation.value))))
   | In { value; subquery = { plan; runs } } ->
       (* The subquery runs inside the row, and hands over its single
          attribute's values, which Typecheck guarantees it has. *)
       let read_value = resolve_value value in
       let run_in_row row read =
-        let current : Row.t = { kind = row_kind; value = row } in
-        eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
-          (fun relation ->
+        run_inside row plan (fun relation ->
             read
               (Seq.map
                  (fun (subquery_row : Row.value) -> subquery_row.(0))
@@ -149,9 +153,7 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
          says. Every row is counted, so the error can say how many there
          were. Typecheck guarantees a single attribute. *)
       run_as_often_as runs (fun row ->
-          let current : Row.t = { kind = row_kind; value = row } in
-          eval_subquery.eval_subquery ~enclosing:(current :: enclosing) plan
-            (fun relation ->
+          run_inside row plan (fun relation ->
               match List.of_seq relation.value with
               | [ only_row ] -> only_row.(0)
               | rows ->

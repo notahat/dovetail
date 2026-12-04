@@ -184,6 +184,15 @@ let requalify_kind ~qualifier kind =
   | Error detail ->
       failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
 
+let inner_row_kind ~catalog ~inner_table ~inner_qualifier =
+  let table_kind = lookup_table_kind ~catalog inner_table in
+  let inner_kind =
+    match inner_qualifier with
+    | None -> table_kind
+    | Some qualifier -> requalify_kind ~qualifier table_kind
+  in
+  inner_kind.row_kind
+
 let rec kind_of ~catalog (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Result_kind.create_table
@@ -197,13 +206,9 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
   | IndexedNestedLoopJoin
       { outer; inner_table; inner_qualifier; inner_position; _ } -> (
       let outer_row_kind = (kind_of ~catalog outer).row_kind in
-      let table_kind = lookup_table_kind ~catalog inner_table in
-      let inner_kind =
-        match inner_qualifier with
-        | None -> table_kind
-        | Some qualifier -> requalify_kind ~qualifier table_kind
+      let inner_row_kind =
+        inner_row_kind ~catalog ~inner_table ~inner_qualifier
       in
-      let inner_row_kind = inner_kind.row_kind in
       match inner_position with
       | `Left -> concatenated_kind inner_row_kind outer_row_kind
       | `Right -> concatenated_kind outer_row_kind inner_row_kind)
