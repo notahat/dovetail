@@ -12,11 +12,16 @@ let catalog_map_name = "catalog"
 let decode_kind bytes : Relation.kind = Marshal.from_string bytes 0
 let encode_kind (kind : Relation.kind) = Marshal.to_string kind []
 
-let read_catalog_entry environment transaction ~table_name =
+(* Apply [use_catalog] to the catalog, or give [if_missing] when no table
+   has been created yet, so there is no catalog to open. *)
+let with_catalog environment transaction ~if_missing use_catalog =
   match Engine.open_map environment transaction ~name:catalog_map_name with
-  | None -> None
-  | Some catalog ->
-      Engine.get catalog transaction ~key:table_name |> Option.map decode_kind
+  | None -> if_missing
+  | Some catalog -> use_catalog catalog
+
+let read_catalog_entry environment transaction ~table_name =
+  with_catalog environment transaction ~if_missing:None (fun catalog ->
+      Engine.get catalog transaction ~key:table_name |> Option.map decode_kind)
 
 let write_catalog_entry environment transaction ~table_name kind =
   let catalog =
@@ -25,16 +30,14 @@ let write_catalog_entry environment transaction ~table_name kind =
   Engine.put catalog transaction ~key:table_name ~value:(encode_kind kind)
 
 let delete_catalog_entry environment transaction ~table_name =
-  match Engine.open_map environment transaction ~name:catalog_map_name with
-  | None -> ()
-  | Some catalog -> Engine.delete catalog transaction ~key:table_name
+  with_catalog environment transaction ~if_missing:() (fun catalog ->
+      Engine.delete catalog transaction ~key:table_name)
 
 (* Every catalog entry as [(table_name, encoded kind)], in byte-sorted name
    order. *)
 let read_catalog_entries environment transaction =
-  match Engine.open_map environment transaction ~name:catalog_map_name with
-  | None -> []
-  | Some catalog -> Engine.with_iter_seq catalog transaction List.of_seq
+  with_catalog environment transaction ~if_missing:[] (fun catalog ->
+      Engine.with_iter_seq catalog transaction List.of_seq)
 
 (* The name of the sub-database holding [table_name]'s rows. The [table:]
    prefix keeps row sub-databases apart from the catalog. *)

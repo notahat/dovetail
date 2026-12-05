@@ -170,6 +170,8 @@ Pure refactors, covered by the existing tests.
 - `storage/engine.ml`: `drop_map` repeats `open_map`'s body.
   `storage/table.ml` repeats "open the catalog or treat it as empty" three
   times.
+
+  **Done.** `drop_map` uses `open_map`, and `table.ml` has `with_catalog`.
 - `demo_data.ml`'s `has_prefix` is `String.starts_with`.
 - `surface_sql/parser.ml` has two identical `int64_literal` arms.
 
