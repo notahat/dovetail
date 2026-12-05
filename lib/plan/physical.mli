@@ -57,13 +57,12 @@ type t =
           [right_key_column] one of [right]'s, never a column of an enclosing
           row. {!Typecheck} has made the two columns the same kind. Kind
           construction matches [NestedLoopJoin]: [left]'s fields followed by
-          [right]'s, qualifiers preserved, [primary_key] empty. Rows come out
-          in the nested loop's order: each left row's matches, in [right]'s
-          order.
+          [right]'s, qualifiers preserved, [primary_key] empty. Rows come out in
+          the nested loop's order: each left row's matches, in [right]'s order.
 
           {!Eval} reads [right] into a hash table keyed on [right_key_column],
-          then streams [left] and looks up each left row's key, so it
-          considers only the pairs whose keys are equal. *)
+          then streams [left] and looks up each left row's key, so it considers
+          only the pairs whose keys are equal. *)
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
@@ -130,8 +129,8 @@ type t =
           followed by [right]'s, qualifiers preserved, [primary_key] empty.
 
           Per-pair work is the same as [Filter (CrossProduct ...)]. {!Translate}
-          emits it for a join that can be neither an [IndexedNestedLoopJoin]
-          nor a [HashJoin]. *)
+          emits it for a join that can be neither an [IndexedNestedLoopJoin] nor
+          a [HashJoin]. *)
   | Project of { input : t; columns : Projection.t }
       (** [Project { input; columns }] yields the rows from [input] narrowed to
           the named [columns], in the order given. The output keeps the input's
@@ -241,5 +240,5 @@ val format : Format.formatter -> t -> unit
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [RelationLiteral(columns=..., rows=N)], [Insert(table)]). Operators with no
     parameters, such as [CrossProduct], [Tables] and [Type], render bare. The
-    output is for EXPLAIN-style debug printing
-    -- the [--show-physical] flag on the binary is the primary consumer. *)
+    output is for EXPLAIN-style debug printing -- the [--show-physical] flag on
+    the binary is the primary consumer. *)

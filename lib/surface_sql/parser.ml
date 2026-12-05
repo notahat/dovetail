@@ -33,7 +33,8 @@ let expect character =
 
 (* The keywords, in lowercase. They can't be used as identifiers, so a
    misplaced keyword is reported as one rather than read as a column. *)
-let keywords = [ "select"; "from"; "where"; "and"; "or"; "not"; "true"; "false" ]
+let keywords =
+  [ "select"; "from"; "where"; "and"; "or"; "not"; "true"; "false" ]
 
 (* An identifier: one letter, then any number of letters, digits, or
    underscores, and not a keyword in any case. Returned verbatim:
@@ -95,8 +96,7 @@ let bool_literal =
    doubling) are not yet handled, so a string containing a quote is a parse
    error rather than silently mis-parsed. *)
 let string_literal =
-  char '\''
-  *> take_while (fun character -> character <> '\'')
+  char '\'' *> take_while (fun character -> character <> '\'')
   <* (char '\'' <|> fail "unterminated string")
   >>| fun text -> Scalar.String text
 

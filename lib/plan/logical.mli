@@ -121,6 +121,6 @@ val format : Format.formatter -> t -> unit
     their distinguishing parameters in parentheses ([Scan(table)],
     [Restrict(predicate)], [Project(columns)],
     [RelationLiteral(columns=..., rows=N)], [Insert(table)]). Operators with no
-    parameters, such as [CrossProduct], render bare. The output
-    is for EXPLAIN-style debug printing -- the [--show-logical] flag on the
-    binary is the primary consumer. *)
+    parameters, such as [CrossProduct], render bare. The output is for
+    EXPLAIN-style debug printing -- the [--show-logical] flag on the binary is
+    the primary consumer. *)

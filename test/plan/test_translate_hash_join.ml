@@ -2,12 +2,12 @@
 
     When a join can't be an indexed join, but its condition has an equality
     between a column of each side, translate emits a [HashJoin] keyed on those
-    two columns. The first such equality is the key, and the other conjuncts
-    go in a [Filter] above the join. Anything else stays a [NestedLoopJoin].
+    two columns. The first such equality is the key, and the other conjuncts go
+    in a [Filter] above the join. Anything else stays a [NestedLoopJoin].
 
     Most tests join [users | project id, name] with [orders]. The [Project]
-    stops [users] from being an indexed join's inner, and [orders.user_id]
-    isn't [orders]' key, so an indexed join doesn't apply. *)
+    stops [users] from being an indexed join's inner, and [orders.user_id] isn't
+    [orders]' key, so an indexed join doesn't apply. *)
 
 open Dovetail_plan
 open Test_helpers
@@ -39,9 +39,7 @@ let catalog = function
   | "orders" -> Some orders_kind
   | _ -> None
 
-let qualified qualifier name =
-  qualified_row_column_reference ~qualifier ~name
-
+let qualified qualifier name = qualified_row_column_reference ~qualifier ~name
 let users_id = qualified "users" "id"
 let orders_id = qualified "orders" "id"
 let orders_user_id = qualified "orders" "user_id"
@@ -162,7 +160,8 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
           Filter
             {
               input = FullScan { table = "users" };
-              predicate = equal (column (qualified "users" "id")) (column orders_id);
+              predicate =
+                equal (column (qualified "users" "id")) (column orders_id);
             };
         runs = Once_per_row;
       }
@@ -182,13 +181,15 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
 let test_an_equality_within_one_side_is_not_the_key () =
   let predicate = equal (column orders_id) (column orders_user_id) in
   Alcotest.(check physical_testable)
-    "a nested loop join" (users_nested_loop_join_orders predicate)
+    "a nested loop join"
+    (users_nested_loop_join_orders predicate)
     (translate_users_join_orders predicate)
 
 let test_an_equality_with_an_enclosing_row_is_not_the_key () =
   let predicate = equal (column orders_user_id) (column (qualified "c" "id")) in
   Alcotest.(check physical_testable)
-    "a nested loop join" (users_nested_loop_join_orders predicate)
+    "a nested loop join"
+    (users_nested_loop_join_orders predicate)
     (translate_users_join_orders predicate)
 
 let test_an_equality_inside_an_or_is_not_the_key () =
@@ -197,7 +198,8 @@ let test_an_equality_inside_an_or_is_not_the_key () =
       ~right:(equal (column orders_id) (expression_literal (Scalar.Int64 1L)))
   in
   Alcotest.(check physical_testable)
-    "a nested loop join" (users_nested_loop_join_orders predicate)
+    "a nested loop join"
+    (users_nested_loop_join_orders predicate)
     (translate_users_join_orders predicate)
 
 let test_a_condition_with_no_equality_stays_a_nested_loop () =
@@ -206,7 +208,8 @@ let test_a_condition_with_no_equality_stays_a_nested_loop () =
       ~right:(column orders_user_id)
   in
   Alcotest.(check physical_testable)
-    "a nested loop join" (users_nested_loop_join_orders predicate)
+    "a nested loop join"
+    (users_nested_loop_join_orders predicate)
     (translate_users_join_orders predicate)
 
 let test_an_indexed_join_is_still_preferred () =
@@ -216,7 +219,8 @@ let test_an_indexed_join_is_still_preferred () =
        ~inner_position:`Left
        (FullScan { table = "orders" }))
     (Translate.translate ~catalog
-       (join_on users_id_equals_orders_user_id (Scan { table = "users" })
+       (join_on users_id_equals_orders_user_id
+          (Scan { table = "users" })
           (Scan { table = "orders" })))
 
 let () =
@@ -239,8 +243,8 @@ let () =
         ] );
       ( "no hash join",
         [
-          Alcotest.test_case "an equality within one side is not the key"
-            `Quick test_an_equality_within_one_side_is_not_the_key;
+          Alcotest.test_case "an equality within one side is not the key" `Quick
+            test_an_equality_within_one_side_is_not_the_key;
           Alcotest.test_case "an equality with an enclosing row is not the key"
             `Quick test_an_equality_with_an_enclosing_row_is_not_the_key;
           Alcotest.test_case "an equality inside an or is not the key" `Quick

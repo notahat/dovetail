@@ -254,7 +254,9 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
 let test_equality_on_non_pk_columns_falls_back () =
   (* [users.name = orders.description]: neither column is a PK, so the
      indexed rewrite doesn't apply. The equality makes a hash join. *)
-  let users_name = qualified_row_column_reference ~qualifier:"users" ~name:"name" in
+  let users_name =
+    qualified_row_column_reference ~qualifier:"users" ~name:"name"
+  in
   let orders_description =
     qualified_row_column_reference ~qualifier:"orders" ~name:"description"
   in
@@ -581,7 +583,9 @@ let test_conjunction_with_no_pk_equality_falls_back () =
      conjunct involves non-PK columns, so no candidate's PK is named
      by any conjunct. The first conjunct makes a hash join, and the
      second filters its rows. *)
-  let users_name = qualified_row_column_reference ~qualifier:"users" ~name:"name" in
+  let users_name =
+    qualified_row_column_reference ~qualifier:"users" ~name:"name"
+  in
   let orders_description =
     qualified_row_column_reference ~qualifier:"orders" ~name:"description"
   in

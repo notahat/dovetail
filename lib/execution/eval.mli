@@ -5,8 +5,8 @@
     whatever the plan produced: usually a [Term.Relation_value] whose [value]
     sequence pulls rows lazily from whatever cursors the plan opens, but a
     literal or a [type] yields a scalar, row or kind term instead. The
-    continuation runs inside those cursor scopes; once
-    it returns, the cursors are torn down and the relation is no longer usable.
+    continuation runs inside those cursor scopes; once it returns, the cursors
+    are torn down and the relation is no longer usable.
 
     Operators implement their part of the pipeline by nesting continuations:
     each operator opens its inputs through the recursor this module hands it,
@@ -46,8 +46,8 @@ val eval_read :
     [plan] must have passed [Plan.Typecheck]. The operators trust it: an unknown
     table, an unresolved column or a wrong-shaped input is a broken invariant
     ([assert false]), not a recoverable error. Raises [Failure] when an
-    [only(...)] subquery doesn't give exactly one row, and when storage is
-    found to be corrupt. *)
+    [only(...)] subquery doesn't give exactly one row, and when storage is found
+    to be corrupt. *)
 
 val eval_write :
   ?work_counts:Work_counts.t ->

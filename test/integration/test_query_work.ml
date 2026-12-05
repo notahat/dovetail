@@ -94,8 +94,7 @@ let test_join_with_a_restrict_below_the_as_pairs_only_matches () =
 (* Two orders each for users 1 and 3 give four pairs each, and one each for
    users 2 and 5 give one pair each. *)
 let test_self_join_on_a_column_that_is_not_a_key_pairs_only_matches () =
-  check_query_work ~rows_scanned:(order_count * 2) ~key_lookups:0
-    ~row_pairs:10
+  check_query_work ~rows_scanned:(order_count * 2) ~key_lookups:0 ~row_pairs:10
     "(orders as a) | join (orders as b), on: a.user_id = b.user_id"
 
 let test_join_with_a_projected_side_pairs_only_matches () =

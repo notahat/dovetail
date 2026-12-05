@@ -19,8 +19,10 @@ let users_join_orders_on_id : Plan.Physical.t =
 let orders_join_orders_on_user_id : Plan.Physical.t =
   HashJoin
     {
-      left = Requalify { input = FullScan { table = "orders" }; qualifier = "a" };
-      right = Requalify { input = FullScan { table = "orders" }; qualifier = "b" };
+      left =
+        Requalify { input = FullScan { table = "orders" }; qualifier = "a" };
+      right =
+        Requalify { input = FullScan { table = "orders" }; qualifier = "b" };
       left_key_column =
         qualified_row_column_reference ~qualifier:"a" ~name:"user_id";
       right_key_column =

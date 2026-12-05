@@ -1,6 +1,12 @@
 (tests
- (names test_cli test_repl test_demo_data test_sql_table test_error_pointer
-  test_multi_line test_heading)
+ (names
+  test_cli
+  test_repl
+  test_demo_data
+  test_sql_table
+  test_error_pointer
+  test_multi_line
+  test_heading)
  (libraries
   alcotest
   dovetail.core

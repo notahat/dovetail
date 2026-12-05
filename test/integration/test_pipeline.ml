@@ -330,8 +330,7 @@ let order_pair left_order_id right_order_id =
 
 let test_self_join_on_a_column_that_is_not_a_key_pairs_every_match () =
   with_query_result
-    "(orders as a) | join (orders as b), on: a.user_id = b.user_id"
-    (fun rows ->
+    "(orders as a) | join (orders as b), on: a.user_id = b.user_id" (fun rows ->
       Alcotest.(check row_list_testable)
         "each order with every order for the same user"
         [
@@ -351,8 +350,7 @@ let test_self_join_on_a_column_that_is_not_a_key_pairs_every_match () =
 let test_self_join_with_another_condition_applies_it () =
   with_query_result
     "(orders as a) | join (orders as b), on: a.user_id = b.user_id and a.id < \
-     b.id"
-    (fun rows ->
+     b.id" (fun rows ->
       Alcotest.(check row_list_testable)
         "each pair of orders for the same user, once"
         [ order_pair 1 2; order_pair 4 5 ]
@@ -895,8 +893,7 @@ let () =
             `Quick
             test_cross_with_ordering_predicate_still_uses_nested_loop_join;
           Alcotest.test_case
-            "a self-join on a column that is not a key pairs every match"
-            `Quick
+            "a self-join on a column that is not a key pairs every match" `Quick
             test_self_join_on_a_column_that_is_not_a_key_pairs_every_match;
           Alcotest.test_case "a self-join with another condition applies it"
             `Quick test_self_join_with_another_condition_applies_it;

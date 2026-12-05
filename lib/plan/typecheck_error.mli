@@ -83,10 +83,10 @@ type t =
     }
       (** The top expression in a predicate position (currently only a
           [Restrict]'s predicate) has a scalar kind other than [Bool].
-          [operator] names the user-facing operator the predicate belongs to
-          and becomes the renderer's prefix; [expression] is the whole
-          offending predicate, kept for tools that want the detail even though
-          the renderer does not name it. *)
+          [operator] names the user-facing operator the predicate belongs to and
+          becomes the renderer's prefix; [expression] is the whole offending
+          predicate, kept for tools that want the detail even though the
+          renderer does not name it. *)
   | Unknown_table of { operator : string; table_name : string }
       (** A query refers to a table that does not exist in the catalog snapshot.
           [operator] names the user-facing operator the reference appears in

@@ -212,7 +212,8 @@ let test_rejects_unterminated_string () =
   rejects "SELECT * FROM users WHERE name = 'Al" ~message:"unterminated string"
 
 let test_rejects_keyword_as_column_name () =
-  rejects "SELECT * FROM users WHERE from" ~message:"\"from\" is a reserved word"
+  rejects "SELECT * FROM users WHERE from"
+    ~message:"\"from\" is a reserved word"
 
 let test_parses_single_column_select () =
   parses "SELECT id FROM users" (select_columns "users" [ "id" ])

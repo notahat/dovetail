@@ -9,11 +9,11 @@
     different inputs) is preserved end to end.
 
     A restrict's predicate, a join's predicate and a whole query that is an
-    expression are all [Expression.t]s; expressions refer to columns by name so they stay human-readable for
-    debugging and EXPLAIN-style introspection. Mapping names to row positions
-    and evaluating an expression are executor concerns, handled by
-    [Eval_expression] in the [execution] library; this module holds the type and
-    its printing.
+    expression are all [Expression.t]s; expressions refer to columns by name so
+    they stay human-readable for debugging and EXPLAIN-style introspection.
+    Mapping names to row positions and evaluating an expression are executor
+    concerns, handled by [Eval_expression] in the [execution] library; this
+    module holds the type and its printing.
 
     "Predicate" is the role an expression plays at the top of a
     {!Logical.Restrict} or {!Physical.Filter}: it must have kind {!Scalar.Bool}.

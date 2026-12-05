@@ -1,9 +1,9 @@
 (** Database values.
 
-    [Scalar.value] is a runtime value: one of the supported types, carrying
-    its payload. [Scalar.kind] is the static tag used in schemas to declare the
-    type of a column. The two are deliberately separated so schemas can be
-    described without committing to any particular value.
+    [Scalar.value] is a runtime value: one of the supported types, carrying its
+    payload. [Scalar.kind] is the static tag used in schemas to declare the type
+    of a column. The two are deliberately separated so schemas can be described
+    without committing to any particular value.
 
     The constructor names ([Int64], [String], [Bool]) are shared between the two
     types. OCaml's type-directed disambiguation picks the right one in nearly
