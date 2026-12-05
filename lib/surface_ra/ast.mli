@@ -15,16 +15,17 @@
     one a node means depends on where it appears, so {!Lower} decides that too.
 *)
 
+open Dovetail_core
+
 (** A parsed query. *)
 type t =
   | Name of string  (** A bare name, such as [users]. *)
   | Qualified_name of { qualifier : string; name : string }
       (** A name with a qualifier, such as [users.id]. *)
-  | Literal of Dovetail_core.Scalar.value
-      (** A constant, such as [42] or ["Bob"]. *)
+  | Literal of Scalar.value  (** A constant, such as [42] or ["Bob"]. *)
   | Compare of {
       left : t;
-      operator : Dovetail_core.Expression.comparison_operator;
+      operator : Expression.comparison_operator;
       right : t;
     }  (** A comparison, such as [id <= 2]. *)
   | And of t * t  (** [left and right]. *)
@@ -42,7 +43,7 @@ type t =
           or more rows, in the order written. *)
   | Positional_relation of {
       heading : heading_attribute list;
-      rows : Dovetail_core.Scalar.value list list;
+      rows : Scalar.value list list;
     }
       (** A relation literal with a heading and positional rows, such as
           [{id key, name}[(1, "Alice"), (2, "Bob")]]. Each row's values are in
@@ -52,7 +53,7 @@ type t =
           attributes, each with a type, in the order written. *)
   | Relation_type of {
       attribute_types : attribute_type list;
-      key : Dovetail_core.Row.column_reference list;
+      key : Row.column_reference list;
     }
       (** A relation type, such as [[{id: int64 key, name: string}]]. [key]
           holds the attributes marked [key], in the order written, and is empty
@@ -67,16 +68,15 @@ and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written
     [on: value], and [None] for a positional one. *)
 
-and field = Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value
+and field = Row.column_reference * Scalar.value
 (** One attribute of a row literal, with its value. *)
 
-and attribute_type =
-  Dovetail_core.Row.column_reference * Dovetail_core.Scalar.kind
+and attribute_type = Row.column_reference * Scalar.kind
 (** One attribute of a row or relation type, with its type. *)
 
 and heading_attribute = {
-  attribute : Dovetail_core.Row.column_reference;
-  kind : Dovetail_core.Scalar.kind option;
+  attribute : Row.column_reference;
+  kind : Scalar.kind option;
       (** The attribute's declared type, or [None] when the rows give it. *)
   is_key : bool;  (** Whether the attribute is marked [key]. *)
 }
