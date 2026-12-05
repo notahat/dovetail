@@ -14,12 +14,12 @@ open Dovetail_core
 val evaluate :
   eval:([ `Read | `Write ], 'a) Eval_recurse.eval ->
   [ `Read | `Write ] Eval_context.t ->
-  target_table:string ->
+  table_name:string ->
   source:Plan.Physical.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval context ~target_table ~source continue] evaluates [source]
-    and writes its rows into [target_table], handing [continue] a one-row
-    relation counting the writes. Multi-row inserts commit all-or-nothing: a
-    raise (e.g. a primary-key collision) aborts the in-flight write transaction,
-    discarding earlier writes. *)
+(** [evaluate ~eval context ~table_name ~source continue] evaluates [source] and
+    writes its rows into [table_name], handing [continue] a one-row relation
+    counting the writes. Multi-row inserts commit all-or-nothing: a raise (e.g.
+    a primary-key collision) aborts the in-flight write transaction, discarding
+    earlier writes. *)

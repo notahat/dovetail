@@ -133,6 +133,10 @@ Pure refactors, covered by the existing tests.
   they use an unlabelled string, `~table`, `~inner_table`, `~target_table`
   and `~table_name`. In `eval_insert.ml`, `target_table` is a string while
   `Row_writer`'s `~target_table` is a stored table.
+
+  **Done**, as `~table_name`, or `~inner_table_name` in the indexed join
+  beside its other `inner_` labels. `target_table` now always means a
+  stored table.
 - `Eval_requalify` and `Eval_create_table` both unwrap a requalified kind
   with the same `assert false`. Export one relation-level helper.
 - `Table_access.build_table_relation` has one caller, `Eval_full_scan`.

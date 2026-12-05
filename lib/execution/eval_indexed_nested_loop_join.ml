@@ -15,9 +15,9 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
-    ~inner_table ~inner_qualifier ~inner_predicate ~outer_key_column
+    ~inner_table_name ~inner_qualifier ~inner_predicate ~outer_key_column
     ~inner_position continue =
-  let inner_stored_table = Table_access.find_table context inner_table in
+  let inner_stored_table = Table_access.find_table context inner_table_name in
   let table_row_kind = (Storage.Table.kind inner_stored_table).row_kind in
   let inner_row_kind =
     match inner_qualifier with

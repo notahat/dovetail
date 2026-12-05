@@ -52,7 +52,8 @@ let rec eval_in :
   | Filter { input; predicate } ->
       Eval_filter.evaluate ~eval_relation ~eval_subquery context ~input
         ~predicate continue
-  | FullScan { table } -> Eval_full_scan.evaluate context table continue
+  | FullScan { table } ->
+      Eval_full_scan.evaluate context ~table_name:table continue
   | HashJoin { left; right; left_key_column; right_key_column } ->
       Eval_hash_join.evaluate ~eval_relation context ~left ~right
         ~left_key_column ~right_key_column continue
@@ -66,14 +67,14 @@ let rec eval_in :
         inner_position;
       } ->
       Eval_indexed_nested_loop_join.evaluate ~eval_relation ~eval_subquery
-        context ~outer ~inner_table ~inner_qualifier ~inner_predicate
-        ~outer_key_column ~inner_position continue
+        context ~outer ~inner_table_name:inner_table ~inner_qualifier
+        ~inner_predicate ~outer_key_column ~inner_position continue
   | IndexLookup { table; key } ->
-      Eval_index_lookup.evaluate context ~table ~key continue
+      Eval_index_lookup.evaluate context ~table_name:table ~key continue
   | Insert { table; source } ->
       Eval_insert.evaluate
         ~eval:(eval_in ~write_transaction)
-        (require_write_context ()) ~target_table:table ~source continue
+        (require_write_context ()) ~table_name:table ~source continue
   | NestedLoopJoin { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate continue

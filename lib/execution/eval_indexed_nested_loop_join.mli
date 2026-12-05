@@ -16,16 +16,16 @@ val evaluate :
   eval_subquery:Eval_recurse.eval_subquery ->
   'perm Eval_context.t ->
   outer:Plan.Physical.t ->
-  inner_table:string ->
+  inner_table_name:string ->
   inner_qualifier:string option ->
   inner_predicate:Plan.Physical.expression option ->
   outer_key_column:Row.column_reference ->
   inner_position:[ `Left | `Right ] ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval_relation ~eval_subquery context ~outer ~inner_table
+(** [evaluate ~eval_relation ~eval_subquery context ~outer ~inner_table_name
      ~inner_qualifier ~inner_predicate ~outer_key_column ~inner_position
-     continue] streams [outer] and probes [inner_table] by each outer row's
+     continue] streams [outer] and probes [inner_table_name] by each outer row's
     value at [outer_key_column], adding each probe to the context's work counts.
     A hit yields one combined row, unless [inner_predicate] rejects the inner
     row; a rejected row or a miss drops the outer row. The predicate's names

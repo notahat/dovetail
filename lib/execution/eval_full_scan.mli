@@ -7,8 +7,11 @@
 open Dovetail_core
 
 val evaluate :
-  [> `Read ] Eval_context.t -> string -> ([ `Set | `Bag ] Term.t -> 'a) -> 'a
-(** [evaluate context table_name continue] opens a cursor over [table_name] for
+  [> `Read ] Eval_context.t ->
+  table_name:string ->
+  ([ `Set | `Bag ] Term.t -> 'a) ->
+  'a
+(** [evaluate context ~table_name continue] opens a cursor over [table_name] for
     the duration of [continue] and hands it a [Term.Relation_value] whose rows
     are pulled lazily from the live cursor. Each row pulled is added to the
     context's work counts. *)
