@@ -2,20 +2,12 @@ open Dovetail_core
 
 type column_reference = { name : string }
 
-type comparison_operator =
-  | Equal
-  | NotEqual
-  | Less
-  | LessEqual
-  | Greater
-  | GreaterEqual
-
 type expression =
   | Literal of Scalar.value
   | Column of column_reference
   | Compare of {
       left : expression;
-      operator : comparison_operator;
+      operator : Expression.comparison_operator;
       right : expression;
     }
   | And of expression * expression

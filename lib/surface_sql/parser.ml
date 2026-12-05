@@ -111,17 +111,17 @@ let column_reference =
    [>]/[>=]. Both [<>] and [!=] produce [NotEqual]. *)
 let comparison_operator =
   peek_char >>= function
-  | Some '=' -> char '=' *> return Ast.Equal
-  | Some '!' -> char '!' *> expect '=' *> return Ast.NotEqual
+  | Some '=' -> char '=' *> return Expression.Equal
+  | Some '!' -> char '!' *> expect '=' *> return Expression.NotEqual
   | Some '<' -> (
       char '<' *> peek_char >>= function
-      | Some '>' -> char '>' *> return Ast.NotEqual
-      | Some '=' -> char '=' *> return Ast.LessEqual
-      | _ -> return Ast.Less)
+      | Some '>' -> char '>' *> return Expression.NotEqual
+      | Some '=' -> char '=' *> return Expression.LessEqual
+      | _ -> return Expression.Less)
   | Some '>' -> (
       char '>' *> peek_char >>= function
-      | Some '=' -> char '=' *> return Ast.GreaterEqual
-      | _ -> return Ast.Greater)
+      | Some '=' -> char '=' *> return Expression.GreaterEqual
+      | _ -> return Expression.Greater)
   | _ -> fail "expected a comparison operator"
 
 (* The predicate grammar, built bottom-up inside [fix] so an atom can recurse

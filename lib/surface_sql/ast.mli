@@ -18,16 +18,6 @@ type column_reference = { name : string }
 (** A reference to a column by its bare name. Only bare names are currently
     accepted: [users.id] is a parse error. *)
 
-(** A comparison operator in a predicate. [NotEqual] is produced by both the
-    [<>] and [!=] surface spellings. *)
-type comparison_operator =
-  | Equal
-  | NotEqual
-  | Less
-  | LessEqual
-  | Greater
-  | GreaterEqual
-
 (** A WHERE predicate. The grammar mirrors the relational-algebra surface's
     expression sublanguage: a comparison between two operands, the boolean
     connectives [AND] / [OR] / [NOT], and atoms that are literals or bare column
@@ -39,7 +29,7 @@ type expression =
   | Column of column_reference
   | Compare of {
       left : expression;
-      operator : comparison_operator;
+      operator : Expression.comparison_operator;
       right : expression;
     }
   | And of expression * expression

@@ -156,6 +156,8 @@ Pure refactors, covered by the existing tests.
 - `surface_sql/ast.mli` has its own copy of
   `Expression.comparison_operator`, and `lower_comparison_operator` maps
   each one to itself. Use the core type, as the RA AST does.
+
+  **Done.**
 - `surface_ra/lower.ml`: `lower_relation_literal` rebuilds
   `Row.kind_of_fields`. `describe` and `lower_query` keep separate lists of
   which AST nodes are expressions.

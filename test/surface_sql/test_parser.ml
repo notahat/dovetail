@@ -99,8 +99,7 @@ let test_rejects_double_semicolon () =
 let test_parses_simple_comparison () =
   parses "SELECT * FROM users WHERE id = 1"
     (select_where "users"
-       (Ast.Compare
-          { left = column "id"; operator = Ast.Equal; right = int64 1L }))
+       (Ast.Compare { left = column "id"; operator = Equal; right = int64 1L }))
 
 let test_parses_single_quoted_string_literal () =
   parses "SELECT * FROM users WHERE name = 'Alice'"
@@ -108,7 +107,7 @@ let test_parses_single_quoted_string_literal () =
        (Ast.Compare
           {
             left = column "name";
-            operator = Ast.Equal;
+            operator = Expression.Equal;
             right = Ast.Literal (Scalar.String "Alice");
           }))
 
@@ -125,20 +124,19 @@ let test_parses_each_comparison_operator () =
                 right = int64 1L;
               })))
     [
-      ("=", Ast.Equal);
-      ("<>", Ast.NotEqual);
-      ("!=", Ast.NotEqual);
-      ("<", Ast.Less);
-      ("<=", Ast.LessEqual);
-      (">", Ast.Greater);
-      (">=", Ast.GreaterEqual);
+      ("=", Expression.Equal);
+      ("<>", Expression.NotEqual);
+      ("!=", Expression.NotEqual);
+      ("<", Expression.Less);
+      ("<=", Expression.LessEqual);
+      (">", Expression.Greater);
+      (">=", Expression.GreaterEqual);
     ]
 
 let test_where_keyword_is_case_insensitive () =
   parses "SELECT * FROM users where id = 1"
     (select_where "users"
-       (Ast.Compare
-          { left = column "id"; operator = Ast.Equal; right = int64 1L }))
+       (Ast.Compare { left = column "id"; operator = Equal; right = int64 1L }))
 
 let test_parses_bare_boolean_column_as_predicate () =
   parses "SELECT * FROM users WHERE active"
@@ -175,7 +173,11 @@ let test_not_binds_looser_than_comparison () =
     (select_where "t"
        (Ast.Not
           (Ast.Compare
-             { left = column "a"; operator = Ast.Equal; right = int64 1L })))
+             {
+               left = column "a";
+               operator = Expression.Equal;
+               right = int64 1L;
+             })))
 
 let test_parens_override_precedence () =
   parses "SELECT * FROM t WHERE (a OR b) AND c"

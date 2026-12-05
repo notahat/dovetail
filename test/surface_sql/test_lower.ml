@@ -48,20 +48,20 @@ let test_where_bare_column_lowers_to_restrict () =
        { input = Scan { table = "users" }; predicate = ir_column "active" })
     (Lower.lower ast)
 
-let test_each_comparison_operator_lowers () =
+let test_each_comparison_operator_carries_through () =
   List.iter
-    (fun (ast_operator, ir_operator) ->
+    (fun (operator : Expression.comparison_operator) ->
       let ast =
         select_where "t"
           (Ast.Compare
              {
                left = ast_column "a";
-               operator = ast_operator;
+               operator;
                right = Ast.Literal (Scalar.Int64 1L);
              })
       in
       Alcotest.(check logical_testable)
-        "comparison operator lowers"
+        "operator carries through"
         (Restrict
            {
              input = Scan { table = "t" };
@@ -69,19 +69,12 @@ let test_each_comparison_operator_lowers () =
                Expression.Compare
                  {
                    left = ir_column "a";
-                   operator = ir_operator;
+                   operator;
                    right = Expression.Literal (Scalar.Int64 1L);
                  };
            })
         (Lower.lower ast))
-    [
-      (Ast.Equal, Expression.Equal);
-      (Ast.NotEqual, Expression.NotEqual);
-      (Ast.Less, Expression.Less);
-      (Ast.LessEqual, Expression.LessEqual);
-      (Ast.Greater, Expression.Greater);
-      (Ast.GreaterEqual, Expression.GreaterEqual);
-    ]
+    [ Equal; NotEqual; Less; LessEqual; Greater; GreaterEqual ]
 
 let test_boolean_connectives_lower_recursively () =
   let ast =
@@ -145,9 +138,8 @@ let () =
         [
           Alcotest.test_case "a bare column predicate lowers to Restrict" `Quick
             test_where_bare_column_lowers_to_restrict;
-          Alcotest.test_case
-            "each comparison operator lowers to its IR operator" `Quick
-            test_each_comparison_operator_lowers;
+          Alcotest.test_case "each comparison operator carries through" `Quick
+            test_each_comparison_operator_carries_through;
           Alcotest.test_case "AND / OR / NOT lower their operands recursively"
             `Quick test_boolean_connectives_lower_recursively;
         ] );
