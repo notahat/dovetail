@@ -20,11 +20,7 @@ let rec eval_in :
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
     ('perm, 'a) Eval_recurse.eval =
  fun ~write_transaction context plan continue ->
-  let eval = eval_in ~write_transaction in
   let eval_relation = eval_relation_in ~write_transaction in
-  (* A write operator recurses with a context that can write, so it gets its
-     own recursor instance at that context's type. *)
-  let eval_writing = eval_in ~write_transaction in
   let eval_subquery : Eval_recurse.eval_subquery =
     {
       eval_subquery =
@@ -43,8 +39,9 @@ let rec eval_in :
   in
   match (plan : Plan.Physical.t) with
   | Create_table { table_name; source } ->
-      Eval_create_table.evaluate ~eval:eval_writing (require_write_context ())
-        ~table_name ~source continue
+      Eval_create_table.evaluate
+        ~eval:(eval_in ~write_transaction)
+        (require_write_context ()) ~table_name ~source continue
   | CrossProduct { left; right } ->
       Eval_cross_product.evaluate ~eval_relation context ~left ~right continue
   | Drop_table { table_name } ->
@@ -74,8 +71,9 @@ let rec eval_in :
   | IndexLookup { table; key } ->
       Eval_index_lookup.evaluate context ~table ~key continue
   | Insert { table; source } ->
-      Eval_insert.evaluate ~eval:eval_writing (require_write_context ())
-        ~target_table:table ~source continue
+      Eval_insert.evaluate
+        ~eval:(eval_in ~write_transaction)
+        (require_write_context ()) ~target_table:table ~source continue
   | NestedLoopJoin { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate continue
@@ -89,7 +87,9 @@ let rec eval_in :
   | Tables -> Eval_tables.evaluate context continue
   | Type_op { input } -> Eval_type_op.evaluate context ~input continue
   | Requalify { input; qualifier } ->
-      Eval_requalify.evaluate ~eval context ~input ~qualifier continue
+      Eval_requalify.evaluate
+        ~eval:(eval_in ~write_transaction)
+        context ~input ~qualifier continue
 
 (* CPS helper for internal recursion: a relational operator's sub-plan always
    produces a [Term.Relation_value]. The [Term.Relation_kind] arm only arises

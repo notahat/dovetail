@@ -127,6 +127,8 @@ Pure refactors, covered by the existing tests.
 - `eval.ml`: `eval` and `eval_writing` are the same expression under two
   names. Write `eval_in ~write_transaction` at the call sites, if it
   compiles.
+
+  **Done.**
 - Use one label for a table's name across the `evaluate` signatures. Today
   they use an unlabelled string, `~table`, `~inner_table`, `~target_table`
   and `~table_name`. In `eval_insert.ml`, `target_table` is a string while
