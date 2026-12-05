@@ -44,20 +44,29 @@ let reject_as ~context =
     (Printf.sprintf
        "%s: `as` is only allowed in project's list or on a relation" context)
 
-(* What [ast] is, with its article, as in "a row", for an error naming what
-   was found where something else was expected. A call is what its function
-   gives: [exists] and [only] give an expression, [type] a type, and any
-   other function a relation. [value as name] is whatever [value] is. *)
-let rec describe (ast : Ast.t) =
+(* What [ast] gives. A call is what its function gives: [exists] and [only]
+   give an expression, [type] a type, and any other function a relation.
+   [value as name] is whatever [value] is. A bare name is an expression here,
+   though a relation position reads it as a table. *)
+let rec category (ast : Ast.t) =
   match ast with
   | Name _ | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _
   | In _
   | Call { name = "exists" | "only"; _ } ->
-      "an expression"
-  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> "a type"
-  | Call _ | Relation _ | Positional_relation _ -> "a relation"
-  | Row _ -> "a row"
-  | As { value; _ } -> describe value
+      `Expression
+  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> `Type
+  | Call _ | Relation _ | Positional_relation _ -> `Relation
+  | Row _ -> `Row
+  | As { value; _ } -> category value
+
+(* What [ast] is, with its article, as in "a row", for an error naming what
+   was found where something else was expected. *)
+let describe ast =
+  match category ast with
+  | `Expression -> "an expression"
+  | `Type -> "a type"
+  | `Relation -> "a relation"
+  | `Row -> "a row"
 
 (* Fails because [ast] isn't [expected], as in "a relation", naming
    [context], the function whose argument [ast] is. *)
@@ -144,12 +153,9 @@ let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
-      let field (attribute, value) =
-        heading_field attribute (Scalar.kind_of value)
-      in
       Relation_literal
         {
-          kind = { row_kind = List.map field first_row; refinements = [] };
+          kind = { row_kind = Row.kind_of_fields first_row; refinements = [] };
           rows = List.map (values_in_order_of ~first_row) rows;
         }
 
@@ -257,8 +263,8 @@ let lower_table_reference ~context (ast : Ast.t) =
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table, while the
-   argument of [exists] or [only] is a relation. [context] names the function whose
-   argument this is, for the error on any other call. *)
+   argument of [exists] or [only] is a relation. [context] names the function
+   whose argument this is, for the error on any other call. *)
 let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   match ast with
   | Name name -> Column { qualifier = None; name }
@@ -339,14 +345,13 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
 
 (* The plan [ast] means as a whole query, or as [type]'s argument: an
    expression, read outside any row, or otherwise a relation. A bare name is
-   a table here, as in a relation position. [context] is as for
-   [lower_relation]. *)
+   a table here, and [as] requalifies a relation, as in a relation position.
+   [context] is as for [lower_relation]. *)
 and lower_query ~context (ast : Ast.t) : Plan.Logical.t =
-  match ast with
-  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ | In _
-  | Call { name = "exists" | "only"; _ } ->
-      Expression (lower_expression ~context ast)
-  | _ -> lower_relation ~context ast
+  match (ast, category ast) with
+  | (Name _ | As _), _ | _, (`Type | `Relation | `Row) ->
+      lower_relation ~context ast
+  | _, `Expression -> Expression (lower_expression ~context ast)
 
 and lower_cross arguments : Plan.Logical.t =
   let left, right = two_arguments ~function_name:"cross" arguments in

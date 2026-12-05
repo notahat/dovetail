@@ -161,6 +161,8 @@ Pure refactors, covered by the existing tests.
 - `surface_ra/lower.ml`: `lower_relation_literal` rebuilds
   `Row.kind_of_fields`. `describe` and `lower_query` keep separate lists of
   which AST nodes are expressions.
+
+  **Done.** `describe` and `lower_query` now share a `category` function.
 - `surface_ra/ast.ml` and `.mli` write out `Dovetail_core.` rather than
   opening it.
 - `storage/engine.ml`: `drop_map` repeats `open_map`'s body.
