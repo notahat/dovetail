@@ -56,11 +56,8 @@ let read_line_from_list lines : prompt:string -> Repl.input =
    or [parse error: ...] rather than raising, so a script bug would
    otherwise be invisible to [run]. *)
 let line_indicates_error line =
-  let has_prefix prefix =
-    String.length line >= String.length prefix
-    && String.sub line 0 (String.length prefix) = prefix
-  in
-  has_prefix "error:" || has_prefix "parse error:"
+  String.starts_with ~prefix:"error:" line
+  || String.starts_with ~prefix:"parse error:" line
 
 (* Walk the captured REPL output and raise on the first error line.
    Naming the offending line in the failure means a broken script

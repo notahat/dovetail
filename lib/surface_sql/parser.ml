@@ -140,9 +140,7 @@ let expression =
         peek_char >>= function
         | Some '\'' ->
             string_literal >>| fun literal_value -> Ast.Literal literal_value
-        | Some '-' ->
-            int64_literal >>| fun literal_value -> Ast.Literal literal_value
-        | Some character when is_digit character ->
+        | Some character when character = '-' || is_digit character ->
             int64_literal >>| fun literal_value -> Ast.Literal literal_value
         | Some character when is_letter character ->
             bool_literal

@@ -1,6 +1,6 @@
 # Cleanups after query optimisation: implementation plan
 
-Status: steps 1 to 5 are done.
+Status: steps 1 to 6 are done.
 Steps marked **Done** are complete.
 
 A review of `lib/` after the query optimisation work, looking for changes
@@ -173,7 +173,11 @@ Pure refactors, covered by the existing tests.
 
   **Done.** `drop_map` uses `open_map`, and `table.ml` has `with_catalog`.
 - `demo_data.ml`'s `has_prefix` is `String.starts_with`.
+
+  **Done.**
 - `surface_sql/parser.ml` has two identical `int64_literal` arms.
+
+  **Done**, so step 6 is done.
 
 ## 7. Measure text in characters, not bytes
 
