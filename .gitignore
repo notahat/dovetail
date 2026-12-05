@@ -5,3 +5,4 @@ _opam/
 .claude/settings.local.json
 .claude/*.lock
 dovetail-data/
+.DS_Store
