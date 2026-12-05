@@ -1,6 +1,6 @@
 # Cleanups after query optimisation: implementation plan
 
-Status: steps 1 to 6 are done.
+Status: all seven steps are done.
 Steps marked **Done** are complete.
 
 A review of `lib/` after the query optimisation work, looking for changes
@@ -186,6 +186,9 @@ Pure refactors, covered by the existing tests.
 text misaligns. `surface_ra/printer.ml` already has a UTF-8
 `display_width`. Move it to core and use it in all three places, test
 first.
+
+**Done**, as the core `Text` module. `Sql_table` measures both cells and
+headers with it, and `Error_pointer` gives a multi-byte character one blank.
 
 ## Left out
 

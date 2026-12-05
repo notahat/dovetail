@@ -1,3 +1,5 @@
+open Dovetail_core
+
 (* Where the line holding [offset] starts: just after the last line break
    before [offset], or at 0. *)
 let line_start input ~offset =
@@ -13,9 +15,13 @@ let line_end input ~offset =
   | None -> String.length input
 
 (* Blank space as wide as [text]: a tab for each tab, so the width matches
-   however wide a tab is, and a space for anything else. *)
+   however wide a tab is, and a space for each other character. [text] is
+   UTF-8, so a character of several bytes still gets one space. *)
 let blank_like text =
-  String.map (fun character -> if character = '\t' then '\t' else ' ') text
+  Text.characters text
+  |> Seq.map (fun character ->
+      if Uchar.equal character (Uchar.of_char '\t') then '\t' else ' ')
+  |> String.of_seq
 
 let format output ~input ~offset =
   let start = line_start input ~offset in

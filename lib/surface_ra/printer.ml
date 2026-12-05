@@ -61,18 +61,8 @@ let row_literal (row : Row.t) =
   in
   in_braces (List.map2 entry row.kind (Array.to_list row.value))
 
-(* The number of characters in [text], which is UTF-8: every byte except the
-   continuation bytes inside a multi-byte character. Characters that display
-   double-width, as many CJK ones do, still count as one, so they won't line
-   up. *)
-let display_width text =
-  String.fold_left
-    (fun count byte ->
-      if Char.code byte land 0xC0 = 0x80 then count else count + 1)
-    0 text
-
 (* [text] followed by enough spaces to fill [width] characters. *)
-let pad width text = text ^ String.make (width - display_width text) ' '
+let pad width text = text ^ String.make (width - Text.display_width text) ' '
 
 (* The lines of a positional relation literal's [rows], each indented and in
    parentheses, with the columns aligned. Every value but the last in a row
@@ -85,7 +75,7 @@ let positional_row_lines ~column_count rows =
     Array.init column_count (fun column ->
         List.fold_left
           (fun widest row ->
-            max widest (display_width (with_comma row.(column))))
+            max widest (Text.display_width (with_comma row.(column))))
           0 cells)
   in
   let line row =

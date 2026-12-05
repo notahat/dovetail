@@ -12,7 +12,7 @@ let cell_text (value : Scalar.value) =
 (* Pad [text] to [width] for a cell of the given field's kind: Int64
    right-aligns, String and Bool left-align. *)
 let align (field : Row.field) width text =
-  let padding = String.make (width - String.length text) ' ' in
+  let padding = String.make (width - Text.display_width text) ' ' in
   match field.kind with
   | Scalar.Int64 -> padding ^ text
   | Scalar.String | Scalar.Bool -> text ^ padding
@@ -20,7 +20,7 @@ let align (field : Row.field) width text =
 (* Centre [text] within [width], with any odd extra space on the right,
    matching psql's header placement. *)
 let center width text =
-  let total_padding = width - String.length text in
+  let total_padding = width - Text.display_width text in
   let left = total_padding / 2 in
   String.make left ' ' ^ text ^ String.make (total_padding - left) ' '
 
@@ -36,8 +36,10 @@ let column_layout row_kind rows =
     (fun index (field : Row.field) ->
       let width =
         List.fold_left
-          (fun widest row -> max widest (String.length (cell_text row.(index))))
-          (String.length field.name) rows
+          (fun widest row ->
+            max widest (Text.display_width (cell_text row.(index))))
+          (Text.display_width field.name)
+          rows
       in
       (index, field, width))
     row_kind

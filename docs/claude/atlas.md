@@ -53,6 +53,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Catalog: table-name → relation kind | `Catalog.kind` (`core/catalog.ml`) |
 | Unified pipeline payload (8 arms) | `Term.t` (`core/term.ml`); result arm `Term.Relation_value` |
 | Set vs bag multiplicity | `[`Set|`Bag]` phantom on `Relation.t`, re-exported by `Term.t` |
+| Width of UTF-8 text in characters, for lining up columns | `Text.display_width`; `Text.characters` decodes it (`core/text.ml`) |
 
 ## Operators
 

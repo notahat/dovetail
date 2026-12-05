@@ -32,6 +32,11 @@ let test_keeps_tabs_so_the_caret_lines_up () =
     "pointer" "  \tusers;\n  \t     ^\n"
     (render ~input:"\tusers;" ~offset:6)
 
+let test_counts_characters_not_bytes_before_the_caret () =
+  Alcotest.(check string)
+    "pointer" "  'é' |\n      ^\n"
+    (render ~input:"'é' |" ~offset:5)
+
 let () =
   Alcotest.run "error_pointer"
     [
@@ -47,5 +52,7 @@ let () =
             `Quick test_points_past_the_end_of_a_line_followed_by_another;
           Alcotest.test_case "keeps tabs so the caret lines up" `Quick
             test_keeps_tabs_so_the_caret_lines_up;
+          Alcotest.test_case "counts characters, not bytes, before the caret"
+            `Quick test_counts_characters_not_bytes_before_the_caret;
         ] );
     ]

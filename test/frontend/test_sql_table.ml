@@ -94,6 +94,26 @@ let test_renders_empty_relation_with_header_and_rule () =
   in
   check_renders "empty relation" expected relation
 
+let test_sizes_cells_in_characters_not_bytes () =
+  let relation =
+    make_relation
+      [ field "name" String ]
+      [ [ Scalar.String "Zoë" ]; [ Scalar.String "Bob" ] ]
+  in
+  let expected =
+    String.concat "\n" [ " name "; "------"; " Zoë  "; " Bob  "; "(2 rows)" ]
+  in
+  check_renders "non-ASCII cell" expected relation
+
+let test_centres_a_header_in_characters_not_bytes () =
+  let relation =
+    make_relation [ field "café" Int64 ] [ [ Scalar.Int64 12345L ] ]
+  in
+  let expected =
+    String.concat "\n" [ " café  "; "-------"; " 12345 "; "(1 row)" ]
+  in
+  check_renders "non-ASCII header" expected relation
+
 let () =
   Alcotest.run "sql_table"
     [
@@ -110,5 +130,9 @@ let () =
             test_uses_singular_footer_for_one_row;
           Alcotest.test_case "renders an empty relation with header and rule"
             `Quick test_renders_empty_relation_with_header_and_rule;
+          Alcotest.test_case "sizes cells in characters, not bytes" `Quick
+            test_sizes_cells_in_characters_not_bytes;
+          Alcotest.test_case "centres a header in characters, not bytes" `Quick
+            test_centres_a_header_in_characters_not_bytes;
         ] );
     ]

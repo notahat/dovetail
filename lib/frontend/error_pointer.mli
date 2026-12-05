@@ -19,4 +19,5 @@ val format : Format.formatter -> input:string -> offset:int -> unit
     from the start of [input], from 0 up to and including [String.length input];
     an offset at the end of a line, or of [input], puts the caret just past the
     line's last character. Tabs before the caret are copied into the caret's
-    line, so the caret lines up however wide a tab is. *)
+    line, so the caret lines up however wide a tab is, and a multi-byte UTF-8
+    character takes one blank. *)
