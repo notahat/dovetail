@@ -80,9 +80,10 @@ this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural 
 PK-aware rewrites:
 - `Restrict(Scan, pk = K)` → `IndexLookup`, under a `Requalify` if the table
   is renamed
-- `Restrict(CrossProduct, pred)` → `NestedLoopJoin`, folded to
-  `IndexedNestedLoopJoin` when the join key is a PK; the inner table can be
-  renamed, filtered or both
+- `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` when the join key
+  is a PK (the inner table can be renamed, filtered or both), else `HashJoin`
+  when `pred` has an equality between a column of each side, else
+  `NestedLoopJoin`
 
 It needs the catalog handle for these rewrites. If you're looking for "query planning" or "optimization," it is
 all in these two modules — if a rewrite's guard doesn't match the plan shape, you fall

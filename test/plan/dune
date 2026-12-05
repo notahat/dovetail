@@ -9,6 +9,7 @@
   test_translate
   test_translate_index_lookup
   test_translate_indexed_nested_loop_join
+  test_translate_hash_join
   test_translate_subquery_runs
   test_typecheck)
  (libraries

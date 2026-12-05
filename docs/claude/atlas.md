@@ -78,7 +78,7 @@ listing the table names). **No `Join`** — a join is
 | `Project` | `eval_project.ml` | |
 | `CrossProduct` | `eval_cross_product.ml` | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
-| `HashJoin` | `eval_hash_join.ml` | hashes the right side on its key column, streams the left; `Translate` doesn't emit it yet |
+| `HashJoin` | `eval_hash_join.ml` | hashes the right side on its key column, streams the left |
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row; optional `inner_qualifier` renames the inner, and optional `inner_predicate` filters the inner rows found |
 | `Requalify` | `eval_requalify.ml` | `as` on a relation; replaces every field's qualifier |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
@@ -116,11 +116,13 @@ helpers live in `translate.ml`):
   `single_int64_primary_key`. If a `Requalify` renames the `Scan`, the key must
   be bare or have the new qualifier. The result is
   `Requalify(IndexLookup)`, with any other conjuncts in a `Filter` above.
-- `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` (else
-  `NestedLoopJoin`) — gated by `inner_candidate`, which takes a translated
-  side: a `FullScan`, possibly under a `Requalify` (becomes
-  `inner_qualifier`), possibly under a `Filter` whose subqueries all run
-  `Once` (becomes `inner_predicate`). An unfiltered inner is preferred.
+- `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin`, else `HashJoin`,
+  else `NestedLoopJoin`, chosen in `translate_join`. The indexed join is gated
+  by `inner_candidate`, which takes a translated side: a `FullScan`, possibly
+  under a `Requalify` (becomes `inner_qualifier`), possibly under a `Filter`
+  whose subqueries all run `Once` (becomes `inner_predicate`). An unfiltered
+  inner is preferred. The hash join needs a conjunct that's an equality
+  between a column of each side, as `side_has_column` reports.
 
 ## Operators that do NOT exist
 

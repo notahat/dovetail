@@ -137,10 +137,11 @@ let test_cross_product_translates_to_physical_cross_product () =
        })
     physical
 
-let users_id_equals_orders_user_id =
+(* With no equality, neither an indexed join nor a hash join applies. *)
+let users_id_less_than_orders_user_id =
   expression_compare
     ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-    ~operator:Equal
+    ~operator:Less
     ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
 
 let test_restrict_over_cross_product_translates_to_nested_loop_join () =
@@ -153,7 +154,7 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
               left = Logical.Scan { table = "users" };
               right = Logical.Scan { table = "orders" };
             };
-        predicate = users_id_equals_orders_user_id;
+        predicate = users_id_less_than_orders_user_id;
       }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
@@ -163,7 +164,7 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
        {
          left = Physical.FullScan { table = "users" };
          right = Physical.FullScan { table = "orders" };
-         predicate = users_id_equals_orders_user_id;
+         predicate = users_id_less_than_orders_user_id;
        })
     physical
 

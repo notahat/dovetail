@@ -6,8 +6,9 @@
     on), but the layer also hosts the rewrite rules that recognise patterns
     worth executing as something other than the literal translation: an equality
     on a primary key becomes [IndexLookup], and a restrict over a cross product
-    becomes a [NestedLoopJoin] (further folded into [IndexedNestedLoopJoin] when
-    the join is on a primary key).
+    becomes a join: an [IndexedNestedLoopJoin] when the join is on a primary
+    key, a [HashJoin] when it has an equality between a column of each side,
+    and a [NestedLoopJoin] otherwise.
 
     These rules only match particular shapes of plan. {!Simplify} runs first,
     and rearranges the plan so that more of it has those shapes. *)
@@ -40,11 +41,14 @@ val translate :
     always [Once].
 
     [catalog] gives the rewrites a table's primary key, so they can recognise
-    their patterns, and gives the row kinds that marking a subquery needs. A
-    callback returning [None] for every name just stops the rewrites firing,
-    unless a subquery has outer references, which need the kinds of the tables
-    involved. Then [translate] raises [Failure] as {!Physical.kind_of} does.
+    their patterns, and gives the row kinds that marking a subquery and
+    choosing a join's key need. A callback returning [None] for every name just
+    stops the key-lookup rewrites firing. But a subquery with outer references,
+    or a join whose condition has an equality between two columns, needs the
+    kinds of the tables involved, so [translate] then raises [Failure] as
+    {!Physical.kind_of} does.
 
-    The [NestedLoopJoin] rewrite fires on shape alone -- it does not inspect
-    which inputs [pred] references. Moving the parts of [pred] that use only one
-    input down onto that input is {!Simplify}'s job. *)
+    A join's key is the first conjunct of [pred] that is an equality between a
+    column of each side. The other conjuncts go in a [Filter] above the join.
+    Moving the parts of [pred] that use only one input down onto that input is
+    {!Simplify}'s job. *)

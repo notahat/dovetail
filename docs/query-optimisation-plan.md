@@ -750,10 +750,14 @@ side is hashed. Only the memory used and the order of the rows differ.
   checks that a catalog that knows no tables gives a nested loop. That test
   goes, because `has_column` needs each side's kind to check a hash join's
   key, so `Translate` will raise, as it already does for a correlated
-  subquery. About 4 files.
+  subquery. About 4 files. **Done.** The five `test_query_work` counts listed
+  under 15b changed here instead, since the step couldn't end green without
+  them, and `test_translate`'s nested loop test now uses `<` so it still
+  needs no catalog. `atlas.md` and `flow-spine.md` describe the new choice
+  of join.
 - **15b. End-to-end tests** (test-only). Work tests cover every query in the
-  table. Four existing ones in `test_query_work` go from 6 row pairs to 2, and
-  the join with a correlated subquery goes from 24 row pairs to 6. Row tests
+  table. (The existing ones in `test_query_work` that change were updated in
+  15a.) Row tests
   in `test_pipeline` cover a self-join with several matches on each side, and
   `(orders as a) | join (orders as b), on: a.user_id = b.user_id and a.id <
   b.id`, which should give 2 rows. About 2 files.

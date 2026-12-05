@@ -48,9 +48,13 @@ let test_join_prefers_an_unfiltered_inner () =
   check_query_work ~rows_scanned:order_count ~key_lookups:2 ~row_pairs:0
     "join users, (orders | restrict amount > 5), on: users.id = orders.id"
 
+(* Check that [query] looks up user 1 once, scans the orders and hash joins
+   them, so only user 1's two orders are paired with it. *)
+let check_looks_up_user_one_once query =
+  check_query_work ~rows_scanned:order_count ~key_lookups:1 ~row_pairs:2 query
+
 let test_join_with_one_inner_row_looks_it_up_once () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:1
-    ~row_pairs:order_count
+  check_looks_up_user_one_once
     "join (users | restrict id = 1), orders, on: users.id = orders.user_id"
 
 (* [exists] stops at the first order, so the subquery scans one row. *)
@@ -70,11 +74,12 @@ let test_join_with_an_inner_filtered_by_in_considers_no_pairs () =
      users.id = orders.user_id"
 
 (* The subquery uses the users row, so users stays a filtered side, scanned
-   with the subquery run once per user. Four users have orders and pass. *)
-let test_join_with_a_side_filtered_by_a_correlated_subquery_considers_every_pair
+   with the subquery run once per user. Four users have orders and pass, and
+   the hash join pairs each with only their own orders. *)
+let test_join_with_a_side_filtered_by_a_correlated_subquery_pairs_only_matches
     () =
   check_query_work ~rows_scanned:(25 + order_count) ~key_lookups:0
-    ~row_pairs:(4 * order_count)
+    ~row_pairs:order_count
     "join (users | restrict exists(orders | restrict user_id = users.id)), \
      orders, on: users.id = orders.user_id"
 
@@ -147,8 +152,7 @@ let test_restrict_on_the_inner_above_a_join_considers_no_pairs () =
     "users | join orders, on: users.id = orders.user_id | restrict users.active"
 
 let test_restrict_on_the_inner's_key_above_a_join_looks_it_up_once () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:1
-    ~row_pairs:order_count
+  check_looks_up_user_one_once
     "users | join orders, on: users.id = orders.user_id | restrict users.id = 1"
 
 let test_key_restrict_above_nested_joins_looks_up_one_row_per_table () =
@@ -168,13 +172,11 @@ let test_restrict_on_a_renamed_table's_key_does_one_lookup () =
     "(users as u) | restrict u.id = 1 and u.active"
 
 let test_join_with_one_renamed_inner_row_looks_it_up_once () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:1
-    ~row_pairs:order_count
+  check_looks_up_user_one_once
     "(users as u) | restrict u.id = 1 | join orders, on: u.id = orders.user_id"
 
 let test_restrict_on_a_renamed_inner's_key_above_a_join_looks_it_up_once () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:1
-    ~row_pairs:order_count
+  check_looks_up_user_one_once
     "(users as u) | join orders, on: u.id = orders.user_id | restrict u.id = 1"
 
 let test_key_restrict_above_a_project_does_one_lookup () =
@@ -297,10 +299,10 @@ let () =
             "a join with an inner filtered by in considers no pairs" `Quick
             test_join_with_an_inner_filtered_by_in_considers_no_pairs;
           Alcotest.test_case
-            "a join with a side filtered by a correlated subquery considers \
-             every pair"
+            "a join with a side filtered by a correlated subquery pairs only \
+             matches"
             `Quick
-            test_join_with_a_side_filtered_by_a_correlated_subquery_considers_every_pair;
+            test_join_with_a_side_filtered_by_a_correlated_subquery_pairs_only_matches;
         ] );
       ( "subqueries that run once",
         [

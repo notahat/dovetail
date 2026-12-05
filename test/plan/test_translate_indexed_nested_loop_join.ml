@@ -12,7 +12,9 @@
     into a conjunct list; the first PK-equality conjunct is folded into the
     indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
     other shape (no matching PK, any other side, no PK-equality conjunct) falls
-    through to {!Physical.NestedLoopJoin}.
+    through to {!Physical.HashJoin} when there's an equality between the sides,
+    as [test_translate_hash_join] covers, and to {!Physical.NestedLoopJoin}
+    otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -210,8 +212,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
 
 let test_inner_candidate_wrapped_in_project_falls_back () =
   (* The inner has to be a table the join can look rows up in, with at
-     most a restrict over it. If a side is wrapped in [Project],
-     translation should fall through to a plain NestedLoopJoin. *)
+     most a restrict over it. If a side is wrapped in [Project], the
+     indexed rewrite doesn't apply, and the equality makes a hash join. *)
   let logical : Logical.t =
     Restrict
       {
@@ -234,8 +236,8 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "users wrapped in Project -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
+    "users wrapped in Project -> HashJoin"
+    (Physical.HashJoin
        {
          left =
            Physical.Project
@@ -244,19 +246,21 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                columns = Projection.of_references [ row_column_reference "id" ];
              };
          right = Physical.FullScan { table = "orders" };
-         predicate = users_id_equals_orders_user_id;
+         left_key_column = users_id_column;
+         right_key_column = orders_user_id_column;
        })
     physical
 
 let test_equality_on_non_pk_columns_falls_back () =
   (* [users.name = orders.description]: neither column is a PK, so the
-     indexed rewrite doesn't apply. Falls through to NestedLoopJoin. *)
+     indexed rewrite doesn't apply. The equality makes a hash join. *)
+  let users_name = qualified_row_column_reference ~qualifier:"users" ~name:"name" in
+  let orders_description =
+    qualified_row_column_reference ~qualifier:"orders" ~name:"description"
+  in
   let predicate =
-    expression_compare
-      ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
-      ~operator:Equal
-      ~right:
-        (expression_qualified_column ~qualifier:"orders" ~name:"description")
+    expression_compare ~left:(Column users_name) ~operator:Equal
+      ~right:(Column orders_description)
   in
   let logical : Logical.t =
     Restrict
@@ -274,12 +278,13 @@ let test_equality_on_non_pk_columns_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "non-PK equality -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
+    "non-PK equality -> HashJoin"
+    (Physical.HashJoin
        {
          left = Physical.FullScan { table = "users" };
          right = Physical.FullScan { table = "orders" };
-         predicate;
+         left_key_column = users_name;
+         right_key_column = orders_description;
        })
     physical
 
@@ -318,8 +323,9 @@ let test_ordering_predicate_falls_back () =
 let test_both_sides_reference_the_same_scan_falls_back () =
   (* [users.id = users.id] over [Scan users x Scan users]: the
      "exactly one of a/b is the inner's PK" check fails because both
-     sides match the same candidate. Neither candidate qualifies; the
-     translation falls back to NestedLoopJoin. *)
+     sides match the same candidate. Neither candidate qualifies, so the
+     indexed rewrite doesn't apply. Each side has a [users.id], so the
+     equality makes a hash join. *)
   let predicate =
     expression_compare ~left:(Column users_id_column) ~operator:Equal
       ~right:(Column users_id_column)
@@ -340,12 +346,13 @@ let test_both_sides_reference_the_same_scan_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "self-join self-equality -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
+    "self-join self-equality -> HashJoin"
+    (Physical.HashJoin
        {
          left = Physical.FullScan { table = "users" };
          right = Physical.FullScan { table = "users" };
-         predicate;
+         left_key_column = users_id_column;
+         right_key_column = users_id_column;
        })
     physical
 
@@ -572,14 +579,15 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
 let test_conjunction_with_no_pk_equality_falls_back () =
   (* [users.name = orders.description and orders.amount > 5]: every
      conjunct involves non-PK columns, so no candidate's PK is named
-     by any conjunct. Falls back to NestedLoopJoin carrying the full
-     predicate (not partitioned). *)
+     by any conjunct. The first conjunct makes a hash join, and the
+     second filters its rows. *)
+  let users_name = qualified_row_column_reference ~qualifier:"users" ~name:"name" in
+  let orders_description =
+    qualified_row_column_reference ~qualifier:"orders" ~name:"description"
+  in
   let conjunct_a =
-    expression_compare
-      ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
-      ~operator:Equal
-      ~right:
-        (expression_qualified_column ~qualifier:"orders" ~name:"description")
+    expression_compare ~left:(Column users_name) ~operator:Equal
+      ~right:(Column orders_description)
   in
   let conjunct_b =
     expression_compare
@@ -604,29 +612,18 @@ let test_conjunction_with_no_pk_equality_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "conjunction with no PK-eq -> NestedLoopJoin with the full predicate"
-    (Physical.NestedLoopJoin
+    "conjunction with no PK-eq -> Filter over a HashJoin"
+    (Physical.Filter
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
-         predicate;
-       })
-    physical
-
-let test_inner_table_catalog_miss_falls_back () =
-  (* If the catalog doesn't know about either base table, no
-     candidate qualifies. Mirrors [IndexLookup]'s catalog-miss
-     behaviour. *)
-  let physical =
-    Translate.translate ~catalog:noop_catalog users_join_orders_on_pk_equality
-  in
-  Alcotest.(check physical_testable)
-    "catalog returns None -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
-       {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
-         predicate = users_id_equals_orders_user_id;
+         input =
+           HashJoin
+             {
+               left = Physical.FullScan { table = "users" };
+               right = Physical.FullScan { table = "orders" };
+               left_key_column = users_name;
+               right_key_column = orders_description;
+             };
+         predicate = conjunct_b;
        })
     physical
 
@@ -831,11 +828,12 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "users is still looked up once"
-    (Physical.NestedLoopJoin
+    (Physical.HashJoin
        {
          left = IndexLookup { table = "users"; key = 1L };
          right = FullScan { table = "orders" };
-         predicate = users_id_equals_orders_user_id;
+         left_key_column = users_id_column;
+         right_key_column = orders_user_id_column;
        })
     physical
 
@@ -848,7 +846,7 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "users is still looked up once, then filtered"
-    (Physical.NestedLoopJoin
+    (Physical.HashJoin
        {
          left =
            Filter
@@ -857,7 +855,8 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
                predicate = active;
              };
          right = FullScan { table = "orders" };
-         predicate = users_id_equals_orders_user_id;
+         left_key_column = users_id_column;
+         right_key_column = orders_user_id_column;
        })
     physical
 
@@ -901,13 +900,14 @@ let users_have_an_order_translated : Physical.expression =
     }
 
 (* The plan for a join of users, filtered by [predicate], with orders, where
-   users stays a filtered side of a nested loop join. *)
-let nested_loop_join_with_filtered_users predicate : Physical.t =
-  NestedLoopJoin
+   users stays a filtered side of a hash join. *)
+let hash_join_with_filtered_users predicate : Physical.t =
+  HashJoin
     {
       left = Filter { input = FullScan { table = "users" }; predicate };
       right = FullScan { table = "orders" };
-      predicate = users_id_equals_orders_user_id;
+      left_key_column = users_id_column;
+      right_key_column = orders_user_id_column;
     }
 
 let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
@@ -919,7 +919,7 @@ let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the subquery stays in a Filter on users"
-    (nested_loop_join_with_filtered_users users_have_an_order_translated)
+    (hash_join_with_filtered_users users_have_an_order_translated)
     physical
 
 let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inner
@@ -934,7 +934,7 @@ let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inne
   in
   Alcotest.(check physical_testable)
     "both subqueries stay in a Filter on users"
-    (nested_loop_join_with_filtered_users
+    (hash_join_with_filtered_users
        (expression_and
           ~left:
             (Exists
@@ -1020,7 +1020,7 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "users is looked up once, then renamed"
-    (Physical.NestedLoopJoin
+    (Physical.HashJoin
        {
          left =
            Requalify
@@ -1029,7 +1029,8 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
                qualifier = "u";
              };
          right = FullScan { table = "orders" };
-         predicate = u_id_equals_orders_user_id;
+         left_key_column = u_id_column;
+         right_key_column = orders_user_id_column;
        })
     physical
 
@@ -1132,8 +1133,6 @@ let () =
           Alcotest.test_case
             "conjunction with no PK-equality conjunct falls back" `Quick
             test_conjunction_with_no_pk_equality_falls_back;
-          Alcotest.test_case "inner table catalog miss falls back" `Quick
-            test_inner_table_catalog_miss_falls_back;
           Alcotest.test_case "an equality within the inner side falls back"
             `Quick test_an_equality_within_the_inner_side_falls_back;
           Alcotest.test_case "an equality with an enclosing row falls back"

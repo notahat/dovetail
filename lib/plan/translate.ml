@@ -123,6 +123,14 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
                 (filter_by ~translate_predicate ~catalog residual_conjuncts
                    lookup)))
 
+(* True if [reference] names one of [side]'s own columns. A qualified name for
+   an enclosing row isn't one, and neither is a column of the join's other
+   side. Raises [Failure] as [Physical.kind_of] does if the catalog doesn't
+   know a table [side] reads. *)
+let side_has_column ~catalog side reference =
+  let side_kind = Physical.kind_of ~catalog side in
+  Result.is_ok (Row.find_field side_kind.row_kind reference)
+
 (* A side of a join that an indexed join could use as its inner: a table with
    a single-column [Int64] primary key, the qualifier that renames it, if
    there is one, and the predicate that then filters it, if there is one. *)
@@ -305,10 +313,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
     ~predicate =
   let left_candidate = inner_candidate ~catalog left in
   let right_candidate = inner_candidate ~catalog right in
-  let has_column side reference =
-    let side_kind = Physical.kind_of ~catalog side in
-    Result.is_ok (Row.find_field side_kind.row_kind reference)
-  in
+  let has_column = side_has_column ~catalog in
   let find_match ~left_candidate ~right_candidate =
     partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
       ~has_column
@@ -347,6 +352,79 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
       in
       Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
 
+(* Recognise [conjunct] as an equality between a column of [left] and a
+   column of [right], written either way round. Returns the left side's
+   column, then the right side's. *)
+let try_hash_join_key ~catalog ~left ~right (conjunct : Logical.t Expression.t)
+    =
+  match conjunct with
+  | Compare { left = Column first; operator = Equal; right = Column second } ->
+      let belongs_to side reference = side_has_column ~catalog side reference in
+      if belongs_to left first && belongs_to right second then
+        Some (first, second)
+      else if belongs_to left second && belongs_to right first then
+        Some (second, first)
+      else None
+  | _ -> None
+
+(* Walk [conjuncts] in order looking for the first one that can be a hash
+   join's key. If found, return its two key columns plus the remaining
+   conjuncts, in their order. *)
+let partition_hash_join_key_conjunct ~catalog ~left ~right conjuncts =
+  let rec walk before = function
+    | [] -> None
+    | conjunct :: after -> (
+        match try_hash_join_key ~catalog ~left ~right conjunct with
+        | Some key_columns ->
+            Some (key_columns, List.rev_append before after)
+        | None -> walk (conjunct :: before) after)
+  in
+  walk [] conjuncts
+
+(* Rewrite rule: join [left] and [right], the sides already translated, with
+   a [HashJoin] when [predicate] has an equality between a column of each
+   side. The first such equality is the key, and any other conjuncts go in a
+   [Filter] above the join, where they see the same combined row a nested
+   loop's predicate would. Returns [None] when there's no such equality.
+   [translate_predicate] is as for [filter_by]. *)
+let rewrite_hash_join ~translate_predicate ~catalog ~left ~right ~predicate =
+  match
+    partition_hash_join_key_conjunct ~catalog ~left ~right
+      (Expression.flatten_conjunction predicate)
+  with
+  | None -> None
+  | Some ((left_key_column, right_key_column), residual_conjuncts) ->
+      let join =
+        Physical.HashJoin { left; right; left_key_column; right_key_column }
+      in
+      Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
+
+(* Join [left] and [right], the sides already translated, keeping the pairs
+   [predicate] holds for. Uses an indexed join if it can, then a hash join,
+   and falls back to a nested loop. An indexed join comes first because it
+   doesn't read its inner table at all, and without table sizes there's no
+   telling when a hash join would do less work. *)
+let translate_join ~translate_predicate ~catalog ~left ~right ~predicate :
+    Physical.t =
+  let try_rewrite rewrite =
+    rewrite ~translate_predicate ~catalog ~left ~right ~predicate
+  in
+  match try_rewrite rewrite_indexed_nested_loop_join with
+  | Some plan -> plan
+  | None -> (
+      match try_rewrite rewrite_hash_join with
+      | Some plan -> plan
+      | None ->
+          let joined_row_kind =
+            lazy_row_kind ~catalog (CrossProduct { left; right })
+          in
+          NestedLoopJoin
+            {
+              left;
+              right;
+              predicate = translate_predicate ~row_kind:joined_row_kind predicate;
+            })
+
 (* How often a subquery whose plan is [plan] needs to run, in an expression
    evaluated against rows of kind [row_kind]. It runs once unless one of its
    outer references names that row. [row_kind] is only forced if there are
@@ -367,28 +445,12 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
   let translate_predicate = translate_predicate ~catalog in
   match plan with
   | Scan { table } -> FullScan { table }
-  (* Inner-join rewrite: must precede the general [Restrict] case below.
-     Try the indexed strategy first; fall through to [NestedLoopJoin]
-     when no side has a PK-equality match against the predicate. *)
-  | Restrict { input = CrossProduct { left; right }; predicate } -> (
-      let left = translate_relation ~catalog left in
-      let right = translate_relation ~catalog right in
-      match
-        rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left
-          ~right ~predicate
-      with
-      | Some plan -> plan
-      | None ->
-          let joined_row_kind =
-            lazy_row_kind ~catalog (CrossProduct { left; right })
-          in
-          NestedLoopJoin
-            {
-              left;
-              right;
-              predicate =
-                translate_predicate ~row_kind:joined_row_kind predicate;
-            })
+  (* A join: must precede the general [Restrict] case below. *)
+  | Restrict { input = CrossProduct { left; right }; predicate } ->
+      translate_join ~translate_predicate ~catalog
+        ~left:(translate_relation ~catalog left)
+        ~right:(translate_relation ~catalog right)
+        ~predicate
   (* Use a key lookup if [input] is a table and [predicate] gives its key;
      otherwise, filter [input]. *)
   | Restrict { input; predicate } -> (

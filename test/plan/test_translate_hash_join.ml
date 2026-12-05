@@ -1,0 +1,253 @@
+(** Tests for [Translate]'s [HashJoin] rewrite.
+
+    When a join can't be an indexed join, but its condition has an equality
+    between a column of each side, translate emits a [HashJoin] keyed on those
+    two columns. The first such equality is the key, and the other conjuncts
+    go in a [Filter] above the join. Anything else stays a [NestedLoopJoin].
+
+    Most tests join [users | project id, name] with [orders]. The [Project]
+    stops [users] from being an indexed join's inner, and [orders.user_id]
+    isn't [orders]' key, so an indexed join doesn't apply. *)
+
+open Dovetail_plan
+open Test_helpers
+open Dovetail_core
+
+let users_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = Some "users" };
+        { name = "name"; kind = String; qualifier = Some "users" };
+      ];
+    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+  }
+
+let orders_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = Some "orders" };
+        { name = "user_id"; kind = Int64; qualifier = Some "orders" };
+        { name = "description"; kind = String; qualifier = Some "orders" };
+      ];
+    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+  }
+
+let catalog = function
+  | "users" -> Some users_kind
+  | "orders" -> Some orders_kind
+  | _ -> None
+
+let qualified qualifier name =
+  qualified_row_column_reference ~qualifier ~name
+
+let users_id = qualified "users" "id"
+let orders_id = qualified "orders" "id"
+let orders_user_id = qualified "orders" "user_id"
+let equal left right = expression_compare ~left ~operator:Equal ~right
+let column reference : _ Expression.t = Column reference
+
+let users_id_equals_orders_user_id =
+  equal (column users_id) (column orders_user_id)
+
+let users_projection =
+  Projection.of_references [ users_id; qualified "users" "name" ]
+
+let projected_users : Logical.t =
+  Project { input = Scan { table = "users" }; columns = users_projection }
+
+let projected_users_translated : Physical.t =
+  Project { input = FullScan { table = "users" }; columns = users_projection }
+
+(* [left | join right, on: predicate], before translation. *)
+let join_on predicate left right : Logical.t =
+  Restrict { input = CrossProduct { left; right }; predicate }
+
+(* [projected_users] joined with [orders] on [predicate], translated. *)
+let translate_users_join_orders predicate =
+  Translate.translate ~catalog
+    (join_on predicate projected_users (Scan { table = "orders" }))
+
+let users_hash_join_orders ~left_key_column ~right_key_column : Physical.t =
+  HashJoin
+    {
+      left = projected_users_translated;
+      right = FullScan { table = "orders" };
+      left_key_column;
+      right_key_column;
+    }
+
+let users_nested_loop_join_orders predicate : Physical.t =
+  NestedLoopJoin
+    {
+      left = projected_users_translated;
+      right = FullScan { table = "orders" };
+      predicate;
+    }
+
+let test_an_equality_between_the_sides_becomes_the_key () =
+  Alcotest.(check physical_testable)
+    "a hash join on users.id and orders.user_id"
+    (users_hash_join_orders ~left_key_column:users_id
+       ~right_key_column:orders_user_id)
+    (translate_users_join_orders users_id_equals_orders_user_id)
+
+let test_a_key_written_the_other_way_round_gives_the_same_join () =
+  Alcotest.(check physical_testable)
+    "the left key is still users.id"
+    (users_hash_join_orders ~left_key_column:users_id
+       ~right_key_column:orders_user_id)
+    (translate_users_join_orders
+       (equal (column orders_user_id) (column users_id)))
+
+let test_bare_names_can_be_the_key () =
+  let name = row_column_reference "name" in
+  let description = row_column_reference "description" in
+  Alcotest.(check physical_testable)
+    "a hash join on name and description"
+    (users_hash_join_orders ~left_key_column:name ~right_key_column:description)
+    (translate_users_join_orders (equal (column name) (column description)))
+
+let test_a_self_join_on_a_column_that_is_not_a_key_is_a_hash_join () =
+  let orders_as qualifier : Logical.t =
+    Requalify { input = Scan { table = "orders" }; qualifier }
+  in
+  let orders_as_translated qualifier : Physical.t =
+    Requalify { input = FullScan { table = "orders" }; qualifier }
+  in
+  let a_user_id = qualified "a" "user_id" in
+  let b_user_id = qualified "b" "user_id" in
+  Alcotest.(check physical_testable)
+    "a hash join on a.user_id and b.user_id"
+    (HashJoin
+       {
+         left = orders_as_translated "a";
+         right = orders_as_translated "b";
+         left_key_column = a_user_id;
+         right_key_column = b_user_id;
+       })
+    (Translate.translate ~catalog
+       (join_on
+          (equal (column a_user_id) (column b_user_id))
+          (orders_as "a") (orders_as "b")))
+
+(* [exists(users | restrict users.id = orders.id)]. It uses the joined row's
+   [orders.id], so it runs once per row. *)
+let a_user_shares_the_orders_id : Logical.t Expression.t =
+  Exists
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate = equal (column (qualified "users" "id")) (column orders_id);
+       })
+
+let test_other_conjuncts_go_in_a_filter_above_the_join () =
+  let description_is_cake =
+    equal
+      (column (row_column_reference "description"))
+      (expression_literal (Scalar.String "Cake"))
+  in
+  let physical =
+    translate_users_join_orders
+      (expression_and ~left:description_is_cake
+         ~right:
+           (expression_and ~left:users_id_equals_orders_user_id
+              ~right:a_user_shares_the_orders_id))
+  in
+  let subquery_translated : Physical.expression =
+    Exists
+      {
+        plan =
+          Filter
+            {
+              input = FullScan { table = "users" };
+              predicate = equal (column (qualified "users" "id")) (column orders_id);
+            };
+        runs = Once_per_row;
+      }
+  in
+  Alcotest.(check physical_testable)
+    "the other conjuncts filter the joined rows"
+    (Filter
+       {
+         input =
+           users_hash_join_orders ~left_key_column:users_id
+             ~right_key_column:orders_user_id;
+         predicate =
+           expression_and ~left:description_is_cake ~right:subquery_translated;
+       })
+    physical
+
+let test_an_equality_within_one_side_is_not_the_key () =
+  let predicate = equal (column orders_id) (column orders_user_id) in
+  Alcotest.(check physical_testable)
+    "a nested loop join" (users_nested_loop_join_orders predicate)
+    (translate_users_join_orders predicate)
+
+let test_an_equality_with_an_enclosing_row_is_not_the_key () =
+  let predicate = equal (column orders_user_id) (column (qualified "c" "id")) in
+  Alcotest.(check physical_testable)
+    "a nested loop join" (users_nested_loop_join_orders predicate)
+    (translate_users_join_orders predicate)
+
+let test_an_equality_inside_an_or_is_not_the_key () =
+  let predicate =
+    expression_or ~left:users_id_equals_orders_user_id
+      ~right:(equal (column orders_id) (expression_literal (Scalar.Int64 1L)))
+  in
+  Alcotest.(check physical_testable)
+    "a nested loop join" (users_nested_loop_join_orders predicate)
+    (translate_users_join_orders predicate)
+
+let test_a_condition_with_no_equality_stays_a_nested_loop () =
+  let predicate =
+    expression_compare ~left:(column users_id) ~operator:Less
+      ~right:(column orders_user_id)
+  in
+  Alcotest.(check physical_testable)
+    "a nested loop join" (users_nested_loop_join_orders predicate)
+    (translate_users_join_orders predicate)
+
+let test_an_indexed_join_is_still_preferred () =
+  Alcotest.(check physical_testable)
+    "an indexed join probing users"
+    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id
+       ~inner_position:`Left
+       (FullScan { table = "orders" }))
+    (Translate.translate ~catalog
+       (join_on users_id_equals_orders_user_id (Scan { table = "users" })
+          (Scan { table = "orders" })))
+
+let () =
+  Alcotest.run "translate_hash_join"
+    [
+      ( "the key",
+        [
+          Alcotest.test_case "an equality between the sides becomes the key"
+            `Quick test_an_equality_between_the_sides_becomes_the_key;
+          Alcotest.test_case
+            "a key written the other way round gives the same join" `Quick
+            test_a_key_written_the_other_way_round_gives_the_same_join;
+          Alcotest.test_case "bare names can be the key" `Quick
+            test_bare_names_can_be_the_key;
+          Alcotest.test_case
+            "a self-join on a column that is not a key is a hash join" `Quick
+            test_a_self_join_on_a_column_that_is_not_a_key_is_a_hash_join;
+          Alcotest.test_case "other conjuncts go in a filter above the join"
+            `Quick test_other_conjuncts_go_in_a_filter_above_the_join;
+        ] );
+      ( "no hash join",
+        [
+          Alcotest.test_case "an equality within one side is not the key"
+            `Quick test_an_equality_within_one_side_is_not_the_key;
+          Alcotest.test_case "an equality with an enclosing row is not the key"
+            `Quick test_an_equality_with_an_enclosing_row_is_not_the_key;
+          Alcotest.test_case "an equality inside an or is not the key" `Quick
+            test_an_equality_inside_an_or_is_not_the_key;
+          Alcotest.test_case "a condition with no equality stays a nested loop"
+            `Quick test_a_condition_with_no_equality_stays_a_nested_loop;
+          Alcotest.test_case "an indexed join is still preferred" `Quick
+            test_an_indexed_join_is_still_preferred;
+        ] );
+    ]
