@@ -1,6 +1,6 @@
 # Cleanups after query optimisation: implementation plan
 
-Status: steps 1 to 4 are done.
+Status: steps 1 to 5 are done.
 Steps marked **Done** are complete.
 
 A review of `lib/` after the query optimisation work, looking for changes
@@ -144,6 +144,8 @@ Pure refactors, covered by the existing tests.
   `requalify_row_kind`.
 - `Table_access.build_table_relation` has one caller, `Eval_full_scan`.
   Move it there.
+
+  **Done**, so step 5 is done.
 
 ## 6. Tidy surface, frontend and storage
 

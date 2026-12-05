@@ -114,8 +114,8 @@ the rest.
 - **Storage access** goes through `Storage.Table`
   (`lib/storage/table.ml`): `find`, then `with_rows` (cursor → decoded row
   stream) or `lookup` (by primary key) to read, and `create` and `insert` to
-  write. `Table_access.find_table`, `build_table_relation` and `lookup_row`
-  wrap the reads for the operators, and the last two add to the query's
+  write. `Table_access.find_table` and `lookup_row` wrap the reads for the
+  operators, and `lookup_row` and `Eval_full_scan` add to the query's
   `Work_counts.t`. Writes go through `Row_writer.write_one_row`, which
   reorders a source row into the table's field order and calls
   `Table.insert`. A PK **collision is detected by a read-before-write probe**
