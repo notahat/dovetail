@@ -39,19 +39,6 @@ let check_relation_literal_cells ~(kind : Relation.kind)
          check_relation_literal_row ~row_index ~row_kind:kind.row_kind row)
        rows)
 
-(* Walk [items] left-to-right and return the names that appear more than
-   once, in order of second appearance. The result has one entry per
-   duplicate occurrence beyond the first, mirroring the per-occurrence
-   error policy used elsewhere in this module. *)
-let duplicates_in_order items =
-  let rec walk seen duplicates = function
-    | [] -> List.rev duplicates
-    | item :: rest ->
-        if List.mem item seen then walk seen (item :: duplicates) rest
-        else walk (item :: seen) duplicates rest
-  in
-  walk [] [] items
-
 (* Errors in a [Relation_literal]'s key: each key column that isn't a
    declared column, or else one error per key value that more than one row
    has, in order of first repeat. A literal with no key has no key errors.
@@ -74,12 +61,8 @@ let check_relation_literal_key ~(kind : Relation.kind)
   match (key_columns, unknown_key_columns) with
   | [], _ -> []
   | _, [] ->
-      let add_if_new found key =
-        if List.mem key found then found else found @ [ key ]
-      in
       let repeated_keys =
-        List.fold_left add_if_new []
-          (duplicates_in_order (List.map key_of rows))
+        Repeats.remove (Repeats.find (List.map key_of rows))
       in
       List.map (fun key -> Relation_literal_repeated_key { key }) repeated_keys
   | _, unknown ->
@@ -99,12 +82,7 @@ let check_relation_literal ~kind ~rows =
    checked here. *)
 let check_key_storable ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let add_if_new columns column =
-    if List.mem column columns then columns else columns @ [ column ]
-  in
-  let columns =
-    List.fold_left add_if_new [] (Relation.primary_key_references kind)
-  in
+  let columns = Repeats.remove (Relation.primary_key_references kind) in
   match columns with
   | [] -> []
   | [ column ] -> (
@@ -166,7 +144,7 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
       (fun column ->
         Create_table_primary_key_duplicate_column
           { table_name; column = Row.format_column_reference column })
-      (duplicates_in_order primary_key)
+      (Repeats.find primary_key)
   in
   no_fields_errors @ repeated_column_errors @ no_key_errors
   @ primary_key_unknown_errors @ primary_key_duplicate_errors

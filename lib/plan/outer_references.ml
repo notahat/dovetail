@@ -1,13 +1,5 @@
 open Dovetail_core
 
-(* [references] without repeats, keeping each one where it first appears. *)
-let remove_repeats references =
-  List.rev
-    (List.fold_left
-       (fun kept reference ->
-         if List.mem reference kept then kept else reference :: kept)
-       [] references)
-
 (* Whether [reference] is qualified, and its qualifier isn't in [row_kind]. *)
 let is_outside (row_kind : Row.kind) (reference : Row.column_reference) =
   match reference.qualifier with
@@ -78,4 +70,4 @@ and references_in_expression ~catalog ~row_kind expression =
   | [] -> []
   | candidates -> List.filter (is_outside (Lazy.force row_kind)) candidates
 
-let find ~catalog plan = remove_repeats (references_in_plan ~catalog plan)
+let find ~catalog plan = Repeats.remove (references_in_plan ~catalog plan)

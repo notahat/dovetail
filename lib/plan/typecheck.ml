@@ -84,20 +84,10 @@ let check_predicate_kind ~catalog ~operator ~scope expression : error list =
    ([id, id as other]). *)
 let check_duplicate_columns ~operator (result_row_kind : Row.kind) : error list
     =
-  let rec walk seen errors = function
-    | [] -> List.rev errors
-    | (field : Row.field) :: rest ->
-        let column_reference : Row.column_reference =
-          { qualifier = field.qualifier; name = field.name }
-        in
-        if List.mem column_reference seen then
-          walk seen
-            (Projection_duplicate_column { operator; column_reference }
-            :: errors)
-            rest
-        else walk (column_reference :: seen) errors rest
-  in
-  walk [] [] result_row_kind
+  List.map
+    (fun column_reference ->
+      Projection_duplicate_column { operator; column_reference })
+    (Repeats.find (List.map Row.reference_of_field result_row_kind))
 
 (* For each column reference [references] holds, emit an [Unresolved_column]
    error when it does not resolve to exactly one field of [row_kind].

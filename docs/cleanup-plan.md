@@ -107,6 +107,9 @@ Pure refactors, covered by the existing tests.
   twice, `plan_kind`, `outer_references`), and "list the repeats" twice
   (`relation_kind_check`, `typecheck`'s `check_duplicate_columns`). Share
   them.
+
+  **Done**, as the `Repeats` module. `plan_kind` compares fields by
+  reference, ignoring their kinds, so it uses `Repeats.remove_by`.
 - `Typecheck_error.Unknown_table`: `render` matches on `operator =
   "insert"`. Split it into a constructor per operator.
 

@@ -161,6 +161,7 @@ core `Scalar`; all other meaning appears after lowering.
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |
 | Insert shape checks (by bare name, any source) | `Insert_check.check` (`plan/insert_check.ml`) |
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check.check_relation_literal`, `Relation_kind_check.check_new_table_kind` (`plan/relation_kind_check.ml`) |
+| A list without repeats, or its repeats (columns, keys) | `Repeats.remove`, `Repeats.remove_by`, `Repeats.find` (`plan/repeats.ml`) |
 | Merge adjacent restricts; move restricts into cross products and joins, and below `project` and `as` (logical → logical, between typecheck and translate) | `Plan.Simplify.simplify` (`plan/simplify.ml`) |
 | Translate driver; required-access (read vs write) | `Plan.Translate.translate`; `Plan.Logical.required_access` |
 | Static result kind without opening cursors | `Plan.Physical.kind_of` (`plan/physical.ml`) |

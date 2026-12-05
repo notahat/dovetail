@@ -92,12 +92,10 @@ and derive_projection ~catalog ~input ~columns : Relation.kind =
     empty_relation_kind
   else
     let projected_kind = Projection.result_kind input_kind columns in
-    let add_if_new row_kind field =
-      if has_same_column row_kind field then row_kind else row_kind @ [ field ]
-    in
     {
       projected_kind with
-      row_kind = List.fold_left add_if_new [] projected_kind.row_kind;
+      row_kind =
+        Repeats.remove_by ~key:Row.reference_of_field projected_kind.row_kind;
     }
 
 and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :

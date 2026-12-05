@@ -5,6 +5,7 @@
   test_physical
   test_physical_kind_of
   test_projection
+  test_repeats
   test_simplify
   test_translate
   test_translate_index_lookup
