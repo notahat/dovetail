@@ -112,14 +112,16 @@ below a `Project` or `Requalify`, on down through nested ones (gated by
 match the operator's input. A `Restrict` over `Requalify(Scan)` stays put. Then `Plan.Translate` (`plan/translate.ml`); most arms
 pass logical → same-named physical, plus two rewrites (their guard/match
 helpers live in `translate.ml`):
-- `Restrict(Scan, pk = K)` → `IndexLookup` — gated by `scanned_table` and
-  `single_int64_primary_key`. If a `Requalify` renames the `Scan`, the key must
+- `Restrict(Scan, pk = K)` → `IndexLookup`, in `rewrite_point_lookup`. It
+  takes the translated input, and is gated by `scanned_table` (a `FullScan`,
+  possibly under a `Requalify`) and `single_int64_primary_key`. If a
+  `Requalify` renames the `Scan`, the key must
   be bare or have the new qualifier. The result is
   `Requalify(IndexLookup)`, with any other conjuncts in a `Filter` above.
 - `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin`, else `HashJoin`,
   else `NestedLoopJoin`, chosen in `translate_join`. The indexed join is gated
-  by `inner_candidate`, which takes a translated side: a `FullScan`, possibly
-  under a `Requalify` (becomes `inner_qualifier`), possibly under a `Filter`
+  by `inner_candidate`, which takes a translated side: a `scanned_table`
+  (its rename becomes `inner_qualifier`), possibly under a `Filter`
   whose subqueries all run `Once` (becomes `inner_predicate`). An unfiltered
   inner is preferred. The hash join needs a conjunct that's an equality
   between a column of each side, as `side_has_column` reports.

@@ -1,6 +1,6 @@
 # Cleanups after query optimisation: implementation plan
 
-Status: steps 1 and 2 are done.
+Status: steps 1 to 3 are done.
 Steps marked **Done** are complete.
 
 A review of `lib/` after the query optimisation work, looking for changes
@@ -81,6 +81,9 @@ Pure refactors, covered by the existing tests.
   indexed join does, so there's one way of recognising "a table, maybe
   renamed" (`scanned_table` and `inner_candidate`). Do this as its own
   commit if it reads better.
+
+  **Done**, so step 3 is done. `scanned_table` now matches a physical plan,
+  and both rewrites use it.
 
 ## 4. Simplify `Typecheck` and `Projection`
 

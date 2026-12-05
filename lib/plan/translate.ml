@@ -52,12 +52,12 @@ let find_first_conjunct try_match conjuncts =
   in
   walk [] conjuncts
 
-(* If [input] is just a table, return its name, along with its new qualifier
-   if it's renamed. *)
-let scanned_table (input : Logical.t) =
-  match input with
-  | Scan { table } -> Some (table, None)
-  | Requalify { input = Scan { table }; qualifier } ->
+(* If [plan] is a full scan of a table, return the table's name, along with
+   its new qualifier if it's renamed. *)
+let scanned_table (plan : Physical.t) =
+  match plan with
+  | FullScan { table } -> Some (table, None)
+  | Requalify { input = FullScan { table }; qualifier } ->
       Some (table, Some qualifier)
   | _ -> None
 
@@ -84,14 +84,14 @@ let filter_by ~translate_predicate ~catalog conjuncts input =
   | None -> input
   | Some predicate -> filter ~translate_predicate ~catalog predicate input
 
-(* Rewrite rule: collapse [Restrict (input, predicate)] into an [IndexLookup]
-   when [input] is a table, renamed or not, and [predicate] contains an
-   equality between the table's [Int64] primary key and a literal. A renamed
-   table's lookup is wrapped in a [Requalify]. Any other conjuncts go in a
-   [Filter] above that, because they use the new qualifier. Returns [None]
-   when any precondition fails (not a table, no catalog entry, composite or
-   non-[Int64] PK, no PK-equality conjunct); the caller then falls back to a
-   [Filter] over the translated input. [translate_predicate] is as for
+(* Rewrite rule: restrict [input], already translated, with an [IndexLookup]
+   when [input] is a full scan of a table, renamed or not, and [predicate]
+   contains an equality between the table's [Int64] primary key and a
+   literal. A renamed table's lookup is wrapped in a [Requalify]. Any other
+   conjuncts go in a [Filter] above that, because they use the new
+   qualifier. Returns [None] when any precondition fails (not a full scan, no
+   catalog entry, composite or non-[Int64] PK, no PK-equality conjunct); the
+   caller then filters [input] instead. [translate_predicate] is as for
    [filter].
 
    With two PK-equalities, the first becomes the lookup and the other stays
@@ -159,16 +159,12 @@ let inner_candidate ~catalog (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let candidate table inner_qualifier =
-    Option.bind (catalog table) single_int64_primary_key
-    |> Option.map (fun primary_key_name ->
-        { table; primary_key_name; inner_qualifier; inner_predicate })
-  in
-  match unfiltered_side with
-  | FullScan { table } -> candidate table None
-  | Requalify { input = FullScan { table }; qualifier } ->
-      candidate table (Some qualifier)
-  | _ -> None
+  match scanned_table unfiltered_side with
+  | None -> None
+  | Some (table, inner_qualifier) ->
+      Option.bind (catalog table) single_int64_primary_key
+      |> Option.map (fun primary_key_name ->
+          { table; primary_key_name; inner_qualifier; inner_predicate })
 
 (* [candidate], unless a predicate filters it. *)
 let only_unfiltered candidate =
@@ -407,13 +403,12 @@ let rec translate ~catalog (plan : Logical.t) : Physical.t =
   (* Use a key lookup if [input] is a table and [predicate] gives its key;
      otherwise, filter [input]. *)
   | Restrict { input; predicate } -> (
+      let input = translate ~catalog input in
       match
         rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate
       with
       | Some plan -> plan
-      | None ->
-          filter ~translate_predicate ~catalog predicate
-            (translate ~catalog input))
+      | None -> filter ~translate_predicate ~catalog predicate input)
   | Project { input; columns } ->
       Project { input = translate ~catalog input; columns }
   | CrossProduct { left; right } ->
