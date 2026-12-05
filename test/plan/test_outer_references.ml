@@ -94,6 +94,18 @@ let test_a_nested_loop_joins_predicate_sees_both_sides () =
              ~right:(equal (qualified "c" "id") one);
        })
 
+let test_a_hash_join_includes_its_sides_outer_references () =
+  check_outer_references "only c.id" [ "c.id" ]
+    (HashJoin
+       {
+         left = filter (scan "orders") (equal (qualified "c" "id") one);
+         right = scan "users";
+         left_key_column =
+           qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+         right_key_column =
+           qualified_row_column_reference ~qualifier:"users" ~name:"id";
+       })
+
 (* An indexed join over [orders] whose inner is [users]. *)
 let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
   IndexedNestedLoopJoin
@@ -206,6 +218,8 @@ let () =
             test_a_row_kind_is_only_worked_out_for_a_qualified_name;
           Alcotest.test_case "a nested loop join's predicate sees both sides"
             `Quick test_a_nested_loop_joins_predicate_sees_both_sides;
+          Alcotest.test_case "a hash join includes its sides' outer references"
+            `Quick test_a_hash_join_includes_its_sides_outer_references;
           Alcotest.test_case "an inner predicate sees only the inner row" `Quick
             test_an_inner_predicate_sees_only_the_inner_row;
           Alcotest.test_case "an inner predicate sees the inner qualifier"

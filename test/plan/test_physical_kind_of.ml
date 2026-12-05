@@ -119,6 +119,25 @@ let test_nested_loop_join_concatenates_row_kinds () =
     "NestedLoopJoin matches CrossProduct's combined row_kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
+let test_hash_join_concatenates_row_kinds () =
+  let plan : Physical.t =
+    HashJoin
+      {
+        left = FullScan { table = "users" };
+        right = FullScan { table = "orders" };
+        left_key_column =
+          qualified_row_column_reference ~qualifier:"users" ~name:"id";
+        right_key_column =
+          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+      }
+  in
+  let expected : Relation.kind =
+    { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
+  in
+  Alcotest.(check relation_kind_testable)
+    "HashJoin matches NestedLoopJoin's combined row_kind" expected
+    (Physical.kind_of ~catalog:fixture_catalog plan)
+
 let test_indexed_nested_loop_join_left_puts_inner_first () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
@@ -386,6 +405,8 @@ let () =
             test_cross_product_concatenates_row_kinds;
           Alcotest.test_case "NestedLoopJoin concatenates row kinds" `Quick
             test_nested_loop_join_concatenates_row_kinds;
+          Alcotest.test_case "HashJoin concatenates row kinds" `Quick
+            test_hash_join_concatenates_row_kinds;
           Alcotest.test_case
             "IndexedNestedLoopJoin with `Left places inner first" `Quick
             test_indexed_nested_loop_join_left_puts_inner_first;

@@ -81,6 +81,25 @@ let test_nested_loop_join_renders_predicate_and_both_inputs () =
     \  FullScan(orders)\n"
     (format_to_string plan)
 
+let test_hash_join_renders_its_keys_and_both_inputs () =
+  let plan : Physical.t =
+    HashJoin
+      {
+        left = users_full_scan;
+        right = orders_full_scan;
+        left_key_column =
+          qualified_row_column_reference ~qualifier:"users" ~name:"id";
+        right_key_column =
+          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+      }
+  in
+  Alcotest.(check string)
+    "HashJoin renders its keys then both inputs"
+    "HashJoin(left_key=users.id, right_key=orders.user_id)\n\
+    \  FullScan(users)\n\
+    \  FullScan(orders)\n"
+    (format_to_string plan)
+
 let orders_for_the_user : Physical.subquery =
   physical_subquery
     (Filter
@@ -336,6 +355,8 @@ let () =
             test_cross_product_renders_both_inputs_indented;
           Alcotest.test_case "NestedLoopJoin renders predicate and both inputs"
             `Quick test_nested_loop_join_renders_predicate_and_both_inputs;
+          Alcotest.test_case "HashJoin renders its keys and both inputs" `Quick
+            test_hash_join_renders_its_keys_and_both_inputs;
           Alcotest.test_case "Filter renders each subquery after its input"
             `Quick test_filter_renders_each_subquery_after_its_input;
           Alcotest.test_case "a subquery that runs once says so" `Quick

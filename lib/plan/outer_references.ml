@@ -42,7 +42,9 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
               predicate
       in
       references_in_plan ~catalog outer @ inner_references
-  | CrossProduct { left; right } ->
+  (* A hash join's key columns are always its sides' own, so only its sides
+     can hold outer references. *)
+  | CrossProduct { left; right } | HashJoin { left; right; _ } ->
       references_in_plan ~catalog left @ references_in_plan ~catalog right
   | Project { input; _ } | Requalify { input; _ } | Type_op { input } ->
       references_in_plan ~catalog input

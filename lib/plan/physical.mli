@@ -46,6 +46,24 @@ type t =
   | FullScan of { table : string }
       (** [FullScan { table }] reads every row of [table] in primary-key order
           via a cursor over the table's storage subDB. *)
+  | HashJoin of {
+      left : t;
+      right : t;
+      left_key_column : Row.column_reference;
+      right_key_column : Row.column_reference;
+    }
+      (** [HashJoin { left; right; left_key_column; right_key_column }] yields
+          every (left, right) row pair whose values at the two key columns are
+          equal. [left_key_column] names a column of [left]'s own fields, and
+          [right_key_column] one of [right]'s, never a column of an enclosing
+          row. {!Typecheck} has made the two columns the same kind. Kind
+          construction matches [NestedLoopJoin]: [left]'s fields followed by
+          [right]'s, qualifiers preserved, [primary_key] empty. Rows come out
+          in the nested loop's order: each left row's matches, in [right]'s
+          order.
+
+          {!Eval} currently runs it as a [NestedLoopJoin] whose predicate is
+          the key equality, so it considers every pair. *)
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
@@ -219,7 +237,7 @@ val format : Format.formatter -> t -> unit
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses ([FullScan(table)],
     [Filter(predicate)], [Project(columns)], [IndexLookup(table, key=KEY)],
-    [NestedLoopJoin(predicate)],
+    [NestedLoopJoin(predicate)], [HashJoin(left_key=..., right_key=...)],
     [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [RelationLiteral(columns=..., rows=N)], [Insert(table)]). [CrossProduct] is

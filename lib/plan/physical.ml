@@ -7,6 +7,12 @@ type t =
   | Expression of expression
   | Filter of { input : t; predicate : expression }
   | FullScan of { table : string }
+  | HashJoin of {
+      left : t;
+      right : t;
+      left_key_column : Row.column_reference;
+      right_key_column : Row.column_reference;
+    }
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
@@ -63,6 +69,12 @@ let rec format_at formatter indent plan =
       format_subqueries formatter (indent + 1) predicate
   | FullScan { table } ->
       Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
+  | HashJoin { left; right; left_key_column; right_key_column } ->
+      Format.fprintf formatter "%sHashJoin(left_key=%s, right_key=%s)@\n" prefix
+        (Row.format_column_reference left_key_column)
+        (Row.format_column_reference right_key_column);
+      format_at formatter (indent + 1) left;
+      format_at formatter (indent + 1) right
   | IndexedNestedLoopJoin
       {
         outer;
@@ -196,7 +208,9 @@ let inner_row_kind ~catalog ~inner_table ~inner_qualifier =
 let rec kind_of ~catalog (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Result_kind.create_table
-  | CrossProduct { left; right } | NestedLoopJoin { left; right; _ } ->
+  | CrossProduct { left; right }
+  | NestedLoopJoin { left; right; _ }
+  | HashJoin { left; right; _ } ->
       concatenated_kind (kind_of ~catalog left).row_kind
         (kind_of ~catalog right).row_kind
   | Drop_table _ -> Result_kind.drop_table

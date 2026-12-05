@@ -1,6 +1,6 @@
 # Query optimisation: implementation plan
 
-Status: slices 1 and 2 are finished. Slice 3 is planned and not started.
+Status: slices 1 and 2 are finished. Slice 3 is in progress.
 Steps marked **Done** are complete.
 
 `Translate` could already use key lookups and indexed joins, but it only
@@ -723,7 +723,7 @@ side is hashed. Only the memory used and the order of the rows differ.
   right rows but no saving yet. Tests cover the kind and printing, the rows
   for keys with several matches on each side, a left row with no match, and
   outer references from a side's own filter. `atlas.md` gets the new node.
-  About 9 files, mostly small edits.
+  About 9 files, mostly small edits. **Done.**
 - **14b. Evaluate it with a hash table**, in a new `Eval_hash_join`. This
   replaces the nested loop from 14a. Work tests check that only pairs with
   equal keys are counted, that each side is read once, and that rows come out
