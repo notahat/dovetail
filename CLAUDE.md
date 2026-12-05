@@ -184,15 +184,15 @@ library aliases for the rest, and no opens of other libraries.
   the sandbox.
 - **Two places Claude may be running.** On the Mac, the notes above
   apply. In the Linux dev container (`dev/`; your home is `/home/opam`),
-  the opam switch is the container's own, the sandbox is off, and
-  `_build` is a container-only volume, so build commands need no
-  sandbox escape and Mac build output is out of reach. `rex` there
-  talks to the container's own Rex server, whose panes the user sees by
-  switching Rex.app to the `dovetail-dev` host. Commits are signed
-  through the forwarded 1Password agent, so `git commit` waits for the
-  user's Touch ID on the Mac. Pushing happens from the Mac, not the
-  container. How the container is built, wired up and used is in
-  [`dev/README.md`](dev/README.md).
+  the opam switch is the container's own and the sandbox is off, so
+  build commands need no sandbox escape. The repo there is a separate
+  clone on a container volume, at the same path, and meets the Mac's
+  copy only through GitHub. `rex` there talks to the container's own
+  Rex server, whose panes the user sees by switching Rex.app to the
+  `dovetail-dev` host. Commits and pushes go through the forwarded
+  1Password agent, so `git commit` and `git push` wait for the user's
+  Touch ID on the Mac. How the container is built, wired up and used is
+  in [`dev/README.md`](dev/README.md).
 - **Test/build loop is the `dune-watcher` skill**
   (`~/.claude/skills/dune-watcher/`). See the skill for the watcher
   start command, the wait-for-rebuild protocol, the rules for what NOT

@@ -25,9 +25,27 @@ fi
 # runtime creates for mounts nested inside the Claude config volume.
 # Everything here runs as `opam`. The memory mount itself can't be
 # chowned, so only the directories above it are.
-chown opam:opam "$DOVETAIL_BUILD_DIR"
+chown opam:opam "$DOVETAIL_REPO_DIR"
 chown opam:opam /home/opam/.claude /home/opam/.claude/projects \
   /home/opam/.claude/projects/*
+
+# Clone the repo onto its volume the first time, over HTTPS, which needs no
+# credentials for a public repo and so no Touch ID. Pushes go over ssh
+# instead (see dev/gitconfig). A plain `git clone` won't do: a new volume
+# already holds `lost+found`, and clone wants an empty directory. After the
+# first time the repo is never touched here, so work in it survives
+# restarts.
+if [ ! -d "$DOVETAIL_REPO_DIR/.git" ]; then
+  as_opam_in_repo() {
+    runuser -u opam -- env HOME=/home/opam git -C "$DOVETAIL_REPO_DIR" "$@"
+  }
+  as_opam_in_repo init --quiet --initial-branch=main
+  as_opam_in_repo remote add origin https://github.com/notahat/dovetail.git
+  as_opam_in_repo fetch --quiet origin
+  as_opam_in_repo checkout --quiet -B main --track origin/main
+  # `lost+found` belongs to root, so git would warn it can't read it.
+  echo 'lost+found/' >> "$DOVETAIL_REPO_DIR/.git/info/exclude"
+fi
 
 runuser -u opam -- env HOME=/home/opam CLAUDE_CONFIG_DIR=/home/opam/.claude \
   /usr/local/bin/dovetail-dev-claude-setup

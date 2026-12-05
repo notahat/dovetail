@@ -3,8 +3,9 @@
 # The container runs sshd and a Rex server for the `opam` user. Rex.app
 # and Zed connect to it over ssh from the Mac, and every terminal Rex
 # opens runs here, including Claude Code, which runs with its sandbox off
-# because the container is the boundary. The repo is bind-mounted at the
-# same path it has on the Mac. See dev/start for how to run it.
+# because the container is the boundary. The repo is a separate clone on a
+# volume, at the same path it has on the Mac. See dev/start for how to run
+# it.
 #
 #   container build -t dovetail-dev -f dev/Containerfile .
 #
@@ -64,6 +65,9 @@ RUN echo 'eval "$(opam env)"' >> /home/opam/.profile \
  && echo 'export CLAUDE_CONFIG_DIR="$HOME/.claude"' >> /home/opam/.profile
 
 COPY --chown=opam:opam dev/authorized_keys /home/opam/.ssh/authorized_keys
+# GitHub's ED25519 host key, as GitHub publishes it, so the first push
+# doesn't have to trust whatever key it's shown.
+COPY --chown=opam:opam dev/known_hosts /home/opam/.ssh/known_hosts
 COPY --chown=opam:opam dev/gitconfig /home/opam/.gitconfig
 COPY dev/allowed-signers /usr/local/share/dovetail-dev/allowed-signers
 COPY dev/claude-settings.json /usr/local/share/dovetail-dev/claude-settings.json

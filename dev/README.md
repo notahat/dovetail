@@ -12,9 +12,9 @@ Mac                                       Linux container (dovetail-dev)
 ───                                       ──────────────────────────────
 Rex.app ──── ssh ────────────────────────▶ sshd + Rex server
 Zed ──────── ssh (remote project) ───────▶ ocamllsp, dune, Claude Code
-1Password ssh agent ──── forwarded ──────▶ git commit signing
-~/src/dovetail ◀──── bind mount ────────▶ same path inside
-                                          _build on its own volume
+1Password ssh agent ──── forwarded ──────▶ commit signing, git push
+                                          repo cloned from GitHub onto
+                                            its own volume, same path
 ```
 
 The container runs sshd and a Rex server for the image's `opam` user, and
@@ -23,10 +23,19 @@ every terminal you open on that host runs inside the container. So does
 everything Claude starts, including the panes it opens with `rex`, which
 talk to the container's Rex server and never to the Mac's.
 
-The repo is bind-mounted at the same path it has on the Mac, so edits on
-either side are the same files. `_build` is the exception. It gets a
-volume of its own inside the container, because Linux and macOS build
-output can't share a directory. The Mac's `_build` is untouched.
+The container has its own copy of the repo, on a volume of its own, at the
+same path the repo has on the Mac. The first time the container starts,
+it clones the repo from GitHub over HTTPS, which needs no credentials. After
+that, starting the container never touches the repo, so work there
+survives restarts. The container's copy and the Mac's are separate: they
+only meet through GitHub, so push from one and pull into the other.
+Anything you haven't pushed lives only on the volume, so push before
+deleting it.
+
+The copy isn't shared with the Mac because file watching and git misbehave
+through a shared folder. Changes made on the Mac didn't reach Zed's file
+watching in the container, and right after a commit, git and Zed both
+briefly saw a wrong picture of the repo.
 
 Zed connects over ssh as a remote project, so `ocamllsp` and
 `ocamlformat` run in the container against the Linux build.
@@ -37,8 +46,12 @@ commit asks for Touch ID on the Mac. Your private key never enters the
 container, but anything there can ask the agent to use it, for ssh logins
 as well as signing. 1Password's approval prompt is what stops that
 happening unseen, so it only protects you for as long as 1Password
-doesn't remember an earlier approval. Pushing
-happens from the Mac by convention, not because the container can't.
+doesn't remember an earlier approval.
+
+Pushes go to GitHub over ssh through the same agent, so each push asks for
+Touch ID too. Fetches and pulls go over HTTPS and need no approval. The
+image includes GitHub's published host key, so ssh doesn't have to trust
+the key it's shown on the first push.
 
 Claude's config lives on its own volume, so your login and settings
 survive restarts. Your global `CLAUDE.md` and the `dune-watcher` skill come
@@ -50,8 +63,7 @@ so Claude has one memory whichever side it runs on.
 
 | Inside the container | Comes from | Access |
 | --- | --- | --- |
-| `/Users/notahat/src/dovetail` | the repo on the Mac | read-write |
-| `/Users/notahat/src/dovetail/_build` | volume `dovetail-dev-build` | read-write |
+| `/Users/notahat/src/dovetail` | volume `dovetail-dev-repo`, cloned from GitHub | read-write |
 | `/home/opam/.claude` | volume `dovetail-dev-claude` | read-write |
 | `/home/opam/.claude/projects/<project>/memory` | the Mac's memory folder for this project | read-write |
 | `/home/opam/dotfiles-claude` | `~/.dotfiles/config/claude` | read-only |
@@ -67,10 +79,11 @@ container goes back to the image.
 | --- | --- |
 | `Containerfile` | Builds the image: OCaml toolchain, project dependencies, Rex, sshd, Claude Code. |
 | `start` | Runs the container with the mounts and the agent forwarding above. |
-| `entrypoint` | Runs at container start: fixes volume ownership, sets up Claude's config, starts the Rex server, then runs sshd. |
+| `entrypoint` | Runs at container start: fixes volume ownership, clones the repo if its volume has none, sets up Claude's config, starts the Rex server, then runs sshd. |
 | `claude-setup` | Links `CLAUDE.md` and skills into Claude's config and installs the Rex skill and hook. |
 | `claude-settings.json` | Claude's settings inside the container: auto mode, sandbox off. Copied in only the first time. |
-| `gitconfig`, `allowed-signers` | Git identity and signing config for `opam`. |
+| `gitconfig`, `allowed-signers` | Git identity and signing config for `opam`, and pushing over ssh. |
+| `known_hosts` | GitHub's ssh host key. |
 | `sshd_config`, `authorized_keys` | Key-only ssh login as `opam`, with your public key. |
 
 ## How to set it up the first time
@@ -85,7 +98,8 @@ turned on. Run these from the repo root.
    container build -t dovetail-dev -f dev/Containerfile .
    ```
 
-2. Start the container.
+2. Start the container. The first start clones the repo from GitHub, so
+   it needs a network connection. If the clone fails, the container stops.
 
    ```sh
    dev/start
@@ -120,8 +134,9 @@ turned on. Run these from the repo root.
    the repo.
 3. Run `claude`. It starts in auto mode.
 
-When Claude commits, Touch ID comes up on the Mac. Push from the Mac as
-usual.
+When Claude commits or pushes, Touch ID comes up on the Mac. To bring work
+across to the Mac's copy of the repo, push from the container and pull on
+the Mac.
 
 ## How to change the container
 
@@ -135,8 +150,8 @@ dev/start
 ```
 
 Restarting ends every open Rex session on the host, Claude sessions
-included. The volumes keep Claude's login, the build output and the ssh
-host key.
+included. The volumes keep the repo, build output included, Claude's
+login and the ssh host key.
 
 The same steps update Claude Code. Claude updates itself inside a running
 container, but a restart goes back to the version installed in the image,
@@ -148,6 +163,8 @@ From a terminal on the `dovetail-dev` host:
 
 - `uname -a` reports Linux.
 - `ssh-add -L` lists your 1Password key.
+- `git remote -v` shows fetches over HTTPS and pushes over ssh.
+- `ssh -T git@github.com` greets you by your GitHub name, after Touch ID.
 - `rex whoami` reports a server under `/home/opam`.
 - `dune build && dune runtest` passes.
 

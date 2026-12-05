@@ -13,3 +13,7 @@
 	allowedSignersFile = /usr/local/share/dovetail-dev/allowed-signers
 [commit]
 	gpgsign = true
+# Fetch over HTTPS, which needs no credentials for a public repo, but push
+# over ssh, through the forwarded agent. Each push asks for Touch ID.
+[url "git@github.com:"]
+	pushInsteadOf = https://github.com/

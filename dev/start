@@ -7,8 +7,12 @@
 # Mac's own SSH_AUTH_SOCK isn't used because ssh reaches 1Password through
 # IdentityAgent in ~/.ssh/config, not through that variable.
 #
-# `_build` gets a volume of its own inside the container, hiding the Mac's
-# `_build`: Linux and macOS build output can't share a directory.
+# The repo lives on a volume of its own, at the same path it has on the
+# Mac, so Claude's project memory matches on both sides. The entrypoint
+# clones it from GitHub the first time. It's a separate copy from the Mac's,
+# and the two meet only through GitHub. A bind mount would share the Mac's
+# copy, but file watching and git misbehave through it. Build output stays
+# in the repo's `_build`, as usual.
 #
 # Claude Code's config lives on its own volume. Your dotfiles' Claude
 # directory is mounted read-only for the global CLAUDE.md and skills (see
@@ -28,9 +32,8 @@ SSH_AUTH_SOCK="$onepassword_agent" exec container run \
   --memory 4G \
   --ssh \
   --publish 127.0.0.1:2222:22 \
-  --volume "$project_dir:$project_dir" \
-  --volume "dovetail-dev-build:$project_dir/_build" \
-  --env "DOVETAIL_BUILD_DIR=$project_dir/_build" \
+  --volume "dovetail-dev-repo:$project_dir" \
+  --env "DOVETAIL_REPO_DIR=$project_dir" \
   --volume dovetail-dev-host-keys:/etc/ssh/host-keys \
   --volume dovetail-dev-claude:/home/opam/.claude \
   --mount "type=bind,source=$HOME/.dotfiles/config/claude,target=/home/opam/dotfiles-claude,readonly" \
