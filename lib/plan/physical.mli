@@ -23,9 +23,8 @@ type t =
           result schema is [left]'s fields followed by [right]'s, with
           qualifiers preserved; the [primary_key] is empty. Cross product
           preserves the multiplicity tag, since pairing two rows can only
-          duplicate values that the inputs already had. The dedicated [Join]
-          operator with multiple strategies (hash, merge) is a future addition.
-      *)
+          duplicate values that the inputs already had. A cross product with a
+          condition becomes one of the join operators instead. *)
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           deletes its storage subDB, all in the active write transaction.
@@ -130,10 +129,9 @@ type t =
           inner loop. Kind construction matches [CrossProduct]: [left]'s fields
           followed by [right]'s, qualifiers preserved, [primary_key] empty.
 
-          Per-pair work is the same as [Filter (CrossProduct ...)]; the node
-          exists so that {!Translate} has a place to emit when it recognises an
-          inner join, and so future strategies (indexed nested-loop, hash join,
-          merge join) have siblings to slot in next to. *)
+          Per-pair work is the same as [Filter (CrossProduct ...)]. {!Translate}
+          emits it for a join that can be neither an [IndexedNestedLoopJoin]
+          nor a [HashJoin]. *)
   | Project of { input : t; columns : Projection.t }
       (** [Project { input; columns }] yields the rows from [input] narrowed to
           the named [columns], in the order given. The output keeps the input's

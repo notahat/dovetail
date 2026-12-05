@@ -1,6 +1,6 @@
 # Query optimisation: implementation plan
 
-Status: slices 1 and 2 are finished. Slice 3 is in progress.
+Status: slices 1, 2 and 3 are finished.
 Steps marked **Done** are complete.
 
 `Translate` could already use key lookups and indexed joins, but it only
@@ -628,8 +628,10 @@ table keyed on that side's column, then streams the left side, and finds each
 left row's matches by looking up its key. Only the pairs with equal keys are
 considered. Other conditions are checked on those pairs.
 
-The commit and review rules are the same as for slice 1. These are the
-expected counts for the demo data, worked out by hand:
+The commit and review rules are the same as for slice 1. These are the counts
+for the demo data, measured with `--show-physical` before and after slice 3.
+The counts after it were worked out by hand first, and the measurements
+matched.
 
 | Query | Before | After |
 | --- | --- | --- |
@@ -769,7 +771,8 @@ side is hashed. Only the memory used and the order of the rows differ.
   hash joins a future addition, `flow-spine.md` and the glossary. Update "Left
   out for now": a restrict below the `as` now gives a hash join, with 11 rows
   scanned and 4 row pairs, though an indexed join would still do less. Update
-  the status at the top of this doc.
+  the status at the top of this doc. **Done.** The measured counts matched
+  the worked-out ones.
 
 ## Later
 
@@ -793,9 +796,9 @@ side is hashed. Only the memory used and the order of the rows differ.
 - **Inners with a restrict below the `as`**, such as
   `(users | restrict active) as u`. The restrict uses the old names, so the
   join would need to check it before applying the new qualifier. Joining that
-  to `orders` is still a nested loop, with 11 rows scanned and 18 row pairs.
-  With the restrict above the `as`, it's an indexed join, with 6 rows scanned
-  and 6 key lookups.
+  to `orders` is a hash join, with 11 rows scanned and 4 row pairs. With the
+  restrict above the `as`, it's an indexed join, with 6 rows scanned and 6
+  key lookups, which still does less.
 - **Keeping a subquery's result between runs of its operator.** In `users |
   restrict exists(orders | restrict orders.user_id = users.id and
   exists(users as u))`, the innermost subquery uses no enclosing rows, but
