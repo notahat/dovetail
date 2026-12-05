@@ -94,6 +94,10 @@ Pure refactors, covered by the existing tests.
 - Each check works out its input's kind twice: `Plan_kind.derive`, then
   `classify` or `derive_relation`. Expose a way to turn a derived kind into
   its rung, so each check derives once.
+
+  **Done**, with the bullet above, as `Plan_kind.rung_of`. The early return
+  was already covered by the "over an unknown table reports only that"
+  tests.
 - `Projection.resolve` returns a kind and a row projector, but only
   `Eval_project` uses the projector. Split it into `result_kind` and a
   projector.

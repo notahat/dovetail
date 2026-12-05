@@ -37,8 +37,8 @@ val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
     kind keeps an enclosing operator's checks from crashing after the wrong rung
     has been reported. *)
 
-val classify : catalog:Catalog.kind -> Logical.t -> rung
-(** [classify ~catalog plan] is the {!rung} of what [plan] yields. *)
+val rung_of : Term.kind -> rung
+(** [rung_of kind] is the {!rung} of a term of kind [kind]. *)
 
 val expression_kind :
   catalog:Catalog.kind ->

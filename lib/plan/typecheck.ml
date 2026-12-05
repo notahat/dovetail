@@ -114,6 +114,20 @@ let check_column_references ~operator ~row_kind references : error list =
                { column_reference = reference; scope = [ row_kind ]; operator }))
     references
 
+(* Errors in projecting [columns] from a relation of kind [input_kind]: each
+   column must resolve, and the result must not repeat an attribute.
+   [Projection.resolve] needs every reference to resolve, so the result is
+   only checked for repeats when they all do. *)
+let check_project ~(input_kind : Relation.kind) columns : error list =
+  match
+    check_column_references ~operator:"project" ~row_kind:input_kind.row_kind
+      (Projection.references columns)
+  with
+  | _ :: _ as column_errors -> column_errors
+  | [] ->
+      let result_kind, _project_row = Projection.resolve input_kind columns in
+      check_duplicate_columns ~operator:"project" result_kind.row_kind
+
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. [enclosing] holds the row kinds around
    [plan], innermost first, when [plan] is a subquery; names in [plan]'s
@@ -154,10 +168,10 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
                 new_table_kind
             else []
         | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
-        | Scalar _ | Row _ | Kind _ ->
+        | (Scalar _ | Row _ | Kind _) as source_kind ->
             [
               Create_table_source_wrong_rung
-                { table_name; actual = Plan_kind.classify ~catalog source };
+                { table_name; actual = Plan_kind.rung_of source_kind };
             ]
       in
       source_errors @ existing_table_errors @ create_errors
@@ -174,10 +188,10 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         match Plan_kind.derive ~catalog input with
         | Relation input_kind -> repeated_column_errors input_kind.row_kind
         | Row row_kind -> repeated_column_errors row_kind
-        | Scalar _ | Kind _ ->
+        | (Scalar _ | Kind _) as input_kind ->
             [
               Requalify_input_wrong_rung
-                { qualifier; actual = Plan_kind.classify ~catalog input };
+                { qualifier; actual = Plan_kind.rung_of input_kind };
             ]
       in
       input_errors @ requalify_errors
@@ -185,64 +199,62 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
      degraded when the input has errors of its own, so they check nothing
      further then. *)
   | Project { input; columns } -> (
-      let input_errors = collect_errors ~catalog ~enclosing input in
-      match Plan_kind.classify ~catalog input with
-      | _ when input_errors <> [] -> input_errors
-      | Relation ->
-          let input_kind = Plan_kind.derive_relation ~catalog input in
-          let column_errors =
-            check_column_references ~operator:"project"
-              ~row_kind:input_kind.row_kind
-              (Projection.references columns)
-          in
-          (* [Projection.resolve] needs every reference to resolve, so the
-             result is only checked for duplicates when they all do. *)
-          let duplicate_errors =
-            if column_errors <> [] then []
-            else
-              let result_kind, _project_row =
-                Projection.resolve input_kind columns
-              in
-              check_duplicate_columns ~operator:"project" result_kind.row_kind
-          in
-          input_errors @ column_errors @ duplicate_errors
-      | actual -> input_errors @ [ Project_input_wrong_rung { actual } ])
+      match collect_errors ~catalog ~enclosing input with
+      | _ :: _ as input_errors -> input_errors
+      | [] -> (
+          match Plan_kind.derive ~catalog input with
+          | Relation input_kind -> check_project ~input_kind columns
+          | input_kind ->
+              [
+                Project_input_wrong_rung
+                  { actual = Plan_kind.rung_of input_kind };
+              ]))
   | Restrict { input; predicate } -> (
-      let input_errors = collect_errors ~catalog ~enclosing input in
-      match Plan_kind.classify ~catalog input with
-      | _ when input_errors <> [] -> input_errors
-      | Relation ->
-          let scope =
-            (Plan_kind.derive_relation ~catalog input).row_kind :: enclosing
-          in
-          let predicate_errors =
-            check_expression ~catalog ~operator:"restrict" ~scope predicate
-          in
-          let predicate_kind_errors =
-            check_predicate_kind ~catalog ~operator:"restrict" ~scope predicate
-          in
-          input_errors @ predicate_errors @ predicate_kind_errors
-      | actual -> input_errors @ [ Restrict_input_wrong_rung { actual } ])
+      match collect_errors ~catalog ~enclosing input with
+      | _ :: _ as input_errors -> input_errors
+      | [] -> (
+          match Plan_kind.derive ~catalog input with
+          | Relation input_kind ->
+              let scope = input_kind.row_kind :: enclosing in
+              check_expression ~catalog ~operator:"restrict" ~scope predicate
+              @ check_predicate_kind ~catalog ~operator:"restrict" ~scope
+                  predicate
+          | input_kind ->
+              [
+                Restrict_input_wrong_rung
+                  { actual = Plan_kind.rung_of input_kind };
+              ]))
   | CrossProduct { left; right } ->
-      let rung_errors side =
-        match Plan_kind.classify ~catalog side with
-        | Relation -> []
-        | actual -> [ Cross_product_input_wrong_rung { actual } ]
+      let left_kind = Plan_kind.derive ~catalog left in
+      let right_kind = Plan_kind.derive ~catalog right in
+      let rung_errors : Term.kind -> error list = function
+        | Relation _ -> []
+        | side_kind ->
+            [
+              Cross_product_input_wrong_rung
+                { actual = Plan_kind.rung_of side_kind };
+            ]
       in
       let shared_column_errors =
-        check_shared_columns
-          ~left_row_kind:(Plan_kind.derive_relation ~catalog left).row_kind
-          ~right_row_kind:(Plan_kind.derive_relation ~catalog right).row_kind
+        match (left_kind, right_kind) with
+        | Relation left_relation_kind, Relation right_relation_kind ->
+            check_shared_columns ~left_row_kind:left_relation_kind.row_kind
+              ~right_row_kind:right_relation_kind.row_kind
+        | _ -> []
       in
       collect_errors ~catalog ~enclosing left
       @ collect_errors ~catalog ~enclosing right
-      @ rung_errors left @ rung_errors right @ shared_column_errors
+      @ rung_errors left_kind @ rung_errors right_kind @ shared_column_errors
   | Insert { table; source } ->
       let source_errors = collect_errors ~catalog ~enclosing source in
       let rung_errors =
-        match Plan_kind.classify ~catalog source with
-        | Relation | Row -> []
-        | actual -> [ Insert_source_wrong_rung { table_name = table; actual } ]
+        match Plan_kind.derive ~catalog source with
+        | Relation _ | Row _ -> []
+        | source_kind ->
+            [
+              Insert_source_wrong_rung
+                { table_name = table; actual = Plan_kind.rung_of source_kind };
+            ]
       in
       let insert_errors =
         Insert_check.check ~catalog ~table ~source
@@ -310,9 +322,13 @@ and check_expression ~catalog ~operator ~scope
 and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
   let subquery_errors = collect_errors ~catalog ~enclosing subquery in
   let rung_errors =
-    match Plan_kind.classify ~catalog subquery with
-    | Relation -> []
-    | actual -> [ Subquery_wrong_rung { function_name; actual } ]
+    match Plan_kind.derive ~catalog subquery with
+    | Relation _ -> []
+    | subquery_kind ->
+        [
+          Subquery_wrong_rung
+            { function_name; actual = Plan_kind.rung_of subquery_kind };
+        ]
   in
   let write_errors =
     match Logical.required_access subquery with

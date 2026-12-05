@@ -117,8 +117,7 @@ and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
       | `Read, [ attribute ] -> Some attribute.kind
       | `Read, _ | `Write, _ -> None)
 
-let classify ~catalog plan : rung =
-  match derive ~catalog plan with
+let rung_of : Term.kind -> rung = function
   | Scalar _ -> Scalar
   | Row _ -> Row
   | Relation _ -> Relation
