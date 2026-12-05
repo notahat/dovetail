@@ -37,23 +37,16 @@ let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
       Some key
   | _ -> None
 
-(* Walk [conjuncts] in order looking for the first PK-equality with an
-   [Int64] literal. If found, return the literal key plus the remaining
-   conjuncts (with the matching one removed, order otherwise preserved).
-   Two PK-equalities in the same conjunction are handled the simple way:
-   the first is folded into the lookup, the rest stay in the residual --
-   the runtime [Filter] will then evaluate them against the fetched row,
-   which is correct even when the constants disagree. *)
-let partition_primary_key_conjunct ~table_qualifier ~primary_key_name conjuncts
-    =
+(* Find the first of [conjuncts] that [try_match] recognises. Returns what
+   [try_match] gave for it, along with the other conjuncts in their order, or
+   [None] if it recognises none. Each rewrite uses this to pick the conjunct
+   it folds into its operator, leaving the rest for a [Filter] above. *)
+let find_first_conjunct try_match conjuncts =
   let rec walk before = function
     | [] -> None
     | conjunct :: after -> (
-        match
-          try_primary_key_equality_literal ~table_qualifier ~primary_key_name
-            conjunct
-        with
-        | Some key -> Some (key, List.rev_append before after)
+        match try_match conjunct with
+        | Some matched -> Some (matched, List.rev_append before after)
         | None -> walk (conjunct :: before) after)
   in
   walk [] conjuncts
@@ -96,7 +89,11 @@ let filter_by ~translate_predicate ~catalog conjuncts (input : Physical.t) :
    when any precondition fails (not a table, no catalog entry, composite or
    non-[Int64] PK, no PK-equality conjunct); the caller then falls back to a
    [Filter] over the translated input. [translate_predicate] is as for
-   [filter_by]. *)
+   [filter_by].
+
+   With two PK-equalities, the first becomes the lookup and the other stays
+   in the [Filter], which checks it against the row found. That's correct
+   even when the two keys disagree. *)
 let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
   match scanned_table input with
   | None -> None
@@ -107,7 +104,9 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
           let table_qualifier = Option.value new_qualifier ~default:table in
           let conjuncts = Expression.flatten_conjunction predicate in
           match
-            partition_primary_key_conjunct ~table_qualifier ~primary_key_name
+            find_first_conjunct
+              (try_primary_key_equality_literal ~table_qualifier
+                 ~primary_key_name)
               conjuncts
           with
           | None -> None
@@ -215,25 +214,20 @@ let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
       else None
   | _ -> None
 
-(* Everything the indexed-join rewrite needs in order to emit the operator:
-   the chosen outer's physical sub-plan, the chosen inner, the outer's probe
-   column, the inner's position in the original [CrossProduct], and the
-   conjuncts left over after the equality has been absorbed. *)
+(* What the indexed-join rewrite needs from the conjunct it folds in to emit
+   the operator: the chosen outer's physical sub-plan, the chosen inner, the
+   outer's probe column, and the inner's position in the original
+   [CrossProduct]. *)
 type indexed_join_match = {
   outer : Physical.t;
   inner : inner_candidate;
   outer_key_column : Row.column_reference;
   inner_position : [ `Left | `Right ];
-  residual_conjuncts : Logical.t Expression.t list;
 }
 
 (* Match a single conjunct against the left/right candidates, applying
    the "both sides of the equality match" tiebreaker (prefer right as
    inner). [left] and [right] are the two sides already translated.
-   Returns the chosen outer's physical sub-plan, the chosen
-   inner, the outer's probe column, and the inner's logical position --
-   the match-without-residual that the partition walker assembles into
-   the full [indexed_join_match] record.
 
    A candidate matches only when the probe column is one of the other
    side's own columns, as [has_column] reports. The column could instead
@@ -256,39 +250,12 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
       try_candidate right_candidate ~outer:left )
   with
   | Some _, Some (inner, outer_key_column) ->
-      Some (left, inner, outer_key_column, `Right)
+      Some { outer = left; inner; outer_key_column; inner_position = `Right }
   | Some (inner, outer_key_column), None ->
-      Some (right, inner, outer_key_column, `Left)
+      Some { outer = right; inner; outer_key_column; inner_position = `Left }
   | None, Some (inner, outer_key_column) ->
-      Some (left, inner, outer_key_column, `Right)
+      Some { outer = left; inner; outer_key_column; inner_position = `Right }
   | None, None -> None
-
-(* Walk [conjuncts] left-to-right; the first conjunct that matches a
-   candidate's PK is folded into the indexed join, with the remaining
-   conjuncts becoming the residual (order otherwise preserved). Sibling
-   to [partition_primary_key_conjunct] -- the structure is identical;
-   only the per-conjunct match predicate differs. *)
-let partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
-    ~has_column conjuncts =
-  let rec walk before = function
-    | [] -> None
-    | conjunct :: after -> (
-        match
-          try_match_conjunct ~left ~right ~left_candidate ~right_candidate
-            ~has_column conjunct
-        with
-        | Some (outer, inner, outer_key_column, inner_position) ->
-            Some
-              {
-                outer;
-                inner;
-                outer_key_column;
-                inner_position;
-                residual_conjuncts = List.rev_append before after;
-              }
-        | None -> walk (conjunct :: before) after)
-  in
-  walk [] conjuncts
 
 (* Rewrite rule: collapse [Restrict (CrossProduct(left, right), predicate)]
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
@@ -315,8 +282,9 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
   let right_candidate = inner_candidate ~catalog right in
   let has_column = side_has_column ~catalog in
   let find_match ~left_candidate ~right_candidate =
-    partition_join_pk_conjunct ~left ~right ~left_candidate ~right_candidate
-      ~has_column
+    find_first_conjunct
+      (try_match_conjunct ~left ~right ~left_candidate ~right_candidate
+         ~has_column)
       (Expression.flatten_conjunction predicate)
   in
   let unfiltered_match =
@@ -332,13 +300,13 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
   match chosen_match with
   | None -> None
   | Some
-      {
-        outer;
-        inner = { table; inner_qualifier; inner_predicate; _ };
-        outer_key_column;
-        inner_position;
-        residual_conjuncts;
-      } ->
+      ( {
+          outer;
+          inner = { table; inner_qualifier; inner_predicate; _ };
+          outer_key_column;
+          inner_position;
+        },
+        residual_conjuncts ) ->
       let join =
         Physical.IndexedNestedLoopJoin
           {
@@ -367,20 +335,6 @@ let try_hash_join_key ~catalog ~left ~right (conjunct : Logical.t Expression.t)
       else None
   | _ -> None
 
-(* Walk [conjuncts] in order looking for the first one that can be a hash
-   join's key. If found, return its two key columns plus the remaining
-   conjuncts, in their order. *)
-let partition_hash_join_key_conjunct ~catalog ~left ~right conjuncts =
-  let rec walk before = function
-    | [] -> None
-    | conjunct :: after -> (
-        match try_hash_join_key ~catalog ~left ~right conjunct with
-        | Some key_columns ->
-            Some (key_columns, List.rev_append before after)
-        | None -> walk (conjunct :: before) after)
-  in
-  walk [] conjuncts
-
 (* Rewrite rule: join [left] and [right], the sides already translated, with
    a [HashJoin] when [predicate] has an equality between a column of each
    side. The first such equality is the key, and any other conjuncts go in a
@@ -389,7 +343,8 @@ let partition_hash_join_key_conjunct ~catalog ~left ~right conjuncts =
    [translate_predicate] is as for [filter_by]. *)
 let rewrite_hash_join ~translate_predicate ~catalog ~left ~right ~predicate =
   match
-    partition_hash_join_key_conjunct ~catalog ~left ~right
+    find_first_conjunct
+      (try_hash_join_key ~catalog ~left ~right)
       (Expression.flatten_conjunction predicate)
   with
   | None -> None
