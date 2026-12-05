@@ -12,15 +12,8 @@ let resolve_int64_outer_key_position outer_row_kind outer_key_column =
   | Ok (position, { kind = Int64; _ }) -> position
   | Ok (_, { kind = String | Bool; _ }) | Error _ -> assert false
 
-(* Stream the [outer] sub-plan and probe [inner_table]'s storage by the
-   outer row's value at [outer_key_column]. Each outer row yields
-   one combined row when the probe hits a row that satisfies
-   [inner_predicate], and is dropped otherwise. The predicate is resolved
-   against the inner row kind, renamed by [inner_qualifier], and checked
-   before the rows are combined, so its names can't reach the outer row.
-   Renaming changes only the kind, not the rows.
-   The combined kind and rows are ordered by [inner_position]:
-   [`Left] puts inner first, [`Right] puts outer first. *)
+(* Renaming the inner by [inner_qualifier] changes only its kind, not its
+   rows. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     ~inner_table ~inner_qualifier ~inner_predicate ~outer_key_column
     ~inner_position continue =

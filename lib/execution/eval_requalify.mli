@@ -11,8 +11,9 @@ open Dovetail_core
 
 val requalify_row_kind : qualifier:string -> Row.kind -> Row.kind
 (** [requalify_row_kind ~qualifier row_kind] replaces the qualifier of every
-    field of [row_kind] with [qualifier]. Shared with {!Eval_type_op}, which
-    reports the kind of a requalified row without evaluating it.
+    field of [row_kind] with [qualifier]. {!Eval_type_op} and
+    {!Eval_indexed_nested_loop_join} use it to work out a requalified kind
+    without evaluating anything.
 
     Pre: no two fields of [row_kind] share a bare name. {!Plan.Typecheck} checks
     this; a violation fails with [assert false]. *)

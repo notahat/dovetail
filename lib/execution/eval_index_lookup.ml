@@ -1,11 +1,6 @@
 module Storage = Dovetail_storage
 open Dovetail_core
 
-(* Look [key] up in the table and hand [continue] a relation whose [value]
-   seq has either one element (the row) or zero (no row at that key). The seq
-   is [Seq.empty] or [Seq.return _] -- a regular OCaml seq, not a live cursor
-   -- so there is no resource scope to keep open across [continue]; the
-   relation can safely be consumed at any point. *)
 let evaluate context ~table ~key continue =
   let stored_table = Table_access.find_table context table in
   let value =

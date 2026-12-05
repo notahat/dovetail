@@ -24,9 +24,7 @@ val build_table_relation :
     [table_name]'s storage for the duration of [continue] and hands it a
     relation whose [value] seq pulls rows directly from the live cursor, adding
     each one to the context's work counts as it is pulled. The relation is valid
-    only while [continue] runs. The multiplicity tag is left polymorphic;
-    callers commit to [`Bag] (a full scan) or [`Set] (the catalog source) at the
-    call site. *)
+    only while [continue] runs. *)
 
 val lookup_row :
   [> `Read ] Eval_context.t -> Storage.Table.t -> int64 -> Row.value option

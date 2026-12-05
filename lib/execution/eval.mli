@@ -4,8 +4,8 @@
     continuation. They invoke the continuation with a {!Term.t} carrying
     whatever the plan produced: usually a [Term.Relation_value] whose [value]
     sequence pulls rows lazily from whatever cursors the plan opens, but a
-    literal, a [type] or the catalog source yields a scalar, row, kind or
-    catalog term instead. The continuation runs inside those cursor scopes; once
+    literal or a [type] yields a scalar, row or kind term instead. The
+    continuation runs inside those cursor scopes; once
     it returns, the cursors are torn down and the relation is no longer usable.
 
     Operators implement their part of the pipeline by nesting continuations:
@@ -13,8 +13,10 @@
     composes a transformed relation in the innermost callback, and hands the
     result to its own [continue] wrapped as [Term.Relation_value]. Linear
     pipelines (FullScan / Filter / Project) stream end-to-end at O(1) memory per
-    cursor; joins still materialise their right input because the outer loop
-    re-iterates it. *)
+    cursor. Joins stream their left input. A nested loop join or cross product
+    holds all of its right input in memory, because it reads it once per left
+    row, and a hash join holds its right input in a hash table. An indexed join
+    holds nothing: it looks up each inner row as it needs it. *)
 
 open Dovetail_core
 module Storage := Dovetail_storage
@@ -43,8 +45,9 @@ val eval_read :
 
     [plan] must have passed [Plan.Typecheck]. The operators trust it: an unknown
     table, an unresolved column or a wrong-shaped input is a broken invariant
-    ([assert false]), not a recoverable error. Raises [Failure] only when
-    storage is found to be corrupt. *)
+    ([assert false]), not a recoverable error. Raises [Failure] when an
+    [only(...)] subquery doesn't give exactly one row, and when storage is
+    found to be corrupt. *)
 
 val eval_write :
   ?work_counts:Work_counts.t ->

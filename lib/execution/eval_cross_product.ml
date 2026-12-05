@@ -3,9 +3,8 @@ open Continuation_syntax
 
 (* Sequence the left scope and then the right scope via [let*]; the body
    below runs inside both. The right side is materialised via [List.of_seq]
-   because the outer loop over left rows re-iterates it -- a one-shot
-   streaming seq can't be replayed, and streaming both sides would require
-   a different join algorithm (hash, merge). *)
+   because the outer loop over left rows re-iterates it, and a one-shot
+   streaming seq can't be replayed. *)
 let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context left

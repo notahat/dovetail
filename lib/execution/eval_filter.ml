@@ -2,10 +2,6 @@ module Plan = Dovetail_plan
 open Dovetail_core
 open Continuation_syntax
 
-(* Stream the input through [eval_relation], then wrap its value seq in a
-   [Seq.filter] guarded by the resolved predicate. The kind is unchanged.
-   [Eval_expression.resolve] is a closure-builder -- column resolution and
-   kind discipline run in [Plan.Typecheck] before we get here. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~input
     ~predicate continue =
   let* (input_relation : [ `Set | `Bag ] Relation.t) =

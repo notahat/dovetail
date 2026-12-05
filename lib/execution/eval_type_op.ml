@@ -4,8 +4,7 @@ open Dovetail_core
 
 (* The row kind [plan] yields when it is a row literal, possibly wrapped in
    [Requalify]s, or [None] when [plan] yields something other than a row.
-   Raises [Failure] as [Requalify] does when requalifying makes two fields
-   collide. *)
+   Has [Eval_requalify.requalify_row_kind]'s precondition. *)
 let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
   match plan with
   | Row_literal { fields } -> Some (Row.kind_of_fields fields)
@@ -34,21 +33,10 @@ let expression_kind ~catalog (expression : Plan.Physical.expression) :
      scope, so no column resolves. *)
   | Column _ -> assert false
 
-(* Compute [input]'s static kind and hand [continue] the corresponding
-   [Term.*_kind] arm. An [Expression] short-circuits to its scalar kind
-   directly, as does a row (see [row_kind_of]);
-   every other shape is a relation, so the kind comes from
-   {!Plan.Physical.kind_of}. No cursors
-   are opened in any case. The catalog callback reads from the live
-   [Storage.Table], so a missing-table reference inside [input] surfaces
-   with the same wording the relational cases produce at scan time.
-
-   TODO(kind-of-uniform): the kind_of family is split per rung -- scalar
-   via {!Scalar.kind_of}, row built from a row literal's fields, relation
-   via {!Plan.Physical.kind_of}. Unifying these
-   under a single dispatch (perhaps a polymorphic [Term.kind_of] returning
-   a kind-arm-tagged term) is a future refactor; today each arm wears its
-   own seam. *)
+(* TODO(kind-of-uniform): working out a kind is split per rung: scalar via
+   [Scalar.kind_of], row from a row literal's fields, relation via
+   [Plan.Physical.kind_of]. One dispatch, such as a [Term.kind_of] returning
+   a term, could replace the three. *)
 let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input
     continue =
   let catalog table_name =
