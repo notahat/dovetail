@@ -21,8 +21,10 @@ type t = private {
   mutable key_lookups : int;
       (** Lookups by primary key, whether or not they find a row. *)
   mutable row_pairs : int;
-      (** Pairs of rows a nested loop join or cross product considers, whether
-          or not the join keeps them. *)
+      (** Pairs of rows a join or cross product considers, whether or not the
+          join keeps them. A nested loop join considers every pair. A hash
+          join considers only the pairs whose keys are equal, so its count can
+          be compared directly with the nested loop it replaces. *)
 }
 
 val create : unit -> t

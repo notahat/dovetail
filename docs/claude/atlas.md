@@ -78,7 +78,7 @@ listing the table names). **No `Join`** — a join is
 | `Project` | `eval_project.ml` | |
 | `CrossProduct` | `eval_cross_product.ml` | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
-| `HashJoin` | `eval_nested_loop_join.ml` | equality on one key column from each side; currently run as a nested loop on that equality, and `Translate` doesn't emit it yet |
+| `HashJoin` | `eval_hash_join.ml` | hashes the right side on its key column, streams the left; `Translate` doesn't emit it yet |
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row; optional `inner_qualifier` renames the inner, and optional `inner_predicate` filters the inner rows found |
 | `Requalify` | `eval_requalify.ml` | `as` on a relation; replaces every field's qualifier |
 | `Type_op` | `eval_type_op.ml` | yields a kind, not rows |
@@ -96,9 +96,9 @@ access and PK lookups, counting each row read and lookup),
 `eval_context.ml` (the state for one run of a plan: environment,
 transaction, enclosing rows and work counts; the recursors, `table_access.ml`
 and every operator except the literals take it),
-`work_counts.ml` (those counts, plus the row pairs `NestedLoopJoin` and
-`CrossProduct` consider; passed to `Eval.eval_read` / `eval_write` as the
-optional `work_counts`), `row_writer.ml` (insert/seed
+`work_counts.ml` (those counts, plus the row pairs `NestedLoopJoin`,
+`HashJoin` and `CrossProduct` consider; passed to `Eval.eval_read` /
+`eval_write` as the optional `work_counts`), `row_writer.ml` (insert/seed
 writes; PK-collision probe in `write_one_row`), `continuation_syntax.ml`
 (the `let*` that flattens CPS code), `eval_recurse.ml` (**misnamed** — holds
 CPS recursor types only, including the polymorphic `eval_subquery` record

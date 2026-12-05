@@ -92,6 +92,28 @@ let test_nested_loop_join_counts_rejected_pairs () =
   check_counts ~rows_scanned:(user_count + order_count) ~key_lookups:0
     ~row_pairs:(user_count * order_count) work_counts
 
+(* Each order pairs with every order for the same user. The fixture has two
+   orders for user 1, one for user 2, two for user 3 and one for user 5, so
+   there are 4 + 1 + 4 + 1 such pairs. *)
+let test_hash_join_counts_only_pairs_with_equal_keys () =
+  let orders_as qualifier : Plan.Physical.t =
+    Requalify { input = FullScan { table = "orders" }; qualifier }
+  in
+  let work_counts =
+    count_work
+      (HashJoin
+         {
+           left = orders_as "a";
+           right = orders_as "b";
+           left_key_column =
+             qualified_row_column_reference ~qualifier:"a" ~name:"user_id";
+           right_key_column =
+             qualified_row_column_reference ~qualifier:"b" ~name:"user_id";
+         })
+  in
+  check_counts ~rows_scanned:(order_count * 2) ~key_lookups:0 ~row_pairs:10
+    work_counts
+
 let test_subquery_work_is_counted_each_time_it_runs () =
   (* [exists] stops at the first order, so each user adds one scanned row. *)
   let work_counts =
@@ -148,5 +170,7 @@ let () =
             test_abandoned_cross_product_counts_only_pairs_made;
           Alcotest.test_case "counts the pairs a nested loop join rejects"
             `Quick test_nested_loop_join_counts_rejected_pairs;
+          Alcotest.test_case "counts only the pairs a hash join's keys match"
+            `Quick test_hash_join_counts_only_pairs_with_equal_keys;
         ] );
     ]

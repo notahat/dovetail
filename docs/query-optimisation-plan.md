@@ -728,7 +728,7 @@ side is hashed. Only the memory used and the order of the rows differ.
   replaces the nested loop from 14a. Work tests check that only pairs with
   equal keys are counted, that each side is read once, and that rows come out
   in the nested loop's order. The doc comment for `row_pairs` says what a hash
-  join counts. About 5 files.
+  join counts. About 5 files. **Done.**
 
 ### 15. Choose hash joins in `Translate`
 

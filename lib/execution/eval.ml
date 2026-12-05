@@ -57,18 +57,8 @@ let rec eval_in :
         ~predicate continue
   | FullScan { table } -> Eval_full_scan.evaluate context table continue
   | HashJoin { left; right; left_key_column; right_key_column } ->
-      (* A nested loop on the key equality gives the same rows, in the same
-         order, while considering every pair. *)
-      let predicate : Plan.Physical.expression =
-        Compare
-          {
-            left = Column left_key_column;
-            operator = Equal;
-            right = Column right_key_column;
-          }
-      in
-      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
-        ~right ~predicate continue
+      Eval_hash_join.evaluate ~eval_relation context ~left ~right
+        ~left_key_column ~right_key_column continue
   | IndexedNestedLoopJoin
       {
         outer;

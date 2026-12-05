@@ -62,8 +62,9 @@ type t =
           in the nested loop's order: each left row's matches, in [right]'s
           order.
 
-          {!Eval} currently runs it as a [NestedLoopJoin] whose predicate is
-          the key equality, so it considers every pair. *)
+          {!Eval} reads [right] into a hash table keyed on [right_key_column],
+          then streams [left] and looks up each left row's key, so it
+          considers only the pairs whose keys are equal. *)
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
