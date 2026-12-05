@@ -1,3 +1,11 @@
+(* Angstrom's [<|>], [option] and [many] backtrack on any failure and try
+   something else, so on their own they would report the last alternative's
+   failure, often at a later point in the input, rather than the one that
+   matters. The parsers below call [commit] straight after a token that
+   leaves only one way forward, such as [WHERE] or a comparison operator.
+   Alternatives that started before a commit are no longer tried, so a later
+   failure is reported as it is. *)
+
 open Angstrom
 open Dovetail_core
 
@@ -19,13 +27,25 @@ let is_whitespace = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
    separator. *)
 let whitespace = skip_while is_whitespace
 
+(* Exactly [character], failing with a message that names it. *)
+let expect character =
+  char character <|> fail (Printf.sprintf "expected %C" character)
+
+(* The keywords, in lowercase. They can't be used as identifiers, so a
+   misplaced keyword is reported as one rather than read as a column. *)
+let keywords = [ "select"; "from"; "where"; "and"; "or"; "not"; "true"; "false" ]
+
 (* An identifier: one letter, then any number of letters, digits, or
-   underscores. Returned verbatim -- identifiers are case-sensitive, matched
-   byte-for-byte against the catalog. *)
+   underscores, and not a keyword in any case. Returned verbatim:
+   identifiers are case-sensitive, matched byte-for-byte against the
+   catalog. *)
 let identifier =
   satisfy is_letter >>= fun first_character ->
-  take_while is_identifier_continuation >>| fun continuation ->
-  String.make 1 first_character ^ continuation
+  take_while is_identifier_continuation >>= fun continuation ->
+  let word = String.make 1 first_character ^ continuation in
+  if List.mem (String.lowercase_ascii word) keywords then
+    fail (Printf.sprintf "%S is a reserved word" word)
+  else return word
 
 (* Match a single character case-insensitively. Used to assemble the
    case-insensitive keyword matcher; SQL keywords ignore case
@@ -38,17 +58,20 @@ let character_ignoring_case expected =
 (* Match a keyword case-insensitively, then require a word break (a
    non-identifier character or end of input) afterwards. [name] is the
    canonical lowercase spelling. The word break is what stops [keyword "from"]
-   from matching the leading [from] of an identifier like [fromage]. *)
+   from matching the leading [from] of an identifier like [fromage]. Fails
+   naming the keyword in uppercase. *)
 let keyword name =
+  let word_break =
+    peek_char >>= function
+    | Some character when is_identifier_continuation character -> fail ""
+    | Some _ | None -> return ()
+  in
   String.fold_left
     (fun matched_so_far character ->
       matched_so_far *> character_ignoring_case character)
     (return ()) name
-  *> ( peek_char >>= function
-       | None -> return ()
-       | Some character when not (is_identifier_continuation character) ->
-           return ()
-       | Some _ -> fail (Printf.sprintf "expected end of keyword %S" name) )
+  *> word_break
+  <|> fail (Printf.sprintf "expected %s" (String.uppercase_ascii name))
 
 (* A signed int64 literal: optional leading minus, then one or more digits.
    Fails (rather than producing a wrong value) on inputs that overflow int64,
@@ -72,7 +95,9 @@ let bool_literal =
    doubling) are not yet handled, so a string containing a quote is a parse
    error rather than silently mis-parsed. *)
 let string_literal =
-  char '\'' *> take_while (fun character -> character <> '\'') <* char '\''
+  char '\''
+  *> take_while (fun character -> character <> '\'')
+  <* (char '\'' <|> fail "unterminated string")
   >>| fun text -> Scalar.String text
 
 (* A bare column reference: a single identifier. The dotted [qualifier.name]
@@ -87,7 +112,7 @@ let column_reference =
 let comparison_operator =
   peek_char >>= function
   | Some '=' -> char '=' *> return Ast.Equal
-  | Some '!' -> char '!' *> char '=' *> return Ast.NotEqual
+  | Some '!' -> char '!' *> expect '=' *> return Ast.NotEqual
   | Some '<' -> (
       char '<' *> peek_char >>= function
       | Some '>' -> char '>' *> return Ast.NotEqual
@@ -124,7 +149,8 @@ let expression =
             >>| (fun literal_value -> Ast.Literal literal_value)
             <|> (column_reference >>| fun reference -> Ast.Column reference)
         | Some '(' ->
-            char '(' *> whitespace *> expression <* whitespace <* char ')'
+            char '(' *> commit *> whitespace *> expression
+            <* whitespace <* expect ')'
         | _ -> fail "expected a column reference, literal, or '('"
       in
       (* A comparison: a term, optionally followed by a comparison operator and
@@ -134,7 +160,7 @@ let expression =
         term >>= fun left ->
         let with_comparison =
           whitespace *> comparison_operator >>= fun operator ->
-          whitespace *> term >>| fun right ->
+          commit *> whitespace *> term >>| fun right ->
           Ast.Compare { left; operator; right }
         in
         with_comparison <|> return left
@@ -144,7 +170,7 @@ let expression =
          [NOT (a = 5)]). *)
       let not_expression =
         fix (fun not_expression ->
-            keyword "not" *> whitespace *> not_expression
+            keyword "not" *> commit *> whitespace *> not_expression
             >>| (fun operand -> Ast.Not operand)
             <|> comparison_expression)
       in
@@ -152,7 +178,8 @@ let expression =
          left-associative. *)
       let and_expression =
         not_expression >>= fun first ->
-        many (whitespace *> keyword "and" *> whitespace *> not_expression)
+        many
+          (whitespace *> keyword "and" *> commit *> whitespace *> not_expression)
         >>| fun rest ->
         List.fold_left
           (fun accumulator next -> Ast.And (accumulator, next))
@@ -161,7 +188,7 @@ let expression =
       (* The top of the predicate grammar: one or more [AND]-chains joined by
          [OR], left-associative. *)
       and_expression >>= fun first ->
-      many (whitespace *> keyword "or" *> whitespace *> and_expression)
+      many (whitespace *> keyword "or" *> commit *> whitespace *> and_expression)
       >>| fun rest ->
       List.fold_left
         (fun accumulator next -> Ast.Or (accumulator, next))
@@ -173,35 +200,61 @@ let expression =
    follows. *)
 let where_clause =
   option None
-    ( whitespace *> keyword "where" *> whitespace *> expression
+    ( whitespace *> keyword "where" *> commit *> whitespace *> expression
     >>| fun predicate -> Some predicate )
 
 (* The select list: either [*] (every column) or a non-empty comma-separated
    list of bare column references, in the order written. The leading [*] is
    tried first; on a non-[*] input the column list is parsed, requiring at
-   least one column and only consuming a comma when another column follows, so
-   leading and trailing commas are rejected. *)
+   least one column and a column after every comma, so leading and trailing
+   commas are rejected. *)
 let select_list =
   char '*' *> return Ast.All
   <|> ( column_reference >>= fun first_column ->
-        many (whitespace *> char ',' *> whitespace *> column_reference)
+        many (whitespace *> char ',' *> commit *> whitespace *> column_reference)
         >>| fun more_columns -> Ast.Columns (first_column :: more_columns) )
+  <|> fail "expected * or a column name"
 
 (* A [SELECT <select-list> FROM <table> [WHERE <predicate>]] statement. A
    bare table name is currently the only FROM shape. *)
 let select_statement =
   keyword "select" *> whitespace *> select_list >>= fun select_list ->
-  whitespace *> keyword "from" *> whitespace *> identifier >>= fun from ->
+  whitespace *> keyword "from" *> whitespace
+  *> (identifier <|> fail "expected a table name")
+  >>= fun from ->
   where_clause >>| fun where -> Ast.Select { select_list; from; where }
 
+(* The end of the input, or a failure naming the first character left over. *)
+let end_of_statement =
+  peek_char >>= function
+  | None -> return ()
+  | Some character -> fail (Printf.sprintf "unexpected %C" character)
+
 (* The top-level grammar: optional leading whitespace, one statement, an
-   optional trailing semicolon, then end of input. [end_of_input] forces full
-   consumption, so trailing junk -- including a second statement after the
-   semicolon -- is rejected. *)
+   optional trailing semicolon, then end of input. Trailing junk, including a
+   second statement after the semicolon, is rejected. *)
 let statement =
   whitespace *> select_statement
   <* whitespace
   <* option () (char ';' *> return ())
-  <* whitespace <* end_of_input
+  <* whitespace <* end_of_statement
 
-let parse input = parse_string ~consume:All statement input
+(* Runs [statement] over the whole of [input], given to angstrom in one piece
+   and marked complete. Matching angstrom's final state, rather than using
+   [parse_string], keeps the bare failure message, without the ": " that
+   [parse_string] puts before it. *)
+let parse input =
+  match Unbuffered.parse statement with
+  | Partial { continue; _ } -> (
+      let buffer =
+        Bigstringaf.of_string input ~off:0 ~len:(String.length input)
+      in
+      match continue buffer ~off:0 ~len:(String.length input) Complete with
+      | Done (_, ast) -> Ok ast
+      | Fail (_, _, message) -> Error message
+      | Partial _ ->
+          (* Marked [Complete], angstrom never asks for more input. *)
+          assert false)
+  | Done _ | Fail _ ->
+      (* [statement] starts by skipping whitespace, which waits for input. *)
+      assert false

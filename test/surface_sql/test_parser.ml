@@ -15,10 +15,14 @@ let parses input expected_ast =
   | Error message ->
       Alcotest.failf "expected %S to parse but got error: %s" input message
 
-let rejects input =
+(* Check that the parser rejects [input] with [expected_message]. *)
+let rejects input ~message:expected_message =
   match Parser.parse input with
   | Ok _ -> Alcotest.failf "expected %S to be rejected, but it parsed" input
-  | Error _ -> ()
+  | Error actual_message ->
+      Alcotest.(check string)
+        (Printf.sprintf "%S's error" input)
+        expected_message actual_message
 
 let select_all_from table =
   Ast.Select { select_list = Ast.All; from = table; where = None }
@@ -69,19 +73,28 @@ let test_accepts_optional_trailing_semicolon () =
 let test_tolerates_whitespace_before_semicolon () =
   parses "SELECT * FROM users ;" (select_all_from "users")
 
-let test_rejects_empty_input () = rejects ""
-let test_rejects_whitespace_only_input () = rejects "   "
-let test_rejects_missing_from () = rejects "SELECT * users"
-let test_rejects_missing_star () = rejects "SELECT FROM users"
-let test_rejects_missing_table () = rejects "SELECT * FROM"
+let test_rejects_empty_input () = rejects "" ~message:"expected SELECT"
+
+let test_rejects_whitespace_only_input () =
+  rejects "   " ~message:"expected SELECT"
+
+let test_rejects_missing_from () =
+  rejects "SELECT * users" ~message:"expected FROM"
+
+let test_rejects_missing_star () =
+  rejects "SELECT FROM users" ~message:"expected * or a column name"
+
+let test_rejects_missing_table () =
+  rejects "SELECT * FROM" ~message:"expected a table name"
 
 let test_rejects_trailing_junk_after_table () =
-  rejects "SELECT * FROM users orders"
+  rejects "SELECT * FROM users orders" ~message:"unexpected 'o'"
 
 let test_rejects_trailing_junk_after_semicolon () =
-  rejects "SELECT * FROM users; SELECT * FROM orders"
+  rejects "SELECT * FROM users; SELECT * FROM orders" ~message:"unexpected 'S'"
 
-let test_rejects_double_semicolon () = rejects "SELECT * FROM users;;"
+let test_rejects_double_semicolon () =
+  rejects "SELECT * FROM users;;" ~message:"unexpected ';'"
 
 let test_parses_simple_comparison () =
   parses "SELECT * FROM users WHERE id = 1"
@@ -174,13 +187,32 @@ let test_keywords_in_predicate_tolerate_mixed_case () =
        (Ast.Or (Ast.And (Ast.Not (column "a"), column "b"), column "c")))
 
 let test_rejects_qualified_column_in_predicate () =
-  rejects "SELECT * FROM users WHERE users.id = 1"
+  rejects "SELECT * FROM users WHERE users.id = 1" ~message:"unexpected '.'"
 
 let test_rejects_where_with_no_predicate () =
   rejects "SELECT * FROM users WHERE"
+    ~message:"expected a column reference, literal, or '('"
 
 let test_rejects_double_quoted_string_literal () =
   rejects "SELECT * FROM users WHERE name = \"Alice\""
+    ~message:"expected a column reference, literal, or '('"
+
+let test_rejects_comparison_with_no_right_side () =
+  rejects "SELECT * FROM users WHERE id ="
+    ~message:"expected a column reference, literal, or '('"
+
+let test_rejects_and_with_no_right_side () =
+  rejects "SELECT * FROM users WHERE active AND"
+    ~message:"expected a column reference, literal, or '('"
+
+let test_rejects_unclosed_parenthesis () =
+  rejects "SELECT * FROM users WHERE (active" ~message:"expected ')'"
+
+let test_rejects_unterminated_string () =
+  rejects "SELECT * FROM users WHERE name = 'Al" ~message:"unterminated string"
+
+let test_rejects_keyword_as_column_name () =
+  rejects "SELECT * FROM users WHERE from" ~message:"\"from\" is a reserved word"
 
 let test_parses_single_column_select () =
   parses "SELECT id FROM users" (select_columns "users" [ "id" ])
@@ -207,13 +239,13 @@ let test_parses_column_list_with_where () =
        })
 
 let test_rejects_trailing_comma_in_select_list () =
-  rejects "SELECT id, FROM users"
+  rejects "SELECT id, FROM users" ~message:"\"FROM\" is a reserved word"
 
 let test_rejects_qualified_column_in_select_list () =
-  rejects "SELECT users.id FROM users"
+  rejects "SELECT users.id FROM users" ~message:"expected FROM"
 
 let test_rejects_leading_comma_in_select_list () =
-  rejects "SELECT , id FROM users"
+  rejects "SELECT , id FROM users" ~message:"expected * or a column name"
 
 let () =
   Alcotest.run "sql_parser"
@@ -289,6 +321,16 @@ let () =
             test_rejects_where_with_no_predicate;
           Alcotest.test_case "rejects a double-quoted string literal" `Quick
             test_rejects_double_quoted_string_literal;
+          Alcotest.test_case "rejects a comparison with no right side" `Quick
+            test_rejects_comparison_with_no_right_side;
+          Alcotest.test_case "rejects AND with no right side" `Quick
+            test_rejects_and_with_no_right_side;
+          Alcotest.test_case "rejects an unclosed parenthesis" `Quick
+            test_rejects_unclosed_parenthesis;
+          Alcotest.test_case "rejects an unterminated string" `Quick
+            test_rejects_unterminated_string;
+          Alcotest.test_case "rejects a keyword as a column name" `Quick
+            test_rejects_keyword_as_column_name;
         ] );
       ( "select list",
         [

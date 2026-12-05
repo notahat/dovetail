@@ -1,6 +1,6 @@
 # Cleanups after query optimisation: implementation plan
 
-Status: not started.
+Status: step 1 is done.
 Steps marked **Done** are complete.
 
 A review of `lib/` after the query optimisation work, looking for changes
@@ -19,6 +19,9 @@ error text, so start with one.
 
 Also update `surface_sql/parser.mli`'s description of the error, which calls
 it a placeholder and describes the RA parser's error as it used to be.
+
+**Done.** The SQL keywords are now reserved too: `select from users` read
+`from` as a column, so its error was about `users`.
 
 ## 2. Sweep stale and historical docs
 
