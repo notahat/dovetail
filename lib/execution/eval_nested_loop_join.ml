@@ -14,11 +14,9 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~left
     eval_relation context right
   in
   let right_rows = List.of_seq right_relation.value in
-  let combined_kind : Relation.kind =
-    {
-      row_kind = left_relation.kind.row_kind @ right_relation.kind.row_kind;
-      refinements = [];
-    }
+  let combined_kind =
+    Relation.concatenated_kind left_relation.kind.row_kind
+      right_relation.kind.row_kind
   in
   let evaluate_predicate =
     Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing

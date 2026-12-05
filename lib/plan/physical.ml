@@ -182,12 +182,6 @@ let lookup_table_kind ~catalog table =
   | Some kind -> kind
   | None -> failwith (Printf.sprintf "Physical.kind_of: unknown table %S" table)
 
-(* Build a [Relation.kind] that concatenates two row kinds in order and
-   carries no refinements. Joins and the cross product all use this shape:
-   derived relations don't keep refinements from their inputs. *)
-let concatenated_kind left_row_kind right_row_kind : Relation.kind =
-  { row_kind = left_row_kind @ right_row_kind; refinements = [] }
-
 (* [kind] with every qualifier replaced by [qualifier], raising [Failure] if
    that would give two fields the same name. *)
 let requalify_kind ~qualifier kind =
@@ -211,7 +205,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
   | CrossProduct { left; right }
   | NestedLoopJoin { left; right; _ }
   | HashJoin { left; right; _ } ->
-      concatenated_kind (kind_of ~catalog left).row_kind
+      Relation.concatenated_kind (kind_of ~catalog left).row_kind
         (kind_of ~catalog right).row_kind
   | Drop_table _ -> Result_kind.drop_table
   | Filter { input; _ } -> kind_of ~catalog input
@@ -224,8 +218,8 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
         inner_row_kind ~catalog ~inner_table ~inner_qualifier
       in
       match inner_position with
-      | `Left -> concatenated_kind inner_row_kind outer_row_kind
-      | `Right -> concatenated_kind outer_row_kind inner_row_kind)
+      | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
+      | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
   | Insert _ -> Result_kind.insert
   | Project { input; columns } ->
       Projection.result_kind (kind_of ~catalog input) columns

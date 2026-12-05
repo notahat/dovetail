@@ -30,6 +30,9 @@ let requalify_kind ~qualifier (kind : kind) =
       })
     (Row.requalify_kind ~qualifier kind.row_kind)
 
+let concatenated_kind left_row_kind right_row_kind =
+  { row_kind = left_row_kind @ right_row_kind; refinements = [] }
+
 (* The field of [row_kind] that [reference] names exactly, with its
    zero-based position. *)
 let find_primary_key_field (row_kind : Row.kind) reference =

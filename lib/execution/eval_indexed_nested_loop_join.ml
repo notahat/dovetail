@@ -39,13 +39,12 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     resolve_int64_outer_key_position outer_relation.kind.row_kind
       outer_key_column
   in
-  let combined_row_kind =
+  let combined_kind =
     match inner_position with
-    | `Left -> inner_row_kind @ outer_relation.kind.row_kind
-    | `Right -> outer_relation.kind.row_kind @ inner_row_kind
-  in
-  let combined_kind : Relation.kind =
-    { row_kind = combined_row_kind; refinements = [] }
+    | `Left ->
+        Relation.concatenated_kind inner_row_kind outer_relation.kind.row_kind
+    | `Right ->
+        Relation.concatenated_kind outer_relation.kind.row_kind inner_row_kind
   in
   let combine_rows ~inner_row ~outer_row =
     match inner_position with

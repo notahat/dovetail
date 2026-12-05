@@ -36,11 +36,9 @@ let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
         (resolve_key_position right_relation.kind.row_kind right_key_column)
       (List.of_seq right_relation.value)
   in
-  let combined_kind : Relation.kind =
-    {
-      row_kind = left_relation.kind.row_kind @ right_relation.kind.row_kind;
-      refinements = [];
-    }
+  let combined_kind =
+    Relation.concatenated_kind left_relation.kind.row_kind
+      right_relation.kind.row_kind
   in
   let pair_with_matches (left_row : Row.value) =
     Hashtbl.find_all right_rows_by_key left_row.(left_key_position)

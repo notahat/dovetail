@@ -242,6 +242,21 @@ let test_no_key_has_no_key_fields () =
     "number of key fields" 0
     (List.length (Relation.primary_key_fields kind))
 
+let test_concatenated_kind_puts_left_fields_first () =
+  let left : Row.kind = [ { name = "id"; kind = Int64; qualifier = None } ] in
+  let right : Row.kind =
+    [ { name = "name"; kind = String; qualifier = None } ]
+  in
+  Alcotest.(check bool)
+    "row kind" true
+    ((Relation.concatenated_kind left right).row_kind = left @ right)
+
+let test_concatenated_kind_has_no_refinements () =
+  let kind =
+    Relation.concatenated_kind users_kind.row_kind mid_pk_kind.row_kind
+  in
+  Alcotest.(check int) "number of refinements" 0 (List.length kind.refinements)
+
 let () =
   Alcotest.run "relation"
     [
@@ -262,6 +277,13 @@ let () =
             `Quick test_requalify_replaces_qualifiers_in_fields_and_key;
           Alcotest.test_case "rejects fields that share a bare name" `Quick
             test_requalify_rejects_a_bare_name_collision;
+        ] );
+      ( "concatenated_kind",
+        [
+          Alcotest.test_case "puts the left fields first" `Quick
+            test_concatenated_kind_puts_left_fields_first;
+          Alcotest.test_case "has no refinements" `Quick
+            test_concatenated_kind_has_no_refinements;
         ] );
       ( "assemble_row",
         [

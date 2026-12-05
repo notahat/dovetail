@@ -59,6 +59,12 @@ val requalify_kind : qualifier:string -> kind -> (kind, string) result
     fields and its key alike, replaced by [qualifier]. Returns [Error message]
     if two fields share a bare name, as {!Row.requalify_kind} does. *)
 
+val concatenated_kind : Row.kind -> Row.kind -> kind
+(** [concatenated_kind left right] is the kind of a relation whose rows are a
+    [left] row followed by a [right] row, as a join or cross product produces.
+    The result has no refinements: a key of either input doesn't identify the
+    combined rows, so a derived relation keeps none. *)
+
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(primary_key_values, non_primary_key_values)],
     where [primary_key_values] are the values at the primary-key columns (in

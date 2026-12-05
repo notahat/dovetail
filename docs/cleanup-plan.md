@@ -121,6 +121,9 @@ Pure refactors, covered by the existing tests.
 - Four join evaluators and `Physical.kind_of` each build
   `{ row_kind = left @ right; refinements = [] }`. Add one helper to
   `Relation`, with the reason refinements are dropped.
+
+  **Done**, as `Relation.concatenated_kind`. `Plan_kind`'s natural join
+  builds the same shape, so it uses the helper too.
 - `eval.ml`: `eval` and `eval_writing` are the same expression under two
   names. Write `eval_in ~write_transaction` at the call sites, if it
   compiles.

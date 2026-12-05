@@ -39,8 +39,7 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
           (fun field -> not (has_same_column left_row_kind field))
           right_row_kind
       in
-      Relation
-        { row_kind = left_row_kind @ right_only_fields; refinements = [] }
+      Relation (Relation.concatenated_kind left_row_kind right_only_fields)
   | Relation_literal { kind; rows = _ } -> Relation kind
   | Insert _ -> Relation Result_kind.insert
   | Requalify { input; qualifier } -> (
