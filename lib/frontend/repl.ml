@@ -11,6 +11,17 @@ module Execution = Dovetail_execution
 type surface = [ `Ra | `Sql ]
 type input = Line of string | Interrupted | End_of_input
 
+(* The settings one REPL run holds fixed for every query: the database, where
+   responses go, which plans to show, and which surface parses the input.
+   Built once in [run]. *)
+type session = {
+  environment : Storage.Engine.environment;
+  output : Format.formatter;
+  show_logical : bool;
+  show_physical : bool;
+  surface : surface;
+}
+
 (* Raised inside a transaction when [Typecheck] reports one or more
    user-facing errors. The transaction's exception path aborts cleanly and
    the outer [evaluate_and_print] catches and renders. Keeps a non-commit
@@ -64,12 +75,12 @@ let print_plan output ~heading format_plan plan =
   Format.fprintf output "%a@\n" format_plan plan
 
 (* Typecheck, simplify and translate [logical_plan] inside [transaction] and,
-   when the matching [show_*] flag is true, dump the logical plan as lowered
-   and/or the chosen physical plan to [output]. Both plans share one helper so the
-   ordering (logical before physical, matching pipeline direction) lives in
-   one place. *)
-let translate_in environment transaction ~output ~show_logical ~show_physical
-    logical_plan =
+   when the session's matching [show_*] flag is true, dump the logical plan as
+   lowered and/or the chosen physical plan to its output. Both plans share one
+   helper so the ordering (logical before physical, matching pipeline
+   direction) lives in one place. *)
+let translate_in session transaction logical_plan =
+  let { environment; output; show_logical; show_physical; _ } = session in
   if show_logical then
     print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
   let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
@@ -99,21 +110,19 @@ let format_term ~surface output term =
   | `Sql, Term.Relation_value relation -> Sql_table.format output relation
   | _ -> Surface_ra.Printer.format output term
 
-(* Translate [logical_plan] inside [transaction], run the resulting physical
-   plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]), and pretty-print
-   the result to [output]. Insert plans produce a one-row
-   [(insert_count : int64)] relation; query plans produce their result
-   relation; rendering is delegated to [format_term], which picks the
-   surface's result style. When either [show_*] flag is true, the result gets a
-   heading to set it apart from the plans. When [show_physical] is true, the
-   work counts follow the result. Printing the result is what reads its rows,
-   so the counts aren't complete any earlier. *)
-let print_result environment transaction ~evaluate ~output ~show_logical
-    ~show_physical ~surface logical_plan =
-  let physical_plan =
-    translate_in environment transaction ~output ~show_logical ~show_physical
-      logical_plan
-  in
+(* Translate [logical_plan] inside [transaction], run the resulting
+   physical plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]),
+   and pretty-print the result to the session's output. Insert plans
+   produce a one-row [(insert_count : int64)] relation; query plans produce
+   their result relation; rendering is delegated to [format_term], which
+   picks the surface's result style. When either [show_*] flag is true, the
+   result gets a heading to set it apart from the plans. When
+   [show_physical] is true, the work counts follow the result. Printing the
+   result is what reads its rows, so the counts aren't complete any
+   earlier. *)
+let print_result session transaction ~evaluate logical_plan =
+  let { environment; output; show_logical; show_physical; surface } = session in
+  let physical_plan = translate_in session transaction logical_plan in
   let work_counts = Execution.Work_counts.create () in
   (* [~work_counts] would make [evaluate]'s argument a required one, which
      doesn't match the evaluators' optional one. *)
@@ -126,26 +135,24 @@ let print_result environment transaction ~evaluate ~output ~show_logical
     Heading.print output "Work counts";
     Format.fprintf output "%a@\n" Execution.Work_counts.format work_counts)
 
-(* Run a single parsed query against [environment] and pretty-print the
-   result to [output]. The plan's required access picks the transaction
+(* Run a single parsed query against the session's database and pretty-print
+   the result to its output. The plan's required access picks the transaction
    kind and the evaluator that goes with it (read when nothing writes, write
    when an [Insert], [Create_table] or [Drop_table] appears anywhere in the
    tree); translation happens inside the chosen transaction so the catalog
    lookup shares scope with evaluation. *)
-let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
-    logical_plan =
+let evaluate_and_print session logical_plan =
+  let { environment; output; _ } = session in
   try
     match Plan.Logical.required_access logical_plan with
     | `Read ->
         Storage.Engine.with_read_transaction environment (fun transaction ->
-            print_result environment transaction
-              ~evaluate:Execution.Eval.eval_read ~output ~show_logical
-              ~show_physical ~surface logical_plan)
+            print_result session transaction ~evaluate:Execution.Eval.eval_read
+              logical_plan)
     | `Write ->
         Storage.Engine.with_write_transaction environment (fun transaction ->
-            print_result environment transaction
-              ~evaluate:Execution.Eval.eval_write ~output ~show_logical
-              ~show_physical ~surface logical_plan)
+            print_result session transaction ~evaluate:Execution.Eval.eval_write
+              logical_plan)
   with
   | Failure message -> Format.fprintf output "error: %s@." message
   | Typecheck_failed errors ->
@@ -154,14 +161,14 @@ let evaluate_and_print environment ~output ~show_logical ~show_physical ~surface
           Format.fprintf output "error: %s@." (Plan.Typecheck.render error))
         errors
 
-(* Process one query, which may span lines: parse and lower with
-   [surface]'s pair, then evaluate and print. Parse, lowering, and eval
-   errors all land in [output] as a [parse error: ...] or [error: ...] line,
-   and a parse error with an offset is followed by the line it's on,
-   pointing at it. Nothing is raised, so the read loop survives any single
-   bad query. *)
-let process_query environment ~output ~show_logical ~show_physical ~surface
-    query =
+(* Process one query, which may span lines: parse and lower with the
+   session's surface, then evaluate and print. Parse, lowering, and eval
+   errors all land in the session's output as a [parse error: ...] or
+   [error: ...] line, and a parse error with an offset is followed by the
+   line it's on, pointing at it. Nothing is raised, so the read loop
+   survives any single bad query. *)
+let process_query session query =
+  let { output; surface; _ } = session in
   match parse_and_lower surface query with
   | Error (`Parse (message, offset)) ->
       Format.fprintf output "parse error: %s@\n" message;
@@ -170,9 +177,7 @@ let process_query environment ~output ~show_logical ~show_physical ~surface
         offset;
       Format.pp_print_flush output ()
   | Error (`Lower message) -> Format.fprintf output "error: %s@." message
-  | Ok logical_plan ->
-      evaluate_and_print environment ~output ~show_logical ~show_physical
-        ~surface logical_plan
+  | Ok logical_plan -> evaluate_and_print session logical_plan
 
 (* The prompt for each line after the first of a query that spans lines. *)
 let continuation_prompt = ".. "
@@ -194,11 +199,11 @@ let rec read_rest_of_query ~read_line ~surface query =
 
 let run ?(show_logical = false) ?(show_physical = false) ?(surface = `Ra)
     ?(record_query = ignore) environment ~read_line ~output =
+  let session = { environment; output; show_logical; show_physical; surface } in
   let prompt = prompt_for surface in
   let process query =
     record_query query;
-    process_query environment ~output ~show_logical ~show_physical ~surface
-      query;
+    process_query session query;
     (* A blank line sets each response apart from the next prompt. *)
     Format.pp_print_newline output ()
   in

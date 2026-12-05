@@ -151,6 +151,8 @@ Pure refactors, covered by the existing tests.
 
 - `repl.ml`: four functions take the same five settings, so `print_result`
   has eight parameters. Group the settings in a record built in `run`.
+
+  **Done**, as a private `session` record. `run`'s signature is unchanged.
 - `surface_sql/ast.mli` has its own copy of
   `Expression.comparison_operator`, and `lower_comparison_operator` maps
   each one to itself. Use the core type, as the RA AST does.
