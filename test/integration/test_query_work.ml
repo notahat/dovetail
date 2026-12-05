@@ -83,6 +83,26 @@ let test_join_with_a_side_filtered_by_a_correlated_subquery_pairs_only_matches
     "join (users | restrict exists(orders | restrict user_id = users.id)), \
      orders, on: users.id = orders.user_id"
 
+(* The restrict below the [as] stops users being an indexed join's inner, so
+   the hash join reads both tables. Alice, Carol and Dave are active, with
+   two, two and no orders. *)
+let test_join_with_a_restrict_below_the_as_pairs_only_matches () =
+  check_query_work ~rows_scanned:(user_count + order_count) ~key_lookups:0
+    ~row_pairs:4
+    "join ((users | restrict active) as u), orders, on: u.id = orders.user_id"
+
+(* Two orders each for users 1 and 3 give four pairs each, and one each for
+   users 2 and 5 give one pair each. *)
+let test_self_join_on_a_column_that_is_not_a_key_pairs_only_matches () =
+  check_query_work ~rows_scanned:(order_count * 2) ~key_lookups:0
+    ~row_pairs:10
+    "(orders as a) | join (orders as b), on: a.user_id = b.user_id"
+
+let test_join_with_a_projected_side_pairs_only_matches () =
+  check_query_work ~rows_scanned:(user_count + order_count) ~key_lookups:0
+    ~row_pairs:order_count
+    "join (users | project id, name), orders, on: users.id = orders.user_id"
+
 let check_rows_scanned rows_scanned query =
   check_query_work ~rows_scanned ~key_lookups:0 ~row_pairs:0 query
 
@@ -303,6 +323,18 @@ let () =
              matches"
             `Quick
             test_join_with_a_side_filtered_by_a_correlated_subquery_pairs_only_matches;
+        ] );
+      ( "hash joins",
+        [
+          Alcotest.test_case
+            "a join with a restrict below the as pairs only matches" `Quick
+            test_join_with_a_restrict_below_the_as_pairs_only_matches;
+          Alcotest.test_case
+            "a self-join on a column that is not a key pairs only matches"
+            `Quick
+            test_self_join_on_a_column_that_is_not_a_key_pairs_only_matches;
+          Alcotest.test_case "a join with a projected side pairs only matches"
+            `Quick test_join_with_a_projected_side_pairs_only_matches;
         ] );
       ( "subqueries that run once",
         [

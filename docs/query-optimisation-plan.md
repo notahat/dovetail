@@ -760,7 +760,7 @@ side is hashed. Only the memory used and the order of the rows differ.
   15a.) Row tests
   in `test_pipeline` cover a self-join with several matches on each side, and
   `(orders as a) | join (orders as b), on: a.user_id = b.user_id and a.id <
-  b.id`, which should give 2 rows. About 2 files.
+  b.id`, which should give 2 rows. About 2 files. **Done.**
 
 ### 16. Finish the slice
 

@@ -322,6 +322,42 @@ let test_self_join_pairs_each_row_with_the_row_its_column_names () =
         [ pair 0 0; pair 1 0; pair 2 1; pair 3 2; pair 4 2; pair 5 4 ]
         rows)
 
+(* The fixture row of the order whose id is [order_id]. *)
+let order_row order_id = List.nth expected_orders_rows (order_id - 1)
+
+let order_pair left_order_id right_order_id =
+  Array.append (order_row left_order_id) (order_row right_order_id)
+
+let test_self_join_on_a_column_that_is_not_a_key_pairs_every_match () =
+  with_query_result
+    "(orders as a) | join (orders as b), on: a.user_id = b.user_id"
+    (fun rows ->
+      Alcotest.(check row_list_testable)
+        "each order with every order for the same user"
+        [
+          order_pair 1 1;
+          order_pair 1 2;
+          order_pair 2 1;
+          order_pair 2 2;
+          order_pair 3 3;
+          order_pair 4 4;
+          order_pair 4 5;
+          order_pair 5 4;
+          order_pair 5 5;
+          order_pair 6 6;
+        ]
+        rows)
+
+let test_self_join_with_another_condition_applies_it () =
+  with_query_result
+    "(orders as a) | join (orders as b), on: a.user_id = b.user_id and a.id < \
+     b.id"
+    (fun rows ->
+      Alcotest.(check row_list_testable)
+        "each pair of orders for the same user, once"
+        [ order_pair 1 2; order_pair 4 5 ]
+        rows)
+
 (* [users.id] is the enclosing user's id, not the renamed table's key. If the
    join used it as the key, every user would be kept. *)
 let test_renamed_table's_old_name_means_the_enclosing_row () =
@@ -858,6 +894,12 @@ let () =
             "cross with an ordering predicate keeps the NestedLoopJoin path"
             `Quick
             test_cross_with_ordering_predicate_still_uses_nested_loop_join;
+          Alcotest.test_case
+            "a self-join on a column that is not a key pairs every match"
+            `Quick
+            test_self_join_on_a_column_that_is_not_a_key_pairs_every_match;
+          Alcotest.test_case "a self-join with another condition applies it"
+            `Quick test_self_join_with_another_condition_applies_it;
         ] );
       ( "merged restricts",
         [
