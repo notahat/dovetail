@@ -82,8 +82,8 @@ let render_operator = function
 
 (* Pretty-printer precedence levels, higher value binds tighter. The
    formatter wraps a sub-expression in parens when its precedence is
-   below the surrounding context's minimum -- that keeps the rendering
-   unambiguous when re-parsed. *)
+   below the surrounding context's minimum, so a reader can see how the
+   expression groups. *)
 let precedence_or = 1
 let precedence_and = 2
 let precedence_not = 3

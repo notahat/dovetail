@@ -75,19 +75,18 @@ type t =
           prefix; [logical_operator] is the source word for the offending node
           (["and"], ["or"], or ["not"]) so the renderer can echo it back.
           [operand] is the offending sub-expression, included so the renderer
-          can describe it in the source-flavoured wording the legacy
-          resolve-time message used. *)
+          can describe it in terms of what the user wrote. *)
   | Predicate_not_boolean of {
       operator : string;
       expression : Logical.t Expression.t;
       actual_kind : Scalar.kind;
     }
-      (** The top expression in a predicate position (today: a [Restrict]'s
-          predicate) has a scalar kind other than [Bool]. [operator] names the
-          user-facing operator the predicate belongs to and becomes the
-          renderer's prefix; [expression] is the whole offending predicate (kept
-          for LSP detail even though the renderer does not name it, matching the
-          legacy resolve-time message). *)
+      (** The top expression in a predicate position (currently only a
+          [Restrict]'s predicate) has a scalar kind other than [Bool].
+          [operator] names the user-facing operator the predicate belongs to
+          and becomes the renderer's prefix; [expression] is the whole
+          offending predicate, kept for tools that want the detail even though
+          the renderer does not name it. *)
   | Unknown_table of { operator : string; table_name : string }
       (** A query refers to a table that does not exist in the catalog snapshot.
           [operator] names the user-facing operator the reference appears in

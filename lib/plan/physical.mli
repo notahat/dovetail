@@ -113,9 +113,9 @@ type t =
           Always cheaper than a [FullScan] when the predicate fixes the primary
           key.
 
-          The [key] field is [int64] for now: every primary key in dovetail is a
-          single [int64] column at this point. The field widens to
-          [Scalar.value] when other key kinds arrive. *)
+          The [key] field is [int64] because only a single-column [Int64]
+          primary key can be looked up. TODO(composite-pk): widen it to
+          [Scalar.value] when other keys can be. *)
   | Insert of { table : string; source : t }
       (** [Insert { table; source }] writes [source] to [table], every row of a
           relation or a single row, and yields a one-row relation reporting the
@@ -239,7 +239,7 @@ val format : Format.formatter -> t -> unit
     [NestedLoopJoin(predicate)], [HashJoin(left_key=..., right_key=...)],
     [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
-    [RelationLiteral(columns=..., rows=N)], [Insert(table)]). [CrossProduct] is
-    the only operator that renders bare, because its two children are themselves
-    the interesting information. The output is for EXPLAIN-style debug printing
+    [RelationLiteral(columns=..., rows=N)], [Insert(table)]). Operators with no
+    parameters, such as [CrossProduct], [Tables] and [Type], render bare. The
+    output is for EXPLAIN-style debug printing
     -- the [--show-physical] flag on the binary is the primary consumer. *)

@@ -13,8 +13,9 @@ let column_is_primary_key ~table_qualifier ~primary_key_name
   | Some qualifier -> qualifier = table_qualifier
 
 (* If [kind] has a single-column [Int64] primary key, return the PK column's
-   name. Composite keys, missing keys, and non-[Int64] keys all yield [None] --
-   the conditions under which IndexLookup folding declines. *)
+   name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
+   only a key like that can be looked up, by an [IndexLookup] or an indexed
+   join. *)
 let single_int64_primary_key (kind : Relation.kind) =
   match Relation.primary_key_fields kind with
   | [ (_position, { kind = Int64; name; _ }) ] -> Some name
@@ -193,8 +194,7 @@ let column_references_candidate_primary_key candidate
    side is the candidate inner's PK column. Returns the *other* column
    reference, which becomes the outer's probe key. Returns [None] when
    neither or both sides match -- "both" rules out a self-join equality
-   like [users.id = users.id]. Called once per conjunct by the partition
-   walk below, so [predicate] here is always a single conjunct. *)
+   like [users.id = users.id]. [predicate] is a single conjunct. *)
 let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
@@ -261,9 +261,8 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is an [inner_candidate] and
    [predicate] contains a column-on-column equality naming its PK and one of
-   the other side's columns. Returns [None] when no such match is found;
-   the caller then falls back to [NestedLoopJoin] with the original
-   predicate.
+   the other side's columns. Returns [None] when no such match is found, so
+   the caller can try another kind of join.
 
    Three layered choices when more than one shape qualifies. An unfiltered
    inner wins over a filtered one, whichever conjuncts they match: streaming

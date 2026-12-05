@@ -18,10 +18,8 @@ type t =
   | Tables
 
 (* Walks a plan and reports the strongest transaction access any operator
-   in it needs. Insert is the only write operator today; every other
-   operator threads its inputs' access through unchanged. The walker is
-   the seam where future write-capable operators declare their access
-   locally, without callers needing to enumerate them. *)
+   in it needs. [Insert], [Create_table] and [Drop_table] write; every other
+   operator threads its inputs' access through unchanged. *)
 let rec required_access = function
   | Scan _ -> `Read
   | Restrict { input; _ } -> required_access input
@@ -48,7 +46,7 @@ let column_names (row_kind : Row.kind) =
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Mirrors [Physical.format_at]: one header line per operator, inputs
-   indented one level deeper, [Scan] as the only nullary leaf. Long, like
+   indented one level deeper. Long, like
    [Physical.format_at], because it is one dispatch over the constructors,
    each arm a single [fprintf] tailored to its operator's parameters. *)
 let rec format_at formatter indent plan =

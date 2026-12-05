@@ -31,8 +31,8 @@ type t =
       (** [CrossProduct { left; right }] is the cartesian product (×) of the two
           inputs: every (left, right) row pair. The result schema is [left]'s
           fields followed by [right]'s, with qualifiers preserved. The output
-          [primary_key] is empty: derived relations don't carry PK information
-          at this point in the project. *)
+          [primary_key] is empty: derived relations currently don't carry PK
+          information. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] is a relation given directly by its
           contents, with the row kind declared up front. Each row in [rows] is a
@@ -120,7 +120,7 @@ val format : Format.formatter -> t -> unit
     further than the operator itself. Operators render their name followed by
     their distinguishing parameters in parentheses ([Scan(table)],
     [Restrict(predicate)], [Project(columns)],
-    [RelationLiteral(columns=..., rows=N)], [Insert(table)]); [CrossProduct]
-    renders bare for the same reason its physical counterpart does. The output
+    [RelationLiteral(columns=..., rows=N)], [Insert(table)]). Operators with no
+    parameters, such as [CrossProduct], render bare. The output
     is for EXPLAIN-style debug printing -- the [--show-logical] flag on the
     binary is the primary consumer. *)

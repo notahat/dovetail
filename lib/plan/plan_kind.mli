@@ -1,9 +1,10 @@
-(** The static kind of a logical sub-plan, as {!Typecheck} sees it.
+(** The static kind of a logical sub-plan.
 
     {!Typecheck} needs to know what each operator's input yields before it can
     check the operator: a scalar, a row, a relation or a type, and that value's
-    shape. This module derives that from a {!Logical.t} and a catalog snapshot,
-    without running anything.
+    shape. {!Simplify} needs the same to decide where a restrict can move. This
+    module derives that from a {!Logical.t} and a catalog snapshot, without
+    running anything.
 
     Derivation is best-effort and never fails. When a sub-plan has errors of its
     own (a scan of a missing table, a [project] of an unknown column or onto a

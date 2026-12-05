@@ -20,13 +20,12 @@ val translate :
 (** [translate ~catalog plan] rewrites [plan] into an equivalent physical plan.
 
     Relation-tree rewrites: [Scan] maps to [FullScan]; [Restrict] to [Filter];
-    [Project] to [Project]; [CrossProduct] to [CrossProduct]. The first
-    non-structural rewrite is [Restrict (CrossProduct (L, R), pred)] ->
-    [NestedLoopJoin (L, R, pred)]. The [IndexLookup] rewrite on
-    [Restrict (Scan t, pk = K)] is why the catalog handle is needed. It also
-    works when [t] is renamed, giving a [Requalify] over the [IndexLookup]. The
-    key must then be bare or have the new qualifier: in a subquery, [t]'s own
-    name can mean an enclosing row.
+    [Project] to [Project]; [CrossProduct] to [CrossProduct].
+    [Restrict (Scan t, pk = K)] becomes an [IndexLookup]. It also works when
+    [t] is renamed, giving a [Requalify] over the [IndexLookup]. The key must
+    then be bare or have the new qualifier: in a subquery, [t]'s own name can
+    mean an enclosing row. [Restrict (CrossProduct (L, R), pred)] becomes a
+    join, as described below.
 
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the
@@ -48,7 +47,10 @@ val translate :
     kinds of the tables involved, so [translate] then raises [Failure] as
     {!Physical.kind_of} does.
 
-    A join's key is the first conjunct of [pred] that is an equality between a
-    column of each side. The other conjuncts go in a [Filter] above the join.
+    A join is an [IndexedNestedLoopJoin] if a conjunct of [pred] equates one
+    side's single-column [Int64] primary key with a column of the other side.
+    Otherwise it's a [HashJoin] if a conjunct equates a column of each side,
+    and a [NestedLoopJoin] if none does. The conjunct a join uses is its key;
+    the other conjuncts go in a [Filter] above the join.
     Moving the parts of [pred] that use only one input down onto that input is
     {!Simplify}'s job. *)

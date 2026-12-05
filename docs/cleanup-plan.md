@@ -25,7 +25,8 @@ it a placeholder and describes the RA parser's error as it used to be.
 
 ## 2. Sweep stale and historical docs
 
-Docs only, so no tests.
+Docs only, so no tests. In two commits: 2a for `plan` and `core`, 2b for
+`execution`. **2a is done.**
 
 - `translate.mli`: `translate`'s doc says the first non-structural rewrite
   gives a `NestedLoopJoin`, and that `IndexLookup` is why the catalog is

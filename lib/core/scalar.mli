@@ -1,6 +1,6 @@
 (** Database values.
 
-    [Scalar.value] is a runtime value -- one of the v1 supported types carrying
+    [Scalar.value] is a runtime value: one of the supported types, carrying
     its payload. [Scalar.kind] is the static tag used in schemas to declare the
     type of a column. The two are deliberately separated so schemas can be
     described without committing to any particular value.
@@ -28,8 +28,7 @@ type kind = Int64 | String | Bool
 type value = Int64 of int64 | String of string | Bool of bool
 
 val kind_of : value -> kind
-(** [kind_of value] returns the static {!kind} that classifies [value]. Used
-    when checking that two terms in a comparison have agreeing kinds. *)
+(** [kind_of value] returns the static {!kind} that classifies [value]. *)
 
 val kind_to_string : kind -> string
 (** Render a kind as its surface-syntax keyword: [int64], [string] or [bool].
