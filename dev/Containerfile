@@ -18,10 +18,12 @@
 FROM ocaml/opam:debian-13-ocaml-5.5
 
 # liblmdb-dev and pkg-config are dovetail's own build needs, as in the
-# top-level Dockerfile. curl fetches the Rex install script.
+# top-level Dockerfile. curl fetches the Rex install script. jq is for the
+# formatting hooks in .claude/settings.json, which read the edited file's
+# path from JSON.
 RUN sudo apt-get update \
  && sudo apt-get install -y --no-install-recommends \
-      openssh-server liblmdb-dev pkg-config curl ca-certificates \
+      openssh-server liblmdb-dev pkg-config curl ca-certificates jq \
  && sudo rm -rf /var/lib/apt/lists/*
 
 # The install script adds Rex's apt repository and installs the `rex`
