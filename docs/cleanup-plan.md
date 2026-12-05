@@ -1,6 +1,6 @@
 # Cleanups after query optimisation: implementation plan
 
-Status: steps 1 to 3 are done.
+Status: steps 1 to 4 are done.
 Steps marked **Done** are complete.
 
 A review of `lib/` after the query optimisation work, looking for changes
@@ -112,6 +112,9 @@ Pure refactors, covered by the existing tests.
   reference, ignoring their kinds, so it uses `Repeats.remove_by`.
 - `Typecheck_error.Unknown_table`: `render` matches on `operator =
   "insert"`. Split it into a constructor per operator.
+
+  **Done**, as `Scan_unknown_table` and `Insert_unknown_table`, so step 4
+  is done.
 
 ## 5. Tidy `execution`
 

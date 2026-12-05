@@ -81,7 +81,7 @@ let check_source_columns ~table_name ~target_kind ~source_row_kind =
 let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
     ~is_source_clean : Typecheck_error.t list =
   match List.assoc_opt table catalog.relation_kinds with
-  | None -> [ Unknown_table { operator = "insert"; table_name = table } ]
+  | None -> [ Insert_unknown_table { table_name = table } ]
   | Some target_kind -> (
       let check_source_row_kind source_row_kind =
         if is_source_clean then

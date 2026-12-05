@@ -128,7 +128,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
   | Scan { table } -> (
       match List.assoc_opt table catalog.relation_kinds with
       | Some _ -> []
-      | None -> [ Unknown_table { operator = "scan"; table_name = table } ])
+      | None -> [ Scan_unknown_table { table_name = table } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
   | Row_literal _ | Relation_type_literal _ | Row_type_literal _ | Tables -> []

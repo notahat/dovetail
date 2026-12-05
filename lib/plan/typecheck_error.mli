@@ -87,12 +87,12 @@ type t =
           becomes the renderer's prefix; [expression] is the whole offending
           predicate, kept for tools that want the detail even though the
           renderer does not name it. *)
-  | Unknown_table of { operator : string; table_name : string }
-      (** A query refers to a table that does not exist in the catalog snapshot.
-          [operator] names the user-facing operator the reference appears in
-          ([{"scan"}] for a source table, [{"insert"}] for an insert target) and
-          becomes the renderer's prefix; [table_name] is the missing table's
-          name. *)
+  | Scan_unknown_table of { table_name : string }
+      (** A query reads from a table that does not exist in the catalog
+          snapshot. *)
+  | Insert_unknown_table of { table_name : string }
+      (** An insert targets a table that does not exist in the catalog snapshot.
+      *)
   | Drop_table_unknown of { table_name : string }
       (** A [Drop_table] names a table that does not exist in the catalog
           snapshot. *)

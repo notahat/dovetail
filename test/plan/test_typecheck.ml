@@ -210,10 +210,10 @@ let test_insert_skips_column_checks_when_the_source_has_errors () =
     Insert { table = "orders"; source = Scan { table = "ghost" } }
   in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the source's error" expected errors
@@ -223,17 +223,17 @@ let test_insert_into_unknown_table_reports_structured_error () =
     insert_literal ~table:"widgets" ~pairs:[ ("id", Scalar.Int64 1L) ]
   in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "insert"; table_name = "widgets" } ]
+    [ Insert_unknown_table { table_name = "widgets" } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unknown insert target" expected errors
 
 let test_unknown_table_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Unknown_table { operator = "insert"; table_name = "widgets" }
+    Insert_unknown_table { table_name = "widgets" }
   in
   Alcotest.(check string)
     "rendered insert-target unknown-table error"
@@ -242,18 +242,16 @@ let test_unknown_table_renders_with_insert_prefix () =
 let test_scan_of_unknown_table_reports_structured_error () =
   let plan : Logical.t = Scan { table = "ghost" } in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unknown scan target" expected errors
 
 let test_unknown_table_renders_with_scan_prefix () =
-  let error : Typecheck.error =
-    Unknown_table { operator = "scan"; table_name = "ghost" }
-  in
+  let error : Typecheck.error = Scan_unknown_table { table_name = "ghost" } in
   Alcotest.(check string)
     "rendered scan unknown-table error" "scan: unknown table \"ghost\""
     (Typecheck.render error)
@@ -1366,10 +1364,10 @@ let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
     Create_table { table_name = "widgets"; source = Scan { table = "ghost" } }
   in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the source's error" expected errors
@@ -1559,10 +1557,10 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
 let test_exists_reports_errors_inside_its_subquery () =
   let plan = users_where_exists (Scan { table = "missing" }) in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "missing" } ]
+    [ Scan_unknown_table { table_name = "missing" } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error" expected errors
 
@@ -1726,10 +1724,10 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
       (Scan { table = "missing" })
   in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "missing" } ]
+    [ Scan_unknown_table { table_name = "missing" } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
 
@@ -1799,10 +1797,10 @@ let test_only_has_the_type_of_its_attribute () =
 let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
   let plan = users_where_equals_only "id" (Scan { table = "missing" }) in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "missing" } ]
+    [ Scan_unknown_table { table_name = "missing" } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
 
@@ -2237,10 +2235,10 @@ let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
 let test_restrict_over_an_unknown_table_reports_only_that () =
   let plan = restrict_users_id_is_one (Scan { table = "ghost" }) in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the scan's error" expected errors
@@ -2254,10 +2252,10 @@ let test_project_over_an_unknown_table_reports_only_that () =
       }
   in
   let expected : Typecheck.error list =
-    [ Unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unknown_table error"
+  | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the scan's error" expected errors
