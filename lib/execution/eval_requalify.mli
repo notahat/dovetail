@@ -18,6 +18,12 @@ val requalify_row_kind : qualifier:string -> Row.kind -> Row.kind
     Pre: no two fields of [row_kind] share a bare name. {!Plan.Typecheck} checks
     this; a violation fails with [assert false]. *)
 
+val requalify_relation_kind : qualifier:string -> Relation.kind -> Relation.kind
+(** [requalify_relation_kind ~qualifier kind] replaces every qualifier in
+    [kind], in its fields and its key alike, with [qualifier].
+    {!Eval_create_table} uses it to qualify a new table's columns by the table's
+    name. Has the same precondition as {!requalify_row_kind}. *)
+
 val evaluate :
   eval:('perm, 'a) Eval_recurse.eval ->
   'perm Eval_context.t ->

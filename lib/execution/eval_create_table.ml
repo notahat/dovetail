@@ -7,13 +7,10 @@ open Dovetail_core
    and return it. *)
 let create_new_table ({ environment; transaction; _ } : _ Eval_context.t)
     ~table_name source_kind =
-  match Relation.requalify_kind ~qualifier:table_name source_kind with
-  | Ok target_kind ->
-      Storage.Table.create environment transaction ~table_name target_kind
-  | Error _ ->
-      (* Typecheck rejects a [Create_table] whose columns repeat a bare
-         name. *)
-      assert false
+  let target_kind =
+    Eval_requalify.requalify_relation_kind ~qualifier:table_name source_kind
+  in
+  Storage.Table.create environment transaction ~table_name target_kind
 
 (* Evaluate [source], then create [table_name] from what it yields: an empty
    table for a relation type, or a seeded one for a relation. A relation's rows

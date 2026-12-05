@@ -139,6 +139,9 @@ Pure refactors, covered by the existing tests.
   stored table.
 - `Eval_requalify` and `Eval_create_table` both unwrap a requalified kind
   with the same `assert false`. Export one relation-level helper.
+
+  **Done**, as `Eval_requalify.requalify_relation_kind`, beside its
+  `requalify_row_kind`.
 - `Table_access.build_table_relation` has one caller, `Eval_full_scan`.
   Move it there.
 
