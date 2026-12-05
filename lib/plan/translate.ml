@@ -65,22 +65,24 @@ let scanned_table (input : Logical.t) =
    over [plan] is translated with it, to mark its subqueries. *)
 let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
 
-(* [input] filtered by the conjuncts left over from a rewrite, or [input]
-   itself if there are none. [translate_predicate] turns them into a physical
-   expression, given the row kind they're evaluated against: [input]'s. *)
-let filter_by ~translate_predicate ~catalog conjuncts (input : Physical.t) :
+(* [input] filtered by the logical [predicate]. [translate_predicate] turns
+   [predicate] into a physical expression, given the row kind it's evaluated
+   against: [input]'s. *)
+let filter ~translate_predicate ~catalog predicate (input : Physical.t) :
     Physical.t =
+  Filter
+    {
+      input;
+      predicate =
+        translate_predicate ~row_kind:(lazy_row_kind ~catalog input) predicate;
+    }
+
+(* [input] filtered by the conjuncts left over from a rewrite, or [input]
+   itself if there are none. [translate_predicate] is as for [filter]. *)
+let filter_by ~translate_predicate ~catalog conjuncts input =
   match Expression.build_conjunction conjuncts with
   | None -> input
-  | Some predicate ->
-      Filter
-        {
-          input;
-          predicate =
-            translate_predicate
-              ~row_kind:(lazy_row_kind ~catalog input)
-              predicate;
-        }
+  | Some predicate -> filter ~translate_predicate ~catalog predicate input
 
 (* Rewrite rule: collapse [Restrict (input, predicate)] into an [IndexLookup]
    when [input] is a table, renamed or not, and [predicate] contains an
@@ -90,7 +92,7 @@ let filter_by ~translate_predicate ~catalog conjuncts (input : Physical.t) :
    when any precondition fails (not a table, no catalog entry, composite or
    non-[Int64] PK, no PK-equality conjunct); the caller then falls back to a
    [Filter] over the translated input. [translate_predicate] is as for
-   [filter_by].
+   [filter].
 
    With two PK-equalities, the first becomes the lookup and the other stays
    in the [Filter], which checks it against the row found. That's correct
@@ -225,9 +227,10 @@ type indexed_join_match = {
   inner_position : [ `Left | `Right ];
 }
 
-(* Match a single conjunct against the left/right candidates, applying
-   the "both sides of the equality match" tiebreaker (prefer right as
-   inner). [left] and [right] are the two sides already translated.
+(* Match a single conjunct against the left/right candidates. When both
+   match, the right side is the inner, so the outer side keeps the logical
+   [CrossProduct]'s column order. [left] and [right] are the two sides
+   already translated.
 
    A candidate matches only when the probe column is one of the other
    side's own columns, as [has_column] reports. The column could instead
@@ -245,17 +248,13 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
             Some (inner, outer_key_column)
         | Some _ | None -> None)
   in
-  match
-    ( try_candidate left_candidate ~outer:right,
-      try_candidate right_candidate ~outer:left )
-  with
-  | Some _, Some (inner, outer_key_column) ->
+  match try_candidate right_candidate ~outer:left with
+  | Some (inner, outer_key_column) ->
       Some { outer = left; inner; outer_key_column; inner_position = `Right }
-  | Some (inner, outer_key_column), None ->
-      Some { outer = right; inner; outer_key_column; inner_position = `Left }
-  | None, Some (inner, outer_key_column) ->
-      Some { outer = left; inner; outer_key_column; inner_position = `Right }
-  | None, None -> None
+  | None ->
+      try_candidate left_candidate ~outer:right
+      |> Option.map (fun (inner, outer_key_column) ->
+          { outer = right; inner; outer_key_column; inner_position = `Left })
 
 (* Rewrite rule: collapse [Restrict (CrossProduct(left, right), predicate)]
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
@@ -274,7 +273,7 @@ let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
    outer side preserves the logical [CrossProduct]'s column order.
    [left] and [right] are the sides already translated, so each is
    translated only once however the match goes. [translate_predicate] is as
-   for [filter_by]. *)
+   for [filter]. *)
 let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
     ~predicate =
   let left_candidate = inner_candidate ~catalog left in
@@ -339,7 +338,7 @@ let try_hash_join_key ~catalog ~left ~right (conjunct : Logical.t Expression.t)
    side. The first such equality is the key, and any other conjuncts go in a
    [Filter] above the join, where they see the same combined row a nested
    loop's predicate would. Returns [None] when there's no such equality.
-   [translate_predicate] is as for [filter_by]. *)
+   [translate_predicate] is as for [filter]. *)
 let rewrite_hash_join ~translate_predicate ~catalog ~left ~right ~predicate =
   match
     find_first_conjunct
@@ -376,7 +375,8 @@ let translate_join ~translate_predicate ~catalog ~left ~right ~predicate :
             {
               left;
               right;
-              predicate = translate_predicate ~row_kind:joined_row_kind predicate;
+              predicate =
+                translate_predicate ~row_kind:joined_row_kind predicate;
             })
 
 (* How often a subquery whose plan is [plan] needs to run, in an expression
@@ -395,15 +395,14 @@ let subquery_runs ~catalog ~row_kind plan : Physical.runs =
       in
       if List.exists names_the_row outer_references then Once_per_row else Once
 
-let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
+let rec translate ~catalog (plan : Logical.t) : Physical.t =
   let translate_predicate = translate_predicate ~catalog in
   match plan with
   | Scan { table } -> FullScan { table }
   (* A join: must precede the general [Restrict] case below. *)
   | Restrict { input = CrossProduct { left; right }; predicate } ->
       translate_join ~translate_predicate ~catalog
-        ~left:(translate_relation ~catalog left)
-        ~right:(translate_relation ~catalog right)
+        ~left:(translate ~catalog left) ~right:(translate ~catalog right)
         ~predicate
   (* Use a key lookup if [input] is a table and [predicate] gives its key;
      otherwise, filter [input]. *)
@@ -413,28 +412,19 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
       with
       | Some plan -> plan
       | None ->
-          let input = translate_relation ~catalog input in
-          Filter
-            {
-              input;
-              predicate =
-                translate_predicate
-                  ~row_kind:(lazy_row_kind ~catalog input)
-                  predicate;
-            })
+          filter ~translate_predicate ~catalog predicate
+            (translate ~catalog input))
   | Project { input; columns } ->
-      Project { input = translate_relation ~catalog input; columns }
+      Project { input = translate ~catalog input; columns }
   | CrossProduct { left; right } ->
       CrossProduct
-        {
-          left = translate_relation ~catalog left;
-          right = translate_relation ~catalog right;
-        }
+        { left = translate ~catalog left; right = translate ~catalog right }
   | Relation_literal { kind; rows } -> Relation_literal { kind; rows }
-  | Insert { table; source } -> translate_insert ~catalog ~table ~source
+  | Insert { table; source } ->
+      Insert { table; source = translate ~catalog source }
   | Requalify { input; qualifier } ->
-      Requalify { input = translate_relation ~catalog input; qualifier }
-  | Type_op { input } -> Type_op { input = translate_relation ~catalog input }
+      Requalify { input = translate ~catalog input; qualifier }
+  | Type_op { input } -> Type_op { input = translate ~catalog input }
   | Expression expression ->
       (* A whole query that is an expression is read outside any row. *)
       Expression (translate_predicate ~row_kind:(lazy []) expression)
@@ -443,7 +433,7 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
   | Row_type_literal row_kind -> Row_type_literal row_kind
   | Drop_table { table_name } -> Drop_table { table_name }
   | Create_table { table_name; source } ->
-      Create_table { table_name; source = translate_relation ~catalog source }
+      Create_table { table_name; source = translate ~catalog source }
   | Tables -> Tables
 
 (* [predicate] with its subqueries translated, each marked with how often it
@@ -452,14 +442,6 @@ let rec translate_relation ~catalog (plan : Logical.t) : Physical.t =
 and translate_predicate ~catalog ~row_kind predicate =
   Expression.map_subqueries
     (fun subquery : Physical.subquery ->
-      let plan = translate_relation ~catalog subquery in
+      let plan = translate ~catalog subquery in
       { plan; runs = subquery_runs ~catalog ~row_kind plan })
     predicate
-
-(* Translate the source; the target's existence and column / kind discipline
-   are [Typecheck]'s responsibility, so there's nothing for Translate to
-   re-validate here. *)
-and translate_insert ~catalog ~table ~source : Physical.t =
-  Insert { table; source = translate_relation ~catalog source }
-
-let translate = translate_relation

@@ -75,6 +75,8 @@ Pure refactors, covered by the existing tests.
   does. Share one helper.
 - Inline `translate_insert`, and name the recursive function `translate`
   rather than aliasing `translate_relation`.
+
+  **Done**, as `filter` beside `filter_by`.
 - Consider matching the point lookup on the translated input, as the
   indexed join does, so there's one way of recognising "a table, maybe
   renamed" (`scanned_table` and `inner_candidate`). Do this as its own
