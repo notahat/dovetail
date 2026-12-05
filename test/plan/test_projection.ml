@@ -25,14 +25,17 @@ let key_names kind =
 
 let users_rows = expected_users_rows
 
-(* Resolve a projection of [references], each keeping its name, against the
-   [users] kind. *)
-let resolve_users references =
-  Projection.resolve users_kind (Projection.of_references references)
+(* The kind of a projection of [references] from [users], each keeping its
+   name. *)
+let projected_users_kind references =
+  Projection.result_kind users_kind (Projection.of_references references)
 
-(* Apply [projection] to every fixture row and return the projected rows. *)
-let project_users projection =
-  let _projected_kind, project_row = resolve_users projection in
+(* Project [references] from every fixture row and return the projected rows. *)
+let project_users references =
+  let project_row =
+    Projection.project_row users_kind.row_kind
+      (Projection.of_references references)
+  in
   List.map project_row users_rows
 
 let test_single_column_projection () =
@@ -113,8 +116,9 @@ let test_projection_accepts_qualified_column () =
     "qualified projection yields the same rows" expected rows
 
 let test_projected_kind_has_requested_fields () =
-  let projected_kind, _project_row =
-    resolve_users [ row_column_reference "email"; row_column_reference "id" ]
+  let projected_kind =
+    projected_users_kind
+      [ row_column_reference "email"; row_column_reference "id" ]
   in
   let field_names =
     List.map (fun (field : Row.field) -> field.name) projected_kind.row_kind
@@ -129,9 +133,7 @@ let test_projected_kind_has_requested_fields () =
     (field_kinds = ([ String; Int64 ] : Scalar.kind list))
 
 let test_projected_kind_preserves_qualifiers () =
-  let projected_kind, _project_row =
-    resolve_users [ row_column_reference "name" ]
-  in
+  let projected_kind = projected_users_kind [ row_column_reference "name" ] in
   let qualifiers =
     List.map
       (fun (field : Row.field) -> field.qualifier)
@@ -141,23 +143,23 @@ let test_projected_kind_preserves_qualifiers () =
     "qualifier is preserved" [ Some "users" ] qualifiers
 
 let test_keeps_the_key_when_the_key_attribute_is_projected () =
-  let projected_kind, _project_row =
-    resolve_users [ row_column_reference "id"; row_column_reference "name" ]
+  let projected_kind =
+    projected_users_kind
+      [ row_column_reference "id"; row_column_reference "name" ]
   in
   Alcotest.(check (list string))
     "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_keeps_the_key_when_the_projection_reorders_attributes () =
-  let projected_kind, _project_row =
-    resolve_users [ row_column_reference "email"; row_column_reference "id" ]
+  let projected_kind =
+    projected_users_kind
+      [ row_column_reference "email"; row_column_reference "id" ]
   in
   Alcotest.(check (list string))
     "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_drops_the_key_when_the_key_attribute_is_left_out () =
-  let projected_kind, _project_row =
-    resolve_users [ row_column_reference "name" ]
-  in
+  let projected_kind = projected_users_kind [ row_column_reference "name" ] in
   Alcotest.(check int)
     "no refinements" 0
     (List.length projected_kind.refinements)
@@ -167,8 +169,8 @@ let renamed name new_name : Projection.item =
   { attribute = row_column_reference name; new_name = Some new_name }
 
 let test_renames_an_attribute_keeping_its_qualifier () =
-  let projected_kind, _project_row =
-    Projection.resolve users_kind [ renamed "name" "full_name" ]
+  let projected_kind =
+    Projection.result_kind users_kind [ renamed "name" "full_name" ]
   in
   Alcotest.(check (list (pair (option string) string)))
     "renamed field"
@@ -178,8 +180,8 @@ let test_renames_an_attribute_keeping_its_qualifier () =
        projected_kind.row_kind)
 
 let test_renaming_the_key_attribute_renames_the_key () =
-  let projected_kind, _project_row =
-    Projection.resolve users_kind
+  let projected_kind =
+    Projection.result_kind users_kind
       [
         renamed "id" "user_id";
         { attribute = row_column_reference "name"; new_name = None };
@@ -200,16 +202,16 @@ let test_drops_the_key_when_only_its_namesake_is_projected () =
         [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
     }
   in
-  let projected_kind, _project_row =
-    Projection.resolve kind
+  let projected_kind =
+    Projection.result_kind kind
       (Projection.of_references
          [ qualified_row_column_reference ~qualifier:"orders" ~name:"id" ])
   in
   Alcotest.(check (list string)) "no key" [] (key_names projected_kind)
 
 let test_keeps_the_key_under_its_own_name_when_also_projected_renamed () =
-  let projected_kind, _project_row =
-    Projection.resolve users_kind
+  let projected_kind =
+    Projection.result_kind users_kind
       [
         { attribute = row_column_reference "id"; new_name = None };
         renamed "id" "other";
@@ -219,8 +221,8 @@ let test_keeps_the_key_under_its_own_name_when_also_projected_renamed () =
     "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_renamed_attribute_takes_its_value_from_the_input () =
-  let _projected_kind, project_row =
-    Projection.resolve users_kind [ renamed "name" "full_name" ]
+  let project_row =
+    Projection.project_row users_kind.row_kind [ renamed "name" "full_name" ]
   in
   Alcotest.(check row_list_testable)
     "first row"
@@ -272,7 +274,7 @@ let test_format_empty_projection_renders_empty_string () =
 let () =
   Alcotest.run "projection"
     [
-      ( "resolve",
+      ( "result_kind and project_row",
         [
           Alcotest.test_case "single column projection" `Quick
             test_single_column_projection;

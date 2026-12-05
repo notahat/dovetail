@@ -135,7 +135,7 @@ type t =
       (** [Project { input; columns }] yields the rows from [input] narrowed to
           the named [columns], in the order given. The output keeps the input's
           primary key when every key column is among [columns], and has none
-          otherwise; see {!Projection.resolve}. *)
+          otherwise; see {!Projection.result_kind}. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] yields a relation whose row kind is
           declared up front. Each row in [rows] is a list of values in the order

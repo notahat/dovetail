@@ -228,10 +228,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
       | `Right -> concatenated_kind outer_row_kind inner_row_kind)
   | Insert _ -> Result_kind.insert
   | Project { input; columns } ->
-      let projected_kind, _project_row =
-        Projection.resolve (kind_of ~catalog input) columns
-      in
-      projected_kind
+      Projection.result_kind (kind_of ~catalog input) columns
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. The [Type_op] evaluator handles a row

@@ -4,7 +4,7 @@
     optional new name. Both {!Logical.Project} and {!Physical.Project} carry a
     [Projection.t]; columns are referred to by name (and optional qualifier) so
     the IR stays human-readable for debugging. Mapping references to row
-    positions is an executor concern, handled by {!resolve}. *)
+    positions is an executor concern, handled by {!project_row}. *)
 
 open Dovetail_core
 
@@ -36,23 +36,29 @@ val format : Format.formatter -> t -> unit
     printing -- {!Physical.format} renders a [Project] operator's [columns]
     parameter through this function. *)
 
-val resolve : Relation.kind -> t -> Relation.kind * (Row.value -> Row.value)
-(** [resolve input_kind columns] returns the projected {!Relation.kind} together
-    with a closure that builds the projected row.
+val result_kind : Relation.kind -> t -> Relation.kind
+(** [result_kind input_kind columns] is the kind of projecting [columns] from a
+    relation of kind [input_kind].
 
-    {!Plan.Typecheck} is the home for column resolution and duplicate-column
-    detection; callers are expected to have run it. [resolve] does no validation
-    of its own -- it looks each reference up against [input_kind.row_kind] and
-    captures the field-order position so the per-row closure does only
-    [List.length columns] array indexes.
-
-    The returned kind has its [row_kind] in the order requested by [columns],
-    each field carrying the kind and qualifier it had in [input_kind] and its
-    new name, if any. It keeps the input's key when every key attribute is among
-    [columns], since the projected rows are then still unique on it, and has no
-    key otherwise. A kept key names each key attribute as the result does, using
-    the first occurrence when an attribute is projected more than once.
+    Its [row_kind] is in the order requested by [columns], each field carrying
+    the kind and qualifier it had in [input_kind] and its new name, if any. It
+    keeps the input's key when every key attribute is among [columns], since the
+    projected rows are then still unique on it, and has no key otherwise. A kept
+    key names each key attribute as the result does, using the first occurrence
+    when an attribute is projected more than once.
 
     Pre: every reference in [columns] resolves uniquely against [input_kind].
-    {!Plan.Typecheck} checks this; [resolve] fails with [assert false] if a
-    reference doesn't resolve. *)
+    {!Plan.Typecheck} checks this, and also rejects a result that repeats an
+    attribute; [result_kind] fails with [assert false] if a reference doesn't
+    resolve. *)
+
+val project_row : Row.kind -> t -> Row.value -> Row.value
+(** [project_row input_row_kind columns row] is [row], a row of kind
+    [input_row_kind], cut down to [columns] in their order.
+
+    Apply the first two arguments once and reuse the result for every row: the
+    partial application looks each column up, so each row then costs only
+    [List.length columns] array indexes.
+
+    Pre: as for {!result_kind}, every reference in [columns] resolves uniquely
+    against [input_row_kind]. *)

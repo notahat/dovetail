@@ -116,8 +116,8 @@ let check_column_references ~operator ~row_kind references : error list =
 
 (* Errors in projecting [columns] from a relation of kind [input_kind]: each
    column must resolve, and the result must not repeat an attribute.
-   [Projection.resolve] needs every reference to resolve, so the result is
-   only checked for repeats when they all do. *)
+   [Projection.result_kind] needs every reference to resolve, so the result
+   is only checked for repeats when they all do. *)
 let check_project ~(input_kind : Relation.kind) columns : error list =
   match
     check_column_references ~operator:"project" ~row_kind:input_kind.row_kind
@@ -125,7 +125,7 @@ let check_project ~(input_kind : Relation.kind) columns : error list =
   with
   | _ :: _ as column_errors -> column_errors
   | [] ->
-      let result_kind, _project_row = Projection.resolve input_kind columns in
+      let result_kind = Projection.result_kind input_kind columns in
       check_duplicate_columns ~operator:"project" result_kind.row_kind
 
 (* Post-order walk: gather errors from each subtree, then add any errors

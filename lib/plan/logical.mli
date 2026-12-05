@@ -26,7 +26,7 @@ type t =
       (** [Project { input; columns }] narrows [input] to the named [columns],
           in the order given. Mirrors π in the relational algebra. The output
           keeps the input's primary key when every key column is among
-          [columns], and has none otherwise; see {!Projection.resolve}. *)
+          [columns], and has none otherwise; see {!Projection.result_kind}. *)
   | CrossProduct of { left : t; right : t }
       (** [CrossProduct { left; right }] is the cartesian product (×) of the two
           inputs: every (left, right) row pair. The result schema is [left]'s

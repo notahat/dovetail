@@ -101,6 +101,8 @@ Pure refactors, covered by the existing tests.
 - `Projection.resolve` returns a kind and a row projector, but only
   `Eval_project` uses the projector. Split it into `result_kind` and a
   projector.
+
+  **Done**, as `result_kind` and `project_row`.
 - "Keep the first of each" is written four times (`relation_kind_check`
   twice, `plan_kind`, `outer_references`), and "list the repeats" twice
   (`relation_kind_check`, `typecheck`'s `check_duplicate_columns`). Share

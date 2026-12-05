@@ -66,18 +66,20 @@ let surviving_refinements (input_kind : Relation.kind) resolved =
         Some (Relation.Primary_key (List.filter_map Fun.id result_references)))
     input_kind.refinements
 
-let resolve (input_kind : Relation.kind) columns =
+let result_kind (input_kind : Relation.kind) columns : Relation.kind =
   let resolved = List.map (resolve_item input_kind.row_kind) columns in
+  {
+    row_kind = List.map (fun item -> item.output_field) resolved;
+    refinements = surviving_refinements input_kind resolved;
+  }
+
+(* The positions are worked out before taking [row], so a partial application
+   resolves the columns once and each row only indexes into an array. *)
+let project_row input_row_kind columns =
   let positions =
-    Array.of_list (List.map (fun item -> item.position) resolved)
+    columns
+    |> List.map (fun item -> (resolve_item input_row_kind item).position)
+    |> Array.of_list
   in
-  let projected_kind : Relation.kind =
-    {
-      row_kind = List.map (fun item -> item.output_field) resolved;
-      refinements = surviving_refinements input_kind resolved;
-    }
-  in
-  let project_row (row : Row.value) : Row.value =
+  fun (row : Row.value) : Row.value ->
     Array.map (fun position -> row.(position)) positions
-  in
-  (projected_kind, project_row)

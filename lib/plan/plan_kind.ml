@@ -79,7 +79,7 @@ and derive_relation ~catalog plan : Relation.kind =
   | Relation kind -> kind
   | Scalar _ | Row _ | Kind _ -> empty_relation_kind
 
-(* A [Project]'s kind, which [Projection.resolve] computes only when every
+(* A [Project]'s kind, which [Projection.result_kind] computes only when every
    reference resolves; otherwise the empty kind. A result attribute that
    repeats an earlier one's qualifier and name is dropped, so later lookups
    find each attribute exactly once. *)
@@ -91,7 +91,7 @@ and derive_projection ~catalog ~input ~columns : Relation.kind =
   if not (List.for_all resolves (Projection.references columns)) then
     empty_relation_kind
   else
-    let projected_kind, _project_row = Projection.resolve input_kind columns in
+    let projected_kind = Projection.result_kind input_kind columns in
     let add_if_new row_kind field =
       if has_same_column row_kind field then row_kind else row_kind @ [ field ]
     in
