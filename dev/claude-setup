@@ -1,0 +1,25 @@
+#!/bin/sh
+# Prepares Claude Code's config directory for `opam`. Runs as `opam` on
+# every container start and is safe to repeat.
+#
+# The config directory is a volume, so login and settings survive
+# restarts. The global CLAUDE.md and the dune-watcher skill are symlinks
+# into the Mac's dotfiles, mounted read-only at /home/opam/dotfiles-claude,
+# so edits on the Mac show up here. settings.json is copied only when
+# missing, so changes made inside the container are kept.
+set -eu
+
+dotfiles=/home/opam/dotfiles-claude
+
+mkdir -p "$CLAUDE_CONFIG_DIR/skills"
+ln -sfn "$dotfiles/CLAUDE.md" "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+ln -sfn "$dotfiles/skills/dune-watcher" "$CLAUDE_CONFIG_DIR/skills/dune-watcher"
+
+if [ ! -f "$CLAUDE_CONFIG_DIR/settings.json" ]; then
+  cp /usr/local/share/dovetail-dev/claude-settings.json \
+    "$CLAUDE_CONFIG_DIR/settings.json"
+fi
+
+# Installs the rex skill and its session-start hook into
+# $CLAUDE_CONFIG_DIR, updating them when Rex is newer.
+rex skill setup --agent claude

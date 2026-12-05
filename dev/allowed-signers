@@ -1,0 +1,2 @@
+# Keys git trusts when verifying signatures, via gpg.ssh.allowedSignersFile.
+pete@notahat.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA2BA/e0q3tXws2U27FUJYj0x+Td0muwZMdJtpJu5lAi

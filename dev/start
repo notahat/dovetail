@@ -1,0 +1,38 @@
+#!/bin/sh
+# Starts the dovetail dev container in the background, listening for ssh
+# on localhost:2222. Build the image first (see dev/Containerfile).
+#
+# The 1Password ssh agent is forwarded into the container, so git there
+# can sign commits with your key; each signature asks for Touch ID. The
+# Mac's own SSH_AUTH_SOCK isn't used because ssh reaches 1Password through
+# IdentityAgent in ~/.ssh/config, not through that variable.
+#
+# `_build` gets a volume of its own inside the container, hiding the Mac's
+# `_build`: Linux and macOS build output can't share a directory.
+#
+# Claude Code's config lives on its own volume. Your dotfiles' Claude
+# directory is mounted read-only for the global CLAUDE.md and skills (see
+# dev/claude-setup), and this project's memory directory is shared with
+# the Mac, read-write, so both sides keep one memory. Claude names that
+# directory after the project path with each "/" turned into "-".
+set -eu
+
+project_dir=$(cd "$(dirname "$0")/.." && pwd)
+onepassword_agent="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+memory_key=$(printf '%s' "$project_dir" | tr / -)
+memory_dir="$HOME/.claude/projects/$memory_key/memory"
+container_memory_dir="/home/opam/.claude/projects/$memory_key/memory"
+
+SSH_AUTH_SOCK="$onepassword_agent" exec container run \
+  --detach --rm --name dovetail-dev \
+  --memory 4G \
+  --ssh \
+  --publish 127.0.0.1:2222:22 \
+  --volume "$project_dir:$project_dir" \
+  --volume "dovetail-dev-build:$project_dir/_build" \
+  --env "DOVETAIL_BUILD_DIR=$project_dir/_build" \
+  --volume dovetail-dev-host-keys:/etc/ssh/host-keys \
+  --volume dovetail-dev-claude:/home/opam/.claude \
+  --mount "type=bind,source=$HOME/.dotfiles/config/claude,target=/home/opam/dotfiles-claude,readonly" \
+  --volume "$memory_dir:$container_memory_dir" \
+  dovetail-dev

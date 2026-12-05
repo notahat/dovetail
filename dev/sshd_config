@@ -1,0 +1,7 @@
+# Key-only logins as the image's `opam` user. Host keys live on a volume
+# so they survive rebuilds and the Mac's known_hosts stays valid.
+HostKey /etc/ssh/host-keys/ssh_host_ed25519_key
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers opam

@@ -1,0 +1,41 @@
+#!/bin/sh
+# Prepares the dev container and runs sshd in the foreground as its main
+# process. Runs as root.
+#
+# `container run --ssh` gives this process SSH_AUTH_SOCK, but sshd starts
+# each login with a fresh environment, so the socket path is passed on
+# through sshd's own SetEnv. The Rex server inherits it directly, so its
+# terminals have it too.
+set -eu
+
+host_key=/etc/ssh/host-keys/ssh_host_ed25519_key
+if [ ! -f "$host_key" ]; then
+  ssh-keygen -q -t ed25519 -N '' -f "$host_key"
+fi
+
+# The forwarded socket arrives owned by root with mode 600; `opam` is the
+# only login user, so it gets the socket.
+if [ -n "${SSH_AUTH_SOCK:-}" ]; then
+  chown opam "$SSH_AUTH_SOCK"
+  echo "SetEnv SSH_AUTH_SOCK=$SSH_AUTH_SOCK" \
+    > /etc/ssh/sshd_config.d/agent.conf
+fi
+
+# A new volume's root belongs to root, and so do the directories the
+# runtime creates for mounts nested inside the Claude config volume.
+# Everything here runs as `opam`. The memory mount itself can't be
+# chowned, so only the directories above it are.
+chown opam:opam "$DOVETAIL_BUILD_DIR"
+chown opam:opam /home/opam/.claude /home/opam/.claude/projects \
+  /home/opam/.claude/projects/*
+
+runuser -u opam -- env HOME=/home/opam CLAUDE_CONFIG_DIR=/home/opam/.claude \
+  /usr/local/bin/dovetail-dev-claude-setup
+
+# Rex.app's ssh connection expects a server already running for `opam`;
+# without systemd nothing else would start one. `rex server start`
+# returns once the server is up and leaves it running in the background.
+runuser -u opam -- env HOME=/home/opam rex server start
+
+mkdir -p /run/sshd
+exec /usr/sbin/sshd -D -e

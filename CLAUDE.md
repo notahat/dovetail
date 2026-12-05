@@ -182,6 +182,17 @@ library aliases for the rest, and no opens of other libraries.
   `opam exec --` prefix needed. The switch lives under `~/.opam`, which
   the Claude Code sandbox hides, so build and test commands run outside
   the sandbox.
+- **Two places Claude may be running.** On the Mac, the notes above
+  apply. In the Linux dev container (`dev/`; your home is `/home/opam`),
+  the opam switch is the container's own, the sandbox is off, and
+  `_build` is a container-only volume, so build commands need no
+  sandbox escape and Mac build output is out of reach. `rex` there
+  talks to the container's own Rex server, whose panes the user sees by
+  switching Rex.app to the `dovetail-dev` host. Commits are signed
+  through the forwarded 1Password agent, so `git commit` waits for the
+  user's Touch ID on the Mac. Pushing happens from the Mac, not the
+  container. How the container is built, wired up and used is in
+  [`dev/README.md`](dev/README.md).
 - **Test/build loop is the `dune-watcher` skill**
   (`~/.claude/skills/dune-watcher/`). See the skill for the watcher
   start command, the wait-for-rebuild protocol, the rules for what NOT

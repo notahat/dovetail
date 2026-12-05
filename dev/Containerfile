@@ -1,0 +1,75 @@
+# A Linux development container for dovetail that acts as a Rex host.
+#
+# The container runs sshd and a Rex server for the `opam` user. Rex.app
+# and Zed connect to it over ssh from the Mac, and every terminal Rex
+# opens runs here, including Claude Code, which runs with its sandbox off
+# because the container is the boundary. The repo is bind-mounted at the
+# same path it has on the Mac. See dev/start for how to run it.
+#
+#   container build -t dovetail-dev -f dev/Containerfile .
+#
+# The build context is the repo root, so the image can install the
+# project's opam dependencies; .dockerignore keeps `_build` and `.git` out.
+#
+# This is separate from the top-level Dockerfile, which packages the REPL
+# for people trying dovetail out.
+
+FROM ocaml/opam:debian-13-ocaml-5.5
+
+# liblmdb-dev and pkg-config are dovetail's own build needs, as in the
+# top-level Dockerfile. curl fetches the Rex install script.
+RUN sudo apt-get update \
+ && sudo apt-get install -y --no-install-recommends \
+      openssh-server liblmdb-dev pkg-config curl ca-certificates \
+ && sudo rm -rf /var/lib/apt/lists/*
+
+# The install script adds Rex's apt repository and installs the `rex`
+# package. Without systemd its services stay off; the entrypoint starts
+# a server instead.
+RUN curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+
+# As in the top-level Dockerfile: the image's default `opam` is an old
+# release, so switch to the newest, and pull the opam repository, which
+# was frozen when the image was published.
+RUN sudo ln -f /usr/bin/opam-2.6 /usr/bin/opam \
+ && opam init --reinit --no-setup --yes \
+ && git -C /home/opam/opam-repository pull --quiet origin master \
+ && opam update --yes
+
+# The project's dependencies, test ones included, plus the editor and
+# formatter tooling. Only the two files that describe dependencies are
+# copied, so editing source never invalidates this slow layer.
+# ocamlformat is pinned to the version .ocamlformat asks for.
+COPY --chown=opam:opam dune-project dovetail.opam /home/opam/deps/
+RUN opam install /home/opam/deps --deps-only --with-test \
+      --assume-depexts --yes \
+ && opam install ocaml-lsp-server ocamlformat.0.30.0 --yes
+
+# python3 is for the dune-watcher skill's scripts.
+RUN sudo apt-get update \
+ && sudo apt-get install -y --no-install-recommends python3 \
+ && sudo rm -rf /var/lib/apt/lists/*
+
+# The native installer puts Claude Code in ~/.local/bin. Its own updates
+# land in the image's layers, so a container restart goes back to the
+# version installed here until the image is rebuilt.
+RUN curl -fsSL https://claude.ai/install.sh | bash
+
+# sshd's environment comes from the init process, not the image's ENV, so
+# login shells set up PATH and Claude's config directory themselves.
+# CLAUDE_CONFIG_DIR puts all of Claude's state, .claude.json included, on
+# the config volume.
+RUN echo 'eval "$(opam env)"' >> /home/opam/.profile \
+ && echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/opam/.profile \
+ && echo 'export CLAUDE_CONFIG_DIR="$HOME/.claude"' >> /home/opam/.profile
+
+COPY --chown=opam:opam dev/authorized_keys /home/opam/.ssh/authorized_keys
+COPY --chown=opam:opam dev/gitconfig /home/opam/.gitconfig
+COPY dev/allowed-signers /usr/local/share/dovetail-dev/allowed-signers
+COPY dev/claude-settings.json /usr/local/share/dovetail-dev/claude-settings.json
+COPY dev/claude-setup /usr/local/bin/dovetail-dev-claude-setup
+COPY dev/sshd_config /etc/ssh/sshd_config.d/dovetail-dev.conf
+COPY dev/entrypoint /usr/local/bin/dovetail-dev-entrypoint
+
+USER root
+ENTRYPOINT ["/usr/local/bin/dovetail-dev-entrypoint"]

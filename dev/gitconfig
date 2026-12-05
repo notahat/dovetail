@@ -1,0 +1,15 @@
+# Git config for `opam` in the dev container. Commits are signed with the
+# Mac's 1Password key through the forwarded ssh agent: with no
+# gpg.ssh.program set, git uses ssh-keygen, which asks the agent to sign
+# because signingkey is the public key itself. Each signature asks for
+# Touch ID on the Mac.
+[user]
+	name = Pete Yandell
+	email = pete@notahat.com
+	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA2BA/e0q3tXws2U27FUJYj0x+Td0muwZMdJtpJu5lAi
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = /usr/local/share/dovetail-dev/allowed-signers
+[commit]
+	gpgsign = true
