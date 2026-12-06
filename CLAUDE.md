@@ -21,6 +21,9 @@ still settling — refine this file as cases come up.
 - Every module in `lib/` has both a `.ml` and a `.mli`. The `.mli` is the
   public-API documentation: module-level overview at the top, header
   comment per `val`. Doc comments live in the `.mli` only.
+- **Designing RA syntax.** Before changing the RA language (operators,
+  syntax, output or error messages), read
+  [`docs/language-principles.md`](docs/language-principles.md).
 - **Navigating the code.** [`docs/claude/README.md`](docs/claude/README.md)
   is the entry point to a Claude-facing navigation set, loaded on demand:
   find where a concept lives (`atlas.md`), trace a query's path from input

@@ -40,8 +40,9 @@ it says otherwise. Remove an entry when it's fixed.
   make them preconditions rather than user errors.
 - `insert into: tables` and `drop tables` report an unknown table rather
   than a built-in name.
-- Typecheck's insert messages differ from the design doc's: "missing
-  attribute(s): ..." rather than "orders has no attribute `isbn`".
+- Typecheck's insert messages say "missing attribute(s): ..." and "unknown
+  attribute(s): ...", where "orders has no attribute `isbn`" would be
+  clearer.
 
 ## Planning and types
 
@@ -57,6 +58,3 @@ it says otherwise. Remove an entry when it's fixed.
 - Composite keys are deferred (`TODO(composite-pk)`): the parser and
   printer treat several `key` markers as one composite key, but the design
   has no syntax for one, and storage supports only a single `int64` key.
-- Each new scalar type, such as `date`, becomes a reserved word and can
-  break existing attribute names. The design doc should say this on
-  purpose.
