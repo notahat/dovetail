@@ -1,0 +1,110 @@
+(** Tests for [Where_check]. *)
+
+open Dovetail_surface_sql
+module Plan = Dovetail_plan
+open Dovetail_core
+
+let reference name : Row.column_reference = { qualifier = None; name }
+
+let people_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = Some "people" };
+        { name = "name"; kind = String; qualifier = Some "people" };
+        { name = "phone"; kind = Optional String; qualifier = Some "people" };
+      ];
+    refinements = [ Primary_key [ { qualifier = Some "people"; name = "id" } ] ];
+  }
+
+let orders_kind : Relation.kind =
+  {
+    row_kind = [ { name = "order_id"; kind = Int64; qualifier = Some "orders" } ];
+    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "order_id" } ] ];
+  }
+
+let catalog : Catalog.kind =
+  { relation_kinds = [ ("orders", orders_kind); ("people", people_kind) ] }
+
+let column ?qualifier name : _ Expression.t = Column { qualifier; name }
+
+let equals left right : _ Expression.t =
+  Compare { left; operator = Equal; right }
+
+let phone_is_empty = equals (column "phone") (Literal (String ""))
+let name_is_ann = equals (column "name") (Literal (String "Ann"))
+
+let restrict_people predicate : Plan.Logical.t =
+  Restrict { input = Scan { table = "people" }; predicate }
+
+let phone_error =
+  Failure
+    "where: phone is string?, which may be missing, and SQL's handling of \
+     missing values isn't supported yet"
+
+let test_reports_an_optional_column () =
+  Alcotest.check_raises "phone" phone_error (fun () ->
+      Where_check.check ~catalog (restrict_people phone_is_empty))
+
+let test_allows_present_columns () =
+  Where_check.check ~catalog (restrict_people name_is_ann)
+
+let test_reports_an_optional_column_inside_a_condition () =
+  Alcotest.check_raises "phone" phone_error (fun () ->
+      Where_check.check ~catalog
+        (restrict_people (And (name_is_ann, Not phone_is_empty))))
+
+let test_reports_an_optional_column_under_a_project () =
+  Alcotest.check_raises "phone" phone_error (fun () ->
+      Where_check.check ~catalog
+        (Project
+           {
+             input = restrict_people phone_is_empty;
+             columns = [ { attribute = reference "name"; new_name = None } ];
+           }))
+
+let test_names_the_column_as_written () =
+  Alcotest.check_raises "people.phone"
+    (Failure
+       "where: people.phone is string?, which may be missing, and SQL's \
+        handling of missing values isn't supported yet") (fun () ->
+      Where_check.check ~catalog
+        (Restrict
+           {
+             input =
+               CrossProduct
+                 {
+                   left = Scan { table = "people" };
+                   right = Scan { table = "orders" };
+                 };
+             predicate =
+               equals (column ~qualifier:"people" "phone") (Literal (String ""));
+           }))
+
+let test_allows_selecting_an_optional_column () =
+  Where_check.check ~catalog
+    (Project
+       {
+         input = restrict_people name_is_ann;
+         columns = [ { attribute = reference "phone"; new_name = None } ];
+       })
+
+let () =
+  Alcotest.run "Where_check"
+    [
+      ( "check",
+        [
+          Alcotest.test_case "reports an optional column" `Quick
+            test_reports_an_optional_column;
+          Alcotest.test_case "allows present columns" `Quick
+            test_allows_present_columns;
+          Alcotest.test_case "reports an optional column inside a condition"
+            `Quick test_reports_an_optional_column_inside_a_condition;
+          Alcotest.test_case "reports an optional column under a project" `Quick
+            test_reports_an_optional_column_under_a_project;
+          Alcotest.test_case "names the column as written" `Quick
+            test_names_the_column_as_written;
+          Alcotest.test_case "allows selecting an optional column" `Quick
+            test_allows_selecting_an_optional_column;
+        ] );
+    ]

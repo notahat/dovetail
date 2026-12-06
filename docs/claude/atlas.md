@@ -149,6 +149,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | SQL parse entry; grammar root | `Surface_sql.Parser.parse`; `statement` (`surface_sql/parser.ml`) |
 | SQL AST (`Select` node, `FROM` items with aliases) | `Surface_sql.Ast.t`, `Surface_sql.Ast.from_item` (`surface_sql/ast.ml`) |
 | SQL lower → logical | `Surface_sql.Lower.lower` (`surface_sql/lower.ml`) |
+| SQL refusing an optional column in `WHERE` | `Surface_sql.Where_check.check`, called from `Repl.translate_in` after typecheck |
 | RA parse, AST, lower, print | `Surface_ra.Parser.parse`, `Surface_ra.Ast.t`, `Surface_ra.Lower.lower`, `Surface_ra.Printer.format` (`surface_ra/`) |
 
 Both parsers use **angstrom** (`open Angstrom`). Both ASTs reference only

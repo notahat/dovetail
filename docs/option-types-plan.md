@@ -174,6 +174,8 @@ usual size, because the slice crosses every layer.
 
 ## 2. SQL refuses optional columns in `WHERE`
 
+**Done.**
+
 A SQL `WHERE` condition that uses an optional column is an error, rather than
 giving two-valued answers where SQL users expect three-valued ones. The error
 says SQL's handling of missing values isn't supported yet.

@@ -71,7 +71,8 @@ write operator reached through `eval` is an `assert false`.
 resolving predicate kinds (must be `Bool`) and column existence against a
 catalog snapshot. On failure the REPL raises `Typecheck_failed` to abort the
 transaction without committing. `Typecheck.render` turns each error into
-user text.
+user text. A SQL plan then goes through `Surface_sql.Where_check`, which
+refuses an optional column in `WHERE` (SQL's `NULL` rules aren't lowered yet).
 
 **6. Simplify, then translate — the optimizer.** `Plan.Simplify`
 (`lib/plan/simplify.ml`) rearranges the logical plan, so that more plans have
@@ -139,9 +140,10 @@ plans, result and counts each get a heading (`Heading.print`).
   launch from the `--sql` CLI flag and threaded unchanged through every
   `process_query`. There is no mid-session switch, mode command, or per-query
   auto-detection.
-- **SQL vs RA** diverge only at stages 2–3 (separate parser + lower); from
-  `Logical.t` onward the path is identical. A bug "below" lowering is
-  surface-independent — don't look in `surface_*` for it.
+- **SQL vs RA** diverge only at stages 2–3 (separate parser + lower), plus
+  SQL's `Where_check` after typecheck; otherwise from `Logical.t` onward the
+  path is identical. A bug "below" lowering is surface-independent — don't
+  look in `surface_*` for it.
 - **DDL/DML** (`create table`, `drop table`, `insert`) ride the same eight
   stages; they differ only in being `` `Write`` (stage 4) and producing a
   small status relation (e.g. `insert_count : int64`) through the same

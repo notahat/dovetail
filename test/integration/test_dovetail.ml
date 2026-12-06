@@ -283,6 +283,32 @@ let test_sql_select_from_missing_table_reports_error () =
   in
   expect_stdout_contains stdout_text [ "error:" ]
 
+(* Makes [people] with the RA surface, then runs [query] against it with the
+   SQL surface. *)
+let sql_on_people_with_bob environment_path query =
+  ignore (run_binary ~environment_path ~stdin_text:create_people_with_bob ());
+  run_binary ~extra_flags:[ "--sql" ] ~environment_path ~stdin_text:query ()
+
+let test_sql_selects_an_optional_column () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    sql_on_people_with_bob environment_path "SELECT name, phone FROM people\n"
+  in
+  expect_stdout_contains stdout_text [ "555-1234"; "Bob"; "(2 rows)" ]
+
+let test_sql_where_on_an_optional_column_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    sql_on_people_with_bob environment_path
+      "SELECT * FROM people WHERE phone <> '555-1234'\n"
+  in
+  expect_stdout_contains stdout_text
+    [
+      "error: where: phone is string?, which may be missing, and SQL's \
+       handling of missing values isn't supported yet";
+    ];
+  expect_stdout_omits stdout_text [ "Bob" ]
+
 (* A bare boolean column as the predicate filters rows: [WHERE active] keeps
    only the active users (Alice, Carol, Dave) and drops the inactive ones,
    then renders the three survivors as a psql-style table. *)
@@ -510,6 +536,11 @@ let () =
             test_sql_select_star_prints_fixture_rows;
           Alcotest.test_case "[--sql] SELECT * FROM <missing> reports an error"
             `Slow test_sql_select_from_missing_table_reports_error;
+          Alcotest.test_case "[--sql] SELECT shows an optional column" `Slow
+            test_sql_selects_an_optional_column;
+          Alcotest.test_case
+            "[--sql] WHERE on an optional column reports an error" `Slow
+            test_sql_where_on_an_optional_column_reports_an_error;
           Alcotest.test_case
             "[--sql] SELECT * ... WHERE <bare bool> filters rows" `Slow
             test_sql_where_bare_bool_filters_rows;
