@@ -1,0 +1,40 @@
+# plan
+
+Decides what a query means and how to run it. Planning takes the logical plan
+a surface language lowered a query to, checks it, and turns it into a physical
+plan for `execution` to run.
+
+## What's here
+
+- **Two plan languages.** `Logical` says *what* a query computes, in
+  relational-algebra terms (`Scan`, `Restrict`, `Project`, `CrossProduct`,
+  and so on). `Physical` says *how*: full scans, key lookups, and nested loop,
+  indexed and hash joins.
+- **`Typecheck`**: checks a logical plan against the catalog and reports
+  every error it finds at once, as `Typecheck_error`s. `Plan_kind` works out
+  what each part of a plan yields, and smaller modules hold the checks for
+  inserts and declared relation types.
+- **`Simplify`**: rearranges a checked plan into an equivalent one that's
+  easier to run fast, such as moving filters below joins.
+- **`Translate`**: picks a physical operator for each logical one. This is
+  where an equality on a key becomes a key lookup, and a filter over a cross
+  product becomes a join.
+
+The usual order is typecheck, then simplify, then translate.
+
+## What's not here
+
+- No syntax. Both surface languages lower to the same logical plan, so
+  nothing here knows whether a query was written in RA or SQL.
+- No cost model. Translate matches plan shapes rather than comparing the
+  cost of alternatives, and it doesn't reorder a chain of joins.
+
+## Where it sits
+
+Uses `core`, and is handed the catalog rather than reading storage. Used by
+the surfaces (`surface_ra`, `surface_sql`), which produce logical plans; by
+`execution`, which runs physical ones; and by `frontend`, which calls the
+steps in order. For what each library may depend on, and why, see
+[`docs/claude/layering.md`](../../docs/claude/layering.md). The planning
+steps are traced in more detail in
+[`docs/claude/flow-spine.md`](../../docs/claude/flow-spine.md).

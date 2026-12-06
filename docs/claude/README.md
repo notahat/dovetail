@@ -15,6 +15,7 @@ need.
 | Trace where something happens in a query's life (parse → result) | [`flow-spine.md`](flow-spine.md) |
 | Find which file/symbol owns a concept, or check if a feature exists | [`atlas.md`](atlas.md) |
 | Know what a sub-library may depend on, or where new code belongs | [`layering.md`](layering.md) |
+| Know what a sub-library is for and what it leaves out | the `README.md` in its `lib/` directory |
 | Disambiguate a confusing term (`kind` vs `type`, two `Catalog`s, `Restrict`/`Filter`) | [`glossary.md`](glossary.md) |
 
 ## The two highest-value jumps
@@ -46,7 +47,8 @@ touches the code below, refresh the matching doc in the same slice:
 |---|---|
 | Change the query pipeline — stage order, transaction scoping, the `Repl` orchestration | `flow-spine.md` |
 | Add, rename, remove, or move a module, type, or operator (incl. a new `eval_<op>.ml`) | `atlas.md` (+ `glossary.md` if it renames a concept or adds a homonym) |
-| Add or change a `dune` dependency, or add a sub-library | `layering.md` |
+| Add or change a `dune` dependency, or add a sub-library | `layering.md`, and the `README.md` in each affected `lib/` directory |
+| Change what a sub-library is for or covers, or add or rename a module its `README.md` names | that library's `lib/<library>/README.md` |
 | Introduce a term that's easily confused with an existing one | `glossary.md` |
 | Add, remove, or relocate one of these docs | this router |
 

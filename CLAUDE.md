@@ -13,7 +13,9 @@ still settling — refine this file as cases come up.
   below.
 - `lib/` for library code, organised into seven sub-libraries under
   their own dune libraries: `core`, `storage`, `plan`, `surface_ra`,
-  `surface_sql`, `execution`, `frontend`. `bin/` for the executable.
+  `surface_sql`, `execution`, `frontend`. Each has a `README.md` saying
+  what it's for, what it covers and what it deliberately doesn't; keep it
+  current when the library's scope changes. `bin/` for the executable.
   `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
   `test/helpers/` for shared test infrastructure and
   `test/integration/` for end-to-end tests that cross library

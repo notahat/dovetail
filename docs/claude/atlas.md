@@ -5,20 +5,23 @@ and jump to the file and symbol that owns it. Anchored on names, not line
 numbers — grep the symbol to land exactly.
 
 For *how a query flows* see `flow-spine.md`; this doc is the static "where,"
-not the dynamic "when." For what a sub-library owns and may depend on, see
-the layering doc.
+not the dynamic "when." For what a sub-library may depend on, see the
+layering doc.
 
 ## Libraries at a glance
 
+Each directory links to that library's `README.md`, which says what it's for,
+what it covers and what it deliberately leaves out.
+
 | Library (public name) | Directory | Owns |
 |---|---|---|
-| `dovetail_core` (`dovetail.core`) | `lib/core/` | The type ladder: scalars, rows, relations; the catalog's kind; expressions; the `Term` payload. |
-| `dovetail_storage` (`.storage`) | `lib/storage/` | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
-| `dovetail_plan` (`.plan`) | `lib/plan/` | Logical & physical IR, typecheck, simplify and translate (together, the optimizer). |
-| `dovetail_surface_ra` (`.surface_ra`) | `lib/surface_ra/` | RA-surface parser, AST, lowering to logical IR, and result printer. |
-| `dovetail_surface_sql` (`.surface_sql`) | `lib/surface_sql/` | SQL-surface parser, AST, lowering to logical IR. |
-| `dovetail_execution` (`.execution`) | `lib/execution/` | The evaluator: one file per physical operator, plus storage access. |
-| `dovetail_frontend` (`.frontend`) | `lib/frontend/` | REPL loop, CLI, result rendering, demo data. |
+| `dovetail_core` (`dovetail.core`) | [`lib/core/`](../../lib/core/README.md) | The type ladder: scalars, rows, relations; the catalog's kind; expressions; the `Term` payload. |
+| `dovetail_storage` (`.storage`) | [`lib/storage/`](../../lib/storage/README.md) | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
+| `dovetail_plan` (`.plan`) | [`lib/plan/`](../../lib/plan/README.md) | Logical & physical IR, typecheck, simplify and translate (together, the optimizer). |
+| `dovetail_surface_ra` (`.surface_ra`) | [`lib/surface_ra/`](../../lib/surface_ra/README.md) | RA-surface parser, AST, lowering to logical IR, and result printer. |
+| `dovetail_surface_sql` (`.surface_sql`) | [`lib/surface_sql/`](../../lib/surface_sql/README.md) | SQL-surface parser, AST, lowering to logical IR. |
+| `dovetail_execution` (`.execution`) | [`lib/execution/`](../../lib/execution/README.md) | The evaluator: one file per physical operator, plus storage access. |
+| `dovetail_frontend` (`.frontend`) | [`lib/frontend/`](../../lib/frontend/README.md) | REPL loop, CLI, result rendering, demo data. |
 
 ## Core type ladder
 

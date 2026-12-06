@@ -1,0 +1,36 @@
+# surface_sql
+
+An experimental SQL query language, for people who'd rather type
+`SELECT ... FROM ... WHERE ...`. This library turns SQL text into the same
+logical plans the RA language produces.
+
+## What's here
+
+- **`Parser`**: text to a SQL syntax tree (`Ast`). Its overview describes
+  exactly what's accepted.
+- **`Lower`**: the syntax tree to a logical plan. Each table in `FROM` becomes
+  a scan, an alias renames its qualifier, several tables become cross
+  products, `WHERE` becomes a restrict and the select list a project.
+
+Today it covers read-only `SELECT` with a `FROM` list of tables, optionally
+aliased, and a `WHERE` clause. A join is written the old way, with its
+condition in `WHERE`, and gets the same indexed or hash join as RA's `join`.
+
+## What's not here
+
+- No `JOIN ... ON`, ordering, grouping, aggregates, subqueries, or anything
+  that writes. Creating tables and inserting rows are RA only.
+- No result printing of its own. The REPL prints SQL results as a
+  psql-style table, which is in `frontend` (`Sql_table`).
+- No checking against the database; that's `plan`'s typecheck, shared with
+  RA. Its errors currently name the RA operator a query lowers to (see
+  [`docs/rough-edges.md`](../../docs/rough-edges.md)).
+
+## Where it sits
+
+Uses `core`, `plan` and the `angstrom` parsing package. Used by `frontend`
+when the REPL is started with `--sql`. It shares no code with `surface_ra`:
+the two syntax trees are kept separate, and meet only in the logical plan.
+SQL follows SQL's own conventions, not the RA language's design principles.
+For what each library may depend on, and why, see
+[`docs/claude/layering.md`](../../docs/claude/layering.md).
