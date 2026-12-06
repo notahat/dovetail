@@ -14,7 +14,7 @@ Rex.app ──── ssh ──────────────────�
 Zed ──────── ssh (remote project) ───────▶ ocamllsp, dune, Claude Code
 1Password ssh agent ──── forwarded ──────▶ commit signing, git push
                                           repo cloned from GitHub onto
-                                            its own volume, same path
+                                            its own volume, ~/dovetail
 ```
 
 The container runs sshd and a Rex server for the image's `opam` user, and
@@ -23,8 +23,8 @@ every terminal you open on that host runs inside the container. So does
 everything Claude starts, including the panes it opens with `rex`, which
 talk to the container's Rex server and never to the Mac's.
 
-The container has its own copy of the repo, on a volume of its own, at the
-same path the repo has on the Mac. The first time the container starts,
+The container has its own copy of the repo, on a volume of its own, at
+`~/dovetail`. The first time the container starts,
 it clones the repo from GitHub over HTTPS, which needs no credentials. After
 that, starting the container never touches the repo, so work there
 survives restarts. The container's copy and the Mac's are separate: they
@@ -57,15 +57,18 @@ Claude's config lives on its own volume, so your login and settings
 survive restarts. Your global `CLAUDE.md` and the `dune-watcher` skill come
 from your dotfiles, mounted read-only, so edits on the Mac show up inside.
 This project's Claude memory folder is shared read-write with the Mac,
-so Claude has one memory whichever side it runs on.
+so Claude has one memory whichever side it runs on. Claude normally names
+a project's folder after the repo's path, which differs between the two
+sides, so in the container `CLAUDE_CODE_PROJECT_DIR_NAME` names it
+`dovetail` instead.
 
 ## What's mounted where
 
 | Inside the container | Comes from | Access |
 | --- | --- | --- |
-| `/Users/notahat/src/dovetail` | volume `dovetail-dev-repo`, cloned from GitHub | read-write |
+| `/home/opam/dovetail` | volume `dovetail-dev-repo`, cloned from GitHub | read-write |
 | `/home/opam/.claude` | volume `dovetail-dev-claude` | read-write |
-| `/home/opam/.claude/projects/<project>/memory` | the Mac's memory folder for this project | read-write |
+| `/home/opam/.claude/projects/dovetail/memory` | the Mac's memory folder for this project | read-write |
 | `/home/opam/dotfiles-claude` | `~/.dotfiles/config/claude` | read-only |
 | `/etc/ssh/host-keys` | volume `dovetail-dev-host-keys` | read-write |
 | `$SSH_AUTH_SOCK` | the 1Password ssh agent | uses your key, after 1Password approves |
@@ -123,8 +126,7 @@ turned on. Run these from the repo root.
    browser, copy it into one on the Mac.
 
 5. Open the project in Zed. Add a remote project over ssh at
-   `ssh://opam@127.0.0.1:2222`, with the folder
-   `/Users/notahat/src/dovetail`.
+   `ssh://opam@127.0.0.1:2222`, with the folder `/home/opam/dovetail`.
 
 ## How to start working
 

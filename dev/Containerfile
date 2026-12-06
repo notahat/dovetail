@@ -4,8 +4,7 @@
 # and Zed connect to it over ssh from the Mac, and every terminal Rex
 # opens runs here, including Claude Code, which runs with its sandbox off
 # because the container is the boundary. The repo is a separate clone on a
-# volume, at the same path it has on the Mac. See dev/start for how to run
-# it.
+# volume, at ~/dovetail. See dev/start for how to run it.
 #
 #   container build -t dovetail-dev -f dev/Containerfile .
 #
@@ -61,10 +60,13 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # sshd's environment comes from the init process, not the image's ENV, so
 # login shells set up PATH and Claude's config directory themselves.
 # CLAUDE_CONFIG_DIR puts all of Claude's state, .claude.json included, on
-# the config volume.
+# the config volume. CLAUDE_CODE_PROJECT_DIR_NAME names the project's
+# directory under it `dovetail` rather than after the repo's path, so the
+# memory dev/start mounts there doesn't depend on where the repo lives.
 RUN echo 'eval "$(opam env)"' >> /home/opam/.profile \
  && echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/opam/.profile \
- && echo 'export CLAUDE_CONFIG_DIR="$HOME/.claude"' >> /home/opam/.profile
+ && echo 'export CLAUDE_CONFIG_DIR="$HOME/.claude"' >> /home/opam/.profile \
+ && echo 'export CLAUDE_CODE_PROJECT_DIR_NAME=dovetail' >> /home/opam/.profile
 
 COPY --chown=opam:opam dev/authorized_keys /home/opam/.ssh/authorized_keys
 # GitHub's ED25519 host key, as GitHub publishes it, so the first push

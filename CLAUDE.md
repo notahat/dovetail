@@ -193,7 +193,7 @@ library aliases for the rest, and no opens of other libraries.
   apply. In the Linux dev container (`dev/`; your home is `/home/opam`),
   the opam switch is the container's own and the sandbox is off, so
   build commands need no sandbox escape. The repo there is a separate
-  clone on a container volume, at the same path, and meets the Mac's
+  clone on a container volume, at `~/dovetail`, and meets the Mac's
   copy only through GitHub. `rex` there talks to the container's own
   Rex server, whose panes the user sees by switching Rex.app to the
   `dovetail-dev` host. Commits and pushes go through the forwarded
