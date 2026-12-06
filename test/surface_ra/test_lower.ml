@@ -724,21 +724,51 @@ let test_rejects_an_empty_relation_missing_a_type () =
          rows = [];
        })
 
-let test_rejects_an_untyped_attribute_whose_first_value_is_none () =
-  check_lowering_fails "none first"
-    "relation literal: name needs a type in the heading, since its first value \
-     is none"
-    (Positional_relation
-       {
-         heading = [ { attribute = name; kind = None; is_key = false } ];
-         rows = [ [ None ]; [ String "Alice" ] ];
-       })
+(* The types of the attributes [ast] lowers to, as the user writes them. *)
+let lowered_types (ast : Ast.t) =
+  match Lower.lower ast with
+  | Relation_literal { kind; _ } ->
+      List.map
+        (fun (field : Dovetail_core.Row.field) ->
+          Dovetail_core.Scalar.kind_to_string field.kind)
+        kind.row_kind
+  | _ -> Alcotest.fail "expected a relation literal"
 
-let test_rejects_a_row_form_relation_whose_first_value_is_none () =
-  check_lowering_fails "none first"
-    "relation literal: name needs a type, since its first value is none; write \
-     the relation with a heading that gives one"
-    (Relation [ [ (name, None) ]; [ (name, String "Alice") ] ])
+let untyped_names rows : Ast.t =
+  Positional_relation
+    { heading = [ { attribute = name; kind = None; is_key = false } ]; rows }
+
+let test_an_untyped_attribute_with_none_first_is_optional () =
+  Alcotest.(check (list string))
+    "none first" [ "string?" ]
+    (lowered_types (untyped_names [ [ None ]; [ String "Alice" ] ]))
+
+let test_an_untyped_attribute_with_none_later_is_optional () =
+  Alcotest.(check (list string))
+    "none later" [ "string?" ]
+    (lowered_types (untyped_names [ [ String "Alice" ]; [ None ] ]))
+
+let test_an_untyped_attribute_without_none_is_present () =
+  Alcotest.(check (list string))
+    "no none" [ "string" ]
+    (lowered_types (untyped_names [ [ String "Alice" ]; [ String "Bob" ] ]))
+
+let test_rejects_an_untyped_attribute_with_only_none () =
+  check_lowering_fails "only none"
+    "relation literal: name needs a type in the heading, since every value is \
+     none"
+    (untyped_names [ [ None ]; [ None ] ])
+
+let test_a_row_form_attribute_with_none_is_optional () =
+  Alcotest.(check (list string))
+    "none first" [ "string?" ]
+    (lowered_types (Relation [ [ (name, None) ]; [ (name, String "Alice") ] ]))
+
+let test_rejects_a_row_form_attribute_with_only_none () =
+  check_lowering_fails "only none"
+    "relation literal: name needs a type, since every value is none; write the \
+     relation with a heading that gives one"
+    (Relation [ [ (name, None) ]; [ (name, None) ] ])
 
 let test_lowers_a_row_type_to_a_row_type_literal () =
   Alcotest.check logical_testable "{id: int64, name: string}"
@@ -842,12 +872,18 @@ let () =
     [
       ( "none",
         [
-          Alcotest.test_case
-            "rejects an untyped attribute whose first value is none" `Quick
-            test_rejects_an_untyped_attribute_whose_first_value_is_none;
-          Alcotest.test_case
-            "rejects a row-form relation whose first value is none" `Quick
-            test_rejects_a_row_form_relation_whose_first_value_is_none;
+          Alcotest.test_case "an untyped attribute with none first is optional"
+            `Quick test_an_untyped_attribute_with_none_first_is_optional;
+          Alcotest.test_case "an untyped attribute with none later is optional"
+            `Quick test_an_untyped_attribute_with_none_later_is_optional;
+          Alcotest.test_case "an untyped attribute without none is present"
+            `Quick test_an_untyped_attribute_without_none_is_present;
+          Alcotest.test_case "rejects an untyped attribute with only none"
+            `Quick test_rejects_an_untyped_attribute_with_only_none;
+          Alcotest.test_case "a row-form attribute with none is optional" `Quick
+            test_a_row_form_attribute_with_none_is_optional;
+          Alcotest.test_case "rejects a row-form attribute with only none"
+            `Quick test_rejects_a_row_form_attribute_with_only_none;
         ] );
       ( "as",
         [

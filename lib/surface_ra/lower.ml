@@ -142,31 +142,48 @@ let values_in_order_of ~first_row (row : Ast.field list) =
 let heading_field (attribute : Row.column_reference) kind : Row.field =
   { qualifier = attribute.qualifier; name = attribute.name; kind }
 
-(* The relation literal with [rows]. Its type comes from the first row: each
-   attribute, in that row's order, with the type of its value. Every other
-   row must have the same attributes, in any order, and its values are put in
-   the first row's order. The relation has no key, since nothing marks one.
-   Fails on rows with different attributes, or a repeated attribute within a
-   row, or a value of [none] in the first row, which has no type to give.
-   Whether the values' types agree is checked later, by typecheck. *)
+(* The type a relation literal's column gets from its [values], one from
+   each row: the type of its first value other than [none], made optional
+   when any value is [none]. [None] when every value is [none], so there's
+   no type to give. Whether the other values have the same type is checked
+   later, by typecheck. *)
+let column_kind_of_values (values : Scalar.value list) : Scalar.kind option =
+  match List.find_opt (fun value -> value <> Scalar.None) values with
+  | None -> None
+  | Some present ->
+      let kind = Scalar.kind_of present in
+      if List.mem Scalar.None values then Some (Optional kind) else Some kind
+
+(* The values in the [index]th column of [rows]. *)
+let column_values rows index = List.map (fun row -> List.nth row index) rows
+
+(* The relation literal with [rows]. Its attributes are the first row's, in
+   that row's order, each with the type its values give, as
+   {!column_kind_of_values} says. Every other row must have the same
+   attributes, in any order, and its values are put in the first row's
+   order. The relation has no key, since nothing marks one. Fails on rows
+   with different attributes, a repeated attribute within a row, or an
+   attribute whose every value is [none]. *)
 let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
   List.iter check_row_for_repeated_attributes rows;
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
-      List.iter
-        (fun ((attribute : Row.column_reference), value) ->
-          if value = Scalar.None then
+      let ordered_rows = List.map (values_in_order_of ~first_row) rows in
+      let field index ((attribute : Row.column_reference), _) =
+        match column_kind_of_values (column_values ordered_rows index) with
+        | Some kind -> heading_field attribute kind
+        | None ->
             failwith
               (Printf.sprintf
-                 "relation literal: %s needs a type, since its first value is \
+                 "relation literal: %s needs a type, since every value is \
                   none; write the relation with a heading that gives one"
-                 (Row.format_column_reference attribute)))
-        first_row;
+                 (Row.format_column_reference attribute))
+      in
       Relation_literal
         {
-          kind = { row_kind = Row.kind_of_fields first_row; refinements = [] };
-          rows = List.map (values_in_order_of ~first_row) rows;
+          kind = { row_kind = List.mapi field first_row; refinements = [] };
+          rows = ordered_rows;
         }
 
 (* The refinements for a relation whose key is [key_attributes], the
@@ -189,37 +206,40 @@ let heading_key_attributes (heading : Ast.heading_attribute list) =
 
 (* The field of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type
-   of the [first_row]'s value at [index]. Fails when neither is there, as in
-   an empty relation with an untyped attribute, or when that value is
-   [none], which has no type to give. *)
-let positional_heading_field ~first_row index
+   its values in [rows] give, as {!column_kind_of_values} says. Fails when
+   neither gives one: an empty relation with an untyped attribute, or one
+   whose every value is [none]. *)
+let positional_heading_field ~rows index
     (heading_attribute : Ast.heading_attribute) =
+  let describe_attribute () =
+    Row.format_column_reference heading_attribute.attribute
+  in
   let kind =
-    match (heading_attribute.kind, first_row) with
+    match (heading_attribute.kind, rows) with
     | Some kind, _ -> kind
-    | None, Some row -> (
-        match List.nth row index with
-        | Scalar.None ->
-            failwith
-              (Printf.sprintf
-                 "relation literal: %s needs a type in the heading, since its \
-                  first value is none"
-                 (Row.format_column_reference heading_attribute.attribute))
-        | value -> Scalar.kind_of value)
-    | None, None ->
+    | None, [] ->
         failwith
           (Printf.sprintf
              "relation literal: an empty relation needs a type for %s"
-             (Row.format_column_reference heading_attribute.attribute))
+             (describe_attribute ()))
+    | None, _ :: _ -> (
+        match column_kind_of_values (column_values rows index) with
+        | Some kind -> kind
+        | None ->
+            failwith
+              (Printf.sprintf
+                 "relation literal: %s needs a type in the heading, since \
+                  every value is none"
+                 (describe_attribute ())))
   in
   heading_field heading_attribute.attribute kind
 
 (* The relation literal with [heading] and positional [rows], which may be
-   empty. Each attribute's type is the declared one, or else that of its
-   value in the first row. Fails on a repeated attribute in the heading, a
-   row whose length differs from the heading's, or an untyped attribute with
-   no rows to infer it from. Whether the values agree with the types is
-   checked later, by typecheck. *)
+   empty. Each attribute's type is the declared one, or else the one its
+   values give. Fails on a repeated attribute in the heading, a row whose
+   length differs from the heading's, or an untyped attribute whose values
+   give no type. Whether the values agree with the types is checked later,
+   by typecheck. *)
 let lower_positional_relation (heading : Ast.heading_attribute list) rows :
     Plan.Logical.t =
   let attributes =
@@ -238,12 +258,11 @@ let lower_positional_relation (heading : Ast.heading_attribute list) rows :
            attribute_count value_count)
   in
   List.iter check_length rows;
-  let first_row = List.nth_opt rows 0 in
   Relation_literal
     {
       kind =
         {
-          row_kind = List.mapi (positional_heading_field ~first_row) heading;
+          row_kind = List.mapi (positional_heading_field ~rows) heading;
           refinements = key_refinements (heading_key_attributes heading);
         };
       rows;

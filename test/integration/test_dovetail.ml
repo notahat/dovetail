@@ -274,6 +274,39 @@ let test_the_type_of_none_alone_reports_an_error () =
   expect_stdout_contains stdout_text
     [ "row literal: phone is none, which has no type here" ]
 
+let test_a_literal_with_some_none_has_an_optional_type () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:"{id, phone}[(1, none), (2, \"555-1234\")] | type\n" ()
+  in
+  expect_stdout_contains stdout_text [ "[{id: int64, phone: string?}]" ]
+
+let test_a_literal_with_some_none_inserts_into_an_optional_column () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:
+        (create_people
+       ^ "[{id: 2, name: \"Bob\", phone: none}, {id: 3, name: \"Cy\", phone: \
+          \"555\"}] | insert into: people\n\
+          people\n")
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "{insert_count}[\n  (2)"; "(2, \"Bob\", none)"; "(3, \"Cy\",  \"555\")" ]
+
+let test_a_literal_with_only_none_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"{id, phone}[(1, none)]\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [
+      "error: relation literal: phone needs a type in the heading, since every \
+       value is none";
+    ]
+
 (* Two tables with an optional [x], each with a row where it's missing. *)
 let create_optional_pairs =
   "{id key, x: int64?}[(1, 7), (2, none)] | create left_side\n\
@@ -584,6 +617,13 @@ let () =
             test_comparing_a_present_column_with_none_reports_an_error;
           Alcotest.test_case "the type of none alone reports an error" `Slow
             test_the_type_of_none_alone_reports_an_error;
+          Alcotest.test_case "a literal with some none has an optional type"
+            `Slow test_a_literal_with_some_none_has_an_optional_type;
+          Alcotest.test_case
+            "a literal with some none inserts into an optional column" `Slow
+            test_a_literal_with_some_none_inserts_into_an_optional_column;
+          Alcotest.test_case "a literal with only none reports an error" `Slow
+            test_a_literal_with_only_none_reports_an_error;
           Alcotest.test_case "a join on optional columns matches a plain filter"
             `Slow test_a_join_on_optional_columns_matches_a_plain_filter;
           Alcotest.test_case

@@ -65,9 +65,8 @@ several rows at once:
 ```
 
 `insert` reports how many rows it added. The heading doesn't give any types or
-mark the key: Dovetail takes the types from the first row, and the table
-already knows its key. Each `id` has to be unique; that's the key doing its
-job.
+mark the key: Dovetail takes the types from the rows, and the table already
+knows its key. Each `id` has to be unique; that's the key doing its job.
 
 ## Read it back
 

@@ -234,6 +234,8 @@ over the usual size, though most are one arm each.
 
 ## 5. Literals that work out optional types
 
+**Done.**
+
 ```
 > {id, phone}[(1, "555-1234"), (2, none)]
 ```
