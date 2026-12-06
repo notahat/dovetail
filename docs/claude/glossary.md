@@ -42,6 +42,19 @@ the wrong stage's name finds nothing.
   names that directory (`Cli.default_environment_path`). Not an OCaml
   variable environment, not a shell env.
 
+- **`none` / `None`** — the missing value, `Scalar.None`, written `none` in
+  RA, which fits any optional kind (`Scalar.Optional`, `T?` at the surface).
+  Not OCaml's `option`'s `None`: both appear in the same files, and the
+  scalar one is usually written `Scalar.None` to tell them apart. And not
+  SQL's `NULL`: `none` is an ordinary value, `none = none` is true, and every
+  condition is true or false. The SQL surface doesn't lower `NULL`'s
+  three-valued rules yet, so `Surface_sql.Where_check` refuses an optional
+  column in `WHERE`.
+- **default** — in an expression, `Expression.Default`, written `value ??
+  default`: the value, or the default when the value is `none`. Unrelated to
+  defaults elsewhere, such as `Cli.default_environment_path` or an optional
+  argument's default.
+
 ## Code word vs user word
 
 - **`kind` (code) = `type` (user).** They are the same concept — the static

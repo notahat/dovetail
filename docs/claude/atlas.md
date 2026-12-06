@@ -231,7 +231,9 @@ matters:
   runtime version, which isn't checked, with no migration
   (`TODO(catalog-format)`). Any change to `Relation.kind`, `Scalar.value`, a
   type they contain, or an encoding invalidates existing environments, and
-  needs a new `Format_version.current_version` so they're rejected.
+  needs a new `Format_version.current_version` so they're rejected, unless
+  it keeps existing data readable, such as appending a constructor (see the
+  `Scalar.kind` and `Scalar.value` comments in `scalar.mli`).
 - **Scalars:** only `Int64`/`String`/`Bool`, each of which may be optional
   (`Scalar.Optional`, with the missing value `Scalar.None`) — no float, date,
   or blob. `Scalar.format` does no quote-escaping, so strings containing `"` do

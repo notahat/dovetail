@@ -8,12 +8,13 @@ same thing, its type lives here.
 
 - **The type ladder.** Scalars, rows and relations, each as a pair: a `kind`
   (the static shape, which users call a type) and a `value` (the runtime
-  data). `Scalar`, `Row` and `Relation` hold them, and `Row` also resolves
-  column names, qualified or bare, against a row or its enclosing rows.
+  data). A scalar type may be optional, with `none` as its missing value.
+  `Scalar`, `Row` and `Relation` hold them, and `Row` also resolves column
+  names, qualified or bare, against a row or its enclosing rows.
 - **`Catalog`**: the whole database's schema as one value, a relation kind
   per table.
 - **`Expression`**: the tree for predicates and other expressions, from
-  comparisons and `and`/`or`/`not` to `exists`, `in` and `only`.
+  comparisons and `and`/`or`/`not` to `??`, `exists`, `in` and `only`.
 - **`Term`**: whatever a query produces, from a scalar up to a relation or a
   type, so the evaluator and the printers have one thing to pass around.
 - **`Text`**: measuring UTF-8 text in characters, for anything that lines

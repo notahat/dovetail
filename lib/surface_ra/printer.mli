@@ -17,7 +17,10 @@
     - The key attribute is marked [key].
     - Types are left out of the heading, since the rows make them clear, except
       for an empty relation, which has no rows to show them:
-      [{id: int64 key, name: string}[]].
+      [{id: int64 key, name: string}[]], and for an optional attribute, whose
+      rows may have no [none] to show it, or nothing but [none]:
+      [{id key, phone: string?}[(1, none)]].
+    - A missing value prints as [none].
     - Strings print in double quotes, with a backslash before any double quote
       or backslash inside them, as the parser expects.
     - Columns line up. Each value but the last in a row is followed by its comma

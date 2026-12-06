@@ -68,7 +68,7 @@ let resolve_in ~(runs : Plan.Physical.runs) ~read_value run_in_row =
 
    Pre: [expression] has been validated by [Plan.Typecheck] -- every
    [Column] reference resolves uniquely, every [Compare]'s operands
-   agree on kind and (for ordering operators) the kind is ordered, and
+   have comparable kinds and (for ordering operators) ordered ones, and
    every [And] / [Or] / [Not] operand has kind [Bool]. The [assert
    false] arms below mark places where Typecheck's guarantees keep
    bad cases from reaching the closure. *)

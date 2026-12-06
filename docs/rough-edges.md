@@ -30,6 +30,24 @@ it says otherwise. Remove an entry when it's fixed.
   Whether they should drop them is still open.
 - Typecheck's type mismatch message counts a literal's rows from 0.
 
+## Missing values
+
+- A row literal's `none` gets a type only when the literal is an insert's
+  source directly. Renamed first, as in `({id: 9, phone: none} as p) |
+  insert into: people`, it reports that `none` has no type.
+- There's no way to turn a `T?` column into a `T` one. `restrict phone <>
+  none` leaves `phone` a `string?`, and `project` takes attributes, not
+  expressions, so it can't compute `phone ?? ""` as a column. Larger than
+  the rest.
+- `only` over no rows is an error, where giving `none` would pair naturally
+  with `??`.
+- A line ending in `??` doesn't continue onto the next line at the prompt,
+  as a trailing `|` does.
+- A printed row has no heading, so a `none` in one can't be pasted back: an
+  untyped `none` in a row literal is an error. Only row literals print as
+  rows today, so it can't happen yet, but it would if an operator produced a
+  row from stored data.
+
 ## Error wording
 
 - `join` lowers to `restrict` over `cross`, so its typecheck errors name
@@ -52,6 +70,9 @@ it says otherwise. Remove an entry when it's fixed.
   aliases reports "cross: both sides have ...", though its advice to use
   `as` is right for SQL too.
 - `SELECT users.*` isn't supported.
+- A `WHERE` that uses an optional column is refused, since SQL's `NULL`,
+  `IS NULL` and three-valued logic aren't lowered onto `none` yet. Larger
+  than the rest.
 
 ## Planning and types
 

@@ -123,8 +123,10 @@ Tests: parser (both forms, chaining, mixing with commas, `ON` with no
 condition), lowering, end-to-end rows, and in `test_query_work`, that a `JOIN
 ... ON` on a key does the same work as the matching RA `join`. About 7 files.
 
-`LEFT`, `RIGHT` and `FULL` joins give a parse error. There are no nulls, so
-outer joins can't be expressed.
+`LEFT`, `RIGHT` and `FULL` joins give a parse error. SQL's `NULL` isn't
+lowered onto `none` yet, so outer joins can't be expressed. Since `JOIN ...
+ON` lowers to a restrict, `Where_check` will refuse an `ON` that uses an
+optional column, with a `where:` prefix; give it its own wording here.
 
 ## 5. `SELECT users.*`
 

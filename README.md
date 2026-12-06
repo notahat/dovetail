@@ -67,7 +67,8 @@ rows), in the same syntax you'd use to write one.
 
 The [tutorial](docs/tutorial.md) walks through the whole journey from
 an empty database: creating a table, putting rows in, querying them back,
-filtering, joining two tables, and reading results out as SQL.
+filtering, joining two tables, handling missing values, and reading results
+out as SQL.
 
 ## What's not here yet
 
@@ -81,14 +82,17 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   in is unspecified and may change.
 - **No `DISTINCT`, `UPDATE`, or `DELETE`.** Subqueries are limited to
   `exists`, `in`, and `only`, and only in RA.
-- **Three column types only:** `int64`, `string`, and `bool`. No floats,
-  dates, nulls, or text search.
+- **Three column types only:** `int64`, `string`, and `bool`, each of which
+  can be optional (`string?`), with `none` for a missing value. No floats,
+  dates, or text search. `none` equals itself, unlike SQL's `NULL`, and there
+  are no outer joins.
 - **Primary keys are a single `int64` column.** Every table needs one.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, and the join condition goes in `WHERE`. There's no `JOIN ... ON`,
-  ordering, grouping, aggregation or subqueries. Creating tables and inserting
-  are RA-only.
+  ordering, grouping, aggregation or subqueries, and a `WHERE` can't use an
+  optional column, since SQL's `NULL` rules aren't supported. Creating tables
+  and inserting are RA-only.
 - **The on-disk format is not stable.** It's tied to the OCaml runtime and has
   no migration story, so treat a database as disposable: if the schema or a
   Dovetail version changes, start fresh.

@@ -36,8 +36,8 @@ let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
    [is_typed], and marked [key] when [key] refers to it. This is the
    heading of a relation literal, or with types and no key, a row type.
    An optional attribute always has its type, since a relation literal
-   otherwise takes each type from its rows' values, which never say that a
-   value may be missing.
+   otherwise takes each type from its rows' values, which say a value may be
+   missing only when one is, and give no type when every value is.
 
    TODO(composite-pk): every attribute of a composite key is marked, which
    reads as several keys. The design has no syntax for a composite key. *)

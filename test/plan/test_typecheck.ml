@@ -1210,6 +1210,27 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
     "restrict: not requires a bool operand: attribute \"id\" is int64"
     (Typecheck.render error)
 
+let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
+  let render logical_operator =
+    Typecheck.render
+      (Boolean_operand_required
+         {
+           operator = "restrict";
+           logical_operator;
+           operand = Column { qualifier = None; name = "active" };
+           operand_kind = Optional Bool;
+         })
+  in
+  Alcotest.(check (list string))
+    "rendered"
+    [
+      "restrict: not requires a bool operand: attribute \"active\" is bool?; \
+       give a default with ?? first";
+      "restrict: and requires bool operands: attribute \"active\" is bool?; \
+       give a default with ?? first";
+    ]
+    [ render "not"; render "and" ]
+
 let test_project_with_unresolved_column_reports_structured_error () =
   let plan : Logical.t =
     Project
@@ -2869,6 +2890,8 @@ let () =
             test_restrict_on_an_optional_bool_reports_it;
           Alcotest.test_case "a predicate on a bool? renders a hint" `Quick
             test_predicate_on_an_optional_bool_renders_a_hint;
+          Alcotest.test_case "a bool? operand renders a hint" `Quick
+            test_boolean_operand_on_an_optional_bool_renders_a_hint;
           Alcotest.test_case "reports the type of a row literal with none"
             `Quick test_the_type_of_a_row_literal_with_none_reports_it;
           Alcotest.test_case "renders a row literal's none needing a type"

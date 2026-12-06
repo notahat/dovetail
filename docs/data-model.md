@@ -96,6 +96,11 @@ lowers its rules onto `none` rather than the other way round.
   the field (`{id: int64 key, ...}`) rather than written as a set.
 - There are no indexes, other than the one storage keeps for the key, and no
   generated columns.
-- There are no optional types yet, so no value can be missing.
+- A stored key can't include an optional column, since storage keys are a
+  single `int64`. A derived relation's key can.
+- There are no outer joins, which would make the unmatched side's columns
+  optional.
+- The SQL surface doesn't lower `NULL`'s rules onto `none` yet. It refuses a
+  `WHERE` that uses an optional column instead.
 - Projection and relation literals can produce duplicate rows, so derived
   relations aren't always sets.

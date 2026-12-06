@@ -1,8 +1,8 @@
 # A Dovetail tutorial
 
 This walks through the whole journey from an empty database: creating a table,
-putting rows in, querying them back, filtering, joining two tables, and reading
-results out as SQL. By the end you'll know enough to explore on your own.
+putting rows in, querying them back, filtering, joining two tables, handling
+missing values, and reading results out as SQL. By the end you'll know enough to explore on your own.
 
 We'll build a tiny library: a table of `authors` and a table of `books`.
 
@@ -182,6 +182,83 @@ their table names. A join result is wide, so you'll usually follow it with
 ]
 ```
 
+## Missing values
+
+Some values aren't known, or don't exist. A type ending in `?` says an
+attribute's value may be missing, and `none` is the missing value. Not every
+book belongs to a series:
+
+```
+> {id key, series}[(1, "Earthsea"), (2, "Hainish"), (3, "Discworld"), (4, "Discworld"), (5, none)] | create book_series
+{created}[
+  ("book_series")
+]
+```
+
+Because one row has `none`, Dovetail gives `series` the type `string?`:
+
+```
+> book_series | type
+[{id: int64 key, series: string?}]
+```
+
+An attribute without the `?` always has a value, so you never have to wonder
+whether `title` might be missing.
+
+`none` is an ordinary value, equal to itself, so you can look for it:
+
+```
+> book_series | restrict series = none
+{id key, series: string?}[
+  (5, none)
+]
+```
+
+Every condition is true or false. A missing series isn't `"Discworld"`, so
+it's kept here, which isn't what SQL's `NULL` would do:
+
+```
+> book_series | restrict series <> "Discworld"
+{id key, series: string?}[
+  (1, "Earthsea"),
+  (2, "Hainish"),
+  (5, none)
+]
+```
+
+The same goes for joins: joining on two optional attributes pairs a row whose
+value is `none` with each row on the other side whose value is `none` too.
+
+There's no sensible answer to whether `none` comes before `"F"`, so ordering
+an optional value is an error. `??` gives a default to use in place of
+`none`:
+
+```
+> book_series | restrict series < "F"
+error: restrict: ordering operator < is not defined for string?; give a default with ?? first
+```
+
+```
+> book_series | restrict series ?? "" < "F"
+{id key, series: string?}[
+  (1, "Earthsea"),
+  (3, "Discworld"),
+  (4, "Discworld"),
+  (5, none)
+]
+```
+
+The default is only used for the comparison: `restrict` keeps rows as they
+are, so the missing series is still `none` in the result.
+
+Dovetail stops you comparing with `none` when the answer can't depend on the
+data:
+
+```
+> book_series | restrict id = none
+error: restrict: id is int64, which is never none, so comparing it with none is always false
+```
+
 ## Read it back as SQL
 
 Dovetail also has a SQL surface, but it's **experimental and very incomplete**:
@@ -228,6 +305,24 @@ Dave is active but has no orders, so he doesn't appear. A table can also take
 an alias, as in `FROM users u` or `FROM users AS u`, which lets a table join
 itself.
 
+The demo `users` have an optional `phone`. SQL shows a missing value as an
+empty cell, as psql does:
+
+```
+sql> SELECT name, phone FROM users
+ name  |  phone   
+-------+----------
+ Alice | 555-0101 
+ Bob   |          
+ Carol | 555-0103 
+ Dave  | 555-0104 
+ Eve   |          
+(5 rows)
+```
+
+SQL's `NULL` follows different rules from `none`, which Dovetail doesn't
+follow yet, so a `WHERE` that uses an optional column is an error for now.
+
 The SQL surface can't change anything, so reach for RA whenever you need to
 create or modify data.
 
@@ -249,10 +344,17 @@ create or modify data.
 ]
 ```
 
+```
+> drop book_series
+{dropped}[
+  ("book_series")
+]
+```
+
 ## Where to go next
 
-That's the whole loop: creating, loading, querying, filtering, joining, and
-dropping tables. You now know the core of working with Dovetail.
+That's the whole loop: creating, loading, querying, filtering, joining,
+handling missing values, and dropping tables. You now know the core of working with Dovetail.
 
 For the boundaries of what Dovetail can do (the operators and types it
 deliberately leaves out), see
