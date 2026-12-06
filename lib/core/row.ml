@@ -27,22 +27,6 @@ let fields_with_position_matching_name (row_kind : kind) name =
   in
   scan 0 row_kind
 
-(* Find the first pair of fields in [row_kind] that share a bare [name],
-   whatever their qualifiers. Returns [Some (name, first, second)] for the
-   earliest such pair in source order, or [None] when every bare name is
-   unique. The pair is what [requalify_kind] needs to report a collision. *)
-let find_bare_name_collision (row_kind : kind) =
-  let rec scan = function
-    | [] -> None
-    | (field : field) :: rest -> (
-        match
-          List.find_opt (fun (other : field) -> other.name = field.name) rest
-        with
-        | Some other -> Some (field.name, field, other)
-        | None -> scan rest)
-  in
-  scan row_kind
-
 let rec repeated_bare_names (row_kind : kind) =
   match row_kind with
   | [] -> []
@@ -64,12 +48,9 @@ let kind_of_fields fields : kind =
     fields
 
 let requalify_kind ~qualifier (row_kind : kind) =
-  match find_bare_name_collision row_kind with
-  | Some (name, first, second) ->
-      Error
-        (Printf.sprintf "collision on %S: fields %S and %S" name
-           (format_field_name first) (format_field_name second))
-  | None ->
+  match repeated_bare_names row_kind with
+  | name :: _ -> Error (Printf.sprintf "collision on %S" name)
+  | [] ->
       Ok
         (List.map
            (fun (field : field) -> { field with qualifier = Some qualifier })

@@ -335,9 +335,7 @@ let test_requalify_rejects_collision_on_bare_name () =
       }
   in
   Alcotest.check_raises "Requalify collision on bare \"id\""
-    (Failure
-       "Physical.kind_of: requalify: collision on \"id\": fields \"users.id\" \
-        and \"orders.id\"") (fun () ->
+    (Failure "Physical.kind_of: requalify: collision on \"id\"") (fun () ->
       ignore (Physical.kind_of ~catalog:fixture_catalog plan))
 
 (* A [Type_op] yields a kind, so it has no relation kind. [Lower] and

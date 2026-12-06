@@ -64,8 +64,8 @@ val requalify_kind : qualifier:string -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier row_kind] returns [row_kind] with every field's
     qualifier replaced by [qualifier]. Returns [Error message] if two fields
     share a bare name, since they would then collide; the message names the
-    colliding bare name and the two original qualified spellings, so the caller
-    can wrap it with its own operator prefix. *)
+    first colliding bare name, so the caller can wrap it with its own operator
+    prefix. *)
 
 val find_field : kind -> column_reference -> (int * field, string) result
 (** [find_field row_kind reference] resolves [reference] against [row_kind] and
