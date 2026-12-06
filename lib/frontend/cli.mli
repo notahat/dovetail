@@ -9,7 +9,7 @@ type options = {
   show_logical : bool;
   show_physical : bool;
   demo_data : bool;
-  sql : bool;
+  surface : Repl.surface;
   environment_path : string;
 }
 (** Parsed argument set. [environment_path] is the directory the LMDB
@@ -18,9 +18,9 @@ type options = {
     [--show-logical] appears in the argument list; [show_physical] mirrors that
     for [--show-physical]. [demo_data] becomes [true] only when [--demo-data]
     appears in the argument list; the binary uses it to decide whether to seed
-    the example tables on boot. [sql] becomes [true] only when [--sql] appears;
-    the binary uses it to select the SQL surface for the session (default is the
-    relational-algebra surface). *)
+    the example tables on boot. [surface] is the language the session speaks:
+    [`Sql] when [--sql] appears, and the relational-algebra surface [`Ra]
+    otherwise. *)
 
 val default_environment_path : string
 (** Path used when no positional argument is supplied -- a sibling directory of

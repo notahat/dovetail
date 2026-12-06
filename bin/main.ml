@@ -97,11 +97,10 @@ let run_session (options : Frontend.Cli.options) environment =
   if Unix.isatty Unix.stdout then
     Frontend.Heading.enable_styling Format.std_formatter;
   if options.demo_data then Frontend.Demo_data.run environment;
-  let surface = if options.sql then `Sql else `Ra in
   let read_line, record_query = choose_reader () in
   Frontend.Repl.run ~show_logical:options.show_logical
-    ~show_physical:options.show_physical ~surface ~record_query environment
-    ~read_line ~output:Format.std_formatter
+    ~show_physical:options.show_physical ~surface:options.surface ~record_query
+    environment ~read_line ~output:Format.std_formatter
 
 (* Run a session over [environment] and return the exit code. If its stored
    format isn't the current one, report that on [stderr] instead, without

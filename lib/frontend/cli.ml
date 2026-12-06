@@ -2,7 +2,7 @@ type options = {
   show_logical : bool;
   show_physical : bool;
   demo_data : bool;
-  sql : bool;
+  surface : Repl.surface;
   environment_path : string;
 }
 
@@ -18,7 +18,7 @@ let default_options =
     show_logical = false;
     show_physical = false;
     demo_data = false;
-    sql = false;
+    surface = `Ra;
     environment_path = default_environment_path;
   }
 
@@ -35,8 +35,8 @@ let parse arguments =
         if options.demo_data then Error "duplicate --demo-data flag"
         else walk { options with demo_data = true } ~is_path_given rest
     | argument :: rest when argument = sql_flag ->
-        if options.sql then Error "duplicate --sql flag"
-        else walk { options with sql = true } ~is_path_given rest
+        if options.surface = `Sql then Error "duplicate --sql flag"
+        else walk { options with surface = `Sql } ~is_path_given rest
     | path :: rest ->
         if is_path_given then Error "multiple environment paths"
         else
