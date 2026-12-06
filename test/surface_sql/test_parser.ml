@@ -32,10 +32,14 @@ let select_where table predicate =
   Ast.Select { select_list = Ast.All; from = table; where = Some predicate }
 
 (* Build a bare (unqualified) column reference in expression position. *)
-let column name : Ast.expression = Ast.Column { name }
+let column name : Ast.expression = Ast.Column { qualifier = None; name }
+
+(* A qualified column reference, as in [users.id], in expression position. *)
+let qualified_column qualifier name : Ast.expression =
+  Ast.Column { qualifier = Some qualifier; name }
 
 (* A bare column reference for a select list. *)
-let select_column name : Ast.column_reference = { name }
+let select_column name : Row.column_reference = { qualifier = None; name }
 
 (* A [SELECT <columns> FROM <table>] expectation with a column-list select. *)
 let select_columns table names =
@@ -188,8 +192,19 @@ let test_keywords_in_predicate_tolerate_mixed_case () =
     (select_where "t"
        (Ast.Or (Ast.And (Ast.Not (column "a"), column "b"), column "c")))
 
-let test_rejects_qualified_column_in_predicate () =
-  rejects "SELECT * FROM users WHERE users.id = 1" ~message:"unexpected '.'"
+let test_parses_qualified_column_in_predicate () =
+  parses "SELECT * FROM users WHERE users.id = 1"
+    (select_where "users"
+       (Ast.Compare
+          {
+            left = qualified_column "users" "id";
+            operator = Equal;
+            right = int64 1L;
+          }))
+
+let test_rejects_a_dot_with_no_column_name () =
+  rejects "SELECT * FROM users WHERE users. = 1"
+    ~message:"expected a column name after '.'"
 
 let test_rejects_where_with_no_predicate () =
   rejects "SELECT * FROM users WHERE"
@@ -244,8 +259,16 @@ let test_parses_column_list_with_where () =
 let test_rejects_trailing_comma_in_select_list () =
   rejects "SELECT id, FROM users" ~message:"\"FROM\" is a reserved word"
 
-let test_rejects_qualified_column_in_select_list () =
-  rejects "SELECT users.id FROM users" ~message:"expected FROM"
+let test_parses_qualified_column_in_select_list () =
+  parses "SELECT users.id, name FROM users"
+    (Ast.Select
+       {
+         select_list =
+           Ast.Columns
+             [ { qualifier = Some "users"; name = "id" }; select_column "name" ];
+         from = "users";
+         where = None;
+       })
 
 let test_rejects_leading_comma_in_select_list () =
   rejects "SELECT , id FROM users" ~message:"expected * or a column name"
@@ -318,8 +341,10 @@ let () =
             test_parens_override_precedence;
           Alcotest.test_case "predicate keywords tolerate mixed case" `Quick
             test_keywords_in_predicate_tolerate_mixed_case;
-          Alcotest.test_case "rejects a qualified column in the predicate"
-            `Quick test_rejects_qualified_column_in_predicate;
+          Alcotest.test_case "parses a qualified column in the predicate" `Quick
+            test_parses_qualified_column_in_predicate;
+          Alcotest.test_case "rejects a dot with no column name after it" `Quick
+            test_rejects_a_dot_with_no_column_name;
           Alcotest.test_case "rejects WHERE with no predicate" `Quick
             test_rejects_where_with_no_predicate;
           Alcotest.test_case "rejects a double-quoted string literal" `Quick
@@ -349,8 +374,8 @@ let () =
             test_parses_column_list_with_where;
           Alcotest.test_case "rejects a trailing comma in the select list"
             `Quick test_rejects_trailing_comma_in_select_list;
-          Alcotest.test_case "rejects a qualified column in the select list"
-            `Quick test_rejects_qualified_column_in_select_list;
+          Alcotest.test_case "parses a qualified column in the select list"
+            `Quick test_parses_qualified_column_in_select_list;
           Alcotest.test_case "rejects a leading comma in the select list" `Quick
             test_rejects_leading_comma_in_select_list;
         ] );

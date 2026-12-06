@@ -100,11 +100,20 @@ let string_literal =
   <* (char '\'' <|> fail "unterminated string")
   >>| fun text -> Scalar.String text
 
-(* A bare column reference: a single identifier. The dotted [qualifier.name]
-   form is not currently accepted; a leftover [.] after the identifier is
-   rejected by the statement's [end_of_input]. *)
+(* A column reference: a bare name, as in [id], or a qualifier and a name
+   joined by a dot with no spaces, as in [users.id]. Once the dot is read, a
+   name must follow. *)
 let column_reference =
-  identifier >>| fun name -> ({ name } : Ast.column_reference)
+  let name_after_dot =
+    peek_char >>= function
+    | Some character when is_letter character -> identifier
+    | _ -> fail "expected a column name after '.'"
+  in
+  identifier >>= fun first_name ->
+  option None (char '.' *> commit *> name_after_dot >>| Option.some)
+  >>| function
+  | None -> ({ qualifier = None; name = first_name } : Row.column_reference)
+  | Some name -> { qualifier = Some first_name; name }
 
 (* The six comparison operators. Dispatched by lookahead on the leading
    character, with a second lookahead disambiguating [<]/[<=]/[<>] and
@@ -132,7 +141,7 @@ let comparison_operator =
    That makes the function long, deliberately. *)
 let expression =
   fix (fun expression ->
-      (* A single atom: a literal, a bare column reference, or a parenthesised
+      (* A single atom: a literal, a column reference, or a parenthesised
          sub-expression. [TRUE] / [FALSE] start with a letter that would
          otherwise begin an identifier, so on a leading letter the bool literal
          is tried first, falling back to a column reference. *)
@@ -202,7 +211,7 @@ let where_clause =
     >>| fun predicate -> Some predicate )
 
 (* The select list: either [*] (every column) or a non-empty comma-separated
-   list of bare column references, in the order written. The leading [*] is
+   list of column references, in the order written. The leading [*] is
    tried first; on a non-[*] input the column list is parsed, requiring at
    least one column and a column after every comma, so leading and trailing
    commas are rejected. *)

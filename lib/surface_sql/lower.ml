@@ -1,18 +1,11 @@
 module Plan = Dovetail_plan
 open Dovetail_core
 
-let lower_column_reference (reference : Ast.column_reference) :
-    Row.column_reference =
-  { qualifier = None; name = reference.name }
-
-let lower_projection (columns : Ast.column_reference list) : Plan.Projection.t =
-  Plan.Projection.of_references (List.map lower_column_reference columns)
-
 let rec lower_expression (expression : Ast.expression) :
     Plan.Logical.t Expression.t =
   match expression with
   | Literal value -> Literal value
-  | Column reference -> Column (lower_column_reference reference)
+  | Column reference -> Column reference
   | Compare { left; operator; right } ->
       Compare
         {
@@ -37,4 +30,8 @@ let lower (ast : Ast.t) : Plan.Logical.t =
       match select_list with
       | All -> filtered
       | Columns columns ->
-          Project { input = filtered; columns = lower_projection columns })
+          Project
+            {
+              input = filtered;
+              columns = Plan.Projection.of_references columns;
+            })

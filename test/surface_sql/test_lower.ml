@@ -12,20 +12,24 @@ let select_where table predicate =
   Ast.Select { select_list = Ast.All; from = table; where = Some predicate }
 
 (* A bare (unqualified) column reference, in the surface AST and in the IR. *)
-let ast_column name : Ast.expression = Ast.Column { name }
+let ast_column name : Ast.expression = Ast.Column { qualifier = None; name }
 
 let ir_column name : _ Expression.t =
   Expression.Column { qualifier = None; name }
 
-(* A bare column reference for a select list, surface and IR. *)
-let ast_select_column name : Ast.column_reference = { name }
-let ir_column_reference name : Row.column_reference = { qualifier = None; name }
+(* A bare column reference for a select list. The surface and the IR share
+   core's [Row.column_reference]. *)
+let column_reference name : Row.column_reference = { qualifier = None; name }
+
+(* A qualified column reference, as in [users.id]. *)
+let qualified_column_reference qualifier name : Row.column_reference =
+  { qualifier = Some qualifier; name }
 
 (* A [SELECT <columns> FROM <table>] AST with a column-list select. *)
 let select_columns table names =
   Ast.Select
     {
-      select_list = Ast.Columns (List.map ast_select_column names);
+      select_list = Ast.Columns (List.map column_reference names);
       from = table;
       where = None;
     }
@@ -99,7 +103,7 @@ let test_column_list_lowers_to_project_preserving_order () =
          input = Scan { table = "users" };
          columns =
            Plan.Projection.of_references
-             [ ir_column_reference "name"; ir_column_reference "id" ];
+             [ column_reference "name"; column_reference "id" ];
        })
     (Lower.lower ast)
 
@@ -107,7 +111,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
   let ast =
     Ast.Select
       {
-        select_list = Ast.Columns [ ast_select_column "id" ];
+        select_list = Ast.Columns [ column_reference "id" ];
         from = "users";
         where = Some (ast_column "active");
       }
@@ -122,7 +126,42 @@ let test_column_list_projects_over_the_filtered_subplan () =
                input = Scan { table = "users" };
                predicate = ir_column "active";
              };
-         columns = Plan.Projection.of_references [ ir_column_reference "id" ];
+         columns = Plan.Projection.of_references [ column_reference "id" ];
+       })
+    (Lower.lower ast)
+
+let test_qualified_column_in_where_keeps_its_qualifier () =
+  let ast =
+    select_where "users"
+      (Ast.Column (qualified_column_reference "users" "active"))
+  in
+  Alcotest.(check logical_testable)
+    "WHERE users.active -> Restrict(Scan, Column users.active)"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate =
+           Expression.Column (qualified_column_reference "users" "active");
+       })
+    (Lower.lower ast)
+
+let test_qualified_column_in_select_list_keeps_its_qualifier () =
+  let ast =
+    Ast.Select
+      {
+        select_list = Ast.Columns [ qualified_column_reference "users" "id" ];
+        from = "users";
+        where = None;
+      }
+  in
+  Alcotest.(check logical_testable)
+    "SELECT users.id -> Project([users.id], Scan)"
+    (Project
+       {
+         input = Scan { table = "users" };
+         columns =
+           Plan.Projection.of_references
+             [ qualified_column_reference "users" "id" ];
        })
     (Lower.lower ast)
 
@@ -142,6 +181,8 @@ let () =
             test_each_comparison_operator_carries_through;
           Alcotest.test_case "AND / OR / NOT lower their operands recursively"
             `Quick test_boolean_connectives_lower_recursively;
+          Alcotest.test_case "a qualified column keeps its qualifier" `Quick
+            test_qualified_column_in_where_keeps_its_qualifier;
         ] );
       ( "select list",
         [
@@ -151,5 +192,7 @@ let () =
           Alcotest.test_case
             "a column list projects over the WHERE-filtered sub-plan" `Quick
             test_column_list_projects_over_the_filtered_subplan;
+          Alcotest.test_case "a qualified column keeps its qualifier" `Quick
+            test_qualified_column_in_select_list_keeps_its_qualifier;
         ] );
     ]

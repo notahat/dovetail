@@ -1,6 +1,6 @@
 # Selecting from several tables in SQL: implementation plan
 
-Status: not started.
+Status: in progress.
 Steps marked **Done** are complete.
 
 The SQL surface reads one table: `SELECT ... FROM users [WHERE ...]`. This
@@ -37,6 +37,10 @@ that check the rows a query returns.
 `Row.column_reference`. Useful on its own with one table, as in `SELECT
 users.name FROM users`. Update the "bare names only" wording in
 `ast.mli`, `parser.mli` and `parser.ml`. About 6 files.
+
+**Done.** The SQL AST uses core's `Row.column_reference` directly, as the
+RA AST does, so `Lower` has nothing to convert. A dot with no name after it
+reports "expected a column name after '.'".
 
 ## 2. Several tables in `FROM`
 

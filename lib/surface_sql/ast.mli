@@ -14,19 +14,16 @@
 
 open Dovetail_core
 
-type column_reference = { name : string }
-(** A reference to a column by its bare name. Only bare names are currently
-    accepted: [users.id] is a parse error. *)
-
 (** A WHERE predicate. The grammar mirrors the relational-algebra surface's
     expression sublanguage: a comparison between two operands, the boolean
-    connectives [AND] / [OR] / [NOT], and atoms that are literals or bare column
-    references. A bare boolean column or [TRUE] / [FALSE] stands alone as a
+    connectives [AND] / [OR] / [NOT], and atoms that are literals or column
+    references. A column reference is bare, as in [id], or qualified, as in
+    [users.id]. A boolean column or [TRUE] / [FALSE] stands alone as a
     predicate; the kind check (predicate position must be boolean) happens at
     the logical layer, not here. *)
 type expression =
   | Literal of Scalar.value
-  | Column of column_reference
+  | Column of Row.column_reference
   | Compare of {
       left : expression;
       operator : Expression.comparison_operator;
@@ -40,9 +37,9 @@ type select_list =
   | All
       (** The [*] select list: keep every column of the FROM relation, in its
           natural order. *)
-  | Columns of column_reference list
+  | Columns of Row.column_reference list
       (** A [a, b, c] select list: keep the named columns, in the order written.
-          Columns are bare names only; the list is non-empty. *)
+          Each column is bare or qualified; the list is non-empty. *)
 
 type t =
   | Select of {

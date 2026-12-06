@@ -1,10 +1,8 @@
 open Dovetail_core
 
-type column_reference = { name : string }
-
 type expression =
   | Literal of Scalar.value
-  | Column of column_reference
+  | Column of Row.column_reference
   | Compare of {
       left : expression;
       operator : Expression.comparison_operator;
@@ -14,7 +12,7 @@ type expression =
   | Or of expression * expression
   | Not of expression
 
-type select_list = All | Columns of column_reference list
+type select_list = All | Columns of Row.column_reference list
 
 type t =
   | Select of {

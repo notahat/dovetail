@@ -213,6 +213,26 @@ let test_sql_unknown_projected_column_reports_error () =
   in
   expect_stdout_contains stdout_text [ "error:" ]
 
+(* Qualified names work in the select list and in [WHERE]: user 2 is Bob. *)
+let test_sql_qualified_columns_select_and_filter () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT users.name FROM users WHERE users.id = 2\n" ()
+  in
+  expect_stdout_contains stdout_text [ "Bob"; "(1 row)" ];
+  expect_stdout_omits stdout_text [ "Alice"; "error:" ]
+
+(* A qualifier the table doesn't have is an error, even though the bare name
+   exists, so the qualifier isn't being dropped on the way through. *)
+let test_sql_wrong_qualifier_reports_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT orders.name FROM users\n" ()
+  in
+  expect_stdout_contains stdout_text [ "error:"; "orders.name" ]
+
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->
   let create = "{id key, name}[(1, \"alice\")] | create greeters\n" in
@@ -283,5 +303,10 @@ let () =
           Alcotest.test_case
             "[--sql] SELECT <unknown column> reports a typecheck error" `Slow
             test_sql_unknown_projected_column_reports_error;
+          Alcotest.test_case
+            "[--sql] qualified columns work in SELECT and WHERE" `Slow
+            test_sql_qualified_columns_select_and_filter;
+          Alcotest.test_case "[--sql] a wrong qualifier reports an error" `Slow
+            test_sql_wrong_qualifier_reports_error;
         ] );
     ]
