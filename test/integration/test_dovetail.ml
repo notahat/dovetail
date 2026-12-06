@@ -131,6 +131,45 @@ let test_demo_users_have_an_optional_phone () =
   expect_stdout_contains stdout_text
     [ "phone: string?"; "\"555-0101\""; "\"bob@example.com\",   none" ]
 
+let test_a_default_replaces_a_missing_value () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:
+        "users | restrict phone ?? \"\" <> \"555-0101\" | project name\n"
+      ()
+  in
+  expect_stdout_contains stdout_text [ "(\"Bob\")"; "(\"Eve\")" ];
+  expect_stdout_omits stdout_text [ "Alice" ]
+
+let test_a_default_for_a_present_value_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"users | restrict id ?? 0 = 1\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [
+      "error: restrict: ?? needs an optional value on its left, but id is int64";
+    ]
+
+let test_ordering_an_optional_column_suggests_a_default () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"users | restrict phone < \"6\"\n"
+      ()
+  in
+  expect_stdout_contains stdout_text [ "give a default with ?? first" ]
+
+let test_the_type_of_a_default_is_the_default's_type () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:
+        "only(users | restrict id = 2 | project phone) ?? \"unknown\" | type\n"
+      ()
+  in
+  expect_stdout_contains stdout_text [ "> string\n" ]
+
 (* Creates [people], with an optional [phone], and inserts Ann with a phone
    number. *)
 let create_people =
@@ -516,6 +555,14 @@ let () =
             test_drop_table_leaf_drops_and_reports;
           Alcotest.test_case "the demo users have an optional phone" `Slow
             test_demo_users_have_an_optional_phone;
+          Alcotest.test_case "a default replaces a missing value" `Slow
+            test_a_default_replaces_a_missing_value;
+          Alcotest.test_case "a default for a present value reports an error"
+            `Slow test_a_default_for_a_present_value_reports_an_error;
+          Alcotest.test_case "ordering an optional column suggests a default"
+            `Slow test_ordering_an_optional_column_suggests_a_default;
+          Alcotest.test_case "the type of a default is the default's type" `Slow
+            test_the_type_of_a_default_is_the_default's_type;
           Alcotest.test_case "an optional column shows its type" `Slow
             test_optional_column_shows_its_type;
           Alcotest.test_case "an optional column prints its type in the heading"

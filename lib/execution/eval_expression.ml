@@ -130,6 +130,14 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
         | Scalar.Bool true -> Scalar.Bool false
         | Scalar.Bool false -> Scalar.Bool true
         | _ -> assert false)
+  | Default { value; default } -> (
+      let read_value = resolve_value value in
+      let read_default = resolve_value default in
+      fun row ->
+        (* The default is only read when it's needed. *)
+        match read_value row with
+        | Scalar.None -> read_default row
+        | present -> present)
   | Exists { plan; runs } ->
       (* The subquery runs inside the row, as often as [runs] says. Its value
          sequence is lazy, so the check stops at the first row it yields. *)

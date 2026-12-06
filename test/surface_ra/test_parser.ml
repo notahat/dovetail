@@ -48,6 +48,8 @@ let rec describe : Ast.t -> string = function
   | As { value; name } -> Printf.sprintf "As(%s, %s)" (describe value) name
   | In { value; subquery } ->
       Printf.sprintf "In(%s, %s)" (describe value) (describe subquery)
+  | Default { value; default } ->
+      Printf.sprintf "Default(%s, %s)" (describe value) (describe default)
 
 and describe_types attribute_types =
   let describe_type (attribute, kind) =
@@ -271,6 +273,39 @@ let test_parses_none_in_a_comparison () =
   check_parses_to "compare"
     (Compare { left = Name "phone"; operator = Equal; right = Literal None })
     "phone = none"
+
+let test_parses_a_default () =
+  check_parses_to "default"
+    (Default { value = Name "phone"; default = Literal (String "") })
+    "phone ?? \"\""
+
+let test_parses_a_default_without_spaces () =
+  check_parses_to "tight"
+    (Default { value = Name "phone"; default = Literal (String "") })
+    "phone??\"\""
+
+let test_a_default_binds_tighter_than_a_comparison () =
+  check_parses_to "compare"
+    (Compare
+       {
+         left = Default { value = Name "age"; default = Literal (Int64 0L) };
+         operator = Greater;
+         right = Literal (Int64 18L);
+       })
+    "age ?? 0 > 18"
+
+let test_defaults_chain_to_the_right () =
+  check_parses_to "chain"
+    (Default
+       {
+         value = Name "mobile";
+         default =
+           Default { value = Name "phone"; default = Literal (String "") };
+       })
+    "mobile ?? phone ?? \"\""
+
+let test_rejects_a_default_with_nothing_after_it () =
+  check_rejects "missing default" "phone ?? "
 
 let test_rejects_none_as_a_name () =
   check_rejects_with "attribute" "\"none\" is a reserved word" "{none: 1}"
@@ -930,6 +965,15 @@ let () =
           Alcotest.test_case "parses none" `Quick test_parses_none;
           Alcotest.test_case "parses none in a comparison" `Quick
             test_parses_none_in_a_comparison;
+          Alcotest.test_case "parses a default" `Quick test_parses_a_default;
+          Alcotest.test_case "parses a default without spaces" `Quick
+            test_parses_a_default_without_spaces;
+          Alcotest.test_case "a default binds tighter than a comparison" `Quick
+            test_a_default_binds_tighter_than_a_comparison;
+          Alcotest.test_case "defaults chain to the right" `Quick
+            test_defaults_chain_to_the_right;
+          Alcotest.test_case "rejects a default with nothing after it" `Quick
+            test_rejects_a_default_with_nothing_after_it;
           Alcotest.test_case "rejects none as a name" `Quick
             test_rejects_none_as_a_name;
           Alcotest.test_case "parses a name that starts with a reserved word"

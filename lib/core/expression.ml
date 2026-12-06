@@ -20,6 +20,7 @@ type 'plan t =
   | Exists of 'plan
   | In of { value : 'plan t; subquery : 'plan }
   | Only of 'plan
+  | Default of { value : 'plan t; default : 'plan t }
 
 let rec map_subqueries map_plan expression =
   let map = map_subqueries map_plan in
@@ -35,10 +36,15 @@ let rec map_subqueries map_plan expression =
   | In { value; subquery } ->
       In { value = map value; subquery = map_plan subquery }
   | Only plan -> Only (map_plan plan)
+  | Default { value; default } ->
+      Default { value = map value; default = map default }
 
 let rec subqueries = function
   | Literal _ | Column _ -> []
-  | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
+  | Compare { left; right; _ }
+  | And (left, right)
+  | Or (left, right)
+  | Default { value = left; default = right } ->
       subqueries left @ subqueries right
   | Not operand -> subqueries operand
   | Exists plan | Only plan -> [ plan ]
@@ -46,7 +52,10 @@ let rec subqueries = function
 
 let rec columns = function
   | Column reference -> [ reference ]
-  | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
+  | Compare { left; right; _ }
+  | And (left, right)
+  | Or (left, right)
+  | Default { value = left; default = right } ->
       columns left @ columns right
   | Not operand | In { value = operand; _ } -> columns operand
   | Literal _ | Exists _ | Only _ -> []
@@ -61,6 +70,8 @@ let rec map_columns map_reference expression =
   | Or (left, right) -> Or (map left, map right)
   | Not operand -> Not (map operand)
   | In { value; subquery } -> In { value = map value; subquery }
+  | Default { value; default } ->
+      Default { value = map value; default = map default }
   | Literal _ | Exists _ | Only _ -> expression
 
 let rec flatten_conjunction = function
@@ -88,10 +99,12 @@ let precedence_or = 1
 let precedence_and = 2
 let precedence_not = 3
 let precedence_compare = 4
-let precedence_atom = 5
+let precedence_default = 5
+let precedence_atom = 6
 
 let precedence_of = function
   | Literal _ | Column _ | Exists _ | Only _ -> precedence_atom
+  | Default _ -> precedence_default
   | Compare _ | In _ -> precedence_compare
   | Not _ -> precedence_not
   | And _ -> precedence_and
@@ -104,7 +117,8 @@ let precedence_of = function
    For each left-associative binary operator the right operand is
    rendered at one precedence level higher than the left, so a same-
    precedence node on the right is parenthesised to preserve meaning
-   when re-parsed. *)
+   when re-parsed. [??] associates to the right, so there it's the left
+   operand that's rendered one level higher. *)
 let rec format_at min_precedence formatter expression =
   let precedence = precedence_of expression in
   if precedence < min_precedence then
@@ -136,5 +150,11 @@ let rec format_at min_precedence formatter expression =
         Format.fprintf formatter "%a in (...)"
           (format_at (precedence_compare + 1))
           value
+    | Default { value; default } ->
+        Format.fprintf formatter "%a ?? %a"
+          (format_at (precedence_default + 1))
+          value
+          (format_at precedence_default)
+          default
 
 let format formatter expression = format_at 0 formatter expression

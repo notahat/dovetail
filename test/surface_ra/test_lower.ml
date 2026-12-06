@@ -116,6 +116,39 @@ let test_lowers_a_bare_name_in_an_expression_to_a_column () =
        (call "restrict"
           [ positional (Name "users"); positional (Name "active") ]))
 
+let test_lowers_a_default () =
+  Alcotest.check logical_testable "restrict(users, phone ?? \"\" = \"\")"
+    (Restrict
+       {
+         input = Scan { table = "users" };
+         predicate =
+           Compare
+             {
+               left =
+                 Default
+                   {
+                     value = Column { qualifier = None; name = "phone" };
+                     default = Literal (String "");
+                   };
+               operator = Equal;
+               right = Literal (String "");
+             };
+       })
+    (Lower.lower
+       (call "restrict"
+          [
+            positional (Name "users");
+            positional
+              (Compare
+                 {
+                   left =
+                     Default
+                       { value = Name "phone"; default = Literal (String "") };
+                   operator = Equal;
+                   right = Literal (String "");
+                 });
+          ]))
+
 let test_lowers_and_or_and_not () =
   let active : Ast.t = Name "active" in
   Alcotest.check logical_testable "restrict(users, not active or active and x)"
@@ -851,6 +884,7 @@ let () =
             test_lowers_restrict_to_a_restriction;
           Alcotest.test_case "lowers where to a restriction" `Quick
             test_lowers_where_to_a_restriction;
+          Alcotest.test_case "lowers a default" `Quick test_lowers_a_default;
           Alcotest.test_case "names where in its errors" `Quick
             test_names_where_in_its_errors;
           Alcotest.test_case "lowers a bare name in an expression to a column"

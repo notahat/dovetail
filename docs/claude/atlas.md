@@ -232,13 +232,14 @@ matters:
   (`TODO(catalog-format)`). Any change to `Relation.kind`, `Scalar.value`, a
   type they contain, or an encoding invalidates existing environments, and
   needs a new `Format_version.current_version` so they're rejected.
-- **Scalars:** only `Int64`/`String`/`Bool` — no float, null/option, date, or
-  blob. `Scalar.format` does no quote-escaping, so strings containing `"` do
+- **Scalars:** only `Int64`/`String`/`Bool`, each of which may be optional
+  (`Scalar.Optional`, with the missing value `Scalar.None`) — no float, date,
+  or blob. `Scalar.format` does no quote-escaping, so strings containing `"` do
   not round-trip.
-- **Expressions:** comparison, boolean, and the subquery forms `exists(...)`,
-  `in (...)` and `only(...)` (RA only; SQL has no subqueries) — no
-  arithmetic, function calls, `LIKE`, or `IS NULL`. Ordering ops (`<` etc.)
-  reject `Bool`.
+- **Expressions:** comparison, boolean, `??` (`Expression.Default`), and the
+  subquery forms `exists(...)`, `in (...)` and `only(...)` (RA only; SQL has
+  no subqueries or `??`) — no arithmetic, function calls, `LIKE`, or
+  `IS NULL`. Ordering ops (`<` etc.) reject `Bool` and optional kinds.
 - **No equality/compare functions in core** — relies on OCaml structural `=`.
 - **REPL:** one surface fixed at launch (no mode switch), no terminator. RA
   queries may span lines (continued while brackets are open or after a

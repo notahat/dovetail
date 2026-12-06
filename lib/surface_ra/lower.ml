@@ -51,7 +51,7 @@ let reject_as ~context =
 let rec category (ast : Ast.t) =
   match ast with
   | Name _ | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _
-  | In _
+  | In _ | Default _
   | Call { name = "exists" | "only"; _ } ->
       `Expression
   | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> `Type
@@ -302,6 +302,12 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   | Or (left, right) ->
       Or (lower_expression ~context left, lower_expression ~context right)
   | Not operand -> Not (lower_expression ~context operand)
+  | Default { value; default } ->
+      Default
+        {
+          value = lower_expression ~context value;
+          default = lower_expression ~context default;
+        }
   | In { value; subquery } ->
       In
         {

@@ -29,6 +29,18 @@ type t =
       kind : Scalar.kind;
     }
   | None_needs_a_type of { operator : string }
+  | Default_for_present_value of {
+      operator : string;
+      value : Logical.t Expression.t;
+      kind : Scalar.kind;
+    }
+  | Default_kind_mismatch of {
+      operator : string;
+      value : Logical.t Expression.t;
+      value_kind : Scalar.kind;
+      default : Logical.t Expression.t;
+      default_kind : Scalar.kind;
+    }
   | Row_literal_none_needs_a_type of { column : string }
   | Compare_kind_mismatch of {
       operator : string;
@@ -134,6 +146,7 @@ let describe_expression : Logical.t Expression.t -> string = function
   | Exists _ -> "exists expression"
   | In _ -> "in expression"
   | Only _ -> "only expression"
+  | Default _ -> "?? expression"
 
 (* Render a comparison operator the way it appears in source. *)
 let render_comparison_operator : Expression.comparison_operator -> string =
@@ -166,6 +179,13 @@ let render_relation_expected (actual : Plan_kind.rung) =
 (* The prefix for a [Requalify] error, naming what the user wrote: [as] and
    the new qualifier. *)
 let requalify_prefix qualifier = Printf.sprintf "as: %S" qualifier
+
+(* A hint, to follow an error about a value of kind [kind], that a default
+   would turn an optional value into one the error doesn't apply to. Empty
+   for a kind that isn't optional. *)
+let default_hint : Scalar.kind -> string = function
+  | Optional _ -> "; give a default with ?? first"
+  | Int64 | String | Bool -> ""
 
 let render = function
   | Insert_column_mismatch { table_name; missing; extra } ->
@@ -218,6 +238,17 @@ let render = function
         "%s: none has no type here; compare it with an optional attribute, or \
          insert it into one"
         operator
+  | Default_for_present_value { operator; value; kind } ->
+      Format.asprintf "%s: ?? needs an optional value on its left, but %a is %s"
+        operator Expression.format value
+        (Scalar.kind_to_string kind)
+  | Default_kind_mismatch
+      { operator; value; value_kind; default; default_kind } ->
+      Format.asprintf "%s: can't use %a (%s) as a default for %a (%s)" operator
+        Expression.format default
+        (Scalar.kind_to_string default_kind)
+        Expression.format value
+        (Scalar.kind_to_string value_kind)
   | Row_literal_none_needs_a_type { column } ->
       Printf.sprintf
         "row literal: %s is none, which has no type here; a row literal gives \
@@ -240,8 +271,9 @@ let render = function
         Printf.sprintf "%s: %s requires bool operands: %s is %s" operator
           logical_operator operand_description operand_kind_name
   | Predicate_not_boolean { operator; expression = _; actual_kind } ->
-      Printf.sprintf "%s: predicate position requires bool, got %s" operator
+      Printf.sprintf "%s: predicate position requires bool, got %s%s" operator
         (Scalar.kind_to_string actual_kind)
+        (default_hint actual_kind)
   | Scan_unknown_table { table_name } ->
       Printf.sprintf "scan: unknown table %S" table_name
   | Insert_unknown_table { table_name } ->
@@ -344,6 +376,6 @@ let render = function
         (render_relation_expected actual)
   | Ordering_operator_on_unordered_kind { operator; comparison_operator; kind }
     ->
-      Printf.sprintf "%s: ordering operator %s is not defined for %s" operator
+      Printf.sprintf "%s: ordering operator %s is not defined for %s%s" operator
         (render_comparison_operator comparison_operator)
-        (Scalar.kind_to_string kind)
+        (Scalar.kind_to_string kind) (default_hint kind)

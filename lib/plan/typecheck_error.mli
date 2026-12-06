@@ -67,8 +67,25 @@ type t =
           false, so it's a mistake. *)
   | None_needs_a_type of { operator : string }
       (** A [none] appears where nothing gives it a kind: compared with another
-          [none], used as a predicate or a [not], [and] or [or] operand, or as a
-          whole query. [operator] names where, as for other expression errors.
+          [none], used as a predicate or a [not], [and] or [or] operand, on the
+          left of [??], or as a whole query. [operator] names where, as for
+          other expression errors. *)
+  | Default_for_present_value of {
+      operator : string;
+      value : Logical.t Expression.t;
+      kind : Scalar.kind;
+    }
+      (** [value ?? default], where [value]'s kind [kind] isn't optional, so the
+          default would never be used. *)
+  | Default_kind_mismatch of {
+      operator : string;
+      value : Logical.t Expression.t;
+      value_kind : Scalar.kind;
+      default : Logical.t Expression.t;
+      default_kind : Scalar.kind;
+    }
+      (** [value ?? default], where [default]'s kind doesn't fit [value]'s
+          optional kind: it must be the same kind, or that kind made optional.
       *)
   | Row_literal_none_needs_a_type of { column : string }
       (** A row literal gives [none] for [column] somewhere other than the
@@ -293,11 +310,12 @@ type t =
       kind : Scalar.kind;
     }
       (** A comparison expression uses an ordering operator ([<], [<=], [>],
-          [>=]) on a kind without a meaningful order. Today the only unordered
-          scalar kind is [Bool]; [kind] carries the operands' shared kind so the
-          renderer can name it. Emitted only when the operands' kinds already
-          agree, so [Compare_kind_mismatch] never overlaps with this error on
-          the same node. *)
+          [>=]) on a kind without a meaningful order: [Bool] or any optional
+          kind. [kind] carries the first such operand's kind so the renderer
+          can name it, and for an optional kind suggest a default with [??].
+          Emitted only when the operands' kinds already agree, so
+          [Compare_kind_mismatch] never overlaps with this error on the same
+          node. *)
 
 val render : t -> string
 (** [render error] formats [error] for a human reader, with a lowercase prefix

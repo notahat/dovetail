@@ -41,11 +41,17 @@
       [[{id: int64 key, name: string}]]. Its attributes may be marked [key].
       Brackets whose first braces start with a typed attribute hold a relation
       type, so [[{id: int64}, {id: 1}]] is an error.
+    - A default is a value, [??], then a second value, as in [phone ?? ""]. It
+      binds tighter than a comparison, so [age ?? 0 > 18] compares the
+      defaulted value, and chains to the right, so [a ?? b ?? c] means
+      [a ?? (b ?? c)].
     - A comparison is two values joined by [=], [<>], [<], [<=], [>] or [>=].
-      Comparisons don't chain, so [1 < id < 3] is an error.
+      Either value may be a default. Comparisons don't chain, so [1 < id < 3]
+      is an error.
     - An [in] is a value, [in], then a second value, which lowering takes as a
-      relation, as in [author_id in (authors | project id)]. It binds as a
-      comparison does, and doesn't chain either.
+      relation, as in [author_id in (authors | project id)]. The first value
+      may be a default. It binds as a comparison does, and doesn't chain
+      either.
     - A boolean expression combines comparisons, or single values, with [not],
       [and] and [or]. From tightest to loosest: comparisons and [in], then
       [not], then

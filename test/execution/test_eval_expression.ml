@@ -795,9 +795,52 @@ let test_a_value_differs_from_none () =
           ~operator:NotEqual
           ~right:(expression_literal (Scalar.String "555"))))
 
+let phone_or_empty : Plan.Physical.expression =
+  Default
+    {
+      value = expression_column "phone";
+      default = expression_literal (Scalar.String "");
+    }
+
+let test_a_default_replaces_none () =
+  Alcotest.(check row_list_testable)
+    "the row with no phone"
+    [ List.nth phones_rows 1 ]
+    (filter_phones
+       (expression_compare ~left:phone_or_empty ~operator:Equal
+          ~right:(expression_literal (Scalar.String ""))))
+
+let test_a_default_keeps_a_present_value () =
+  Alcotest.(check row_list_testable)
+    "the row with a phone"
+    [ List.nth phones_rows 0 ]
+    (filter_phones
+       (expression_compare ~left:phone_or_empty ~operator:Equal
+          ~right:(expression_literal (Scalar.String "555"))))
+
+let test_a_default_is_not_read_for_a_present_value () =
+  let expression : Plan.Physical.expression =
+    Default
+      {
+        value = expression_literal (Scalar.String "555");
+        default = Only (physical_subquery (FullScan { table = "phones" }));
+      }
+  in
+  Alcotest.(check scalar_value_testable)
+    "present" (Scalar.String "555")
+    (Eval_expression.evaluate ~eval_subquery:no_subqueries expression)
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "default",
+        [
+          Alcotest.test_case "replaces none" `Quick test_a_default_replaces_none;
+          Alcotest.test_case "keeps a present value" `Quick
+            test_a_default_keeps_a_present_value;
+          Alcotest.test_case "isn't read for a present value" `Quick
+            test_a_default_is_not_read_for_a_present_value;
+        ] );
       ( "none",
         [
           Alcotest.test_case "none equals none" `Quick test_none_equals_none;

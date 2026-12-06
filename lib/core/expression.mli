@@ -77,6 +77,12 @@ type 'plan t =
           subquery is evaluated inside the row, as for {!Exists}, and its
           attribute's kind is the expression's kind. Evaluation fails when the
           subquery yields any other number of rows. *)
+  | Default of { value : 'plan t; default : 'plan t }
+      (** [value], or [default] when [value] is [none], written
+          [value ?? default]. [value] must be optional and [default]'s kind
+          must fit it; the expression's kind is [default]'s, or [value]'s
+          when [default] is the literal [none]. [default] is only read when
+          [value] is [none]. *)
 
 val map_subqueries : ('a -> 'b) -> 'a t -> 'b t
 (** [map_subqueries map_plan expression] rebuilds [expression] with every

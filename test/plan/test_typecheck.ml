@@ -664,7 +664,8 @@ let test_ordering_on_an_optional_type_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered ordering error"
-    "restrict: ordering operator < is not defined for string?"
+    "restrict: ordering operator < is not defined for string?; give a default \
+     with ?? first"
     (Typecheck.render error)
 
 let expect_no_errors ~catalog plan =
@@ -828,6 +829,135 @@ let test_restrict_on_an_optional_bool_reports_it () =
         };
     ]
     (typecheck_errors (Restrict { input; predicate = active }))
+
+let test_predicate_on_an_optional_bool_renders_a_hint () =
+  Alcotest.(check string)
+    "rendered"
+    "restrict: predicate position requires bool, got bool?; give a default \
+     with ?? first"
+    (Typecheck.render
+       (Predicate_not_boolean
+          {
+            operator = "restrict";
+            expression = Column { qualifier = None; name = "active" };
+            actual_kind = Optional Bool;
+          }))
+
+let default value default : Logical.t Expression.t = Default { value; default }
+let empty_string : Logical.t Expression.t = Literal (Scalar.String "")
+let zero : Logical.t Expression.t = Literal (Scalar.Int64 0L)
+
+let test_restrict_compares_a_defaulted_optional_column () =
+  List.iter
+    (fun (description, plan) ->
+      Alcotest.(check error_list_testable)
+        description [] (typecheck_errors plan))
+    [
+      ( "phone ?? \"\" = \"555\"",
+        restrict_phones
+          ~left:(default phone empty_string)
+          ~operator:Equal ~right:(Literal (Scalar.String "555")) );
+      ( "phone ?? \"\" < \"6\"",
+        restrict_phones
+          ~left:(default phone empty_string)
+          ~operator:Less ~right:(Literal (Scalar.String "6")) );
+      ( "phone ?? phone ?? \"\" < \"6\"",
+        restrict_phones
+          ~left:(default phone (default phone empty_string))
+          ~operator:Less ~right:(Literal (Scalar.String "6")) );
+      ( "phone ?? none = none",
+        restrict_phones ~left:(default phone none) ~operator:Equal ~right:none
+      );
+    ]
+
+let test_a_default_of_none_keeps_the_optional_type () =
+  Alcotest.(check error_list_testable)
+    "phone ?? none < \"6\""
+    [
+      Ordering_operator_on_unordered_kind
+        {
+          operator = "restrict";
+          comparison_operator = Less;
+          kind = Optional String;
+        };
+    ]
+    (typecheck_errors
+       (restrict_phones ~left:(default phone none) ~operator:Less
+          ~right:(Literal (Scalar.String "6"))))
+
+let test_a_default_for_a_present_value_reports_it () =
+  Alcotest.(check error_list_testable)
+    "id ?? 0 = 1"
+    [
+      Default_for_present_value
+        { operator = "restrict"; value = id_column; kind = Int64 };
+    ]
+    (typecheck_errors
+       (restrict_phones ~left:(default id_column zero) ~operator:Equal
+          ~right:(Literal (Scalar.Int64 1L))))
+
+let test_a_default_for_present_value_renders_the_type () =
+  Alcotest.(check string)
+    "rendered"
+    "restrict: ?? needs an optional value on its left, but id is int64"
+    (Typecheck.render
+       (Default_for_present_value
+          { operator = "restrict"; value = id_column; kind = Int64 }))
+
+let test_a_default_for_none_reports_it () =
+  Alcotest.(check error_list_testable)
+    "none ?? \"\" = \"\""
+    [ None_needs_a_type { operator = "restrict" } ]
+    (typecheck_errors
+       (restrict_phones
+          ~left:(default none empty_string)
+          ~operator:Equal ~right:empty_string))
+
+let test_a_default_of_the_wrong_type_reports_it () =
+  Alcotest.(check error_list_testable)
+    "phone ?? 0 = 0"
+    [
+      Default_kind_mismatch
+        {
+          operator = "restrict";
+          value = phone;
+          value_kind = Optional String;
+          default = zero;
+          default_kind = Int64;
+        };
+    ]
+    (typecheck_errors
+       (restrict_phones ~left:(default phone zero) ~operator:Equal ~right:zero))
+
+let test_a_default_kind_mismatch_renders_both_types () =
+  Alcotest.(check string)
+    "rendered" "restrict: can't use 0 (int64) as a default for phone (string?)"
+    (Typecheck.render
+       (Default_kind_mismatch
+          {
+            operator = "restrict";
+            value = phone;
+            value_kind = Optional String;
+            default = zero;
+            default_kind = Int64;
+          }))
+
+let test_a_default_reports_an_unknown_column_inside_it () =
+  let mobile : Logical.t Expression.t =
+    Column { qualifier = None; name = "mobile" }
+  in
+  match
+    typecheck_errors
+      (restrict_phones ~left:(default phone mobile) ~operator:Equal
+         ~right:empty_string)
+  with
+  | [ Unresolved_column { column_reference; _ } ] ->
+      Alcotest.(check string)
+        "column" "mobile"
+        (Row.format_column_reference column_reference)
+  | errors ->
+      Alcotest.failf "expected one unresolved column, got %s"
+        (String.concat "; " (List.map Typecheck.render errors))
 
 let phone_row_literal : Logical.t =
   Row_literal { fields = [ (row_column_reference "phone", Scalar.None) ] }
@@ -2730,6 +2860,8 @@ let () =
             test_a_query_of_none_alone_reports_it;
           Alcotest.test_case "reports restrict on an optional bool" `Quick
             test_restrict_on_an_optional_bool_reports_it;
+          Alcotest.test_case "a predicate on a bool? renders a hint" `Quick
+            test_predicate_on_an_optional_bool_renders_a_hint;
           Alcotest.test_case "reports the type of a row literal with none"
             `Quick test_the_type_of_a_row_literal_with_none_reports_it;
           Alcotest.test_case "renders a row literal's none needing a type"
@@ -2754,6 +2886,25 @@ let () =
             test_relation_literal_unexpected_none_renders_the_type;
           Alcotest.test_case "reports looking for none among present values"
             `Quick test_in_looking_for_none_among_present_values_reports_it;
+        ] );
+      ( "default",
+        [
+          Alcotest.test_case "compares a defaulted optional column" `Quick
+            test_restrict_compares_a_defaulted_optional_column;
+          Alcotest.test_case "a default of none keeps the optional type" `Quick
+            test_a_default_of_none_keeps_the_optional_type;
+          Alcotest.test_case "reports a default for a present value" `Quick
+            test_a_default_for_a_present_value_reports_it;
+          Alcotest.test_case "a default for a present value renders the type"
+            `Quick test_a_default_for_present_value_renders_the_type;
+          Alcotest.test_case "reports a default for none" `Quick
+            test_a_default_for_none_reports_it;
+          Alcotest.test_case "reports a default of the wrong type" `Quick
+            test_a_default_of_the_wrong_type_reports_it;
+          Alcotest.test_case "a default kind mismatch renders both types" `Quick
+            test_a_default_kind_mismatch_renders_both_types;
+          Alcotest.test_case "reports an unknown column inside a default" `Quick
+            test_a_default_reports_an_unknown_column_inside_it;
         ] );
       ( "errors in an operator's input",
         [

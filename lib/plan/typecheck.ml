@@ -82,6 +82,27 @@ let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
           Compare_kind_mismatch { operator; left; left_kind; right; right_kind };
         ]
 
+(* Errors specific to a single [value ?? default] node: [value] must be
+   optional, and [default] must fit it, by being of the same kind, that kind
+   made optional, or [none]. A side of unknown kind has been reported
+   already. *)
+let check_default ~catalog ~operator ~scope ~value ~default : error list =
+  match
+    ( Plan_kind.expression_kind ~catalog ~scope value,
+      Plan_kind.expression_kind ~catalog ~scope default )
+  with
+  | Unknown, _ | _, Unknown -> []
+  | Untyped_none, _ -> [ None_needs_a_type { operator } ]
+  | Of_kind (Optional _), Untyped_none -> []
+  | Of_kind (Optional _ as value_kind), Of_kind default_kind ->
+      if Scalar.accepts ~expected:value_kind default_kind then []
+      else
+        [
+          Default_kind_mismatch
+            { operator; value; value_kind; default; default_kind };
+        ]
+  | Of_kind kind, _ -> [ Default_for_present_value { operator; value; kind } ]
+
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
    kind [Bool]. Emits at most one [Boolean_operand_required], or
    [None_needs_a_type] for a bare [none]. When the operand's kind cannot be
@@ -313,7 +334,8 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
    Covers unresolved column references at every [Column] node, per-[Compare]
-   kind and ordering checks, [And] / [Or] / [Not] operand-kind checks, and
+   kind and ordering checks, [And] / [Or] / [Not] operand-kind checks, [??]
+   checks, and
    each subquery, checked as a plan whose enclosing rows are [scope].
    [operator] becomes the user-facing prefix on every error emitted by this
    walk. [scope] is the row kinds names resolve against, innermost first. *)
@@ -349,6 +371,9 @@ and check_expression ~catalog ~operator ~scope
   | Not operand ->
       check_expression operand
       @ check_boolean_operand ~logical_operator:"not" operand
+  | Default { value; default } ->
+      check_expression value @ check_expression default
+      @ check_default ~catalog ~operator ~scope ~value ~default
   | Exists subquery ->
       check_subquery ~catalog ~enclosing:scope ~function_name:"exists" subquery
   | In { value; subquery } -> (

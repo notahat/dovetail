@@ -33,6 +33,9 @@ type t =
   | Not of t  (** [not operand]. *)
   | In of { value : t; subquery : t }
       (** [value in subquery], as in [author_id in (authors | project id)]. *)
+  | Default of { value : t; default : t }
+      (** [value ?? default], as in [phone ?? ""]: [value], or [default] when
+          [value] is missing. *)
   | Call of { name : string; arguments : argument list }
       (** A function call, such as [cross(users, orders)]. *)
   | Row of field list

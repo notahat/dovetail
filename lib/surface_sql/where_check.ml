@@ -26,8 +26,8 @@ let rec check_predicate ~catalog row_kind (predicate : _ Expression.t) =
       check_predicate ~catalog row_kind left;
       check_predicate ~catalog row_kind right
   | Not operand -> check_predicate ~catalog row_kind operand
-  | Exists _ | In _ | Only _ ->
-      (* SQL's parser has no subqueries. *)
+  | Exists _ | In _ | Only _ | Default _ ->
+      (* SQL's parser has no subqueries and no [??]. *)
       assert false
 
 let rec check ~catalog (plan : Plan.Logical.t) =

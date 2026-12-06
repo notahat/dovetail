@@ -115,6 +115,16 @@ and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
       with
       | `Read, [ attribute ] -> Of_kind attribute.kind
       | `Read, _ | `Write, _ -> Unknown)
+  | Default { value; default } -> (
+      match
+        ( expression_kind ~catalog ~scope value,
+          expression_kind ~catalog ~scope default )
+      with
+      | Of_kind (Optional _ as value_kind), Untyped_none -> Of_kind value_kind
+      | Of_kind (Optional _ as value_kind), Of_kind default_kind
+        when Scalar.accepts ~expected:value_kind default_kind ->
+          Of_kind default_kind
+      | _ -> Unknown)
 
 let rung_of : Term.kind -> rung = function
   | Scalar _ -> Scalar

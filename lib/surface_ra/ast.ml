@@ -13,6 +13,7 @@ type t =
   | Or of t * t
   | Not of t
   | In of { value : t; subquery : t }
+  | Default of { value : t; default : t }
   | Call of { name : string; arguments : argument list }
   | Row of field list
   | Relation of field list list

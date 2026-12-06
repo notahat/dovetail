@@ -183,9 +183,59 @@ let test_map_columns_keeps_subqueries () =
     "the same subqueries" [ 1; 2; 3 ]
     (Expression.subqueries mapped)
 
+let column name : int Expression.t = Column { qualifier = None; name }
+
+let test_columns_includes_a_default's_columns () =
+  check_columns "both sides" [ "mobile"; "phone" ]
+    (Default { value = column "mobile"; default = column "phone" })
+
+let test_map_columns_maps_a_default's_columns () =
+  let qualify (reference : Row.column_reference) : Row.column_reference =
+    { reference with qualifier = Some "t" }
+  in
+  Alcotest.(check string)
+    "qualified" "t.mobile ?? t.phone"
+    (format_to_string
+       (Expression.map_columns qualify
+          (Default { value = column "mobile"; default = column "phone" })))
+
+let test_subqueries_lists_a_default's_subqueries () =
+  Alcotest.(check (list int))
+    "both sides" [ 1; 2 ]
+    (Expression.subqueries (Default { value = Only 1; default = Only 2 }))
+
+let test_format_writes_a_default () =
+  Alcotest.(check string)
+    "default" "phone ?? \"\" <> \"555\""
+    (format_to_string
+       (Compare
+          {
+            left =
+              Default { value = column "phone"; default = Literal (String "") };
+            operator = NotEqual;
+            right = Literal (String "555");
+          }))
+
+let test_format_groups_a_default_on_the_left () =
+  Alcotest.(check string)
+    "grouped" "(a ?? b) ?? c ?? d"
+    (format_to_string
+       (Default
+          {
+            value = Default { value = column "a"; default = column "b" };
+            default = Default { value = column "c"; default = column "d" };
+          }))
+
 let () =
   Alcotest.run "expression"
     [
+      ( "format",
+        [
+          Alcotest.test_case "writes a default" `Quick
+            test_format_writes_a_default;
+          Alcotest.test_case "groups a default on the left" `Quick
+            test_format_groups_a_default_on_the_left;
+        ] );
       ( "map_columns",
         [
           Alcotest.test_case "maps every column" `Quick
@@ -196,6 +246,8 @@ let () =
             test_map_columns_maps_an_in_value;
           Alcotest.test_case "keeps subqueries" `Quick
             test_map_columns_keeps_subqueries;
+          Alcotest.test_case "maps a default's columns" `Quick
+            test_map_columns_maps_a_default's_columns;
         ] );
       ( "map_subqueries",
         [
@@ -218,6 +270,8 @@ let () =
             test_subqueries_lists_an_only_subquery;
           Alcotest.test_case "is empty without subqueries" `Quick
             test_subqueries_is_empty_without_subqueries;
+          Alcotest.test_case "lists a default's subqueries" `Quick
+            test_subqueries_lists_a_default's_subqueries;
         ] );
       ( "columns",
         [
@@ -229,5 +283,7 @@ let () =
             test_columns_includes_an_in_value;
           Alcotest.test_case "is empty without any columns of its own" `Quick
             test_columns_is_empty_without_direct_columns;
+          Alcotest.test_case "includes a default's columns" `Quick
+            test_columns_includes_a_default's_columns;
         ] );
     ]

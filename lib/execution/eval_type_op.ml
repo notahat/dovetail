@@ -17,12 +17,15 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
 (* The scalar kind of [expression], a whole query that is an expression,
    worked out without reading it. An [Only]'s kind is its subquery's single
    attribute's, with [catalog] giving the kinds of the tables the subquery
-   scans. *)
-let expression_kind ~catalog (expression : Plan.Physical.expression) :
+   scans. A [??]'s kind is its default's, or its left side's when the
+   default is [none]. *)
+let rec expression_kind ~catalog (expression : Plan.Physical.expression) :
     Scalar.kind =
   match expression with
   | Literal value -> Scalar.kind_of value
   | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Bool
+  | Default { value; default = Literal None } -> expression_kind ~catalog value
+  | Default { default; _ } -> expression_kind ~catalog default
   | Only { plan; runs = _ } -> (
       match (Plan.Physical.kind_of ~catalog plan).row_kind with
       | [ attribute ] -> attribute.kind

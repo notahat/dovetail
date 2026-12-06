@@ -389,15 +389,25 @@ let value ~expression ~argument_expression =
       literal <|> named_value argument_expression
   | _ -> fail "expected a value"
 
-(* A [value], optionally compared with a second one, or looked for in a
-   subquery with [in], as in [id in ids]. Only one comparison or [in] is
+(* A [value], optionally followed by [??] and a default, as in [phone ?? ""].
+   Defaults chain to the right, so [a ?? b ?? c] means [a ?? (b ?? c)]. *)
+let defaulted value =
+  fix (fun defaulted ->
+      value >>= fun first ->
+      option first
+        ( whitespace *> string "??" *> commit *> whitespace *> defaulted
+        >>| fun default -> Ast.Default { value = first; default } ))
+
+(* A defaulted [value], optionally compared with a second one, or looked for
+   in a subquery with [in], as in [id in ids]. Only one comparison or [in] is
    allowed, so [1 < id < 3] is an error rather than meaning something
    surprising. *)
 let comparison value =
-  value >>= fun left ->
+  let operand = defaulted value in
+  operand >>= fun left ->
   let compare =
     whitespace *> comparison_operator >>= fun operator ->
-    commit *> whitespace *> value >>| fun right ->
+    commit *> whitespace *> operand >>| fun right ->
     Ast.Compare { left; operator; right }
   in
   let look_up =

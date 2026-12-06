@@ -66,12 +66,14 @@ val expression_kind :
     - an [Only] whose subquery doesn't have exactly one attribute;
     - an [Only] whose subquery writes. Writing is an error reported on its own,
       and the write's result, such as [drop]'s [dropped], isn't a value the
-      query meant to read.
+      query meant to read;
+    - a [??] whose left side isn't optional, or whose default doesn't fit it.
 
     A comparison, [and], [or], [not], [exists] or [in] is [Bool] whether or not
     its own operands check out, so one bad operand doesn't make every enclosing
     expression's kind unknown. An [Only]'s kind is its subquery's single
-    attribute's, with the subquery's kind derived against [catalog]. *)
+    attribute's, with the subquery's kind derived against [catalog]. A [??]'s
+    kind is its default's, or its left side's when the default is [none]. *)
 
 val has_same_column : Row.kind -> Row.field -> bool
 (** [has_same_column row_kind field] is whether [row_kind] has a column with

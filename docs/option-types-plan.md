@@ -208,6 +208,9 @@ tests beyond the changed expectations.
 
 ## 4. Use a default: `??`
 
+**Done.** A default of `none`, as in `phone ?? none`, is allowed and keeps
+the left side's optional type.
+
 ```
 > users | restrict phone ?? "" <> "555-1234"
 ```
