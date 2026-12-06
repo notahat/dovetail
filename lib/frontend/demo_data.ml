@@ -12,12 +12,14 @@ let demo_tables = [ "users"; "orders" ]
    [<relation-literal> | insert into: <table>] pipeline. *)
 let script =
   [
-    "[{id: int64 key, name: string, email: string, active: bool}] | create \
+    "[{id: int64 key, name: string, email: string, phone: string?, active: \
+     bool}] | create users";
+    "{id, name, email, phone: string?, active}[(1, \"Alice\", \
+     \"alice@example.com\", \"555-0101\", true), (2, \"Bob\", \
+     \"bob@example.com\", none, false), (3, \"Carol\", \"carol@example.com\", \
+     \"555-0103\", true), (4, \"Dave\", \"dave@example.com\", \"555-0104\", \
+     true), (5, \"Eve\", \"eve@example.com\", none, false)] | insert into: \
      users";
-    "{id, name, email, active}[(1, \"Alice\", \"alice@example.com\", true), \
-     (2, \"Bob\", \"bob@example.com\", false), (3, \"Carol\", \
-     \"carol@example.com\", true), (4, \"Dave\", \"dave@example.com\", true), \
-     (5, \"Eve\", \"eve@example.com\", false)] | insert into: users";
     "[{id: int64 key, user_id: int64, description: string, amount: int64}] | \
      create orders";
     "{id, user_id, description, amount}[(1, 1, \"Coffee\", 5), (2, 1, \

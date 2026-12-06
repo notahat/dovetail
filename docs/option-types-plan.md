@@ -192,6 +192,12 @@ Tests: the check, and end to end. About 4 files.
 
 ## 3. Demo data
 
+**Done.** Smaller than planned: the tutorial's only `users` examples select
+named columns, and the binary's tests match substrings, so no expectations
+changed. The test fixture in `test/helpers/` is deliberately separate from
+the demo data and keeps its four columns. An end-to-end test checks the demo
+phones.
+
 `users` gains `phone: string?`, with a number for some users and `none` for
 others. The demo script's heading types `phone` for now, since literals can't
 yet work out an optional type from their rows.

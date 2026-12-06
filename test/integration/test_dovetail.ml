@@ -125,6 +125,12 @@ let test_drop_table_leaf_drops_and_reports () =
   let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "orders"; "dropped" ]
 
+let test_demo_users_have_an_optional_phone () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text = run_binary ~environment_path ~stdin_text:"users\n" () in
+  expect_stdout_contains stdout_text
+    [ "phone: string?"; "\"555-0101\""; "\"bob@example.com\",   none" ]
+
 (* Creates [people], with an optional [phone], and inserts Ann with a phone
    number. *)
 let create_people =
@@ -508,6 +514,8 @@ let () =
             `Slow test_create_table_seeded_form_creates_and_seeds;
           Alcotest.test_case "[drop <name>] drops the table" `Slow
             test_drop_table_leaf_drops_and_reports;
+          Alcotest.test_case "the demo users have an optional phone" `Slow
+            test_demo_users_have_an_optional_phone;
           Alcotest.test_case "an optional column shows its type" `Slow
             test_optional_column_shows_its_type;
           Alcotest.test_case "an optional column prints its type in the heading"
