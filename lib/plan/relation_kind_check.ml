@@ -3,7 +3,8 @@ open Typecheck_error
 
 (* Walk one row of a [Relation_literal], pairing each cell's value with the
    declared kind's field at the same position and emitting one
-   [Relation_literal_kind_mismatch] per cell whose scalar kind disagrees.
+   [Relation_literal_kind_mismatch] per cell whose scalar kind the field
+   doesn't accept.
    [row_index] is quoted into each error so the user can locate the offending
    row in source order.
 
@@ -16,7 +17,7 @@ let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
     (fun column_index value ->
       let field = List.nth row_kind column_index in
       let actual_kind = Scalar.kind_of value in
-      if actual_kind = field.kind then None
+      if Scalar.accepts ~expected:field.kind actual_kind then None
       else
         Some
           (Relation_literal_kind_mismatch

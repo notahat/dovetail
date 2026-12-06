@@ -6,6 +6,9 @@ let kind_of : value -> kind = function
   | String _ -> String
   | Bool _ -> Bool
 
+let accepts ~expected actual = actual = expected
+let comparable left right = left = right
+
 let kind_to_string : kind -> string = function
   | Int64 -> "int64"
   | String -> "string"

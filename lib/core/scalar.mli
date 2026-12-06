@@ -30,6 +30,19 @@ type value = Int64 of int64 | String of string | Bool of bool
 val kind_of : value -> kind
 (** [kind_of value] returns the static {!kind} that classifies [value]. *)
 
+val accepts : expected:kind -> kind -> bool
+(** [accepts ~expected actual] is whether a value of kind [actual] may go where
+    a value of kind [expected] is required, as when inserting into a column or
+    writing a cell under a typed heading. The check is one-way: callers must
+    pass the required kind as [expected]. Currently only the same kind is
+    accepted. *)
+
+val comparable : kind -> kind -> bool
+(** [comparable left right] is whether values of kinds [left] and [right] may be
+    compared for equality, as by [=], [<>] or [in]. The check is symmetric.
+    Currently only values of the same kind are comparable. Whether the kinds
+    have an order is a separate question for the caller. *)
+
 val kind_to_string : kind -> string
 (** Render a kind as its surface-syntax keyword: [int64], [string] or [bool].
     This is the one spelling a user sees for a type, in result headings and

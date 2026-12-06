@@ -1,5 +1,6 @@
 (** Tests for [Scalar.format] and [Scalar.to_string], the canonical source-like
-    renderer for runtime values, and [Scalar.kind_to_string]. *)
+    renderer for runtime values, [Scalar.kind_to_string], and the kind checks
+    [Scalar.accepts] and [Scalar.comparable]. *)
 
 open Dovetail_core
 
@@ -64,6 +65,26 @@ let test_to_string_matches_format_output () =
     (format_to_string (Scalar.Bool true))
     (Scalar.to_string (Scalar.Bool true))
 
+let test_accepts_the_expected_kind () =
+  Alcotest.(check bool)
+    "int64 where int64 is expected" true
+    (Scalar.accepts ~expected:Scalar.Int64 Scalar.Int64)
+
+let test_accepts_rejects_another_kind () =
+  Alcotest.(check bool)
+    "string where int64 is expected" false
+    (Scalar.accepts ~expected:Scalar.Int64 Scalar.String)
+
+let test_comparable_allows_the_same_kind () =
+  Alcotest.(check bool)
+    "string with string" true
+    (Scalar.comparable Scalar.String Scalar.String)
+
+let test_comparable_rejects_different_kinds () =
+  Alcotest.(check bool)
+    "bool with int64" false
+    (Scalar.comparable Scalar.Bool Scalar.Int64)
+
 let () =
   Alcotest.run "value"
     [
@@ -85,5 +106,19 @@ let () =
         [
           Alcotest.test_case "matches the Format.formatter output across kinds"
             `Quick test_to_string_matches_format_output;
+        ] );
+      ( "accepts",
+        [
+          Alcotest.test_case "accepts the expected kind" `Quick
+            test_accepts_the_expected_kind;
+          Alcotest.test_case "rejects another kind" `Quick
+            test_accepts_rejects_another_kind;
+        ] );
+      ( "comparable",
+        [
+          Alcotest.test_case "allows the same kind on both sides" `Quick
+            test_comparable_allows_the_same_kind;
+          Alcotest.test_case "rejects different kinds" `Quick
+            test_comparable_rejects_different_kinds;
         ] );
     ]

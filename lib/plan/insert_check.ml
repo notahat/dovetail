@@ -37,8 +37,8 @@ let check_columns ~table_name ~(target_kind : Relation.kind)
   if missing = [] && extra = [] then []
   else [ Insert_column_mismatch { table_name; missing; extra } ]
 
-(* Check that each field in [source_row_kind] has the same scalar kind as
-   the target column with the same bare name. Emits one
+(* Check that each field in [source_row_kind] has a scalar kind the target
+   column with the same bare name accepts. Emits one
    [Insert_kind_mismatch] per mismatching column, in source row-order.
 
    Precondition: column names have already agreed via [check_columns], so
@@ -52,7 +52,7 @@ let check_value_kinds ~table_name ~(target_kind : Relation.kind)
           (fun (field : Row.field) -> field.name = source_field.name)
           target_kind.row_kind
       in
-      if source_field.kind = target_field.kind then None
+      if Scalar.accepts ~expected:target_field.kind source_field.kind then None
       else
         Some
           (Insert_kind_mismatch

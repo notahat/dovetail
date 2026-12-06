@@ -29,25 +29,33 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
           { columns = List.map Row.format_field_name shared_fields };
       ]
 
-(* Errors specific to a single [Compare] node: kind agreement between the
-   two operand sub-expressions, then ordering-operator compatibility
-   against the agreed kind. Skips the ordering check when the mismatch
-   error has already fired, to avoid noise atop noise. *)
+(* Errors specific to a single [Compare] node: whether the two operand
+   sub-expressions' kinds can be compared, then, for an ordering operator,
+   whether both kinds have an order. Reports the first side without one.
+   Skips the ordering check when the mismatch error has already fired, to
+   avoid noise atop noise. *)
 let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
     error list =
   match
     ( Plan_kind.expression_kind ~catalog ~scope left,
       Plan_kind.expression_kind ~catalog ~scope right )
   with
-  | Some left_kind, Some right_kind when left_kind <> right_kind ->
+  | Some left_kind, Some right_kind
+    when not (Scalar.comparable left_kind right_kind) ->
       [ Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ]
-  | Some shared_kind, Some _
-    when is_ordering_operator comparison_operator
-         && not (is_ordered_kind shared_kind) ->
-      [
-        Ordering_operator_on_unordered_kind
-          { operator; comparison_operator; kind = shared_kind };
-      ]
+  | Some left_kind, Some right_kind
+    when is_ordering_operator comparison_operator -> (
+      match
+        List.find_opt
+          (fun kind -> not (is_ordered_kind kind))
+          [ left_kind; right_kind ]
+      with
+      | Some kind ->
+          [
+            Ordering_operator_on_unordered_kind
+              { operator; comparison_operator; kind };
+          ]
+      | None -> [])
   | _ -> []
 
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
@@ -327,14 +335,15 @@ and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
   subquery_errors @ rung_errors @ write_errors
 
 (* Errors in what an [in] looks through: its [subquery] must have exactly one
-   attribute, of the same kind as [value]. The subquery must already be free
-   of errors, so its kind is the real one. A [value] of unknown kind has been
-   reported already, so only the attribute count is checked then. *)
+   attribute, of a kind comparable with [value]'s. The subquery must already
+   be free of errors, so its kind is the real one. A [value] of unknown kind
+   has been reported already, so only the attribute count is checked then. *)
 and check_in_attribute ~catalog ~scope ~value subquery : error list =
   match (Plan_kind.derive_relation ~catalog subquery).row_kind with
   | [ attribute ] -> (
       match Plan_kind.expression_kind ~catalog ~scope value with
-      | Some value_kind when value_kind <> attribute.kind ->
+      | Some value_kind when not (Scalar.comparable value_kind attribute.kind)
+        ->
           [
             In_kind_mismatch
               {

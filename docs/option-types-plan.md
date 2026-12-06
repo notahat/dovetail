@@ -1,6 +1,6 @@
 # Option types in RA: implementation plan
 
-Status: not started.
+Status: in progress.
 Steps marked **Done** are complete.
 
 A column's type can say its value may be missing, as in `phone: string?`. A
@@ -87,6 +87,8 @@ written reads back the same. There's no new `Format_version`, as long as no
 existing constructor is reordered.
 
 ## 0. Prepare: checks for "fits the expected type"
+
+**Done.**
 
 Typecheck compares kinds with `=` wherever a value meets an expected type.
 Route each through one of two new functions, both plain equality for now, so
