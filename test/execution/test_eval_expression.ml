@@ -756,9 +756,54 @@ let test_evaluate_gives_an_only's_value () =
        ~eval_subquery:(eval_subquery_returning seven)
        expression)
 
+let phones_row_kind : Row.kind =
+  [
+    { name = "id"; kind = Int64; qualifier = None };
+    { name = "phone"; kind = Optional String; qualifier = None };
+  ]
+
+let phones_rows : Row.value list =
+  [
+    [| Scalar.Int64 1L; Scalar.String "555" |];
+    [| Scalar.Int64 2L; Scalar.None |];
+  ]
+
+let filter_phones predicate =
+  let evaluator =
+    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+      phones_row_kind predicate
+  in
+  List.filter evaluator phones_rows
+
+let test_none_equals_none () =
+  Alcotest.(check row_list_testable)
+    "the row with no phone"
+    [ List.nth phones_rows 1 ]
+    (filter_phones
+       (expression_compare
+          ~left:(expression_column "phone")
+          ~operator:Equal
+          ~right:(expression_literal Scalar.None)))
+
+let test_a_value_differs_from_none () =
+  Alcotest.(check row_list_testable)
+    "the row with no phone"
+    [ List.nth phones_rows 1 ]
+    (filter_phones
+       (expression_compare
+          ~left:(expression_column "phone")
+          ~operator:NotEqual
+          ~right:(expression_literal (Scalar.String "555"))))
+
 let () =
   Alcotest.run "eval_expression"
     [
+      ( "none",
+        [
+          Alcotest.test_case "none equals none" `Quick test_none_equals_none;
+          Alcotest.test_case "a value differs from none" `Quick
+            test_a_value_differs_from_none;
+        ] );
       ( "evaluate",
         [
           Alcotest.test_case "gives a literal's value" `Quick

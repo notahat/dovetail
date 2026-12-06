@@ -714,6 +714,252 @@ let test_relation_literal_takes_a_present_value_under_an_optional_type () =
   in
   expect_no_errors ~catalog:empty_catalog literal
 
+let none : Logical.t Expression.t = Literal Scalar.None
+
+let id_column : Logical.t Expression.t =
+  Column { qualifier = None; name = "id" }
+
+let typecheck_errors ?(catalog = empty_catalog) plan =
+  match Typecheck.typecheck ~catalog plan with
+  | Ok _ -> []
+  | Error errors -> errors
+
+let test_restrict_compares_an_optional_column_with_none () =
+  List.iter
+    (fun (description, plan) ->
+      Alcotest.(check error_list_testable)
+        description [] (typecheck_errors plan))
+    [
+      ("= none", restrict_phones ~left:phone ~operator:Equal ~right:none);
+      ("none =", restrict_phones ~left:none ~operator:Equal ~right:phone);
+      ("<> none", restrict_phones ~left:phone ~operator:NotEqual ~right:none);
+    ]
+
+let test_restrict_comparing_a_present_column_with_none_reports_it () =
+  Alcotest.(check error_list_testable)
+    "id = none"
+    [
+      Compare_present_with_none
+        { operator = "restrict"; expression = id_column; kind = Int64 };
+    ]
+    (typecheck_errors
+       (restrict_phones ~left:id_column ~operator:Equal ~right:none))
+
+let test_compare_present_with_none_renders_the_type () =
+  let error : Typecheck.error =
+    Compare_present_with_none
+      { operator = "restrict"; expression = id_column; kind = Int64 }
+  in
+  Alcotest.(check string)
+    "rendered"
+    "restrict: can't compare id (int64) with none; only an optional value can \
+     be none"
+    (Typecheck.render error)
+
+let test_restrict_comparing_none_with_none_reports_it () =
+  Alcotest.(check error_list_testable)
+    "none = none"
+    [ None_needs_a_type { operator = "restrict" } ]
+    (typecheck_errors (restrict_phones ~left:none ~operator:Equal ~right:none))
+
+let test_none_needs_a_type_renders_a_hint () =
+  Alcotest.(check string)
+    "rendered"
+    "restrict: none has no type here; compare it with an optional attribute, \
+     or insert it into one"
+    (Typecheck.render (None_needs_a_type { operator = "restrict" }))
+
+let test_restrict_ordering_an_optional_column_with_none_reports_it () =
+  Alcotest.(check error_list_testable)
+    "phone < none"
+    [
+      Ordering_operator_on_unordered_kind
+        {
+          operator = "restrict";
+          comparison_operator = Less;
+          kind = Optional String;
+        };
+    ]
+    (typecheck_errors (restrict_phones ~left:phone ~operator:Less ~right:none))
+
+let test_restrict_on_none_alone_reports_it () =
+  Alcotest.(check error_list_testable)
+    "restrict none"
+    [ None_needs_a_type { operator = "restrict" } ]
+    (typecheck_errors (Restrict { input = phones_literal; predicate = none }))
+
+let test_not_none_reports_it () =
+  Alcotest.(check error_list_testable)
+    "not none"
+    [ None_needs_a_type { operator = "restrict" } ]
+    (typecheck_errors
+       (Restrict { input = phones_literal; predicate = Not none }))
+
+let test_a_query_of_none_alone_reports_it () =
+  Alcotest.(check error_list_testable)
+    "none"
+    [ None_needs_a_type { operator = "query" } ]
+    (typecheck_errors (Expression none))
+
+let test_restrict_on_an_optional_bool_reports_it () =
+  let input : Logical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind =
+              [ { name = "active"; kind = Optional Bool; qualifier = None } ];
+            refinements = [];
+          };
+        rows = [];
+      }
+  in
+  let active : Logical.t Expression.t =
+    Column { qualifier = None; name = "active" }
+  in
+  Alcotest.(check error_list_testable)
+    "restrict active"
+    [
+      Predicate_not_boolean
+        {
+          operator = "restrict";
+          expression = active;
+          actual_kind = Optional Bool;
+        };
+    ]
+    (typecheck_errors (Restrict { input; predicate = active }))
+
+let phone_row_literal : Logical.t =
+  Row_literal { fields = [ (row_column_reference "phone", Scalar.None) ] }
+
+let test_the_type_of_a_row_literal_with_none_reports_it () =
+  Alcotest.(check error_list_testable)
+    "{phone: none} | type"
+    [ Row_literal_none_needs_a_type { column = "phone" } ]
+    (typecheck_errors (Type_op { input = phone_row_literal }))
+
+let test_row_literal_none_needs_a_type_renders_a_hint () =
+  Alcotest.(check string)
+    "rendered"
+    "row literal: phone is none, which has no type here; a row literal gives \
+     none a type only when it's inserted into a table"
+    (Typecheck.render (Row_literal_none_needs_a_type { column = "phone" }))
+
+let people_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = None };
+        { name = "name"; kind = String; qualifier = None };
+        { name = "phone"; kind = Optional String; qualifier = None };
+      ];
+    refinements = [ Primary_key [ row_column_reference "id" ] ];
+  }
+
+let people_catalog : Catalog.kind =
+  { relation_kinds = [ ("people", people_kind) ] }
+
+let insert_person fields : Logical.t =
+  Insert
+    {
+      table = "people";
+      source =
+        Row_literal
+          {
+            fields =
+              List.map
+                (fun (name, value) -> (row_column_reference name, value))
+                fields;
+          };
+    }
+
+let test_insert_puts_none_into_an_optional_column () =
+  Alcotest.(check error_list_testable)
+    "phone: none" []
+    (typecheck_errors ~catalog:people_catalog
+       (insert_person
+          [
+            ("id", Scalar.Int64 2L);
+            ("name", Scalar.String "Bob");
+            ("phone", Scalar.None);
+          ]))
+
+let test_insert_of_none_into_a_present_column_reports_it () =
+  Alcotest.(check error_list_testable)
+    "name: none"
+    [
+      Insert_unexpected_none
+        { table_name = "people"; column = "name"; expected = String };
+    ]
+    (typecheck_errors ~catalog:people_catalog
+       (insert_person
+          [
+            ("id", Scalar.Int64 2L);
+            ("name", Scalar.None);
+            ("phone", Scalar.None);
+          ]))
+
+let test_insert_unexpected_none_renders_the_type () =
+  Alcotest.(check string)
+    "rendered"
+    "insert: into \"people\": attribute \"name\" expects string, got none"
+    (Typecheck.render
+       (Insert_unexpected_none
+          { table_name = "people"; column = "name"; expected = String }))
+
+let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
+  Alcotest.(check error_list_testable)
+    "name: 1"
+    [
+      Insert_kind_mismatch
+        {
+          table_name = "people";
+          column = "name";
+          expected = String;
+          actual = Int64;
+        };
+    ]
+    (typecheck_errors ~catalog:people_catalog
+       (insert_person
+          [
+            ("id", Scalar.Int64 2L);
+            ("name", Scalar.Int64 1L);
+            ("phone", Scalar.None);
+          ]))
+
+let one_column_literal kind value : Logical.t =
+  Relation_literal
+    {
+      kind =
+        {
+          row_kind = [ { name = "phone"; kind; qualifier = None } ];
+          refinements = [];
+        };
+      rows = [ [ value ] ];
+    }
+
+let test_relation_literal_takes_none_under_an_optional_type () =
+  Alcotest.(check error_list_testable)
+    "string?" []
+    (typecheck_errors (one_column_literal (Optional String) Scalar.None))
+
+let test_relation_literal_with_none_under_a_present_type_reports_it () =
+  Alcotest.(check error_list_testable)
+    "string"
+    [
+      Relation_literal_unexpected_none
+        { row_index = 0; column = "phone"; expected = String };
+    ]
+    (typecheck_errors (one_column_literal String Scalar.None))
+
+let test_relation_literal_unexpected_none_renders_the_type () =
+  Alcotest.(check string)
+    "rendered"
+    "relation literal: row 0: attribute \"phone\" expects string, got none"
+    (Typecheck.render
+       (Relation_literal_unexpected_none
+          { row_index = 0; column = "phone"; expected = String }))
+
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
   (* A bare [Column "id"] predicate evaluates to Int64; the predicate
      position requires Bool. *)
@@ -1738,6 +1984,21 @@ let purchases_projected name : Logical.t =
       columns = [ { attribute = { qualifier = None; name }; new_name = None } ];
     }
 
+let test_in_looking_for_none_among_present_values_reports_it () =
+  Alcotest.(check error_list_testable)
+    "none in"
+    [
+      Compare_present_with_none
+        {
+          operator = "in";
+          expression = Column { qualifier = None; name = "user_id" };
+          kind = Int64;
+        };
+    ]
+    (typecheck_errors ~catalog:users_and_purchases_catalog
+       (users_where_in ~value:(Literal Scalar.None)
+          (purchases_projected "user_id")))
+
 let test_in_over_a_drop_reports_a_write_naming_in () =
   let plan =
     users_where_in
@@ -2447,6 +2708,53 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
 let () =
   Alcotest.run "typecheck"
     [
+      ( "none",
+        [
+          Alcotest.test_case "compares an optional column with none" `Quick
+            test_restrict_compares_an_optional_column_with_none;
+          Alcotest.test_case "reports comparing a present column with none"
+            `Quick test_restrict_comparing_a_present_column_with_none_reports_it;
+          Alcotest.test_case "renders comparing a present value with none"
+            `Quick test_compare_present_with_none_renders_the_type;
+          Alcotest.test_case "reports comparing none with none" `Quick
+            test_restrict_comparing_none_with_none_reports_it;
+          Alcotest.test_case "renders none needing a type" `Quick
+            test_none_needs_a_type_renders_a_hint;
+          Alcotest.test_case "reports ordering an optional column with none"
+            `Quick
+            test_restrict_ordering_an_optional_column_with_none_reports_it;
+          Alcotest.test_case "reports restrict on none alone" `Quick
+            test_restrict_on_none_alone_reports_it;
+          Alcotest.test_case "reports not none" `Quick test_not_none_reports_it;
+          Alcotest.test_case "reports a query of none alone" `Quick
+            test_a_query_of_none_alone_reports_it;
+          Alcotest.test_case "reports restrict on an optional bool" `Quick
+            test_restrict_on_an_optional_bool_reports_it;
+          Alcotest.test_case "reports the type of a row literal with none"
+            `Quick test_the_type_of_a_row_literal_with_none_reports_it;
+          Alcotest.test_case "renders a row literal's none needing a type"
+            `Quick test_row_literal_none_needs_a_type_renders_a_hint;
+          Alcotest.test_case "inserts none into an optional column" `Quick
+            test_insert_puts_none_into_an_optional_column;
+          Alcotest.test_case "reports inserting none into a present column"
+            `Quick test_insert_of_none_into_a_present_column_reports_it;
+          Alcotest.test_case "renders inserting none into a present column"
+            `Quick test_insert_unexpected_none_renders_the_type;
+          Alcotest.test_case "reports a wrong value in an inserted row literal"
+            `Quick
+            test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type;
+          Alcotest.test_case
+            "relation literal takes none under an optional type" `Quick
+            test_relation_literal_takes_none_under_an_optional_type;
+          Alcotest.test_case
+            "reports none in a relation literal under a present type" `Quick
+            test_relation_literal_with_none_under_a_present_type_reports_it;
+          Alcotest.test_case
+            "renders none in a relation literal under a present type" `Quick
+            test_relation_literal_unexpected_none_renders_the_type;
+          Alcotest.test_case "reports looking for none among present values"
+            `Quick test_in_looking_for_none_among_present_values_reports_it;
+        ] );
       ( "errors in an operator's input",
         [
           Alcotest.test_case

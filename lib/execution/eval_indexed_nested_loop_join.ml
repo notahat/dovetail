@@ -58,9 +58,10 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
         | Some inner_row when satisfies_inner_predicate inner_row ->
             Some (combine_rows ~inner_row ~outer_row)
         | Some _ | None -> None)
-    | _ ->
-        (* The column's static kind is [Int64], or an optional one, and no
-           value is missing, so every row's value is an [Int64]. *)
+    (* A key is never missing, so a missing value matches no inner row. *)
+    | Scalar.None -> None
+    | Scalar.String _ | Scalar.Bool _ ->
+        (* The column's static kind is [Int64] or [Int64?]. *)
         assert false
   in
   let combined_value = Seq.filter_map probe_outer_row outer_relation.value in

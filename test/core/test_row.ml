@@ -193,9 +193,22 @@ let test_repeated_bare_names_lists_each_name_once_in_first_order () =
     "b then a, once each" [ "b"; "a" ]
     (Row.repeated_bare_names row_kind)
 
+let test_kind_of_fields_gives_none_a_stand_in_kind () =
+  let kind =
+    Row.kind_of_fields [ ({ qualifier = None; name = "phone" }, Scalar.None) ]
+  in
+  Alcotest.(check string)
+    "stand-in" "bool?"
+    (Scalar.kind_to_string (List.hd kind).kind)
+
 let () =
   Alcotest.run "row"
     [
+      ( "kind_of_fields",
+        [
+          Alcotest.test_case "gives none a stand-in kind" `Quick
+            test_kind_of_fields_gives_none_a_stand_in_kind;
+        ] );
       ( "repeated_bare_names",
         [
           Alcotest.test_case "is empty when names are unique" `Quick

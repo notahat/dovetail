@@ -12,12 +12,24 @@ type t =
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
+  | Insert_unexpected_none of {
+      table_name : string;
+      column : string;
+      expected : Scalar.kind;
+    }
   | Insert_repeated_column of { table_name : string; column : string }
   | Unresolved_column of {
       column_reference : Row.column_reference;
       scope : Row.kind list;
       operator : string;
     }
+  | Compare_present_with_none of {
+      operator : string;
+      expression : Logical.t Expression.t;
+      kind : Scalar.kind;
+    }
+  | None_needs_a_type of { operator : string }
+  | Row_literal_none_needs_a_type of { column : string }
   | Compare_kind_mismatch of {
       operator : string;
       left : Logical.t Expression.t;
@@ -43,6 +55,11 @@ type t =
   | Projection_repeated_column of {
       operator : string;
       column_reference : Row.column_reference;
+    }
+  | Relation_literal_unexpected_none of {
+      row_index : int;
+      column : string;
+      expected : Scalar.kind;
     }
   | Relation_literal_kind_mismatch of {
       row_index : int;
@@ -107,6 +124,7 @@ type t =
 let describe_expression : Logical.t Expression.t -> string = function
   | Column reference ->
       Printf.sprintf "attribute %S" (Row.format_column_reference reference)
+  | Literal Scalar.None -> "none"
   | Literal value ->
       Printf.sprintf "literal %s" (Scalar.kind_to_string (Scalar.kind_of value))
   | Compare _ -> "comparison expression"
@@ -172,6 +190,10 @@ let render = function
         table_name column
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
+  | Insert_unexpected_none { table_name; column; expected } ->
+      Printf.sprintf "insert: into %S: attribute %S expects %s, got none"
+        table_name column
+        (Scalar.kind_to_string expected)
   | Insert_repeated_column { table_name; column } ->
       Printf.sprintf
         "insert: into %S: two attributes named %S; project or rename one"
@@ -185,6 +207,22 @@ let render = function
         | Ok _ -> assert false
       in
       Printf.sprintf "%s: %s" operator detail
+  | Compare_present_with_none { operator; expression; kind } ->
+      Format.asprintf
+        "%s: can't compare %a (%s) with none; only an optional value can be \
+         none"
+        operator Expression.format expression
+        (Scalar.kind_to_string kind)
+  | None_needs_a_type { operator } ->
+      Printf.sprintf
+        "%s: none has no type here; compare it with an optional attribute, or \
+         insert it into one"
+        operator
+  | Row_literal_none_needs_a_type { column } ->
+      Printf.sprintf
+        "row literal: %s is none, which has no type here; a row literal gives \
+         none a type only when it's inserted into a table"
+        column
   | Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ->
       Format.asprintf "%s: can't compare %a (%s) with %a (%s)" operator
         Expression.format left
@@ -215,6 +253,11 @@ let render = function
   | Projection_repeated_column { operator; column_reference } ->
       Printf.sprintf "%s: duplicate attribute %S" operator
         (Row.format_column_reference column_reference)
+  | Relation_literal_unexpected_none { row_index; column; expected } ->
+      Printf.sprintf
+        "relation literal: row %d: attribute %S expects %s, got none" row_index
+        column
+        (Scalar.kind_to_string expected)
   | Relation_literal_kind_mismatch { row_index; column; expected; actual } ->
       Printf.sprintf "relation literal: row %d: attribute %S expects %s, got %s"
         row_index column

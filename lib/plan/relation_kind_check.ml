@@ -2,9 +2,10 @@ open Dovetail_core
 open Typecheck_error
 
 (* Walk one row of a [Relation_literal], pairing each cell's value with the
-   declared kind's field at the same position and emitting one
-   [Relation_literal_kind_mismatch] per cell whose scalar kind the field
-   doesn't accept.
+   declared kind's field at the same position and emitting one error per
+   cell whose value doesn't fit the field's kind: a
+   [Relation_literal_unexpected_none] for a [none], or a
+   [Relation_literal_kind_mismatch] for a value of another kind.
    [row_index] is quoted into each error so the user can locate the offending
    row in source order.
 
@@ -16,9 +17,13 @@ let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
   List.mapi
     (fun column_index value ->
       let field = List.nth row_kind column_index in
-      let actual_kind = Scalar.kind_of value in
-      if Scalar.accepts ~expected:field.kind actual_kind then None
+      if Scalar.fits ~expected:field.kind value then None
+      else if value = Scalar.None then
+        Some
+          (Relation_literal_unexpected_none
+             { row_index; column = field.name; expected = field.kind })
       else
+        let actual_kind = Scalar.kind_of value in
         Some
           (Relation_literal_kind_mismatch
              {

@@ -93,6 +93,16 @@ let expect_stdout_contains stdout_text expected_substrings =
           expected stdout_text)
     expected_substrings
 
+(* Assert every substring in [absent_substrings] is missing from [stdout_text],
+   failing with the captured output when one slips through. *)
+let expect_stdout_omits stdout_text absent_substrings =
+  List.iter
+    (fun absent ->
+      if contains_substring stdout_text absent then
+        Alcotest.failf "expected stdout to omit %S\n--- stdout ---\n%s" absent
+          stdout_text)
+    absent_substrings
+
 let test_create_table_empty_form_creates_and_reports () =
   with_temp_directory @@ fun environment_path ->
   let stdin_text =
@@ -167,6 +177,80 @@ let test_optional_key_reports_an_error () =
   expect_stdout_contains stdout_text
     [ "create: \"things\": key id is int64?; a stored key can't be optional" ]
 
+(* [people] as {!create_people} makes it, plus Bob with no phone. *)
+let create_people_with_bob =
+  create_people ^ "{id: 2, name: \"Bob\", phone: none} | insert into: people\n"
+
+let test_none_prints_as_the_keyword () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:(create_people_with_bob ^ "people\n")
+      ()
+  in
+  expect_stdout_contains stdout_text [ "(2, \"Bob\", none)" ]
+
+let test_restrict_finds_a_missing_value () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:(create_people_with_bob ^ "people | restrict phone = none\n")
+      ()
+  in
+  expect_stdout_contains stdout_text [ "(2, \"Bob\", none)" ];
+  expect_stdout_omits stdout_text [ "\"Ann\"" ]
+
+let test_a_missing_value_differs_from_a_value () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:
+        (create_people_with_bob ^ "people | restrict phone <> \"555-1234\"\n")
+      ()
+  in
+  expect_stdout_contains stdout_text [ "(2, \"Bob\", none)" ];
+  expect_stdout_omits stdout_text [ "\"Ann\"" ]
+
+let test_comparing_a_present_column_with_none_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:(create_people_with_bob ^ "people | restrict id = none\n")
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "restrict: can't compare id (int64) with none" ]
+
+let test_the_type_of_none_alone_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"{phone: none} | type\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "row literal: phone is none, which has no type here" ]
+
+(* Two tables with an optional [x], each with a row where it's missing. *)
+let create_optional_pairs =
+  "{id key, x: int64?}[(1, 7), (2, none)] | create left_side\n\
+   {id key, x: int64?}[(3, none), (4, 7), (5, 8)] | create right_side\n"
+
+let join_output environment_path query =
+  run_binary ~environment_path ~stdin_text:(create_optional_pairs ^ query) ()
+
+let test_a_join_on_optional_columns_matches_a_plain_filter () =
+  let joined =
+    with_temp_directory @@ fun environment_path ->
+    join_output environment_path
+      "left_side | join right_side, on: left_side.x = right_side.x\n"
+  in
+  let filtered =
+    with_temp_directory @@ fun environment_path ->
+    join_output environment_path
+      "left_side | cross right_side | restrict not (left_side.x <> right_side.x)\n"
+  in
+  expect_stdout_contains joined [ "(1, 7,    4, 7)"; "(2, none, 3, none)" ];
+  Alcotest.(check string) "same output" filtered joined
+
 (* The SQL surface, fully wired: launching with [--sql] selects it for the
    session, so [SELECT * FROM users] runs through parse / lower / translate /
    eval against the seeded fixture and prints the same rows the RA surface's
@@ -198,16 +282,6 @@ let test_sql_select_from_missing_table_reports_error () =
       ~stdin_text:"SELECT * FROM nonexistent\n" ()
   in
   expect_stdout_contains stdout_text [ "error:" ]
-
-(* Assert every substring in [absent_substrings] is missing from [stdout_text],
-   failing with the captured output when one slips through. *)
-let expect_stdout_omits stdout_text absent_substrings =
-  List.iter
-    (fun absent ->
-      if contains_substring stdout_text absent then
-        Alcotest.failf "expected stdout to omit %S\n--- stdout ---\n%s" absent
-          stdout_text)
-    absent_substrings
 
 (* A bare boolean column as the predicate filters rows: [WHERE active] keeps
    only the active users (Alice, Carol, Dave) and drops the inactive ones,
@@ -418,6 +492,19 @@ let () =
             `Slow test_ordering_an_optional_column_reports_an_error;
           Alcotest.test_case "an optional key reports an error" `Slow
             test_optional_key_reports_an_error;
+          Alcotest.test_case "none prints as the keyword" `Slow
+            test_none_prints_as_the_keyword;
+          Alcotest.test_case "restrict finds a missing value" `Slow
+            test_restrict_finds_a_missing_value;
+          Alcotest.test_case "a missing value differs from a value" `Slow
+            test_a_missing_value_differs_from_a_value;
+          Alcotest.test_case
+            "comparing a present column with none reports an error" `Slow
+            test_comparing_a_present_column_with_none_reports_an_error;
+          Alcotest.test_case "the type of none alone reports an error" `Slow
+            test_the_type_of_none_alone_reports_an_error;
+          Alcotest.test_case "a join on optional columns matches a plain filter"
+            `Slow test_a_join_on_optional_columns_matches_a_plain_filter;
           Alcotest.test_case
             "[--sql] SELECT * FROM users prints fixture rows to stdout" `Slow
             test_sql_select_star_prints_fixture_rows;

@@ -43,6 +43,12 @@ let test_types_an_optional_column_in_the_heading () =
        [ field "id" Int64; field "phone" (Optional String) ]
        [ [ Int64 1L; String "555" ] ])
 
+let test_prints_none_as_the_keyword () =
+  check_prints "none" "{id, phone: string?}[\n  (1, none)\n]"
+    (relation
+       [ field "id" Int64; field "phone" (Optional String) ]
+       [ [ Int64 1L; None ] ])
+
 let test_qualifies_only_names_that_collide () =
   check_prints "collision"
     "{users.id, name, orders.id}[\n  (1, \"Alice\", 7)\n]"
@@ -148,6 +154,8 @@ let () =
             test_prints_types_for_an_empty_relation;
           Alcotest.test_case "types an optional column in the heading" `Quick
             test_types_an_optional_column_in_the_heading;
+          Alcotest.test_case "prints none as the keyword" `Quick
+            test_prints_none_as_the_keyword;
           Alcotest.test_case "qualifies only names that collide" `Quick
             test_qualifies_only_names_that_collide;
           Alcotest.test_case "prints negative integers and booleans" `Quick

@@ -1,13 +1,15 @@
 open Dovetail_core
 
 (* Render a single cell as bare display text: digits for Int64, the unquoted
-   string for String, and the lowercase keyword for Bool. Diverges from
+   string for String, the lowercase keyword for Bool, and nothing for a
+   missing value, as psql shows a null. Diverges from
    Scalar.format, which quotes strings for round-tripping. *)
 let cell_text (value : Scalar.value) =
   match value with
   | Scalar.Int64 number -> Int64.to_string number
   | Scalar.String text -> text
   | Scalar.Bool boolean -> if boolean then "true" else "false"
+  | Scalar.None -> ""
 
 (* Pad [text] to [width] for a cell of the given field's kind: Int64, present
    or optional, right-aligns, String and Bool left-align. *)

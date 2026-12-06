@@ -29,6 +29,13 @@ type t =
           emitted in source row-order. Only fires once [Insert_column_mismatch]
           has not, so [column] is guaranteed to name a column present in both
           source and target. *)
+  | Insert_unexpected_none of {
+      table_name : string;
+      column : string;
+      expected : Scalar.kind;
+    }
+      (** A row literal inserted into [table_name] gives [none] for [column],
+          whose kind [expected] isn't optional. *)
   | Insert_repeated_column of { table_name : string; column : string }
       (** The source of an [Insert] has two columns with the bare name [column],
           such as [users.id] and [orders.id] from a join. Insert matches columns
@@ -50,6 +57,22 @@ type t =
           user-facing operator the reference appears in (for example
           ["restrict"], ["project"]); the renderer uses it as the error prefix.
       *)
+  | Compare_present_with_none of {
+      operator : string;
+      expression : Logical.t Expression.t;
+      kind : Scalar.kind;
+    }
+      (** [expression], of a kind [kind] that isn't optional, is compared with
+          [none], or looked for with [none] by [in]. The answer would always be
+          false, so it's a mistake. *)
+  | None_needs_a_type of { operator : string }
+      (** A [none] appears where nothing gives it a kind: compared with another
+          [none], used as a predicate or a [not], [and] or [or] operand, or as a
+          whole query. [operator] names where, as for other expression errors.
+      *)
+  | Row_literal_none_needs_a_type of { column : string }
+      (** A row literal gives [none] for [column] somewhere other than the
+          source of an insert, the only place that gives it a kind. *)
   | Compare_kind_mismatch of {
       operator : string;
       left : Logical.t Expression.t;
@@ -110,6 +133,14 @@ type t =
           renderer's prefix; [column_reference] is the repeated result
           attribute, with its qualifier. Emitted once per duplicate beyond the
           first, so an attribute listed three times produces two errors. *)
+  | Relation_literal_unexpected_none of {
+      row_index : int;
+      column : string;
+      expected : Scalar.kind;
+    }
+      (** A cell in a [Relation_literal] row is [none], but its column's kind
+          [expected] isn't optional. [row_index] is zero-based, as for
+          [Relation_literal_kind_mismatch]. *)
   | Relation_literal_kind_mismatch of {
       row_index : int;
       column : string;

@@ -33,7 +33,7 @@ database's schema, and `Expression` and `Term` crosscut.
 |---|---|
 | Scalar kinds (`Int64`/`String`/`Bool`, and `Optional` of one) | `Scalar.kind` (`core/scalar.ml`) |
 | Which kind fits where another is expected, or compares with it | `Scalar.accepts`, `Scalar.comparable` |
-| Scalar value; classify its kind | `Scalar.value`, `Scalar.kind_of` |
+| Scalar value (including `None`, a missing value); classify its kind; whether it fits a kind | `Scalar.value`, `Scalar.kind_of`, `Scalar.fits` |
 | Canonical value rendering / round-trip | `Scalar.format` (does not escape quotes — see Limits) |
 | Column declaration (name, kind, qualifier) | `Row.field` (`core/row.ml`) |
 | Row shape / row cells / paired | `Row.kind` / `Row.value` (array) / `Row.t` |

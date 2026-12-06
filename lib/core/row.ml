@@ -42,7 +42,10 @@ let kind_of_fields fields : kind =
     (fun ((reference : column_reference), value) : field ->
       {
         name = reference.name;
-        kind = Scalar.kind_of value;
+        kind =
+          (match value with
+          | Scalar.None -> Scalar.Optional Bool
+          | Int64 _ | String _ | Bool _ -> Scalar.kind_of value);
         qualifier = reference.qualifier;
       })
     fields

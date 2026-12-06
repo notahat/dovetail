@@ -315,6 +315,27 @@ let test_indexed_join_probes_with_an_optional_outer_column () =
     [ Array.append [| Scalar.Int64 2L |] (List.nth expected_users_rows 1) ]
     rows
 
+let test_indexed_join_finds_nothing_for_a_none_probe () =
+  let outer : Plan.Physical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind =
+              [ { name = "buyer"; kind = Optional Int64; qualifier = None } ];
+            refinements = [];
+          };
+        rows = [ [ Scalar.None ] ];
+      }
+  in
+  let plan =
+    indexed_join ~inner_table:"users"
+      ~outer_key_column:(row_column_reference "buyer")
+      ~inner_position:`Right outer
+  in
+  let _kind, rows = evaluate_against_fixture plan in
+  Alcotest.(check row_list_testable) "no match" [] rows
+
 let () =
   Alcotest.run "eval_indexed_nested_loop_join"
     [
@@ -325,6 +346,8 @@ let () =
             test_indexed_join_left_yields_matched_pairs;
           Alcotest.test_case "probes with an optional outer column" `Quick
             test_indexed_join_probes_with_an_optional_outer_column;
+          Alcotest.test_case "finds nothing for a none probe" `Quick
+            test_indexed_join_finds_nothing_for_a_none_probe;
           Alcotest.test_case "Left inner_position kind is users.* then orders.*"
             `Quick test_indexed_join_left_kind_has_inner_then_outer_fields;
           Alcotest.test_case

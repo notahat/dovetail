@@ -37,38 +37,49 @@ let check_columns ~table_name ~(target_kind : Relation.kind)
   if missing = [] && extra = [] then []
   else [ Insert_column_mismatch { table_name; missing; extra } ]
 
-(* Check that each field in [source_row_kind] has a scalar kind the target
-   column with the same bare name accepts. Emits one
-   [Insert_kind_mismatch] per mismatching column, in source row-order.
+(* What a source supplies for one column: values of a kind, or, from a row
+   literal, one value. A row literal's [none] has no kind of its own, so its
+   value is checked against the column instead. *)
+type supplied = Values_of_kind of Scalar.kind | Value of Scalar.value
+
+(* The error for supplying [supplied] to [column], of kind [expected], or
+   [None] when it fits. *)
+let check_supplied ~table_name ~column ~expected supplied =
+  match supplied with
+  | Values_of_kind actual when Scalar.accepts ~expected actual -> None
+  | Value value when Scalar.fits ~expected value -> None
+  | Value Scalar.None ->
+      Some (Insert_unexpected_none { table_name; column; expected })
+  | Values_of_kind actual ->
+      Some (Insert_kind_mismatch { table_name; column; expected; actual })
+  | Value value ->
+      Some
+        (Insert_kind_mismatch
+           { table_name; column; expected; actual = Scalar.kind_of value })
+
+(* Check that what [supplied] gives each column, named by bare name, fits
+   the target column with the same bare name. Emits one error per
+   mismatching column, in source row-order.
 
    Precondition: column names have already agreed via [check_columns], so
    every source field has a matching target field. *)
 let check_value_kinds ~table_name ~(target_kind : Relation.kind)
-    ~(source_row_kind : Row.kind) : Typecheck_error.t list =
+    (supplied : (string * supplied) list) : Typecheck_error.t list =
   List.filter_map
-    (fun (source_field : Row.field) ->
+    (fun (column, supplied) ->
       let target_field =
         List.find
-          (fun (field : Row.field) -> field.name = source_field.name)
+          (fun (field : Row.field) -> field.name = column)
           target_kind.row_kind
       in
-      if Scalar.accepts ~expected:target_field.kind source_field.kind then None
-      else
-        Some
-          (Insert_kind_mismatch
-             {
-               table_name;
-               column = source_field.name;
-               expected = target_field.kind;
-               actual = source_field.kind;
-             }))
-    source_row_kind
+      check_supplied ~table_name ~column ~expected:target_field.kind supplied)
+    supplied
 
 (* Errors from matching [source_row_kind] against [target_kind] by bare
    name, qualifiers ignored: repeated bare names first, then the column set,
    then per-column kinds. Each check runs only when the one before it
    passed, since comparing mismatched names produces noise. *)
-let check_source_columns ~table_name ~target_kind ~source_row_kind =
+let check_source_columns ~table_name ~target_kind ~source_row_kind ~supplied =
   let repeated_errors = check_repeated_columns ~table_name ~source_row_kind in
   if repeated_errors <> [] then repeated_errors
   else
@@ -76,16 +87,30 @@ let check_source_columns ~table_name ~target_kind ~source_row_kind =
       check_columns ~table_name ~target_kind ~source_row_kind
     in
     if column_errors <> [] then column_errors
-    else check_value_kinds ~table_name ~target_kind ~source_row_kind
+    else check_value_kinds ~table_name ~target_kind supplied
 
 let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
     ~is_source_clean : Typecheck_error.t list =
   match List.assoc_opt table catalog.relation_kinds with
   | None -> [ Insert_unknown_table { table_name = table } ]
   | Some target_kind -> (
-      let check_source_row_kind source_row_kind =
+      let check_source_row_kind (source_row_kind : Row.kind) =
+        let supplied =
+          match source with
+          | Row_literal { fields } ->
+              List.map
+                (fun ((reference : Row.column_reference), value) ->
+                  (reference.name, Value value))
+                fields
+          | _ ->
+              List.map
+                (fun (field : Row.field) ->
+                  (field.name, Values_of_kind field.kind))
+                source_row_kind
+        in
         if is_source_clean then
           check_source_columns ~table_name:table ~target_kind ~source_row_kind
+            ~supplied
         else []
       in
       match Plan_kind.derive ~catalog source with

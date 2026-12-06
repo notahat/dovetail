@@ -8,6 +8,8 @@ let has_same_column (row_kind : Row.kind) (field : Row.field) =
       candidate.qualifier = field.qualifier && candidate.name = field.name)
     row_kind
 
+type expression_kind = Of_kind of Scalar.kind | Untyped_none | Unknown
+
 let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
 
 (* The degraded kinds work for downstream column-lookup checks: any reference
@@ -58,13 +60,12 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   | Drop_table _ -> Relation Result_kind.drop_table
   | Create_table _ -> Relation Result_kind.create_table
   | Tables -> Relation Result_kind.tables
-  (* An expression whose kind is unknown has an error of its own, so the
-     [Bool] stand-in only keeps it at the scalar rung. *)
-  | Expression expression ->
-      Scalar
-        (Option.value
-           (expression_kind ~catalog ~scope:[] expression)
-           ~default:Scalar.Bool)
+  (* An expression whose kind is unknown, or a bare [none], has an error of
+     its own, so the [Bool] stand-in only keeps it at the scalar rung. *)
+  | Expression expression -> (
+      match expression_kind ~catalog ~scope:[] expression with
+      | Of_kind kind -> Scalar kind
+      | Untyped_none | Unknown -> Scalar Scalar.Bool)
   | Row_literal { fields } -> Row (Row.kind_of_fields fields)
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
@@ -98,21 +99,22 @@ and derive_projection ~catalog ~input ~columns : Relation.kind =
     }
 
 and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
-    Scalar.kind option =
+    expression_kind =
   match expression with
-  | Literal value -> Some (Scalar.kind_of value)
+  | Literal Scalar.None -> Untyped_none
+  | Literal value -> Of_kind (Scalar.kind_of value)
   | Column reference -> (
       match Row.find_in_scope scope reference with
-      | Ok { field; _ } -> Some field.kind
-      | Error _ -> None)
-  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Some Scalar.Bool
+      | Ok { field; _ } -> Of_kind field.kind
+      | Error _ -> Unknown)
+  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Of_kind Scalar.Bool
   | Only subquery -> (
       match
         ( Logical.required_access subquery,
           (derive_relation ~catalog subquery).row_kind )
       with
-      | `Read, [ attribute ] -> Some attribute.kind
-      | `Read, _ | `Write, _ -> None)
+      | `Read, [ attribute ] -> Of_kind attribute.kind
+      | `Read, _ | `Write, _ -> Unknown)
 
 let rung_of : Term.kind -> rung = function
   | Scalar _ -> Scalar

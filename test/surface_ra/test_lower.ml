@@ -691,6 +691,22 @@ let test_rejects_an_empty_relation_missing_a_type () =
          rows = [];
        })
 
+let test_rejects_an_untyped_attribute_whose_first_value_is_none () =
+  check_lowering_fails "none first"
+    "relation literal: name needs a type in the heading, since its first value \
+     is none"
+    (Positional_relation
+       {
+         heading = [ { attribute = name; kind = None; is_key = false } ];
+         rows = [ [ None ]; [ String "Alice" ] ];
+       })
+
+let test_rejects_a_row_form_relation_whose_first_value_is_none () =
+  check_lowering_fails "none first"
+    "relation literal: name needs a type, since its first value is none; write \
+     the relation with a heading that gives one"
+    (Relation [ [ (name, None) ]; [ (name, String "Alice") ] ])
+
 let test_lowers_a_row_type_to_a_row_type_literal () =
   Alcotest.check logical_testable "{id: int64, name: string}"
     (Row_type_literal
@@ -791,6 +807,15 @@ let test_rejects_as_on_a_table_reference () =
 let () =
   Alcotest.run "lower"
     [
+      ( "none",
+        [
+          Alcotest.test_case
+            "rejects an untyped attribute whose first value is none" `Quick
+            test_rejects_an_untyped_attribute_whose_first_value_is_none;
+          Alcotest.test_case
+            "rejects a row-form relation whose first value is none" `Quick
+            test_rejects_a_row_form_relation_whose_first_value_is_none;
+        ] );
       ( "as",
         [
           Alcotest.test_case "rejects as in an expression" `Quick

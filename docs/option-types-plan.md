@@ -132,6 +132,11 @@ SQL alignment, and end to end. About 9 lib files.
 
 ## 1b. Missing values
 
+**Done.** A row literal with `none` gets the table's types only when it's
+an insert's source directly: renamed first, as in
+`({id: 9, phone: none} as p) | insert into: people`, it's an error. Add this
+to `rough-edges.md` in step 7 if it's still there.
+
 ```
 > {id: 2, name: "Bob", phone: none} | insert into: people
 > people | restrict phone = none

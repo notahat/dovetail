@@ -29,12 +29,29 @@
     the others unchanged. Reordering constructors never does. *)
 type kind = Int64 | String | Bool | Optional of kind
 
-(** A runtime value. Saved in rows, so changing this type needs a new version in
-    storage's [Format_version]. *)
-type value = Int64 of int64 | String of string | Bool of bool
+(** A runtime value. [None] is a missing value, written [none] at the surface.
+    It has no kind of its own: it fits any optional kind, and takes its kind
+    from where it's used, such as the column it's in. A present value in an
+    optional column is the plain value, with no wrapper, so [None = None] and a
+    [T] equals the same [T] in a [T?] column.
+
+    Saved in rows, so changing this type needs a new version in storage's
+    [Format_version], unless the change keeps existing data readable, as for
+    {!kind}: [None] is the only constant constructor, so adding it left the
+    stored forms of the others unchanged. *)
+type value = Int64 of int64 | String of string | Bool of bool | None
 
 val kind_of : value -> kind
-(** [kind_of value] returns the static {!kind} that classifies [value]. *)
+(** [kind_of value] returns the static {!kind} that classifies [value], which
+    must be present.
+
+    @raise Invalid_argument
+      on [None], which has no kind of its own. Callers check for it first. *)
+
+val fits : expected:kind -> value -> bool
+(** [fits ~expected value] is whether [value] may go where a value of kind
+    [expected] is required: [None] when [expected] is optional, and a present
+    value when {!accepts} takes its kind. *)
 
 val accepts : expected:kind -> kind -> bool
 (** [accepts ~expected actual] is whether a value of kind [actual] may go where
@@ -61,9 +78,9 @@ val format : Format.formatter -> value -> unit
 (** [format formatter value] writes [value] to [formatter] in source-like form:
     [Int64] as bare digits (with leading [-] for negatives), [String] wrapped in
     double quotes with no escape processing, [Bool] as the lowercase keyword
-    [true] or [false]. A string containing a double quote or a backslash does
-    not round-trip: the RA parser reads backslash escapes for both, but [format]
-    writes the text unchanged. *)
+    [true] or [false], and [None] as the keyword [none]. A string containing a
+    double quote or a backslash does not round-trip: the RA parser reads
+    backslash escapes for both, but [format] writes the text unchanged. *)
 
 val to_string : value -> string
 (** [to_string value] is [Format.asprintf "%a" format value]. Convenience for

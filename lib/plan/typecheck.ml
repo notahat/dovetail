@@ -31,58 +31,90 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
           { columns = List.map Row.format_field_name shared_fields };
       ]
 
+(* An ordering error when [comparison_operator] orders and one of [kinds]
+   has no order, naming the first such kind. *)
+let check_ordering ~operator ~comparison_operator kinds : error list =
+  if not (is_ordering_operator comparison_operator) then []
+  else
+    match List.find_opt (fun kind -> not (is_ordered_kind kind)) kinds with
+    | Some kind ->
+        [
+          Ordering_operator_on_unordered_kind
+            { operator; comparison_operator; kind };
+        ]
+    | None -> []
+
+(* Errors in comparing [none] with [expression], of kind [kind]: the
+   comparison is only meaningful when [kind] is optional, and an ordering
+   operator is then still an error, as for any optional kind. *)
+let check_compare_with_none ~operator ~comparison_operator ~expression kind :
+    error list =
+  match (kind : Scalar.kind) with
+  | Optional _ -> check_ordering ~operator ~comparison_operator [ kind ]
+  | Int64 | String | Bool ->
+      [ Compare_present_with_none { operator; expression; kind } ]
+
 (* Errors specific to a single [Compare] node: whether the two operand
    sub-expressions' kinds can be compared, then, for an ordering operator,
    whether both kinds have an order. Reports the first side without one.
    Skips the ordering check when the mismatch error has already fired, to
-   avoid noise atop noise. *)
+   avoid noise atop noise. A [none] takes its kind from the other side, so
+   that side must be optional, and two [none]s have no kind between them. *)
 let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
     error list =
   match
     ( Plan_kind.expression_kind ~catalog ~scope left,
       Plan_kind.expression_kind ~catalog ~scope right )
   with
-  | Some left_kind, Some right_kind
-    when not (Scalar.comparable left_kind right_kind) ->
-      [ Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ]
-  | Some left_kind, Some right_kind
-    when is_ordering_operator comparison_operator -> (
-      match
-        List.find_opt
-          (fun kind -> not (is_ordered_kind kind))
-          [ left_kind; right_kind ]
-      with
-      | Some kind ->
-          [
-            Ordering_operator_on_unordered_kind
-              { operator; comparison_operator; kind };
-          ]
-      | None -> [])
-  | _ -> []
+  | Unknown, _ | _, Unknown -> []
+  | Untyped_none, Untyped_none -> [ None_needs_a_type { operator } ]
+  | Untyped_none, Of_kind kind ->
+      check_compare_with_none ~operator ~comparison_operator ~expression:right
+        kind
+  | Of_kind kind, Untyped_none ->
+      check_compare_with_none ~operator ~comparison_operator ~expression:left
+        kind
+  | Of_kind left_kind, Of_kind right_kind ->
+      if Scalar.comparable left_kind right_kind then
+        check_ordering ~operator ~comparison_operator [ left_kind; right_kind ]
+      else
+        [
+          Compare_kind_mismatch { operator; left; left_kind; right; right_kind };
+        ]
 
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
-   kind [Bool]. Emits at most one [Boolean_operand_required]. When the
-   operand's kind cannot be determined, such as for an unresolved [Column],
-   skips the check: another error already covers the operand, and
-   speculating about the missing kind would be noise. *)
+   kind [Bool]. Emits at most one [Boolean_operand_required], or
+   [None_needs_a_type] for a bare [none]. When the operand's kind cannot be
+   determined, such as for an unresolved [Column], skips the check: another
+   error already covers the operand, and speculating about the missing kind
+   would be noise. *)
 let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
     error list =
   match Plan_kind.expression_kind ~catalog ~scope operand with
-  | Some Scalar.Bool | None -> []
-  | Some operand_kind ->
+  | Of_kind Scalar.Bool | Unknown -> []
+  | Untyped_none -> [ None_needs_a_type { operator } ]
+  | Of_kind operand_kind ->
       [
         Boolean_operand_required
           { operator; logical_operator; operand; operand_kind };
       ]
 
 (* Check that the top expression in a predicate position has scalar kind
-   [Bool]. Emits at most one [Predicate_not_boolean]. As with
-   {!check_boolean_operand}, an unknown kind skips the check. *)
+   [Bool]. Emits at most one error. As with {!check_boolean_operand}, an
+   unknown kind skips the check. A [bool?] isn't [Bool], so it's not a
+   predicate. *)
 let check_predicate_kind ~catalog ~operator ~scope expression : error list =
   match Plan_kind.expression_kind ~catalog ~scope expression with
-  | Some Scalar.Bool | None -> []
-  | Some actual_kind ->
+  | Of_kind Scalar.Bool | Unknown -> []
+  | Untyped_none -> [ None_needs_a_type { operator } ]
+  | Of_kind actual_kind ->
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
+
+(* A whole query that is a bare [none] has nothing to give it a kind. *)
+let check_whole_query_kind ~catalog expression : error list =
+  match Plan_kind.expression_kind ~catalog ~scope:[] expression with
+  | Untyped_none -> [ None_needs_a_type { operator = "query" } ]
+  | Of_kind _ | Unknown -> []
 
 (* Walk a projection's result attributes, [result_row_kind], left-to-right,
    emitting one [Projection_repeated_column] for every attribute beyond the
@@ -140,11 +172,25 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       | None -> [ Scan_unknown_table { table_name = table } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
-  | Row_literal _ | Relation_type_literal _ | Row_type_literal _ | Tables -> []
+  (* A row literal as an insert's source is checked by [Insert_check], which
+     gives a [none] the table's kind, so reaching here means nothing gives it
+     one. *)
+  | Row_literal { fields } ->
+      List.filter_map
+        (fun ((reference : Row.column_reference), value) ->
+          match (value : Scalar.value) with
+          | None ->
+              Some
+                (Row_literal_none_needs_a_type
+                   { column = Row.format_column_reference reference })
+          | Int64 _ | String _ | Bool _ -> None)
+        fields
+  | Relation_type_literal _ | Row_type_literal _ | Tables -> []
   (* Evaluation reads a whole query that is an expression outside any row,
      so no names are in scope. *)
   | Expression expression ->
       check_expression ~catalog ~operator:"query" ~scope:[] expression
+      @ check_whole_query_kind ~catalog expression
   | Drop_table { table_name } ->
       if List.mem_assoc table_name catalog.relation_kinds then []
       else [ Drop_table_unknown { table_name } ]
@@ -245,7 +291,11 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       @ collect_errors ~catalog ~enclosing right
       @ rung_errors left_kind @ rung_errors right_kind @ shared_column_errors
   | Insert { table; source } ->
-      let source_errors = collect_errors ~catalog ~enclosing source in
+      let source_errors =
+        match source with
+        | Row_literal _ -> []
+        | _ -> collect_errors ~catalog ~enclosing source
+      in
       let rung_errors =
         match Plan_kind.derive ~catalog source with
         | Relation _ | Row _ -> []
@@ -337,15 +387,16 @@ and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
   subquery_errors @ rung_errors @ write_errors
 
 (* Errors in what an [in] looks through: its [subquery] must have exactly one
-   attribute, of a kind comparable with [value]'s. The subquery must already
+   attribute, of a kind comparable with [value]'s, or optional when [value] is
+   [none]. The subquery must already
    be free of errors, so its kind is the real one. A [value] of unknown kind
    has been reported already, so only the attribute count is checked then. *)
 and check_in_attribute ~catalog ~scope ~value subquery : error list =
   match (Plan_kind.derive_relation ~catalog subquery).row_kind with
   | [ attribute ] -> (
       match Plan_kind.expression_kind ~catalog ~scope value with
-      | Some value_kind when not (Scalar.comparable value_kind attribute.kind)
-        ->
+      | Of_kind value_kind
+        when not (Scalar.comparable value_kind attribute.kind) ->
           [
             In_kind_mismatch
               {
@@ -355,7 +406,20 @@ and check_in_attribute ~catalog ~scope ~value subquery : error list =
                 attribute_kind = attribute.kind;
               };
           ]
-      | Some _ | None -> [])
+      | Untyped_none -> (
+          match attribute.kind with
+          | Optional _ -> []
+          | Int64 | String | Bool ->
+              [
+                Compare_present_with_none
+                  {
+                    operator = "in";
+                    expression =
+                      Column { qualifier = None; name = attribute.name };
+                    kind = attribute.kind;
+                  };
+              ])
+      | Of_kind _ | Unknown -> [])
   | attributes ->
       [
         Subquery_attribute_count

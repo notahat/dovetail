@@ -147,12 +147,22 @@ let heading_field (attribute : Row.column_reference) kind : Row.field =
    row must have the same attributes, in any order, and its values are put in
    the first row's order. The relation has no key, since nothing marks one.
    Fails on rows with different attributes, or a repeated attribute within a
-   row. Whether the values' types agree is checked later, by typecheck. *)
+   row, or a value of [none] in the first row, which has no type to give.
+   Whether the values' types agree is checked later, by typecheck. *)
 let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
   List.iter check_row_for_repeated_attributes rows;
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
+      List.iter
+        (fun ((attribute : Row.column_reference), value) ->
+          if value = Scalar.None then
+            failwith
+              (Printf.sprintf
+                 "relation literal: %s needs a type, since its first value is \
+                  none; write the relation with a heading that gives one"
+                 (Row.format_column_reference attribute)))
+        first_row;
       Relation_literal
         {
           kind = { row_kind = Row.kind_of_fields first_row; refinements = [] };
@@ -180,13 +190,22 @@ let heading_key_attributes (heading : Ast.heading_attribute list) =
 (* The field of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type
    of the [first_row]'s value at [index]. Fails when neither is there, as in
-   an empty relation with an untyped attribute. *)
+   an empty relation with an untyped attribute, or when that value is
+   [none], which has no type to give. *)
 let positional_heading_field ~first_row index
     (heading_attribute : Ast.heading_attribute) =
   let kind =
     match (heading_attribute.kind, first_row) with
     | Some kind, _ -> kind
-    | None, Some row -> Scalar.kind_of (List.nth row index)
+    | None, Some row -> (
+        match List.nth row index with
+        | Scalar.None ->
+            failwith
+              (Printf.sprintf
+                 "relation literal: %s needs a type in the heading, since its \
+                  first value is none"
+                 (Row.format_column_reference heading_attribute.attribute))
+        | value -> Scalar.kind_of value)
     | None, None ->
         failwith
           (Printf.sprintf

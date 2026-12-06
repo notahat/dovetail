@@ -52,7 +52,11 @@ val kind_of_fields : (column_reference * Scalar.value) list -> kind
     reference paired with its value. Each field takes its reference's name and
     qualifier and its value's scalar kind, so [(id = 1)] yields a field with
     [qualifier = None] and [(users.id = 1)] one with [qualifier = Some "users"].
-*)
+
+    A [none] value has no kind of its own, and a row literal has nothing else to
+    give it one, so its field gets [Optional Bool] as a stand-in. The stand-in
+    is never shown: typecheck rejects a row literal with a [none] everywhere but
+    as the source of an insert, which takes its kinds from the table instead. *)
 
 val repeated_bare_names : kind -> string list
 (** [repeated_bare_names row_kind] lists each bare name that more than one of

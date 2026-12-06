@@ -80,6 +80,18 @@ let test_right_aligns_an_optional_int_column () =
   in
   check_renders "optional int right" expected relation
 
+let test_shows_none_as_an_empty_cell () =
+  let relation =
+    make_relation
+      [ field "phone" (Optional String) ]
+      [ [ Scalar.String "555" ]; [ Scalar.None ] ]
+  in
+  let expected =
+    String.concat "\n"
+      [ " phone "; "-------"; " 555   "; "       "; "(2 rows)" ]
+  in
+  check_renders "empty cell" expected relation
+
 let test_strips_qualifier_from_headers () =
   let relation =
     make_relation
@@ -137,6 +149,8 @@ let () =
             `Quick test_right_aligns_int_left_aligns_string_and_bool;
           Alcotest.test_case "right-aligns an optional int column" `Quick
             test_right_aligns_an_optional_int_column;
+          Alcotest.test_case "shows none as an empty cell" `Quick
+            test_shows_none_as_an_empty_cell;
           Alcotest.test_case "strips the qualifier from column headers" `Quick
             test_strips_qualifier_from_headers;
           Alcotest.test_case "uses a singular footer for a single row" `Quick

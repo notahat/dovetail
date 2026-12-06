@@ -29,7 +29,8 @@ val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
     continuation, degraded as the module overview describes when [plan] has
     errors. A scan of a table missing from [catalog] yields an empty relation
     kind, and a whole query that is an expression of unknown kind (see
-    {!expression_kind}) yields [Bool]. *)
+    {!expression_kind}), or a bare [none], yields [Bool]. A row literal's [none]
+    field has a stand-in kind, as {!Row.kind_of_fields} says. *)
 
 val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
 (** [derive_relation ~catalog plan] is [plan]'s relation kind, or the empty
@@ -40,16 +41,27 @@ val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
 val rung_of : Term.kind -> rung
 (** [rung_of kind] is the {!rung} of a term of kind [kind]. *)
 
+(** What can be said of an expression's scalar kind. *)
+type expression_kind =
+  | Of_kind of Scalar.kind
+  | Untyped_none
+      (** The literal [none], which has no kind of its own and takes one from
+          where it's used. Callers decide whether anything there gives it one.
+      *)
+  | Unknown
+      (** The kind can't be worked out cleanly, and an error reported elsewhere
+          says why, so callers check nothing further. *)
+
 val expression_kind :
   catalog:Catalog.kind ->
   scope:Row.kind list ->
   Logical.t Expression.t ->
-  Scalar.kind option
+  expression_kind
 (** [expression_kind ~catalog ~scope expression] is the static scalar kind of
     [expression], with its names resolved against [scope], a stack of row kinds,
     innermost first.
 
-    It is [None] when the kind can't be worked out cleanly:
+    It is [Unknown] when the kind can't be worked out cleanly:
     - a [Column] that doesn't resolve in [scope];
     - an [Only] whose subquery doesn't have exactly one attribute;
     - an [Only] whose subquery writes. Writing is an error reported on its own,

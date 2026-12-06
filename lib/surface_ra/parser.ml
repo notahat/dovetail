@@ -50,7 +50,7 @@ let words_after_a_value = "as" :: binary_operator_words
    that adding [let] bindings won't break queries that use it as a name. *)
 let reserved_words =
   words_after_a_value
-  @ [ "not"; "let"; "true"; "false"; "int64"; "string"; "bool" ]
+  @ [ "not"; "let"; "true"; "false"; "none"; "int64"; "string"; "bool" ]
 
 (* A name: a word that isn't reserved. *)
 let name =
@@ -66,12 +66,14 @@ let keyword expected =
   if String.equal found expected then return ()
   else fail (Printf.sprintf "expected %s" expected)
 
-(* [true] or [false]. *)
-let boolean : Scalar.value t =
+(* A literal written as a word: [true], [false], or [none] for a missing
+   value. *)
+let word_literal : Scalar.value t =
   word >>= function
   | "true" -> return (Scalar.Bool true)
   | "false" -> return (Scalar.Bool false)
-  | _ -> fail "expected true or false"
+  | "none" -> return Scalar.None
+  | _ -> fail "expected true, false or none"
 
 (* A signed integer: an optional minus sign, then digits. Fails on a value
    that doesn't fit in an int64, rather than wrapping. *)
@@ -95,12 +97,12 @@ let string_literal : Scalar.value t =
   <* (char '"' <|> fail "unterminated string")
   >>| fun characters -> Scalar.String (String.of_seq (List.to_seq characters))
 
-(* A constant: a string, an integer, [true] or [false]. *)
+(* A constant: a string, an integer, [true], [false] or [none]. *)
 let scalar =
   peek_char >>= function
   | Some '"' -> string_literal
   | Some ('-' | '0' .. '9') -> integer
-  | _ -> boolean <|> fail "expected a literal"
+  | _ -> word_literal <|> fail "expected a literal"
 
 (* An attribute's name, bare or qualified, as in [id] or [users.id]. *)
 let attribute_name : Row.column_reference t =
@@ -138,7 +140,7 @@ let value_or_type =
   | Some character when is_letter character ->
       type_name
       >>| (fun kind -> Type kind)
-      <|> (boolean >>| fun value -> Value value)
+      <|> (word_literal >>| fun value -> Value value)
       <|> fail expected
   | _ -> fail expected
 

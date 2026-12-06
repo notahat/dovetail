@@ -64,9 +64,48 @@ let test_a_left_row_with_no_match_gives_no_rows () =
     [ pair 1 1; pair 1 2; pair 2 3; pair 3 4; pair 3 5; pair 5 6 ]
     rows
 
+(* A one-column relation literal of optional int64s, qualified by
+   [qualifier]. *)
+let optional_ids ~qualifier values : Plan.Physical.t =
+  Relation_literal
+    {
+      kind =
+        {
+          row_kind =
+            [
+              { name = "id"; kind = Optional Int64; qualifier = Some qualifier };
+            ];
+          refinements = [];
+        };
+      rows = List.map (fun value -> [ value ]) values;
+    }
+
+let test_none_pairs_with_none () =
+  let plan : Plan.Physical.t =
+    HashJoin
+      {
+        left = optional_ids ~qualifier:"a" [ Scalar.None; Scalar.Int64 1L ];
+        right = optional_ids ~qualifier:"b" [ Scalar.Int64 2L; Scalar.None ];
+        left_key_column =
+          qualified_row_column_reference ~qualifier:"a" ~name:"id";
+        right_key_column =
+          qualified_row_column_reference ~qualifier:"b" ~name:"id";
+      }
+  in
+  let _kind, rows = evaluate_against_fixture plan in
+  Alcotest.(check row_list_testable)
+    "none on each side"
+    [ [| Scalar.None; Scalar.None |] ]
+    rows
+
 let () =
   Alcotest.run "eval_hash_join"
     [
+      ( "none",
+        [
+          Alcotest.test_case "none pairs with none" `Quick
+            test_none_pairs_with_none;
+        ] );
       ( "hash join",
         [
           Alcotest.test_case

@@ -19,6 +19,7 @@ let rec describe : Ast.t -> string = function
   | Literal (Int64 number) -> "Int64 " ^ Int64.to_string number
   | Literal (String text) -> Printf.sprintf "String %S" text
   | Literal (Bool value) -> "Bool " ^ Bool.to_string value
+  | Literal None -> "None"
   | Compare { left; operator; right } ->
       Printf.sprintf "Compare(%s %s %s)" (describe left)
         (describe_comparison_operator operator)
@@ -263,6 +264,16 @@ let test_rejects_an_unknown_escape () = check_rejects "escape" "\"a\\nb\""
 let test_parses_true_and_false () =
   check_parses_to "true" (Literal (Bool true)) "true";
   check_parses_to "false" (Literal (Bool false)) "false"
+
+let test_parses_none () = check_parses_to "none" (Literal None) "none"
+
+let test_parses_none_in_a_comparison () =
+  check_parses_to "compare"
+    (Compare { left = Name "phone"; operator = Equal; right = Literal None })
+    "phone = none"
+
+let test_rejects_none_as_a_name () =
+  check_rejects_with "attribute" "\"none\" is a reserved word" "{none: 1}"
 
 let test_parses_a_name_that_starts_with_a_reserved_word () =
   check_parses_to "android" (Name "android") "android";
@@ -916,6 +927,11 @@ let () =
             test_rejects_an_unknown_escape;
           Alcotest.test_case "parses true and false" `Quick
             test_parses_true_and_false;
+          Alcotest.test_case "parses none" `Quick test_parses_none;
+          Alcotest.test_case "parses none in a comparison" `Quick
+            test_parses_none_in_a_comparison;
+          Alcotest.test_case "rejects none as a name" `Quick
+            test_rejects_none_as_a_name;
           Alcotest.test_case "parses a name that starts with a reserved word"
             `Quick test_parses_a_name_that_starts_with_a_reserved_word;
           Alcotest.test_case "rejects a reserved word as a name" `Quick

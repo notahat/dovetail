@@ -40,6 +40,14 @@ let test_format_bool_renders_lowercase_keywords () =
     "false keyword" "false"
     (format_to_string (Scalar.Bool false))
 
+let test_format_none_renders_the_keyword () =
+  Alcotest.(check string) "none keyword" "none" (format_to_string Scalar.None)
+
+let test_kind_of_none_raises () =
+  Alcotest.check_raises "none has no kind"
+    (Invalid_argument "Scalar.kind_of: none has no kind of its own") (fun () ->
+      ignore (Scalar.kind_of Scalar.None))
+
 let test_kind_to_string_spells_lowercase_keywords () =
   Alcotest.(check string)
     "int64 keyword" "int64"
@@ -124,6 +132,26 @@ let test_comparable_rejects_optional_of_another_kind () =
     "int64 with string?" false
     (Scalar.comparable Scalar.Int64 (Scalar.Optional Scalar.String))
 
+let test_fits_takes_none_where_optional_is_expected () =
+  Alcotest.(check bool)
+    "none in a string? column" true
+    (Scalar.fits ~expected:(Scalar.Optional Scalar.String) Scalar.None)
+
+let test_fits_rejects_none_where_present_is_expected () =
+  Alcotest.(check bool)
+    "none in a string column" false
+    (Scalar.fits ~expected:Scalar.String Scalar.None)
+
+let test_fits_takes_a_present_value_where_optional_is_expected () =
+  Alcotest.(check bool)
+    "a string in a string? column" true
+    (Scalar.fits ~expected:(Scalar.Optional Scalar.String) (Scalar.String "x"))
+
+let test_fits_rejects_a_value_of_another_kind () =
+  Alcotest.(check bool)
+    "an int64 in a string? column" false
+    (Scalar.fits ~expected:(Scalar.Optional Scalar.String) (Scalar.Int64 1L))
+
 let () =
   Alcotest.run "value"
     [
@@ -135,7 +163,12 @@ let () =
             test_format_string_quotes_with_double_quotes;
           Alcotest.test_case "Bool renders as the lowercase keyword" `Quick
             test_format_bool_renders_lowercase_keywords;
+          Alcotest.test_case "none renders as the keyword" `Quick
+            test_format_none_renders_the_keyword;
         ] );
+      ( "kind_of",
+        [ Alcotest.test_case "raises on none" `Quick test_kind_of_none_raises ]
+      );
       ( "kind_to_string",
         [
           Alcotest.test_case "spells the lowercase type keyword" `Quick
@@ -161,6 +194,17 @@ let () =
             test_accepts_rejects_optional_where_present_is_expected;
           Alcotest.test_case "rejects another kind where optional is expected"
             `Quick test_accepts_rejects_another_kind_where_optional_is_expected;
+        ] );
+      ( "fits",
+        [
+          Alcotest.test_case "takes none where optional is expected" `Quick
+            test_fits_takes_none_where_optional_is_expected;
+          Alcotest.test_case "rejects none where present is expected" `Quick
+            test_fits_rejects_none_where_present_is_expected;
+          Alcotest.test_case "takes a present value where optional is expected"
+            `Quick test_fits_takes_a_present_value_where_optional_is_expected;
+          Alcotest.test_case "rejects a value of another kind" `Quick
+            test_fits_rejects_a_value_of_another_kind;
         ] );
       ( "comparable",
         [
