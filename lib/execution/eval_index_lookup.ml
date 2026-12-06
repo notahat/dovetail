@@ -9,6 +9,4 @@ let evaluate context ~table_name ~key continue =
     | Some row -> Seq.return row
   in
   continue
-    (Term.Relation_value
-       ({ kind = Storage.Table.kind stored_table; value }
-         : [ `Set | `Bag ] Relation.t))
+    (Term.Relation_value { kind = Storage.Table.kind stored_table; value })

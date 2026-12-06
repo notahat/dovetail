@@ -11,8 +11,7 @@ let evaluate ~eval_relation context ~input ~columns continue =
   in
   continue
     (Term.Relation_value
-       ({
-          kind = Plan.Projection.result_kind input_relation.kind columns;
-          value = Seq.map project_row input_relation.value;
-        }
-         : [ `Set | `Bag ] Relation.t))
+       {
+         kind = Plan.Projection.result_kind input_relation.kind columns;
+         value = Seq.map project_row input_relation.value;
+       })

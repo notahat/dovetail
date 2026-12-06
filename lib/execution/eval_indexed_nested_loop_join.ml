@@ -64,6 +64,4 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
   in
   let combined_value = Seq.filter_map probe_outer_row outer_relation.value in
   continue
-    (Term.Relation_value
-       ({ kind = combined_kind; value = combined_value }
-         : [ `Set | `Bag ] Relation.t))
+    (Term.Relation_value { kind = combined_kind; value = combined_value })

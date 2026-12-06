@@ -13,8 +13,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~input
   in
   continue
     (Term.Relation_value
-       ({
-          kind = input_relation.kind;
-          value = Seq.filter evaluate_predicate input_relation.value;
-        }
-         : [ `Set | `Bag ] Relation.t))
+       {
+         kind = input_relation.kind;
+         value = Seq.filter evaluate_predicate input_relation.value;
+       })

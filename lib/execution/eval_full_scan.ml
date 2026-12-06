@@ -10,6 +10,4 @@ let evaluate (context : _ Eval_context.t) ~table_name continue =
     row
   in
   let value = Seq.map count_row rows in
-  continue
-    (Term.Relation_value
-       ({ kind = Storage.Table.kind table; value } : [ `Set | `Bag ] Relation.t))
+  continue (Term.Relation_value { kind = Storage.Table.kind table; value })

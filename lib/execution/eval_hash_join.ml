@@ -49,6 +49,4 @@ let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
   in
   let combined_value = Seq.flat_map pair_with_matches left_relation.value in
   continue
-    (Term.Relation_value
-       ({ kind = combined_kind; value = combined_value }
-         : [ `Set | `Bag ] Relation.t))
+    (Term.Relation_value { kind = combined_kind; value = combined_value })

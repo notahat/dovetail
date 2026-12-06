@@ -27,6 +27,4 @@ let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right continue =
       left_relation.value
   in
   continue
-    (Term.Relation_value
-       ({ kind = combined_kind; value = combined_value }
-         : [ `Set | `Bag ] Relation.t))
+    (Term.Relation_value { kind = combined_kind; value = combined_value })

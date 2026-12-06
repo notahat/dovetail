@@ -24,9 +24,7 @@ let evaluate ~eval context ~input ~qualifier continue =
   eval context input (function
     | Term.Relation_value relation ->
         let kind = requalify_relation_kind ~qualifier relation.kind in
-        continue
-          (Term.Relation_value
-             ({ kind; value = relation.value } : [ `Set | `Bag ] Relation.t))
+        continue (Term.Relation_value { kind; value = relation.value })
     | Term.Row_value row ->
         let kind = requalify_row_kind ~qualifier row.kind in
         continue (Term.Row_value ({ kind; value = row.value } : Row.t))
