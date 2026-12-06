@@ -44,6 +44,15 @@ it says otherwise. Remove an entry when it's fixed.
   attribute(s): ...", where "orders has no attribute `isbn`" would be
   clearer.
 
+## SQL
+
+- Typecheck errors name the RA operator a query lowers to, which a SQL user
+  didn't type. An unknown or ambiguous column reports `project:` in the
+  select list and `restrict:` in `WHERE`. The same table twice without
+  aliases reports "cross: both sides have ...", though its advice to use
+  `as` is right for SQL too.
+- `SELECT users.*` isn't supported.
+
 ## Planning and types
 
 - A table with a restrict below its `as`, such as `(users | restrict

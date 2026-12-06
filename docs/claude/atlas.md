@@ -143,7 +143,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | Concept | Symbol (file) |
 |---|---|
 | SQL parse entry; grammar root | `Surface_sql.Parser.parse`; `statement` (`surface_sql/parser.ml`) |
-| SQL AST (`Select` node) | `Surface_sql.Ast.t` (`surface_sql/ast.ml`) |
+| SQL AST (`Select` node, `FROM` items with aliases) | `Surface_sql.Ast.t`, `Surface_sql.Ast.from_item` (`surface_sql/ast.ml`) |
 | SQL lower → logical | `Surface_sql.Lower.lower` (`surface_sql/lower.ml`) |
 | RA parse, AST, lower, print | `Surface_ra.Parser.parse`, `Surface_ra.Ast.t`, `Surface_ra.Lower.lower`, `Surface_ra.Printer.format` (`surface_ra/`) |
 

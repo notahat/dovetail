@@ -19,9 +19,9 @@ to the same internal form:
   `users | restrict active | project name`. This is the full surface: it
   creates tables, inserts data, and queries it back.
 - **SQL**: a `SELECT ... FROM ... WHERE ...` surface. It is **experimental and
-  very incomplete**: read-only, one table at a time, with none of the rest of
-  SQL. It's handy for a quick look at a table; RA is the surface to actually
-  use.
+  very incomplete**: read-only, with joins written the old way (several tables
+  in `FROM`, the join condition in `WHERE`) and none of the rest of SQL. It's
+  handy for a quick look at your data; RA is the surface to actually use.
 
 ## Run it
 
@@ -84,9 +84,11 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
 - **Three column types only:** `int64`, `string`, and `bool`. No floats,
   dates, nulls, or text search.
 - **Primary keys are a single `int64` column.** Every table needs one.
-- **The SQL surface is experimental and very incomplete.** It does read-only,
-  single-table `SELECT ... WHERE` and nothing else: no joins, ordering,
-  grouping, or aggregation. Creating tables, inserting, and joining are RA-only.
+- **The SQL surface is experimental and very incomplete.** It does read-only
+  `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
+  aliases, and the join condition goes in `WHERE`. There's no `JOIN ... ON`,
+  ordering, grouping, aggregation or subqueries. Creating tables and inserting
+  are RA-only.
 - **The on-disk format is not stable.** It's tied to the OCaml runtime and has
   no migration story, so treat a database as disposable: if the schema or a
   Dovetail version changes, start fresh.

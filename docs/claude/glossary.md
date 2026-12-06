@@ -14,7 +14,7 @@ the wrong stage's name finds nothing.
 |---|---|---|---|
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Base-table read | a table name | `Scan` | `FullScan` *or* `IndexLookup` |
-| Join | RA `join` | *(none — `Restrict(CrossProduct …)`)* | `NestedLoopJoin` / `IndexedNestedLoopJoin` / `HashJoin` |
+| Join | RA `join`, or SQL `FROM a, b WHERE …` | *(none — `Restrict(CrossProduct …)`)* | `NestedLoopJoin` / `IndexedNestedLoopJoin` / `HashJoin` |
 
 - **There is no logical `Join`.** A join exists only after `Translate` turns
   `Restrict(CrossProduct …)` into a physical join operator. Grepping
