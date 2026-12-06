@@ -99,7 +99,7 @@ type t =
   | Create_table_already_exists of { table_name : string }
       (** A [Create_table] names a table that already exists in the catalog
           snapshot. Reported alongside any errors in the new table's kind. *)
-  | Projection_duplicate_column of {
+  | Projection_repeated_column of {
       operator : string;
       column_reference : Row.column_reference;
     }
@@ -159,17 +159,11 @@ type t =
     }
       (** The new table's single key column [column] has a kind other than
           [Int64], the only kind storage can key a table by. *)
-  | Create_table_primary_key_unknown_column of {
-      table_name : string;
-      column : string;
-    }
+  | Create_table_unknown_key_column of { table_name : string; column : string }
       (** The new table's primary-key refinement names a column that does not
           appear in its field list. [column] is the offending name. One error
           per unknown column, in primary-key order. *)
-  | Create_table_primary_key_duplicate_column of {
-      table_name : string;
-      column : string;
-    }
+  | Create_table_repeated_key_column of { table_name : string; column : string }
       (** The new table's primary-key refinement names the same column twice.
           [column] is the duplicated name. One error per duplicate occurrence
           beyond the first. *)

@@ -40,7 +40,7 @@ type t =
   | Insert_unknown_table of { table_name : string }
   | Drop_table_unknown of { table_name : string }
   | Create_table_already_exists of { table_name : string }
-  | Projection_duplicate_column of {
+  | Projection_repeated_column of {
       operator : string;
       column_reference : Row.column_reference;
     }
@@ -64,14 +64,8 @@ type t =
       column : string;
       kind : Scalar.kind;
     }
-  | Create_table_primary_key_unknown_column of {
-      table_name : string;
-      column : string;
-    }
-  | Create_table_primary_key_duplicate_column of {
-      table_name : string;
-      column : string;
-    }
+  | Create_table_unknown_key_column of { table_name : string; column : string }
+  | Create_table_repeated_key_column of { table_name : string; column : string }
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;
@@ -213,7 +207,7 @@ let render = function
       Printf.sprintf "drop: %S: no such table" table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
-  | Projection_duplicate_column { operator; column_reference } ->
+  | Projection_repeated_column { operator; column_reference } ->
       Printf.sprintf "%s: duplicate attribute %S" operator
         (Row.format_column_reference column_reference)
   | Relation_literal_kind_mismatch { row_index; column; expected; actual } ->
@@ -252,11 +246,11 @@ let render = function
       Printf.sprintf "create: %S: key %s is %s; only an int64 key is supported"
         table_name column
         (Scalar.kind_to_string kind)
-  | Create_table_primary_key_unknown_column { table_name; column } ->
+  | Create_table_unknown_key_column { table_name; column } ->
       Printf.sprintf
         "create: %S: primary key attribute %S not in attribute list" table_name
         column
-  | Create_table_primary_key_duplicate_column { table_name; column } ->
+  | Create_table_repeated_key_column { table_name; column } ->
       Printf.sprintf "create: %S: primary key attribute %S appears twice"
         table_name column
   | Requalify_input_wrong_rung { qualifier; actual } ->

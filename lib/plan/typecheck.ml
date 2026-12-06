@@ -75,7 +75,7 @@ let check_predicate_kind ~catalog ~operator ~scope expression : error list =
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
 
 (* Walk a projection's result attributes, [result_row_kind], left-to-right,
-   emitting one [Projection_duplicate_column] for every attribute beyond the
+   emitting one [Projection_repeated_column] for every attribute beyond the
    first with the same qualifier and name. Checking the result rather than
    the references as written catches one attribute spelled two ways
    ([name, users.name]) and a rename onto another attribute
@@ -85,7 +85,7 @@ let check_duplicate_columns ~operator (result_row_kind : Row.kind) : error list
     =
   List.map
     (fun column_reference ->
-      Projection_duplicate_column { operator; column_reference })
+      Projection_repeated_column { operator; column_reference })
     (Repeats.find (List.map Row.reference_of_field result_row_kind))
 
 (* For each column reference [references] holds, emit an [Unresolved_column]

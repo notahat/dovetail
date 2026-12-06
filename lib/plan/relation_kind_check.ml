@@ -135,14 +135,14 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
           if List.mem column columns then None
           else
             Some
-              (Create_table_primary_key_unknown_column
+              (Create_table_unknown_key_column
                  { table_name; column = Row.format_column_reference column }))
         primary_key
   in
   let primary_key_duplicate_errors =
     List.map
       (fun column ->
-        Create_table_primary_key_duplicate_column
+        Create_table_repeated_key_column
           { table_name; column = Row.format_column_reference column })
       (Repeats.find primary_key)
   in

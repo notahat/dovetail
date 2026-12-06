@@ -778,7 +778,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
   in
   let expected : Typecheck.error list =
     [
-      Projection_duplicate_column
+      Projection_repeated_column
         {
           operator = "project";
           column_reference = { qualifier = None; name = "id" };
@@ -786,7 +786,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate" expected errors
@@ -829,7 +829,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
   in
   let expected : Typecheck.error list =
     [
-      Projection_duplicate_column
+      Projection_repeated_column
         {
           operator = "project";
           column_reference = { qualifier = None; name = "id" };
@@ -837,14 +837,14 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate" expected errors
 
 let test_projection_duplicate_renders_with_project_prefix () =
   let error : Typecheck.error =
-    Projection_duplicate_column
+    Projection_repeated_column
       {
         operator = "project";
         column_reference = { qualifier = None; name = "id" };
@@ -2005,13 +2005,12 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
   in
   let expected : Typecheck.error list =
     [
-      Create_table_primary_key_unknown_column
+      Create_table_unknown_key_column
         { table_name = "widgets"; column = "missing" };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ ->
-      Alcotest.fail "expected a Create_table_primary_key_unknown_column error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_unknown_key_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unknown primary key column" expected errors
@@ -2019,7 +2018,7 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
 let test_create_table_empty_primary_key_unknown_column_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_primary_key_unknown_column
+    Create_table_unknown_key_column
       { table_name = "widgets"; column = "missing" }
   in
   Alcotest.(check string)
@@ -2046,13 +2045,11 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
   in
   let expected : Typecheck.error list =
     [
-      Create_table_primary_key_duplicate_column
-        { table_name = "widgets"; column = "id" };
+      Create_table_repeated_key_column { table_name = "widgets"; column = "id" };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ ->
-      Alcotest.fail "expected a Create_table_primary_key_duplicate_column error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_key_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate primary key column" expected errors
@@ -2060,8 +2057,7 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
 let test_create_table_empty_primary_key_duplicate_column_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_primary_key_duplicate_column
-      { table_name = "widgets"; column = "id" }
+    Create_table_repeated_key_column { table_name = "widgets"; column = "id" }
   in
   Alcotest.(check string)
     "rendered duplicate primary key column"
@@ -2205,7 +2201,7 @@ let test_restrict_over_a_project_with_duplicate_columns_reports_only_that () =
   in
   let expected : Typecheck.error list =
     [
-      Projection_duplicate_column
+      Projection_repeated_column
         {
           operator = "project";
           column_reference = { qualifier = Some "users"; name = "id" };
@@ -2213,7 +2209,7 @@ let test_restrict_over_a_project_with_duplicate_columns_reports_only_that () =
     ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the project's error" expected errors
@@ -2228,7 +2224,7 @@ let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
          })
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_duplicate_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
   | Error errors ->
       Alcotest.(check int) "one error, from the project" 1 (List.length errors)
 
