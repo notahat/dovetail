@@ -807,6 +807,38 @@ let test_reports_an_untyped_attribute_in_a_relation_type () =
   check_rejects_with "untyped" "expected a type for name"
     "[{id: int64 key, name}]"
 
+let test_parses_an_optional_type_in_a_relation_type () =
+  check_parses_to "optional"
+    (Relation_type
+       {
+         attribute_types =
+           [ (bare "id", Int64); (bare "phone", Optional String) ];
+         key = [ bare "id" ];
+       })
+    "[{id: int64 key, phone: string?}]"
+
+let test_parses_an_optional_type_in_a_heading () =
+  check_parses_to "optional"
+    (Positional_relation
+       {
+         heading =
+           [
+             heading_attribute "id";
+             heading_attribute ~kind:(Optional String) "phone";
+           ];
+         rows = [ [ Int64 1L; String "555" ] ];
+       })
+    "{id, phone: string?}[(1, \"555\")]"
+
+let test_parses_an_optional_type_in_a_row_type () =
+  check_parses_to "optional"
+    (Row_type [ (bare "age", Optional Int64) ])
+    "{age: int64?}"
+
+let test_rejects_an_optional_optional_type () =
+  check_rejects_with "two marks" "a type can be optional only once"
+    "{age: int64??}"
+
 let test_rejects_a_second_row_after_a_relation_type () =
   check_rejects_with "two types" "expected ']'" "[{id: int64}, {id: int64}]"
 
@@ -1105,5 +1137,13 @@ let () =
             `Quick test_reports_an_untyped_attribute_in_a_relation_type;
           Alcotest.test_case "rejects a second row after a relation type" `Quick
             test_rejects_a_second_row_after_a_relation_type;
+          Alcotest.test_case "parses an optional type in a relation type" `Quick
+            test_parses_an_optional_type_in_a_relation_type;
+          Alcotest.test_case "parses an optional type in a heading" `Quick
+            test_parses_an_optional_type_in_a_heading;
+          Alcotest.test_case "parses an optional type in a row type" `Quick
+            test_parses_an_optional_type_in_a_row_type;
+          Alcotest.test_case "rejects an optional optional type" `Quick
+            test_rejects_an_optional_optional_type;
         ] );
     ]

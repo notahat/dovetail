@@ -55,7 +55,8 @@ the wrong stage's name finds nothing.
 
 - **`kind` vs `value`.** Every rung splits into a static `kind` (the shape /
   schema) and a runtime `value` (the data). `Scalar.kind` is `Int64|String|
-  Bool`; `Scalar.value` is an actual `42`. A `Relation.kind` is the schema; a
+  Bool`, or `Optional` of one (`string?` at the surface); `Scalar.value` is
+  an actual `42`. A `Relation.kind` is the schema; a
   `Relation.t` carries kind + rows.
 - **`Term.Relation_kind` vs `Term.Kind`.** `Term.t` is a runtime payload, and
   its `_kind` arms (`Relation_kind`, `Row_kind`, ...) are values that happen

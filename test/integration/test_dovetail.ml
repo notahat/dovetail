@@ -115,6 +115,58 @@ let test_drop_table_leaf_drops_and_reports () =
   let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "orders"; "dropped" ]
 
+(* Creates [people], with an optional [phone], and inserts Ann with a phone
+   number. *)
+let create_people =
+  "[{id: int64 key, name: string, phone: string?}] | create people\n\
+   {id: 1, name: \"Ann\", phone: \"555-1234\"} | insert into: people\n"
+
+let test_optional_column_shows_its_type () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:(create_people ^ "people | type\n")
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "[{id: int64 key, name: string, phone: string?}]" ]
+
+let test_optional_column_prints_its_type_in_the_heading () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:(create_people ^ "people\n") ()
+  in
+  expect_stdout_contains stdout_text
+    [ "{id key, name, phone: string?}["; "\"555-1234\"" ]
+
+let test_optional_column_compares_with_a_value () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:(create_people ^ "people | restrict \"555-1234\" = phone\n")
+      ()
+  in
+  expect_stdout_contains stdout_text [ "\"Ann\"" ]
+
+let test_ordering_an_optional_column_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:(create_people ^ "people | restrict phone < \"6\"\n")
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "restrict: ordering operator < is not defined for string?" ]
+
+let test_optional_key_reports_an_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:"[{id: int64? key}] | create things\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "create: \"things\": key id is int64?; a stored key can't be optional" ]
+
 (* The SQL surface, fully wired: launching with [--sql] selects it for the
    session, so [SELECT * FROM users] runs through parse / lower / translate /
    eval against the seeded fixture and prints the same rows the RA surface's
@@ -356,6 +408,16 @@ let () =
             `Slow test_create_table_seeded_form_creates_and_seeds;
           Alcotest.test_case "[drop <name>] drops the table" `Slow
             test_drop_table_leaf_drops_and_reports;
+          Alcotest.test_case "an optional column shows its type" `Slow
+            test_optional_column_shows_its_type;
+          Alcotest.test_case "an optional column prints its type in the heading"
+            `Slow test_optional_column_prints_its_type_in_the_heading;
+          Alcotest.test_case "an optional column compares with a value" `Slow
+            test_optional_column_compares_with_a_value;
+          Alcotest.test_case "ordering an optional column reports an error"
+            `Slow test_ordering_an_optional_column_reports_an_error;
+          Alcotest.test_case "an optional key reports an error" `Slow
+            test_optional_key_reports_an_error;
           Alcotest.test_case
             "[--sql] SELECT * FROM users prints fixture rows to stdout" `Slow
             test_sql_select_star_prints_fixture_rows;

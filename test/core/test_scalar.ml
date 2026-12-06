@@ -51,6 +51,11 @@ let test_kind_to_string_spells_lowercase_keywords () =
     "bool keyword" "bool"
     (Scalar.kind_to_string Scalar.Bool)
 
+let test_kind_to_string_marks_an_optional_type () =
+  Alcotest.(check string)
+    "optional string" "string?"
+    (Scalar.kind_to_string (Scalar.Optional Scalar.String))
+
 let test_to_string_matches_format_output () =
   Alcotest.(check string)
     "Int64"
@@ -75,6 +80,21 @@ let test_accepts_rejects_another_kind () =
     "string where int64 is expected" false
     (Scalar.accepts ~expected:Scalar.Int64 Scalar.String)
 
+let test_accepts_a_present_value_where_optional_is_expected () =
+  Alcotest.(check bool)
+    "string where string? is expected" true
+    (Scalar.accepts ~expected:(Scalar.Optional Scalar.String) Scalar.String)
+
+let test_accepts_rejects_optional_where_present_is_expected () =
+  Alcotest.(check bool)
+    "string? where string is expected" false
+    (Scalar.accepts ~expected:Scalar.String (Scalar.Optional Scalar.String))
+
+let test_accepts_rejects_another_kind_where_optional_is_expected () =
+  Alcotest.(check bool)
+    "int64 where string? is expected" false
+    (Scalar.accepts ~expected:(Scalar.Optional Scalar.String) Scalar.Int64)
+
 let test_comparable_allows_the_same_kind () =
   Alcotest.(check bool)
     "string with string" true
@@ -84,6 +104,25 @@ let test_comparable_rejects_different_kinds () =
   Alcotest.(check bool)
     "bool with int64" false
     (Scalar.comparable Scalar.Bool Scalar.Int64)
+
+let test_comparable_allows_optional_on_either_side () =
+  Alcotest.(check bool)
+    "string? with string" true
+    (Scalar.comparable (Scalar.Optional Scalar.String) Scalar.String);
+  Alcotest.(check bool)
+    "string with string?" true
+    (Scalar.comparable Scalar.String (Scalar.Optional Scalar.String))
+
+let test_comparable_allows_optional_on_both_sides () =
+  Alcotest.(check bool)
+    "int64? with int64?" true
+    (Scalar.comparable (Scalar.Optional Scalar.Int64)
+       (Scalar.Optional Scalar.Int64))
+
+let test_comparable_rejects_optional_of_another_kind () =
+  Alcotest.(check bool)
+    "int64 with string?" false
+    (Scalar.comparable Scalar.Int64 (Scalar.Optional Scalar.String))
 
 let () =
   Alcotest.run "value"
@@ -101,6 +140,8 @@ let () =
         [
           Alcotest.test_case "spells the lowercase type keyword" `Quick
             test_kind_to_string_spells_lowercase_keywords;
+          Alcotest.test_case "marks an optional type with ?" `Quick
+            test_kind_to_string_marks_an_optional_type;
         ] );
       ( "to_string",
         [
@@ -113,6 +154,13 @@ let () =
             test_accepts_the_expected_kind;
           Alcotest.test_case "rejects another kind" `Quick
             test_accepts_rejects_another_kind;
+          Alcotest.test_case
+            "accepts a present value where optional is expected" `Quick
+            test_accepts_a_present_value_where_optional_is_expected;
+          Alcotest.test_case "rejects optional where present is expected" `Quick
+            test_accepts_rejects_optional_where_present_is_expected;
+          Alcotest.test_case "rejects another kind where optional is expected"
+            `Quick test_accepts_rejects_another_kind_where_optional_is_expected;
         ] );
       ( "comparable",
         [
@@ -120,5 +168,11 @@ let () =
             test_comparable_allows_the_same_kind;
           Alcotest.test_case "rejects different kinds" `Quick
             test_comparable_rejects_different_kinds;
+          Alcotest.test_case "allows optional on either side" `Quick
+            test_comparable_allows_optional_on_either_side;
+          Alcotest.test_case "allows optional on both sides" `Quick
+            test_comparable_allows_optional_on_both_sides;
+          Alcotest.test_case "rejects optional of another kind" `Quick
+            test_comparable_rejects_optional_of_another_kind;
         ] );
     ]

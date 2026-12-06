@@ -31,7 +31,8 @@ database's schema, and `Expression` and `Term` crosscut.
 
 | Concept | Symbol (file) |
 |---|---|
-| Scalar kinds (`Int64`/`String`/`Bool`) | `Scalar.kind` (`core/scalar.ml`) |
+| Scalar kinds (`Int64`/`String`/`Bool`, and `Optional` of one) | `Scalar.kind` (`core/scalar.ml`) |
+| Which kind fits where another is expected, or compares with it | `Scalar.accepts`, `Scalar.comparable` |
 | Scalar value; classify its kind | `Scalar.value`, `Scalar.kind_of` |
 | Canonical value rendering / round-trip | `Scalar.format` (does not escape quotes — see Limits) |
 | Column declaration (name, kind, qualifier) | `Row.field` (`core/row.ml`) |

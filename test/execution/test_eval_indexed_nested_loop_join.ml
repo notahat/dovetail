@@ -291,6 +291,30 @@ let test_indexed_join_inner_qualifier_hides_the_table_name () =
     [ user 0; user 1; user 2; user 4 ]
     rows
 
+let test_indexed_join_probes_with_an_optional_outer_column () =
+  let outer : Plan.Physical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind =
+              [ { name = "buyer"; kind = Optional Int64; qualifier = None } ];
+            refinements = [];
+          };
+        rows = [ [ Scalar.Int64 2L ] ];
+      }
+  in
+  let plan =
+    indexed_join ~inner_table:"users"
+      ~outer_key_column:(row_column_reference "buyer")
+      ~inner_position:`Right outer
+  in
+  let _kind, rows = evaluate_against_fixture plan in
+  Alcotest.(check row_list_testable)
+    "buyer 2 matches Bob"
+    [ Array.append [| Scalar.Int64 2L |] (List.nth expected_users_rows 1) ]
+    rows
+
 let () =
   Alcotest.run "eval_indexed_nested_loop_join"
     [
@@ -299,6 +323,8 @@ let () =
           Alcotest.test_case
             "Left inner_position yields inner.fields @ outer.fields rows" `Quick
             test_indexed_join_left_yields_matched_pairs;
+          Alcotest.test_case "probes with an optional outer column" `Quick
+            test_indexed_join_probes_with_an_optional_outer_column;
           Alcotest.test_case "Left inner_position kind is users.* then orders.*"
             `Quick test_indexed_join_left_kind_has_inner_then_outer_fields;
           Alcotest.test_case

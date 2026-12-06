@@ -9,8 +9,8 @@ ordinary value, equal to itself, so every predicate is true or false.
 
 ```
 > [{id: int64 key, name: string, phone: string?}] | create people
-> {id: 1, name: "Ann", phone: "555-1234"} | insert into people
-> {id: 2, name: "Bob", phone: none} | insert into people
+> {id: 1, name: "Ann", phone: "555-1234"} | insert into: people
+> {id: 2, name: "Bob", phone: none} | insert into: people
 > people | restrict phone = none
 > people | restrict phone ?? "" <> "555-1234"
 ```
@@ -62,7 +62,7 @@ changes.
   table. In a relation literal, a column with `none` in some rows and `T`
   values in others is a `T?`. A column with only `none` needs a typed
   heading, even when the literal is inserted into a table:
-  `{id, phone}[(3, none)] | insert into people` is an error, though the row
+  `{id, phone}[(3, none)] | insert into: people` is an error, though the row
   literal form works. Outside a context that gives its type, `none` alone is
   an error, as in `{phone: none} | type`.
 - **Printing.** Output pastes back (principle 4), so a printed relation's
@@ -107,9 +107,11 @@ only. About 5 files.
 
 ## 1a. Optional columns
 
+**Done.**
+
 ```
 > [{id: int64 key, name: string, phone: string?}] | create people
-> {id: 1, name: "Ann", phone: "555-1234"} | insert into people
+> {id: 1, name: "Ann", phone: "555-1234"} | insert into: people
 > people | type
 ```
 
@@ -131,7 +133,7 @@ SQL alignment, and end to end. About 9 lib files.
 ## 1b. Missing values
 
 ```
-> {id: 2, name: "Bob", phone: none} | insert into people
+> {id: 2, name: "Bob", phone: none} | insert into: people
 > people | restrict phone = none
 ```
 

@@ -6,14 +6,16 @@ type error = Typecheck_error.t
 let render = Typecheck_error.render
 
 (* Whether [operator] compares by order rather than by equality. Ordering
-   operators have a meaningful result only on kinds with a natural order. *)
+   operators have a meaningful result only on kinds with a natural order. An
+   optional kind has none, since any place for a missing value in the order
+   would be a guess. *)
 let is_ordering_operator : Expression.comparison_operator -> bool = function
   | Less | LessEqual | Greater | GreaterEqual -> true
   | Equal | NotEqual -> false
 
 let is_ordered_kind : Scalar.kind -> bool = function
   | Int64 | String -> true
-  | Bool -> false
+  | Bool | Optional _ -> false
 
 (* A cross product's two sides must not share a column: the result would
    have two columns with the same qualifier and name, which no reference

@@ -8,7 +8,7 @@ open Dovetail_core
 let check_key_shape (kind : Relation.kind) =
   match Relation.primary_key_fields kind with
   | [ (_position, { kind = Int64; _ }) ] -> ()
-  | [ (_position, { kind = String | Bool; _ }) ] ->
+  | [ (_position, { kind = String | Bool | Optional _; _ }) ] ->
       invalid_arg
         "Row_codec.check_key_shape: only int64 primary-key columns are \
          supported"

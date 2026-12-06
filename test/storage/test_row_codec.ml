@@ -76,6 +76,18 @@ let test_check_key_shape_rejects_a_non_int64_key () =
        "Row_codec.check_key_shape: only int64 primary-key columns are supported")
     (fun () -> Storage.Row_codec.check_key_shape string_key_kind)
 
+let test_check_key_shape_rejects_an_optional_int64_key () =
+  let optional_key_kind : Relation.kind =
+    {
+      row_kind = [ { name = "id"; kind = Optional Int64; qualifier = None } ];
+      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+    }
+  in
+  Alcotest.check_raises "optional primary key"
+    (Invalid_argument
+       "Row_codec.check_key_shape: only int64 primary-key columns are supported")
+    (fun () -> Storage.Row_codec.check_key_shape optional_key_kind)
+
 let test_encode_key_matches_the_key_encode_row_writes () =
   let row : Row.value =
     [|
@@ -138,6 +150,8 @@ let () =
             test_check_key_shape_rejects_a_composite_key;
           Alcotest.test_case "rejects a non-int64 key" `Quick
             test_check_key_shape_rejects_a_non_int64_key;
+          Alcotest.test_case "rejects an optional int64 key" `Quick
+            test_check_key_shape_rejects_an_optional_int64_key;
         ] );
       ( "encode_key",
         [

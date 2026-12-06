@@ -36,6 +36,13 @@ let test_prints_types_for_an_empty_relation () =
   check_prints "empty" "{id: int64 key, name: string}[]"
     (relation ~key:[ { qualifier = None; name = "id" } ] id_and_name [])
 
+let test_types_an_optional_column_in_the_heading () =
+  check_prints "optional" "{id key, phone: string?}[\n  (1, \"555\")\n]"
+    (relation
+       ~key:[ { qualifier = None; name = "id" } ]
+       [ field "id" Int64; field "phone" (Optional String) ]
+       [ [ Int64 1L; String "555" ] ])
+
 let test_qualifies_only_names_that_collide () =
   check_prints "collision"
     "{users.id, name, orders.id}[\n  (1, \"Alice\", 7)\n]"
@@ -107,6 +114,12 @@ let test_marks_only_the_key_when_names_collide () =
          field ~qualifier:"orders" "id" Int64;
        ])
 
+let test_prints_an_optional_type_in_a_relation_type () =
+  check_prints "optional" "[{id: int64 key, phone: string?}]"
+    (relation_type
+       ~key:[ { qualifier = None; name = "id" } ]
+       [ field "id" Int64; field "phone" (Optional String) ])
+
 let test_prints_a_row_type_in_braces () =
   check_prints "row type" "{id: int64, name: string}" (Row_kind id_and_name)
 
@@ -133,6 +146,8 @@ let () =
           Alcotest.test_case "marks the key" `Quick test_marks_the_key;
           Alcotest.test_case "prints types for an empty relation" `Quick
             test_prints_types_for_an_empty_relation;
+          Alcotest.test_case "types an optional column in the heading" `Quick
+            test_types_an_optional_column_in_the_heading;
           Alcotest.test_case "qualifies only names that collide" `Quick
             test_qualifies_only_names_that_collide;
           Alcotest.test_case "prints negative integers and booleans" `Quick
@@ -157,6 +172,8 @@ let () =
             `Quick test_qualifies_only_colliding_names_in_a_relation_type;
           Alcotest.test_case "marks only the key when names collide" `Quick
             test_marks_only_the_key_when_names_collide;
+          Alcotest.test_case "prints an optional type in a relation type" `Quick
+            test_prints_an_optional_type_in_a_relation_type;
           Alcotest.test_case "prints a row type in braces" `Quick
             test_prints_a_row_type_in_braces;
           Alcotest.test_case "prints a row with named values" `Quick

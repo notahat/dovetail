@@ -589,6 +589,131 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
       let count = List.length errors in
       Alcotest.(check int) "exactly one error" 1 count
 
+(* A relation literal with an optional [phone] column, for comparisons that
+   mix [string?] and [string]. *)
+let phones_literal : Logical.t =
+  Relation_literal
+    {
+      kind =
+        {
+          row_kind =
+            [
+              { name = "id"; kind = Int64; qualifier = None };
+              { name = "phone"; kind = Optional String; qualifier = None };
+            ];
+          refinements = [];
+        };
+      rows = [];
+    }
+
+let restrict_phones ~left ~operator ~right : Logical.t =
+  Restrict
+    { input = phones_literal; predicate = Compare { left; operator; right } }
+
+let phone : Logical.t Expression.t = Column { qualifier = None; name = "phone" }
+
+let test_restrict_compares_an_optional_column_with_a_value_either_way () =
+  let value : Logical.t Expression.t = Literal (Scalar.String "555-1234") in
+  List.iter
+    (fun (description, plan) ->
+      match Typecheck.typecheck ~catalog:empty_catalog plan with
+      | Ok _ -> ()
+      | Error errors ->
+          Alcotest.failf "%s: unexpected errors: %s" description
+            (String.concat "; " (List.map Typecheck.render errors)))
+    [
+      ( "optional on the left",
+        restrict_phones ~left:phone ~operator:Equal ~right:value );
+      ( "optional on the right",
+        restrict_phones ~left:value ~operator:NotEqual ~right:phone );
+    ]
+
+let test_restrict_ordering_an_optional_column_reports_its_type () =
+  let value : Logical.t Expression.t = Literal (Scalar.String "555") in
+  let expected : Typecheck.error list =
+    [
+      Ordering_operator_on_unordered_kind
+        {
+          operator = "restrict";
+          comparison_operator = Less;
+          kind = Optional String;
+        };
+    ]
+  in
+  List.iter
+    (fun (description, plan) ->
+      match Typecheck.typecheck ~catalog:empty_catalog plan with
+      | Ok _ -> Alcotest.failf "%s: expected an ordering error" description
+      | Error errors ->
+          Alcotest.(check error_list_testable) description expected errors)
+    [
+      ( "optional on the left",
+        restrict_phones ~left:phone ~operator:Less ~right:value );
+      ( "optional on the right",
+        restrict_phones ~left:value ~operator:Less ~right:phone );
+    ]
+
+let test_ordering_on_an_optional_type_renders_the_type () =
+  let error : Typecheck.error =
+    Ordering_operator_on_unordered_kind
+      {
+        operator = "restrict";
+        comparison_operator = Less;
+        kind = Optional String;
+      }
+  in
+  Alcotest.(check string)
+    "rendered ordering error"
+    "restrict: ordering operator < is not defined for string?"
+    (Typecheck.render error)
+
+let expect_no_errors ~catalog plan =
+  match Typecheck.typecheck ~catalog plan with
+  | Ok _ -> ()
+  | Error errors ->
+      Alcotest.failf "expected no errors, got %s"
+        (String.concat "; " (List.map Typecheck.render errors))
+
+let test_insert_puts_a_present_value_into_an_optional_column () =
+  let phones_kind : Relation.kind =
+    {
+      row_kind =
+        [
+          { name = "id"; kind = Int64; qualifier = None };
+          { name = "phone"; kind = Optional String; qualifier = None };
+        ];
+      refinements = [ Primary_key [ row_column_reference "id" ] ];
+    }
+  in
+  let source : Logical.t =
+    Row_literal
+      {
+        fields =
+          [
+            (row_column_reference "id", Scalar.Int64 1L);
+            (row_column_reference "phone", Scalar.String "555");
+          ];
+      }
+  in
+  expect_no_errors
+    ~catalog:{ relation_kinds = [ ("phones", phones_kind) ] }
+    (Insert { table = "phones"; source })
+
+let test_relation_literal_takes_a_present_value_under_an_optional_type () =
+  let literal : Logical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind =
+              [ { name = "phone"; kind = Optional String; qualifier = None } ];
+            refinements = [];
+          };
+        rows = [ [ Scalar.String "555" ] ];
+      }
+  in
+  expect_no_errors ~catalog:empty_catalog literal
+
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
   (* A bare [Column "id"] predicate evaluates to Int64; the predicate
      position requires Bool. *)
@@ -2126,6 +2251,50 @@ let test_create_table_unsupported_key_kind_renders_the_type () =
     "create: \"widgets\": key name is string; only an int64 key is supported"
     (Typecheck.render error)
 
+let test_create_table_with_an_optional_key_reports_it () =
+  let kind =
+    {
+      widgets_kind with
+      row_kind =
+        [
+          { name = "id"; kind = Optional Int64; qualifier = None };
+          { name = "name"; kind = String; qualifier = None };
+        ];
+    }
+  in
+  Alcotest.(check error_list_testable)
+    "structured optional key"
+    [
+      Create_table_optional_key
+        { table_name = "widgets"; column = "id"; kind = Optional Int64 };
+    ]
+    (typecheck_create_errors kind)
+
+let test_create_table_optional_key_renders_the_type () =
+  let error : Typecheck.error =
+    Create_table_optional_key
+      { table_name = "widgets"; column = "id"; kind = Optional Int64 }
+  in
+  Alcotest.(check string)
+    "rendered optional key"
+    "create: \"widgets\": key id is int64?; a stored key can't be optional"
+    (Typecheck.render error)
+
+let test_create_table_accepts_an_optional_column_outside_the_key () =
+  let kind =
+    {
+      widgets_kind with
+      row_kind =
+        [
+          { name = "id"; kind = Int64; qualifier = None };
+          { name = "name"; kind = Optional String; qualifier = None };
+        ];
+    }
+  in
+  Alcotest.(check error_list_testable)
+    "no errors" []
+    (typecheck_create_errors kind)
+
 let test_create_table_empty_with_well_formed_kind_passes () =
   let plan : Logical.t =
     Create_table
@@ -2468,6 +2637,20 @@ let () =
             `Quick test_ordering_on_bool_renders_with_operator_prefix;
           Alcotest.test_case "kind mismatch alone suppresses the ordering check"
             `Quick test_restrict_skips_ordering_check_when_kinds_disagree;
+          Alcotest.test_case
+            "compares an optional column with a value either way round" `Quick
+            test_restrict_compares_an_optional_column_with_a_value_either_way;
+          Alcotest.test_case
+            "reports ordering an optional column on either side" `Quick
+            test_restrict_ordering_an_optional_column_reports_its_type;
+          Alcotest.test_case "renders ordering an optional type" `Quick
+            test_ordering_on_an_optional_type_renders_the_type;
+          Alcotest.test_case "inserts a present value into an optional column"
+            `Quick test_insert_puts_a_present_value_into_an_optional_column;
+          Alcotest.test_case
+            "relation literal takes a present value under an optional type"
+            `Quick
+            test_relation_literal_takes_a_present_value_under_an_optional_type;
         ] );
       ( "restrict predicate kind",
         [
@@ -2637,6 +2820,12 @@ let () =
             test_create_table_with_a_string_key_reports_its_type;
           Alcotest.test_case "unsupported key type renders the type" `Quick
             test_create_table_unsupported_key_kind_renders_the_type;
+          Alcotest.test_case "reports an optional key" `Quick
+            test_create_table_with_an_optional_key_reports_it;
+          Alcotest.test_case "renders an optional key" `Quick
+            test_create_table_optional_key_renders_the_type;
+          Alcotest.test_case "accepts an optional column outside the key" `Quick
+            test_create_table_accepts_an_optional_column_outside_the_key;
           Alcotest.test_case "well-formed kind passes" `Quick
             test_create_table_empty_with_well_formed_kind_passes;
         ] );

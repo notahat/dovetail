@@ -77,7 +77,8 @@ let check_relation_literal ~kind ~rows =
   check_relation_literal_cells ~kind ~rows
   @ check_relation_literal_key ~kind ~rows
 
-(* Check that storage can key a table of [kind]: by a single [Int64] column.
+(* Check that storage can key a table of [kind]: by a single [Int64] column,
+   which can't be optional.
    A key column named twice counts once, since that is reported as a
    duplicate. An unknown key column is reported elsewhere, so its kind isn't
    checked here. *)
@@ -93,6 +94,15 @@ let check_key_storable ~table_name (kind : Relation.kind) :
           kind.row_kind
       with
       | None | Some { kind = Int64; _ } -> []
+      | Some ({ kind = Optional _; _ } as field) ->
+          [
+            Create_table_optional_key
+              {
+                table_name;
+                column = Row.format_column_reference column;
+                kind = field.kind;
+              };
+          ]
       | Some field ->
           [
             Create_table_unsupported_key_kind

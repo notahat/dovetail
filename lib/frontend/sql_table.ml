@@ -9,13 +9,13 @@ let cell_text (value : Scalar.value) =
   | Scalar.String text -> text
   | Scalar.Bool boolean -> if boolean then "true" else "false"
 
-(* Pad [text] to [width] for a cell of the given field's kind: Int64
-   right-aligns, String and Bool left-align. *)
+(* Pad [text] to [width] for a cell of the given field's kind: Int64, present
+   or optional, right-aligns, String and Bool left-align. *)
 let align (field : Row.field) width text =
   let padding = String.make (width - Text.display_width text) ' ' in
   match field.kind with
-  | Scalar.Int64 -> padding ^ text
-  | Scalar.String | Scalar.Bool -> text ^ padding
+  | Scalar.Int64 | Scalar.Optional Scalar.Int64 -> padding ^ text
+  | Scalar.String | Scalar.Bool | Scalar.Optional _ -> text ^ padding
 
 (* Centre [text] within [width], with any odd extra space on the right,
    matching psql's header placement. *)

@@ -158,7 +158,15 @@ type t =
       kind : Scalar.kind;
     }
       (** The new table's single key column [column] has a kind other than
-          [Int64], the only kind storage can key a table by. *)
+          [Int64], the only kind storage can key a table by. An optional kind is
+          reported as {!Create_table_optional_key} instead. *)
+  | Create_table_optional_key of {
+      table_name : string;
+      column : string;
+      kind : Scalar.kind;
+    }
+      (** The new table's key column [column] has the optional kind [kind].
+          Storage can't key a row by a value that may be missing. *)
   | Create_table_unknown_key_column of { table_name : string; column : string }
       (** The new table's primary-key refinement names a column that does not
           appear in its field list. [column] is the offending name. One error

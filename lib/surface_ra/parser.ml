@@ -110,12 +110,21 @@ let attribute_name : Row.column_reference t =
   <|> return { Row.qualifier = None; name = first }
 
 (* One of the scalar type names, such as [int64]. *)
-let type_name : Scalar.kind t =
+let plain_type_name : Scalar.kind t =
   word >>= function
   | "int64" -> return (Int64 : Scalar.kind)
   | "string" -> return (String : Scalar.kind)
   | "bool" -> return (Bool : Scalar.kind)
   | _ -> fail "expected a type name"
+
+(* A type: a scalar type name, then [?] straight after it for a type whose
+   value may be missing, as in [string?]. Only one [?] is allowed. *)
+let type_name : Scalar.kind t =
+  plain_type_name >>= fun kind ->
+  option kind (char '?' *> return (Scalar.Optional kind)) >>= fun kind ->
+  peek_char >>= function
+  | Some '?' -> commit *> fail "a type can be optional only once"
+  | _ -> return kind
 
 (* What follows an attribute's colon in braces: a value, as in [id: 1], or a
    type, as in [id: int64]. *)

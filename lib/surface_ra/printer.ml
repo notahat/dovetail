@@ -34,6 +34,9 @@ let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
 (* The attributes of [row_kind] in braces, each with its type when
    [is_typed], and marked [key] when [key] refers to it. This is the
    heading of a relation literal, or with types and no key, a row type.
+   An optional attribute always has its type, since a relation literal
+   otherwise takes each type from its rows' values, which never say that a
+   value may be missing.
 
    TODO(composite-pk): every attribute of a composite key is marked, which
    reads as several keys. The design has no syntax for a composite key. *)
@@ -41,7 +44,10 @@ let heading ~is_typed ~key row_kind =
   let entry (field : Row.field) =
     let name = attribute_name row_kind field in
     let typed =
-      if is_typed then name ^ ": " ^ Scalar.kind_to_string field.kind else name
+      match field.kind with
+      | Optional _ -> name ^ ": " ^ Scalar.kind_to_string field.kind
+      | _ when is_typed -> name ^ ": " ^ Scalar.kind_to_string field.kind
+      | _ -> name
     in
     if List.mem (Row.reference_of_field field) key then typed ^ " key"
     else typed

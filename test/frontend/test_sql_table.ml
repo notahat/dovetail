@@ -69,6 +69,17 @@ let test_right_aligns_int_left_aligns_string_and_bool () =
   in
   check_renders "int right, string left" expected relation
 
+let test_right_aligns_an_optional_int_column () =
+  let relation =
+    make_relation
+      [ field "n" (Optional Int64) ]
+      [ [ Scalar.Int64 5L ]; [ Scalar.Int64 1000L ] ]
+  in
+  let expected =
+    String.concat "\n" [ "  n   "; "------"; "    5 "; " 1000 "; "(2 rows)" ]
+  in
+  check_renders "optional int right" expected relation
+
 let test_strips_qualifier_from_headers () =
   let relation =
     make_relation
@@ -124,6 +135,8 @@ let () =
           Alcotest.test_case
             "right-aligns int columns and left-aligns string and bool columns"
             `Quick test_right_aligns_int_left_aligns_string_and_bool;
+          Alcotest.test_case "right-aligns an optional int column" `Quick
+            test_right_aligns_an_optional_int_column;
           Alcotest.test_case "strips the qualifier from column headers" `Quick
             test_strips_qualifier_from_headers;
           Alcotest.test_case "uses a singular footer for a single row" `Quick

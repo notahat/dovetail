@@ -64,6 +64,11 @@ type t =
       column : string;
       kind : Scalar.kind;
     }
+  | Create_table_optional_key of {
+      table_name : string;
+      column : string;
+      kind : Scalar.kind;
+    }
   | Create_table_unknown_key_column of { table_name : string; column : string }
   | Create_table_repeated_key_column of { table_name : string; column : string }
   | Requalify_input_wrong_rung of {
@@ -244,6 +249,10 @@ let render = function
         (String.concat ", " columns)
   | Create_table_unsupported_key_kind { table_name; column; kind } ->
       Printf.sprintf "create: %S: key %s is %s; only an int64 key is supported"
+        table_name column
+        (Scalar.kind_to_string kind)
+  | Create_table_optional_key { table_name; column; kind } ->
+      Printf.sprintf "create: %S: key %s is %s; a stored key can't be optional"
         table_name column
         (Scalar.kind_to_string kind)
   | Create_table_unknown_key_column { table_name; column } ->

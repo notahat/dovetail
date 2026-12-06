@@ -19,9 +19,15 @@
     to the table view and deliberately diverges from this canonical form. *)
 
 (** The static kind of a value, used in schemas to declare the type of a column.
+    [Optional kind] is a [kind] whose value may be missing, written [T?] at the
+    surface. Only one level is meant: an [Optional (Optional _)] is never built.
+
     Saved in table kinds, so changing this type needs a new version in storage's
-    [Format_version]. *)
-type kind = Int64 | String | Bool
+    [Format_version], unless the change keeps existing data readable: [Marshal]
+    numbers constant and non-constant constructors separately, so adding the
+    first non-constant constructor, or appending one, leaves the stored forms of
+    the others unchanged. Reordering constructors never does. *)
+type kind = Int64 | String | Bool | Optional of kind
 
 (** A runtime value. Saved in rows, so changing this type needs a new version in
     storage's [Format_version]. *)
@@ -34,19 +40,22 @@ val accepts : expected:kind -> kind -> bool
 (** [accepts ~expected actual] is whether a value of kind [actual] may go where
     a value of kind [expected] is required, as when inserting into a column or
     writing a cell under a typed heading. The check is one-way: callers must
-    pass the required kind as [expected]. Currently only the same kind is
-    accepted. *)
+    pass the required kind as [expected]. The same kind is accepted, and so is
+    [T] where [Optional T] is expected, since a present value needs no
+    conversion. [Optional T] is never accepted where [T] is expected. *)
 
 val comparable : kind -> kind -> bool
 (** [comparable left right] is whether values of kinds [left] and [right] may be
-    compared for equality, as by [=], [<>] or [in]. The check is symmetric.
-    Currently only values of the same kind are comparable. Whether the kinds
-    have an order is a separate question for the caller. *)
+    compared for equality, as by [=], [<>] or [in]. The check is symmetric:
+    either kind is accepted where the other is expected, so [T] and [Optional T]
+    are comparable in either order. Whether the kinds have an order is a
+    separate question for the caller. *)
 
 val kind_to_string : kind -> string
-(** Render a kind as its surface-syntax keyword: [int64], [string] or [bool].
-    This is the one spelling a user sees for a type, in result headings and
-    error messages alike. *)
+(** Render a kind as its surface-syntax keyword: [int64], [string] or [bool],
+    followed by [?] for an optional kind, as in [string?]. This is the one
+    spelling a user sees for a type, in result headings and error messages
+    alike. *)
 
 val format : Format.formatter -> value -> unit
 (** [format formatter value] writes [value] to [formatter] in source-like form:
