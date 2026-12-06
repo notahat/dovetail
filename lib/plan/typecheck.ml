@@ -1,7 +1,6 @@
 open Dovetail_core
 open Typecheck_error
 
-type rung = Plan_kind.rung = Scalar | Row | Relation | Kind
 type error = Typecheck_error.t
 
 let render = Typecheck_error.render

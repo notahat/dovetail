@@ -23,10 +23,6 @@
 
 open Dovetail_core
 
-(** What a [Logical.t] subtree yields, as the [*_wrong_rung] errors report it;
-    see {!Plan_kind.rung}. *)
-type rung = Plan_kind.rung = Scalar | Row | Relation | Kind
-
 type error = Typecheck_error.t
 (** A user-facing typecheck error. {!Typecheck_error.t} lists the constructors,
     one per check. *)

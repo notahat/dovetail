@@ -156,7 +156,7 @@ core `Scalar`; all other meaning appears after lowering.
 |---|---|
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
 | Typecheck error type (one variant per check) / render | `Typecheck_error.t` / `Typecheck_error.render` (`plan/typecheck_error.ml`), re-exported as `Typecheck.error` / `Typecheck.render` |
-| Rung classification (Scalar/Row/Relation/Kind) | `Plan_kind.rung`, `Plan_kind.rung_of` (re-exported as `Typecheck.rung`) |
+| Rung classification (Scalar/Row/Relation/Kind) | `Plan_kind.rung`, `Plan_kind.rung_of` |
 | Static kind of a sub-plan's term, every rung | `Plan_kind.derive` (a `Core.Term.kind`), `Plan_kind.derive_relation` (`plan/plan_kind.ml`); expressions: `Plan_kind.expression_kind` |
 | Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |
 | Column existence / projection duplicates | `check_column_references`, `check_duplicate_columns` |

@@ -33,7 +33,7 @@ the wrong stage's name finds nothing.
   subDB holding its rows. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.
 - **`kind`** — usually means "static shape" (the `kind`/`value` pairing, see
-  below). But `Typecheck.rung` *also* has a `Kind` arm
+  below). But `Plan_kind.rung` *also* has a `Kind` arm
   (`Scalar|Row|Relation|Kind`) meaning "this plan yields a type, not a
   value" (what `Type_op` produces). Context: a `Relation.kind` is a shape; a
   `rung` of `Kind` is "operates one level up, on shapes."
