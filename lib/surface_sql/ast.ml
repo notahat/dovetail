@@ -13,10 +13,11 @@ type expression =
   | Not of expression
 
 type select_list = All | Columns of Row.column_reference list
+type from_item = { table_name : string; alias : string option }
 
 type t =
   | Select of {
       select_list : select_list;
-      from : string list;
+      from : from_item list;
       where : expression option;
     }

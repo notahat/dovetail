@@ -80,6 +80,11 @@ columns, as in standard SQL, which `Requalify` already gives. Test that
 without aliases is rejected, and that a three-table query, such as orders
 joined to two copies of users, gives the right rows. About 6 files.
 
+**Done.** The three-table test pairs up orders placed by the same user,
+from users and two copies of orders. `FROM users orders` now means `users`
+with the alias `orders`, so the trailing-junk parser test uses `FROM users u
+orders` instead.
+
 ## 4. Finish
 
 - Rewrite the tutorial's SQL section (checked by the doctests) to show a

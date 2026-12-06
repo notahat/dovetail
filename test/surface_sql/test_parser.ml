@@ -24,12 +24,20 @@ let rejects input ~message:expected_message =
         (Printf.sprintf "%S's error" input)
         expected_message actual_message
 
+(* A [FROM] entry naming [table_name] with no alias. *)
+let unaliased table_name : Ast.from_item = { table_name; alias = None }
+
 let select_all_from table =
-  Ast.Select { select_list = Ast.All; from = [ table ]; where = None }
+  Ast.Select { select_list = Ast.All; from = [ unaliased table ]; where = None }
 
 (* A [SELECT * FROM <table> WHERE <predicate>] expectation. *)
 let select_where table predicate =
-  Ast.Select { select_list = Ast.All; from = [ table ]; where = Some predicate }
+  Ast.Select
+    {
+      select_list = Ast.All;
+      from = [ unaliased table ];
+      where = Some predicate;
+    }
 
 (* Build a bare (unqualified) column reference in expression position. *)
 let column name : Ast.expression = Ast.Column { qualifier = None; name }
@@ -46,7 +54,7 @@ let select_columns table names =
   Ast.Select
     {
       select_list = Ast.Columns (List.map select_column names);
-      from = [ table ];
+      from = [ unaliased table ];
       where = None;
     }
 
@@ -92,7 +100,8 @@ let test_rejects_missing_table () =
   rejects "SELECT * FROM" ~message:"expected a table name"
 
 let select_all_from_tables tables =
-  Ast.Select { select_list = Ast.All; from = tables; where = None }
+  Ast.Select
+    { select_list = Ast.All; from = List.map unaliased tables; where = None }
 
 let test_parses_two_tables_in_from () =
   parses "SELECT * FROM users, orders"
@@ -104,8 +113,38 @@ let test_parses_three_tables_in_order () =
 let test_rejects_a_comma_with_no_table_after_it () =
   rejects "SELECT * FROM users," ~message:"expected a table name"
 
-let test_rejects_trailing_junk_after_table () =
-  rejects "SELECT * FROM users orders" ~message:"unexpected 'o'"
+let select_all_from_items from_items =
+  Ast.Select { select_list = Ast.All; from = from_items; where = None }
+
+let test_parses_an_alias_after_a_table () =
+  parses "SELECT * FROM users u"
+    (select_all_from_items [ { table_name = "users"; alias = Some "u" } ])
+
+let test_parses_an_alias_after_as () =
+  parses "SELECT * FROM users as u, orders AS o"
+    (select_all_from_items
+       [
+         { table_name = "users"; alias = Some "u" };
+         { table_name = "orders"; alias = Some "o" };
+       ])
+
+let test_parses_where_after_an_alias () =
+  parses "SELECT * FROM users u WHERE active"
+    (Ast.Select
+       {
+         select_list = Ast.All;
+         from = [ { table_name = "users"; alias = Some "u" } ];
+         where = Some (column "active");
+       })
+
+let test_rejects_as_with_no_alias () =
+  rejects "SELECT * FROM users AS" ~message:"expected an alias after AS"
+
+let test_rejects_trailing_junk_after_alias () =
+  rejects "SELECT * FROM users u orders" ~message:"unexpected 'o'"
+
+let test_rejects_as_as_a_column_name () =
+  rejects "SELECT * FROM users WHERE as" ~message:"\"as\" is a reserved word"
 
 let test_rejects_trailing_junk_after_semicolon () =
   rejects "SELECT * FROM users; SELECT * FROM orders" ~message:"unexpected 'S'"
@@ -265,7 +304,7 @@ let test_parses_column_list_with_where () =
     (Ast.Select
        {
          select_list = Ast.Columns [ select_column "id"; select_column "name" ];
-         from = [ "users" ];
+         from = [ unaliased "users" ];
          where = Some (column "active");
        })
 
@@ -279,7 +318,7 @@ let test_parses_qualified_column_in_select_list () =
          select_list =
            Ast.Columns
              [ { qualifier = Some "users"; name = "id" }; select_column "name" ];
-         from = [ "users" ];
+         from = [ unaliased "users" ];
          where = None;
        })
 
@@ -313,6 +352,14 @@ let () =
             test_parses_three_tables_in_order;
           Alcotest.test_case "rejects a comma with no table after it" `Quick
             test_rejects_a_comma_with_no_table_after_it;
+          Alcotest.test_case "parses an alias after a table" `Quick
+            test_parses_an_alias_after_a_table;
+          Alcotest.test_case "parses an alias after AS" `Quick
+            test_parses_an_alias_after_as;
+          Alcotest.test_case "parses WHERE after an alias" `Quick
+            test_parses_where_after_an_alias;
+          Alcotest.test_case "rejects AS with no alias" `Quick
+            test_rejects_as_with_no_alias;
         ] );
       ( "rejection",
         [
@@ -326,8 +373,8 @@ let () =
             test_rejects_missing_star;
           Alcotest.test_case "rejects a missing table name" `Quick
             test_rejects_missing_table;
-          Alcotest.test_case "rejects trailing junk after the table" `Quick
-            test_rejects_trailing_junk_after_table;
+          Alcotest.test_case "rejects trailing junk after an alias" `Quick
+            test_rejects_trailing_junk_after_alias;
           Alcotest.test_case "rejects trailing junk after the semicolon" `Quick
             test_rejects_trailing_junk_after_semicolon;
           Alcotest.test_case "rejects a double semicolon" `Quick
@@ -378,6 +425,8 @@ let () =
             test_rejects_unterminated_string;
           Alcotest.test_case "rejects a keyword as a column name" `Quick
             test_rejects_keyword_as_column_name;
+          Alcotest.test_case "rejects AS as a column name" `Quick
+            test_rejects_as_as_a_column_name;
         ] );
       ( "select list",
         [

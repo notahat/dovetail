@@ -3,12 +3,15 @@
     {!Lower.lower} maps a {!Ast.t} onto a {!Dovetail_plan.Logical.t}. The SQL
     surface and the relational-algebra surface lower to the *same* logical IR;
     this is where SQL's vocabulary ([SELECT] / [FROM]) is translated into the
-    algebraic operators ([Scan] / [CrossProduct] / [Restrict] / [Project]).
+    algebraic operators ([Scan] / [Requalify] / [CrossProduct] / [Restrict] /
+    [Project]).
 
-    Each table in [FROM] lowers to a [Scan], and several tables combine left to
-    right in [CrossProduct]s. A join written the old way, with its condition in
-    [WHERE], is then the same plan the relational-algebra [join] lowers to, so
-    later stages turn it into an indexed or hash join where they can.
+    Each table in [FROM] lowers to a [Scan], wrapped in a [Requalify] when it
+    has an alias, so the alias qualifies its columns in place of the table's
+    name, as RA's [as] does. Several tables combine left to right in
+    [CrossProduct]s. A join written the old way, with its condition in [WHERE],
+    is then the same plan the relational-algebra [join] lowers to, so later
+    stages turn it into an indexed or hash join where they can.
 
     [SELECT *] is the identity over its FROM/WHERE sub-plan -- it lowers with no
     [Project] node, preserving the input's primary key and set/bag tag, exactly

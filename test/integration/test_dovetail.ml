@@ -257,6 +257,55 @@ let test_sql_bare_name_in_both_tables_is_ambiguous () =
   expect_stdout_contains stdout_text
     [ "error:"; "ambiguous: users.id or orders.id" ]
 
+(* Aliases let a table join itself. The active users are Alice, Carol and
+   Dave, so there are three pairs. *)
+let test_sql_aliases_allow_a_self_join () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT a.name, b.name FROM users a, users b WHERE a.id < b.id AND \
+         a.active AND b.active\n"
+      ()
+  in
+  expect_stdout_contains stdout_text [ "Alice"; "Carol"; "Dave"; "(3 rows)" ];
+  expect_stdout_omits stdout_text [ "Bob"; "Eve"; "error:" ]
+
+(* Once a table has an alias, only the alias qualifies its columns. *)
+let test_sql_alias_hides_the_table_name () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT users.name FROM users u\n" ()
+  in
+  expect_stdout_contains stdout_text [ "error:"; "users.name" ]
+
+(* Three tables: pairs of orders placed by the same user. Alice placed orders
+   1 and 2, and Carol orders 4 and 5. *)
+let test_sql_three_tables_join () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT name, first.description, second.description FROM users, orders \
+         first, orders second WHERE first.user_id = users.id AND \
+         second.user_id = users.id AND first.id < second.id\n"
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "Alice"; "Coffee"; "Bagel"; "Carol"; "Sandwich"; "Cake"; "(2 rows)" ];
+  expect_stdout_omits stdout_text [ "error:" ]
+
+(* The same table twice with no aliases is rejected: the two sides' columns
+   can't be told apart. *)
+let test_sql_same_table_twice_without_aliases_is_rejected () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT * FROM users, users\n" ()
+  in
+  expect_stdout_contains stdout_text [ "error:"; "users.id" ]
+
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->
   let create = "{id key, name}[(1, \"alice\")] | create greeters\n" in
@@ -336,5 +385,14 @@ let () =
             test_sql_two_tables_joined_in_where;
           Alcotest.test_case "[--sql] a bare name both tables have is ambiguous"
             `Slow test_sql_bare_name_in_both_tables_is_ambiguous;
+          Alcotest.test_case "[--sql] aliases allow a self-join" `Slow
+            test_sql_aliases_allow_a_self_join;
+          Alcotest.test_case "[--sql] an alias hides the table's own name" `Slow
+            test_sql_alias_hides_the_table_name;
+          Alcotest.test_case "[--sql] three tables join in WHERE" `Slow
+            test_sql_three_tables_join;
+          Alcotest.test_case
+            "[--sql] the same table twice without aliases is rejected" `Slow
+            test_sql_same_table_twice_without_aliases_is_rejected;
         ] );
     ]

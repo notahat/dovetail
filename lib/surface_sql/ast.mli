@@ -41,13 +41,18 @@ type select_list =
       (** A [a, b, c] select list: keep the named columns, in the order written.
           Each column is bare or qualified; the list is non-empty. *)
 
+type from_item = { table_name : string; alias : string option }
+(** One table in a [FROM] list: [users], or [users u] or [users AS u] with an
+    alias. An aliased table's columns are qualified by the alias rather than the
+    table's name, so the same table can appear twice. *)
+
 type t =
   | Select of {
       select_list : select_list;
-      from : string list;
+      from : from_item list;
       where : expression option;
     }
       (** [Select { select_list; from; where }] is the surface form
           [SELECT <select_list> FROM <from> [WHERE <where>]]. [from] is the
-          comma-separated table names as written, in order, and is never empty.
+          comma-separated tables as written, in order, and is never empty.
           [where] is [None] when no WHERE clause is present. *)

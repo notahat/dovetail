@@ -17,17 +17,25 @@ let rec lower_expression (expression : Ast.expression) :
   | Or (left, right) -> Or (lower_expression left, lower_expression right)
   | Not operand -> Not (lower_expression operand)
 
-(* Scan each table in [table_names] and combine them left to right in cross
+(* Scan the table [from_item] names. An alias replaces the table's name as the
+   qualifier of its columns, as RA's [as] does. *)
+let lower_from_item ({ table_name; alias } : Ast.from_item) : Plan.Logical.t =
+  let scan : Plan.Logical.t = Scan { table = table_name } in
+  match alias with
+  | None -> scan
+  | Some qualifier -> Requalify { input = scan; qualifier }
+
+(* Lower each of [from_items] and combine them left to right in cross
    products, so the result's attributes come in the order the tables are
    written. *)
-let lower_from table_names : Plan.Logical.t =
-  let scan table_name : Plan.Logical.t = Scan { table = table_name } in
-  match table_names with
-  | first_table :: more_tables ->
+let lower_from from_items : Plan.Logical.t =
+  match from_items with
+  | first_item :: more_items ->
       List.fold_left
-        (fun left table_name : Plan.Logical.t ->
-          CrossProduct { left; right = scan table_name })
-        (scan first_table) more_tables
+        (fun left from_item : Plan.Logical.t ->
+          CrossProduct { left; right = lower_from_item from_item })
+        (lower_from_item first_item)
+        more_items
   | [] ->
       (* The parser requires at least one table. *)
       assert false

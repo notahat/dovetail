@@ -34,7 +34,7 @@ let expect character =
 (* The keywords, in lowercase. They can't be used as identifiers, so a
    misplaced keyword is reported as one rather than read as a column. *)
 let keywords =
-  [ "select"; "from"; "where"; "and"; "or"; "not"; "true"; "false" ]
+  [ "select"; "from"; "where"; "as"; "and"; "or"; "not"; "true"; "false" ]
 
 (* An identifier: one letter, then any number of letters, digits, or
    underscores, and not a keyword in any case. Returned verbatim:
@@ -222,13 +222,25 @@ let select_list =
         >>| fun more_columns -> Ast.Columns (first_column :: more_columns) )
   <|> fail "expected * or a column name"
 
-(* The [FROM] list: one or more comma-separated table names, in the order
-   written. A table name must follow every comma. *)
+(* A table in the [FROM] list, with an optional alias written straight after
+   it, as in [users u], or after [AS], as in [users AS u]. A keyword such as
+   [WHERE] can't be an identifier, so it ends the item rather than being read
+   as an alias. *)
+let from_item =
+  let alias_after_as =
+    keyword "as" *> commit *> whitespace
+    *> (identifier <|> fail "expected an alias after AS")
+  in
+  identifier <|> fail "expected a table name" >>= fun table_name ->
+  option None (whitespace *> (alias_after_as <|> identifier) >>| Option.some)
+  >>| fun alias : Ast.from_item -> { table_name; alias }
+
+(* The [FROM] list: one or more comma-separated tables, in the order written.
+   A table must follow every comma. *)
 let from_list =
-  let table_name = identifier <|> fail "expected a table name" in
-  table_name >>= fun first_table ->
-  many (whitespace *> char ',' *> commit *> whitespace *> table_name)
-  >>| fun more_tables -> first_table :: more_tables
+  from_item >>= fun first_item ->
+  many (whitespace *> char ',' *> commit *> whitespace *> from_item)
+  >>| fun more_items -> first_item :: more_items
 
 (* A [SELECT <select-list> FROM <tables> [WHERE <predicate>]] statement. *)
 let select_statement =
