@@ -1,0 +1,101 @@
+# Relations, tables, keys and indexes
+
+These are the ideas behind how Dovetail stores data. They guide decisions about
+keys, indexes and anything else that describes a table. Where Dovetail doesn't
+yet match them, the gap is noted at the end.
+
+## Relations and tables
+
+A **relation** is a value: a set of rows of one type. A query produces one, and
+a literal writes one down. Two relations with the same type and the same rows
+are the same relation.
+
+A **table** is a named place in the database that holds a relation. Its contents
+change as rows are inserted, but the type of relation it may hold is fixed when
+it's created.
+
+## Three ideas, three jobs
+
+| Idea | Answers | Lives on | Can it change a result or an error? |
+|---|---|---|---|
+| Key | What identifies a row? | the relation's type | yes: it's a constraint |
+| Index | What should be fast? | the table | no: it's an optimisation |
+| Generated | Where does this value come from? | the table | yes: it's a value source |
+
+The test that tells a key from an index: would removing it change any query's
+result, or make any insert succeed or fail? If so, it's a constraint, not an
+optimisation.
+
+### Keys
+
+A key is a set of columns whose values never repeat across a relation's rows.
+It's a fact about the data, so it belongs to the relation's type and `type`
+shows it. On a derived relation it's something known: a query's result keeps a
+key when it's provably still a key. On a table it's a rule the table enforces:
+an insert that would break it fails.
+
+A key's columns are a set, so their order means nothing.
+
+No key is "primary". A table may have several keys, all equal to the user.
+Which one the implementation stores rows by is its own business.
+
+Every relation has at least one key. Relations are sets, so no two rows are
+identical, which makes all of a relation's columns together a key. A table
+that declares no key has that one.
+
+"Unique" isn't a separate idea: a unique constraint is another key.
+
+### Indexes
+
+An index asks for searches on some columns to be fast. Adding or dropping one
+never changes a result or an error, only how long things take.
+
+Indexes belong to tables, not relations. They're structures over stored rows,
+and a derived relation or a literal has nothing to index. So they're kept in
+the catalog, not in the relation's type, and `type` doesn't show them.
+
+The implementation may use an index of its own to enforce a key, but that's
+how a constraint is carried out, not a user's index.
+
+### Generated values
+
+A generated column gets its value from the table when a row is inserted, such
+as the next number in a sequence. It belongs to the table, since a relation is
+a value and is never inserted into. It isn't part of the relation's type, so a
+query over the table, such as a projection, carries nothing about it.
+
+It usually goes with a key, since a generated value gives each row an
+identity, but it doesn't have to.
+
+## Missing values
+
+A column whose value may be missing says so in its type, as in `phone:
+string?`. A column without the `?` always has a value. That's part of the
+relation's type, like a key.
+
+A missing value is `none`, an ordinary value equal to itself. There's no
+third truth value: `none = none` is true, so every predicate is true or false,
+removing duplicates uses the same equality as everything else, and a key over
+all of a relation's columns still holds when some are optional.
+
+SQL's `NULL` works differently, with three-valued logic. The SQL surface
+lowers its rules onto `none` rather than the other way round.
+
+## What follows
+
+- A table's declaration is more than its type: the type, with its keys, plus
+  what only a table has, its indexes and generated columns. `type` describes
+  the first part, so seeing all of a table needs something more.
+- Row order is never promised. A scan happens to return rows in the order
+  they're stored, but that's a side effect of the implementation, not
+  something to rely on.
+
+## Where Dovetail differs today
+
+- Every table must declare exactly one key, of one `int64` column, marked on
+  the field (`{id: int64 key, ...}`) rather than written as a set.
+- There are no indexes, other than the one storage keeps for the key, and no
+  generated columns.
+- There are no optional types yet, so no value can be missing.
+- Projection and relation literals can produce duplicate rows, so derived
+  relations aren't always sets.
