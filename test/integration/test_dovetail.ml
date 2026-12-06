@@ -149,7 +149,8 @@ let test_a_default_for_a_present_value_reports_an_error () =
   in
   expect_stdout_contains stdout_text
     [
-      "error: restrict: ?? needs an optional value on its left, but id is int64";
+      "error: restrict: id is int64, which is never none, so its default is \
+       never used";
     ]
 
 let test_ordering_an_optional_column_suggests_a_default () =
@@ -264,7 +265,10 @@ let test_comparing_a_present_column_with_none_reports_an_error () =
       ()
   in
   expect_stdout_contains stdout_text
-    [ "restrict: can't compare id (int64) with none" ]
+    [
+      "restrict: id is int64, which is never none, so comparing it with none \
+       is always false";
+    ]
 
 let test_the_type_of_none_alone_reports_an_error () =
   with_temp_directory @@ fun environment_path ->

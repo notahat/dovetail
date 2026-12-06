@@ -92,7 +92,7 @@ let check_default ~catalog ~operator ~scope ~value ~default : error list =
       Plan_kind.expression_kind ~catalog ~scope default )
   with
   | Unknown, _ | _, Unknown -> []
-  | Untyped_none, _ -> [ None_needs_a_type { operator } ]
+  | Untyped_none, _ -> [ Default_for_none { operator } ]
   | Of_kind (Optional _), Untyped_none -> []
   | Of_kind (Optional _ as value_kind), Of_kind default_kind ->
       if Scalar.accepts ~expected:value_kind default_kind then []

@@ -753,8 +753,8 @@ let test_compare_present_with_none_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered"
-    "restrict: can't compare id (int64) with none; only an optional value can \
-     be none"
+    "restrict: id is int64, which is never none, so comparing it with none is \
+     always false"
     (Typecheck.render error)
 
 let test_restrict_comparing_none_with_none_reports_it () =
@@ -899,7 +899,7 @@ let test_a_default_for_a_present_value_reports_it () =
 let test_a_default_for_present_value_renders_the_type () =
   Alcotest.(check string)
     "rendered"
-    "restrict: ?? needs an optional value on its left, but id is int64"
+    "restrict: id is int64, which is never none, so its default is never used"
     (Typecheck.render
        (Default_for_present_value
           { operator = "restrict"; value = id_column; kind = Int64 }))
@@ -907,11 +907,18 @@ let test_a_default_for_present_value_renders_the_type () =
 let test_a_default_for_none_reports_it () =
   Alcotest.(check error_list_testable)
     "none ?? \"\" = \"\""
-    [ None_needs_a_type { operator = "restrict" } ]
+    [ Default_for_none { operator = "restrict" } ]
     (typecheck_errors
        (restrict_phones
           ~left:(default none empty_string)
           ~operator:Equal ~right:empty_string))
+
+let test_a_default_for_none_renders_a_hint () =
+  Alcotest.(check string)
+    "rendered"
+    "restrict: the left side of ?? is none, so the default is always used; \
+     write the default on its own"
+    (Typecheck.render (Default_for_none { operator = "restrict" }))
 
 let test_a_default_of_the_wrong_type_reports_it () =
   Alcotest.(check error_list_testable)
@@ -2899,6 +2906,8 @@ let () =
             `Quick test_a_default_for_present_value_renders_the_type;
           Alcotest.test_case "reports a default for none" `Quick
             test_a_default_for_none_reports_it;
+          Alcotest.test_case "a default for none renders a hint" `Quick
+            test_a_default_for_none_renders_a_hint;
           Alcotest.test_case "reports a default of the wrong type" `Quick
             test_a_default_of_the_wrong_type_reports_it;
           Alcotest.test_case "a default kind mismatch renders both types" `Quick

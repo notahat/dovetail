@@ -34,6 +34,7 @@ type t =
       value : Logical.t Expression.t;
       kind : Scalar.kind;
     }
+  | Default_for_none of { operator : string }
   | Default_kind_mismatch of {
       operator : string;
       value : Logical.t Expression.t;
@@ -229,8 +230,8 @@ let render = function
       Printf.sprintf "%s: %s" operator detail
   | Compare_present_with_none { operator; expression; kind } ->
       Format.asprintf
-        "%s: can't compare %a (%s) with none; only an optional value can be \
-         none"
+        "%s: %a is %s, which is never none, so comparing it with none is \
+         always false"
         operator Expression.format expression
         (Scalar.kind_to_string kind)
   | None_needs_a_type { operator } ->
@@ -239,11 +240,17 @@ let render = function
          insert it into one"
         operator
   | Default_for_present_value { operator; value; kind } ->
-      Format.asprintf "%s: ?? needs an optional value on its left, but %a is %s"
+      Format.asprintf
+        "%s: %a is %s, which is never none, so its default is never used"
         operator Expression.format value
         (Scalar.kind_to_string kind)
-  | Default_kind_mismatch
-      { operator; value; value_kind; default; default_kind } ->
+  | Default_for_none { operator } ->
+      Printf.sprintf
+        "%s: the left side of ?? is none, so the default is always used; write \
+         the default on its own"
+        operator
+  | Default_kind_mismatch { operator; value; value_kind; default; default_kind }
+    ->
       Format.asprintf "%s: can't use %a (%s) as a default for %a (%s)" operator
         Expression.format default
         (Scalar.kind_to_string default_kind)
@@ -378,4 +385,5 @@ let render = function
     ->
       Printf.sprintf "%s: ordering operator %s is not defined for %s%s" operator
         (render_comparison_operator comparison_operator)
-        (Scalar.kind_to_string kind) (default_hint kind)
+        (Scalar.kind_to_string kind)
+        (default_hint kind)

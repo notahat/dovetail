@@ -251,6 +251,9 @@ About 4 files.
 
 ## 6. Errors that teach
 
+**Done.** `none ?? 1` has an error of its own rather than the general
+"none has no type here".
+
 Step 1b makes `id = none` and `none ?? 1` errors with plain messages. This
 step words them to teach: the value is never missing, so the comparison
 would always be false, or the default would never be used.
