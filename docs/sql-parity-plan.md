@@ -65,7 +65,7 @@ Typecheck runs before `Simplify`, so the name only has to be right in the
 plan as lowered. `Simplify` keeps any one of the names when it merges
 restricts, and `Translate` drops them: the physical plan doesn't carry them.
 
-Four commits:
+Five commits:
 
 - **2a. Carry the names, unchanged.** Add `written_as` to `Restrict`,
   `Project` and `CrossProduct`. Both lowerings, and every test that builds a
@@ -73,20 +73,30 @@ Four commits:
   errors take their prefix from the node, including the `wrong_rung` errors
   that write it into the message. A refactor with no change in behaviour, so
   no new tests. About 20 files, almost all one mechanical edit per site
-  (91 sites), so over the usual size, but each change is the same.
+  (93 sites), so over the usual size, but each change is the same.
 - **2b. RA names what was typed.** RA's lowering passes `where` or `select`
   when the user typed the alias, and `join` for both the restrict and the
   cross product a `join` lowers to. Tests in RA's lower tests and end to end.
   Remove the `join` entry from `rough-edges.md`.
 - **2c. SQL names its clauses.** SQL's lowering passes `select`, `where` and
-  `from`. End-to-end tests that an unknown column in the select list says
-  `select:`, one in `WHERE` says `where:`, and the same table twice without
-  aliases says `from:`.
+  `from`. `Where_check` takes its prefix from the restrict too, rather than
+  writing `where:` itself. End-to-end tests that an unknown column in the
+  select list says `select:`, one in `WHERE` says `where:`, and the same
+  table twice without aliases says `from:`.
 - **2d. `Scan` too.** `Scan` gets `written_as`, so an unknown table says
   `from:` in SQL. RA keeps `scan:`, since a bare table name has no operator to
-  name. Its own commit because `Scan` is built at 146 sites, nearly all in
+  name. Its own commit because `Scan` is built at 150 sites, nearly all in
   tests, each needing the same edit. Remove the SQL entry from
   `rough-edges.md`.
+- **2e. No `??` advice in SQL.** Typecheck's errors for an optional value in
+  an ordering or as a condition end "give a default with ?? first", which SQL
+  can't write: `WHERE phone < 'x'` gives that error before `Where_check` runs.
+  Run `Where_check` before typecheck instead, so an optional column in `WHERE`
+  always gets its SQL message. `Plan_kind` gives `Unknown` for a column that
+  doesn't resolve rather than failing, so `Where_check` skips it and leaves
+  typecheck to report it. Update `Where_check`'s overview, which says to run
+  it after typecheck. End-to-end tests for `<` and for a bare optional column
+  in `WHERE`. About 4 files.
 
 ## 3. Column renames
 
@@ -125,8 +135,9 @@ condition), lowering, end-to-end rows, and in `test_query_work`, that a `JOIN
 
 `LEFT`, `RIGHT` and `FULL` joins give a parse error. SQL's `NULL` isn't
 lowered onto `none` yet, so outer joins can't be expressed. Since `JOIN ...
-ON` lowers to a restrict, `Where_check` will refuse an `ON` that uses an
-optional column, with a `where:` prefix; give it its own wording here.
+ON` lowers to a restrict, `Where_check` refuses an `ON` that uses an optional
+column, and since it takes its prefix from the restrict (step 2c), the error
+says `on:`. Add an end-to-end test for it.
 
 ## 5. `SELECT users.*`
 
