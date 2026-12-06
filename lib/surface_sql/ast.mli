@@ -44,10 +44,10 @@ type select_list =
 type t =
   | Select of {
       select_list : select_list;
-      from : string;
+      from : string list;
       where : expression option;
     }
       (** [Select { select_list; from; where }] is the surface form
-          [SELECT <select_list> FROM <from> [WHERE <where>]]. [from] is the bare
-          table name as written; a single table is currently the only FROM
-          shape. [where] is [None] when no WHERE clause is present. *)
+          [SELECT <select_list> FROM <from> [WHERE <where>]]. [from] is the
+          comma-separated table names as written, in order, and is never empty.
+          [where] is [None] when no WHERE clause is present. *)

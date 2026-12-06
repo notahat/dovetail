@@ -222,13 +222,18 @@ let select_list =
         >>| fun more_columns -> Ast.Columns (first_column :: more_columns) )
   <|> fail "expected * or a column name"
 
-(* A [SELECT <select-list> FROM <table> [WHERE <predicate>]] statement. A
-   bare table name is currently the only FROM shape. *)
+(* The [FROM] list: one or more comma-separated table names, in the order
+   written. A table name must follow every comma. *)
+let from_list =
+  let table_name = identifier <|> fail "expected a table name" in
+  table_name >>= fun first_table ->
+  many (whitespace *> char ',' *> commit *> whitespace *> table_name)
+  >>| fun more_tables -> first_table :: more_tables
+
+(* A [SELECT <select-list> FROM <tables> [WHERE <predicate>]] statement. *)
 let select_statement =
   keyword "select" *> whitespace *> select_list >>= fun select_list ->
-  whitespace *> keyword "from" *> whitespace
-  *> (identifier <|> fail "expected a table name")
-  >>= fun from ->
+  whitespace *> keyword "from" *> whitespace *> from_list >>= fun from ->
   where_clause >>| fun where -> Ast.Select { select_list; from; where }
 
 (* The end of the input, or a failure naming the first character left over. *)

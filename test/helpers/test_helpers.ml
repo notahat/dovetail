@@ -2,6 +2,7 @@ open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Surface_ra = Dovetail_surface_ra
+module Surface_sql = Dovetail_surface_sql
 module Execution = Dovetail_execution
 module Frontend = Dovetail_frontend
 module Fixture = Fixture
@@ -175,27 +176,41 @@ let typecheck_and_translate environment transaction logical =
         ~catalog:(make_catalog environment transaction)
         (Plan.Simplify.simplify ~catalog:catalog_snapshot typechecked)
 
-(* Run [query] through the whole read pipeline against the standard fixture,
-   handing [continue] the term it evaluates to. The work done is added to
-   [work_counts], if given. *)
-let with_query_term ?work_counts query continue =
+(* Parse and lower [query] with the SQL surface, failing the running test on a
+   parse error. *)
+let lower_sql_query query =
+  match Surface_sql.Parser.parse query with
+  | Ok ast -> Surface_sql.Lower.lower ast
+  | Error message -> Alcotest.failf "parse failed: %s" message
+
+(* Run the lowered plan [logical] through the rest of the read pipeline against
+   the standard fixture, handing [continue] the term it evaluates to. The work
+   done is added to [work_counts], if given. *)
+let with_logical_term ?work_counts logical continue =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let physical =
-        typecheck_and_translate environment transaction (lower_query query)
-      in
+      let physical = typecheck_and_translate environment transaction logical in
       Execution.Eval.eval_read ?work_counts environment transaction physical
         continue)
+
+(* Run the RA [query] through the whole read pipeline, as
+   [with_logical_term] does. *)
+let with_query_term ?work_counts query continue =
+  with_logical_term ?work_counts (lower_query query) continue
 
 let with_query_result query check_rows =
   with_query_term query
     (expect_relation (fun relation -> check_rows (List.of_seq relation.value)))
 
-let count_query_work query =
+(* Run [logical], read all its rows, and return the work that took. *)
+let count_logical_work logical =
   let work_counts = Execution.Work_counts.create () in
-  with_query_term ~work_counts query
+  with_logical_term ~work_counts logical
     (expect_relation (fun relation -> Seq.iter ignore relation.value));
   work_counts
+
+let count_query_work query = count_logical_work (lower_query query)
+let count_sql_query_work query = count_logical_work (lower_sql_query query)
 
 let with_query_kind query check_kind =
   with_query_term query (function

@@ -9,7 +9,7 @@ let logical_testable : Plan.Logical.t Alcotest.testable =
 
 (* A [SELECT * FROM <table> WHERE <predicate>] AST. *)
 let select_where table predicate =
-  Ast.Select { select_list = Ast.All; from = table; where = Some predicate }
+  Ast.Select { select_list = Ast.All; from = [ table ]; where = Some predicate }
 
 (* A bare (unqualified) column reference, in the surface AST and in the IR. *)
 let ast_column name : Ast.expression = Ast.Column { qualifier = None; name }
@@ -30,19 +30,68 @@ let select_columns table names =
   Ast.Select
     {
       select_list = Ast.Columns (List.map column_reference names);
-      from = table;
+      from = [ table ];
       where = None;
     }
 
 let test_select_star_lowers_to_scan () =
   let ast =
-    Ast.Select { select_list = Ast.All; from = "users"; where = None }
+    Ast.Select { select_list = Ast.All; from = [ "users" ]; where = None }
   in
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
     "SELECT * FROM users -> Scan(users)"
     (Scan { table = "users" })
     logical
+
+let test_two_tables_lower_to_a_cross_product () =
+  let ast =
+    Ast.Select
+      { select_list = Ast.All; from = [ "users"; "orders" ]; where = None }
+  in
+  Alcotest.(check logical_testable)
+    "FROM users, orders -> CrossProduct(Scan users, Scan orders)"
+    (CrossProduct
+       { left = Scan { table = "users" }; right = Scan { table = "orders" } })
+    (Lower.lower ast)
+
+let test_three_tables_nest_to_the_left () =
+  let ast =
+    Ast.Select { select_list = Ast.All; from = [ "a"; "b"; "c" ]; where = None }
+  in
+  Alcotest.(check logical_testable)
+    "FROM a, b, c -> CrossProduct(CrossProduct(a, b), c)"
+    (CrossProduct
+       {
+         left =
+           CrossProduct
+             { left = Scan { table = "a" }; right = Scan { table = "b" } };
+         right = Scan { table = "c" };
+       })
+    (Lower.lower ast)
+
+let test_where_over_two_tables_restricts_the_cross_product () =
+  let ast =
+    Ast.Select
+      {
+        select_list = Ast.All;
+        from = [ "users"; "orders" ];
+        where = Some (ast_column "active");
+      }
+  in
+  Alcotest.(check logical_testable)
+    "WHERE wraps the whole cross product"
+    (Restrict
+       {
+         input =
+           CrossProduct
+             {
+               left = Scan { table = "users" };
+               right = Scan { table = "orders" };
+             };
+         predicate = ir_column "active";
+       })
+    (Lower.lower ast)
 
 let test_where_bare_column_lowers_to_restrict () =
   let ast = select_where "users" (ast_column "active") in
@@ -112,7 +161,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
     Ast.Select
       {
         select_list = Ast.Columns [ column_reference "id" ];
-        from = "users";
+        from = [ "users" ];
         where = Some (ast_column "active");
       }
   in
@@ -150,7 +199,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
     Ast.Select
       {
         select_list = Ast.Columns [ qualified_column_reference "users" "id" ];
-        from = "users";
+        from = [ "users" ];
         where = None;
       }
   in
@@ -172,6 +221,15 @@ let () =
         [
           Alcotest.test_case "SELECT * lowers to a bare Scan (no Project)"
             `Quick test_select_star_lowers_to_scan;
+        ] );
+      ( "from",
+        [
+          Alcotest.test_case "two tables lower to a cross product" `Quick
+            test_two_tables_lower_to_a_cross_product;
+          Alcotest.test_case "three tables nest to the left" `Quick
+            test_three_tables_nest_to_the_left;
+          Alcotest.test_case "WHERE restricts the whole cross product" `Quick
+            test_where_over_two_tables_restricts_the_cross_product;
         ] );
       ( "where",
         [

@@ -233,6 +233,30 @@ let test_sql_wrong_qualifier_reports_error () =
   in
   expect_stdout_contains stdout_text [ "error:"; "orders.name" ]
 
+(* Two tables in [FROM], joined in [WHERE], pair each order with its user.
+   Dave has no orders, so he doesn't appear. *)
+let test_sql_two_tables_joined_in_where () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT name, description FROM users, orders WHERE users.id = user_id\n"
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "Alice"; "Coffee"; "Bagel"; "Eve"; "Cookie"; "(6 rows)" ];
+  expect_stdout_omits stdout_text [ "Dave"; "error:" ]
+
+(* Both tables have an [id], so a bare [id] is ambiguous. *)
+let test_sql_bare_name_in_both_tables_is_ambiguous () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT id FROM users, orders\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error:"; "ambiguous: users.id or orders.id" ]
+
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->
   let create = "{id key, name}[(1, \"alice\")] | create greeters\n" in
@@ -308,5 +332,9 @@ let () =
             test_sql_qualified_columns_select_and_filter;
           Alcotest.test_case "[--sql] a wrong qualifier reports an error" `Slow
             test_sql_wrong_qualifier_reports_error;
+          Alcotest.test_case "[--sql] two tables in FROM join in WHERE" `Slow
+            test_sql_two_tables_joined_in_where;
+          Alcotest.test_case "[--sql] a bare name both tables have is ambiguous"
+            `Slow test_sql_bare_name_in_both_tables_is_ambiguous;
         ] );
     ]

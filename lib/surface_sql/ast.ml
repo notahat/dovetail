@@ -17,6 +17,6 @@ type select_list = All | Columns of Row.column_reference list
 type t =
   | Select of {
       select_list : select_list;
-      from : string;
+      from : string list;
       where : expression option;
     }

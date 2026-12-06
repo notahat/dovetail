@@ -6,11 +6,15 @@
 open Test_helpers
 module Execution = Dovetail_execution
 
-let check_query_work ~rows_scanned ~key_lookups ~row_pairs query =
-  let work_counts : Execution.Work_counts.t = count_query_work query in
+let check_work_counts ~rows_scanned ~key_lookups ~row_pairs
+    (work_counts : Execution.Work_counts.t) =
   Alcotest.(check int) "rows scanned" rows_scanned work_counts.rows_scanned;
   Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups;
   Alcotest.(check int) "row pairs" row_pairs work_counts.row_pairs
+
+let check_query_work ~rows_scanned ~key_lookups ~row_pairs query =
+  check_work_counts ~rows_scanned ~key_lookups ~row_pairs
+    (count_query_work query)
 
 let user_count = List.length expected_users_rows
 let order_count = List.length expected_orders_rows
@@ -22,6 +26,14 @@ let test_restrict_on_key_does_one_lookup () =
 let test_join_on_key_does_a_lookup_per_outer_row () =
   check_query_work ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0 "users | join orders, on: users.id = orders.user_id"
+
+(* A SQL join written with [WHERE] gets the same indexed join as the RA [join]
+   above, since both lower to a restrict over a cross product. *)
+let test_sql_join_on_key_does_a_lookup_per_outer_row () =
+  check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
+    ~row_pairs:0
+    (count_sql_query_work
+       "SELECT * FROM users, orders WHERE users.id = orders.user_id")
 
 let test_join_without_key_considers_every_pair () =
   check_query_work ~rows_scanned:(user_count + order_count) ~key_lookups:0
@@ -368,6 +380,8 @@ let () =
             test_restrict_on_key_does_one_lookup;
           Alcotest.test_case "a join on a key does a lookup per outer row"
             `Quick test_join_on_key_does_a_lookup_per_outer_row;
+          Alcotest.test_case "a SQL join on a key does a lookup per outer row"
+            `Quick test_sql_join_on_key_does_a_lookup_per_outer_row;
           Alcotest.test_case
             "a join without a key equality considers every pair" `Quick
             test_join_without_key_considers_every_pair;

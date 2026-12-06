@@ -1,19 +1,20 @@
 (** Parser for the SQL query language.
 
     Built on [angstrom]. A top-level input is a single SQL statement; today the
-    only statement is [SELECT <select-list> FROM <table> [WHERE <predicate>]],
-    with an optional trailing semicolon. The select list is either [*] or a
-    non-empty comma-separated list of column names, in the order written. A
-    column name is bare, as in [id], or qualified, as in [users.id], with no
-    spaces around the dot. Keywords ([SELECT], [FROM], [WHERE], [AND], [OR],
-    [NOT], [TRUE], [FALSE]) are case-insensitive and reserved, so none can be an
-    identifier; identifiers are matched case-sensitively against the catalog.
-    The WHERE predicate is the same expression sublanguage the
-    relational-algebra surface uses -- comparisons ([=], [<>]/[!=], [<], [<=],
-    [>], [>=]), the boolean connectives, parentheses, and a boolean column or
-    literal as a standalone predicate -- with single-quoted string literals.
-    Whitespace surrounding tokens is tolerated; anything else (extra tokens
-    after the statement, a malformed identifier, empty input) is rejected.
+    only statement is [SELECT <select-list> FROM <tables> [WHERE <predicate>]],
+    with an optional trailing semicolon. [<tables>] is one or more
+    comma-separated table names. The select list is either [*] or a non-empty
+    comma-separated list of column names, in the order written. A column name is
+    bare, as in [id], or qualified, as in [users.id], with no spaces around the
+    dot. Keywords ([SELECT], [FROM], [WHERE], [AND], [OR], [NOT], [TRUE],
+    [FALSE]) are case-insensitive and reserved, so none can be an identifier;
+    identifiers are matched case-sensitively against the catalog. The WHERE
+    predicate is the same expression sublanguage the relational-algebra surface
+    uses -- comparisons ([=], [<>]/[!=], [<], [<=], [>], [>=]), the boolean
+    connectives, parentheses, and a boolean column or literal as a standalone
+    predicate -- with single-quoted string literals. Whitespace surrounding
+    tokens is tolerated; anything else (extra tokens after the statement, a
+    malformed identifier, empty input) is rejected.
 
     An error is a message naming what the parser expected or found, such as
     [expected FROM] or [unexpected ';']. Unlike the relational-algebra parser's

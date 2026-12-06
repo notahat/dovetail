@@ -25,11 +25,11 @@ let rejects input ~message:expected_message =
         expected_message actual_message
 
 let select_all_from table =
-  Ast.Select { select_list = Ast.All; from = table; where = None }
+  Ast.Select { select_list = Ast.All; from = [ table ]; where = None }
 
 (* A [SELECT * FROM <table> WHERE <predicate>] expectation. *)
 let select_where table predicate =
-  Ast.Select { select_list = Ast.All; from = table; where = Some predicate }
+  Ast.Select { select_list = Ast.All; from = [ table ]; where = Some predicate }
 
 (* Build a bare (unqualified) column reference in expression position. *)
 let column name : Ast.expression = Ast.Column { qualifier = None; name }
@@ -46,7 +46,7 @@ let select_columns table names =
   Ast.Select
     {
       select_list = Ast.Columns (List.map select_column names);
-      from = table;
+      from = [ table ];
       where = None;
     }
 
@@ -90,6 +90,19 @@ let test_rejects_missing_star () =
 
 let test_rejects_missing_table () =
   rejects "SELECT * FROM" ~message:"expected a table name"
+
+let select_all_from_tables tables =
+  Ast.Select { select_list = Ast.All; from = tables; where = None }
+
+let test_parses_two_tables_in_from () =
+  parses "SELECT * FROM users, orders"
+    (select_all_from_tables [ "users"; "orders" ])
+
+let test_parses_three_tables_in_order () =
+  parses "SELECT * FROM a,b , c" (select_all_from_tables [ "a"; "b"; "c" ])
+
+let test_rejects_a_comma_with_no_table_after_it () =
+  rejects "SELECT * FROM users," ~message:"expected a table name"
 
 let test_rejects_trailing_junk_after_table () =
   rejects "SELECT * FROM users orders" ~message:"unexpected 'o'"
@@ -252,7 +265,7 @@ let test_parses_column_list_with_where () =
     (Ast.Select
        {
          select_list = Ast.Columns [ select_column "id"; select_column "name" ];
-         from = "users";
+         from = [ "users" ];
          where = Some (column "active");
        })
 
@@ -266,7 +279,7 @@ let test_parses_qualified_column_in_select_list () =
          select_list =
            Ast.Columns
              [ { qualifier = Some "users"; name = "id" }; select_column "name" ];
-         from = "users";
+         from = [ "users" ];
          where = None;
        })
 
@@ -294,6 +307,12 @@ let () =
             test_accepts_optional_trailing_semicolon;
           Alcotest.test_case "tolerates whitespace before the semicolon" `Quick
             test_tolerates_whitespace_before_semicolon;
+          Alcotest.test_case "parses two tables in FROM" `Quick
+            test_parses_two_tables_in_from;
+          Alcotest.test_case "parses three tables, in the order written" `Quick
+            test_parses_three_tables_in_order;
+          Alcotest.test_case "rejects a comma with no table after it" `Quick
+            test_rejects_a_comma_with_no_table_after_it;
         ] );
       ( "rejection",
         [

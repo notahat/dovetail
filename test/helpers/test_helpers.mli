@@ -212,6 +212,10 @@ val count_query_work : string -> Execution.Work_counts.t
 (** [count_query_work query] runs [query] as {!with_query_result} does, reads
     all its rows, and returns the work that took. *)
 
+val count_sql_query_work : string -> Execution.Work_counts.t
+(** [count_sql_query_work query] is {!count_query_work} for a SQL [query] rather
+    than an RA one. *)
+
 val with_query_kind : string -> (Relation.kind -> 'a) -> 'a
 (** [with_query_kind query check_kind] runs [query] through the full parse /
     lower / translate / eval pipeline against the standard fixture and calls

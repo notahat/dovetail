@@ -58,6 +58,11 @@ written. End-to-end tests:
 
 About 6 files.
 
+**Done.** The demo data has only two tables, so a three-table query can't be
+run end to end until aliases arrive; a lowering test covers the nesting, and
+step 3's tests run one. `test_helpers` gained `count_sql_query_work` for the
+work test.
+
 ## 3. Table aliases
 
 `FROM users u` and `FROM users AS u`, so a self-join can tell its sides
@@ -71,8 +76,9 @@ sql> SELECT a.name, b.name FROM users a, users b WHERE a.id < b.id AND a.active 
 an optional alias, and an aliased one lowers to `Requalify { input = Scan
 ...; qualifier }`. Once a table has an alias, only the alias qualifies its
 columns, as in standard SQL, which `Requalify` already gives. Test that
-`users.name` is unknown after `FROM users u`, and that `FROM users, users`
-without aliases is rejected. About 6 files.
+`users.name` is unknown after `FROM users u`, that `FROM users, users`
+without aliases is rejected, and that a three-table query, such as orders
+joined to two copies of users, gives the right rows. About 6 files.
 
 ## 4. Finish
 
