@@ -148,11 +148,11 @@ type t =
     }
       (** A [Project]'s result has two attributes with the same qualifier and
           name, whether from one attribute listed twice, possibly spelled
-          differently, or from a rename onto another attribute. [operator] names
-          the user-facing operator (today: always ["project"]) and becomes the
-          renderer's prefix; [column_reference] is the repeated result
-          attribute, with its qualifier. Emitted once per duplicate beyond the
-          first, so an attribute listed three times produces two errors. *)
+          differently, or from a rename onto another attribute. [operator] is
+          the project's [written_as] and becomes the renderer's prefix;
+          [column_reference] is the repeated result attribute, with its
+          qualifier. Emitted once per duplicate beyond the first, so an
+          attribute listed three times produces two errors. *)
   | Relation_literal_unexpected_none of {
       row_index : int;
       column : string;
@@ -247,17 +247,18 @@ type t =
           classification of the source subtree. The renderer turns it into
           [insert: into "<table_name>": expected a relation or row, got
            <actual>]. *)
-  | Restrict_input_wrong_rung of { actual : Plan_kind.rung }
-      (** A [Restrict]'s input is not a relation. The predicate's column checks
-          are skipped, since a non-relation input has no columns to check them
-          against. The renderer turns it into
-          [restrict: expected a relation, got <actual>]. For a row, it adds a
-          hint to wrap it in [[ ]], as it does for every error below that
-          expects a relation. *)
-  | Project_input_wrong_rung of { actual : Plan_kind.rung }
-      (** A [Project]'s input is not a relation. The column-list checks are
-          skipped, as for {!Restrict_input_wrong_rung}. The renderer turns it
-          into [project: expected a relation, got <actual>]. *)
+  | Restrict_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
+      (** A [Restrict]'s input is not a relation. [operator] is the restrict's
+          [written_as]. The predicate's column checks are skipped, since a
+          non-relation input has no columns to check them against. The renderer
+          turns it into [<operator>: expected a relation, got <actual>]. For a
+          row, it adds a hint to wrap it in [[ ]], as it does for every error
+          below that expects a relation. *)
+  | Project_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
+      (** A [Project]'s input is not a relation. [operator] is the project's
+          [written_as]. The column-list checks are skipped, as for
+          {!Restrict_input_wrong_rung}. The renderer turns it into
+          [<operator>: expected a relation, got <actual>]. *)
   | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
       (** A subquery is not a relation. [function_name] is the function that
           holds it, such as [exists]. The renderer turns it into
@@ -285,21 +286,25 @@ type t =
           attribute, named [attribute]. The renderer turns it into
           [in: can't look for <value> (<value_kind>) among <attribute>
            (<attribute_kind>)]. *)
-  | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
-      (** One of a [CrossProduct]'s inputs is not a relation. Emitted once per
-          such input, left first. A [join] lowers to a [Restrict] over a
-          [CrossProduct], so a non-relation piped into [join] reports this
-          error. The renderer turns it into
-          [cross: expected a relation, got <actual>]. *)
-  | Cross_product_shared_columns of { columns : string list }
+  | Cross_product_input_wrong_rung of {
+      operator : string;
+      actual : Plan_kind.rung;
+    }
+      (** One of a [CrossProduct]'s inputs is not a relation. [operator] is the
+          cross product's [written_as]. Emitted once per such input, left first.
+          A [join] lowers to a [Restrict] over a [CrossProduct], so a
+          non-relation piped into [join] reports this error. The renderer turns
+          it into [<operator>: expected a relation, got <actual>]. *)
+  | Cross_product_shared_columns of { operator : string; columns : string list }
       (** A [CrossProduct]'s two inputs share columns: the same qualifier and
           name on both sides, as in a table crossed with itself. The result
-          would have columns no reference could tell apart. [columns] holds each
-          shared column formatted as [qualifier.name], in the right input's
-          order. The renderer turns it into
-          [cross: both sides have "users.id", ...; use `as` to give one side
-           another qualifier]. Because a [join] lowers to a [CrossProduct], a
-          self-join reports this too. *)
+          would have columns no reference could tell apart. [operator] is the
+          cross product's [written_as]. [columns] holds each shared column
+          formatted as [qualifier.name], in the right input's order. The
+          renderer turns it into
+          [<operator>: both sides have "users.id", ...; use `as` to give one
+           side another qualifier]. Because a [join] lowers to a [CrossProduct],
+          a self-join reports this too. *)
   | Create_table_source_wrong_rung of {
       table_name : string;
       actual : Plan_kind.rung;

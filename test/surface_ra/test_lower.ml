@@ -28,7 +28,11 @@ let test_lowers_tables_to_the_list_of_tables () =
 let test_lowers_cross_to_a_cross_product () =
   Alcotest.check logical_testable "cross(users, orders)"
     (CrossProduct
-       { left = Scan { table = "users" }; right = Scan { table = "orders" } })
+       {
+         left = Scan { table = "users" };
+         right = Scan { table = "orders" };
+         written_as = "cross";
+       })
     (Lower.lower
        (call "cross" [ positional (Name "users"); positional (Name "orders") ]))
 
@@ -44,8 +48,10 @@ let test_lowers_arguments_that_are_calls () =
              {
                left = Scan { table = "users" };
                right = Scan { table = "orders" };
+               written_as = "cross";
              };
          right = Scan { table = "users" };
+         written_as = "cross";
        })
     (Lower.lower (call "cross" [ positional inner; positional (Name "users") ]))
 
@@ -86,6 +92,7 @@ let test_lowers_restrict_to_a_restriction () =
                operator = Equal;
                right = Literal (String "Bob");
              };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -97,6 +104,7 @@ let test_lowers_where_to_a_restriction () =
        {
          input = Scan { table = "users" };
          predicate = Column { qualifier = None; name = "active" };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "where" [ positional (Name "users"); positional (Name "active") ]))
@@ -111,6 +119,7 @@ let test_lowers_a_bare_name_in_an_expression_to_a_column () =
        {
          input = Scan { table = "users" };
          predicate = Column { qualifier = None; name = "active" };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -133,6 +142,7 @@ let test_lowers_a_default () =
                operator = Equal;
                right = Literal (String "");
              };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -161,6 +171,7 @@ let test_lowers_and_or_and_not () =
                And
                  ( Column { qualifier = None; name = "active" },
                    Column { qualifier = None; name = "x" } ) );
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -227,6 +238,7 @@ let test_lowers_exists_to_a_subquery () =
        {
          input = Scan { table = "users" };
          predicate = Exists (Scan { table = "orders" });
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -256,6 +268,7 @@ let test_lowers_in_to_a_subquery () =
                value = Column { qualifier = None; name = "id" };
                subquery = Scan { table = "orders" };
              };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -292,6 +305,7 @@ let test_lowers_only_to_a_subquery () =
                operator = Equal;
                right = Only (Scan { table = "orders" });
              };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "restrict"
@@ -335,6 +349,7 @@ let test_lowers_project_to_a_projection () =
                { qualifier = None; name = "name" };
                { qualifier = Some "users"; name = "id" };
              ];
+         written_as = "project";
        })
     (Lower.lower
        (call "project"
@@ -357,6 +372,7 @@ let test_lowers_as_in_project_to_a_rename () =
                new_name = Some "full_name";
              };
            ];
+         written_as = "project";
        })
     (Lower.lower
        (call "project"
@@ -382,6 +398,7 @@ let test_lowers_select_to_a_projection () =
          input = Scan { table = "users" };
          columns =
            Plan.Projection.of_references [ { qualifier = None; name = "name" } ];
+         written_as = "project";
        })
     (Lower.lower (call "select" [ positional users; positional (Name "name") ]))
 
@@ -412,6 +429,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
              {
                left = Scan { table = "users" };
                right = Scan { table = "orders" };
+               written_as = "cross";
              };
          predicate =
            Compare
@@ -420,6 +438,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
                operator = Equal;
                right = Literal (String "Bob");
              };
+         written_as = "restrict";
        })
     (Lower.lower
        (call "join"
@@ -856,6 +875,7 @@ let test_lowers_as_on_a_relation_to_a_requalify () =
        {
          left = Requalify { input = Scan { table = "users" }; qualifier = "u" };
          right = Scan { table = "orders" };
+         written_as = "cross";
        })
     (Lower.lower
        (call "cross"

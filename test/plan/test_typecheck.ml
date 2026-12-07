@@ -183,6 +183,7 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
             {
               left = Scan { table = "archive" };
               right = Scan { table = "users" };
+              written_as = "cross";
             };
       }
   in
@@ -374,7 +375,9 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
         right = Literal (Scalar.Int64 1L);
       }
   in
-  let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
+  let plan : Logical.t =
+    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+  in
   let expected : Typecheck.error list =
     [
       Unresolved_column
@@ -453,7 +456,12 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
       }
   in
   let plan : Logical.t =
-    Restrict { input = CrossProduct { left; right }; predicate }
+    Restrict
+      {
+        input = CrossProduct { left; right; written_as = "cross" };
+        predicate;
+        written_as = "restrict";
+      }
   in
   let expected : Typecheck.error list =
     [
@@ -486,7 +494,9 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
         right = Literal (Scalar.Int64 1L);
       }
   in
-  let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
+  let plan : Logical.t =
+    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+  in
   let expected : Typecheck.error list =
     [
       Compare_kind_mismatch
@@ -547,7 +557,9 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
         right = Column { qualifier = None; name = "also_active" };
       }
   in
-  let plan : Logical.t = Restrict { input; predicate } in
+  let plan : Logical.t =
+    Restrict { input; predicate; written_as = "restrict" }
+  in
   let expected : Typecheck.error list =
     [
       Ordering_operator_on_unordered_kind
@@ -582,7 +594,9 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
         right = Literal (Scalar.Int64 1L);
       }
   in
-  let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
+  let plan : Logical.t =
+    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+  in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected one Compare_kind_mismatch error"
   | Error errors ->
@@ -608,7 +622,11 @@ let phones_literal : Logical.t =
 
 let restrict_phones ~left ~operator ~right : Logical.t =
   Restrict
-    { input = phones_literal; predicate = Compare { left; operator; right } }
+    {
+      input = phones_literal;
+      predicate = Compare { left; operator; right };
+      written_as = "restrict";
+    }
 
 let phone : Logical.t Expression.t = Column { qualifier = None; name = "phone" }
 
@@ -787,14 +805,21 @@ let test_restrict_on_none_alone_reports_it () =
   Alcotest.(check error_list_testable)
     "restrict none"
     [ None_needs_a_type { operator = "restrict" } ]
-    (typecheck_errors (Restrict { input = phones_literal; predicate = none }))
+    (typecheck_errors
+       (Restrict
+          { input = phones_literal; predicate = none; written_as = "restrict" }))
 
 let test_not_none_reports_it () =
   Alcotest.(check error_list_testable)
     "not none"
     [ None_needs_a_type { operator = "restrict" } ]
     (typecheck_errors
-       (Restrict { input = phones_literal; predicate = Not none }))
+       (Restrict
+          {
+            input = phones_literal;
+            predicate = Not none;
+            written_as = "restrict";
+          }))
 
 let test_a_query_of_none_alone_reports_it () =
   Alcotest.(check error_list_testable)
@@ -828,7 +853,8 @@ let test_restrict_on_an_optional_bool_reports_it () =
           actual_kind = Optional Bool;
         };
     ]
-    (typecheck_errors (Restrict { input; predicate = active }))
+    (typecheck_errors
+       (Restrict { input; predicate = active; written_as = "restrict" }))
 
 let test_predicate_on_an_optional_bool_renders_a_hint () =
   Alcotest.(check string)
@@ -1103,7 +1129,9 @@ let test_restrict_with_non_bool_predicate_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Column { qualifier = None; name = "id" }
   in
-  let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
+  let plan : Logical.t =
+    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+  in
   let expected : Typecheck.error list =
     [
       Predicate_not_boolean
@@ -1139,7 +1167,9 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     And (left_operand, Literal (Scalar.Bool true))
   in
-  let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
+  let plan : Logical.t =
+    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+  in
   let expected : Typecheck.error list =
     [
       Boolean_operand_required
@@ -1177,7 +1207,9 @@ let test_restrict_with_non_bool_not_operand_reports_structured_error () =
     Column { qualifier = None; name = "id" }
   in
   let predicate : Logical.t Expression.t = Not operand in
-  let plan : Logical.t = Restrict { input = two_column_literal; predicate } in
+  let plan : Logical.t =
+    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+  in
   let expected : Typecheck.error list =
     [
       Boolean_operand_required
@@ -1238,6 +1270,7 @@ let test_project_with_unresolved_column_reports_structured_error () =
         input = two_column_literal;
         columns =
           Projection.of_references [ { qualifier = None; name = "missing" } ];
+        written_as = "project";
       }
   in
   let expected : Typecheck.error list =
@@ -1268,6 +1301,7 @@ let test_project_emits_one_error_per_unresolved_column () =
               { qualifier = None; name = "missing_one" };
               { qualifier = None; name = "missing_two" };
             ];
+        written_as = "project";
       }
   in
   let expected : Typecheck.error list =
@@ -1303,6 +1337,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
               { qualifier = None; name = "id" };
               { qualifier = None; name = "id" };
             ];
+        written_as = "project";
       }
   in
   let expected : Typecheck.error list =
@@ -1333,6 +1368,7 @@ let test_project_allows_one_attribute_under_two_names () =
               new_name = Some "other";
             };
           ];
+        written_as = "project";
       }
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -1354,6 +1390,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
               new_name = Some "id";
             };
           ];
+        written_as = "project";
       }
   in
   let expected : Typecheck.error list =
@@ -1635,6 +1672,7 @@ let test_attributes_resolve_under_the_new_qualifier () =
         input = Requalify { input = two_column_literal; qualifier = "t" };
         columns =
           Projection.of_references [ { qualifier = Some "t"; name = "id" } ];
+        written_as = "project";
       }
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -1706,10 +1744,15 @@ let id_row_literal : Logical.t =
 
 let test_restrict_over_row_input_reports_structured_error () =
   let plan : Logical.t =
-    Restrict { input = id_row_literal; predicate = Literal (Scalar.Bool true) }
+    Restrict
+      {
+        input = id_row_literal;
+        predicate = Literal (Scalar.Bool true);
+        written_as = "restrict";
+      }
   in
   let expected : Typecheck.error list =
-    [ Restrict_input_wrong_rung { actual = Row } ]
+    [ Restrict_input_wrong_rung { operator = "restrict"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Restrict_input_wrong_rung error"
@@ -1728,6 +1771,7 @@ let test_restrict_over_type_literal_reports_a_kind_input () =
               refinements = [];
             };
         predicate = Literal (Scalar.Bool true);
+        written_as = "restrict";
       }
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -1735,11 +1779,13 @@ let test_restrict_over_type_literal_reports_a_kind_input () =
   | Error errors ->
       Alcotest.(check error_list_testable)
         "restrict over a type"
-        [ Restrict_input_wrong_rung { actual = Kind } ]
+        [ Restrict_input_wrong_rung { operator = "restrict"; actual = Kind } ]
         errors
 
 let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
-  let error : Typecheck.error = Restrict_input_wrong_rung { actual = Row } in
+  let error : Typecheck.error =
+    Restrict_input_wrong_rung { operator = "restrict"; actual = Row }
+  in
   Alcotest.(check string)
     "rendered restrict rung error"
     "restrict: expected a relation, got a row; wrap it in `[ ]` to make a \
@@ -1747,7 +1793,9 @@ let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
     (Typecheck.render error)
 
 let test_wrong_rung_error_calls_a_kind_a_type () =
-  let error : Typecheck.error = Restrict_input_wrong_rung { actual = Kind } in
+  let error : Typecheck.error =
+    Restrict_input_wrong_rung { operator = "restrict"; actual = Kind }
+  in
   Alcotest.(check string)
     "rendered restrict rung error" "restrict: expected a relation, got a type"
     (Typecheck.render error)
@@ -1758,10 +1806,11 @@ let test_project_over_scalar_input_reports_structured_error () =
       {
         input = Expression (Literal (Scalar.Int64 42L));
         columns = Projection.of_references [ { qualifier = None; name = "id" } ];
+        written_as = "project";
       }
   in
   let expected : Typecheck.error list =
-    [ Project_input_wrong_rung { actual = Scalar } ]
+    [ Project_input_wrong_rung { operator = "project"; actual = Scalar } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Project_input_wrong_rung error"
@@ -1770,17 +1819,24 @@ let test_project_over_scalar_input_reports_structured_error () =
         "structured project rung error" expected errors
 
 let test_project_input_wrong_rung_renders_with_project_prefix () =
-  let error : Typecheck.error = Project_input_wrong_rung { actual = Scalar } in
+  let error : Typecheck.error =
+    Project_input_wrong_rung { operator = "project"; actual = Scalar }
+  in
   Alcotest.(check string)
     "rendered project rung error" "project: expected a relation, got a scalar"
     (Typecheck.render error)
 
 let test_cross_product_over_row_input_reports_structured_error () =
   let plan : Logical.t =
-    CrossProduct { left = id_row_literal; right = Scan { table = "orders" } }
+    CrossProduct
+      {
+        left = id_row_literal;
+        right = Scan { table = "orders" };
+        written_as = "cross";
+      }
   in
   let expected : Typecheck.error list =
-    [ Cross_product_input_wrong_rung { actual = Row } ]
+    [ Cross_product_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
@@ -1790,7 +1846,7 @@ let test_cross_product_over_row_input_reports_structured_error () =
 
 let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
   let error : Typecheck.error =
-    Cross_product_input_wrong_rung { actual = Row }
+    Cross_product_input_wrong_rung { operator = "cross"; actual = Row }
   in
   Alcotest.(check string)
     "rendered cross product rung error"
@@ -1801,12 +1857,19 @@ let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
 let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
   let plan : Logical.t =
     CrossProduct
-      { left = Scan { table = "orders" }; right = Scan { table = "orders" } }
+      {
+        left = Scan { table = "orders" };
+        right = Scan { table = "orders" };
+        written_as = "cross";
+      }
   in
   let expected : Typecheck.error list =
     [
       Cross_product_shared_columns
-        { columns = [ "orders.id"; "orders.description"; "orders.amount" ] };
+        {
+          operator = "cross";
+          columns = [ "orders.id"; "orders.description"; "orders.amount" ];
+        };
     ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
@@ -1817,7 +1880,8 @@ let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
 
 let test_cross_product_shared_columns_renders_each_column () =
   let error : Typecheck.error =
-    Cross_product_shared_columns { columns = [ "orders.id"; "orders.amount" ] }
+    Cross_product_shared_columns
+      { operator = "cross"; columns = [ "orders.id"; "orders.amount" ] }
   in
   Alcotest.(check string)
     "rendered shared columns error"
@@ -1834,7 +1898,11 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
       {
         input =
           CrossProduct
-            { left = id_row_literal; right = Scan { table = "orders" } };
+            {
+              left = id_row_literal;
+              right = Scan { table = "orders" };
+              written_as = "cross";
+            };
         predicate =
           Compare
             {
@@ -1842,10 +1910,11 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
               operator = Equal;
               right = Literal (Scalar.Int64 1L);
             };
+        written_as = "restrict";
       }
   in
   let expected : Typecheck.error list =
-    [ Cross_product_input_wrong_rung { actual = Row } ]
+    [ Cross_product_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
@@ -2035,7 +2104,12 @@ let users_and_purchases_catalog : Catalog.kind =
 
 (* [users | restrict exists(subquery)]. *)
 let users_where_exists subquery : Logical.t =
-  Restrict { input = Scan { table = "users" }; predicate = Exists subquery }
+  Restrict
+    {
+      input = Scan { table = "users" };
+      predicate = Exists subquery;
+      written_as = "restrict";
+    }
 
 (* [purchases | restrict <column> = users.id]. *)
 let purchases_matching_users_id column : Logical.t =
@@ -2049,6 +2123,7 @@ let purchases_matching_users_id column : Logical.t =
             operator = Equal;
             right = Column { qualifier = Some "users"; name = "id" };
           };
+      written_as = "restrict";
     }
 
 let test_exists_subquery_resolves_a_qualified_name_in_an_enclosing_row () =
@@ -2132,7 +2207,11 @@ let test_exists_subquery_writes_renders_with_exists_prefix () =
 (* [users | restrict <value> in (subquery)]. *)
 let users_where_in ~value subquery : Logical.t =
   Restrict
-    { input = Scan { table = "users" }; predicate = In { value; subquery } }
+    {
+      input = Scan { table = "users" };
+      predicate = In { value; subquery };
+      written_as = "restrict";
+    }
 
 (* [purchases | project <name>], a one-attribute subquery. *)
 let purchases_projected name : Logical.t =
@@ -2140,6 +2219,7 @@ let purchases_projected name : Logical.t =
     {
       input = Scan { table = "purchases" };
       columns = [ { attribute = { qualifier = None; name }; new_name = None } ];
+      written_as = "project";
     }
 
 let test_in_looking_for_none_among_present_values_reports_it () =
@@ -2287,6 +2367,7 @@ let users_where_equals_only name subquery : Logical.t =
             operator = Equal;
             right = Only subquery;
           };
+      written_as = "restrict";
     }
 
 let test_only_over_a_drop_reports_a_write_naming_only () =
@@ -2728,7 +2809,7 @@ let test_create_table_empty_with_well_formed_kind_passes () =
 (* [users | project <columns>], against [insert_catalog]'s one-column
    [users]. *)
 let users_projected columns : Logical.t =
-  Project { input = Scan { table = "users" }; columns }
+  Project { input = Scan { table = "users" }; columns; written_as = "project" }
 
 let unknown_column_projection =
   Projection.of_references [ { qualifier = None; name = "nosuch" } ]
@@ -2752,6 +2833,7 @@ let restrict_users_id_is_one input : Logical.t =
             operator = Equal;
             right = Literal (Int64 1L);
           };
+      written_as = "restrict";
     }
 
 let unknown_column_error : Typecheck.error =
@@ -2809,6 +2891,7 @@ let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
          {
            left = Scan { table = "orders" };
            right = users_projected duplicate_column_projection;
+           written_as = "cross";
          })
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
@@ -2833,6 +2916,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
       {
         input = Scan { table = "ghost" };
         columns = Projection.of_references [ { qualifier = None; name = "id" } ];
+        written_as = "project";
       }
   in
   let expected : Typecheck.error list =
@@ -2852,10 +2936,11 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
         right =
           Row_literal
             { fields = [ ({ qualifier = None; name = "x" }, Int64 1L) ] };
+        written_as = "cross";
       }
   in
   let expected : Typecheck.error list =
-    [ Cross_product_input_wrong_rung { actual = Row } ]
+    [ Cross_product_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
   | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"

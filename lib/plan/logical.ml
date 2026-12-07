@@ -2,9 +2,9 @@ open Dovetail_core
 
 type t =
   | Scan of { table : string }
-  | Restrict of { input : t; predicate : t Expression.t }
-  | Project of { input : t; columns : Projection.t }
-  | CrossProduct of { left : t; right : t }
+  | Restrict of { input : t; predicate : t Expression.t; written_as : string }
+  | Project of { input : t; columns : Projection.t; written_as : string }
+  | CrossProduct of { left : t; right : t; written_as : string }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Insert of { table : string; source : t }
   | Requalify of { input : t; qualifier : string }

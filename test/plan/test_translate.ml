@@ -41,7 +41,11 @@ let name_then_email : Projection.t =
 let test_restrict_translates_to_filter () =
   let logical =
     Logical.Restrict
-      { input = Logical.Scan { table = "users" }; predicate = id_equals_three }
+      {
+        input = Logical.Scan { table = "users" };
+        predicate = id_equals_three;
+        written_as = "restrict";
+      }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
@@ -63,6 +67,7 @@ let test_restrict_pipeline_yields_filtered_rows () =
           {
             input = Logical.Scan { table = "users" };
             predicate = id_equals_three;
+            written_as = "restrict";
           }
       in
       let catalog = make_catalog environment transaction in
@@ -78,7 +83,11 @@ let test_restrict_pipeline_yields_filtered_rows () =
 let test_project_translates_to_physical_project () =
   let logical =
     Logical.Project
-      { input = Logical.Scan { table = "users" }; columns = name_then_email }
+      {
+        input = Logical.Scan { table = "users" };
+        columns = name_then_email;
+        written_as = "project";
+      }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
@@ -100,6 +109,7 @@ let test_project_pipeline_yields_projected_rows () =
           {
             input = Logical.Scan { table = "users" };
             columns = name_then_email;
+            written_as = "project";
           }
       in
       let catalog = make_catalog environment transaction in
@@ -125,6 +135,7 @@ let test_cross_product_translates_to_physical_cross_product () =
       {
         left = Logical.Scan { table = "users" };
         right = Logical.Scan { table = "orders" };
+        written_as = "cross";
       }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
@@ -153,8 +164,10 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
             {
               left = Logical.Scan { table = "users" };
               right = Logical.Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate = users_id_less_than_orders_user_id;
+        written_as = "restrict";
       }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
@@ -171,7 +184,11 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
 let test_standalone_restrict_does_not_trigger_join_rewrite () =
   let logical =
     Logical.Restrict
-      { input = Logical.Scan { table = "users" }; predicate = id_equals_three }
+      {
+        input = Logical.Scan { table = "users" };
+        predicate = id_equals_three;
+        written_as = "restrict";
+      }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
@@ -320,6 +337,7 @@ let test_standalone_cross_product_does_not_trigger_join_rewrite () =
       {
         left = Logical.Scan { table = "users" };
         right = Logical.Scan { table = "orders" };
+        written_as = "cross";
       }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in

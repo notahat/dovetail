@@ -8,7 +8,14 @@
 
     Constructor names follow relational-algebra terms (σ → [Restrict], π →
     [Project], × → [CrossProduct]) rather than SQL keywords, leaving room for a
-    SQL front end to map its vocabulary onto the same IR. *)
+    SQL front end to map its vocabulary onto the same IR.
+
+    Those three operators carry [written_as], the name of what the user wrote
+    that lowered to the operator, such as [restrict] or [where]. {!Typecheck}
+    uses it as the prefix of the operator's errors, so an error names something
+    the user typed rather than the operator behind it. Only the plan as lowered
+    needs it right: {!Simplify} keeps one of the names when it merges operators,
+    and {!Translate} drops it. *)
 
 open Dovetail_core
 
@@ -17,22 +24,23 @@ type t =
       (** [Scan { table }] reads every row of [table]. The logical operator
           carries no execution detail; it's the [Translate] layer's job to pick
           between full-scan, index-scan, and so on. *)
-  | Restrict of { input : t; predicate : t Expression.t }
-      (** [Restrict { input; predicate }] keeps the rows of [input] for which
+  | Restrict of { input : t; predicate : t Expression.t; written_as : string }
+      (** [Restrict { input; predicate; _ }] keeps the rows of [input] for which
           [predicate] holds. The constructor name follows the relational-algebra
           term for σ; the executor convention (Filter) takes over once
           {!Translate} has run. *)
-  | Project of { input : t; columns : Projection.t }
-      (** [Project { input; columns }] narrows [input] to the named [columns],
-          in the order given. Mirrors π in the relational algebra. The output
-          keeps the input's primary key when every key column is among
-          [columns], and has none otherwise; see {!Projection.result_kind}. *)
-  | CrossProduct of { left : t; right : t }
-      (** [CrossProduct { left; right }] is the cartesian product (×) of the two
-          inputs: every (left, right) row pair. The result schema is [left]'s
-          fields followed by [right]'s, with qualifiers preserved. The output
-          [primary_key] is empty: derived relations currently don't carry PK
-          information. *)
+  | Project of { input : t; columns : Projection.t; written_as : string }
+      (** [Project { input; columns; _ }] narrows [input] to the named
+          [columns], in the order given. Mirrors π in the relational algebra.
+          The output keeps the input's primary key when every key column is
+          among [columns], and has none otherwise; see
+          {!Projection.result_kind}. *)
+  | CrossProduct of { left : t; right : t; written_as : string }
+      (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the
+          two inputs: every (left, right) row pair. The result schema is
+          [left]'s fields followed by [right]'s, with qualifiers preserved. The
+          output [primary_key] is empty: derived relations currently don't carry
+          PK information. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] is a relation given directly by its
           contents, with the row kind declared up front. Each row in [rows] is a

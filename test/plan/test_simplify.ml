@@ -45,8 +45,13 @@ let check_simplifies label ~from ~expected =
 
 let users : Logical.t = Scan { table = "users" }
 let orders : Logical.t = Scan { table = "orders" }
-let restrict predicate input : Logical.t = Restrict { input; predicate }
-let cross left right : Logical.t = CrossProduct { left; right }
+
+let restrict predicate input : Logical.t =
+  Restrict { input; predicate; written_as = "restrict" }
+
+let cross left right : Logical.t =
+  CrossProduct { left; right; written_as = "cross" }
+
 let column qualifier name = expression_qualified_column ~qualifier ~name
 let equals left right = expression_compare ~left ~operator:Equal ~right
 let users_active = column "users" "active"
@@ -237,7 +242,8 @@ let test_does_not_move_a_conjunct_that_uses_an_enclosing_row () =
   check_stays "a side and the enclosing row"
     (equals users_active enclosing_active)
 
-let project columns input : Logical.t = Project { input; columns }
+let project columns input : Logical.t =
+  Project { input; columns; written_as = "project" }
 
 let item ?new_name qualifier name : Projection.item =
   { attribute = qualified_row_column_reference ~qualifier ~name; new_name }
@@ -431,13 +437,16 @@ let test_simplifies_operator_inputs () =
         {
           input;
           columns = Projection.of_references [ row_column_reference "id" ];
+          written_as = "project";
         });
   check_simplifies_inside "as" (fun input ->
       Requalify { input; qualifier = "u" });
   check_simplifies_inside "left of cross" (fun left ->
-      CrossProduct { left; right = Scan { table = "orders" } });
+      CrossProduct
+        { left; right = Scan { table = "orders" }; written_as = "cross" });
   check_simplifies_inside "right of cross" (fun right ->
-      CrossProduct { left = Scan { table = "orders" }; right });
+      CrossProduct
+        { left = Scan { table = "orders" }; right; written_as = "cross" });
   check_simplifies_inside "type" (fun input -> Type_op { input })
 
 let test_simplifies_the_sources_of_writes () =

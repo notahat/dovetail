@@ -100,8 +100,13 @@ let users_join_orders_on_pk_equality : Logical.t =
     {
       input =
         CrossProduct
-          { left = Scan { table = "users" }; right = Scan { table = "orders" } };
+          {
+            left = Scan { table = "users" };
+            right = Scan { table = "orders" };
+            written_as = "cross";
+          };
       predicate = users_id_equals_orders_user_id;
+      written_as = "restrict";
     }
 
 let test_canonical_users_id_equals_orders_user_id_folds () =
@@ -137,8 +142,10 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -164,8 +171,10 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
             {
               left = Scan { table = "orders" };
               right = Scan { table = "users" };
+              written_as = "cross";
             };
         predicate = users_id_equals_orders_user_id;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -196,8 +205,10 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "admins" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -226,10 +237,13 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                     input = Scan { table = "users" };
                     columns =
                       Projection.of_references [ row_column_reference "id" ];
+                    written_as = "project";
                   };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate = users_id_equals_orders_user_id;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -272,8 +286,10 @@ let test_equality_on_non_pk_columns_falls_back () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -305,8 +321,10 @@ let test_ordering_predicate_falls_back () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -340,8 +358,10 @@ let test_both_sides_reference_the_same_scan_falls_back () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "users" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -385,8 +405,10 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "admins" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -432,8 +454,10 @@ let test_nested_and_tree_flattens_before_partitioning () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -469,8 +493,10 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -506,8 +532,10 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -545,7 +573,11 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
   in
   let cross_product : Logical.t =
     CrossProduct
-      { left = Scan { table = "users" }; right = Scan { table = "orders" } }
+      {
+        left = Scan { table = "users" };
+        right = Scan { table = "orders" };
+        written_as = "cross";
+      }
   in
   let on_clause_form : Logical.t =
     Restrict
@@ -554,6 +586,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
         predicate =
           expression_and ~left:users_id_equals_orders_user_id
             ~right:amount_greater_than_five;
+        written_as = "restrict";
       }
   in
   let trailing_restrict_form : Logical.t =
@@ -564,8 +597,10 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
             {
               input = cross_product;
               predicate = users_id_equals_orders_user_id;
+              written_as = "restrict";
             };
         predicate = amount_greater_than_five;
+        written_as = "restrict";
       }
   in
   let from_on_clause =
@@ -608,8 +643,10 @@ let test_conjunction_with_no_pk_equality_falls_back () =
             {
               left = Scan { table = "users" };
               right = Scan { table = "orders" };
+              written_as = "cross";
             };
         predicate;
+        written_as = "restrict";
       }
   in
   let physical =
@@ -637,8 +674,13 @@ let users_cross_orders_where predicate : Logical.t =
     {
       input =
         CrossProduct
-          { left = Scan { table = "users" }; right = Scan { table = "orders" } };
+          {
+            left = Scan { table = "users" };
+            right = Scan { table = "orders" };
+            written_as = "cross";
+          };
       predicate;
+      written_as = "restrict";
     }
 
 let orders_id_equals_orders_user_id =
@@ -706,11 +748,12 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
        })
     physical
 
-let restrict predicate input : Logical.t = Restrict { input; predicate }
+let restrict predicate input : Logical.t =
+  Restrict { input; predicate; written_as = "restrict" }
 
 (* [Restrict (CrossProduct (left, right), condition)], as [join] lowers to. *)
 let join_on condition left right : Logical.t =
-  restrict condition (CrossProduct { left; right })
+  restrict condition (CrossProduct { left; right; written_as = "cross" })
 
 let users : Logical.t = Scan { table = "users" }
 let orders : Logical.t = Scan { table = "orders" }

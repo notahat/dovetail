@@ -65,7 +65,11 @@ let test_two_tables_lower_to_a_cross_product () =
   Alcotest.(check logical_testable)
     "FROM users, orders -> CrossProduct(Scan users, Scan orders)"
     (CrossProduct
-       { left = Scan { table = "users" }; right = Scan { table = "orders" } })
+       {
+         left = Scan { table = "users" };
+         right = Scan { table = "orders" };
+         written_as = "cross";
+       })
     (Lower.lower ast)
 
 let test_an_alias_requalifies_its_table () =
@@ -85,6 +89,7 @@ let test_an_alias_requalifies_its_table () =
        {
          left = Requalify { input = Scan { table = "users" }; qualifier = "u" };
          right = Scan { table = "orders" };
+         written_as = "cross";
        })
     (Lower.lower ast)
 
@@ -103,8 +108,13 @@ let test_three_tables_nest_to_the_left () =
        {
          left =
            CrossProduct
-             { left = Scan { table = "a" }; right = Scan { table = "b" } };
+             {
+               left = Scan { table = "a" };
+               right = Scan { table = "b" };
+               written_as = "cross";
+             };
          right = Scan { table = "c" };
+         written_as = "cross";
        })
     (Lower.lower ast)
 
@@ -126,8 +136,10 @@ let test_where_over_two_tables_restricts_the_cross_product () =
              {
                left = Scan { table = "users" };
                right = Scan { table = "orders" };
+               written_as = "cross";
              };
          predicate = ir_column "active";
+         written_as = "restrict";
        })
     (Lower.lower ast)
 
@@ -136,7 +148,11 @@ let test_where_bare_column_lowers_to_restrict () =
   Alcotest.(check logical_testable)
     "WHERE active -> Restrict(Scan, Column active)"
     (Restrict
-       { input = Scan { table = "users" }; predicate = ir_column "active" })
+       {
+         input = Scan { table = "users" };
+         predicate = ir_column "active";
+         written_as = "restrict";
+       })
     (Lower.lower ast)
 
 let test_each_comparison_operator_carries_through () =
@@ -163,6 +179,7 @@ let test_each_comparison_operator_carries_through () =
                    operator;
                    right = Expression.Literal (Scalar.Int64 1L);
                  };
+             written_as = "restrict";
            })
         (Lower.lower ast))
     [ Equal; NotEqual; Less; LessEqual; Greater; GreaterEqual ]
@@ -178,6 +195,7 @@ let test_boolean_connectives_lower_recursively () =
          input = Scan { table = "t" };
          predicate =
            Expression.And (ir_column "a", Expression.Not (ir_column "b"));
+         written_as = "restrict";
        })
     (Lower.lower ast)
 
@@ -191,6 +209,7 @@ let test_column_list_lowers_to_project_preserving_order () =
          columns =
            Plan.Projection.of_references
              [ column_reference "name"; column_reference "id" ];
+         written_as = "project";
        })
     (Lower.lower ast)
 
@@ -212,8 +231,10 @@ let test_column_list_projects_over_the_filtered_subplan () =
              {
                input = Scan { table = "users" };
                predicate = ir_column "active";
+               written_as = "restrict";
              };
          columns = Plan.Projection.of_references [ column_reference "id" ];
+         written_as = "project";
        })
     (Lower.lower ast)
 
@@ -229,6 +250,7 @@ let test_qualified_column_in_where_keeps_its_qualifier () =
          input = Scan { table = "users" };
          predicate =
            Expression.Column (qualified_column_reference "users" "active");
+         written_as = "restrict";
        })
     (Lower.lower ast)
 
@@ -249,6 +271,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
          columns =
            Plan.Projection.of_references
              [ qualified_column_reference "users" "id" ];
+         written_as = "project";
        })
     (Lower.lower ast)
 

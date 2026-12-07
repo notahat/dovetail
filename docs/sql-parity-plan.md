@@ -67,7 +67,7 @@ restricts, and `Translate` drops them: the physical plan doesn't carry them.
 
 Five commits:
 
-- **2a. Carry the names, unchanged.** Add `written_as` to `Restrict`,
+- **2a. Carry the names, unchanged.** **Done.** Add `written_as` to `Restrict`,
   `Project` and `CrossProduct`. Both lowerings, and every test that builds a
   plan, pass today's names (`restrict`, `project`, `cross`), and typecheck's
   errors take their prefix from the node, including the `wrong_rung` errors

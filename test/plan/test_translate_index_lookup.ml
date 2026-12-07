@@ -50,7 +50,8 @@ let id_equals_int64_literal value =
     ~right:(expression_literal (Scalar.Int64 value))
 
 let scan_users_restricted_by predicate : Logical.t =
-  Restrict { input = Scan { table = "users" }; predicate }
+  Restrict
+    { input = Scan { table = "users" }; predicate; written_as = "restrict" }
 
 let test_pk_equality_literal_folds_to_index_lookup () =
   let logical = scan_users_restricted_by (id_equals_int64_literal 5L) in
@@ -382,6 +383,7 @@ let renamed_users_restricted_by predicate : Logical.t =
     {
       input = Requalify { input = Scan { table = "users" }; qualifier = "u" };
       predicate;
+      written_as = "restrict";
     }
 
 let qualified_id_equals_five qualifier =

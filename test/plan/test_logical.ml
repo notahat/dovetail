@@ -26,7 +26,8 @@ let test_restrict_over_scan_requires_read_access () =
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   let plan : Logical.t =
-    Restrict { input = Scan { table = "users" }; predicate }
+    Restrict
+      { input = Scan { table = "users" }; predicate; written_as = "restrict" }
   in
   Alcotest.(check bool)
     "Restrict over Scan requires Read access" true
@@ -35,7 +36,11 @@ let test_restrict_over_scan_requires_read_access () =
 let test_cross_product_of_scans_requires_read_access () =
   let plan : Logical.t =
     CrossProduct
-      { left = Scan { table = "users" }; right = Scan { table = "orders" } }
+      {
+        left = Scan { table = "users" };
+        right = Scan { table = "orders" };
+        written_as = "cross";
+      }
   in
   Alcotest.(check bool)
     "CrossProduct of two Scans requires Read access" true
@@ -97,7 +102,12 @@ let test_scan_renders_with_table_name () =
 
 let test_restrict_renders_predicate_and_indents_input () =
   let plan : Logical.t =
-    Restrict { input = users_scan; predicate = id_equals_three }
+    Restrict
+      {
+        input = users_scan;
+        predicate = id_equals_three;
+        written_as = "restrict";
+      }
   in
   Alcotest.(check string)
     "Restrict wraps its input two spaces in" "Restrict(id = 3)\n  Scan(users)\n"
@@ -105,10 +115,20 @@ let test_restrict_renders_predicate_and_indents_input () =
 
 let test_restrict_renders_each_subquery_after_its_input () =
   let subquery : Logical.t =
-    Restrict { input = orders_scan; predicate = users_id_equals_orders_user_id }
+    Restrict
+      {
+        input = orders_scan;
+        predicate = users_id_equals_orders_user_id;
+        written_as = "restrict";
+      }
   in
   let plan : Logical.t =
-    Restrict { input = users_scan; predicate = Exists subquery }
+    Restrict
+      {
+        input = users_scan;
+        predicate = Exists subquery;
+        written_as = "restrict";
+      }
   in
   Alcotest.(check string)
     "subquery under a labelled child"
@@ -127,6 +147,7 @@ let test_project_renders_columns_in_order () =
         columns =
           Projection.of_references
             [ row_column_reference "name"; row_column_reference "email" ];
+        written_as = "project";
       }
   in
   Alcotest.(check string)
@@ -135,7 +156,8 @@ let test_project_renders_columns_in_order () =
 
 let test_cross_product_renders_both_inputs_indented () =
   let plan : Logical.t =
-    CrossProduct { left = users_scan; right = orders_scan }
+    CrossProduct
+      { left = users_scan; right = orders_scan; written_as = "cross" }
   in
   Alcotest.(check string)
     "CrossProduct lists left then right"
@@ -168,8 +190,11 @@ let test_nested_indentation_compounds () =
   let plan : Logical.t =
     Restrict
       {
-        input = CrossProduct { left = users_scan; right = orders_scan };
+        input =
+          CrossProduct
+            { left = users_scan; right = orders_scan; written_as = "cross" };
         predicate = users_id_equals_orders_user_id;
+        written_as = "restrict";
       }
   in
   Alcotest.(check string)

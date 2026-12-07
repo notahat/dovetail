@@ -19,8 +19,10 @@ let people_kind : Relation.kind =
 
 let orders_kind : Relation.kind =
   {
-    row_kind = [ { name = "order_id"; kind = Int64; qualifier = Some "orders" } ];
-    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "order_id" } ] ];
+    row_kind =
+      [ { name = "order_id"; kind = Int64; qualifier = Some "orders" } ];
+    refinements =
+      [ Primary_key [ { qualifier = Some "orders"; name = "order_id" } ] ];
   }
 
 let catalog : Catalog.kind =
@@ -35,7 +37,8 @@ let phone_is_empty = equals (column "phone") (Literal (String ""))
 let name_is_ann = equals (column "name") (Literal (String "Ann"))
 
 let restrict_people predicate : Plan.Logical.t =
-  Restrict { input = Scan { table = "people" }; predicate }
+  Restrict
+    { input = Scan { table = "people" }; predicate; written_as = "restrict" }
 
 let phone_error =
   Failure
@@ -61,6 +64,7 @@ let test_reports_an_optional_column_under_a_project () =
            {
              input = restrict_people phone_is_empty;
              columns = [ { attribute = reference "name"; new_name = None } ];
+             written_as = "project";
            }))
 
 let test_names_the_column_as_written () =
@@ -76,9 +80,11 @@ let test_names_the_column_as_written () =
                  {
                    left = Scan { table = "people" };
                    right = Scan { table = "orders" };
+                   written_as = "cross";
                  };
              predicate =
                equals (column ~qualifier:"people" "phone") (Literal (String ""));
+             written_as = "restrict";
            }))
 
 let test_allows_selecting_an_optional_column () =
@@ -87,6 +93,7 @@ let test_allows_selecting_an_optional_column () =
        {
          input = restrict_people name_is_ann;
          columns = [ { attribute = reference "phone"; new_name = None } ];
+         written_as = "project";
        })
 
 let () =

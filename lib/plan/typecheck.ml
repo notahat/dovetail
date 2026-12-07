@@ -19,8 +19,8 @@ let is_ordered_kind : Scalar.kind -> bool = function
 
 (* A cross product's two sides must not share a column: the result would
    have two columns with the same qualifier and name, which no reference
-   could tell apart. *)
-let check_shared_columns ~left_row_kind ~right_row_kind =
+   could tell apart. [operator] becomes the error's user-facing prefix. *)
+let check_shared_columns ~operator ~left_row_kind ~right_row_kind =
   match
     List.filter (Plan_kind.has_same_column left_row_kind) right_row_kind
   with
@@ -28,7 +28,7 @@ let check_shared_columns ~left_row_kind ~right_row_kind =
   | shared_fields ->
       [
         Cross_product_shared_columns
-          { columns = List.map Row.format_field_name shared_fields };
+          { operator; columns = List.map Row.format_field_name shared_fields };
       ]
 
 (* An ordering error when [comparison_operator] orders and one of [kinds]
@@ -168,17 +168,18 @@ let check_column_references ~operator ~row_kind references : error list =
 
 (* Errors in projecting [columns] from a relation of kind [input_kind]: each
    column must resolve, and the result must not repeat an attribute.
+   [operator] becomes the errors' user-facing prefix.
    [Projection.result_kind] needs every reference to resolve, so the result
    is only checked for repeats when they all do. *)
-let check_project ~(input_kind : Relation.kind) columns : error list =
+let check_project ~operator ~(input_kind : Relation.kind) columns : error list =
   match
-    check_column_references ~operator:"project" ~row_kind:input_kind.row_kind
+    check_column_references ~operator ~row_kind:input_kind.row_kind
       (Projection.references columns)
   with
   | _ :: _ as column_errors -> column_errors
   | [] ->
       let result_kind = Projection.result_kind input_kind columns in
-      check_duplicate_columns ~operator:"project" result_kind.row_kind
+      check_duplicate_columns ~operator result_kind.row_kind
 
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. [enclosing] holds the row kinds around
@@ -264,33 +265,32 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
   (* Restrict and Project check names against their input's kind, which is
      degraded when the input has errors of its own, so they check nothing
      further then. *)
-  | Project { input; columns } -> (
+  | Project { input; columns; written_as = operator } -> (
       match collect_errors ~catalog ~enclosing input with
       | _ :: _ as input_errors -> input_errors
       | [] -> (
           match Plan_kind.derive ~catalog input with
-          | Relation input_kind -> check_project ~input_kind columns
+          | Relation input_kind -> check_project ~operator ~input_kind columns
           | input_kind ->
               [
                 Project_input_wrong_rung
-                  { actual = Plan_kind.rung_of input_kind };
+                  { operator; actual = Plan_kind.rung_of input_kind };
               ]))
-  | Restrict { input; predicate } -> (
+  | Restrict { input; predicate; written_as = operator } -> (
       match collect_errors ~catalog ~enclosing input with
       | _ :: _ as input_errors -> input_errors
       | [] -> (
           match Plan_kind.derive ~catalog input with
           | Relation input_kind ->
               let scope = input_kind.row_kind :: enclosing in
-              check_expression ~catalog ~operator:"restrict" ~scope predicate
-              @ check_predicate_kind ~catalog ~operator:"restrict" ~scope
-                  predicate
+              check_expression ~catalog ~operator ~scope predicate
+              @ check_predicate_kind ~catalog ~operator ~scope predicate
           | input_kind ->
               [
                 Restrict_input_wrong_rung
-                  { actual = Plan_kind.rung_of input_kind };
+                  { operator; actual = Plan_kind.rung_of input_kind };
               ]))
-  | CrossProduct { left; right } ->
+  | CrossProduct { left; right; written_as = operator } ->
       let left_kind = Plan_kind.derive ~catalog left in
       let right_kind = Plan_kind.derive ~catalog right in
       let rung_errors : Term.kind -> error list = function
@@ -298,13 +298,14 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         | side_kind ->
             [
               Cross_product_input_wrong_rung
-                { actual = Plan_kind.rung_of side_kind };
+                { operator; actual = Plan_kind.rung_of side_kind };
             ]
       in
       let shared_column_errors =
         match (left_kind, right_kind) with
         | Relation left_relation_kind, Relation right_relation_kind ->
-            check_shared_columns ~left_row_kind:left_relation_kind.row_kind
+            check_shared_columns ~operator
+              ~left_row_kind:left_relation_kind.row_kind
               ~right_row_kind:right_relation_kind.row_kind
         | _ -> []
       in

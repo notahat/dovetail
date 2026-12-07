@@ -107,8 +107,8 @@ type t =
     }
   | Requalify_repeated_column of { qualifier : string; column : string }
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
-  | Restrict_input_wrong_rung of { actual : Plan_kind.rung }
-  | Project_input_wrong_rung of { actual : Plan_kind.rung }
+  | Restrict_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
+  | Project_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
   | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
   | Subquery_writes of { function_name : string }
   | Subquery_attribute_count of { function_name : string; count : int }
@@ -118,8 +118,11 @@ type t =
       attribute : string;
       attribute_kind : Scalar.kind;
     }
-  | Cross_product_input_wrong_rung of { actual : Plan_kind.rung }
-  | Cross_product_shared_columns of { columns : string list }
+  | Cross_product_input_wrong_rung of {
+      operator : string;
+      actual : Plan_kind.rung;
+    }
+  | Cross_product_shared_columns of { operator : string; columns : string list }
   | Create_table_source_wrong_rung of {
       table_name : string;
       actual : Plan_kind.rung;
@@ -357,10 +360,10 @@ let render = function
   | Insert_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "insert: into %S: expected a relation or row, got %s"
         table_name (render_rung actual)
-  | Restrict_input_wrong_rung { actual } ->
-      "restrict: " ^ render_relation_expected actual
-  | Project_input_wrong_rung { actual } ->
-      "project: " ^ render_relation_expected actual
+  | Restrict_input_wrong_rung { operator; actual }
+  | Project_input_wrong_rung { operator; actual }
+  | Cross_product_input_wrong_rung { operator; actual } ->
+      operator ^ ": " ^ render_relation_expected actual
   | Subquery_wrong_rung { function_name; actual } ->
       function_name ^ ": " ^ render_relation_expected actual
   | Subquery_writes { function_name } ->
@@ -374,11 +377,10 @@ let render = function
         (Scalar.kind_to_string value_kind)
         attribute
         (Scalar.kind_to_string attribute_kind)
-  | Cross_product_input_wrong_rung { actual } ->
-      "cross: " ^ render_relation_expected actual
-  | Cross_product_shared_columns { columns } ->
+  | Cross_product_shared_columns { operator; columns } ->
       Printf.sprintf
-        "cross: both sides have %s; use `as` to give one side another qualifier"
+        "%s: both sides have %s; use `as` to give one side another qualifier"
+        operator
         (String.concat ", " (List.map (Printf.sprintf "%S") columns))
   | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: %s" table_name

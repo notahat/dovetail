@@ -22,7 +22,10 @@ let catalog = function
   | _ -> None
 
 let scan table : Logical.t = Scan { table }
-let restrict input predicate : Logical.t = Restrict { input; predicate }
+
+let restrict input predicate : Logical.t =
+  Restrict { input; predicate; written_as = "restrict" }
+
 let qualified qualifier name = expression_qualified_column ~qualifier ~name
 let equal left right = expression_compare ~left ~operator:Equal ~right
 let one = expression_literal (Scalar.Int64 1L)
@@ -81,13 +84,15 @@ let test_each_subquery_is_marked_on_its_own () =
 let test_a_nested_loop_joins_subquery_sees_the_joined_row () =
   check_marks "once per row" [ Once_per_row ]
     (restrict
-       (CrossProduct { left = scan "orders"; right = scan "users" })
+       (CrossProduct
+          { left = scan "orders"; right = scan "users"; written_as = "cross" })
        (orders_of "users"))
 
 let test_a_nested_loop_joins_subquery_can_run_once () =
   check_marks "once" [ Once ]
     (restrict
-       (CrossProduct { left = scan "orders"; right = scan "users" })
+       (CrossProduct
+          { left = scan "orders"; right = scan "users"; written_as = "cross" })
        (orders_of "c"))
 
 let test_a_key_lookups_leftover_subquery_sees_the_looked_up_row () =
@@ -101,7 +106,8 @@ let test_an_indexed_joins_leftover_subquery_sees_the_joined_row () =
   let plan =
     Translate.translate ~catalog
       (restrict
-         (CrossProduct { left = scan "orders"; right = scan "users" })
+         (CrossProduct
+            { left = scan "orders"; right = scan "users"; written_as = "cross" })
          (expression_and
             ~left:
               (equal (qualified "users" "id") (qualified "orders" "user_id"))

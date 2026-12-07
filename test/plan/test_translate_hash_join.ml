@@ -53,14 +53,24 @@ let users_projection =
   Projection.of_references [ users_id; qualified "users" "name" ]
 
 let projected_users : Logical.t =
-  Project { input = Scan { table = "users" }; columns = users_projection }
+  Project
+    {
+      input = Scan { table = "users" };
+      columns = users_projection;
+      written_as = "project";
+    }
 
 let projected_users_translated : Physical.t =
   Project { input = FullScan { table = "users" }; columns = users_projection }
 
 (* [left | join right, on: predicate], before translation. *)
 let join_on predicate left right : Logical.t =
-  Restrict { input = CrossProduct { left; right }; predicate }
+  Restrict
+    {
+      input = CrossProduct { left; right; written_as = "cross" };
+      predicate;
+      written_as = "restrict";
+    }
 
 (* [projected_users] joined with [orders] on [predicate], translated. *)
 let translate_users_join_orders predicate =
@@ -138,6 +148,7 @@ let a_user_shares_the_orders_id : Logical.t Expression.t =
        {
          input = Scan { table = "users" };
          predicate = equal (column (qualified "users" "id")) (column orders_id);
+         written_as = "restrict";
        })
 
 let test_other_conjuncts_go_in_a_filter_above_the_join () =

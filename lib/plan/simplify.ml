@@ -1,13 +1,15 @@
 open Dovetail_core
 
 (* Restrict [input], which is already simplified, by [predicate]. When [input]
-   is itself a restrict, the two become one. Its own input can't be another
-   restrict, because simplifying it would have merged them. *)
-let merge_restrict ~predicate (input : Logical.t) : Logical.t =
+   is itself a restrict, the two become one, keeping the earlier one's
+   [written_as]. Its own input can't be another restrict, because simplifying
+   it would have merged them. *)
+let merge_restrict ~predicate ~written_as (input : Logical.t) : Logical.t =
   match input with
-  | Restrict { input; predicate = earlier_predicate } ->
-      Restrict { input; predicate = And (earlier_predicate, predicate) }
-  | input -> Restrict { input; predicate }
+  | Restrict { input; predicate = earlier_predicate; written_as } ->
+      Restrict
+        { input; predicate = And (earlier_predicate, predicate); written_as }
+  | input -> Restrict { input; predicate; written_as }
 
 (* Split [conjuncts], from a restrict over an operator, into those that can
    move below the operator and those that can't. [row_kind] has the columns
@@ -25,29 +27,44 @@ let partition_movable (row_kind : Row.kind) conjuncts =
 
 (* Restrict [input] by the [conjuncts] that can't move below it. They mustn't
    go through [restrict], which would try to move them again and never end. *)
-let keep_above conjuncts (input : Logical.t) : Logical.t =
+let keep_above ~written_as conjuncts (input : Logical.t) : Logical.t =
   match Expression.build_conjunction conjuncts with
   | None -> input
-  | Some predicate -> Restrict { input; predicate }
+  | Some predicate -> Restrict { input; predicate; written_as }
 
 (* Restrict [input], which is already simplified, by [predicate], moving each
-   conjunct as far down as it can go. *)
-let rec restrict ~catalog ~predicate (input : Logical.t) : Logical.t =
-  match merge_restrict ~predicate input with
-  | Restrict { input = CrossProduct { left; right }; predicate } ->
-      restrict_cross_product ~catalog ~predicate ~left ~right
-  | Restrict { input = Project { input; columns }; predicate } ->
-      restrict_renaming ~catalog ~predicate
+   conjunct as far down as it can go. A restrict made from [predicate]'s
+   conjuncts is [written_as] the restrict they came from. *)
+let rec restrict ~catalog ~predicate ~written_as (input : Logical.t) : Logical.t
+    =
+  match merge_restrict ~predicate ~written_as input with
+  | Restrict
+      {
+        input = CrossProduct { left; right; written_as = cross_written_as };
+        predicate;
+        written_as;
+      } ->
+      restrict_cross_product ~catalog ~predicate ~written_as ~cross_written_as
+        ~left ~right
+  | Restrict
+      {
+        input = Project { input; columns; written_as = project_written_as };
+        predicate;
+        written_as;
+      } ->
+      restrict_renaming ~catalog ~predicate ~written_as
         ~references_below:(Projection.references columns)
-        ~rebuild:(fun input -> Logical.Project { input; columns })
+        ~rebuild:(fun input ->
+          Logical.Project { input; columns; written_as = project_written_as })
         input
   (* Below the [as], the restrict would stop [Translate] using the table as an
      indexed join's inner. It can use a key lookup either way. *)
   | Restrict { input = Requalify { input = Scan _; _ }; _ } as restricted ->
       restricted
-  | Restrict { input = Requalify { input; qualifier }; predicate } ->
+  | Restrict { input = Requalify { input; qualifier }; predicate; written_as }
+    ->
       let input_kind = Plan_kind.derive_relation ~catalog input in
-      restrict_renaming ~catalog ~predicate
+      restrict_renaming ~catalog ~predicate ~written_as
         ~references_below:(List.map Row.reference_of_field input_kind.row_kind)
         ~rebuild:(fun input -> Logical.Requalify { input; qualifier })
         input
@@ -55,14 +72,15 @@ let rec restrict ~catalog ~predicate (input : Logical.t) : Logical.t =
 
 (* Restrict [input], which is already simplified, by the [conjuncts] that have
    moved down to it, which can keep moving. *)
-and move_into ~catalog conjuncts input =
+and move_into ~catalog ~written_as conjuncts input =
   match Expression.build_conjunction conjuncts with
   | None -> input
-  | Some predicate -> restrict ~catalog ~predicate input
+  | Some predicate -> restrict ~catalog ~predicate ~written_as input
 
 (* Restrict the cross product of [left] and [right], which are already
-   simplified, by [predicate]. *)
-and restrict_cross_product ~catalog ~predicate ~left ~right : Logical.t =
+   simplified, by [predicate]. The cross product is [cross_written_as]. *)
+and restrict_cross_product ~catalog ~predicate ~written_as ~cross_written_as
+    ~left ~right : Logical.t =
   let row_kind side = (Plan_kind.derive_relation ~catalog side).row_kind in
   let left_conjuncts, other_conjuncts =
     partition_movable (row_kind left) (Expression.flatten_conjunction predicate)
@@ -72,10 +90,11 @@ and restrict_cross_product ~catalog ~predicate ~left ~right : Logical.t =
   in
   CrossProduct
     {
-      left = move_into ~catalog left_conjuncts left;
-      right = move_into ~catalog right_conjuncts right;
+      left = move_into ~catalog ~written_as left_conjuncts left;
+      right = move_into ~catalog ~written_as right_conjuncts right;
+      written_as = cross_written_as;
     }
-  |> keep_above remaining_conjuncts
+  |> keep_above ~written_as remaining_conjuncts
 
 (* Restrict an operator that can rename its input's attributes, a project or an
    [as], by [predicate]. [input] is the operator's input, which is already
@@ -83,8 +102,8 @@ and restrict_cross_product ~catalog ~predicate ~left ~right : Logical.t =
    [references_below] has a reference for each attribute of the operator's
    result, in order, giving its name in [input]. Moved conjuncts use those
    names. *)
-and restrict_renaming ~catalog ~predicate ~references_below ~rebuild input :
-    Logical.t =
+and restrict_renaming ~catalog ~predicate ~written_as ~references_below ~rebuild
+    input : Logical.t =
   let { row_kind; _ } : Relation.kind =
     Plan_kind.derive_relation ~catalog (rebuild input)
   in
@@ -100,22 +119,26 @@ and restrict_renaming ~catalog ~predicate ~references_below ~rebuild input :
   let conjuncts_below =
     List.map (Expression.map_columns reference_below) moved_conjuncts
   in
-  rebuild (move_into ~catalog conjuncts_below input)
-  |> keep_above remaining_conjuncts
+  rebuild (move_into ~catalog ~written_as conjuncts_below input)
+  |> keep_above ~written_as remaining_conjuncts
 
 (* Every operator is listed, so that a new one can't be missed here. *)
 let rec simplify ~catalog (plan : Logical.t) : Logical.t =
   let simplify_subqueries = Expression.map_subqueries (simplify ~catalog) in
   match plan with
-  | Restrict { input; predicate } ->
+  | Restrict { input; predicate; written_as } ->
       restrict ~catalog
         ~predicate:(simplify_subqueries predicate)
-        (simplify ~catalog input)
-  | Project { input; columns } ->
-      Project { input = simplify ~catalog input; columns }
-  | CrossProduct { left; right } ->
+        ~written_as (simplify ~catalog input)
+  | Project { input; columns; written_as } ->
+      Project { input = simplify ~catalog input; columns; written_as }
+  | CrossProduct { left; right; written_as } ->
       CrossProduct
-        { left = simplify ~catalog left; right = simplify ~catalog right }
+        {
+          left = simplify ~catalog left;
+          right = simplify ~catalog right;
+          written_as;
+        }
   | Insert { table; source } ->
       Insert { table; source = simplify ~catalog source }
   | Requalify { input; qualifier } ->

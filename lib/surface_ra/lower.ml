@@ -403,6 +403,7 @@ and lower_cross arguments : Plan.Logical.t =
     {
       left = lower_relation ~context:"cross" left;
       right = lower_relation ~context:"cross" right;
+      written_as = "cross";
     }
 
 (* [function_name] is how the user spelled [restrict], which also answers
@@ -413,6 +414,7 @@ and lower_restrict ~function_name arguments : Plan.Logical.t =
     {
       input = lower_relation ~context:function_name input;
       predicate = lower_expression ~context:function_name predicate;
+      written_as = "restrict";
     }
 
 (* [function_name] is how the user spelled [project], which also answers to
@@ -425,6 +427,7 @@ and lower_project ~function_name arguments : Plan.Logical.t =
         {
           input = lower_relation ~context:function_name input;
           columns = List.map (lower_projection_item ~function_name) attributes;
+          written_as = "project";
         }
 
 (* A join is a cross product restricted by the [on:] predicate, as the
@@ -443,8 +446,10 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
               {
                 left = lower_relation ~context:"join" left;
                 right = lower_relation ~context:"join" right;
+                written_as = "cross";
               };
           predicate = lower_expression ~context:"join" predicate;
+          written_as = "restrict";
         }
   | _ -> failwith "join: expected join(left, right, on: predicate)"
 
