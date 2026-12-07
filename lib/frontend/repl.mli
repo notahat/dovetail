@@ -9,9 +9,10 @@
     errors and evaluation failures, so a bad query doesn't take the whole
     session down.
 
-    On the RA surface, a query may span lines: while it is unfinished, as
-    {!Multi_line.is_unfinished} decides, [run] keeps reading with the [.. ]
-    prompt. On the SQL surface, every line is a query.
+    A query may span lines: while it is unfinished, as {!Multi_line} decides for
+    the session's surface, [run] keeps reading with the [.. ] prompt. A SQL
+    statement is unfinished until a line ends with [;]. When input ends part way
+    through a query, [run] still runs what it has.
 
     The callback shape (rather than a hard-coded [stdin]/[stdout] pair) is
     deliberate: the binary in [bin/main.ml] passes adapters around standard

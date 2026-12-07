@@ -1,6 +1,6 @@
 # SQL parity with RA: implementation plan
 
-Status: not started.
+Status: in progress.
 Steps marked **Done** are complete.
 
 Five ways to bring the SQL surface closer to RA, in this order:
@@ -16,7 +16,7 @@ own commits. Every step that changes behaviour
 adds end-to-end tests in `test/integration/test_dovetail.ml` that run the
 binary with `--sql`, besides unit tests for the code it changes.
 
-## 1. Multi-line SQL
+## 1. Multi-line SQL: **Done**
 
 A SQL statement continues across lines until a line ends with `;`, outside a
 single-quoted string. The continuation prompt is `.. `, as for RA:

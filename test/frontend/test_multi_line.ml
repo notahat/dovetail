@@ -4,10 +4,37 @@
 open Dovetail_frontend
 
 let check_unfinished label input =
-  Alcotest.(check bool) label true (Multi_line.is_unfinished input)
+  Alcotest.(check bool) label true (Multi_line.is_unfinished_ra input)
 
 let check_finished label input =
-  Alcotest.(check bool) label false (Multi_line.is_unfinished input)
+  Alcotest.(check bool) label false (Multi_line.is_unfinished_ra input)
+
+let check_unfinished_sql label input =
+  Alcotest.(check bool) label true (Multi_line.is_unfinished_sql input)
+
+let check_finished_sql label input =
+  Alcotest.(check bool) label false (Multi_line.is_unfinished_sql input)
+
+let test_a_sql_statement_ending_in_a_semicolon_is_finished () =
+  check_finished_sql "semicolon" "SELECT * FROM users;";
+  check_finished_sql "semicolon then blanks" "SELECT * FROM users;  \t"
+
+let test_a_sql_statement_without_a_semicolon_is_unfinished () =
+  check_unfinished_sql "no semicolon" "SELECT * FROM users"
+
+let test_a_semicolon_before_the_end_doesnt_finish_a_sql_statement () =
+  check_unfinished_sql "semicolon then more" "SELECT * FROM users; SELECT"
+
+let test_a_semicolon_inside_a_sql_string_doesnt_count () =
+  check_unfinished_sql "open string" "SELECT * FROM users WHERE name = 'a;"
+
+let test_a_doubled_quote_stays_inside_a_sql_string () =
+  check_finished_sql "doubled quote" "SELECT * FROM users WHERE name = 'it''s';";
+  check_unfinished_sql "doubled quote then semicolon"
+    "SELECT * FROM users WHERE name = 'it'';"
+
+let test_a_sql_statement_finished_on_a_later_line_is_finished () =
+  check_finished_sql "later line" "SELECT name\nFROM users\nWHERE id = 1;"
 
 let test_a_complete_query_is_finished () =
   check_finished "table" "users | restrict id = 1"
@@ -49,7 +76,7 @@ let test_a_query_completed_on_a_later_line_is_finished () =
 let () =
   Alcotest.run "multi_line"
     [
-      ( "is_unfinished",
+      ( "is_unfinished_ra",
         [
           Alcotest.test_case "a complete query is finished" `Quick
             test_a_complete_query_is_finished;
@@ -73,5 +100,21 @@ let () =
             test_a_pipe_inside_a_string_is_finished;
           Alcotest.test_case "a query completed on a later line is finished"
             `Quick test_a_query_completed_on_a_later_line_is_finished;
+        ] );
+      ( "is_unfinished_sql",
+        [
+          Alcotest.test_case "a statement ending in a semicolon is finished"
+            `Quick test_a_sql_statement_ending_in_a_semicolon_is_finished;
+          Alcotest.test_case "a statement without a semicolon is unfinished"
+            `Quick test_a_sql_statement_without_a_semicolon_is_unfinished;
+          Alcotest.test_case
+            "a semicolon before the end doesn't finish a statement" `Quick
+            test_a_semicolon_before_the_end_doesnt_finish_a_sql_statement;
+          Alcotest.test_case "a semicolon inside a string doesn't count" `Quick
+            test_a_semicolon_inside_a_sql_string_doesnt_count;
+          Alcotest.test_case "a doubled quote stays inside a string" `Quick
+            test_a_doubled_quote_stays_inside_a_sql_string;
+          Alcotest.test_case "a statement finished on a later line is finished"
+            `Quick test_a_sql_statement_finished_on_a_later_line_is_finished;
         ] );
     ]

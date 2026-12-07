@@ -328,7 +328,8 @@ let test_ra_session_keeps_the_default_prompt () =
    surface uses, and the loop continues so the next line still runs. *)
 let test_sql_parse_error_continues_loop () =
   let output =
-    run_with_input ~surface:`Sql [ "SELECT FROM users"; "SELECT * FROM users" ]
+    run_with_input ~surface:`Sql
+      [ "SELECT FROM users;"; "SELECT * FROM users;" ]
   in
   check_contains "sql parse error" output "parse error";
   check_contains "loop continues after sql parse error" output "Alice"
@@ -338,7 +339,7 @@ let test_sql_parse_error_continues_loop () =
 let test_sql_eval_error_continues_loop () =
   let output =
     run_with_input ~surface:`Sql
-      [ "SELECT * FROM nonexistent"; "SELECT * FROM users" ]
+      [ "SELECT * FROM nonexistent;"; "SELECT * FROM users;" ]
   in
   check_contains "sql eval error" output "error:";
   check_contains "loop continues after sql eval error" output "Alice"
@@ -486,12 +487,20 @@ let test_doesnt_record_blank_lines_or_abandoned_queries () =
     "recorded" []
     (record_queries [ Line "  "; Interrupted; Line "users |"; Interrupted ])
 
-let test_the_sql_surface_reads_one_line_per_query () =
-  let output = run_with_input ~surface:`Sql [ "SELECT (" ] in
-  Alcotest.(check bool)
-    "no continuation prompt" false
-    (contains_substring output ".. ");
-  check_contains "parse error" output "parse error"
+let test_continues_a_sql_statement_until_a_semicolon () =
+  let output =
+    run_with_input ~surface:`Sql
+      [
+        "SELECT name"; "FROM users"; "WHERE id = 1;"; "SELECT email FROM users;";
+      ]
+  in
+  check_contains "continued statement" output "sql> .. .. ";
+  check_contains "first statement's result" output "Alice";
+  check_contains "second statement's result" output "bob@example.com"
+
+let test_end_of_input_runs_an_unfinished_sql_statement () =
+  let output = run_with_input ~surface:`Sql [ "SELECT name FROM users" ] in
+  check_contains "result" output "Alice"
 
 let test_cross_call_prints_combined_rows () =
   let output = run_with_input [ "cross(users, orders)" ] in
@@ -1102,8 +1111,10 @@ let () =
             `Quick test_end_of_input_mid_query_reports_a_parse_error;
           Alcotest.test_case "a parse error points into a later line" `Quick
             test_a_parse_error_points_into_a_later_line;
-          Alcotest.test_case "the SQL surface reads one line per query" `Quick
-            test_the_sql_surface_reads_one_line_per_query;
+          Alcotest.test_case "continues a SQL statement until a semicolon"
+            `Quick test_continues_a_sql_statement_until_a_semicolon;
+          Alcotest.test_case "end of input runs an unfinished SQL statement"
+            `Quick test_end_of_input_runs_an_unfinished_sql_statement;
           Alcotest.test_case "records each query once" `Quick
             test_records_each_query_once;
           Alcotest.test_case "records a query that fails" `Quick

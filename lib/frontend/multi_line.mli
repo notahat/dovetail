@@ -1,7 +1,8 @@
 (** Decides whether a query typed so far needs more lines.
 
-    The REPL lets an RA query span lines: it keeps reading while the query is
-    unfinished, so a user can write
+    The REPL lets a query span lines: it keeps reading while the query is
+    unfinished. Each surface has its own rule. An RA query continues while it's
+    visibly incomplete, so a user can write
 
     {v
     > authors |
@@ -9,14 +10,22 @@
     .. project name, title
     v}
 
-    The check is lexical, counting brackets rather than running the parser, so
-    it is simple and predictable. It never reports an error: a query it calls
-    finished may still fail to parse, and the parser reports why. Starting a
-    line with [|] doesn't continue the line before, since that line was already
-    a finished query. *)
+    A SQL statement continues until a line ends with [;], as in psql:
 
-val is_unfinished : string -> bool
-(** [is_unfinished query] is [true] when [query], all the lines read so far
+    {v
+    sql> SELECT name, description
+    .. FROM users, orders
+    .. WHERE users.id = user_id;
+    v}
+
+    The checks are lexical, looking at characters rather than running the
+    parser, so they are simple and predictable. They never report an error: a
+    query they call finished may still fail to parse, and the parser reports
+    why. For RA, starting a line with [|] doesn't continue the line before,
+    since that line was already a finished query. *)
+
+val is_unfinished_ra : string -> bool
+(** [is_unfinished_ra query] is [true] when [query], all the lines read so far
     joined with line breaks, needs another line. That is when more of [(], [[]
     and [{] are open than have been closed, or when the last character other
     than whitespace is [|] or [,]. Brackets, pipes and commas inside
@@ -24,3 +33,10 @@ val is_unfinished : string -> bool
     next character, as in the RA language. The three kinds of bracket are
     counted together, so mismatched brackets are left for the parser to
     report. *)
+
+val is_unfinished_sql : string -> bool
+(** [is_unfinished_sql query] is [true] when [query], all the lines read so far
+    joined with line breaks, needs another line. That is unless the last
+    character other than whitespace is a [;] outside a single-quoted string.
+    SQL's [''] for a quote inside a string needs no special handling. Empty
+    input is unfinished. *)

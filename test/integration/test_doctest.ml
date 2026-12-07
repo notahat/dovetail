@@ -88,7 +88,7 @@ Another paragraph, no fences.
 let test_sql_prompt_block_is_recognised_as_sql_session () =
   let markdown =
     {|```
-sql> SELECT name FROM users WHERE id = 1
+sql> SELECT name FROM users WHERE id = 1;
  name
 -------
  Alice
@@ -103,7 +103,7 @@ sql> SELECT name FROM users WHERE id = 1
       | `Ra -> Alcotest.fail "expected the session to carry the SQL surface");
       match session.queries with
       | [ query ] ->
-          check_query ~source:"SELECT name FROM users WHERE id = 1"
+          check_query ~source:"SELECT name FROM users WHERE id = 1;"
             ~expected_output:" name\n-------\n Alice\n(1 row)\n" query
       | _ -> Alcotest.fail "expected exactly one query")
   | _ -> Alcotest.fail "expected exactly one session"
@@ -116,7 +116,7 @@ some rows
 ```
 
 ```
-sql> SELECT * FROM users
+sql> SELECT * FROM users;
 some table
 ```
 |}
@@ -187,7 +187,7 @@ let test_sql_session_verifies_through_the_sql_surface () =
     String.concat "\n"
       [
         "```";
-        "sql> SELECT name FROM users WHERE id = 1";
+        "sql> SELECT name FROM users WHERE id = 1;";
         " name  ";
         "-------";
         " Alice ";

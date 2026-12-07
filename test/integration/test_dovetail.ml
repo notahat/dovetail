@@ -403,6 +403,20 @@ let test_sql_where_bare_bool_filters_rows () =
   expect_stdout_contains stdout_text [ "Alice"; "Carol"; "Dave"; "(3 rows)" ];
   expect_stdout_omits stdout_text [ "Bob"; "Eve" ]
 
+(* A statement runs once a line ends with [;], so one can span lines and the
+   next starts after it. *)
+let test_sql_statement_spans_lines_until_a_semicolon () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT name\nFROM users\nWHERE id = 1;\nSELECT email FROM users;\n"
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "Alice"; "(1 row)"; "bob@example.com"; "(5 rows)" ];
+  expect_stdout_omits stdout_text [ "parse error" ]
+
 (* A comparison predicate against a single-quoted string literal filters to the
    matching row. *)
 let test_sql_where_string_comparison_filters_rows () =
@@ -643,6 +657,8 @@ let () =
           Alcotest.test_case
             "[--sql] SELECT * ... WHERE <bare bool> filters rows" `Slow
             test_sql_where_bare_bool_filters_rows;
+          Alcotest.test_case "[--sql] a statement spans lines until a semicolon"
+            `Slow test_sql_statement_spans_lines_until_a_semicolon;
           Alcotest.test_case
             "[--sql] SELECT * ... WHERE <string comparison> filters rows" `Slow
             test_sql_where_string_comparison_filters_rows;

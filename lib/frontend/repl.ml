@@ -189,11 +189,16 @@ let continuation_prompt = ".. "
    by Ctrl-C, or with input ending before the query was finished. *)
 type query_read = Complete of string | Abandoned | Cut_short of string
 
-(* Reads lines onto [query], the lines read so far, until it is finished.
-   Only the RA surface lets a query span lines; on the SQL surface every
-   line is a whole query. *)
+(* Whether [query], the lines read so far, needs another line under the
+   rules of [surface]. *)
+let is_unfinished ~surface query =
+  match surface with
+  | `Ra -> Multi_line.is_unfinished_ra query
+  | `Sql -> Multi_line.is_unfinished_sql query
+
+(* Reads lines onto [query], the lines read so far, until it is finished. *)
 let rec read_rest_of_query ~read_line ~surface query =
-  if surface = `Sql || not (Multi_line.is_unfinished query) then Complete query
+  if not (is_unfinished ~surface query) then Complete query
   else
     match read_line ~prompt:continuation_prompt with
     | Line line -> read_rest_of_query ~read_line ~surface (query ^ "\n" ^ line)

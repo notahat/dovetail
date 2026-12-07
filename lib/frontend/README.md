@@ -11,8 +11,8 @@ sees all the others, because its job is to wire them together.
   read or write transaction, evaluates and prints. Start here: `process_query`
   shows the whole pipeline in one place.
 - **`Cli`**: command-line options, such as `--sql` and `--demo-data`.
-- **Reading input**: `Multi_line` decides when an RA query continues onto the
-  next line.
+- **Reading input**: `Multi_line` decides when an RA query or a SQL
+  statement continues onto the next line.
 - **Printing output**: `Sql_table` prints SQL results as a psql-style table,
   `Heading` styles headings on a terminal, and `Error_pointer` puts a caret
   under where a parse failed.

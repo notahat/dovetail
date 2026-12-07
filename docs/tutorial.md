@@ -272,10 +272,11 @@ own tables from a separate SQL session, you'd need a persistent volume,
 `-v dovetail-data:/data`.) Let's read the demo `users` table with SQL.
 
 Start the SQL REPL with `container run -it --rm dovetail --sql`. Its prompt is
-`sql> `, and string literals use single quotes:
+`sql> `, string literals use single quotes, and as in psql a statement runs
+once a line ends with `;`, so a long one can span lines:
 
 ```
-sql> SELECT name, email FROM users WHERE active
+sql> SELECT name, email FROM users WHERE active;
  name  |       email       
 -------+-------------------
  Alice | alice@example.com 
@@ -291,7 +292,7 @@ the way SQL was written before `JOIN` arrived. Qualify a name that both tables
 have, such as `users.id`, as you would in RA:
 
 ```
-sql> SELECT name, description FROM users, orders WHERE users.id = user_id AND active
+sql> SELECT name, description FROM users, orders WHERE users.id = user_id AND active;
  name  | description 
 -------+-------------
  Alice | Coffee      
@@ -309,7 +310,7 @@ The demo `users` have an optional `phone`. SQL shows a missing value as an
 empty cell, as psql does:
 
 ```
-sql> SELECT name, phone FROM users
+sql> SELECT name, phone FROM users;
  name  |  phone   
 -------+----------
  Alice | 555-0101 
