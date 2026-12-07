@@ -88,7 +88,7 @@ Five commits:
   name. Its own commit because `Scan` is built at 150 sites, nearly all in
   tests, each needing the same edit. Remove the SQL entry from
   `rough-edges.md`.
-- **2e. No `??` advice in SQL.** Typecheck's errors for an optional value in
+- **2e. No `??` advice in SQL.** **Done.** Typecheck's errors for an optional value in
   an ordering or as a condition end "give a default with ?? first", which SQL
   can't write: `WHERE phone < 'x'` gives that error before `Where_check` runs.
   Run `Where_check` before typecheck instead, so an optional column in `WHERE`

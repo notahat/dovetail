@@ -69,6 +69,12 @@ let test_takes_its_prefix_from_the_restrict () =
 let test_allows_present_columns () =
   Where_check.check ~catalog (restrict_people name_is_ann)
 
+(* Where_check runs before typecheck, which reports a column that doesn't
+   resolve. *)
+let test_leaves_an_unknown_column_to_typecheck () =
+  Where_check.check ~catalog
+    (restrict_people (equals (column "nosuch") (Literal (String ""))))
+
 let test_reports_an_optional_column_inside_a_condition () =
   Alcotest.check_raises "phone" phone_error (fun () ->
       Where_check.check ~catalog
@@ -124,6 +130,8 @@ let () =
             test_takes_its_prefix_from_the_restrict;
           Alcotest.test_case "allows present columns" `Quick
             test_allows_present_columns;
+          Alcotest.test_case "leaves an unknown column to typecheck" `Quick
+            test_leaves_an_unknown_column_to_typecheck;
           Alcotest.test_case "reports an optional column inside a condition"
             `Quick test_reports_an_optional_column_inside_a_condition;
           Alcotest.test_case "reports an optional column under a project" `Quick

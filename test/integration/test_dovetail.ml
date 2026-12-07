@@ -438,6 +438,29 @@ let test_sql_where_on_an_optional_column_reports_an_error () =
     ];
   expect_stdout_omits stdout_text [ "Bob" ]
 
+(* The message a WHERE that uses an optional column gets, with nothing about
+   [??], which SQL can't write. *)
+let phone_may_be_missing =
+  "error: where: phone is string?, which may be missing, and SQL's handling of \
+   missing values isn't supported yet"
+
+let test_sql_ordering_an_optional_column_gets_the_sql_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    sql_on_people_with_bob environment_path
+      "SELECT * FROM people WHERE phone < 'x'\n"
+  in
+  expect_stdout_contains stdout_text [ phone_may_be_missing ];
+  expect_stdout_omits stdout_text [ "??" ]
+
+let test_sql_a_bare_optional_column_gets_the_sql_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    sql_on_people_with_bob environment_path "SELECT * FROM people WHERE phone\n"
+  in
+  expect_stdout_contains stdout_text [ phone_may_be_missing ];
+  expect_stdout_omits stdout_text [ "??" ]
+
 (* A bare boolean column as the predicate filters rows: [WHERE active] keeps
    only the active users (Alice, Carol, Dave) and drops the inactive ones,
    then renders the three survivors as a psql-style table. *)
@@ -723,6 +746,11 @@ let () =
           Alcotest.test_case
             "[--sql] WHERE on an optional column reports an error" `Slow
             test_sql_where_on_an_optional_column_reports_an_error;
+          Alcotest.test_case
+            "[--sql] ordering an optional column gets the SQL error" `Slow
+            test_sql_ordering_an_optional_column_gets_the_sql_error;
+          Alcotest.test_case "[--sql] a bare optional column gets the SQL error"
+            `Slow test_sql_a_bare_optional_column_gets_the_sql_error;
           Alcotest.test_case
             "[--sql] SELECT * ... WHERE <bare bool> filters rows" `Slow
             test_sql_where_bare_bool_filters_rows;

@@ -78,20 +78,22 @@ let print_plan output ~heading format_plan plan =
    when the session's matching [show_*] flag is true, dump the logical plan as
    lowered and/or the chosen physical plan to its output. Both plans share one
    helper so the ordering (logical before physical, matching pipeline
-   direction) lives in one place. A SQL plan also goes through SQL's own
-   checks once typecheck accepts it, which raise [Failure]. *)
+   direction) lives in one place. A SQL plan goes through SQL's own checks
+   first, which raise [Failure], so an optional column in [WHERE] gets SQL's
+   message rather than typecheck's advice to use [??], which SQL can't
+   write. *)
 let translate_in session transaction logical_plan =
   let { environment; output; show_logical; show_physical; surface } = session in
   if show_logical then
     print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
   let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
+  if surface = `Sql then
+    Surface_sql.Where_check.check ~catalog:catalog_snapshot logical_plan;
   let logical_plan =
     match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical_plan with
     | Ok plan -> plan
     | Error errors -> raise (Typecheck_failed errors)
   in
-  if surface = `Sql then
-    Surface_sql.Where_check.check ~catalog:catalog_snapshot logical_plan;
   let catalog table_name =
     Storage.Table.find_kind environment transaction ~table_name
   in

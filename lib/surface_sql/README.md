@@ -13,7 +13,7 @@ logical plans the RA language produces.
   products, `WHERE` becomes a restrict and the select list a project.
 - **`Where_check`**: refuses a `WHERE` condition that uses an optional
   column, since SQL's `NULL` rules aren't lowered onto Dovetail's `none` yet.
-  Run after typecheck, with the catalog's types.
+  Run before typecheck, with the catalog's types.
 
 Today it covers read-only `SELECT` with a `FROM` list of tables, optionally
 aliased, and a `WHERE` clause. A join is written the old way, with its

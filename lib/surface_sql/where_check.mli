@@ -9,8 +9,11 @@
 
     {!Dovetail_plan.Typecheck} doesn't know which surface a plan came from, and
     SQL's {!Lower} doesn't see the catalog, so this check is its own pass. Run
-    it on a lowered SQL plan after typecheck has accepted it, so every column in
-    a condition resolves. *)
+    it on a lowered SQL plan before typecheck. Typecheck's errors for an
+    optional value in a condition advise a default with [??], which SQL can't
+    write, so this check has to report the column first. It skips a column that
+    doesn't resolve, or a table that doesn't exist, leaving typecheck to report
+    them. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan
