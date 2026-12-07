@@ -38,7 +38,7 @@ let name_is_ann = equals (column "name") (Literal (String "Ann"))
 
 let restrict_people predicate : Plan.Logical.t =
   Restrict
-    { input = Scan { table = "people" }; predicate; written_as = "restrict" }
+    { input = Scan { table = "people" }; predicate; written_as = "where" }
 
 let phone_error =
   Failure
@@ -48,6 +48,19 @@ let phone_error =
 let test_reports_an_optional_column () =
   Alcotest.check_raises "phone" phone_error (fun () ->
       Where_check.check ~catalog (restrict_people phone_is_empty))
+
+let test_takes_its_prefix_from_the_restrict () =
+  Alcotest.check_raises "on"
+    (Failure
+       "on: phone is string?, which may be missing, and SQL's handling of \
+        missing values isn't supported yet") (fun () ->
+      Where_check.check ~catalog
+        (Restrict
+           {
+             input = Scan { table = "people" };
+             predicate = phone_is_empty;
+             written_as = "on";
+           }))
 
 let test_allows_present_columns () =
   Where_check.check ~catalog (restrict_people name_is_ann)
@@ -64,7 +77,7 @@ let test_reports_an_optional_column_under_a_project () =
            {
              input = restrict_people phone_is_empty;
              columns = [ { attribute = reference "name"; new_name = None } ];
-             written_as = "project";
+             written_as = "select";
            }))
 
 let test_names_the_column_as_written () =
@@ -80,11 +93,11 @@ let test_names_the_column_as_written () =
                  {
                    left = Scan { table = "people" };
                    right = Scan { table = "orders" };
-                   written_as = "cross";
+                   written_as = "from";
                  };
              predicate =
                equals (column ~qualifier:"people" "phone") (Literal (String ""));
-             written_as = "restrict";
+             written_as = "where";
            }))
 
 let test_allows_selecting_an_optional_column () =
@@ -93,7 +106,7 @@ let test_allows_selecting_an_optional_column () =
        {
          input = restrict_people name_is_ann;
          columns = [ { attribute = reference "phone"; new_name = None } ];
-         written_as = "project";
+         written_as = "select";
        })
 
 let () =
@@ -103,6 +116,8 @@ let () =
         [
           Alcotest.test_case "reports an optional column" `Quick
             test_reports_an_optional_column;
+          Alcotest.test_case "takes its prefix from the restrict" `Quick
+            test_takes_its_prefix_from_the_restrict;
           Alcotest.test_case "allows present columns" `Quick
             test_allows_present_columns;
           Alcotest.test_case "reports an optional column inside a condition"

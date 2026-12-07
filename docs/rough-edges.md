@@ -62,11 +62,8 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## SQL
 
-- Typecheck errors name the RA operator a query lowers to, which a SQL user
-  didn't type. An unknown or ambiguous column reports `project:` in the
-  select list and `restrict:` in `WHERE`. The same table twice without
-  aliases reports "cross: both sides have ...", though its advice to use
-  `as` is right for SQL too.
+- An unknown table in `FROM` reports `scan:`, the RA operator it lowers to,
+  which a SQL user didn't type.
 - `SELECT users.*` isn't supported.
 - A `WHERE` that uses an optional column is refused, since SQL's `NULL`,
   `IS NULL` and three-valued logic aren't lowered onto `none` yet. Larger

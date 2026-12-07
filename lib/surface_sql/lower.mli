@@ -32,4 +32,6 @@ val lower : Ast.t -> Plan.Logical.t
     the result in [Project { input; columns }], preserving column order. The
     predicate's kind discipline (it must resolve to [Bool]) and the projected
     columns' existence are enforced later, by {!Plan.Typecheck}, exactly as for
-    the relational-algebra surface. *)
+    the relational-algebra surface. Each operator is [written_as] the clause it
+    came from, [from], [where] or [select], so typecheck's errors name the
+    clause. *)

@@ -16,7 +16,9 @@ open Dovetail_core
 module Plan := Dovetail_plan
 
 val check : catalog:Catalog.kind -> Plan.Logical.t -> unit
-(** [check ~catalog plan] raises [Failure] with a [where:] message naming the
-    first optional column found in one of [plan]'s [WHERE] conditions, with
-    tables' types taken from [catalog]. It returns when there's none. [plan]
-    must be one SQL's {!Lower} can produce. *)
+(** [check ~catalog plan] raises [Failure] with a message naming the first
+    optional column found in one of [plan]'s [WHERE] conditions, with tables'
+    types taken from [catalog]. The message's prefix is the restrict's
+    [written_as], so it names the clause the condition came from, such as
+    [where:]. It returns when there's none. [plan] must be one SQL's {!Lower}
+    can produce. *)

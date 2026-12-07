@@ -491,14 +491,25 @@ let test_sql_column_list_projects_named_columns () =
   expect_stdout_omits stdout_text [ "email"; "alice@example.com"; "active" ]
 
 (* Projecting a column the table does not have is rejected by the same
-   typecheck path the RA surface uses, printing an [error:] rather than rows. *)
+   typecheck path the RA surface uses, naming the select list. *)
 let test_sql_unknown_projected_column_reports_error () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT nonexistent FROM users\n" ()
   in
-  expect_stdout_contains stdout_text [ "error:" ]
+  expect_stdout_contains stdout_text
+    [ "error: select: unknown attribute \"nonexistent\"" ]
+
+(* A column the tables don't have in [WHERE] is an error naming [WHERE]. *)
+let test_sql_unknown_column_in_where_reports_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT * FROM users WHERE nonexistent = 1\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: where: unknown attribute \"nonexistent\"" ]
 
 (* Qualified names work in the select list and in [WHERE]: user 2 is Bob. *)
 let test_sql_qualified_columns_select_and_filter () =
@@ -583,15 +594,16 @@ let test_sql_three_tables_join () =
     [ "Alice"; "Coffee"; "Bagel"; "Carol"; "Sandwich"; "Cake"; "(2 rows)" ];
   expect_stdout_omits stdout_text [ "error:" ]
 
-(* The same table twice with no aliases is rejected: the two sides' columns
-   can't be told apart. *)
+(* The same table twice with no aliases is rejected, naming [FROM]: the two
+   sides' columns can't be told apart. *)
 let test_sql_same_table_twice_without_aliases_is_rejected () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM users, users\n" ()
   in
-  expect_stdout_contains stdout_text [ "error:"; "users.id" ]
+  expect_stdout_contains stdout_text
+    [ "error: from: both sides have"; "users.id" ]
 
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->
@@ -718,6 +730,8 @@ let () =
           Alcotest.test_case
             "[--sql] SELECT <unknown column> reports a typecheck error" `Slow
             test_sql_unknown_projected_column_reports_error;
+          Alcotest.test_case "[--sql] an unknown column in WHERE reports where:"
+            `Slow test_sql_unknown_column_in_where_reports_error;
           Alcotest.test_case
             "[--sql] qualified columns work in SELECT and WHERE" `Slow
             test_sql_qualified_columns_select_and_filter;

@@ -34,7 +34,7 @@ let lower_from from_items : Plan.Logical.t =
       List.fold_left
         (fun left from_item : Plan.Logical.t ->
           CrossProduct
-            { left; right = lower_from_item from_item; written_as = "cross" })
+            { left; right = lower_from_item from_item; written_as = "from" })
         (lower_from_item first_item)
         more_items
   | [] ->
@@ -53,7 +53,7 @@ let lower (ast : Ast.t) : Plan.Logical.t =
               {
                 input = tables;
                 predicate = lower_expression predicate;
-                written_as = "restrict";
+                written_as = "where";
               }
       in
       match select_list with
@@ -63,5 +63,5 @@ let lower (ast : Ast.t) : Plan.Logical.t =
             {
               input = filtered;
               columns = Plan.Projection.of_references columns;
-              written_as = "project";
+              written_as = "select";
             })

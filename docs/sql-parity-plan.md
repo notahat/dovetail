@@ -78,7 +78,7 @@ Five commits:
   when the user typed the alias, and `join` for both the restrict and the
   cross product a `join` lowers to. Tests in RA's lower tests and end to end.
   Remove the `join` entry from `rough-edges.md`.
-- **2c. SQL names its clauses.** SQL's lowering passes `select`, `where` and
+- **2c. SQL names its clauses.** **Done.** SQL's lowering passes `select`, `where` and
   `from`. `Where_check` takes its prefix from the restrict too, rather than
   writing `where:` itself. End-to-end tests that an unknown column in the
   select list says `select:`, one in `WHERE` says `where:`, and the same
