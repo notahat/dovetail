@@ -104,7 +104,7 @@ let test_lowers_where_to_a_restriction () =
        {
          input = Scan { table = "users" };
          predicate = Column { qualifier = None; name = "active" };
-         written_as = "restrict";
+         written_as = "where";
        })
     (Lower.lower
        (call "where" [ positional (Name "users"); positional (Name "active") ]))
@@ -398,7 +398,7 @@ let test_lowers_select_to_a_projection () =
          input = Scan { table = "users" };
          columns =
            Plan.Projection.of_references [ { qualifier = None; name = "name" } ];
-         written_as = "project";
+         written_as = "select";
        })
     (Lower.lower (call "select" [ positional users; positional (Name "name") ]))
 
@@ -429,7 +429,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
              {
                left = Scan { table = "users" };
                right = Scan { table = "orders" };
-               written_as = "cross";
+               written_as = "join";
              };
          predicate =
            Compare
@@ -438,7 +438,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
                operator = Equal;
                right = Literal (String "Bob");
              };
-         written_as = "restrict";
+         written_as = "join";
        })
     (Lower.lower
        (call "join"

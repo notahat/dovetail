@@ -407,18 +407,18 @@ and lower_cross arguments : Plan.Logical.t =
     }
 
 (* [function_name] is how the user spelled [restrict], which also answers
-   to [where], for errors. *)
+   to [where], for errors and for the plan's [written_as]. *)
 and lower_restrict ~function_name arguments : Plan.Logical.t =
   let input, predicate = two_arguments ~function_name arguments in
   Restrict
     {
       input = lower_relation ~context:function_name input;
       predicate = lower_expression ~context:function_name predicate;
-      written_as = "restrict";
+      written_as = function_name;
     }
 
 (* [function_name] is how the user spelled [project], which also answers to
-   [select], for errors. *)
+   [select], for errors and for the plan's [written_as]. *)
 and lower_project ~function_name arguments : Plan.Logical.t =
   match unlabelled_arguments ~function_name arguments with
   | [] | [ _ ] -> failwith (function_name ^ ": expected at least one attribute")
@@ -427,11 +427,12 @@ and lower_project ~function_name arguments : Plan.Logical.t =
         {
           input = lower_relation ~context:function_name input;
           columns = List.map (lower_projection_item ~function_name) attributes;
-          written_as = "project";
+          written_as = function_name;
         }
 
 (* A join is a cross product restricted by the [on:] predicate, as the
-   plan has no join of its own. *)
+   plan has no join of its own. Both are [written_as] [join], so their errors
+   name what the user wrote. *)
 and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
   match arguments with
   | [
@@ -446,10 +447,10 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
               {
                 left = lower_relation ~context:"join" left;
                 right = lower_relation ~context:"join" right;
-                written_as = "cross";
+                written_as = "join";
               };
           predicate = lower_expression ~context:"join" predicate;
-          written_as = "restrict";
+          written_as = "join";
         }
   | _ -> failwith "join: expected join(left, right, on: predicate)"
 

@@ -74,7 +74,7 @@ Five commits:
   that write it into the message. A refactor with no change in behaviour, so
   no new tests. About 20 files, almost all one mechanical edit per site
   (93 sites), so over the usual size, but each change is the same.
-- **2b. RA names what was typed.** RA's lowering passes `where` or `select`
+- **2b. RA names what was typed.** **Done.** RA's lowering passes `where` or `select`
   when the user typed the alias, and `join` for both the restrict and the
   cross product a `join` lowers to. Tests in RA's lower tests and end to end.
   Remove the `join` entry from `rough-edges.md`.

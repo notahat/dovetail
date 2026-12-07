@@ -50,8 +50,6 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## Error wording
 
-- `join` lowers to `restrict` over `cross`, so its typecheck errors name
-  those.
 - An unknown table reports `scan:`, which isn't anything the user typed.
 - The indexed nested loop join's `join:` errors can come from a query with
   no `join` in it. Typecheck likely stops those cases first, which would

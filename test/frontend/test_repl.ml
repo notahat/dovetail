@@ -232,13 +232,13 @@ let test_restrict_over_row_literal_reports_error_and_continues () =
   check_contains "loop continues after the error" output "Alice"
 
 (* A join lowers to a cross product, so a row piped into [join] is reported
-   against the cross product rather than crashing the REPL. *)
+   by the cross product, under [join]'s name, rather than crashing the REPL. *)
 let test_join_over_row_literal_reports_error_and_continues () =
   let output =
     run_with_input [ "{id: 1} | join orders, on: orders.user_id = id"; "users" ]
   in
   check_contains "rejects the row input" output
-    "error: cross: expected a relation, got a row; wrap it in `[ ]` to make a \
+    "error: join: expected a relation, got a row; wrap it in `[ ]` to make a \
      one-row relation";
   check_contains "loop continues after the error" output "Alice"
 

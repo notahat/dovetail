@@ -103,6 +103,45 @@ let expect_stdout_omits stdout_text absent_substrings =
           stdout_text)
     absent_substrings
 
+(* An error in a [where] names [where], not the [restrict] it stands for. *)
+let test_where_names_itself_in_errors () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"users | where nosuch = 1\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: where: unknown attribute \"nosuch\"" ]
+
+(* An error in a [select] names [select], not the [project] it stands for. *)
+let test_select_names_itself_in_errors () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"users | select nosuch\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: select: unknown attribute \"nosuch\"" ]
+
+(* A [join] lowers to a restrict over a cross product; an error in its
+   condition names [join]. *)
+let test_join_names_itself_in_condition_errors () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path
+      ~stdin_text:"users | join orders, on: nosuch = 1\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: join: unknown attribute \"nosuch\"" ]
+
+(* Joining a table with itself shares every column, which the cross product
+   under the [join] reports, naming [join]. *)
+let test_join_names_itself_in_shared_column_errors () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~environment_path ~stdin_text:"users | join users, on: id = 1\n"
+      ()
+  in
+  expect_stdout_contains stdout_text [ "error: join: both sides have" ]
+
 let test_create_table_empty_form_creates_and_reports () =
   with_temp_directory @@ fun environment_path ->
   let stdin_text =
@@ -597,6 +636,14 @@ let () =
           Alcotest.test_case
             "users join orders prints only matched (user, order) pairs" `Slow
             test_users_join_orders_prints_matched_pairs;
+          Alcotest.test_case "where names itself in errors" `Slow
+            test_where_names_itself_in_errors;
+          Alcotest.test_case "select names itself in errors" `Slow
+            test_select_names_itself_in_errors;
+          Alcotest.test_case "join names itself in condition errors" `Slow
+            test_join_names_itself_in_condition_errors;
+          Alcotest.test_case "join names itself in shared column errors" `Slow
+            test_join_names_itself_in_shared_column_errors;
           Alcotest.test_case "[<type> | create <name>] creates the table" `Slow
             test_create_table_empty_form_creates_and_reports;
           Alcotest.test_case
