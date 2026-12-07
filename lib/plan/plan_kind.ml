@@ -80,11 +80,13 @@ and derive_relation ~catalog plan : Relation.kind =
   | Scalar _ | Row _ | Kind _ -> empty_relation_kind
 
 (* A [Project]'s kind, which [Projection.result_kind] computes only when every
-   reference resolves; otherwise the empty kind. A result attribute that
-   repeats an earlier one's qualifier and name is dropped, so later lookups
-   find each attribute exactly once. *)
+   reference resolves; otherwise the empty kind. An entry for every attribute
+   with a qualifier expands to the attributes [input] has, which may be none.
+   A result attribute that repeats an earlier one's qualifier and name is
+   dropped, so later lookups find each attribute exactly once. *)
 and derive_projection ~catalog ~input ~columns : Relation.kind =
   let input_kind = derive_relation ~catalog input in
+  let columns = Projection.expand input_kind.row_kind columns in
   let resolves reference =
     Result.is_ok (Row.find_field input_kind.row_kind reference)
   in

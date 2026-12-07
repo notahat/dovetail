@@ -49,14 +49,14 @@ let column reference : _ Expression.t = Column reference
 let users_id_equals_orders_user_id =
   equal (column users_id) (column orders_user_id)
 
-let users_projection =
-  Projection.of_references [ users_id; qualified "users" "name" ]
+let users_projection_references = [ users_id; qualified "users" "name" ]
+let users_projection = Projection.of_references users_projection_references
 
 let projected_users : Logical.t =
   Project
     {
       input = Scan { table = "users"; written_as = "scan" };
-      columns = users_projection;
+      columns = Projection.entries_of_references users_projection_references;
       written_as = "project";
     }
 

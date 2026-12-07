@@ -86,7 +86,8 @@ let test_reports_an_optional_column_under_a_project () =
         (Project
            {
              input = restrict_people phone_is_empty;
-             columns = [ { attribute = reference "name"; new_name = None } ];
+             columns =
+               [ Item { attribute = reference "name"; new_name = None } ];
              written_as = "select";
            }))
 
@@ -115,7 +116,7 @@ let test_allows_selecting_an_optional_column () =
     (Project
        {
          input = restrict_people name_is_ann;
-         columns = [ { attribute = reference "phone"; new_name = None } ];
+         columns = [ Item { attribute = reference "phone"; new_name = None } ];
          written_as = "select";
        })
 

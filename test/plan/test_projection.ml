@@ -271,6 +271,67 @@ let test_format_empty_projection_renders_empty_string () =
   Alcotest.(check string)
     "empty list renders as the empty string" "" (format_to_string [])
 
+(* [users] crossed with a one-column [orders], so two qualifiers share a row. *)
+let users_and_orders_row_kind : Row.kind =
+  users_kind.row_kind
+  @ [ { name = "amount"; kind = Int64; qualifier = Some "orders" } ]
+
+(* The [(qualifier, name)] of each item [entries] expands to. *)
+let expanded_names entries =
+  List.map
+    (fun (item : Projection.item) ->
+      (item.attribute.qualifier, item.attribute.name))
+    (Projection.expand users_and_orders_row_kind entries)
+
+let test_expands_a_qualifier_to_its_attributes_in_input_order () =
+  Alcotest.(check (list (pair (option string) string)))
+    "users.*"
+    [
+      (Some "users", "id");
+      (Some "users", "name");
+      (Some "users", "email");
+      (Some "users", "active");
+    ]
+    (expanded_names [ Every_attribute_of "users" ])
+
+let test_expansion_keeps_the_entries_in_order () =
+  Alcotest.(check (list (pair (option string) string)))
+    "amount, orders.*, name"
+    [ (None, "amount"); (Some "orders", "amount"); (None, "name") ]
+    (expanded_names
+       [
+         Item { attribute = row_column_reference "amount"; new_name = None };
+         Every_attribute_of "orders";
+         Item { attribute = row_column_reference "name"; new_name = None };
+       ])
+
+let test_a_qualifier_that_matches_nothing_expands_to_nothing () =
+  Alcotest.(check (list (pair (option string) string)))
+    "nosuch.*" []
+    (expanded_names [ Every_attribute_of "nosuch" ])
+
+let test_finds_the_qualifiers_that_match_nothing () =
+  Alcotest.(check (list string))
+    "unmatched" [ "nosuch" ]
+    (Projection.unmatched_qualifiers users_and_orders_row_kind
+       [
+         Every_attribute_of "users";
+         Every_attribute_of "nosuch";
+         Item { attribute = row_column_reference "missing"; new_name = None };
+       ])
+
+let test_format_entries_renders_every_attribute_of_a_qualifier () =
+  let buffer = Buffer.create 64 in
+  let formatter = Format.formatter_of_buffer buffer in
+  Projection.format_entries formatter
+    [
+      Every_attribute_of "users";
+      Item { attribute = row_column_reference "name"; new_name = Some "who" };
+    ];
+  Format.pp_print_flush formatter ();
+  Alcotest.(check string)
+    "entries" "users.*, name as who" (Buffer.contents buffer)
+
 let () =
   Alcotest.run "projection"
     [
@@ -323,5 +384,21 @@ let () =
             `Quick test_format_empty_projection_renders_empty_string;
           Alcotest.test_case "a rename renders with as" `Quick
             test_format_renders_a_rename_with_as;
+        ] );
+      ( "entries",
+        [
+          Alcotest.test_case
+            "expands a qualifier to its attributes in input order" `Quick
+            test_expands_a_qualifier_to_its_attributes_in_input_order;
+          Alcotest.test_case "expansion keeps the entries in order" `Quick
+            test_expansion_keeps_the_entries_in_order;
+          Alcotest.test_case
+            "a qualifier that matches nothing expands to nothing" `Quick
+            test_a_qualifier_that_matches_nothing_expands_to_nothing;
+          Alcotest.test_case "finds the qualifiers that match nothing" `Quick
+            test_finds_the_qualifiers_that_match_nothing;
+          Alcotest.test_case
+            "format_entries renders every attribute of a qualifier" `Quick
+            test_format_entries_renders_every_attribute_of_a_qualifier;
         ] );
     ]

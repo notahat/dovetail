@@ -144,16 +144,16 @@ says `on:`. Add an end-to-end test for it.
 Lowering can't expand `users.*` into columns, because it doesn't see the
 catalog. So the plan learns to carry it, in two commits.
 
-- **5a. A projection item for every attribute with a qualifier.**
-  `Projection.item` becomes a variant: one attribute (with an optional new
-  name, as now), or every attribute with a given qualifier. A new
-  `Projection.expand` turns the second kind into the first, given the input's
-  row kind. `Typecheck` and `Plan_kind` expand before they check or work out
-  a kind, and report a qualifier that matches nothing as a new error.
-  `Simplify` expands every projection, so `Translate`, `Physical` and
-  `execution` only ever see single attributes. Unit tests in `test/plan/`,
-  built directly as plans, since no surface can write one yet. About 8
-  files.
+- **5a. A projection entry for every attribute with a qualifier: Done.**
+  `Logical.Project` carries `Projection.entry` values: an `Item` (one
+  attribute with an optional new name, as before) or `Every_attribute_of
+  qualifier`. `Physical.Project` keeps `Projection.t`, a list of single
+  attributes, so the types guarantee physical plans and execution never see
+  an unexpanded entry. `Projection.expand` turns entries into items, given
+  the input's row kind. `Typecheck` and `Plan_kind` expand before they check
+  or work out a kind, and typecheck reports a qualifier that matches nothing
+  as `Projection_unmatched_qualifier`. `Translate` expands as it builds the
+  physical `Project`, consulting the catalog only when an entry needs it.
 - **5b. The syntax.** The select list accepts `users.*` as an item, alone or
   mixed with columns, as in `SELECT users.*, description`. A bare `*` stays a
   select list on its own. Tests: parser, lowering, and end-to-end rows,

@@ -245,10 +245,10 @@ let test_does_not_move_a_conjunct_that_uses_an_enclosing_row () =
 let project columns input : Logical.t =
   Project { input; columns; written_as = "project" }
 
-let item ?new_name qualifier name : Projection.item =
-  { attribute = qualified_row_column_reference ~qualifier ~name; new_name }
+let entry ?new_name qualifier name : Projection.entry =
+  Item { attribute = qualified_row_column_reference ~qualifier ~name; new_name }
 
-let id_and_active = [ item "users" "id"; item "users" "active" ]
+let id_and_active = [ entry "users" "id"; entry "users" "active" ]
 
 let test_moves_a_conjunct_through_a_project () =
   check_simplifies "users are filtered first"
@@ -256,7 +256,9 @@ let test_moves_a_conjunct_through_a_project () =
     ~expected:(users |> restrict users_active |> project id_and_active)
 
 let test_uses_a_renamed_attribute's_name_below_a_project () =
-  let columns = [ item "users" "id"; item "users" "active" ~new_name:"paid" ] in
+  let columns =
+    [ entry "users" "id"; entry "users" "active" ~new_name:"paid" ]
+  in
   let expected = users |> restrict users_active |> project columns in
   check_simplifies "qualified"
     ~from:(users |> project columns |> restrict (column "users" "paid"))
@@ -268,8 +270,8 @@ let test_uses_a_renamed_attribute's_name_below_a_project () =
 let test_uses_swapped_names_below_a_project () =
   let columns =
     [
-      item "users" "active" ~new_name:"admin";
-      item "users" "admin" ~new_name:"active";
+      entry "users" "active" ~new_name:"admin";
+      entry "users" "admin" ~new_name:"active";
     ]
   in
   check_simplifies "each name becomes the other"
@@ -286,8 +288,8 @@ let test_uses_swapped_names_below_a_project () =
       |> project columns)
 
 let test_moves_a_conjunct_through_two_projects () =
-  let inner_columns = [ item "users" "active" ~new_name:"enabled" ] in
-  let outer_columns = [ item "users" "enabled" ~new_name:"current" ] in
+  let inner_columns = [ entry "users" "active" ~new_name:"enabled" ] in
+  let outer_columns = [ entry "users" "enabled" ~new_name:"current" ] in
   check_simplifies "the name changes at each project"
     ~from:
       (users |> project inner_columns |> project outer_columns
@@ -297,7 +299,9 @@ let test_moves_a_conjunct_through_two_projects () =
      |> project outer_columns)
 
 let test_moves_a_conjunct_through_a_project_into_a_product () =
-  let columns = [ item "users" "id"; item "orders" "paid" ~new_name:"done" ] in
+  let columns =
+    [ entry "users" "id"; entry "orders" "paid" ~new_name:"done" ]
+  in
   check_simplifies "orders are filtered first"
     ~from:
       (cross users orders |> project columns
@@ -335,7 +339,7 @@ let test_moves_only_some_conjuncts_through_a_project () =
    [orders.id] from [users | cross orders]. *)
 let check_stays_above_project label predicate =
   let plan =
-    cross users orders |> project [ item "orders" "id" ] |> restrict predicate
+    cross users orders |> project [ entry "orders" "id" ] |> restrict predicate
   in
   check_simplifies label ~from:plan ~expected:plan
 
@@ -370,7 +374,7 @@ let test_moves_a_conjunct_through_an_as () =
 
 let test_moves_a_conjunct_through_an_as_and_a_project () =
   let columns =
-    [ item "users" "id"; item "users" "active" ~new_name:"enabled" ]
+    [ entry "users" "id"; entry "users" "active" ~new_name:"enabled" ]
   in
   check_simplifies "the qualifier changes, then the name"
     ~from:
@@ -436,7 +440,8 @@ let test_simplifies_operator_inputs () =
       Project
         {
           input;
-          columns = Projection.of_references [ row_column_reference "id" ];
+          columns =
+            Projection.entries_of_references [ row_column_reference "id" ];
           written_as = "project";
         });
   check_simplifies_inside "as" (fun input ->

@@ -69,11 +69,11 @@ let lower_from entries : Plan.Logical.t =
       (* The parser requires at least one entry. *)
       assert false
 
-(* A column in the select list as an attribute of the projection, renamed to
-   its alias if it has one. *)
+(* A column in the select list as an entry of the projection, renamed to its
+   alias if it has one. *)
 let lower_select_item ({ column; alias } : Ast.select_item) :
-    Plan.Projection.item =
-  { attribute = column; new_name = alias }
+    Plan.Projection.entry =
+  Item { attribute = column; new_name = alias }
 
 let lower (ast : Ast.t) : Plan.Logical.t =
   match ast with

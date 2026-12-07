@@ -52,8 +52,11 @@ let rec restrict ~catalog ~predicate ~written_as (input : Logical.t) : Logical.t
         predicate;
         written_as;
       } ->
+      let input_kind = Plan_kind.derive_relation ~catalog input in
       restrict_renaming ~catalog ~predicate ~written_as
-        ~references_below:(Projection.references columns)
+        ~references_below:
+          (Projection.references
+             (Projection.expand input_kind.row_kind columns))
         ~rebuild:(fun input ->
           Logical.Project { input; columns; written_as = project_written_as })
         input

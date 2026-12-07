@@ -1283,7 +1283,8 @@ let test_project_with_unresolved_column_reports_structured_error () =
       {
         input = two_column_literal;
         columns =
-          Projection.of_references [ { qualifier = None; name = "missing" } ];
+          Projection.entries_of_references
+            [ { qualifier = None; name = "missing" } ];
         written_as = "project";
       }
   in
@@ -1309,7 +1310,7 @@ let test_project_emits_one_error_per_unresolved_column () =
       {
         input = two_column_literal;
         columns =
-          Projection.of_references
+          Projection.entries_of_references
             [
               { qualifier = None; name = "id" };
               { qualifier = None; name = "missing_one" };
@@ -1346,7 +1347,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
       {
         input = two_column_literal;
         columns =
-          Projection.of_references
+          Projection.entries_of_references
             [
               { qualifier = None; name = "id" };
               { qualifier = None; name = "id" };
@@ -1369,6 +1370,65 @@ let test_project_with_duplicate_column_reports_structured_error () =
       Alcotest.(check error_list_testable)
         "structured duplicate" expected errors
 
+(* [orders] projected to [entries]. *)
+let project_orders entries : Logical.t =
+  Project
+    {
+      input = Scan { table = "orders"; written_as = "scan" };
+      columns = entries;
+      written_as = "project";
+    }
+
+let test_project_accepts_every_attribute_of_a_qualifier () =
+  let plan = project_orders [ Every_attribute_of "orders" ] in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
+  | Error errors ->
+      Alcotest.failf "expected no errors, got %s"
+        (String.concat " | " (List.map Typecheck.render errors))
+
+let test_project_reports_a_qualifier_that_matches_nothing () =
+  let plan = project_orders [ Every_attribute_of "nosuch" ] in
+  let expected : Typecheck.error list =
+    [
+      Projection_unmatched_qualifier
+        { operator = "project"; qualifier = "nosuch" };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Projection_unmatched_qualifier error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "structured" expected errors
+
+let test_renders_a_qualifier_that_matches_nothing () =
+  let error : Typecheck.error =
+    Projection_unmatched_qualifier { operator = "select"; qualifier = "nosuch" }
+  in
+  Alcotest.(check string)
+    "rendered" "select: nosuch.* matches no attribute" (Typecheck.render error)
+
+let test_project_reports_an_attribute_repeated_by_a_qualifier () =
+  let plan =
+    project_orders
+      [
+        Every_attribute_of "orders";
+        Item { attribute = { qualifier = None; name = "id" }; new_name = None };
+      ]
+  in
+  let expected : Typecheck.error list =
+    [
+      Projection_repeated_column
+        {
+          operator = "project";
+          column_reference = { qualifier = Some "orders"; name = "id" };
+        };
+    ]
+  in
+  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
+  | Error errors ->
+      Alcotest.(check error_list_testable) "structured" expected errors
+
 let test_project_allows_one_attribute_under_two_names () =
   let plan : Logical.t =
     Project
@@ -1376,11 +1436,13 @@ let test_project_allows_one_attribute_under_two_names () =
         input = two_column_literal;
         columns =
           [
-            { attribute = { qualifier = None; name = "id" }; new_name = None };
-            {
-              attribute = { qualifier = None; name = "id" };
-              new_name = Some "other";
-            };
+            Item
+              { attribute = { qualifier = None; name = "id" }; new_name = None };
+            Item
+              {
+                attribute = { qualifier = None; name = "id" };
+                new_name = Some "other";
+              };
           ];
         written_as = "project";
       }
@@ -1398,11 +1460,13 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
         input = two_column_literal;
         columns =
           [
-            { attribute = { qualifier = None; name = "id" }; new_name = None };
-            {
-              attribute = { qualifier = None; name = "description" };
-              new_name = Some "id";
-            };
+            Item
+              { attribute = { qualifier = None; name = "id" }; new_name = None };
+            Item
+              {
+                attribute = { qualifier = None; name = "description" };
+                new_name = Some "id";
+              };
           ];
         written_as = "project";
       }
@@ -1685,7 +1749,8 @@ let test_attributes_resolve_under_the_new_qualifier () =
       {
         input = Requalify { input = two_column_literal; qualifier = "t" };
         columns =
-          Projection.of_references [ { qualifier = Some "t"; name = "id" } ];
+          Projection.entries_of_references
+            [ { qualifier = Some "t"; name = "id" } ];
         written_as = "project";
       }
   in
@@ -1819,7 +1884,8 @@ let test_project_over_scalar_input_reports_structured_error () =
     Project
       {
         input = Expression (Literal (Scalar.Int64 42L));
-        columns = Projection.of_references [ { qualifier = None; name = "id" } ];
+        columns =
+          Projection.entries_of_references [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in
@@ -2238,7 +2304,8 @@ let purchases_projected name : Logical.t =
   Project
     {
       input = Scan { table = "purchases"; written_as = "scan" };
-      columns = [ { attribute = { qualifier = None; name }; new_name = None } ];
+      columns =
+        [ Item { attribute = { qualifier = None; name }; new_name = None } ];
       written_as = "project";
     }
 
@@ -2845,13 +2912,13 @@ let users_projected columns : Logical.t =
     }
 
 let unknown_column_projection =
-  Projection.of_references [ { qualifier = None; name = "nosuch" } ]
+  Projection.entries_of_references [ { qualifier = None; name = "nosuch" } ]
 
 (* [id, id as id]: both result attributes are [users.id]. *)
-let duplicate_column_projection : Projection.t =
+let duplicate_column_projection : Projection.entry list =
   [
-    { attribute = { qualifier = None; name = "id" }; new_name = None };
-    { attribute = { qualifier = None; name = "id" }; new_name = Some "id" };
+    Item { attribute = { qualifier = None; name = "id" }; new_name = None };
+    Item { attribute = { qualifier = None; name = "id" }; new_name = Some "id" };
   ]
 
 (* [restrict users.id = 1] over [input]. *)
@@ -2950,7 +3017,8 @@ let test_project_over_an_unknown_table_reports_only_that () =
     Project
       {
         input = Scan { table = "ghost"; written_as = "scan" };
-        columns = Projection.of_references [ { qualifier = None; name = "id" } ];
+        columns =
+          Projection.entries_of_references [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in
@@ -3231,6 +3299,15 @@ let () =
             `Quick test_project_with_duplicate_column_reports_structured_error;
           Alcotest.test_case "one attribute under two names is allowed" `Quick
             test_project_allows_one_attribute_under_two_names;
+          Alcotest.test_case "project accepts every attribute of a qualifier"
+            `Quick test_project_accepts_every_attribute_of_a_qualifier;
+          Alcotest.test_case "project reports a qualifier that matches nothing"
+            `Quick test_project_reports_a_qualifier_that_matches_nothing;
+          Alcotest.test_case "renders a qualifier that matches nothing" `Quick
+            test_renders_a_qualifier_that_matches_nothing;
+          Alcotest.test_case
+            "project reports an attribute repeated by a qualifier" `Quick
+            test_project_reports_an_attribute_repeated_by_a_qualifier;
           Alcotest.test_case "a rename onto another attribute is a duplicate"
             `Quick test_project_rename_onto_another_attribute_reports_duplicate;
           Alcotest.test_case "duplicate column renders with Project prefix"

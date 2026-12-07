@@ -38,6 +38,9 @@ let name_then_email : Projection.t =
   Projection.of_references
     [ row_column_reference "name"; row_column_reference "email" ]
 
+let name_then_email_entries : Projection.entry list =
+  List.map (fun item : Projection.entry -> Item item) name_then_email
+
 let test_restrict_translates_to_filter () =
   let logical =
     Logical.Restrict
@@ -85,7 +88,7 @@ let test_project_translates_to_physical_project () =
     Logical.Project
       {
         input = Logical.Scan { table = "users"; written_as = "scan" };
-        columns = name_then_email;
+        columns = name_then_email_entries;
         written_as = "project";
       }
   in
@@ -108,7 +111,7 @@ let test_project_pipeline_yields_projected_rows () =
         Logical.Project
           {
             input = Logical.Scan { table = "users"; written_as = "scan" };
-            columns = name_then_email;
+            columns = name_then_email_entries;
             written_as = "project";
           }
       in
@@ -375,6 +378,26 @@ let orders_kind : Relation.kind =
 let orders_catalog table_name =
   if table_name = "orders" then Some orders_kind else None
 
+let test_project_expands_every_attribute_of_a_qualifier () =
+  let logical =
+    Logical.Project
+      {
+        input = Logical.Scan { table = "orders"; written_as = "scan" };
+        columns = [ Every_attribute_of "orders" ];
+        written_as = "project";
+      }
+  in
+  Alcotest.(check physical_testable)
+    "orders.* -> each orders attribute"
+    (Physical.Project
+       {
+         input = Physical.FullScan { table = "orders" };
+         columns =
+           Projection.of_references
+             (List.map Row.reference_of_field orders_kind.row_kind);
+       })
+    (Translate.translate ~catalog:orders_catalog logical)
+
 (* Build a [Logical.t] that inserts a single-row literal into [table].
    [pairs] gives the column/value pairs in the order the test wants written;
    the literal's declared kind mirrors that order with per-column kinds
@@ -489,6 +512,8 @@ let () =
         [
           Alcotest.test_case "lowers Logical.Project to Physical.Project" `Quick
             test_project_translates_to_physical_project;
+          Alcotest.test_case "project expands every attribute of a qualifier"
+            `Quick test_project_expands_every_attribute_of_a_qualifier;
           Alcotest.test_case
             "logical Project, translated and evaluated, yields projected rows"
             `Quick test_project_pipeline_yields_projected_rows;

@@ -166,17 +166,25 @@ let check_column_references ~operator ~row_kind references : error list =
                { column_reference = reference; scope = [ row_kind ]; operator }))
     references
 
-(* Errors in projecting [columns] from a relation of kind [input_kind]: each
-   column must resolve, and the result must not repeat an attribute.
-   [operator] becomes the errors' user-facing prefix.
-   [Projection.result_kind] needs every reference to resolve, so the result
-   is only checked for repeats when they all do. *)
-let check_project ~operator ~(input_kind : Relation.kind) columns : error list =
+(* Errors in projecting [entries] from a relation of kind [input_kind]: each
+   qualifier asked for in full must match an attribute, each column must
+   resolve, and the result must not repeat an attribute. [operator] becomes
+   the errors' user-facing prefix. [Projection.result_kind] needs every
+   reference to resolve, so the result is only checked for repeats when they
+   all do. *)
+let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
+  let qualifier_errors =
+    List.map
+      (fun qualifier -> Projection_unmatched_qualifier { operator; qualifier })
+      (Projection.unmatched_qualifiers input_kind.row_kind entries)
+  in
+  let columns = Projection.expand input_kind.row_kind entries in
   match
-    check_column_references ~operator ~row_kind:input_kind.row_kind
-      (Projection.references columns)
+    qualifier_errors
+    @ check_column_references ~operator ~row_kind:input_kind.row_kind
+        (Projection.references columns)
   with
-  | _ :: _ as column_errors -> column_errors
+  | _ :: _ as errors -> errors
   | [] ->
       let result_kind = Projection.result_kind input_kind columns in
       check_duplicate_columns ~operator result_kind.row_kind

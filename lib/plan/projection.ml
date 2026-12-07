@@ -2,9 +2,39 @@ open Dovetail_core
 
 type item = { attribute : Row.column_reference; new_name : string option }
 type t = item list
+type entry = Item of item | Every_attribute_of of string
 
 let of_references references =
   List.map (fun attribute -> { attribute; new_name = None }) references
+
+let entries_of_references references =
+  List.map (fun item -> Item item) (of_references references)
+
+(* The attributes of [row_kind] with [qualifier], in order. *)
+let fields_with_qualifier (row_kind : Row.kind) qualifier =
+  List.filter
+    (fun (field : Row.field) -> field.qualifier = Some qualifier)
+    row_kind
+
+let expand input_row_kind entries =
+  List.concat_map
+    (function
+      | Item item -> [ item ]
+      | Every_attribute_of qualifier ->
+          of_references
+            (List.map Row.reference_of_field
+               (fields_with_qualifier input_row_kind qualifier)))
+    entries
+
+let unmatched_qualifiers input_row_kind entries =
+  List.filter_map
+    (function
+      | Item _ -> None
+      | Every_attribute_of qualifier -> (
+          match fields_with_qualifier input_row_kind qualifier with
+          | [] -> Some qualifier
+          | _ :: _ -> None))
+    entries
 
 let references projection = List.map (fun item -> item.attribute) projection
 
@@ -24,6 +54,14 @@ let format_item item =
 
 let format formatter columns =
   let rendered = columns |> List.map format_item |> String.concat ", " in
+  Format.pp_print_string formatter rendered
+
+let format_entry = function
+  | Item item -> format_item item
+  | Every_attribute_of qualifier -> qualifier ^ ".*"
+
+let format_entries formatter entries =
+  let rendered = entries |> List.map format_entry |> String.concat ", " in
   Format.pp_print_string formatter rendered
 
 (* One projected attribute: where it comes from in the input row, the input

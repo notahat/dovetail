@@ -89,6 +89,11 @@ the wrong stage's name finds nothing.
   either, depending on where it is written. Renaming an attribute
   happens only inside a projection (`Projection.item.new_name`, written
   `project ... as`); there is no standalone rename operator.
+- **Projection entry vs item.** A `Projection.item` is one attribute with an
+  optional new name; `Physical.Project` holds only items. `Logical.Project`
+  holds `Projection.entry` values, each either an `Item` or
+  `Every_attribute_of qualifier` (SQL's `users.*`), which
+  `Projection.expand` turns into items once the input's kind is known.
 - **Subquery vs enclosing row.** A subquery is a plan inside an expression
   (`Expression.Exists`, written `exists(...)`, `Expression.In`, written
   `x in (...)`, or `Expression.Only`, written `only(...)`). It runs inside a

@@ -344,7 +344,7 @@ let test_lowers_project_to_a_projection () =
        {
          input = Scan { table = "users"; written_as = "scan" };
          columns =
-           Plan.Projection.of_references
+           Plan.Projection.entries_of_references
              [
                { qualifier = None; name = "name" };
                { qualifier = Some "users"; name = "id" };
@@ -366,11 +366,16 @@ let test_lowers_as_in_project_to_a_rename () =
          input = Scan { table = "users"; written_as = "scan" };
          columns =
            [
-             { attribute = { qualifier = None; name = "id" }; new_name = None };
-             {
-               attribute = { qualifier = None; name = "name" };
-               new_name = Some "full_name";
-             };
+             Item
+               {
+                 attribute = { qualifier = None; name = "id" };
+                 new_name = None;
+               };
+             Item
+               {
+                 attribute = { qualifier = None; name = "name" };
+                 new_name = Some "full_name";
+               };
            ];
          written_as = "project";
        })
@@ -397,7 +402,8 @@ let test_lowers_select_to_a_projection () =
        {
          input = Scan { table = "users"; written_as = "scan" };
          columns =
-           Plan.Projection.of_references [ { qualifier = None; name = "name" } ];
+           Plan.Projection.entries_of_references
+             [ { qualifier = None; name = "name" } ];
          written_as = "select";
        })
     (Lower.lower (call "select" [ positional users; positional (Name "name") ]))
@@ -734,7 +740,8 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
     (Lower.lower
        (Positional_relation
           {
-            heading = [ { attribute = id; kind = Some Int64; is_key = true } ];
+            heading =
+              [ { attribute = id; kind = Some Int64; is_key = true } ];
             rows = [];
           }))
 
@@ -763,7 +770,10 @@ let lowered_types (ast : Ast.t) =
 
 let untyped_names rows : Ast.t =
   Positional_relation
-    { heading = [ { attribute = name; kind = None; is_key = false } ]; rows }
+    {
+      heading = [ { attribute = name; kind = None; is_key = false } ];
+      rows;
+    }
 
 let test_an_untyped_attribute_with_none_first_is_optional () =
   Alcotest.(check (list string))

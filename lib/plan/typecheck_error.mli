@@ -154,6 +154,11 @@ type t =
           [column_reference] is the repeated result attribute, with its
           qualifier. Emitted once per duplicate beyond the first, so an
           attribute listed three times produces two errors. *)
+  | Projection_unmatched_qualifier of { operator : string; qualifier : string }
+      (** A [Project] asks for every attribute with [qualifier], as SQL's
+          [users.*] does, and its input has none. [operator] is the project's
+          [written_as]. The renderer turns it into
+          [<operator>: <qualifier>.* matches no attribute]. *)
   | Relation_literal_unexpected_none of {
       row_index : int;
       column : string;

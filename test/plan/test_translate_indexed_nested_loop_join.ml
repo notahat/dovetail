@@ -236,7 +236,8 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                   {
                     input = Scan { table = "users"; written_as = "scan" };
                     columns =
-                      Projection.of_references [ row_column_reference "id" ];
+                      Projection.entries_of_references
+                        [ row_column_reference "id" ];
                     written_as = "project";
                   };
               right = Scan { table = "orders"; written_as = "scan" };

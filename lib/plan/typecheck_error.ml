@@ -69,6 +69,7 @@ type t =
       operator : string;
       column_reference : Row.column_reference;
     }
+  | Projection_unmatched_qualifier of { operator : string; qualifier : string }
   | Relation_literal_unexpected_none of {
       row_index : int;
       column : string;
@@ -297,6 +298,8 @@ let render = function
   | Projection_repeated_column { operator; column_reference } ->
       Printf.sprintf "%s: duplicate attribute %S" operator
         (Row.format_column_reference column_reference)
+  | Projection_unmatched_qualifier { operator; qualifier } ->
+      Printf.sprintf "%s: %s.* matches no attribute" operator qualifier
   | Relation_literal_unexpected_none { row_index; column; expected } ->
       Printf.sprintf
         "relation literal: row %d: attribute %S expects %s, got none" row_index

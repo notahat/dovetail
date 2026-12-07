@@ -151,7 +151,7 @@ let test_project_renders_columns_in_order () =
       {
         input = users_scan;
         columns =
-          Projection.of_references
+          Projection.entries_of_references
             [ row_column_reference "name"; row_column_reference "email" ];
         written_as = "project";
       }

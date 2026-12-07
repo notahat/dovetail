@@ -426,7 +426,11 @@ and lower_project ~function_name arguments : Plan.Logical.t =
       Project
         {
           input = lower_relation ~context:function_name input;
-          columns = List.map (lower_projection_item ~function_name) attributes;
+          columns =
+            List.map
+              (fun attribute : Plan.Projection.entry ->
+                Item (lower_projection_item ~function_name attribute))
+              attributes;
           written_as = function_name;
         }
 

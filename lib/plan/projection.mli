@@ -1,10 +1,18 @@
 (** Projection sublanguage shared across the IRs.
 
     A projection is an ordered list of input attributes to keep, each with an
-    optional new name. Both {!Logical.Project} and {!Physical.Project} carry a
-    [Projection.t]; columns are referred to by name (and optional qualifier) so
-    the IR stays human-readable for debugging. Mapping references to row
-    positions is an executor concern, handled by {!project_row}. *)
+    optional new name. {!Physical.Project} carries a [Projection.t]; columns are
+    referred to by name (and optional qualifier) so the IR stays human-readable
+    for debugging. Mapping references to row positions is an executor concern,
+    handled by {!project_row}.
+
+    {!Logical.Project} carries a list of {!entry} instead, which can also ask
+    for every attribute with a qualifier, as SQL's [users.*] does. Which
+    attributes that means depends on the input's kind, which lowering doesn't
+    know, so the entries stay unexpanded in the logical plan. {!expand} turns
+    them into a [Projection.t] once the input's kind is known: typecheck and
+    {!Plan_kind} expand to check them, and {!Translate} expands to build the
+    physical plan, so the physical plan only ever holds single attributes. *)
 
 open Dovetail_core
 
@@ -20,9 +28,31 @@ type t = item list
 (** The ordered list of attributes to project. Order is preserved in the output
     row kind and rows. *)
 
+(** One entry of a logical projection. *)
+type entry =
+  | Item of item  (** One attribute, as a physical projection holds. *)
+  | Every_attribute_of of string
+      (** [Every_attribute_of qualifier] is every attribute of the input with
+          [qualifier], in the input's order, each keeping its name. *)
+
 val of_references : Row.column_reference list -> t
 (** [of_references references] projects [references] in order, each keeping its
     own name. *)
+
+val entries_of_references : Row.column_reference list -> entry list
+(** [entries_of_references references] is {!of_references} as a logical
+    projection's entries. *)
+
+val expand : Row.kind -> entry list -> t
+(** [expand input_row_kind entries] is [entries] with each
+    [Every_attribute_of qualifier] replaced by an item for each attribute of
+    [input_row_kind] with that qualifier, in order. A qualifier no attribute has
+    expands to nothing; {!unmatched_qualifiers} finds those. *)
+
+val unmatched_qualifiers : Row.kind -> entry list -> string list
+(** [unmatched_qualifiers input_row_kind entries] is the qualifier of each
+    [Every_attribute_of] entry that no attribute of [input_row_kind] has, in
+    order. *)
 
 val references : t -> Row.column_reference list
 (** [references projection] is the input attribute each item of [projection]
@@ -35,6 +65,10 @@ val format : Format.formatter -> t -> unit
     projection renders as the empty string. Intended for EXPLAIN-style debug
     printing -- {!Physical.format} renders a [Project] operator's [columns]
     parameter through this function. *)
+
+val format_entries : Format.formatter -> entry list -> unit
+(** [format_entries formatter entries] writes [entries] as {!format} does, with
+    [Every_attribute_of qualifier] written [qualifier.*]. *)
 
 val result_kind : Relation.kind -> t -> Relation.kind
 (** [result_kind input_kind columns] is the kind of projecting [columns] from a

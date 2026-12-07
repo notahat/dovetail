@@ -30,11 +30,17 @@ type t =
           [predicate] holds. The constructor name follows the relational-algebra
           term for σ; the executor convention (Filter) takes over once
           {!Translate} has run. *)
-  | Project of { input : t; columns : Projection.t; written_as : string }
+  | Project of {
+      input : t;
+      columns : Projection.entry list;
+      written_as : string;
+    }
       (** [Project { input; columns; _ }] narrows [input] to the named
-          [columns], in the order given. Mirrors π in the relational algebra.
-          The output keeps the input's primary key when every key column is
-          among [columns], and has none otherwise; see
+          [columns], in the order given. Mirrors π in the relational algebra. An
+          entry can stand for every attribute with a qualifier, which
+          {!Projection.expand} turns into single attributes given [input]'s
+          kind. The output keeps the input's primary key when every key column
+          is among the expanded columns, and has none otherwise; see
           {!Projection.result_kind}. *)
   | CrossProduct of { left : t; right : t; written_as : string }
       (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the

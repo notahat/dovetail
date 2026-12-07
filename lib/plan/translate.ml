@@ -391,6 +391,19 @@ let subquery_runs ~catalog ~row_kind plan : Physical.runs =
       in
       if List.exists names_the_row outer_references then Once_per_row else Once
 
+(* [entries] as single attributes of [input]. The catalog is consulted for
+   [input]'s kind only when an entry asks for every attribute with a
+   qualifier, so a projection of named attributes translates without one. *)
+let expand_projection ~catalog input entries : Projection.t =
+  let input_row_kind = lazy_row_kind ~catalog input in
+  List.concat_map
+    (fun (entry : Projection.entry) ->
+      match entry with
+      | Item item -> [ item ]
+      | Every_attribute_of _ ->
+          Projection.expand (Lazy.force input_row_kind) [ entry ])
+    entries
+
 let rec translate ~catalog (plan : Logical.t) : Physical.t =
   let translate_predicate = translate_predicate ~catalog in
   match plan with
@@ -410,7 +423,8 @@ let rec translate ~catalog (plan : Logical.t) : Physical.t =
       | Some plan -> plan
       | None -> filter ~translate_predicate ~catalog predicate input)
   | Project { input; columns } ->
-      Project { input = translate ~catalog input; columns }
+      let input = translate ~catalog input in
+      Project { input; columns = expand_projection ~catalog input columns }
   | CrossProduct { left; right } ->
       CrossProduct
         { left = translate ~catalog left; right = translate ~catalog right }

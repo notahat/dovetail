@@ -3,7 +3,11 @@ open Dovetail_core
 type t =
   | Scan of { table : string; written_as : string }
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
-  | Project of { input : t; columns : Projection.t; written_as : string }
+  | Project of {
+      input : t;
+      columns : Projection.entry list;
+      written_as : string;
+    }
   | CrossProduct of { left : t; right : t; written_as : string }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Insert of { table : string; source : t }
@@ -59,8 +63,8 @@ let rec format_at formatter indent plan =
       format_at formatter (indent + 1) input;
       format_subqueries formatter (indent + 1) predicate
   | Project { input; columns } ->
-      Format.fprintf formatter "%sProject(%a)@\n" prefix Projection.format
-        columns;
+      Format.fprintf formatter "%sProject(%a)@\n" prefix
+        Projection.format_entries columns;
       format_at formatter (indent + 1) input
   | CrossProduct { left; right } ->
       Format.fprintf formatter "%sCrossProduct@\n" prefix;
