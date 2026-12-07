@@ -48,17 +48,30 @@ type select_list =
           The list is non-empty. *)
 
 type from_item = { table_name : string; alias : string option }
-(** One table in a [FROM] list: [users], or [users u] or [users AS u] with an
-    alias. An aliased table's columns are qualified by the alias rather than the
-    table's name, so the same table can appear twice. *)
+(** One table in [FROM]: [users], or [users u] or [users AS u] with an alias. An
+    aliased table's columns are qualified by the alias rather than the table's
+    name, so the same table can appear twice. *)
+
+(** One entry in a [FROM] list: a table, or tables joined with [JOIN] or
+    [CROSS JOIN]. Joins chain to the left, so [a JOIN b ON p JOIN c ON q] is [a]
+    joined with [b], then with [c]. *)
+type table_reference =
+  | Table of from_item
+  | Join of {
+      left : table_reference;
+      right : from_item;
+      condition : expression;
+    }  (** [left JOIN right ON condition], also written [INNER JOIN]. *)
+  | Cross_join of { left : table_reference; right : from_item }
+      (** [left CROSS JOIN right]. *)
 
 type t =
   | Select of {
       select_list : select_list;
-      from : from_item list;
+      from : table_reference list;
       where : expression option;
     }
       (** [Select { select_list; from; where }] is the surface form
           [SELECT <select_list> FROM <from> [WHERE <where>]]. [from] is the
-          comma-separated tables as written, in order, and is never empty.
+          comma-separated entries as written, in order, and is never empty.
           [where] is [None] when no WHERE clause is present. *)

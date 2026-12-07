@@ -32,9 +32,30 @@ let expect character =
   char character <|> fail (Printf.sprintf "expected %C" character)
 
 (* The keywords, in lowercase. They can't be used as identifiers, so a
-   misplaced keyword is reported as one rather than read as a column. *)
+   misplaced keyword is reported as one rather than read as a column. The
+   outer join words are reserved even though outer joins aren't supported,
+   so [users LEFT JOIN orders] is an error rather than a join of [users]
+   under the alias [LEFT]. *)
 let keywords =
-  [ "select"; "from"; "where"; "as"; "and"; "or"; "not"; "true"; "false" ]
+  [
+    "select";
+    "from";
+    "where";
+    "as";
+    "and";
+    "or";
+    "not";
+    "true";
+    "false";
+    "join";
+    "inner";
+    "cross";
+    "on";
+    "left";
+    "right";
+    "full";
+    "outer";
+  ]
 
 (* An identifier: one letter, then any number of letters, digits, or
    underscores, and not a keyword in any case. Returned verbatim:
@@ -244,12 +265,45 @@ let from_item =
   identifier <|> fail "expected a table name" >>= fun table_name ->
   optional_alias >>| fun alias : Ast.from_item -> { table_name; alias }
 
-(* The [FROM] list: one or more comma-separated tables, in the order written.
-   A table must follow every comma. *)
+(* An outer join, which fails naming its kind, since outer joins need SQL's
+   [NULL], which isn't supported. *)
+let outer_join =
+  let unsupported name =
+    keyword name *> commit
+    *> fail (String.uppercase_ascii name ^ " JOIN isn't supported")
+  in
+  unsupported "left" <|> unsupported "right" <|> unsupported "full"
+
+(* A join of [left] with the next table: [CROSS JOIN <table>], or
+   [[INNER] JOIN <table> ON <condition>]. *)
+let join_clause left =
+  let cross_join =
+    keyword "cross" *> commit *> whitespace *> keyword "join" *> whitespace
+    *> from_item
+    >>| fun right -> Ast.Cross_join { left; right }
+  in
+  let inner_join =
+    option () (keyword "inner" *> commit *> whitespace)
+    *> keyword "join" *> commit *> whitespace *> from_item
+    >>= fun right ->
+    whitespace *> keyword "on" *> commit *> whitespace *> expression
+    >>| fun condition -> Ast.Join { left; right; condition }
+  in
+  whitespace *> (cross_join <|> inner_join <|> outer_join)
+
+(* One entry in the [FROM] list: a table, then any number of joins, each
+   joining everything before it with one more table. *)
+let table_reference =
+  let rec joins left = join_clause left >>= joins <|> return left in
+  from_item >>= fun first_table -> joins (Ast.Table first_table)
+
+(* The [FROM] list: one or more comma-separated entries, in the order
+   written. An entry must follow every comma. A comma binds more loosely than
+   a join, so [a, b JOIN c ON p] joins [b] and [c]. *)
 let from_list =
-  from_item >>= fun first_item ->
-  many (whitespace *> char ',' *> commit *> whitespace *> from_item)
-  >>| fun more_items -> first_item :: more_items
+  table_reference >>= fun first_entry ->
+  many (whitespace *> char ',' *> commit *> whitespace *> table_reference)
+  >>| fun more_entries -> first_entry :: more_entries
 
 (* A [SELECT <select-list> FROM <tables> [WHERE <predicate>]] statement. *)
 let select_statement =

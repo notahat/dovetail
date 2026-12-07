@@ -54,10 +54,12 @@ reference only core types (`Scalar`, `Row.column_reference`,
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
 dissolves: SQL `WHERE`→`Restrict`, each `FROM` table→`Scan` (wrapped in
-`Requalify` when aliased), several `FROM` tables→nested `CrossProduct`s,
+`Requalify` when aliased), several `FROM` entries→nested `CrossProduct`s,
+`JOIN ... ON`→`Restrict(CrossProduct …)`, `CROSS JOIN`→`CrossProduct`,
 column list→`Project` (`surface_sql/lower.ml`); RA `Join` **desugars to
-`Restrict(CrossProduct …)`**, the same shape as a SQL join written in
-`WHERE` — there is no `Logical.Join` constructor (`surface_ra/lower.ml`).
+`Restrict(CrossProduct …)`**, the same shape as a SQL join written with
+`JOIN ... ON` or in `WHERE` — there is no `Logical.Join` constructor
+(`surface_ra/lower.ml`).
 
 **4. Pick transaction.** `required_access` walks the plan: any `Insert`,
 `Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL

@@ -24,8 +24,9 @@ let rejects input ~message:expected_message =
         (Printf.sprintf "%S's error" input)
         expected_message actual_message
 
-(* A [FROM] entry naming [table_name] with no alias. *)
-let unaliased table_name : Ast.from_item = { table_name; alias = None }
+(* A [FROM] entry that is one table, [table_name], with no alias. *)
+let unaliased table_name : Ast.table_reference =
+  Table { table_name; alias = None }
 
 let select_all_from table =
   Ast.Select { select_list = Ast.All; from = [ unaliased table ]; where = None }
@@ -128,14 +129,14 @@ let select_all_from_items from_items =
 
 let test_parses_an_alias_after_a_table () =
   parses "SELECT * FROM users u"
-    (select_all_from_items [ { table_name = "users"; alias = Some "u" } ])
+    (select_all_from_items [ Table { table_name = "users"; alias = Some "u" } ])
 
 let test_parses_an_alias_after_as () =
   parses "SELECT * FROM users as u, orders AS o"
     (select_all_from_items
        [
-         { table_name = "users"; alias = Some "u" };
-         { table_name = "orders"; alias = Some "o" };
+         Table { table_name = "users"; alias = Some "u" };
+         Table { table_name = "orders"; alias = Some "o" };
        ])
 
 let test_parses_where_after_an_alias () =
@@ -143,7 +144,7 @@ let test_parses_where_after_an_alias () =
     (Ast.Select
        {
          select_list = Ast.All;
-         from = [ { table_name = "users"; alias = Some "u" } ];
+         from = [ Table { table_name = "users"; alias = Some "u" } ];
          where = Some (column "active");
        })
 
@@ -378,6 +379,107 @@ let test_rejects_as_with_no_column_alias () =
 let test_rejects_a_dotted_column_alias () =
   rejects "SELECT name AS a.b FROM users" ~message:"expected FROM"
 
+(* A [FROM] table with no alias, for a join's right side. *)
+let table table_name : Ast.from_item = { table_name; alias = None }
+
+let users_id_is_user_id =
+  Ast.Compare
+    {
+      left = qualified_column "users" "id";
+      operator = Equal;
+      right = column "user_id";
+    }
+
+let test_parses_join_on () =
+  parses "SELECT * FROM users JOIN orders ON users.id = user_id"
+    (select_all_from_items
+       [
+         Join
+           {
+             left = unaliased "users";
+             right = table "orders";
+             condition = users_id_is_user_id;
+           };
+       ])
+
+let test_parses_inner_join_as_join () =
+  parses "SELECT * FROM users inner join orders on users.id = user_id"
+    (select_all_from_items
+       [
+         Join
+           {
+             left = unaliased "users";
+             right = table "orders";
+             condition = users_id_is_user_id;
+           };
+       ])
+
+let test_parses_cross_join () =
+  parses "SELECT * FROM users CROSS JOIN orders"
+    (select_all_from_items
+       [ Cross_join { left = unaliased "users"; right = table "orders" } ])
+
+let test_parses_joins_chained_to_the_left () =
+  parses "SELECT * FROM a CROSS JOIN b JOIN c ON x"
+    (select_all_from_items
+       [
+         Join
+           {
+             left = Cross_join { left = unaliased "a"; right = table "b" };
+             right = table "c";
+             condition = column "x";
+           };
+       ])
+
+let test_a_comma_binds_more_loosely_than_join () =
+  parses "SELECT * FROM a, b JOIN c ON x"
+    (select_all_from_items
+       [
+         unaliased "a";
+         Join
+           { left = unaliased "b"; right = table "c"; condition = column "x" };
+       ])
+
+let test_parses_aliases_in_a_join () =
+  parses "SELECT * FROM users u JOIN orders AS o ON x WHERE y"
+    (Ast.Select
+       {
+         select_list = Ast.All;
+         from =
+           [
+             Join
+               {
+                 left = Table { table_name = "users"; alias = Some "u" };
+                 right = { table_name = "orders"; alias = Some "o" };
+                 condition = column "x";
+               };
+           ];
+         where = Some (column "y");
+       })
+
+let test_rejects_a_join_without_on () =
+  rejects "SELECT * FROM users JOIN orders" ~message:"expected ON"
+
+let test_rejects_on_with_no_condition () =
+  rejects "SELECT * FROM users JOIN orders ON"
+    ~message:"expected a column reference, literal, or '('"
+
+let test_rejects_a_join_with_no_table () =
+  rejects "SELECT * FROM users JOIN ON x" ~message:"expected a table name"
+
+let test_rejects_outer_joins () =
+  rejects "SELECT * FROM users LEFT JOIN orders ON x"
+    ~message:"LEFT JOIN isn't supported";
+  rejects "SELECT * FROM users right outer join orders ON x"
+    ~message:"RIGHT JOIN isn't supported";
+  rejects "SELECT * FROM users FULL JOIN orders ON x"
+    ~message:"FULL JOIN isn't supported"
+
+let test_join_words_are_reserved () =
+  rejects "SELECT * FROM users WHERE on" ~message:"\"on\" is a reserved word";
+  rejects "SELECT * FROM users WHERE left"
+    ~message:"\"left\" is a reserved word"
+
 let () =
   Alcotest.run "sql_parser"
     [
@@ -509,5 +611,28 @@ let () =
             test_rejects_as_with_no_column_alias;
           Alcotest.test_case "rejects a dotted column alias" `Quick
             test_rejects_a_dotted_column_alias;
+        ] );
+      ( "joins",
+        [
+          Alcotest.test_case "parses JOIN ... ON" `Quick test_parses_join_on;
+          Alcotest.test_case "parses INNER JOIN as JOIN" `Quick
+            test_parses_inner_join_as_join;
+          Alcotest.test_case "parses CROSS JOIN" `Quick test_parses_cross_join;
+          Alcotest.test_case "joins chain to the left" `Quick
+            test_parses_joins_chained_to_the_left;
+          Alcotest.test_case "a comma binds more loosely than JOIN" `Quick
+            test_a_comma_binds_more_loosely_than_join;
+          Alcotest.test_case "parses aliases in a join" `Quick
+            test_parses_aliases_in_a_join;
+          Alcotest.test_case "rejects a join without ON" `Quick
+            test_rejects_a_join_without_on;
+          Alcotest.test_case "rejects ON with no condition" `Quick
+            test_rejects_on_with_no_condition;
+          Alcotest.test_case "rejects a join with no table" `Quick
+            test_rejects_a_join_with_no_table;
+          Alcotest.test_case "rejects outer joins" `Quick
+            test_rejects_outer_joins;
+          Alcotest.test_case "join words are reserved" `Quick
+            test_join_words_are_reserved;
         ] );
     ]

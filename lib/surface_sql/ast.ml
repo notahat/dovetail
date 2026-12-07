@@ -16,9 +16,18 @@ type select_item = { column : Row.column_reference; alias : string option }
 type select_list = All | Columns of select_item list
 type from_item = { table_name : string; alias : string option }
 
+type table_reference =
+  | Table of from_item
+  | Join of {
+      left : table_reference;
+      right : from_item;
+      condition : expression;
+    }
+  | Cross_join of { left : table_reference; right : from_item }
+
 type t =
   | Select of {
       select_list : select_list;
-      from : from_item list;
+      from : table_reference list;
       where : expression option;
     }

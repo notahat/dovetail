@@ -8,10 +8,14 @@
 
     Each table in [FROM] lowers to a [Scan], wrapped in a [Requalify] when it
     has an alias, so the alias qualifies its columns in place of the table's
-    name, as RA's [as] does. Several tables combine left to right in
-    [CrossProduct]s. A join written the old way, with its condition in [WHERE],
-    is then the same plan the relational-algebra [join] lowers to, so later
-    stages turn it into an indexed or hash join where they can.
+    name, as RA's [as] does. Several entries combine left to right in
+    [CrossProduct]s. [a JOIN b ON p] lowers to a [Restrict] by [p] over the
+    [CrossProduct] of [a] and [b], and [CROSS JOIN] to a bare [CrossProduct]. So
+    a join, whether written with [JOIN ... ON] or the old way, with its
+    condition in [WHERE], is the same plan the relational-algebra [join] lowers
+    to, and later stages turn it into an indexed or hash join where they can. An
+    [ON] condition sees only the tables joined so far, since its [Restrict] sits
+    over just those.
 
     [SELECT *] is the identity over its FROM/WHERE sub-plan -- it lowers with no
     [Project] node, preserving the input's primary key and set/bag tag, exactly
@@ -33,5 +37,5 @@ val lower : Ast.t -> Plan.Logical.t
     predicate's kind discipline (it must resolve to [Bool]) and the projected
     columns' existence are enforced later, by {!Plan.Typecheck}, exactly as for
     the relational-algebra surface. Each operator is [written_as] the clause it
-    came from, [from], [where] or [select], so typecheck's errors name the
-    clause. *)
+    came from, [from], [join], [on], [cross join], [where] or [select], so
+    typecheck's errors name the clause. *)

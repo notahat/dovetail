@@ -3,20 +3,25 @@
     Built on [angstrom]. A top-level input is a single SQL statement; today the
     only statement is [SELECT <select-list> FROM <tables> [WHERE <predicate>]],
     with an optional trailing semicolon. [<tables>] is one or more
-    comma-separated table names, each with an optional alias, as in [users u] or
-    [users AS u]. The select list is either [*] or a non-empty comma-separated
-    list of column names, in the order written, each with an optional alias that
-    renames it, as in [name customer] or [name AS customer]. A column name is
-    bare, as in [id], or qualified, as in [users.id], with no spaces around the
-    dot. Keywords ([SELECT], [FROM], [WHERE], [AS], [AND], [OR], [NOT], [TRUE],
-    [FALSE]) are case-insensitive and reserved, so none can be an identifier;
-    identifiers are matched case-sensitively against the catalog. The WHERE
-    predicate is the same expression sublanguage the relational-algebra surface
-    uses -- comparisons ([=], [<>]/[!=], [<], [<=], [>], [>=]), the boolean
-    connectives, parentheses, and a boolean column or literal as a standalone
-    predicate -- with single-quoted string literals. Whitespace surrounding
-    tokens is tolerated; anything else (extra tokens after the statement, a
-    malformed identifier, empty input) is rejected.
+    comma-separated entries. An entry is a table name with an optional alias, as
+    in [users u] or [users AS u], followed by any number of joins, each
+    [[INNER] JOIN <table> ON <predicate>] or [CROSS JOIN <table>], chaining to
+    the left. A comma binds more loosely than a join. [LEFT], [RIGHT] and [FULL]
+    joins are refused with a message saying so. The select list is either [*] or
+    a non-empty comma-separated list of column names, in the order written, each
+    with an optional alias that renames it, as in [name customer] or
+    [name AS customer]. A column name is bare, as in [id], or qualified, as in
+    [users.id], with no spaces around the dot. Keywords ([SELECT], [FROM],
+    [WHERE], [AS], [AND], [OR], [NOT], [TRUE], [FALSE], [JOIN], [INNER],
+    [CROSS], [ON], [LEFT], [RIGHT], [FULL], [OUTER]) are case-insensitive and
+    reserved, so none can be an identifier; identifiers are matched
+    case-sensitively against the catalog. The WHERE predicate is the same
+    expression sublanguage the relational-algebra surface uses -- comparisons
+    ([=], [<>]/[!=], [<], [<=], [>], [>=]), the boolean connectives,
+    parentheses, and a boolean column or literal as a standalone predicate --
+    with single-quoted string literals. An [ON] condition is the same.
+    Whitespace surrounding tokens is tolerated; anything else (extra tokens
+    after the statement, a malformed identifier, empty input) is rejected.
 
     An error is a message naming what the parser expected or found, such as
     [expected FROM] or [unexpected ';']. Unlike the relational-algebra parser's

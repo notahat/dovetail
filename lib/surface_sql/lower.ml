@@ -17,30 +17,56 @@ let rec lower_expression (expression : Ast.expression) :
   | Or (left, right) -> Or (lower_expression left, lower_expression right)
   | Not operand -> Not (lower_expression operand)
 
-(* Scan the table [from_item] names. An alias replaces the table's name as the
-   qualifier of its columns, as RA's [as] does. *)
-let lower_from_item ({ table_name; alias } : Ast.from_item) : Plan.Logical.t =
-  let scan : Plan.Logical.t =
-    Scan { table = table_name; written_as = "from" }
-  in
+(* Scan the table [from_item] names, [written_as] the clause that names it.
+   An alias replaces the table's name as the qualifier of its columns, as
+   RA's [as] does. *)
+let lower_from_item ~written_as ({ table_name; alias } : Ast.from_item) :
+    Plan.Logical.t =
+  let scan : Plan.Logical.t = Scan { table = table_name; written_as } in
   match alias with
   | None -> scan
   | Some qualifier -> Requalify { input = scan; qualifier }
 
-(* Lower each of [from_items] and combine them left to right in cross
-   products, so the result's attributes come in the order the tables are
-   written. *)
-let lower_from from_items : Plan.Logical.t =
-  match from_items with
-  | first_item :: more_items ->
+(* One entry in the [FROM] list. A join is a cross product, restricted by its
+   [ON] condition, which sees only the tables joined so far. *)
+let rec lower_table_reference (table_reference : Ast.table_reference) :
+    Plan.Logical.t =
+  match table_reference with
+  | Table from_item -> lower_from_item ~written_as:"from" from_item
+  | Join { left; right; condition } ->
+      Restrict
+        {
+          input =
+            CrossProduct
+              {
+                left = lower_table_reference left;
+                right = lower_from_item ~written_as:"join" right;
+                written_as = "join";
+              };
+          predicate = lower_expression condition;
+          written_as = "on";
+        }
+  | Cross_join { left; right } ->
+      CrossProduct
+        {
+          left = lower_table_reference left;
+          right = lower_from_item ~written_as:"cross join" right;
+          written_as = "cross join";
+        }
+
+(* Lower each of [entries] and combine them left to right in cross products,
+   so the result's attributes come in the order the tables are written. *)
+let lower_from entries : Plan.Logical.t =
+  match entries with
+  | first_entry :: more_entries ->
       List.fold_left
-        (fun left from_item : Plan.Logical.t ->
+        (fun left entry : Plan.Logical.t ->
           CrossProduct
-            { left; right = lower_from_item from_item; written_as = "from" })
-        (lower_from_item first_item)
-        more_items
+            { left; right = lower_table_reference entry; written_as = "from" })
+        (lower_table_reference first_entry)
+        more_entries
   | [] ->
-      (* The parser requires at least one table. *)
+      (* The parser requires at least one entry. *)
       assert false
 
 (* A column in the select list as an attribute of the projection, renamed to

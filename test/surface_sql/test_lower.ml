@@ -7,8 +7,9 @@ open Dovetail_core
 let logical_testable : Plan.Logical.t Alcotest.testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical-plan>")) ( = )
 
-(* A [FROM] entry naming [table_name] with no alias. *)
-let unaliased table_name : Ast.from_item = { table_name; alias = None }
+(* A [FROM] entry that is one table, [table_name], with no alias. *)
+let unaliased table_name : Ast.table_reference =
+  Table { table_name; alias = None }
 
 (* A [SELECT * FROM <table> WHERE <predicate>] AST. *)
 let select_where table predicate =
@@ -86,7 +87,9 @@ let test_an_alias_requalifies_its_table () =
       {
         select_list = Ast.All;
         from =
-          [ { table_name = "users"; alias = Some "u" }; unaliased "orders" ];
+          [
+            Table { table_name = "users"; alias = Some "u" }; unaliased "orders";
+          ];
         where = None;
       }
   in
@@ -318,6 +321,89 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
        })
     (Lower.lower ast)
 
+(* [SELECT * FROM <from>]. *)
+let select_all_from from =
+  Ast.Select { select_list = Ast.All; from; where = None }
+
+let scan ?(written_as = "from") table : Plan.Logical.t =
+  Scan { table; written_as }
+
+let test_join_on_lowers_to_a_restricted_cross_product () =
+  let ast =
+    select_all_from
+      [
+        Join
+          {
+            left = unaliased "users";
+            right = { table_name = "orders"; alias = None };
+            condition = ast_column "x";
+          };
+      ]
+  in
+  Alcotest.(check logical_testable)
+    "users JOIN orders ON x -> Restrict(x, CrossProduct(users, orders))"
+    (Restrict
+       {
+         input =
+           CrossProduct
+             {
+               left = scan "users";
+               right = scan ~written_as:"join" "orders";
+               written_as = "join";
+             };
+         predicate = ir_column "x";
+         written_as = "on";
+       })
+    (Lower.lower ast)
+
+let test_cross_join_lowers_to_a_cross_product () =
+  let ast =
+    select_all_from
+      [
+        Cross_join
+          {
+            left = unaliased "users";
+            right = { table_name = "orders"; alias = Some "o" };
+          };
+      ]
+  in
+  Alcotest.(check logical_testable)
+    "users CROSS JOIN orders o -> CrossProduct(users, orders as o)"
+    (CrossProduct
+       {
+         left = scan "users";
+         right =
+           Requalify
+             { input = scan ~written_as:"cross join" "orders"; qualifier = "o" };
+         written_as = "cross join";
+       })
+    (Lower.lower ast)
+
+let test_a_comma_crosses_a_join_with_the_tables_before_it () =
+  let ast =
+    select_all_from
+      [
+        unaliased "a";
+        Cross_join
+          { left = unaliased "b"; right = { table_name = "c"; alias = None } };
+      ]
+  in
+  Alcotest.(check logical_testable)
+    "a, b CROSS JOIN c -> CrossProduct(a, CrossProduct(b, c))"
+    (CrossProduct
+       {
+         left = scan "a";
+         right =
+           CrossProduct
+             {
+               left = scan "b";
+               right = scan ~written_as:"cross join" "c";
+               written_as = "cross join";
+             };
+         written_as = "from";
+       })
+    (Lower.lower ast)
+
 let () =
   Alcotest.run "sql_lower"
     [
@@ -336,6 +422,12 @@ let () =
             test_an_alias_requalifies_its_table;
           Alcotest.test_case "WHERE restricts the whole cross product" `Quick
             test_where_over_two_tables_restricts_the_cross_product;
+          Alcotest.test_case "JOIN ... ON lowers to a restricted cross product"
+            `Quick test_join_on_lowers_to_a_restricted_cross_product;
+          Alcotest.test_case "CROSS JOIN lowers to a cross product" `Quick
+            test_cross_join_lowers_to_a_cross_product;
+          Alcotest.test_case "a comma crosses a join with the tables before it"
+            `Quick test_a_comma_crosses_a_join_with_the_tables_before_it;
         ] );
       ( "where",
         [

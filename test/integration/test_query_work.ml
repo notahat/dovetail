@@ -29,11 +29,19 @@ let test_join_on_key_does_a_lookup_per_outer_row () =
 
 (* A SQL join written with [WHERE] gets the same indexed join as the RA [join]
    above, since both lower to a restrict over a cross product. *)
-let test_sql_join_on_key_does_a_lookup_per_outer_row () =
+let test_sql_join_in_where_on_key_does_a_lookup_per_outer_row () =
   check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0
     (count_sql_query_work
        "SELECT * FROM users, orders WHERE users.id = orders.user_id")
+
+(* [JOIN ... ON] lowers to the same plan as the join in [WHERE] above, so it
+   gets the same indexed join. *)
+let test_sql_join_on_key_does_a_lookup_per_outer_row () =
+  check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
+    ~row_pairs:0
+    (count_sql_query_work
+       "SELECT * FROM users JOIN orders ON users.id = orders.user_id")
 
 let test_join_without_key_considers_every_pair () =
   check_query_work ~rows_scanned:(user_count + order_count) ~key_lookups:0
@@ -381,6 +389,8 @@ let () =
           Alcotest.test_case "a join on a key does a lookup per outer row"
             `Quick test_join_on_key_does_a_lookup_per_outer_row;
           Alcotest.test_case "a SQL join on a key does a lookup per outer row"
+            `Quick test_sql_join_in_where_on_key_does_a_lookup_per_outer_row;
+          Alcotest.test_case "a SQL JOIN ... ON on a key does a lookup per row"
             `Quick test_sql_join_on_key_does_a_lookup_per_outer_row;
           Alcotest.test_case
             "a join without a key equality considers every pair" `Quick

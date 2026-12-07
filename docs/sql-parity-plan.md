@@ -109,7 +109,7 @@ Tests: parser, lowering, and an end-to-end test that the result's header
 shows the new name. A rename that collides with another column is already
 rejected by typecheck; test that it reports `select:`. About 6 files.
 
-## 4. `JOIN ... ON` and `CROSS JOIN`
+## 4. `JOIN ... ON` and `CROSS JOIN`: **Done**
 
 ```
 sql> SELECT name, description FROM users JOIN orders ON users.id = user_id;

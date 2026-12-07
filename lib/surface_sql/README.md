@@ -18,12 +18,13 @@ logical plans the RA language produces.
   Run before typecheck, with the catalog's types.
 
 Today it covers read-only `SELECT` with a select list whose columns can be
-renamed, a `FROM` list of tables, optionally aliased, and a `WHERE` clause. A join is written the old way, with its
+renamed, a `FROM` list of tables, optionally aliased, and a `WHERE` clause. A
+join is written with `JOIN ... ON` or `CROSS JOIN`, or the old way, with its
 condition in `WHERE`, and gets the same indexed or hash join as RA's `join`.
 
 ## What's not here
 
-- No `JOIN ... ON`, ordering, grouping, aggregates, subqueries, or anything
+- No outer joins, ordering, grouping, aggregates, subqueries, or anything
   that writes. Creating tables and inserting rows are RA only.
 - No result printing of its own. The REPL prints SQL results as a
   psql-style table, which is in `frontend` (`Sql_table`).

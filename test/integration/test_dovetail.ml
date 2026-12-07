@@ -657,6 +657,75 @@ let test_sql_same_table_twice_without_aliases_is_rejected () =
   expect_stdout_contains stdout_text
     [ "error: from: both sides have"; "users.id" ]
 
+(* [JOIN ... ON] pairs each order with its user. Dave has no orders, so he
+   doesn't appear. *)
+let test_sql_join_on_pairs_matching_rows () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT name, description FROM users JOIN orders ON users.id = user_id;\n"
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "Alice"; "Coffee"; "Eve"; "Cookie"; "(6 rows)" ];
+  expect_stdout_omits stdout_text [ "Dave"; "error:" ]
+
+(* [CROSS JOIN] pairs every user with every order. *)
+let test_sql_cross_join_pairs_every_row () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT name, description FROM users CROSS JOIN orders;\n" ()
+  in
+  expect_stdout_contains stdout_text [ "Dave"; "Coffee"; "(30 rows)" ]
+
+(* An unknown column in an [ON] condition is an error naming [ON]. *)
+let test_sql_unknown_column_in_on_reports_on () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT * FROM users JOIN orders ON nosuch = 1;\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: on: unknown attribute \"nosuch\"" ]
+
+(* An unknown table on the right of a [JOIN] is an error naming [JOIN]. *)
+let test_sql_unknown_table_in_join_reports_join () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT * FROM users JOIN nosuch ON users.id = 1;\n" ()
+  in
+  expect_stdout_contains stdout_text [ "error: join: unknown table \"nosuch\"" ]
+
+(* An [ON] condition is refused an optional column, as [WHERE] is, naming
+   [ON]. *)
+let test_sql_optional_column_in_on_reports_on () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    sql_on_people_with_bob environment_path
+      "SELECT * FROM people JOIN people p ON people.phone = p.phone;\n"
+  in
+  expect_stdout_contains stdout_text
+    [
+      "error: on: people.phone is string?, which may be missing, and SQL's \
+       handling of missing values isn't supported yet";
+    ]
+
+(* Outer joins would need SQL's [NULL], so they're a parse error rather than
+   being read as an alias. *)
+let test_sql_left_join_is_a_parse_error () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT * FROM users LEFT JOIN orders ON users.id = user_id;\n"
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [ "parse error: LEFT JOIN isn't supported" ]
+
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->
   let create = "{id key, name}[(1, \"alice\")] | create greeters\n" in
@@ -814,5 +883,17 @@ let () =
           Alcotest.test_case
             "[--sql] the same table twice without aliases is rejected" `Slow
             test_sql_same_table_twice_without_aliases_is_rejected;
+          Alcotest.test_case "[--sql] JOIN ... ON pairs matching rows" `Slow
+            test_sql_join_on_pairs_matching_rows;
+          Alcotest.test_case "[--sql] CROSS JOIN pairs every row" `Slow
+            test_sql_cross_join_pairs_every_row;
+          Alcotest.test_case "[--sql] an unknown column in ON reports on:" `Slow
+            test_sql_unknown_column_in_on_reports_on;
+          Alcotest.test_case "[--sql] an unknown table in JOIN reports join:"
+            `Slow test_sql_unknown_table_in_join_reports_join;
+          Alcotest.test_case "[--sql] an optional column in ON reports on:"
+            `Slow test_sql_optional_column_in_on_reports_on;
+          Alcotest.test_case "[--sql] LEFT JOIN is a parse error" `Slow
+            test_sql_left_join_is_a_parse_error;
         ] );
     ]
