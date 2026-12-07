@@ -55,7 +55,7 @@ let users_projection =
 let projected_users : Logical.t =
   Project
     {
-      input = Scan { table = "users" };
+      input = Scan { table = "users"; written_as = "scan" };
       columns = users_projection;
       written_as = "project";
     }
@@ -75,7 +75,8 @@ let join_on predicate left right : Logical.t =
 (* [projected_users] joined with [orders] on [predicate], translated. *)
 let translate_users_join_orders predicate =
   Translate.translate ~catalog
-    (join_on predicate projected_users (Scan { table = "orders" }))
+    (join_on predicate projected_users
+       (Scan { table = "orders"; written_as = "scan" }))
 
 let users_hash_join_orders ~left_key_column ~right_key_column : Physical.t =
   HashJoin
@@ -119,7 +120,8 @@ let test_bare_names_can_be_the_key () =
 
 let test_a_self_join_on_a_column_that_is_not_a_key_is_a_hash_join () =
   let orders_as qualifier : Logical.t =
-    Requalify { input = Scan { table = "orders" }; qualifier }
+    Requalify
+      { input = Scan { table = "orders"; written_as = "scan" }; qualifier }
   in
   let orders_as_translated qualifier : Physical.t =
     Requalify { input = FullScan { table = "orders" }; qualifier }
@@ -146,7 +148,7 @@ let a_user_shares_the_orders_id : Logical.t Expression.t =
   Exists
     (Restrict
        {
-         input = Scan { table = "users" };
+         input = Scan { table = "users"; written_as = "scan" };
          predicate = equal (column (qualified "users" "id")) (column orders_id);
          written_as = "restrict";
        })
@@ -231,8 +233,8 @@ let test_an_indexed_join_is_still_preferred () =
        (FullScan { table = "orders" }))
     (Translate.translate ~catalog
        (join_on users_id_equals_orders_user_id
-          (Scan { table = "users" })
-          (Scan { table = "orders" })))
+          (Scan { table = "users"; written_as = "scan" })
+          (Scan { table = "orders"; written_as = "scan" })))
 
 let () =
   Alcotest.run "translate_hash_join"

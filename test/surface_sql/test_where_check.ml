@@ -38,7 +38,11 @@ let name_is_ann = equals (column "name") (Literal (String "Ann"))
 
 let restrict_people predicate : Plan.Logical.t =
   Restrict
-    { input = Scan { table = "people" }; predicate; written_as = "where" }
+    {
+      input = Scan { table = "people"; written_as = "from" };
+      predicate;
+      written_as = "where";
+    }
 
 let phone_error =
   Failure
@@ -57,7 +61,7 @@ let test_takes_its_prefix_from_the_restrict () =
       Where_check.check ~catalog
         (Restrict
            {
-             input = Scan { table = "people" };
+             input = Scan { table = "people"; written_as = "from" };
              predicate = phone_is_empty;
              written_as = "on";
            }))
@@ -91,8 +95,8 @@ let test_names_the_column_as_written () =
              input =
                CrossProduct
                  {
-                   left = Scan { table = "people" };
-                   right = Scan { table = "orders" };
+                   left = Scan { table = "people"; written_as = "from" };
+                   right = Scan { table = "orders"; written_as = "from" };
                    written_as = "from";
                  };
              predicate =

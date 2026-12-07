@@ -61,7 +61,7 @@ type t =
       expression : Logical.t Expression.t;
       actual_kind : Scalar.kind;
     }
-  | Scan_unknown_table of { table_name : string }
+  | Scan_unknown_table of { operator : string; table_name : string }
   | Insert_unknown_table of { table_name : string }
   | Drop_table_unknown of { table_name : string }
   | Create_table_already_exists of { table_name : string }
@@ -286,8 +286,8 @@ let render = function
       Printf.sprintf "%s: predicate position requires bool, got %s%s" operator
         (Scalar.kind_to_string actual_kind)
         (default_hint actual_kind)
-  | Scan_unknown_table { table_name } ->
-      Printf.sprintf "scan: unknown table %S" table_name
+  | Scan_unknown_table { operator; table_name } ->
+      Printf.sprintf "%s: unknown table %S" operator table_name
   | Insert_unknown_table { table_name } ->
       Printf.sprintf "insert: into %S: unknown table" table_name
   | Drop_table_unknown { table_name } ->

@@ -64,7 +64,7 @@ let test_no_op_pass_returns_input_unchanged () =
     }
   in
   let catalog : Catalog.kind = { relation_kinds = [ ("users", users_kind) ] } in
-  let plan : Logical.t = Scan { table = "users" } in
+  let plan : Logical.t = Scan { table = "users"; written_as = "scan" } in
   match Typecheck.typecheck ~catalog plan with
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
   | Error _ -> Alcotest.fail "expected Ok with no errors"
@@ -147,7 +147,11 @@ let insert_catalog : Catalog.kind =
 
 let test_insert_from_a_scan_checks_the_columns () =
   let plan : Logical.t =
-    Insert { table = "orders"; source = Scan { table = "users" } }
+    Insert
+      {
+        table = "orders";
+        source = Scan { table = "users"; written_as = "scan" };
+      }
   in
   let expected : Typecheck.error list =
     [
@@ -166,7 +170,11 @@ let test_insert_from_a_scan_checks_the_columns () =
 
 let test_insert_matches_columns_by_bare_name () =
   let plan : Logical.t =
-    Insert { table = "orders"; source = Scan { table = "archive" } }
+    Insert
+      {
+        table = "orders";
+        source = Scan { table = "archive"; written_as = "scan" };
+      }
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
   | Ok _ -> ()
@@ -181,8 +189,8 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
         source =
           CrossProduct
             {
-              left = Scan { table = "archive" };
-              right = Scan { table = "users" };
+              left = Scan { table = "archive"; written_as = "scan" };
+              right = Scan { table = "users"; written_as = "scan" };
               written_as = "cross";
             };
       }
@@ -208,10 +216,14 @@ let test_insert_repeated_column_renders_with_insert_prefix () =
 
 let test_insert_skips_column_checks_when_the_source_has_errors () =
   let plan : Logical.t =
-    Insert { table = "orders"; source = Scan { table = "ghost" } }
+    Insert
+      {
+        table = "orders";
+        source = Scan { table = "ghost"; written_as = "scan" };
+      }
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "ghost" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -241,9 +253,9 @@ let test_unknown_table_renders_with_insert_prefix () =
     "insert: into \"widgets\": unknown table" (Typecheck.render error)
 
 let test_scan_of_unknown_table_reports_structured_error () =
-  let plan : Logical.t = Scan { table = "ghost" } in
+  let plan : Logical.t = Scan { table = "ghost"; written_as = "scan" } in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "ghost" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -252,7 +264,9 @@ let test_scan_of_unknown_table_reports_structured_error () =
         "structured unknown scan target" expected errors
 
 let test_unknown_table_renders_with_scan_prefix () =
-  let error : Typecheck.error = Scan_unknown_table { table_name = "ghost" } in
+  let error : Typecheck.error =
+    Scan_unknown_table { operator = "scan"; table_name = "ghost" }
+  in
   Alcotest.(check string)
     "rendered scan unknown-table error" "scan: unknown table \"ghost\""
     (Typecheck.render error)
@@ -1831,7 +1845,7 @@ let test_cross_product_over_row_input_reports_structured_error () =
     CrossProduct
       {
         left = id_row_literal;
-        right = Scan { table = "orders" };
+        right = Scan { table = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -1858,8 +1872,8 @@ let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
   let plan : Logical.t =
     CrossProduct
       {
-        left = Scan { table = "orders" };
-        right = Scan { table = "orders" };
+        left = Scan { table = "orders"; written_as = "scan" };
+        right = Scan { table = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -1900,7 +1914,7 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
           CrossProduct
             {
               left = id_row_literal;
-              right = Scan { table = "orders" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate =
@@ -1959,10 +1973,14 @@ let test_create_table_seeded_checks_the_source's_type () =
 
 let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Scan { table = "ghost" } }
+    Create_table
+      {
+        table_name = "widgets";
+        source = Scan { table = "ghost"; written_as = "scan" };
+      }
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "ghost" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2106,7 +2124,7 @@ let users_and_purchases_catalog : Catalog.kind =
 let users_where_exists subquery : Logical.t =
   Restrict
     {
-      input = Scan { table = "users" };
+      input = Scan { table = "users"; written_as = "scan" };
       predicate = Exists subquery;
       written_as = "restrict";
     }
@@ -2115,7 +2133,7 @@ let users_where_exists subquery : Logical.t =
 let purchases_matching_users_id column : Logical.t =
   Restrict
     {
-      input = Scan { table = "purchases" };
+      input = Scan { table = "purchases"; written_as = "scan" };
       predicate =
         Compare
           {
@@ -2159,9 +2177,11 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
       Alcotest.(check error_list_testable) "whole scope" expected errors
 
 let test_exists_reports_errors_inside_its_subquery () =
-  let plan = users_where_exists (Scan { table = "missing" }) in
+  let plan =
+    users_where_exists (Scan { table = "missing"; written_as = "scan" })
+  in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "missing" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2208,7 +2228,7 @@ let test_exists_subquery_writes_renders_with_exists_prefix () =
 let users_where_in ~value subquery : Logical.t =
   Restrict
     {
-      input = Scan { table = "users" };
+      input = Scan { table = "users"; written_as = "scan" };
       predicate = In { value; subquery };
       written_as = "restrict";
     }
@@ -2217,7 +2237,7 @@ let users_where_in ~value subquery : Logical.t =
 let purchases_projected name : Logical.t =
   Project
     {
-      input = Scan { table = "purchases" };
+      input = Scan { table = "purchases"; written_as = "scan" };
       columns = [ { attribute = { qualifier = None; name }; new_name = None } ];
       written_as = "project";
     }
@@ -2288,7 +2308,7 @@ let test_in_reports_a_subquery_with_two_attributes () =
   let plan =
     users_where_in
       ~value:(Column { qualifier = None; name = "id" })
-      (Scan { table = "purchases" })
+      (Scan { table = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "in"; count = 2 } ]
@@ -2345,10 +2365,10 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   let plan =
     users_where_in
       ~value:(Column { qualifier = None; name = "id" })
-      (Scan { table = "missing" })
+      (Scan { table = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "missing" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2359,7 +2379,7 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
 let users_where_equals_only name subquery : Logical.t =
   Restrict
     {
-      input = Scan { table = "users" };
+      input = Scan { table = "users"; written_as = "scan" };
       predicate =
         Compare
           {
@@ -2391,7 +2411,10 @@ let test_only_accepts_a_one_attribute_subquery () =
         (String.concat " | " (List.map Typecheck.render errors))
 
 let test_only_reports_a_subquery_with_two_attributes () =
-  let plan = users_where_equals_only "id" (Scan { table = "purchases" }) in
+  let plan =
+    users_where_equals_only "id"
+      (Scan { table = "purchases"; written_as = "scan" })
+  in
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
   in
@@ -2420,9 +2443,12 @@ let test_only_has_the_type_of_its_attribute () =
       Alcotest.(check error_list_testable) "kind mismatch" expected errors
 
 let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
-  let plan = users_where_equals_only "id" (Scan { table = "missing" }) in
+  let plan =
+    users_where_equals_only "id"
+      (Scan { table = "missing"; written_as = "scan" })
+  in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "missing" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2482,7 +2508,9 @@ let test_expression_unknown_attribute_renders_with_query_prefix () =
         (List.map Typecheck.render errors)
 
 let test_expression_checks_its_subqueries () =
-  let plan : Logical.t = Expression (Only (Scan { table = "purchases" })) in
+  let plan : Logical.t =
+    Expression (Only (Scan { table = "purchases"; written_as = "scan" }))
+  in
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
   in
@@ -2809,7 +2837,12 @@ let test_create_table_empty_with_well_formed_kind_passes () =
 (* [users | project <columns>], against [insert_catalog]'s one-column
    [users]. *)
 let users_projected columns : Logical.t =
-  Project { input = Scan { table = "users" }; columns; written_as = "project" }
+  Project
+    {
+      input = Scan { table = "users"; written_as = "scan" };
+      columns;
+      written_as = "project";
+    }
 
 let unknown_column_projection =
   Projection.of_references [ { qualifier = None; name = "nosuch" } ]
@@ -2889,7 +2922,7 @@ let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
     restrict_users_id_is_one
       (CrossProduct
          {
-           left = Scan { table = "orders" };
+           left = Scan { table = "orders"; written_as = "scan" };
            right = users_projected duplicate_column_projection;
            written_as = "cross";
          })
@@ -2900,9 +2933,11 @@ let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
       Alcotest.(check int) "one error, from the project" 1 (List.length errors)
 
 let test_restrict_over_an_unknown_table_reports_only_that () =
-  let plan = restrict_users_id_is_one (Scan { table = "ghost" }) in
+  let plan =
+    restrict_users_id_is_one (Scan { table = "ghost"; written_as = "scan" })
+  in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "ghost" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2914,13 +2949,13 @@ let test_project_over_an_unknown_table_reports_only_that () =
   let plan : Logical.t =
     Project
       {
-        input = Scan { table = "ghost" };
+        input = Scan { table = "ghost"; written_as = "scan" };
         columns = Projection.of_references [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { table_name = "ghost" } ]
+    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2932,7 +2967,7 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
   let plan : Logical.t =
     CrossProduct
       {
-        left = Scan { table = "users" };
+        left = Scan { table = "users"; written_as = "scan" };
         right =
           Row_literal
             { fields = [ ({ qualifier = None; name = "x" }, Int64 1L) ] };

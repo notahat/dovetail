@@ -20,7 +20,9 @@ let rec lower_expression (expression : Ast.expression) :
 (* Scan the table [from_item] names. An alias replaces the table's name as the
    qualifier of its columns, as RA's [as] does. *)
 let lower_from_item ({ table_name; alias } : Ast.from_item) : Plan.Logical.t =
-  let scan : Plan.Logical.t = Scan { table = table_name } in
+  let scan : Plan.Logical.t =
+    Scan { table = table_name; written_as = "from" }
+  in
   match alias with
   | None -> scan
   | Some qualifier -> Requalify { input = scan; qualifier }

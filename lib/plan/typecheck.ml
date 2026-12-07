@@ -188,10 +188,10 @@ let check_project ~operator ~(input_kind : Relation.kind) columns : error list =
 let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
     error list =
   match plan with
-  | Scan { table } -> (
+  | Scan { table; written_as = operator } -> (
       match List.assoc_opt table catalog.relation_kinds with
       | Some _ -> []
-      | None -> [ Scan_unknown_table { table_name = table } ])
+      | None -> [ Scan_unknown_table { operator; table_name = table } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
   (* A row literal as an insert's source is checked by [Insert_check], which

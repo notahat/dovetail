@@ -83,7 +83,7 @@ Five commits:
   writing `where:` itself. End-to-end tests that an unknown column in the
   select list says `select:`, one in `WHERE` says `where:`, and the same
   table twice without aliases says `from:`.
-- **2d. `Scan` too.** `Scan` gets `written_as`, so an unknown table says
+- **2d. `Scan` too.** **Done.** `Scan` gets `written_as`, so an unknown table says
   `from:` in SQL. RA keeps `scan:`, since a bare table name has no operator to
   name. Its own commit because `Scan` is built at 150 sites, nearly all in
   tests, each needing the same edit. Remove the SQL entry from

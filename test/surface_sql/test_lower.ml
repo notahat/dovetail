@@ -50,7 +50,7 @@ let test_select_star_lowers_to_scan () =
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
     "SELECT * FROM users -> Scan(users)"
-    (Scan { table = "users" })
+    (Scan { table = "users"; written_as = "from" })
     logical
 
 let test_two_tables_lower_to_a_cross_product () =
@@ -66,8 +66,8 @@ let test_two_tables_lower_to_a_cross_product () =
     "FROM users, orders -> CrossProduct(Scan users, Scan orders)"
     (CrossProduct
        {
-         left = Scan { table = "users" };
-         right = Scan { table = "orders" };
+         left = Scan { table = "users"; written_as = "from" };
+         right = Scan { table = "orders"; written_as = "from" };
          written_as = "from";
        })
     (Lower.lower ast)
@@ -87,8 +87,13 @@ let test_an_alias_requalifies_its_table () =
      orders)"
     (CrossProduct
        {
-         left = Requalify { input = Scan { table = "users" }; qualifier = "u" };
-         right = Scan { table = "orders" };
+         left =
+           Requalify
+             {
+               input = Scan { table = "users"; written_as = "from" };
+               qualifier = "u";
+             };
+         right = Scan { table = "orders"; written_as = "from" };
          written_as = "from";
        })
     (Lower.lower ast)
@@ -109,11 +114,11 @@ let test_three_tables_nest_to_the_left () =
          left =
            CrossProduct
              {
-               left = Scan { table = "a" };
-               right = Scan { table = "b" };
+               left = Scan { table = "a"; written_as = "from" };
+               right = Scan { table = "b"; written_as = "from" };
                written_as = "from";
              };
-         right = Scan { table = "c" };
+         right = Scan { table = "c"; written_as = "from" };
          written_as = "from";
        })
     (Lower.lower ast)
@@ -134,8 +139,8 @@ let test_where_over_two_tables_restricts_the_cross_product () =
          input =
            CrossProduct
              {
-               left = Scan { table = "users" };
-               right = Scan { table = "orders" };
+               left = Scan { table = "users"; written_as = "from" };
+               right = Scan { table = "orders"; written_as = "from" };
                written_as = "from";
              };
          predicate = ir_column "active";
@@ -149,7 +154,7 @@ let test_where_bare_column_lowers_to_restrict () =
     "WHERE active -> Restrict(Scan, Column active)"
     (Restrict
        {
-         input = Scan { table = "users" };
+         input = Scan { table = "users"; written_as = "from" };
          predicate = ir_column "active";
          written_as = "where";
        })
@@ -171,7 +176,7 @@ let test_each_comparison_operator_carries_through () =
         "operator carries through"
         (Restrict
            {
-             input = Scan { table = "t" };
+             input = Scan { table = "t"; written_as = "from" };
              predicate =
                Expression.Compare
                  {
@@ -192,7 +197,7 @@ let test_boolean_connectives_lower_recursively () =
     "AND/NOT lower recursively"
     (Restrict
        {
-         input = Scan { table = "t" };
+         input = Scan { table = "t"; written_as = "from" };
          predicate =
            Expression.And (ir_column "a", Expression.Not (ir_column "b"));
          written_as = "where";
@@ -205,7 +210,7 @@ let test_column_list_lowers_to_project_preserving_order () =
     "SELECT name, id -> Project([name; id], Scan)"
     (Project
        {
-         input = Scan { table = "users" };
+         input = Scan { table = "users"; written_as = "from" };
          columns =
            Plan.Projection.of_references
              [ column_reference "name"; column_reference "id" ];
@@ -229,7 +234,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
          input =
            Restrict
              {
-               input = Scan { table = "users" };
+               input = Scan { table = "users"; written_as = "from" };
                predicate = ir_column "active";
                written_as = "where";
              };
@@ -247,7 +252,7 @@ let test_qualified_column_in_where_keeps_its_qualifier () =
     "WHERE users.active -> Restrict(Scan, Column users.active)"
     (Restrict
        {
-         input = Scan { table = "users" };
+         input = Scan { table = "users"; written_as = "from" };
          predicate =
            Expression.Column (qualified_column_reference "users" "active");
          written_as = "where";
@@ -267,7 +272,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
     "SELECT users.id -> Project([users.id], Scan)"
     (Project
        {
-         input = Scan { table = "users" };
+         input = Scan { table = "users"; written_as = "from" };
          columns =
            Plan.Projection.of_references
              [ qualified_column_reference "users" "id" ];

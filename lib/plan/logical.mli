@@ -10,18 +10,19 @@
     [Project], × → [CrossProduct]) rather than SQL keywords, leaving room for a
     SQL front end to map its vocabulary onto the same IR.
 
-    Those three operators carry [written_as], the name of what the user wrote
-    that lowered to the operator, such as [restrict] or [where]. {!Typecheck}
-    uses it as the prefix of the operator's errors, so an error names something
-    the user typed rather than the operator behind it. Only the plan as lowered
-    needs it right: {!Simplify} keeps one of the names when it merges operators,
-    and {!Translate} drops it. *)
+    Those three operators and [Scan] carry [written_as], the name of what the
+    user wrote that lowered to the operator, such as [restrict] or [where]. A
+    bare table name in RA has no operator to name, so its scan is [scan].
+    {!Typecheck} uses it as the prefix of the operator's errors, so an error
+    names something the user typed rather than the operator behind it. Only the
+    plan as lowered needs it right: {!Simplify} keeps one of the names when it
+    merges operators, and {!Translate} drops it. *)
 
 open Dovetail_core
 
 type t =
-  | Scan of { table : string }
-      (** [Scan { table }] reads every row of [table]. The logical operator
+  | Scan of { table : string; written_as : string }
+      (** [Scan { table; _ }] reads every row of [table]. The logical operator
           carries no execution detail; it's the [Translate] layer's job to pick
           between full-scan, index-scan, and so on. *)
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }

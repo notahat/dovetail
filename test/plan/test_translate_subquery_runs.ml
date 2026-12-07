@@ -21,7 +21,7 @@ let catalog = function
   | "orders" -> Some (table_kind "orders" [ "id"; "user_id"; "description" ])
   | _ -> None
 
-let scan table : Logical.t = Scan { table }
+let scan table : Logical.t = Scan { table; written_as = "scan" }
 
 let restrict input predicate : Logical.t =
   Restrict { input; predicate; written_as = "restrict" }

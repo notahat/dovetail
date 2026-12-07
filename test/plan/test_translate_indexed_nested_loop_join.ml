@@ -101,8 +101,8 @@ let users_join_orders_on_pk_equality : Logical.t =
       input =
         CrossProduct
           {
-            left = Scan { table = "users" };
-            right = Scan { table = "orders" };
+            left = Scan { table = "users"; written_as = "scan" };
+            right = Scan { table = "orders"; written_as = "scan" };
             written_as = "cross";
           };
       predicate = users_id_equals_orders_user_id;
@@ -140,8 +140,8 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -169,8 +169,8 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
         input =
           CrossProduct
             {
-              left = Scan { table = "orders" };
-              right = Scan { table = "users" };
+              left = Scan { table = "orders"; written_as = "scan" };
+              right = Scan { table = "users"; written_as = "scan" };
               written_as = "cross";
             };
         predicate = users_id_equals_orders_user_id;
@@ -203,8 +203,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "admins" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "admins"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -234,12 +234,12 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
               left =
                 Project
                   {
-                    input = Scan { table = "users" };
+                    input = Scan { table = "users"; written_as = "scan" };
                     columns =
                       Projection.of_references [ row_column_reference "id" ];
                     written_as = "project";
                   };
-              right = Scan { table = "orders" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate = users_id_equals_orders_user_id;
@@ -284,8 +284,8 @@ let test_equality_on_non_pk_columns_falls_back () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -319,8 +319,8 @@ let test_ordering_predicate_falls_back () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -356,8 +356,8 @@ let test_both_sides_reference_the_same_scan_falls_back () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "users" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "users"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -403,8 +403,8 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "admins" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "admins"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -452,8 +452,8 @@ let test_nested_and_tree_flattens_before_partitioning () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -491,8 +491,8 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -530,8 +530,8 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -574,8 +574,8 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
   let cross_product : Logical.t =
     CrossProduct
       {
-        left = Scan { table = "users" };
-        right = Scan { table = "orders" };
+        left = Scan { table = "users"; written_as = "scan" };
+        right = Scan { table = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -641,8 +641,8 @@ let test_conjunction_with_no_pk_equality_falls_back () =
         input =
           CrossProduct
             {
-              left = Scan { table = "users" };
-              right = Scan { table = "orders" };
+              left = Scan { table = "users"; written_as = "scan" };
+              right = Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate;
@@ -675,8 +675,8 @@ let users_cross_orders_where predicate : Logical.t =
       input =
         CrossProduct
           {
-            left = Scan { table = "users" };
-            right = Scan { table = "orders" };
+            left = Scan { table = "users"; written_as = "scan" };
+            right = Scan { table = "orders"; written_as = "scan" };
             written_as = "cross";
           };
       predicate;
@@ -755,9 +755,9 @@ let restrict predicate input : Logical.t =
 let join_on condition left right : Logical.t =
   restrict condition (CrossProduct { left; right; written_as = "cross" })
 
-let users : Logical.t = Scan { table = "users" }
-let orders : Logical.t = Scan { table = "orders" }
-let admins : Logical.t = Scan { table = "admins" }
+let users : Logical.t = Scan { table = "users"; written_as = "scan" }
+let orders : Logical.t = Scan { table = "orders"; written_as = "scan" }
+let admins : Logical.t = Scan { table = "admins"; written_as = "scan" }
 let active = expression_column "active"
 
 let amount_over_five =

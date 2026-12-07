@@ -1,7 +1,7 @@
 open Dovetail_core
 
 type t =
-  | Scan of { table : string }
+  | Scan of { table : string; written_as : string }
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
   | Project of { input : t; columns : Projection.t; written_as : string }
   | CrossProduct of { left : t; right : t; written_as : string }
@@ -52,7 +52,7 @@ let column_names (row_kind : Row.kind) =
 let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
-  | Scan { table } -> Format.fprintf formatter "%sScan(%s)@\n" prefix table
+  | Scan { table; _ } -> Format.fprintf formatter "%sScan(%s)@\n" prefix table
   | Restrict { input; predicate } ->
       Format.fprintf formatter "%sRestrict(%a)@\n" prefix Expression.format
         predicate;

@@ -51,7 +51,11 @@ let id_equals_int64_literal value =
 
 let scan_users_restricted_by predicate : Logical.t =
   Restrict
-    { input = Scan { table = "users" }; predicate; written_as = "restrict" }
+    {
+      input = Scan { table = "users"; written_as = "scan" };
+      predicate;
+      written_as = "restrict";
+    }
 
 let test_pk_equality_literal_folds_to_index_lookup () =
   let logical = scan_users_restricted_by (id_equals_int64_literal 5L) in
@@ -381,7 +385,12 @@ let test_missing_pk_does_not_fold () =
 let renamed_users_restricted_by predicate : Logical.t =
   Restrict
     {
-      input = Requalify { input = Scan { table = "users" }; qualifier = "u" };
+      input =
+        Requalify
+          {
+            input = Scan { table = "users"; written_as = "scan" };
+            qualifier = "u";
+          };
       predicate;
       written_as = "restrict";
     }

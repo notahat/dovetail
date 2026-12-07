@@ -9,7 +9,7 @@ module Storage = Dovetail_storage
 open Dovetail_core
 
 let test_scan_lowers_to_full_scan () =
-  let logical = Logical.Scan { table = "users" } in
+  let logical = Logical.Scan { table = "users"; written_as = "scan" } in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "Scan -> FullScan"
@@ -21,7 +21,7 @@ let test_pipeline_yields_fixture_rows () =
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let logical = Logical.Scan { table = "users" } in
+      let logical = Logical.Scan { table = "users"; written_as = "scan" } in
       let catalog = make_catalog environment transaction in
       let physical = Translate.translate ~catalog logical in
       Execution.Eval.eval_read environment transaction physical
@@ -42,7 +42,7 @@ let test_restrict_translates_to_filter () =
   let logical =
     Logical.Restrict
       {
-        input = Logical.Scan { table = "users" };
+        input = Logical.Scan { table = "users"; written_as = "scan" };
         predicate = id_equals_three;
         written_as = "restrict";
       }
@@ -65,7 +65,7 @@ let test_restrict_pipeline_yields_filtered_rows () =
       let logical =
         Logical.Restrict
           {
-            input = Logical.Scan { table = "users" };
+            input = Logical.Scan { table = "users"; written_as = "scan" };
             predicate = id_equals_three;
             written_as = "restrict";
           }
@@ -84,7 +84,7 @@ let test_project_translates_to_physical_project () =
   let logical =
     Logical.Project
       {
-        input = Logical.Scan { table = "users" };
+        input = Logical.Scan { table = "users"; written_as = "scan" };
         columns = name_then_email;
         written_as = "project";
       }
@@ -107,7 +107,7 @@ let test_project_pipeline_yields_projected_rows () =
       let logical =
         Logical.Project
           {
-            input = Logical.Scan { table = "users" };
+            input = Logical.Scan { table = "users"; written_as = "scan" };
             columns = name_then_email;
             written_as = "project";
           }
@@ -133,8 +133,8 @@ let test_cross_product_translates_to_physical_cross_product () =
   let logical =
     Logical.CrossProduct
       {
-        left = Logical.Scan { table = "users" };
-        right = Logical.Scan { table = "orders" };
+        left = Logical.Scan { table = "users"; written_as = "scan" };
+        right = Logical.Scan { table = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -162,8 +162,8 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
         input =
           Logical.CrossProduct
             {
-              left = Logical.Scan { table = "users" };
-              right = Logical.Scan { table = "orders" };
+              left = Logical.Scan { table = "users"; written_as = "scan" };
+              right = Logical.Scan { table = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate = users_id_less_than_orders_user_id;
@@ -185,7 +185,7 @@ let test_standalone_restrict_does_not_trigger_join_rewrite () =
   let logical =
     Logical.Restrict
       {
-        input = Logical.Scan { table = "users" };
+        input = Logical.Scan { table = "users"; written_as = "scan" };
         predicate = id_equals_three;
         written_as = "restrict";
       }
@@ -223,7 +223,9 @@ let test_relation_literal_translates_through () =
     physical
 
 let test_expression_translates_its_subqueries () =
-  let logical : Logical.t = Expression (Only (Scan { table = "users" })) in
+  let logical : Logical.t =
+    Expression (Only (Scan { table = "users"; written_as = "scan" }))
+  in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "the subquery's scan becomes a full scan"
@@ -247,7 +249,8 @@ let test_row_literal_translates_through () =
 
 let test_requalify_translates_through () =
   let logical : Logical.t =
-    Requalify { input = Scan { table = "users" }; qualifier = "u" }
+    Requalify
+      { input = Scan { table = "users"; written_as = "scan" }; qualifier = "u" }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
@@ -319,7 +322,10 @@ let test_create_table_from_a_type_translates_through () =
 let test_create_table_recurses_into_source () =
   let logical : Logical.t =
     Create_table
-      { table_name = "copy_of_users"; source = Scan { table = "users" } }
+      {
+        table_name = "copy_of_users";
+        source = Scan { table = "users"; written_as = "scan" };
+      }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
@@ -335,8 +341,8 @@ let test_standalone_cross_product_does_not_trigger_join_rewrite () =
   let logical =
     Logical.CrossProduct
       {
-        left = Logical.Scan { table = "users" };
-        right = Logical.Scan { table = "orders" };
+        left = Logical.Scan { table = "users"; written_as = "scan" };
+        right = Logical.Scan { table = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in

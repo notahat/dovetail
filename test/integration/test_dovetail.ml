@@ -103,6 +103,13 @@ let expect_stdout_omits stdout_text absent_substrings =
           stdout_text)
     absent_substrings
 
+(* A bare table name has no operator to name, so an unknown one reports
+   [scan:]. *)
+let test_an_unknown_table_reports_scan () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text = run_binary ~environment_path ~stdin_text:"nosuch\n" () in
+  expect_stdout_contains stdout_text [ "error: scan: unknown table \"nosuch\"" ]
+
 (* An error in a [where] names [where], not the [restrict] it stands for. *)
 let test_where_names_itself_in_errors () =
   with_temp_directory @@ fun environment_path ->
@@ -394,15 +401,16 @@ let test_sql_select_star_prints_fixture_rows () =
        %s"
       stdout_text
 
-(* A SQL query against a missing table reaches eval and reports the same
-   [error:] the RA surface would; the session does not crash. *)
+(* A SQL query against a missing table reports an error naming [FROM]; the
+   session does not crash. *)
 let test_sql_select_from_missing_table_reports_error () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~extra_flags:[ "--sql" ] ~environment_path
       ~stdin_text:"SELECT * FROM nonexistent\n" ()
   in
-  expect_stdout_contains stdout_text [ "error:" ]
+  expect_stdout_contains stdout_text
+    [ "error: from: unknown table \"nonexistent\"" ]
 
 (* Makes [people] with the RA surface, then runs [query] against it with the
    SQL surface. *)
@@ -648,6 +656,8 @@ let () =
           Alcotest.test_case
             "users join orders prints only matched (user, order) pairs" `Slow
             test_users_join_orders_prints_matched_pairs;
+          Alcotest.test_case "an unknown table reports scan:" `Slow
+            test_an_unknown_table_reports_scan;
           Alcotest.test_case "where names itself in errors" `Slow
             test_where_names_itself_in_errors;
           Alcotest.test_case "select names itself in errors" `Slow

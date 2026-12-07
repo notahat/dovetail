@@ -62,8 +62,6 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## SQL
 
-- An unknown table in `FROM` reports `scan:`, the RA operator it lowers to,
-  which a SQL user didn't type.
 - `SELECT users.*` isn't supported.
 - A `WHERE` that uses an optional column is refused, since SQL's `NULL`,
   `IS NULL` and three-valued logic aren't lowered onto `none` yet. Larger

@@ -43,8 +43,8 @@ let check_simplifies label ~from ~expected =
   Alcotest.check logical_testable label expected
     (Simplify.simplify ~catalog from)
 
-let users : Logical.t = Scan { table = "users" }
-let orders : Logical.t = Scan { table = "orders" }
+let users : Logical.t = Scan { table = "users"; written_as = "scan" }
+let orders : Logical.t = Scan { table = "orders"; written_as = "scan" }
 
 let restrict predicate input : Logical.t =
   Restrict { input; predicate; written_as = "restrict" }
@@ -443,10 +443,18 @@ let test_simplifies_operator_inputs () =
       Requalify { input; qualifier = "u" });
   check_simplifies_inside "left of cross" (fun left ->
       CrossProduct
-        { left; right = Scan { table = "orders" }; written_as = "cross" });
+        {
+          left;
+          right = Scan { table = "orders"; written_as = "scan" };
+          written_as = "cross";
+        });
   check_simplifies_inside "right of cross" (fun right ->
       CrossProduct
-        { left = Scan { table = "orders" }; right; written_as = "cross" });
+        {
+          left = Scan { table = "orders"; written_as = "scan" };
+          right;
+          written_as = "cross";
+        });
   check_simplifies_inside "type" (fun input -> Type_op { input })
 
 let test_simplifies_the_sources_of_writes () =
@@ -456,7 +464,7 @@ let test_simplifies_the_sources_of_writes () =
       Create_table { table_name = "archive"; source })
 
 let test_simplifies_subqueries_in_a_restrict () =
-  let orders : Logical.t = Scan { table = "orders" } in
+  let orders : Logical.t = Scan { table = "orders"; written_as = "scan" } in
   check_simplifies_inside "exists" (fun subquery ->
       orders |> restrict (Exists subquery));
   check_simplifies_inside "in" (fun subquery ->
@@ -469,7 +477,7 @@ let test_simplifies_subqueries_in_a_restrict () =
               ~operator:Equal ~right:(Only subquery)))
 
 let test_simplifies_subqueries_in_merged_restricts () =
-  let orders : Logical.t = Scan { table = "orders" } in
+  let orders : Logical.t = Scan { table = "orders"; written_as = "scan" } in
   check_simplifies "both subqueries and the restricts holding them"
     ~from:(orders |> restrict (Exists unmerged) |> restrict (Exists unmerged))
     ~expected:

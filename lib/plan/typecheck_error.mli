@@ -130,9 +130,10 @@ type t =
           becomes the renderer's prefix; [expression] is the whole offending
           predicate, kept for tools that want the detail even though the
           renderer does not name it. *)
-  | Scan_unknown_table of { table_name : string }
+  | Scan_unknown_table of { operator : string; table_name : string }
       (** A query reads from a table that does not exist in the catalog
-          snapshot. *)
+          snapshot. [operator] is the scan's [written_as] and becomes the
+          renderer's prefix: [<operator>: unknown table "<table_name>"]. *)
   | Insert_unknown_table of { table_name : string }
       (** An insert targets a table that does not exist in the catalog snapshot.
       *)
