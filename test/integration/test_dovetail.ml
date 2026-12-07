@@ -542,6 +542,27 @@ let test_sql_unknown_column_in_where_reports_error () =
   expect_stdout_contains stdout_text
     [ "error: where: unknown attribute \"nonexistent\"" ]
 
+(* A column alias renames the column in the result's header. *)
+let test_sql_column_alias_renames_the_column () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT name AS customer, email FROM users WHERE id = 1;\n" ()
+  in
+  expect_stdout_contains stdout_text [ "customer"; "Alice"; "(1 row)" ];
+  expect_stdout_omits stdout_text [ " name " ]
+
+(* Renaming a column onto another column in the result is refused, naming the
+   select list. *)
+let test_sql_column_alias_onto_another_column_is_rejected () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT name AS id, id FROM users;\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: select: duplicate attribute \"users.id\"" ]
+
 (* Qualified names work in the select list and in [WHERE]: user 2 is Bob. *)
 let test_sql_qualified_columns_select_and_filter () =
   with_temp_directory @@ fun environment_path ->
@@ -768,6 +789,11 @@ let () =
           Alcotest.test_case
             "[--sql] SELECT <unknown column> reports a typecheck error" `Slow
             test_sql_unknown_projected_column_reports_error;
+          Alcotest.test_case "[--sql] a column alias renames the column" `Slow
+            test_sql_column_alias_renames_the_column;
+          Alcotest.test_case
+            "[--sql] a column alias onto another column is rejected" `Slow
+            test_sql_column_alias_onto_another_column_is_rejected;
           Alcotest.test_case "[--sql] an unknown column in WHERE reports where:"
             `Slow test_sql_unknown_column_in_where_reports_error;
           Alcotest.test_case

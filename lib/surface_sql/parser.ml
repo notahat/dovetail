@@ -210,30 +210,39 @@ let where_clause =
     ( whitespace *> keyword "where" *> commit *> whitespace *> expression
     >>| fun predicate -> Some predicate )
 
-(* The select list: either [*] (every column) or a non-empty comma-separated
-   list of column references, in the order written. The leading [*] is
-   tried first; on a non-[*] input the column list is parsed, requiring at
-   least one column and a column after every comma, so leading and trailing
-   commas are rejected. *)
-let select_list =
-  char '*' *> return Ast.All
-  <|> ( column_reference >>= fun first_column ->
-        many (whitespace *> char ',' *> commit *> whitespace *> column_reference)
-        >>| fun more_columns -> Ast.Columns (first_column :: more_columns) )
-  <|> fail "expected * or a column name"
-
-(* A table in the [FROM] list, with an optional alias written straight after
-   it, as in [users u], or after [AS], as in [users AS u]. A keyword such as
-   [WHERE] can't be an identifier, so it ends the item rather than being read
-   as an alias. *)
-let from_item =
+(* An optional alias after a column or a table: written straight after it, as
+   in [users u], or after [AS], as in [users AS u]. A keyword such as [FROM]
+   or [WHERE] can't be an identifier, so it ends the item rather than being
+   read as an alias. *)
+let optional_alias =
   let alias_after_as =
     keyword "as" *> commit *> whitespace
     *> (identifier <|> fail "expected an alias after AS")
   in
-  identifier <|> fail "expected a table name" >>= fun table_name ->
   option None (whitespace *> (alias_after_as <|> identifier) >>| Option.some)
-  >>| fun alias : Ast.from_item -> { table_name; alias }
+
+(* A column in the select list, with an optional alias, as in
+   [name AS customer]. *)
+let select_item =
+  column_reference >>= fun column ->
+  optional_alias >>| fun alias : Ast.select_item -> { column; alias }
+
+(* The select list: either [*] (every column) or a non-empty comma-separated
+   list of columns, in the order written. The leading [*] is tried first; on
+   a non-[*] input the column list is parsed, requiring at least one column
+   and a column after every comma, so leading and trailing commas are
+   rejected. *)
+let select_list =
+  char '*' *> return Ast.All
+  <|> ( select_item >>= fun first_item ->
+        many (whitespace *> char ',' *> commit *> whitespace *> select_item)
+        >>| fun more_items -> Ast.Columns (first_item :: more_items) )
+  <|> fail "expected * or a column name"
+
+(* A table in the [FROM] list, with an optional alias, as in [users u]. *)
+let from_item =
+  identifier <|> fail "expected a table name" >>= fun table_name ->
+  optional_alias >>| fun alias : Ast.from_item -> { table_name; alias }
 
 (* The [FROM] list: one or more comma-separated tables, in the order written.
    A table must follow every comma. *)

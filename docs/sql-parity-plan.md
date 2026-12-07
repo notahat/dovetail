@@ -98,7 +98,7 @@ Five commits:
   it after typecheck. End-to-end tests for `<` and for a bare optional column
   in `WHERE`. About 4 files.
 
-## 3. Column renames
+## 3. Column renames: **Done**
 
 `SELECT name AS customer, email` renames `name` in the result, as does
 `SELECT name customer, email`. `AS` is already reserved. The select list's items become a column reference with an

@@ -5,9 +5,10 @@
     with an optional trailing semicolon. [<tables>] is one or more
     comma-separated table names, each with an optional alias, as in [users u] or
     [users AS u]. The select list is either [*] or a non-empty comma-separated
-    list of column names, in the order written. A column name is bare, as in
-    [id], or qualified, as in [users.id], with no spaces around the dot.
-    Keywords ([SELECT], [FROM], [WHERE], [AS], [AND], [OR], [NOT], [TRUE],
+    list of column names, in the order written, each with an optional alias that
+    renames it, as in [name customer] or [name AS customer]. A column name is
+    bare, as in [id], or qualified, as in [users.id], with no spaces around the
+    dot. Keywords ([SELECT], [FROM], [WHERE], [AS], [AND], [OR], [NOT], [TRUE],
     [FALSE]) are case-insensitive and reserved, so none can be an identifier;
     identifiers are matched case-sensitively against the catalog. The WHERE
     predicate is the same expression sublanguage the relational-algebra surface

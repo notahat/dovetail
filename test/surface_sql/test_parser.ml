@@ -46,8 +46,18 @@ let column name : Ast.expression = Ast.Column { qualifier = None; name }
 let qualified_column qualifier name : Ast.expression =
   Ast.Column { qualifier = Some qualifier; name }
 
-(* A bare column reference for a select list. *)
-let select_column name : Row.column_reference = { qualifier = None; name }
+(* A bare column with no alias, for a select list. *)
+let select_column name : Ast.select_item =
+  { column = { qualifier = None; name }; alias = None }
+
+(* A [SELECT <items> FROM <table>] expectation. *)
+let select_items table items =
+  Ast.Select
+    {
+      select_list = Ast.Columns items;
+      from = [ unaliased table ];
+      where = None;
+    }
 
 (* A [SELECT <columns> FROM <table>] expectation with a column-list select. *)
 let select_columns table names =
@@ -317,13 +327,56 @@ let test_parses_qualified_column_in_select_list () =
        {
          select_list =
            Ast.Columns
-             [ { qualifier = Some "users"; name = "id" }; select_column "name" ];
+             [
+               {
+                 column = { qualifier = Some "users"; name = "id" };
+                 alias = None;
+               };
+               select_column "name";
+             ];
          from = [ unaliased "users" ];
          where = None;
        })
 
 let test_rejects_leading_comma_in_select_list () =
   rejects "SELECT , id FROM users" ~message:"expected * or a column name"
+
+let test_parses_a_column_alias_after_as () =
+  parses "SELECT name AS customer, email FROM users"
+    (select_items "users"
+       [
+         {
+           column = { qualifier = None; name = "name" };
+           alias = Some "customer";
+         };
+         select_column "email";
+       ])
+
+let test_parses_a_column_alias_without_as () =
+  parses "SELECT name customer FROM users"
+    (select_items "users"
+       [
+         {
+           column = { qualifier = None; name = "name" };
+           alias = Some "customer";
+         };
+       ])
+
+let test_parses_an_alias_on_a_qualified_column () =
+  parses "SELECT users.name as customer FROM users"
+    (select_items "users"
+       [
+         {
+           column = { qualifier = Some "users"; name = "name" };
+           alias = Some "customer";
+         };
+       ])
+
+let test_rejects_as_with_no_column_alias () =
+  rejects "SELECT name AS FROM users" ~message:"expected an alias after AS"
+
+let test_rejects_a_dotted_column_alias () =
+  rejects "SELECT name AS a.b FROM users" ~message:"expected FROM"
 
 let () =
   Alcotest.run "sql_parser"
@@ -446,5 +499,15 @@ let () =
             `Quick test_parses_qualified_column_in_select_list;
           Alcotest.test_case "rejects a leading comma in the select list" `Quick
             test_rejects_leading_comma_in_select_list;
+          Alcotest.test_case "parses a column alias after AS" `Quick
+            test_parses_a_column_alias_after_as;
+          Alcotest.test_case "parses a column alias without AS" `Quick
+            test_parses_a_column_alias_without_as;
+          Alcotest.test_case "parses an alias on a qualified column" `Quick
+            test_parses_an_alias_on_a_qualified_column;
+          Alcotest.test_case "rejects AS with no column alias" `Quick
+            test_rejects_as_with_no_column_alias;
+          Alcotest.test_case "rejects a dotted column alias" `Quick
+            test_rejects_a_dotted_column_alias;
         ] );
     ]

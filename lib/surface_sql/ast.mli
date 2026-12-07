@@ -33,13 +33,19 @@ type expression =
   | Or of expression * expression
   | Not of expression
 
+type select_item = { column : Row.column_reference; alias : string option }
+(** One column in a select list: [name], or [name customer] or
+    [name AS customer] with an alias. The column is bare or qualified. An
+    aliased column takes the alias as its name in the result, keeping its
+    qualifier. *)
+
 type select_list =
   | All
       (** The [*] select list: keep every column of the FROM relation, in its
           natural order. *)
-  | Columns of Row.column_reference list
+  | Columns of select_item list
       (** A [a, b, c] select list: keep the named columns, in the order written.
-          Each column is bare or qualified; the list is non-empty. *)
+          The list is non-empty. *)
 
 type from_item = { table_name : string; alias : string option }
 (** One table in a [FROM] list: [users], or [users u] or [users AS u] with an

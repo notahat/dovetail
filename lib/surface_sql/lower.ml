@@ -43,6 +43,12 @@ let lower_from from_items : Plan.Logical.t =
       (* The parser requires at least one table. *)
       assert false
 
+(* A column in the select list as an attribute of the projection, renamed to
+   its alias if it has one. *)
+let lower_select_item ({ column; alias } : Ast.select_item) :
+    Plan.Projection.item =
+  { attribute = column; new_name = alias }
+
 let lower (ast : Ast.t) : Plan.Logical.t =
   match ast with
   | Select { select_list; from; where } -> (
@@ -60,10 +66,10 @@ let lower (ast : Ast.t) : Plan.Logical.t =
       in
       match select_list with
       | All -> filtered
-      | Columns columns ->
+      | Columns items ->
           Project
             {
               input = filtered;
-              columns = Plan.Projection.of_references columns;
+              columns = List.map lower_select_item items;
               written_as = "select";
             })

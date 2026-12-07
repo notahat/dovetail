@@ -10,13 +10,15 @@ logical plans the RA language produces.
   exactly what's accepted.
 - **`Lower`**: the syntax tree to a logical plan. Each table in `FROM` becomes
   a scan, an alias renames its qualifier, several tables become cross
-  products, `WHERE` becomes a restrict and the select list a project.
+  products, `WHERE` becomes a restrict and the select list a project, which
+  renames a column given an alias. Each operator is named for the clause it
+  came from, so typecheck's errors name the clause.
 - **`Where_check`**: refuses a `WHERE` condition that uses an optional
   column, since SQL's `NULL` rules aren't lowered onto Dovetail's `none` yet.
   Run before typecheck, with the catalog's types.
 
-Today it covers read-only `SELECT` with a `FROM` list of tables, optionally
-aliased, and a `WHERE` clause. A join is written the old way, with its
+Today it covers read-only `SELECT` with a select list whose columns can be
+renamed, a `FROM` list of tables, optionally aliased, and a `WHERE` clause. A join is written the old way, with its
 condition in `WHERE`, and gets the same indexed or hash join as RA's `join`.
 
 ## What's not here
@@ -26,8 +28,7 @@ condition in `WHERE`, and gets the same indexed or hash join as RA's `join`.
 - No result printing of its own. The REPL prints SQL results as a
   psql-style table, which is in `frontend` (`Sql_table`).
 - No checking against the database beyond `Where_check`; that's `plan`'s
-  typecheck, shared with RA. Its errors currently name the RA operator a
-  query lowers to (see [`docs/rough-edges.md`](../../docs/rough-edges.md)).
+  typecheck, shared with RA.
 
 ## Where it sits
 

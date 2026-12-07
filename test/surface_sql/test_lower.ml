@@ -33,11 +33,19 @@ let column_reference name : Row.column_reference = { qualifier = None; name }
 let qualified_column_reference qualifier name : Row.column_reference =
   { qualifier = Some qualifier; name }
 
+(* [reference] in a select list, with no alias. *)
+let unaliased_column reference : Ast.select_item =
+  { column = reference; alias = None }
+
 (* A [SELECT <columns> FROM <table>] AST with a column-list select. *)
 let select_columns table names =
   Ast.Select
     {
-      select_list = Ast.Columns (List.map column_reference names);
+      select_list =
+        Ast.Columns
+          (List.map
+             (fun name -> unaliased_column (column_reference name))
+             names);
       from = [ unaliased table ];
       where = None;
     }
@@ -222,7 +230,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
   let ast =
     Ast.Select
       {
-        select_list = Ast.Columns [ column_reference "id" ];
+        select_list = Ast.Columns [ unaliased_column (column_reference "id") ];
         from = [ unaliased "users" ];
         where = Some (ast_column "active");
       }
@@ -263,7 +271,9 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
   let ast =
     Ast.Select
       {
-        select_list = Ast.Columns [ qualified_column_reference "users" "id" ];
+        select_list =
+          Ast.Columns
+            [ unaliased_column (qualified_column_reference "users" "id") ];
         from = [ unaliased "users" ];
         where = None;
       }
@@ -276,6 +286,34 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
          columns =
            Plan.Projection.of_references
              [ qualified_column_reference "users" "id" ];
+         written_as = "select";
+       })
+    (Lower.lower ast)
+
+let test_an_aliased_column_lowers_to_a_renaming_project () =
+  let ast =
+    Ast.Select
+      {
+        select_list =
+          Ast.Columns
+            [
+              { column = column_reference "name"; alias = Some "customer" };
+              unaliased_column (column_reference "id");
+            ];
+        from = [ unaliased "users" ];
+        where = None;
+      }
+  in
+  Alcotest.(check logical_testable)
+    "SELECT name AS customer, id -> Project([name as customer; id], Scan)"
+    (Project
+       {
+         input = Scan { table = "users"; written_as = "from" };
+         columns =
+           [
+             { attribute = column_reference "name"; new_name = Some "customer" };
+             { attribute = column_reference "id"; new_name = None };
+           ];
          written_as = "select";
        })
     (Lower.lower ast)
@@ -320,5 +358,7 @@ let () =
             test_column_list_projects_over_the_filtered_subplan;
           Alcotest.test_case "a qualified column keeps its qualifier" `Quick
             test_qualified_column_in_select_list_keeps_its_qualifier;
+          Alcotest.test_case "an aliased column lowers to a renaming project"
+            `Quick test_an_aliased_column_lowers_to_a_renaming_project;
         ] );
     ]
