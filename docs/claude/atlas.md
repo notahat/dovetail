@@ -90,7 +90,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Concept | Symbol (file) |
 |---|---|
 | SQL parse, AST, lower | `Surface_sql.Parser.parse`, `Surface_sql.Ast.t`, `Surface_sql.Lower.lower` (`surface_sql/`) |
-| SQL refusing an optional column in a condition | `Surface_sql.Optional_column_check.check`, called from `Repl.translate_in` before typecheck |
+| SQL refusing an optional column in a condition | `Surface_sql.Optional_column_check.check`, called from `Repl.prepare_in` before typecheck |
 | RA parse, AST, lower, print | `Surface_ra.Parser.parse`, `Surface_ra.Ast.t`, `Surface_ra.Lower.lower`, `Surface_ra.Printer.format` (`surface_ra/`) |
 | RA operator names (including the `where` and `select` aliases) | the `Call { name = … }` arms of `Surface_ra.Lower` |
 | Running a parser, and the parse error both surfaces share | `Surface_parsing.Parse.run`, `Surface_parsing.Parse.error` |

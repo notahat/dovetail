@@ -17,7 +17,7 @@ contents for the whole journey:
   transaction is open;
 - then `evaluate_and_print`, which opens the read or write transaction
   (stage 4) and calls `print_result` **inside** it;
-- `print_result` wires the in-transaction stages: `translate_in` (SQL's
+- `print_result` wires the in-transaction stages: `prepare_in` (SQL's
   `Optional_column_check`, then `Plan.Prepare.prepare` for stages 5–6) then
   the evaluator it's given, `Execution.Eval.eval_read` or `eval_write`
   (stage 7), then render.

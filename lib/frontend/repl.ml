@@ -70,7 +70,7 @@ let print_plan output ~heading format_plan plan =
    first, which raise [Failure], so an optional column in [WHERE] gets SQL's
    message rather than typecheck's advice to use [??], which SQL can't
    write. *)
-let translate_in session transaction logical_plan =
+let prepare_in session transaction logical_plan =
   let { environment; output; show_logical; show_physical; surface } = session in
   if show_logical then
     print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
@@ -108,7 +108,7 @@ let format_term ~surface output term =
    earlier. *)
 let print_result session transaction ~evaluate logical_plan =
   let { environment; output; show_logical; show_physical; surface } = session in
-  let physical_plan = translate_in session transaction logical_plan in
+  let physical_plan = prepare_in session transaction logical_plan in
   let work_counts = Execution.Work_counts.create () in
   (* [~work_counts] would make [evaluate]'s argument a required one, which
      doesn't match the evaluators' optional one. *)
