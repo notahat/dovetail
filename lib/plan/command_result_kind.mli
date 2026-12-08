@@ -1,5 +1,5 @@
-(** The fixed relation kinds that the mutation and catalog-listing operators
-    report.
+(** The fixed relation kinds that commands report: [insert], [create] and
+    [drop], which change the database, and [tables], which lists it.
 
     [insert], [create], [drop] and [tables] each hand back a small relation
     whose shape doesn't depend on their input. {!Typecheck} and {!Physical}

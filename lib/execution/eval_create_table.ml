@@ -20,7 +20,7 @@ let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
     continue
       (Term.Relation_value
          {
-           kind = Plan.Result_kind.create_table;
+           kind = Plan.Command_result_kind.create_table;
            value = Seq.return [| Scalar.String table_name |];
          })
   in

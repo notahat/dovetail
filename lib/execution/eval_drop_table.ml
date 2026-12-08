@@ -8,6 +8,6 @@ let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~table_name
   continue
     (Term.Relation_value
        {
-         kind = Plan.Result_kind.drop_table;
+         kind = Plan.Command_result_kind.drop_table;
          value = Seq.return [| Scalar.String table_name |];
        })

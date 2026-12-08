@@ -111,7 +111,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Static kind of a physical plan | `Plan.Physical.kind_of` |
 | Read vs write transaction a plan needs | `Plan.Logical.required_access` |
 | A subquery's outer references, and how often it runs | `Plan.Outer_references.find`; `Physical.subquery`'s `runs` |
-| Fixed result kinds of insert/create/drop/tables | `Plan.Result_kind` (`plan/result_kind.ml`) |
+| Fixed result kinds of insert/create/drop/tables | `Plan.Command_result_kind` (`plan/command_result_kind.mli`) |
 
 ## Storage
 

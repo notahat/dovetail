@@ -8,4 +8,5 @@ let evaluate ({ environment; transaction; _ } : _ Eval_context.t) continue =
     [| Scalar.String table_name |]
   in
   let value = List.to_seq table_names |> Seq.map row_of_table_name in
-  continue (Term.Relation_value { kind = Plan.Result_kind.tables; value })
+  continue
+    (Term.Relation_value { kind = Plan.Command_result_kind.tables; value })

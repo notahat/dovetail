@@ -44,7 +44,7 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
       in
       Relation (Relation.concatenated_kind left_row_kind right_only_attributes)
   | Relation_literal { kind; rows = _ } -> Relation kind
-  | Insert _ -> Relation Result_kind.insert
+  | Insert _ -> Relation Command_result_kind.insert
   | Requalify { input; qualifier } -> (
       match derive ~schema input with
       | Relation input_kind ->
@@ -58,9 +58,9 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
                (Row.requalify_kind ~qualifier row_kind)
                ~default:row_kind)
       | Scalar _ | Kind _ -> Relation empty_relation_kind)
-  | Drop_table _ -> Relation Result_kind.drop_table
-  | Create_table _ -> Relation Result_kind.create_table
-  | Tables -> Relation Result_kind.tables
+  | Drop_table _ -> Relation Command_result_kind.drop_table
+  | Create_table _ -> Relation Command_result_kind.create_table
+  | Tables -> Relation Command_result_kind.tables
   (* An expression whose kind is unknown, or a bare [none], has an error of
      its own, so the [Bool] stand-in only keeps it at the scalar rung. *)
   | Expression expression -> (

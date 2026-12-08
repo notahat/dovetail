@@ -4,7 +4,7 @@ open Dovetail_core
 (* Wrap a row count as the one-row [insert_count : int64] relation. *)
 let insert_result_relation count : [ `Set | `Bag ] Relation.t =
   {
-    kind = Plan.Result_kind.insert;
+    kind = Plan.Command_result_kind.insert;
     value = Seq.return [| Scalar.Int64 (Int64.of_int count) |];
   }
 

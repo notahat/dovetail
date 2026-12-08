@@ -205,13 +205,13 @@ let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
 
 let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
   match plan with
-  | Create_table _ -> Result_kind.create_table
+  | Create_table _ -> Command_result_kind.create_table
   | Cross_product { left; right }
   | Nested_loop_join { left; right; _ }
   | Hash_join { left; right; _ } ->
       Relation.concatenated_kind (kind_of ~find_table_kind left).row_kind
         (kind_of ~find_table_kind right).row_kind
-  | Drop_table _ -> Result_kind.drop_table
+  | Drop_table _ -> Command_result_kind.drop_table
   | Filter { input; _ } -> kind_of ~find_table_kind input
   | Full_scan { table_name } | Key_lookup { table_name; _ } ->
       lookup_table_kind ~find_table_kind table_name
@@ -224,7 +224,7 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
       match inner_position with
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
-  | Insert _ -> Result_kind.insert
+  | Insert _ -> Command_result_kind.insert
   | Project { input; attributes } ->
       Projection.result_kind (kind_of ~find_table_kind input) attributes
   | Relation_literal { kind; rows = _ } -> kind
@@ -239,7 +239,7 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
          scalar input itself, and [Typecheck] rejects a scalar input to
          every other operator, so no plan reaches this arm. *)
       assert false
-  | Tables -> Result_kind.tables
+  | Tables -> Command_result_kind.tables
   | Type_of _ | Relation_type_literal _ | Row_type_literal _ ->
       (* These yield a type, not a relation, so they have no relation kind
          of their own. [Lower] rejects a [type] over a type, and
