@@ -76,6 +76,6 @@ val lower : Ast.t -> Plan.Logical.t
     is an expression. For example: [frobnicate: unknown function],
     [cross: expected 2 arguments, got 1],
     [cross: expected a relation, got a scalar],
-    [join: expected join(left, right, on: predicate)],
-    [insert: expected insert(source, into: table)] and
+    [join: expected `join(left, right, on: predicate)`],
+    [insert: expected `insert(source, into: table)`] and
     [create: "tables" is a built-in name]. *)

@@ -343,7 +343,7 @@ let rec lower_expression ~written_as (ast : Ast.t) : Plan.Logical.t Expression.t
   | Call { name = "only"; arguments } -> lower_only arguments
   | Call { name; _ } ->
       failwith
-        (Printf.sprintf "%s: expected a scalar, got a call to %s" written_as
+        (Printf.sprintf "%s: expected a scalar, got a call to `%s`" written_as
            name)
   | As _ -> reject_as ~written_as
   | Row _ | Relation _ | Positional_relation _ | Row_type _ | Relation_type _ ->
@@ -465,7 +465,7 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
           predicate = lower_expression ~written_as:"join" predicate;
           written_as = "join";
         }
-  | _ -> failwith "join: expected join(left, right, on: predicate)"
+  | _ -> failwith "join: expected `join(left, right, on: predicate)`"
 
 and lower_type arguments : Plan.Logical.t =
   match one_argument ~written_as:"type" arguments with
@@ -483,7 +483,7 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
           table_name = lower_table_name ~written_as:"insert" target;
           source = lower_relation ~written_as:"insert" source;
         }
-  | _ -> failwith "insert: expected insert(source, into: table)"
+  | _ -> failwith "insert: expected `insert(source, into: table)`"
 
 (* A create from a relation or a relation type. Typecheck works out the new
    table's type from either, so lowering doesn't tell them apart. Fails on a

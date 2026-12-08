@@ -226,7 +226,7 @@ let test_lowers_type_of_an_expression () =
 
 let test_rejects_a_call_where_an_expression_is_expected () =
   check_lowering_fails "restrict"
-    "restrict: expected a scalar, got a call to cross"
+    "restrict: expected a scalar, got a call to `cross`"
     (call "restrict"
        [
          positional (Name "users");
@@ -457,12 +457,13 @@ let test_lowers_join_to_a_restricted_cross_product () =
           [ positional users; positional orders; named "on" users_name_is_bob ]))
 
 let test_rejects_join_without_on () =
-  check_lowering_fails "no on" "join: expected join(left, right, on: predicate)"
+  check_lowering_fails "no on"
+    "join: expected `join(left, right, on: predicate)`"
     (call "join" [ positional users; positional orders ])
 
 let test_rejects_join_with_on_unlabelled () =
   check_lowering_fails "unlabelled"
-    "join: expected join(left, right, on: predicate)"
+    "join: expected `join(left, right, on: predicate)`"
     (call "join"
        [ positional users; positional orders; positional users_name_is_bob ])
 
@@ -503,7 +504,8 @@ let test_rejects_insert_into_a_row () =
        ])
 
 let test_rejects_insert_without_into () =
-  check_lowering_fails "no into" "insert: expected insert(source, into: table)"
+  check_lowering_fails "no into"
+    "insert: expected `insert(source, into: table)`"
     (call "insert" [ positional users; positional orders ])
 
 let test_lowers_create_to_a_create_table () =
@@ -570,8 +572,7 @@ let test_rejects_a_row_with_a_repeated_attribute () =
        ])
 
 let test_rejects_a_row_where_an_expression_is_expected () =
-  check_lowering_fails "row predicate"
-    "restrict: expected a scalar, got a row"
+  check_lowering_fails "row predicate" "restrict: expected a scalar, got a row"
     (call "restrict"
        [
          positional users;

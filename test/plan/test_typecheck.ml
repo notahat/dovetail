@@ -1227,6 +1227,26 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
     "restrict: `and` requires bool operands: attribute \"id\" is int64"
     (Typecheck.render error)
 
+let test_boolean_operand_required_puts_a_default_operator_in_backticks () =
+  let error : Typecheck.error =
+    Boolean_operand_required
+      {
+        written_as = "restrict";
+        logical_operator = "and";
+        operand =
+          Default
+            {
+              value = Attribute_reference { qualifier = None; name = "age" };
+              default = Literal (Scalar.Int64 0L);
+            };
+        operand_kind = Int64;
+      }
+  in
+  Alcotest.(check string)
+    "rendered default operand"
+    "restrict: `and` requires bool operands: `??` expression is int64"
+    (Typecheck.render error)
+
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
   let operand : Logical.t Expression.t =
     Attribute_reference { qualifier = None; name = "id" }
@@ -3404,6 +3424,8 @@ let () =
           Alcotest.test_case "and-operand error renders with operator prefix"
             `Quick
             test_boolean_operand_required_and_renders_with_operator_prefix;
+          Alcotest.test_case "puts a default operator in backticks" `Quick
+            test_boolean_operand_required_puts_a_default_operator_in_backticks;
           Alcotest.test_case "non-Bool not operand produces a structured error"
             `Quick
             test_restrict_with_non_bool_not_operand_reports_structured_error;

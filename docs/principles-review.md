@@ -83,7 +83,7 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 - [ ] `Translate.rewrite_point_lookup` builds a `Key_lookup`; call it
   `rewrite_key_lookup`, like its siblings. *(checked)*
-- [ ] Lowering errors missing backticks: `join: expected join(left, right,
+- [x] Lowering errors missing backticks: `join: expected join(left, right,
   on: predicate)`, `insert: expected insert(source, into: table)`,
   `got a call to %s`, and `Typecheck_error`'s `"?? expression"`.
 - [ ] The Marshal limitation has three topic tags: `TODO(catalog-format)`,

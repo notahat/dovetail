@@ -174,7 +174,7 @@ let describe_expression : Logical.t Expression.t -> string = function
   | Exists _ -> "`exists` expression"
   | In _ -> "`in` expression"
   | Only _ -> "`only` expression"
-  | Default _ -> "?? expression"
+  | Default _ -> "`??` expression"
 
 (* Render a comparison operator the way it appears in source. *)
 let render_comparison_operator : Expression.comparison_operator -> string =
