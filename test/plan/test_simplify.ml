@@ -53,7 +53,9 @@ let restrict predicate input : Logical.t =
 let cross left right : Logical.t =
   Cross_product { left; right; written_as = "cross" }
 
-let attribute qualifier name = expression_qualified_attribute ~qualifier ~name
+let attribute qualifier name =
+  expression_qualified_attribute_reference ~qualifier ~name
+
 let equals left right = expression_compare ~left ~operator:Equal ~right
 let users_active = attribute "users" "active"
 let users_admin = attribute "users" "admin"
@@ -68,31 +70,31 @@ let join_condition =
    and the one restrict they merge into. *)
 let unmerged =
   users
-  |> restrict (expression_attribute "active")
-  |> restrict (expression_attribute "admin")
+  |> restrict (expression_attribute_reference "active")
+  |> restrict (expression_attribute_reference "admin")
 
 let merged =
   users
   |> restrict
        (expression_and
-          ~left:(expression_attribute "active")
-          ~right:(expression_attribute "admin"))
+          ~left:(expression_attribute_reference "active")
+          ~right:(expression_attribute_reference "admin"))
 
 let test_merges_two_restricts_with_the_earlier_predicate_first () =
   check_simplifies "one restrict" ~from:unmerged ~expected:merged
 
 let test_merges_three_restricts_in_order () =
   check_simplifies "one restrict"
-    ~from:(unmerged |> restrict (expression_attribute "verified"))
+    ~from:(unmerged |> restrict (expression_attribute_reference "verified"))
     ~expected:
       (users
       |> restrict
            (expression_and
               ~left:
                 (expression_and
-                   ~left:(expression_attribute "active")
-                   ~right:(expression_attribute "admin"))
-              ~right:(expression_attribute "verified")))
+                   ~left:(expression_attribute_reference "active")
+                   ~right:(expression_attribute_reference "admin"))
+              ~right:(expression_attribute_reference "verified")))
 
 let test_merges_restricts_over_a_cross_product () =
   let same_id = equals (attribute "users" "id") (attribute "orders" "id") in
@@ -107,7 +109,7 @@ let test_does_not_merge_restricts_with_an_operator_between_them () =
   let plan =
     Logical.Requalify
       {
-        input = users |> restrict (expression_attribute "active");
+        input = users |> restrict (expression_attribute_reference "active");
         qualifier = "u";
       }
     |> restrict (Exists orders)
@@ -147,12 +149,12 @@ let test_moves_conjuncts_with_bare_names () =
       (cross users orders
       |> restrict
            (expression_and
-              ~left:(expression_attribute "paid")
-              ~right:(expression_attribute "active")))
+              ~left:(expression_attribute_reference "paid")
+              ~right:(expression_attribute_reference "active")))
     ~expected:
       (cross
-         (users |> restrict (expression_attribute "active"))
-         (orders |> restrict (expression_attribute "paid")))
+         (users |> restrict (expression_attribute_reference "active"))
+         (orders |> restrict (expression_attribute_reference "paid")))
 
 let test_moves_a_conjunct_into_a_renamed_side () =
   let renamed : Logical.t = Requalify { input = users; qualifier = "u" } in
@@ -268,7 +270,9 @@ let test_uses_a_renamed_attribute's_name_below_a_project () =
     ~from:(users |> project attributes |> restrict (attribute "users" "paid"))
     ~expected;
   check_simplifies "bare"
-    ~from:(users |> project attributes |> restrict (expression_attribute "paid"))
+    ~from:
+      (users |> project attributes
+      |> restrict (expression_attribute_reference "paid"))
     ~expected
 
 let test_uses_swapped_names_below_a_project () =
@@ -374,7 +378,9 @@ let test_moves_a_conjunct_through_an_as () =
     ~from:(admins |> rename "u" |> restrict (attribute "u" "active"))
     ~expected;
   check_simplifies "bare"
-    ~from:(admins |> rename "u" |> restrict (expression_attribute "active"))
+    ~from:
+      (admins |> rename "u"
+      |> restrict (expression_attribute_reference "active"))
     ~expected
 
 let test_moves_a_conjunct_through_an_as_and_a_project () =
@@ -408,7 +414,10 @@ let test_uses_a_bare_name_below_an_as_for_an_attribute_without_a_qualifier () =
   in
   check_simplifies "bare"
     ~from:(literal |> rename "u" |> restrict (attribute "u" "active"))
-    ~expected:(literal |> restrict (expression_attribute "active") |> rename "u")
+    ~expected:
+      (literal
+      |> restrict (expression_attribute_reference "active")
+      |> rename "u")
 
 let test_does_not_move_a_conjunct_below_a_renamed_table's_as () =
   let check_stays_above_managers label predicate =
@@ -416,7 +425,7 @@ let test_does_not_move_a_conjunct_below_a_renamed_table's_as () =
     check_simplifies label ~from:plan ~expected:plan
   in
   check_stays_above_managers "qualified" (attribute "managers" "active");
-  check_stays_above_managers "bare" (expression_attribute "active")
+  check_stays_above_managers "bare" (expression_attribute_reference "active")
 
 (* Check that a restrict by [predicate] stays above
    [(users | restrict users.admin) as u]. *)
@@ -483,12 +492,13 @@ let test_simplifies_subqueries_in_a_restrict () =
       orders |> restrict (Exists subquery));
   check_simplifies_inside "in" (fun subquery ->
       orders
-      |> restrict (In { value = expression_attribute "user_id"; subquery }));
+      |> restrict
+           (In { value = expression_attribute_reference "user_id"; subquery }));
   check_simplifies_inside "only" (fun subquery ->
       orders
       |> restrict
            (expression_compare
-              ~left:(expression_attribute "user_id")
+              ~left:(expression_attribute_reference "user_id")
               ~operator:Equal ~right:(Only subquery)))
 
 let test_simplifies_subqueries_in_merged_restricts () =

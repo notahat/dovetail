@@ -131,8 +131,7 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
    With two key-equalities, the first becomes the lookup and the other stays
    in the [Filter], which checks it against the row found. That's correct
    even when the two keys disagree. *)
-let rewrite_point_lookup ~translate_predicate ~find_table_kind ~input ~predicate
-    =
+let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
   let* ({ table_name; new_qualifier; key_name } : keyed_scan) =
     keyed_scan ~find_table_kind input
   in
@@ -456,7 +455,7 @@ let rec translate ~find_table_kind (plan : Logical.t) : Physical.t =
   | Restrict { input; predicate } -> (
       let input = translate ~find_table_kind input in
       match
-        rewrite_point_lookup ~translate_predicate ~find_table_kind ~input
+        rewrite_key_lookup ~translate_predicate ~find_table_kind ~input
           ~predicate
       with
       | Some plan -> plan

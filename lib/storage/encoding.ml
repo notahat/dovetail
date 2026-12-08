@@ -21,5 +21,7 @@ let decode_int64_key bytes =
          (String.length bytes));
   signed_to_unsigned_order (String.get_int64_be bytes 0)
 
-let encode_row_value values = Marshal.to_string (values : Scalar.value list) []
-let decode_row_value bytes : Scalar.value list = Marshal.from_string bytes 0
+let encode_non_key_cells values =
+  Marshal.to_string (values : Scalar.value list) []
+
+let decode_non_key_cells bytes : Scalar.value list = Marshal.from_string bytes 0

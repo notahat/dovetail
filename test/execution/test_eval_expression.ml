@@ -80,7 +80,7 @@ let test_equality_on_int64_attribute () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -94,7 +94,7 @@ let test_equality_on_string_attribute () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "name")
+         ~left:(expression_attribute_reference "name")
          ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
@@ -107,7 +107,7 @@ let test_equality_on_bool_attribute () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "active")
+         ~left:(expression_attribute_reference "active")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
@@ -117,7 +117,7 @@ let test_inequality_on_int64_attribute () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -130,7 +130,7 @@ let test_predicate_on_non_first_attribute_uses_correct_position () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "active")
+         ~left:(expression_attribute_reference "active")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Bool false)))
   in
@@ -142,7 +142,7 @@ let test_literal_on_left_and_attribute_on_right () =
       (expression_compare
          ~left:(expression_literal (Scalar.Int64 3L))
          ~operator:Equal
-         ~right:(expression_attribute "id"))
+         ~right:(expression_attribute_reference "id"))
   in
   Alcotest.(check row_list_testable)
     "row is Carol's"
@@ -154,9 +154,9 @@ let test_attribute_equals_attribute_on_users_finds_no_matches () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "name")
+         ~left:(expression_attribute_reference "name")
          ~operator:Equal
-         ~right:(expression_attribute "email"))
+         ~right:(expression_attribute_reference "email"))
   in
   Alcotest.(check row_list_testable) "no rows" [] matched
 
@@ -165,9 +165,9 @@ let test_attribute_equals_attribute_on_orders_finds_self_referential_rows () =
   let matched =
     filter_orders
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Equal
-         ~right:(expression_attribute "user_id"))
+         ~right:(expression_attribute_reference "user_id"))
   in
   Alcotest.(check row_list_testable)
     "single row where id = user_id"
@@ -179,9 +179,9 @@ let test_attribute_inequality_on_orders () =
   let matched =
     filter_orders
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Not_equal
-         ~right:(expression_attribute "user_id"))
+         ~right:(expression_attribute_reference "user_id"))
   in
   Alcotest.(check int) "five rows with id <> user_id" 5 (List.length matched)
 
@@ -189,7 +189,7 @@ let test_int64_less_than_yields_lower_subset () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Less
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -202,7 +202,7 @@ let test_int64_less_or_equal_yields_lower_inclusive () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Less_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -215,7 +215,7 @@ let test_int64_greater_than_yields_upper_subset () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Greater
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -228,7 +228,7 @@ let test_int64_greater_or_equal_yields_upper_inclusive () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Greater_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -243,7 +243,7 @@ let test_string_greater_or_equal_orders_lexicographically () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "name")
+         ~left:(expression_attribute_reference "name")
          ~operator:Greater_equal
          ~right:(expression_literal (Scalar.String "C")))
   in
@@ -256,7 +256,7 @@ let test_string_less_than_orders_lexicographically () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_attribute "name")
+         ~left:(expression_attribute_reference "name")
          ~operator:Less
          ~right:(expression_literal (Scalar.String "C")))
   in
@@ -272,7 +272,7 @@ let test_bare_bool_attribute_resolves_as_predicate () =
   let evaluator =
     Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       users_row_kind
-      (expression_attribute "active")
+      (expression_attribute_reference "active")
   in
   let verdicts = List.map evaluator users_rows in
   Alcotest.(check (list bool))
@@ -298,7 +298,9 @@ let test_qualified_attribute_resolves_identically_to_unqualified () =
   let matched =
     filter_users
       (expression_compare
-         ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+         ~left:
+           (expression_qualified_attribute_reference ~qualifier:"users"
+              ~name:"id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -313,10 +315,10 @@ let test_and_returns_intersection () =
       (expression_and
          ~left:
            (expression_compare
-              ~left:(expression_attribute "id")
+              ~left:(expression_attribute_reference "id")
               ~operator:Greater
               ~right:(expression_literal (Scalar.Int64 1L)))
-         ~right:(expression_attribute "active"))
+         ~right:(expression_attribute_reference "active"))
   in
   (* id > 1 and active: ids 3 (Carol, active) and 4 (Dave, active). Id 2 is
      active=false; id 5 is active=false. *)
@@ -331,12 +333,12 @@ let test_or_returns_union () =
       (expression_or
          ~left:
            (expression_compare
-              ~left:(expression_attribute "name")
+              ~left:(expression_attribute_reference "name")
               ~operator:Equal
               ~right:(expression_literal (Scalar.String "Alice")))
          ~right:
            (expression_compare
-              ~left:(expression_attribute "name")
+              ~left:(expression_attribute_reference "name")
               ~operator:Equal
               ~right:(expression_literal (Scalar.String "Bob"))))
   in
@@ -353,7 +355,7 @@ let test_and_short_circuits_on_false_left () =
   let predicate =
     expression_and
       ~left:(expression_literal (Scalar.Bool false))
-      ~right:(expression_attribute "active")
+      ~right:(expression_attribute_reference "active")
   in
   let evaluator =
     Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
@@ -370,7 +372,7 @@ let test_or_short_circuits_on_true_left () =
   let predicate =
     expression_or
       ~left:(expression_literal (Scalar.Bool true))
-      ~right:(expression_attribute "active")
+      ~right:(expression_attribute_reference "active")
   in
   let evaluator =
     Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
@@ -382,7 +384,9 @@ let test_or_short_circuits_on_true_left () =
     (evaluator too_short_to_contain_active)
 
 let test_not_inverts_a_bool_attribute () =
-  let matched = filter_users (expression_not (expression_attribute "active")) in
+  let matched =
+    filter_users (expression_not (expression_attribute_reference "active"))
+  in
   Alcotest.(check row_list_testable)
     "Bob and Eve (not active)"
     [ List.nth users_rows 1; List.nth users_rows 4 ]
@@ -391,7 +395,8 @@ let test_not_inverts_a_bool_attribute () =
 let test_double_not_is_identity () =
   let matched =
     filter_users
-      (expression_not (expression_not (expression_attribute "active")))
+      (expression_not
+         (expression_not (expression_attribute_reference "active")))
   in
   Alcotest.(check row_list_testable)
     "active rows (not not active)"
@@ -413,9 +418,11 @@ let test_a_qualified_name_reads_an_enclosing_row () =
   let matched =
     filter_orders_inside_alice
       (expression_compare
-         ~left:(expression_attribute "user_id")
+         ~left:(expression_attribute_reference "user_id")
          ~operator:Equal
-         ~right:(expression_qualified_attribute ~qualifier:"users" ~name:"id"))
+         ~right:
+           (expression_qualified_attribute_reference ~qualifier:"users"
+              ~name:"id"))
   in
   let alices_orders =
     List.filter (fun row -> row.(1) = Scalar.Int64 1L) orders_rows
@@ -426,7 +433,7 @@ let test_a_bare_name_reads_the_innermost_row () =
   let matched =
     filter_orders_inside_alice
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 2L)))
   in
@@ -471,7 +478,7 @@ let test_exists_keeps_the_enclosing_rows_outside_the_current_row () =
 let id_in_subquery : Plan.Physical.expression =
   In
     {
-      value = expression_attribute "id";
+      value = expression_attribute_reference "id";
       subquery = physical_subquery (Full_scan { table_name = "ids" });
     }
 
@@ -509,7 +516,7 @@ let test_in_runs_its_subquery_inside_the_current_row () =
 (* [id = only(...)], over users. The stand-in runners ignore the plan. *)
 let id_is_only_subquery : Plan.Physical.expression =
   expression_compare
-    ~left:(expression_attribute "id")
+    ~left:(expression_attribute_reference "id")
     ~operator:Equal
     ~right:(Only (physical_subquery (Full_scan { table_name = "ids" })))
 
@@ -597,7 +604,7 @@ let one_id _enclosing = [ [| Scalar.Int64 2L |] ]
 (* [id = only(orders)], with the subquery marked [runs]. *)
 let id_is_only_orders runs : Plan.Physical.expression =
   expression_compare
-    ~left:(expression_attribute "id")
+    ~left:(expression_attribute_reference "id")
     ~operator:Equal
     ~right:(Only (orders_subquery runs))
 
@@ -713,7 +720,11 @@ let test_a_new_closure_sees_new_enclosing_rows () =
 
 (* [id in (orders)], with the subquery marked [runs]. *)
 let id_in_orders runs : Plan.Physical.expression =
-  In { value = expression_attribute "id"; subquery = orders_subquery runs }
+  In
+    {
+      value = expression_attribute_reference "id";
+      subquery = orders_subquery runs;
+    }
 
 let ids_one_and_three _enclosing = [ [| Scalar.Int64 1L |]; [| Int64 3L |] ]
 
@@ -819,7 +830,7 @@ let test_none_equals_none () =
     [ List.nth phones_rows 1 ]
     (filter_phones
        (expression_compare
-          ~left:(expression_attribute "phone")
+          ~left:(expression_attribute_reference "phone")
           ~operator:Equal
           ~right:(expression_literal Scalar.None)))
 
@@ -829,14 +840,14 @@ let test_a_value_differs_from_none () =
     [ List.nth phones_rows 1 ]
     (filter_phones
        (expression_compare
-          ~left:(expression_attribute "phone")
+          ~left:(expression_attribute_reference "phone")
           ~operator:Not_equal
           ~right:(expression_literal (Scalar.String "555"))))
 
 let phone_or_empty : Plan.Physical.expression =
   Default
     {
-      value = expression_attribute "phone";
+      value = expression_attribute_reference "phone";
       default = expression_literal (Scalar.String "");
     }
 

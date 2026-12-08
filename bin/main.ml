@@ -107,7 +107,7 @@ let choose_reader () =
 let run_session (options : Frontend.Cli.options) environment =
   if Unix.isatty Unix.stdout then
     Frontend.Section_title.enable_styling Format.std_formatter;
-  if options.demo_data then Frontend.Demo_data.run environment;
+  if options.load_demo_data then Frontend.Demo_data.run environment;
   let read_line, record_query = choose_reader () in
   Frontend.Repl.run ~show_logical:options.show_logical
     ~show_physical:options.show_physical ~surface:options.surface ~record_query

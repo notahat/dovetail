@@ -23,7 +23,7 @@ let test_scan_requires_read_access () =
 let test_restrict_over_scan_requires_read_access () =
   let predicate =
     expression_compare
-      ~left:(expression_attribute "id")
+      ~left:(expression_attribute_reference "id")
       ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 1L))
   in
@@ -97,15 +97,18 @@ let orders_scan : Logical.t =
 
 let id_equals_three =
   expression_compare
-    ~left:(expression_attribute "id")
+    ~left:(expression_attribute_reference "id")
     ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let users_id_equals_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+    ~left:
+      (expression_qualified_attribute_reference ~qualifier:"users" ~name:"id")
     ~operator:Equal
-    ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
+    ~right:
+      (expression_qualified_attribute_reference ~qualifier:"orders"
+         ~name:"user_id")
 
 let test_scan_renders_with_table_name () =
   Alcotest.(check string)

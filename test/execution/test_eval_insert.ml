@@ -264,8 +264,8 @@ let test_insert_reads_its_source_before_writing () =
               predicate =
                 expression_compare
                   ~left:
-                    (expression_qualified_attribute ~qualifier:"orders"
-                       ~name:"id")
+                    (expression_qualified_attribute_reference
+                       ~qualifier:"orders" ~name:"id")
                   ~operator:Equal
                   ~right:(expression_literal (Scalar.Int64 100L));
             }))

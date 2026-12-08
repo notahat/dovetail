@@ -94,22 +94,26 @@ let test_attribute_references_lists_attributes_left_to_right () =
     (Or
        ( Compare
            {
-             left = expression_qualified_attribute ~qualifier:"users" ~name:"id";
+             left =
+               expression_qualified_attribute_reference ~qualifier:"users"
+                 ~name:"id";
              operator = Equal;
-             right = expression_attribute "user_id";
+             right = expression_attribute_reference "user_id";
            },
          And
-           ( Not (expression_attribute "active"),
-             expression_qualified_attribute ~qualifier:"orders" ~name:"amount"
-           ) ))
+           ( Not (expression_attribute_reference "active"),
+             expression_qualified_attribute_reference ~qualifier:"orders"
+               ~name:"amount" ) ))
 
 let test_attribute_references_keeps_repeated_attributes () =
   check_attribute_references "both references" [ "active"; "active" ]
-    (And (expression_attribute "active", Not (expression_attribute "active")))
+    (And
+       ( expression_attribute_reference "active",
+         Not (expression_attribute_reference "active") ))
 
 let test_attribute_references_includes_an_in_value () =
   check_attribute_references "the value's attribute" [ "id" ]
-    (In { value = expression_attribute "id"; subquery = 1 })
+    (In { value = expression_attribute_reference "id"; subquery = 1 })
 
 let test_attribute_references_is_empty_without_direct_attributes () =
   check_attribute_references "no attributes" []
@@ -131,17 +135,19 @@ let test_map_attributes_maps_every_attribute () =
     Or
       ( Compare
           {
-            left = expression_qualified_attribute ~qualifier:"users" ~name:"id";
+            left =
+              expression_qualified_attribute_reference ~qualifier:"users"
+                ~name:"id";
             operator = Less;
-            right = expression_attribute "user_id";
+            right = expression_attribute_reference "user_id";
           },
         And
-          ( Not (expression_attribute "active"),
+          ( Not (expression_attribute_reference "active"),
             Compare
               {
                 left = Literal (Scalar.Int64 1L);
                 operator = Equal;
-                right = expression_attribute "amount";
+                right = expression_attribute_reference "amount";
               } ) )
   in
   Alcotest.(check string)
@@ -158,7 +164,9 @@ let test_map_attributes_can_swap_two_names () =
     | _ -> reference
   in
   let expression : int Expression.t =
-    And (expression_attribute "active", Not (expression_attribute "admin"))
+    And
+      ( expression_attribute_reference "active",
+        Not (expression_attribute_reference "admin") )
   in
   Alcotest.(check string)
     "each name becomes the other" "admin and not active"
@@ -166,7 +174,7 @@ let test_map_attributes_can_swap_two_names () =
 
 let test_map_attributes_maps_an_in_value () =
   let expression : int Expression.t =
-    In { value = expression_attribute "id"; subquery = 1 }
+    In { value = expression_attribute_reference "id"; subquery = 1 }
   in
   Alcotest.(check string)
     "the value's attribute is mapped" "t.id in (...)"
@@ -181,7 +189,8 @@ let test_map_attributes_keeps_subqueries () =
           {
             left = Only 2;
             operator = Equal;
-            right = In { value = expression_attribute "id"; subquery = 3 };
+            right =
+              In { value = expression_attribute_reference "id"; subquery = 3 };
           } )
   in
   let mapped = Expression.map_attribute_references qualify_with_t expression in

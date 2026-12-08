@@ -142,7 +142,7 @@ let test_reads_its_source_before_creating_the_table () =
               input = Tables;
               predicate =
                 expression_compare
-                  ~left:(expression_attribute "name")
+                  ~left:(expression_attribute_reference "name")
                   ~operator:Equal
                   ~right:(expression_literal (Scalar.String "snapshot"));
             }))

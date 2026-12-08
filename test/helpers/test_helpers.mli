@@ -11,7 +11,7 @@
     - Fixture-row constants matching what {!Fixture.populate_if_empty} writes,
       for tests that need to compare query results against a single shared
       expectation.
-    - [Expression.t] constructors ({!expression_attribute},
+    - [Expression.t] constructors ({!expression_attribute_reference},
       {!expression_compare}, …) that read close to the expression's source form
       at the call site.
     - Pipeline-integration helpers ({!with_query_result}, {!with_query_failure})
@@ -133,10 +133,10 @@ val qualified_row_attribute_reference :
   qualifier:string -> name:string -> Row.attribute_reference
 (** Build a qualified [Row.attribute_reference]. *)
 
-val expression_attribute : string -> _ Expression.t
+val expression_attribute_reference : string -> _ Expression.t
 (** An [Expression.t] referring to a bare (unqualified) attribute. *)
 
-val expression_qualified_attribute :
+val expression_qualified_attribute_reference :
   qualifier:string -> name:string -> _ Expression.t
 (** An [Expression.t] referring to a qualified attribute. *)
 

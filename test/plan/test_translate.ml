@@ -36,7 +36,7 @@ let test_pipeline_yields_fixture_rows () =
 
 let id_equals_three =
   expression_compare
-    ~left:(expression_attribute "id")
+    ~left:(expression_attribute_reference "id")
     ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
@@ -166,9 +166,12 @@ let test_cross_product_translates_to_physical_cross_product () =
 (* With no equality, neither a key lookup join nor a hash join applies. *)
 let users_id_less_than_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+    ~left:
+      (expression_qualified_attribute_reference ~qualifier:"users" ~name:"id")
     ~operator:Less
-    ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
+    ~right:
+      (expression_qualified_attribute_reference ~qualifier:"orders"
+         ~name:"user_id")
 
 let test_restrict_over_cross_product_translates_to_nested_loop_join () =
   let logical =

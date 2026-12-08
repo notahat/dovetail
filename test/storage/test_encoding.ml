@@ -51,13 +51,13 @@ let test_row_value_round_trip () =
   let values : Scalar.value list =
     [ Int64 42L; String "hello"; Bool true; Int64 (-1L); Bool false ]
   in
-  let encoded = Encoding.encode_row_value values in
-  let decoded = Encoding.decode_row_value encoded in
+  let encoded = Encoding.encode_non_key_cells values in
+  let decoded = Encoding.decode_non_key_cells encoded in
   Alcotest.(check bool) "decoded equals original" true (decoded = values)
 
 let test_row_value_round_trip_empty () =
-  let encoded = Encoding.encode_row_value [] in
-  let decoded = Encoding.decode_row_value encoded in
+  let encoded = Encoding.encode_non_key_cells [] in
+  let decoded = Encoding.decode_non_key_cells encoded in
   Alcotest.(check bool) "empty list round-trips" true (decoded = [])
 
 let () =
@@ -74,7 +74,7 @@ let () =
           Alcotest.test_case "decoding rejects inputs of the wrong length"
             `Quick test_decode_int64_key_rejects_wrong_length;
         ] );
-      ( "row value",
+      ( "non-key cells",
         [
           Alcotest.test_case "round-trips a mixed list" `Quick
             test_row_value_round_trip;

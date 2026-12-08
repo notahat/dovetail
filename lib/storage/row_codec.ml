@@ -21,9 +21,9 @@ let encode_key = function
 
 let decode_row kind (key_bytes, value_bytes) =
   let key_values = [ Scalar.Int64 (Encoding.decode_int64_key key_bytes) ] in
-  let non_key_values = Encoding.decode_row_value value_bytes in
+  let non_key_values = Encoding.decode_non_key_cells value_bytes in
   Relation.assemble_row kind ~key_values ~non_key_values
 
 let encode_row kind row =
   let key_values, non_key_values = Relation.split_row kind row in
-  (encode_key key_values, Encoding.encode_row_value non_key_values)
+  (encode_key key_values, Encoding.encode_non_key_cells non_key_values)

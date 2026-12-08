@@ -49,9 +49,12 @@ let always_false_predicate =
 
 let users_join_orders_on_id_predicate =
   expression_compare
-    ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+    ~left:
+      (expression_qualified_attribute_reference ~qualifier:"users" ~name:"id")
     ~operator:Equal
-    ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
+    ~right:
+      (expression_qualified_attribute_reference ~qualifier:"orders"
+         ~name:"user_id")
 
 let nested_loop_join_plan predicate : Plan.Physical.t =
   Nested_loop_join
@@ -133,10 +136,11 @@ let order_is_wanted : Plan.Physical.expression =
                 };
             predicate =
               expression_compare
-                ~left:(expression_attribute "wanted")
+                ~left:(expression_attribute_reference "wanted")
                 ~operator:Equal
                 ~right:
-                  (expression_qualified_attribute ~qualifier:"orders" ~name:"id");
+                  (expression_qualified_attribute_reference ~qualifier:"orders"
+                     ~name:"id");
           }))
 
 let test_nested_loop_join_runs_a_subquery_inside_each_pair () =

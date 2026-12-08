@@ -27,7 +27,9 @@ let scan table_name : Logical.t = Scan { table_name; written_as = "scan" }
 let restrict input predicate : Logical.t =
   Restrict { input; predicate; written_as = "restrict" }
 
-let qualified qualifier name = expression_qualified_attribute ~qualifier ~name
+let qualified qualifier name =
+  expression_qualified_attribute_reference ~qualifier ~name
+
 let equal left right = expression_compare ~left ~operator:Equal ~right
 let one = expression_literal (Scalar.Int64 1L)
 

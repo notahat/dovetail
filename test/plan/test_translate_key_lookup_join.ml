@@ -387,11 +387,15 @@ let test_multiple_key_equalities_pick_the_first_conjunct () =
   let users_id_equals_admins_level =
     expression_compare ~left:(Attribute_reference users_id_attribute)
       ~operator:Equal
-      ~right:(expression_qualified_attribute ~qualifier:"admins" ~name:"level")
+      ~right:
+        (expression_qualified_attribute_reference ~qualifier:"admins"
+           ~name:"level")
   in
   let users_active_equals_admins_id =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"active")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"users"
+           ~name:"active")
       ~operator:Equal ~right:(Attribute_reference admins_id_attribute)
   in
   let predicate =
@@ -436,10 +440,12 @@ let test_nested_and_tree_flattens_before_partitioning () =
      folds the key-eq, leaving [r1 and r2] in the residual. The residual
      conjuncts rebuild left-associatively, mirroring the parser's
      and-chains. *)
-  let r1 = expression_attribute "active" in
+  let r1 = expression_attribute_reference "active" in
   let r2 =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"amount")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"orders"
+           ~name:"amount")
       ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -483,7 +489,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
      trailing position. The partition walk finds the key-eq wherever it
      sits, so the resulting plan is identical to the leading-key-eq
      version (residual conjuncts otherwise preserve order). *)
-  let residual = expression_attribute "active" in
+  let residual = expression_attribute_reference "active" in
   let predicate =
     expression_and ~left:residual ~right:users_id_equals_orders_user_id
   in
@@ -522,7 +528,7 @@ let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
      in a wrapping Filter. (The bare [active] reference is resolved
      against the join's combined row kind at eval time, the same way the
      pre-fold Nested_loop_join would have resolved it.) *)
-  let residual = expression_attribute "active" in
+  let residual = expression_attribute_reference "active" in
   let predicate =
     expression_and ~left:users_id_equals_orders_user_id ~right:residual
   in
@@ -569,7 +575,9 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
      would silently change performance. *)
   let amount_greater_than_five =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"amount")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"orders"
+           ~name:"amount")
       ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -633,7 +641,9 @@ let test_conjunction_with_no_key_equality_falls_back () =
   in
   let conjunct_b =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"amount")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"orders"
+           ~name:"amount")
       ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -688,7 +698,8 @@ let users_cross_orders_where predicate : Logical.t =
 
 let orders_id_equals_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
+    ~left:
+      (expression_qualified_attribute_reference ~qualifier:"orders" ~name:"id")
     ~operator:Equal ~right:(Attribute_reference orders_user_id_attribute)
 
 let test_an_equality_within_the_inner_side_falls_back () =
@@ -713,10 +724,12 @@ let test_an_equality_with_an_enclosing_row_falls_back () =
      row, which neither side of the cross product holds. *)
   let predicate =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"orders" ~name:"id")
       ~operator:Equal
       ~right:
-        (expression_qualified_attribute ~qualifier:"customers" ~name:"order_id")
+        (expression_qualified_attribute_reference ~qualifier:"customers"
+           ~name:"order_id")
   in
   let physical =
     Translate.translate ~find_table_kind:users_and_orders_catalog
@@ -761,23 +774,23 @@ let join_on condition left right : Logical.t =
 let users : Logical.t = Scan { table_name = "users"; written_as = "scan" }
 let orders : Logical.t = Scan { table_name = "orders"; written_as = "scan" }
 let admins : Logical.t = Scan { table_name = "admins"; written_as = "scan" }
-let active = expression_attribute "active"
+let active = expression_attribute_reference "active"
 
 let amount_over_five =
   expression_compare
-    ~left:(expression_attribute "amount")
+    ~left:(expression_attribute_reference "amount")
     ~operator:Greater
     ~right:(expression_literal (Scalar.Int64 5L))
 
 let level_over_three =
   expression_compare
-    ~left:(expression_attribute "level")
+    ~left:(expression_attribute_reference "level")
     ~operator:Greater
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let id_equals_one =
   expression_compare
-    ~left:(expression_attribute "id")
+    ~left:(expression_attribute_reference "id")
     ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 1L))
 
@@ -837,7 +850,9 @@ let test_an_unfiltered_inner_is_preferred () =
 let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
   let users_name_equals_admins_id =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"name")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"users"
+           ~name:"name")
       ~operator:Equal ~right:(Attribute_reference admins_id_attribute)
   in
   let admins_level_attribute =
@@ -1017,7 +1032,9 @@ let test_a_renamed_table_can_be_the_inner () =
     physical
 
 let test_a_renamed_and_filtered_table_can_be_the_inner () =
-  let u_active = expression_qualified_attribute ~qualifier:"u" ~name:"active" in
+  let u_active =
+    expression_qualified_attribute_reference ~qualifier:"u" ~name:"active"
+  in
   let physical =
     Translate.translate ~find_table_kind:users_and_orders_catalog
       (join_on u_id_equals_orders_user_id

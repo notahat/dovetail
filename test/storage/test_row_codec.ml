@@ -20,7 +20,7 @@ let users_kind : Relation.kind =
 let test_decode_row_round_trips_a_users_row () =
   let key_bytes = Encoding.encode_int64_key 7L in
   let value_bytes =
-    Encoding.encode_row_value
+    Encoding.encode_non_key_cells
       [
         Scalar.String "Alice";
         Scalar.String "alice@example.com";

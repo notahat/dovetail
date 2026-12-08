@@ -47,7 +47,7 @@ let users_catalog_with kind table_name =
 
 let id_equals_int64_literal value =
   expression_compare
-    ~left:(expression_attribute "id")
+    ~left:(expression_attribute_reference "id")
     ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 value))
 
@@ -74,7 +74,7 @@ let test_mirrored_key_equality_literal_folds () =
       (expression_compare
          ~left:(expression_literal (Scalar.Int64 5L))
          ~operator:Equal
-         ~right:(expression_attribute "id"))
+         ~right:(expression_attribute_reference "id"))
   in
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
@@ -86,7 +86,9 @@ let test_qualified_key_attribute_folds () =
   let logical =
     scan_users_restricted_by
       (expression_compare
-         ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+         ~left:
+           (expression_qualified_attribute_reference ~qualifier:"users"
+              ~name:"id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 5L)))
   in
@@ -102,7 +104,8 @@ let test_mis_qualified_key_attribute_does_not_fold () =
      scanned table's key, so the predicate stays as a Filter. *)
   let predicate =
     expression_compare
-      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
+      ~left:
+        (expression_qualified_attribute_reference ~qualifier:"orders" ~name:"id")
       ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -120,7 +123,7 @@ let test_non_int64_literal_on_key_does_not_fold () =
      a non-int64 literal into Key_lookup's [int64 key] attribute. *)
   let predicate =
     expression_compare
-      ~left:(expression_attribute "id")
+      ~left:(expression_attribute_reference "id")
       ~operator:Equal
       ~right:(expression_literal (Scalar.String "five"))
   in
@@ -135,7 +138,7 @@ let test_non_int64_literal_on_key_does_not_fold () =
 let test_non_key_attribute_equality_does_not_fold () =
   let predicate =
     expression_compare
-      ~left:(expression_attribute "name")
+      ~left:(expression_attribute_reference "name")
       ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
@@ -150,7 +153,7 @@ let test_non_key_attribute_equality_does_not_fold () =
 let test_key_inequality_does_not_fold () =
   let predicate =
     expression_compare
-      ~left:(expression_attribute "id")
+      ~left:(expression_attribute_reference "id")
       ~operator:Not_equal
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -165,7 +168,7 @@ let test_key_inequality_does_not_fold () =
 let test_key_ordering_comparison_does_not_fold () =
   let predicate =
     expression_compare
-      ~left:(expression_attribute "id")
+      ~left:(expression_attribute_reference "id")
       ~operator:Less
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -183,7 +186,7 @@ let test_key_equality_with_residual_conjunct_folds () =
   let predicate =
     expression_and
       ~left:(id_equals_int64_literal 5L)
-      ~right:(expression_attribute "active")
+      ~right:(expression_attribute_reference "active")
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
@@ -192,7 +195,7 @@ let test_key_equality_with_residual_conjunct_folds () =
     (Physical.Filter
        {
          input = Physical.Key_lookup { table_name = "users"; key = 5L };
-         predicate = expression_attribute "active";
+         predicate = expression_attribute_reference "active";
        })
     physical
 
@@ -201,7 +204,7 @@ let test_residual_then_key_equality_folds () =
      The partitioning has to find it regardless of position. *)
   let predicate =
     expression_and
-      ~left:(expression_attribute "active")
+      ~left:(expression_attribute_reference "active")
       ~right:(id_equals_int64_literal 5L)
   in
   let logical = scan_users_restricted_by predicate in
@@ -211,7 +214,7 @@ let test_residual_then_key_equality_folds () =
     (Physical.Filter
        {
          input = Physical.Key_lookup { table_name = "users"; key = 5L };
-         predicate = expression_attribute "active";
+         predicate = expression_attribute_reference "active";
        })
     physical
 
@@ -242,7 +245,7 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
      [name = "Alice" and active] (left-associative). *)
   let name_equals_alice =
     expression_compare
-      ~left:(expression_attribute "name")
+      ~left:(expression_attribute_reference "name")
       ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
@@ -252,13 +255,13 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
         (expression_and
            ~left:(id_equals_int64_literal 5L)
            ~right:name_equals_alice)
-      ~right:(expression_attribute "active")
+      ~right:(expression_attribute_reference "active")
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   let expected_residual =
     expression_and ~left:name_equals_alice
-      ~right:(expression_attribute "active")
+      ~right:(expression_attribute_reference "active")
   in
   Alcotest.(check physical_testable)
     "Filter(name = \"Alice\" and active, Key_lookup(users, 5))"
@@ -276,13 +279,13 @@ let test_right_associative_nesting_flattens () =
      found. *)
   let name_equals_alice =
     expression_compare
-      ~left:(expression_attribute "name")
+      ~left:(expression_attribute_reference "name")
       ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
     expression_and
-      ~left:(expression_attribute "active")
+      ~left:(expression_attribute_reference "active")
       ~right:
         (expression_and
            ~left:(id_equals_int64_literal 5L)
@@ -292,7 +295,7 @@ let test_right_associative_nesting_flattens () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   let expected_residual =
     expression_and
-      ~left:(expression_attribute "active")
+      ~left:(expression_attribute_reference "active")
       ~right:name_equals_alice
   in
   Alcotest.(check physical_testable)
@@ -309,13 +312,13 @@ let test_conjunction_with_no_key_equality_does_not_fold () =
      keep the original predicate intact for [Filter (Full_scan ...)]. *)
   let name_equals_alice =
     expression_compare
-      ~left:(expression_attribute "name")
+      ~left:(expression_attribute_reference "name")
       ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
     expression_and ~left:name_equals_alice
-      ~right:(expression_attribute "active")
+      ~right:(expression_attribute_reference "active")
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
@@ -419,7 +422,7 @@ let renamed_users_restricted_by predicate : Logical.t =
 
 let qualified_id_equals_five qualifier =
   expression_compare
-    ~left:(expression_qualified_attribute ~qualifier ~name:"id")
+    ~left:(expression_qualified_attribute_reference ~qualifier ~name:"id")
     ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 5L))
 
@@ -441,7 +444,9 @@ let test_renamed_table's_bare_key_folds () =
 
 (* The other conjuncts use the new name, so they can't go below the rename. *)
 let test_renamed_table's_other_conjuncts_stay_above_the_rename () =
-  let u_active = expression_qualified_attribute ~qualifier:"u" ~name:"active" in
+  let u_active =
+    expression_qualified_attribute_reference ~qualifier:"u" ~name:"active"
+  in
   let logical =
     renamed_users_restricted_by
       (expression_and ~left:u_active ~right:(qualified_id_equals_five "u"))

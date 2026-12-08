@@ -1,7 +1,7 @@
 type options = {
   show_logical : bool;
   show_physical : bool;
-  demo_data : bool;
+  load_demo_data : bool;
   surface : Repl.surface;
   environment_path : string;
 }
@@ -15,7 +15,7 @@ let default_options =
   {
     show_logical = false;
     show_physical = false;
-    demo_data = false;
+    load_demo_data = false;
     surface = `Ra;
     environment_path = default_environment_path;
   }
@@ -26,7 +26,7 @@ let option_flags =
   [
     ("--show-logical", fun options -> { options with show_logical = true });
     ("--show-physical", fun options -> { options with show_physical = true });
-    ("--demo-data", fun options -> { options with demo_data = true });
+    ("--demo-data", fun options -> { options with load_demo_data = true });
     ("--sql", fun options -> { options with surface = `Sql });
   ]
 

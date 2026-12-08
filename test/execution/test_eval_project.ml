@@ -99,7 +99,7 @@ let test_project_then_filter () =
                 };
             predicate =
               expression_compare
-                ~left:(expression_attribute "active")
+                ~left:(expression_attribute_reference "active")
                 ~operator:Equal
                 ~right:(expression_literal (Scalar.Bool true));
           }
@@ -124,7 +124,7 @@ let test_filter_then_project () =
         input = users_full_scan;
         predicate =
           expression_compare
-            ~left:(expression_attribute "active")
+            ~left:(expression_attribute_reference "active")
             ~operator:Equal
             ~right:(expression_literal (Scalar.Bool true));
       }

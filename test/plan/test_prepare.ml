@@ -35,7 +35,7 @@ let test_translates_a_valid_plan () =
 let test_reads_table_kinds_from_the_catalog () =
   let id_is_one =
     expression_compare
-      ~left:(expression_attribute "id")
+      ~left:(expression_attribute_reference "id")
       ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 1L))
   in

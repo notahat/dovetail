@@ -61,7 +61,7 @@ let only_bobs_name : Plan.Physical.t =
                      input = Full_scan { table_name = "users" };
                      predicate =
                        expression_compare
-                         ~left:(expression_attribute "id")
+                         ~left:(expression_attribute_reference "id")
                          ~operator:Equal
                          ~right:(expression_literal (Int64 2L));
                    };

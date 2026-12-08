@@ -140,7 +140,7 @@ let test_key_lookup_join_drops_rows_the_inner_predicate_rejects () =
   let _kind, rows =
     evaluate_against_fixture
       (filtered_key_lookup_join_plan ~inner_position:`Left
-         (expression_attribute "active"))
+         (expression_attribute_reference "active"))
   in
   let expected =
     List.filteri
@@ -157,7 +157,7 @@ let test_key_lookup_join_inner_predicate_bare_name_is_the_inner's () =
     evaluate_against_fixture
       (filtered_key_lookup_join_plan ~inner_position:`Right
          (expression_compare
-            ~left:(expression_attribute "id")
+            ~left:(expression_attribute_reference "id")
             ~operator:Greater
             ~right:(expression_literal (Scalar.Int64 2L))))
   in
@@ -184,13 +184,13 @@ let user_ordered_cake : Plan.Physical.expression =
                      ~left:(Attribute_reference orders_user_id_attribute)
                      ~operator:Equal
                      ~right:
-                       (expression_qualified_attribute ~qualifier:"users"
-                          ~name:"id"))
+                       (expression_qualified_attribute_reference
+                          ~qualifier:"users" ~name:"id"))
                 ~right:
                   (expression_compare
                      ~left:
-                       (expression_qualified_attribute ~qualifier:"orders"
-                          ~name:"description")
+                       (expression_qualified_attribute_reference
+                          ~qualifier:"orders" ~name:"description")
                      ~operator:Equal
                      ~right:(expression_literal (Scalar.String "Cake")));
           }))
@@ -216,7 +216,9 @@ let test_key_lookup_join_inner_predicate_sees_enclosing_rows () =
   let join =
     filtered_key_lookup_join_plan ~inner_position:`Left
       (expression_compare
-         ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+         ~left:
+           (expression_qualified_attribute_reference ~qualifier:"users"
+              ~name:"id")
          ~operator:Equal ~right:(Attribute_reference orders_id_attribute))
   in
   let _kind, rows =
@@ -240,7 +242,7 @@ let renamed_key_lookup_join_plan ?inner_predicate () : Plan.Physical.t =
     ~inner_position:`Left
     (Full_scan { table_name = "orders" })
 
-let u_id = expression_qualified_attribute ~qualifier:"u" ~name:"id"
+let u_id = expression_qualified_attribute_reference ~qualifier:"u" ~name:"id"
 
 let test_key_lookup_join_inner_qualifier_renames_only_the_inner () =
   let kind, rows = evaluate_against_fixture (renamed_key_lookup_join_plan ()) in
@@ -282,7 +284,8 @@ let test_key_lookup_join_inner_predicate_uses_the_inner_qualifier () =
 let test_key_lookup_join_inner_qualifier_hides_the_table_name () =
   let inner_predicate =
     expression_compare ~left:u_id ~operator:Equal
-      ~right:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+      ~right:
+        (expression_qualified_attribute_reference ~qualifier:"users" ~name:"id")
   in
   let join = renamed_key_lookup_join_plan ~inner_predicate () in
   let _kind, rows =

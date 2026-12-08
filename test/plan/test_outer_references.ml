@@ -23,7 +23,9 @@ let catalog = function
 
 let scan table_name : Physical.t = Full_scan { table_name }
 let filter input predicate : Physical.t = Filter { input; predicate }
-let qualified qualifier name = expression_qualified_attribute ~qualifier ~name
+
+let qualified qualifier name =
+  expression_qualified_attribute_reference ~qualifier ~name
 
 (* [left = right], for predicates whose only interest is their names. *)
 let equal left right = expression_compare ~left ~operator:Equal ~right
@@ -39,7 +41,8 @@ let check_outer_references label expected plan =
 
 let test_a_bare_name_is_not_an_outer_reference () =
   check_outer_references "no outer references" []
-    (filter (scan "orders") (equal (expression_attribute "user_id") one))
+    (filter (scan "orders")
+       (equal (expression_attribute_reference "user_id") one))
 
 let test_a_name_for_the_operators_row_is_not_an_outer_reference () =
   check_outer_references "no outer references" []
@@ -81,7 +84,7 @@ let test_an_in_value_can_be_an_outer_reference () =
    would raise. *)
 let test_a_row_kind_is_only_worked_out_for_a_qualified_name () =
   check_outer_references "no outer references" []
-    (filter (scan "ghost") (equal (expression_attribute "id") one))
+    (filter (scan "ghost") (equal (expression_attribute_reference "id") one))
 
 let test_a_nested_loop_joins_predicate_sees_both_sides () =
   check_outer_references "only c.id" [ "c.id" ]

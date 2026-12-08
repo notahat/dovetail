@@ -30,7 +30,7 @@ let test_filter_equality_on_int64_yields_one_row () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -43,7 +43,7 @@ let test_filter_equality_on_string_yields_one_row () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "name")
+         ~left:(expression_attribute_reference "name")
          ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
@@ -56,7 +56,7 @@ let test_filter_equality_on_bool_yields_active_rows () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "active")
+         ~left:(expression_attribute_reference "active")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
@@ -66,7 +66,7 @@ let test_filter_inequality_yields_complement () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
@@ -76,7 +76,7 @@ let test_filter_matches_all_rows () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
@@ -87,7 +87,7 @@ let test_filter_matches_zero_rows () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "id")
+         ~left:(expression_attribute_reference "id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
@@ -97,9 +97,9 @@ let test_filter_attribute_equals_attribute_yields_no_rows () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_attribute "name")
+         ~left:(expression_attribute_reference "name")
          ~operator:Equal
-         ~right:(expression_attribute "email"))
+         ~right:(expression_attribute_reference "email"))
   in
   Alcotest.(check row_list_testable) "no rows where name = email" [] rows
 
@@ -114,11 +114,12 @@ let user_has_orders : Plan.Physical.expression =
             predicate =
               expression_compare
                 ~left:
-                  (expression_qualified_attribute ~qualifier:"orders"
+                  (expression_qualified_attribute_reference ~qualifier:"orders"
                      ~name:"user_id")
                 ~operator:Equal
                 ~right:
-                  (expression_qualified_attribute ~qualifier:"users" ~name:"id");
+                  (expression_qualified_attribute_reference ~qualifier:"users"
+                     ~name:"id");
           }))
 
 let test_filter_exists_keeps_rows_whose_subquery_has_rows () =

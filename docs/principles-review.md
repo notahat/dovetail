@@ -81,7 +81,7 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 ### Code (P9, P10, P11)
 
-- [ ] `Translate.rewrite_point_lookup` builds a `Key_lookup`; call it
+- [x] `Translate.rewrite_point_lookup` builds a `Key_lookup`; call it
   `rewrite_key_lookup`, like its siblings. *(checked)*
 - [x] Lowering errors missing backticks: `join: expected join(left, right,
   on: predicate)`, `insert: expected insert(source, into: table)`,
@@ -96,13 +96,13 @@ Tick items off as they're fixed, and delete this file when the list is done.
   `projection.ml`.
 - [ ] `Typecheck_error` field names: `actual` is a scalar kind in some arms
   and a rung in others; `actual_kind` and `kind` both appear.
-- [ ] `Test_helpers.expression_attribute` builds an `Attribute_reference`;
+- [x] `Test_helpers.expression_attribute` builds an `Attribute_reference`;
   call it `expression_attribute_reference`.
 - [ ] `index` and `position` both name an attribute's place in a row
   (`Sql_table`, RA `Lower`); use `position`.
-- [ ] `Cli.options.demo_data` is a boolean named like data; call it
+- [x] `Cli.options.demo_data` is a boolean named like data; call it
   `load_demo_data`. The flag stays `--demo-data`. *(checked)*
-- [ ] `Encoding.encode_row_value` and `decode_row_value` handle only a row's
+- [x] `Encoding.encode_row_value` and `decode_row_value` handle only a row's
   non-key cells, the part stored as LMDB's value; "row value" suggests the
   whole row. Call them `encode_non_key_cells` and `decode_non_key_cells`, and
   say "cells" rather than "non-key attributes" in `encoding.mli`.

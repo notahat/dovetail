@@ -123,10 +123,10 @@ let qualified_row_attribute_reference ~qualifier ~name : Row.attribute_reference
     =
   { qualifier = Some qualifier; name }
 
-let expression_attribute name : _ Expression.t =
+let expression_attribute_reference name : _ Expression.t =
   Attribute_reference (row_attribute_reference name)
 
-let expression_qualified_attribute ~qualifier ~name : _ Expression.t =
+let expression_qualified_attribute_reference ~qualifier ~name : _ Expression.t =
   Attribute_reference (qualified_row_attribute_reference ~qualifier ~name)
 
 let expression_literal value : _ Expression.t = Literal value
