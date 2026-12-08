@@ -1,16 +1,17 @@
 open Dovetail_core
 
-(* The kind in [result], which is what requalifying a kind gave. *)
-let unwrap result =
+(* The kind in [result], which is what requalifying a kind gave, naming
+   [function_name] if two attributes collided. *)
+let unwrap ~function_name result =
   match result with
   | Ok kind -> kind
-  | Error _ ->
-      (* Typecheck rejects a [Requalify] whose input, and a [Create_table]
-         whose attributes, repeat a bare name. *)
-      assert false
+  | Error detail ->
+      invalid_arg
+        (Printf.sprintf "Requalified_kind.%s: %s" function_name detail)
 
 let of_row_kind ~qualifier row_kind =
-  unwrap (Row.requalify_kind ~qualifier row_kind)
+  unwrap ~function_name:"of_row_kind" (Row.requalify_kind ~qualifier row_kind)
 
 let of_relation_kind ~qualifier kind =
-  unwrap (Relation.requalify_kind ~qualifier kind)
+  unwrap ~function_name:"of_relation_kind"
+    (Relation.requalify_kind ~qualifier kind)

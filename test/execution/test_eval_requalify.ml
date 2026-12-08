@@ -2,8 +2,8 @@
 
     Requalify is a row-shape rewriter that replaces the qualifier of every
     attribute of its input's row kind. The tests cover the two input shapes
-    ([`Bag] relation and bare row). A collision is rejected by typecheck, so it
-    never reaches the evaluator. *)
+    ([`Bag] relation and bare row). Typecheck rejects a collision, so the
+    evaluator treats one as a broken precondition. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -74,6 +74,31 @@ let test_requalify_sets_the_qualifier_of_a_row () =
          Alcotest.(check row_testable)
            "the same row with every attribute qualified people" expected row))
 
+let test_requalify_rejects_a_collision_as_a_broken_precondition () =
+  with_empty_read_transaction @@ fun environment transaction ->
+  let plan : Plan.Physical.t =
+    Requalify
+      {
+        input =
+          Row_literal
+            {
+              attribute_values =
+                [
+                  ( qualified_row_attribute_reference ~qualifier:"users"
+                      ~name:"id",
+                    Scalar.Int64 1L );
+                  ( qualified_row_attribute_reference ~qualifier:"orders"
+                      ~name:"id",
+                    Scalar.Int64 2L );
+                ];
+            };
+        qualifier = "people";
+      }
+  in
+  Alcotest.check_raises "two attributes named id"
+    (Invalid_argument "Requalified_kind.of_row_kind: collision on \"id\"")
+    (fun () -> Eval.eval_read environment transaction plan ignore)
+
 let () =
   Alcotest.run "eval_requalify"
     [
@@ -83,5 +108,7 @@ let () =
             test_requalify_sets_the_qualifier_of_a_relation;
           Alcotest.test_case "sets the qualifier of a row" `Quick
             test_requalify_sets_the_qualifier_of_a_row;
+          Alcotest.test_case "rejects a collision as a broken precondition"
+            `Quick test_requalify_rejects_a_collision_as_a_broken_precondition;
         ] );
     ]
