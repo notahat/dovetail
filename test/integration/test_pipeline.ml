@@ -31,7 +31,7 @@ let test_restrict_equality_yields_one_row () =
         [ List.nth expected_users_rows 2 ]
         rows)
 
-let test_restrict_pk_equality_yields_alice () =
+let test_restrict_key_equality_yields_alice () =
   (* End-to-end check that [id = 1] still produces Alice once Translate
      starts folding it to Index_lookup. The shape of the plan is verified
      in test_translate.ml; this test pins the user-visible behaviour. *)
@@ -41,11 +41,11 @@ let test_restrict_pk_equality_yields_alice () =
         [ List.nth expected_users_rows 0 ]
         rows)
 
-let test_restrict_pk_equality_with_missing_key_yields_no_rows () =
+let test_restrict_key_equality_with_missing_key_yields_no_rows () =
   with_query_result "users | restrict id = 99" (fun rows ->
       Alcotest.(check row_list_testable) "no rows for absent key" [] rows)
 
-let test_restrict_pk_equality_with_residual_keeps_matching_row () =
+let test_restrict_key_equality_with_residual_keeps_matching_row () =
   (* [id = 1 and active] partitions: [id = 1] folds, [active] stays in
      the residual Filter. Alice is active, so the row survives. *)
   with_query_result "users | restrict id = 1 and active" (fun rows ->
@@ -54,14 +54,14 @@ let test_restrict_pk_equality_with_residual_keeps_matching_row () =
         [ List.nth expected_users_rows 0 ]
         rows)
 
-let test_restrict_pk_equality_with_residual_filters_out_inactive_row () =
+let test_restrict_key_equality_with_residual_filters_out_inactive_row () =
   (* [id = 2 and active] looks up Bob, then the residual Filter rejects
      him because [active] is false. *)
   with_query_result "users | restrict id = 2 and active" (fun rows ->
       Alcotest.(check row_list_testable)
         "Bob's row dropped by the residual Filter" [] rows)
 
-let test_restrict_pk_equality_with_missing_key_and_residual_yields_no_rows () =
+let test_restrict_key_equality_with_missing_key_and_residual_yields_no_rows () =
   with_query_result "users | restrict id = 99 and active" (fun rows ->
       Alcotest.(check row_list_testable)
         "no rows when the key lookup misses, regardless of the residual" [] rows)
@@ -329,7 +329,7 @@ let order_row order_id = List.nth expected_orders_rows (order_id - 1)
 let order_pair left_order_id right_order_id =
   Array.append (order_row left_order_id) (order_row right_order_id)
 
-let test_self_join_on_a_attribute_that_is_not_a_key_pairs_every_match () =
+let test_self_join_on_an_attribute_that_is_not_a_key_pairs_every_match () =
   with_query_result
     "(orders as a) | join (orders as b), on: a.user_id = b.user_id" (fun rows ->
       Alcotest.(check row_list_testable)
@@ -822,19 +822,19 @@ let () =
           Alcotest.test_case "id = 3 yields Carol's row" `Quick
             test_restrict_equality_yields_one_row;
           Alcotest.test_case "id = 1 yields Alice via key lookup" `Quick
-            test_restrict_pk_equality_yields_alice;
+            test_restrict_key_equality_yields_alice;
           Alcotest.test_case "id = 99 yields no rows via key lookup" `Quick
-            test_restrict_pk_equality_with_missing_key_yields_no_rows;
+            test_restrict_key_equality_with_missing_key_yields_no_rows;
           Alcotest.test_case
             "id = 1 and active yields Alice via key lookup and residual filter"
-            `Quick test_restrict_pk_equality_with_residual_keeps_matching_row;
+            `Quick test_restrict_key_equality_with_residual_keeps_matching_row;
           Alcotest.test_case
             "id = 2 and active yields no rows because Bob is inactive" `Quick
-            test_restrict_pk_equality_with_residual_filters_out_inactive_row;
+            test_restrict_key_equality_with_residual_filters_out_inactive_row;
           Alcotest.test_case
             "id = 99 and active yields no rows when the key lookup misses"
             `Quick
-            test_restrict_pk_equality_with_missing_key_and_residual_yields_no_rows;
+            test_restrict_key_equality_with_missing_key_and_residual_yields_no_rows;
           Alcotest.test_case "bare Bool attribute yields the active rows" `Quick
             test_restrict_bare_bool_attribute_yields_active_rows;
           Alcotest.test_case "constant-true comparison keeps every row" `Quick
@@ -897,7 +897,7 @@ let () =
           Alcotest.test_case
             "a self-join on an attribute that is not a key pairs every match"
             `Quick
-            test_self_join_on_a_attribute_that_is_not_a_key_pairs_every_match;
+            test_self_join_on_an_attribute_that_is_not_a_key_pairs_every_match;
           Alcotest.test_case "a self-join with another condition applies it"
             `Quick test_self_join_with_another_condition_applies_it;
         ] );

@@ -1,10 +1,10 @@
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* A closure reading the value of the attribute [reference] names. An attribute of
-   the row being evaluated, of kind [row_kind], is read from each row the
-   closure is given. An attribute of an [enclosing] row has the same value for
-   every such row, so it is read once, here. *)
+(* A closure reading the value of the attribute [reference] names. An
+   attribute of the row being evaluated, of kind [row_kind], is read from
+   each row the closure is given. An attribute of an [enclosing] row has the
+   same value for every such row, so it is read once, here. *)
 let resolve_attribute ~(enclosing : Row.t list) row_kind reference =
   let scope =
     row_kind

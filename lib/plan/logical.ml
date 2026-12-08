@@ -76,7 +76,7 @@ let rec format_at formatter indent plan =
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Relation_literal { kind; rows } ->
-      Format.fprintf formatter "%sRelationLiteral(attributes=%s, rows=%d)@\n"
+      Format.fprintf formatter "%sRelation_literal(attributes=%s, rows=%d)@\n"
         prefix
         (attribute_names kind.row_kind)
         (List.length rows)
@@ -87,7 +87,7 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
       format_at formatter (indent + 1) input
   | Type_op { input } ->
-      Format.fprintf formatter "%sType@\n" prefix;
+      Format.fprintf formatter "%sType_op@\n" prefix;
       format_at formatter (indent + 1) input
   | Expression expression ->
       Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
@@ -100,19 +100,20 @@ let rec format_at formatter indent plan =
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in
-      Format.fprintf formatter "%sRowLiteral(%a)@\n" prefix
+      Format.fprintf formatter "%sRow_literal(%a)@\n" prefix
         (Format.pp_print_list ~pp_sep:separator format_attribute)
         attribute_values
   | Relation_type_literal kind ->
-      Format.fprintf formatter "%sRelationTypeLiteral(attributes=%s)@\n" prefix
+      Format.fprintf formatter "%sRelation_type_literal(attributes=%s)@\n"
+        prefix
         (attribute_names kind.row_kind)
   | Row_type_literal row_kind ->
-      Format.fprintf formatter "%sRowTypeLiteral(attributes=%s)@\n" prefix
+      Format.fprintf formatter "%sRow_type_literal(attributes=%s)@\n" prefix
         (attribute_names row_kind)
   | Drop_table { table_name } ->
-      Format.fprintf formatter "%sDropTable(%s)@\n" prefix table_name
+      Format.fprintf formatter "%sDrop_table(%s)@\n" prefix table_name
   | Create_table { table_name; source } ->
-      Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
+      Format.fprintf formatter "%sCreate_table(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
   | Tables -> Format.fprintf formatter "%sTables@\n" prefix
 

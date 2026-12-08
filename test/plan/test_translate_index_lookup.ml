@@ -59,7 +59,7 @@ let scan_users_restricted_by predicate : Logical.t =
       written_as = "restrict";
     }
 
-let test_pk_equality_literal_folds_to_index_lookup () =
+let test_key_equality_literal_folds_to_index_lookup () =
   let logical = scan_users_restricted_by (id_equals_int64_literal 5L) in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
@@ -67,7 +67,7 @@ let test_pk_equality_literal_folds_to_index_lookup () =
     (Physical.Index_lookup { table_name = "users"; key = 5L })
     physical
 
-let test_mirrored_pk_equality_literal_folds () =
+let test_mirrored_key_equality_literal_folds () =
   (* Same recognition, but the literal is on the left of the [Equal]. *)
   let logical =
     scan_users_restricted_by
@@ -82,7 +82,7 @@ let test_mirrored_pk_equality_literal_folds () =
     (Physical.Index_lookup { table_name = "users"; key = 5L })
     physical
 
-let test_qualified_pk_attribute_folds () =
+let test_qualified_key_attribute_folds () =
   let logical =
     scan_users_restricted_by
       (expression_compare
@@ -96,7 +96,7 @@ let test_qualified_pk_attribute_folds () =
     (Physical.Index_lookup { table_name = "users"; key = 5L })
     physical
 
-let test_mis_qualified_pk_attribute_does_not_fold () =
+let test_mis_qualified_key_attribute_does_not_fold () =
   (* [orders.id = 5] over a [Scan "users"] mentions the right attribute name
      but a wrong qualifier -- the attribute reference doesn't resolve to the
      scanned table's key, so the predicate stays as a Filter. *)
@@ -114,7 +114,7 @@ let test_mis_qualified_pk_attribute_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_non_int64_literal_on_pk_does_not_fold () =
+let test_non_int64_literal_on_key_does_not_fold () =
   (* [id = "five"] is malformed against an int64 key; the residual Filter
      will fail at resolve time, same as today. Translation must not fold
      a non-int64 literal into Index_lookup's [int64 key] attribute. *)
@@ -132,7 +132,7 @@ let test_non_int64_literal_on_pk_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_non_pk_attribute_equality_does_not_fold () =
+let test_non_key_attribute_equality_does_not_fold () =
   let predicate =
     expression_compare
       ~left:(expression_attribute "name")
@@ -147,7 +147,7 @@ let test_non_pk_attribute_equality_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_pk_inequality_does_not_fold () =
+let test_key_inequality_does_not_fold () =
   let predicate =
     expression_compare
       ~left:(expression_attribute "id")
@@ -162,7 +162,7 @@ let test_pk_inequality_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_pk_ordering_comparison_does_not_fold () =
+let test_key_ordering_comparison_does_not_fold () =
   let predicate =
     expression_compare
       ~left:(expression_attribute "id")
@@ -177,7 +177,7 @@ let test_pk_ordering_comparison_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_pk_equality_with_residual_conjunct_folds () =
+let test_key_equality_with_residual_conjunct_folds () =
   (* [id = 5 and active] partitions: [id = 5] folds into the lookup,
      [active] stays as the Filter's predicate. *)
   let predicate =
@@ -196,7 +196,7 @@ let test_pk_equality_with_residual_conjunct_folds () =
        })
     physical
 
-let test_residual_then_pk_equality_folds () =
+let test_residual_then_key_equality_folds () =
   (* Same as above but with the key conjunct on the right side of the [And].
      The partitioning has to find it regardless of position. *)
   let predicate =
@@ -215,7 +215,7 @@ let test_residual_then_pk_equality_folds () =
        })
     physical
 
-let test_two_pk_equalities_keep_first_and_drop_rest_into_residual () =
+let test_two_key_equalities_keep_first_and_drop_rest_into_residual () =
   (* [id = 5 and id = 7] is a contradiction at runtime; we don't try to
      constant-fold. The first key-equality folds; the second stays in the
      residual Filter and evaluates to false against the fetched row. *)
@@ -304,7 +304,7 @@ let test_right_associative_nesting_flattens () =
        })
     physical
 
-let test_conjunction_with_no_pk_equality_does_not_fold () =
+let test_conjunction_with_no_key_equality_does_not_fold () =
   (* No conjunct names the key; the rewrite must not invent one and must
      keep the original predicate intact for [Filter (Full_scan ...)]. *)
   let name_equals_alice =
@@ -337,7 +337,7 @@ let test_unknown_table_skips_folding () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_composite_pk_does_not_fold () =
+let test_composite_key_does_not_fold () =
   let kind : Relation.kind =
     {
       row_kind =
@@ -366,7 +366,7 @@ let test_composite_pk_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_string_pk_does_not_fold () =
+let test_string_key_does_not_fold () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = Some "users" } ];
@@ -384,7 +384,7 @@ let test_string_pk_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_missing_pk_does_not_fold () =
+let test_missing_key_does_not_fold () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = Some "users" } ];
@@ -493,43 +493,44 @@ let () =
       ( "fold",
         [
           Alcotest.test_case "key = literal folds to Index_lookup" `Quick
-            test_pk_equality_literal_folds_to_index_lookup;
+            test_key_equality_literal_folds_to_index_lookup;
           Alcotest.test_case "literal = key (mirrored) folds to Index_lookup"
-            `Quick test_mirrored_pk_equality_literal_folds;
+            `Quick test_mirrored_key_equality_literal_folds;
           Alcotest.test_case "qualified key attribute folds to Index_lookup"
-            `Quick test_qualified_pk_attribute_folds;
+            `Quick test_qualified_key_attribute_folds;
         ] );
       ( "no fold",
         [
           Alcotest.test_case
             "key attribute with the wrong table qualifier does not fold" `Quick
-            test_mis_qualified_pk_attribute_does_not_fold;
+            test_mis_qualified_key_attribute_does_not_fold;
           Alcotest.test_case
             "non-Int64 literal on a key attribute does not fold" `Quick
-            test_non_int64_literal_on_pk_does_not_fold;
+            test_non_int64_literal_on_key_does_not_fold;
           Alcotest.test_case "equality on a non-key attribute does not fold"
-            `Quick test_non_pk_attribute_equality_does_not_fold;
+            `Quick test_non_key_attribute_equality_does_not_fold;
           Alcotest.test_case "inequality on the key attribute does not fold"
-            `Quick test_pk_inequality_does_not_fold;
+            `Quick test_key_inequality_does_not_fold;
           Alcotest.test_case
             "ordering comparison on the key attribute does not fold" `Quick
-            test_pk_ordering_comparison_does_not_fold;
+            test_key_ordering_comparison_does_not_fold;
           Alcotest.test_case "conjunction with no key equality does not fold"
-            `Quick test_conjunction_with_no_pk_equality_does_not_fold;
+            `Quick test_conjunction_with_no_key_equality_does_not_fold;
         ] );
       ( "conjunct partitioning",
         [
           Alcotest.test_case
             "key = literal and <other> folds with the other as a residual \
              Filter"
-            `Quick test_pk_equality_with_residual_conjunct_folds;
+            `Quick test_key_equality_with_residual_conjunct_folds;
           Alcotest.test_case
             "<other> and key = literal also folds (position-independent)" `Quick
-            test_residual_then_pk_equality_folds;
+            test_residual_then_key_equality_folds;
           Alcotest.test_case
             "two key equalities keep the first and drop the rest into the \
              residual"
-            `Quick test_two_pk_equalities_keep_first_and_drop_rest_into_residual;
+            `Quick
+            test_two_key_equalities_keep_first_and_drop_rest_into_residual;
           Alcotest.test_case
             "three-way conjunction with one key equality rebuilds a \
              two-conjunct residual"
@@ -545,11 +546,11 @@ let () =
              Full_scan)"
             `Quick test_unknown_table_skips_folding;
           Alcotest.test_case "composite key does not fold" `Quick
-            test_composite_pk_does_not_fold;
+            test_composite_key_does_not_fold;
           Alcotest.test_case "non-Int64 key does not fold" `Quick
-            test_string_pk_does_not_fold;
+            test_string_key_does_not_fold;
           Alcotest.test_case "table with no key does not fold" `Quick
-            test_missing_pk_does_not_fold;
+            test_missing_key_does_not_fold;
         ] );
       ( "renamed table",
         [

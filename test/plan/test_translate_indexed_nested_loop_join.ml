@@ -95,7 +95,7 @@ let users_id_equals_orders_user_id =
   expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
     ~right:(Attribute orders_user_id_attribute)
 
-let users_join_orders_on_pk_equality : Logical.t =
+let users_join_orders_on_key_equality : Logical.t =
   Restrict
     {
       input =
@@ -117,7 +117,7 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
      users.* then orders.* . *)
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
-      users_join_orders_on_pk_equality
+      users_join_orders_on_key_equality
   in
   Alcotest.(check physical_testable)
     "Restrict(Cross_product, users.id = orders.user_id) -> \
@@ -267,7 +267,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
        })
     physical
 
-let test_equality_on_non_pk_attributes_falls_back () =
+let test_equality_on_non_key_attributes_falls_back () =
   (* [users.name = orders.description]: neither attribute is a key, so the
      indexed rewrite doesn't apply. The equality makes a hash join. *)
   let users_name =
@@ -380,7 +380,7 @@ let test_both_sides_reference_the_same_scan_falls_back () =
        })
     physical
 
-let test_multiple_pk_eqs_pick_the_first_conjunct () =
+let test_multiple_key_equalities_pick_the_first_conjunct () =
   (* Two key-equalities, each matching a *different* candidate:
      conjunct 0 (users.id = admins.level) matches the users candidate
      only; conjunct 1 (users.active = admins.id) matches the admins
@@ -517,7 +517,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
        })
     physical
 
-let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
+let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
   (* [users.id = orders.user_id and active]: the key-equality conjunct
      folds into the Indexed_nested_loop_join; the [active] conjunct stays
      in a wrapping Filter. (The bare [active] reference is resolved
@@ -616,7 +616,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
     "on-clause [and] and trailing [| restrict] yield the same plan"
     from_on_clause from_trailing_restrict
 
-let test_conjunction_with_no_pk_equality_falls_back () =
+let test_conjunction_with_no_key_equality_falls_back () =
   (* [users.name = orders.description and orders.amount > 5]: every
      conjunct involves non-key attributes, so no candidate's key is named
      by any conjunct. The first conjunct makes a hash join, and the
@@ -1157,7 +1157,7 @@ let () =
             "key-eq + residual conjunct folds into Filter(residual, \
              Indexed_nested_loop_join)"
             `Quick
-            test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter;
+            test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter;
           Alcotest.test_case
             "reversed conjunct order (residual first) folds to the same plan"
             `Quick test_reversed_conjunct_order_folds_to_the_same_plan;
@@ -1165,7 +1165,7 @@ let () =
             `Quick test_nested_and_tree_flattens_before_partitioning;
           Alcotest.test_case
             "multiple key-eqs across different candidates: first conjunct wins"
-            `Quick test_multiple_pk_eqs_pick_the_first_conjunct;
+            `Quick test_multiple_key_equalities_pick_the_first_conjunct;
           Alcotest.test_case
             "on-clause [and] and trailing [| restrict] produce the same plan"
             `Quick test_on_clause_and_trailing_restrict_produce_the_same_plan;
@@ -1180,7 +1180,7 @@ let () =
             "non-bare-Scan side (Project wrapping a scan) falls back" `Quick
             test_inner_candidate_wrapped_in_project_falls_back;
           Alcotest.test_case "equality on non-key attributes falls back" `Quick
-            test_equality_on_non_pk_attributes_falls_back;
+            test_equality_on_non_key_attributes_falls_back;
           Alcotest.test_case "ordering predicate (id < user_id) falls back"
             `Quick test_ordering_predicate_falls_back;
           Alcotest.test_case
@@ -1188,7 +1188,7 @@ let () =
             `Quick test_both_sides_reference_the_same_scan_falls_back;
           Alcotest.test_case
             "conjunction with no key-equality conjunct falls back" `Quick
-            test_conjunction_with_no_pk_equality_falls_back;
+            test_conjunction_with_no_key_equality_falls_back;
           Alcotest.test_case "an equality within the inner side falls back"
             `Quick test_an_equality_within_the_inner_side_falls_back;
           Alcotest.test_case "an equality with an enclosing row falls back"

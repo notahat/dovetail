@@ -5,9 +5,10 @@ open Dovetail_core
 let ( let* ) = Option.bind
 
 (* Match an attribute reference against the scanned table's key attribute.
-   [table_qualifier] is the qualifier the table's attributes have: its new one if
-   it's renamed, or its name if not. A bare reference matches if its name is
-   the key attribute's name; a qualified one must also have [table_qualifier]. *)
+   [table_qualifier] is the qualifier the table's attributes have: its new
+   one if it's renamed, or its name if not. A bare reference matches if its
+   name is the key attribute's name; a qualified one must also have
+   [table_qualifier]. *)
 let attribute_is_key ~table_qualifier ~key_name
     (reference : Row.attribute_reference) =
   reference.name = key_name
@@ -210,7 +211,7 @@ let attribute_references_candidate_key candidate
    reference, which becomes the outer's probe key. Returns [None] when
    neither or both sides match -- "both" rules out a self-join equality
    like [users.id = users.id]. [predicate] is a single conjunct. *)
-let try_join_pk_attribute_equality candidate
+let try_join_key_attribute_equality candidate
     (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
@@ -256,7 +257,7 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
     ~left_candidate ~right_candidate conjunct =
   let try_candidate candidate ~outer_row_kind =
     let* inner = candidate in
-    let* outer_key_reference = try_join_pk_attribute_equality inner conjunct in
+    let* outer_key_reference = try_join_key_attribute_equality inner conjunct in
     if has_attribute outer_row_kind outer_key_reference then
       Some (inner, outer_key_reference)
     else None
@@ -272,9 +273,9 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
 (* Rewrite rule: collapse [Restrict (Cross_product(left, right), predicate)]
    into an [Indexed_nested_loop_join] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is an [inner_candidate] and
-   [predicate] contains an attribute-on-attribute equality naming its key and one of
-   the other side's attributes. Returns [None] when no such match is found, so
-   the caller can try another kind of join.
+   [predicate] contains an attribute-on-attribute equality naming its key and
+   one of the other side's attributes. Returns [None] when no such match is
+   found, so the caller can try another kind of join.
 
    Three layered choices when more than one shape qualifies. An unfiltered
    inner wins over a filtered one, whichever conjuncts they match: streaming
@@ -333,9 +334,9 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
       Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
 
 (* Recognise [conjunct] as an equality between an attribute of the left side,
-   whose rows have [left_row_kind], and an attribute of the right side, whose rows
-   have [right_row_kind], written either way round. Returns the left side's
-   attribute, then the right side's. *)
+   whose rows have [left_row_kind], and an attribute of the right side, whose
+   rows have [right_row_kind], written either way round. Returns the left
+   side's attribute, then the right side's. *)
 let try_hash_join_key ~left_row_kind ~right_row_kind
     (conjunct : Logical.t Expression.t) =
   match conjunct with

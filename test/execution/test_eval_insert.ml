@@ -10,9 +10,9 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Build a [Relation.kind] mirroring the source row's attributes: each attribute's
-   scalar kind comes from the value's runtime constructor, matching what
-   Lower produces for a typed relation literal. *)
+(* Build a [Relation.kind] mirroring the source row's attributes: each
+   attribute's scalar kind comes from the value's runtime constructor,
+   matching what Lower produces for a typed relation literal. *)
 let kind_from_pairs pairs : Relation.kind =
   {
     row_kind =

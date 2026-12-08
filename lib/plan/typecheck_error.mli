@@ -159,7 +159,7 @@ type t =
       (** A [Project] asks for every attribute with [qualifier], as SQL's
           [users.*] does, and its input has none. [operator] is the project's
           [written_as]. The renderer turns it into
-          [<operator>: <qualifier>.* matches no attribute]. *)
+          [<operator>: `<qualifier>.*` matches no attribute]. *)
   | Relation_literal_unexpected_none of {
       row_index : int;
       attribute : string;

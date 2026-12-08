@@ -35,7 +35,7 @@ val lower : Ast.t -> Plan.Logical.t
     [SELECT * FROM <table>] lowers to [Scan { table_name; _ }], and [FROM a, b]
     to [Cross_product { left = Scan a; right = Scan b; _ }]; a
     [WHERE <predicate>] wraps that in [Restrict { input; predicate; _ }]; a
-    column-list select wraps the result in [Project { input; columns; _ }],
+    column-list select wraps the result in [Project { input; attributes; _ }],
     preserving column order. The predicate's kind discipline (it must resolve to
     [Bool]) and the projected columns' existence are enforced later, by
     {!Plan.Typecheck}, exactly as for the relational-algebra surface. Each

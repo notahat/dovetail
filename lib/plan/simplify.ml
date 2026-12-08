@@ -119,7 +119,8 @@ and restrict_renaming ~catalog ~predicate ~written_as ~references_below ~rebuild
   let reference_below reference =
     match Row.find_attribute row_kind reference with
     | Ok (position, _attribute) -> List.nth references_below position
-    (* [partition_movable] only moves conjuncts whose attributes are all found. *)
+    (* [partition_movable] only moves conjuncts whose attributes are all
+       found. *)
     | Error _ -> assert false
   in
   let conjuncts_below =

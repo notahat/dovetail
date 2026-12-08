@@ -22,7 +22,7 @@ val evaluate :
 (** [evaluate ~eval_relation ~eval_subquery context ~left ~right ~predicate
      continue] materialises [right] once, then for each [left]×[right] pair
     emits the combined row when [predicate] holds, or always when [predicate] is
-    [None]. Every pair considered is added to the context's work counts. Fields
-    are ordered left then right; the predicate is resolved against the combined
-    kind. Enclosing rows and [eval_subquery] are used as in
+    [None]. Every pair considered is added to the context's work counts.
+    Attributes are ordered left then right; the predicate is resolved against
+    the combined kind. Enclosing rows and [eval_subquery] are used as in
     {!Eval_filter.evaluate}. *)

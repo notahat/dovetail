@@ -7,11 +7,11 @@ let read_every_row (source_relation : _ Relation.t) =
     value = List.to_seq (List.of_seq source_relation.value);
   }
 
-(* For each target attribute, find the position in [source_row_kind] of the attribute
-   with the same bare name, which supplies its value. [Plan.Typecheck]
-   rejects an insert whose source is missing a target attribute or repeats a
-   bare name, so the missing arm is an upstream-invariant violation by the
-   time this helper runs. *)
+(* For each target attribute, find the position in [source_row_kind] of the
+   attribute with the same bare name, which supplies its value.
+   [Plan.Typecheck] rejects an insert whose source is missing a target
+   attribute or repeats a bare name, so the missing arm is an
+   upstream-invariant violation by the time this helper runs. *)
 let build_source_to_target_position_map ~source_row_kind
     ~(target_kind : Relation.kind) =
   List.map
@@ -26,9 +26,10 @@ let build_source_to_target_position_map ~source_row_kind
       | Error _ -> assert false)
     target_kind.row_kind
 
-(* Reorder [source_row] into a row matching [target_kind]'s attribute order, by
-   indexing through [position_map]. The map has one entry per target attribute, in
-   target order, giving the source position for that attribute's value. *)
+(* Reorder [source_row] into a row matching [target_kind]'s attribute order,
+   by indexing through [position_map]. The map has one entry per target
+   attribute, in target order, giving the source position for that
+   attribute's value. *)
 let project_to_target_order ~position_map source_row =
   Array.of_list
     (List.map

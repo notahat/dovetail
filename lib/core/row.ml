@@ -9,8 +9,8 @@ type value = Scalar.value array
 type t = { kind : kind; value : value }
 type attribute_reference = { qualifier : string option; name : string }
 
-(* Render an [attribute_reference] in dotted form (or bare, when unqualified) for
-   inclusion in error messages. *)
+(* Render an [attribute_reference] in dotted form (or bare, when unqualified)
+   for inclusion in error messages. *)
 let format_attribute_reference = function
   | { qualifier = Some qualifier; name } -> qualifier ^ "." ^ name
   | { qualifier = None; name } -> name

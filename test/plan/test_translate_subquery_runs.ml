@@ -5,7 +5,7 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-(* Fields of [table], each qualified by the table's name, with [id] as the
+(* Attributes of [table], each qualified by the table's name, with [id] as the
    key. *)
 let table_kind table names : Relation.kind =
   {

@@ -346,10 +346,10 @@ let test_or_returns_union () =
     matched
 
 let test_and_short_circuits_on_false_left () =
-  (* Build [false and active]. The [active] attribute lives at attribute index 3,
-     so a row too short to contain index 3 would raise [Invalid_argument]
-     on array access if the resolver evaluated the right operand. Short-
-     circuit means it doesn't. *)
+  (* Build [false and active]. The [active] attribute lives at attribute
+     index 3, so a row too short to contain index 3 would raise
+     [Invalid_argument] on array access if the resolver evaluated the right
+     operand. Short- circuit means it doesn't. *)
   let predicate =
     expression_and
       ~left:(expression_literal (Scalar.Bool false))

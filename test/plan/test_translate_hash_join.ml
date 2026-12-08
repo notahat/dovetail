@@ -128,7 +128,7 @@ let test_bare_names_can_be_the_key () =
     (translate_users_join_orders
        (equal (attribute name) (attribute description)))
 
-let test_a_self_join_on_a_attribute_that_is_not_a_key_is_a_hash_join () =
+let test_a_self_join_on_an_attribute_that_is_not_a_key_is_a_hash_join () =
   let orders_as qualifier : Logical.t =
     Requalify
       { input = Scan { table_name = "orders"; written_as = "scan" }; qualifier }
@@ -265,7 +265,7 @@ let () =
           Alcotest.test_case
             "a self-join on an attribute that is not a key is a hash join"
             `Quick
-            test_a_self_join_on_a_attribute_that_is_not_a_key_is_a_hash_join;
+            test_a_self_join_on_an_attribute_that_is_not_a_key_is_a_hash_join;
           Alcotest.test_case "other conjuncts go in a filter above the join"
             `Quick test_other_conjuncts_go_in_a_filter_above_the_join;
         ] );

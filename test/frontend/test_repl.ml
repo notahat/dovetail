@@ -267,13 +267,13 @@ let test_join_then_project_inserts_by_bare_name () =
   in
   check_contains "insert succeeds and reports six affected rows" output "(6)"
 
-(* The "no such table" error path: dropping an unseeded table raises in
+(* The unknown-table error path: dropping an unseeded table raises in
    [Eval], the REPL catches it via its generic error guard, prints the
    failure with the [drop: ...: unknown table] prefix, and
    continues so the follow-up query still executes. *)
 let test_drop_nonexistent_table_reports_error_and_continues () =
   let output = run_with_input [ "drop nonexistent"; "tables" ] in
-  check_contains "no-such-table error" output
+  check_contains "unknown-table error" output
     "drop: \"nonexistent\": unknown table";
   check_contains "loop continues after drop error" output "(\"users\")";
   check_contains "loop continues after drop error" output "(\"orders\")"

@@ -135,10 +135,10 @@ val required_access : t -> [ `Read | `Write ]
 val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,
     one operator per line, with each operator's inputs indented two spaces
-    further than the operator itself. Operators render their name followed by
-    their distinguishing parameters in parentheses ([Scan(table)],
-    [Restrict(predicate)], [Project(attributes)],
-    [RelationLiteral(attributes=..., rows=N)], [Insert(table)]). Operators with
-    no parameters, such as [Cross_product], render bare. The output is for
+    further than the operator itself. Operators render their constructor name
+    followed by their distinguishing parameters in parentheses
+    ([Scan(table_name)], [Restrict(predicate)], [Project(attributes)],
+    [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
+    with no parameters, such as [Cross_product], render bare. The output is for
     EXPLAIN-style debug printing -- the [--show-logical] flag on the binary is
     the primary consumer. *)

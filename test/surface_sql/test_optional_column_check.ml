@@ -68,8 +68,8 @@ let test_takes_its_prefix_from_the_restrict () =
 let test_allows_present_columns () =
   Optional_column_check.check ~catalog (restrict_people name_is_ann)
 
-(* Optional_column_check runs before typecheck, which reports a column that doesn't
-   resolve. *)
+(* Optional_column_check runs before typecheck, which reports a column that
+   doesn't resolve. *)
 let test_leaves_an_unknown_column_to_typecheck () =
   Optional_column_check.check ~catalog
     (restrict_people (equals (column "nosuch") (Literal (String ""))))

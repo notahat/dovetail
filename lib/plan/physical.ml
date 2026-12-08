@@ -57,14 +57,14 @@ let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
   | Create_table { table_name; source } ->
-      Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
+      Format.fprintf formatter "%sCreate_table(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
   | Cross_product { left; right } ->
       Format.fprintf formatter "%sCross_product@\n" prefix;
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Drop_table { table_name } ->
-      Format.fprintf formatter "%sDropTable(%s)@\n" prefix table_name
+      Format.fprintf formatter "%sDrop_table(%s)@\n" prefix table_name
   | Filter { input; predicate } ->
       Format.fprintf formatter "%sFilter(%a)@\n" prefix Expression.format
         predicate;
@@ -127,12 +127,13 @@ let rec format_at formatter indent plan =
         attributes;
       format_at formatter (indent + 1) input
   | Relation_literal { kind; rows } ->
-      Format.fprintf formatter "%sRelationLiteral(attributes=%s, rows=%d)@\n"
+      Format.fprintf formatter "%sRelation_literal(attributes=%s, rows=%d)@\n"
         prefix
         (attribute_names kind.row_kind)
         (List.length rows)
   | Relation_type_literal kind ->
-      Format.fprintf formatter "%sRelationTypeLiteral(attributes=%s)@\n" prefix
+      Format.fprintf formatter "%sRelation_type_literal(attributes=%s)@\n"
+        prefix
         (attribute_names kind.row_kind)
   | Row_literal { attribute_values } ->
       let format_attribute formatter (reference, value) =
@@ -141,11 +142,11 @@ let rec format_at formatter indent plan =
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in
-      Format.fprintf formatter "%sRowLiteral(%a)@\n" prefix
+      Format.fprintf formatter "%sRow_literal(%a)@\n" prefix
         (Format.pp_print_list ~pp_sep:separator format_attribute)
         attribute_values
   | Row_type_literal row_kind ->
-      Format.fprintf formatter "%sRowTypeLiteral(attributes=%s)@\n" prefix
+      Format.fprintf formatter "%sRow_type_literal(attributes=%s)@\n" prefix
         (attribute_names row_kind)
   | Expression expression ->
       Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
@@ -153,7 +154,7 @@ let rec format_at formatter indent plan =
       format_subqueries formatter (indent + 1) expression
   | Tables -> Format.fprintf formatter "%sTables@\n" prefix
   | Type_op { input } ->
-      Format.fprintf formatter "%sType@\n" prefix;
+      Format.fprintf formatter "%sType_op@\n" prefix;
       format_at formatter (indent + 1) input
   | Requalify { input; qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;

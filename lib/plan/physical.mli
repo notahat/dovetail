@@ -236,12 +236,13 @@ val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,
     one operator per line, with each operator's inputs indented two spaces
     further than the operator itself. Every operator renders its name followed
-    by its distinguishing parameters inside parentheses ([Full_scan(table)],
-    [Filter(predicate)], [Project(attributes)], [Index_lookup(table, key=KEY)],
-    [Nested_loop_join(predicate)], [Hash_join(left_key=..., right_key=...)],
+    by its distinguishing parameters inside parentheses
+    ([Full_scan(table_name)], [Filter(predicate)], [Project(attributes)],
+    [Index_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
+    [Hash_join(left_key=..., right_key=...)],
     [Indexed_nested_loop_join(inner=..., outer_key=..., inner_position=...)],
     with [inner_qualifier=...] and [inner_predicate=...] added when they're set,
-    [RelationLiteral(attributes=..., rows=N)], [Insert(table)]). Operators with
-    no parameters, such as [Cross_product], [Tables] and [Type], render bare.
-    The output is for EXPLAIN-style debug printing -- the [--show-physical] flag
-    on the binary is the primary consumer. *)
+    [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
+    with no parameters, such as [Cross_product], [Tables] and [Type_op], render
+    bare. The output is for EXPLAIN-style debug printing -- the
+    [--show-physical] flag on the binary is the primary consumer. *)

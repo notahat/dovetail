@@ -216,8 +216,8 @@ let all_or_first_error results =
   | Some message -> fail message
   | None -> return (List.filter_map Result.to_option results)
 
-(* [entries] as a row's attribute_values, or a failure naming the first entry that
-   can't belong to a row. *)
+(* [entries] as a row's attribute values, or a failure naming the first entry
+   that can't belong to a row. *)
 let row_attribute_values entries =
   let attribute_value entry =
     match entry with

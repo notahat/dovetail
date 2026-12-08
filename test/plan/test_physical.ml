@@ -239,8 +239,8 @@ let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
 let test_type_op_renders_header_with_indented_input () =
   let plan : Physical.t = Type_op { input = users_full_scan } in
   Alcotest.(check string)
-    "Type prints a bare header with its input indented one level"
-    "Type\n  Full_scan(users)\n" (format_to_string plan)
+    "Type_op prints a bare header with its input indented one level"
+    "Type_op\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_expression_renders_inline () =
   let plan : Physical.t =
@@ -276,10 +276,10 @@ let test_row_literal_renders_attributes () =
   in
   Alcotest.(check string)
     "Row_literal lists attribute_values comma-separated"
-    "RowLiteral(id=1, name=\"alice\")\n" (format_to_string plan);
+    "Row_literal(id=1, name=\"alice\")\n" (format_to_string plan);
   let empty_plan : Physical.t = Row_literal { attribute_values = [] } in
   Alcotest.(check string)
-    "Empty Row_literal renders with no inner content" "RowLiteral()\n"
+    "Empty Row_literal renders with no inner content" "Row_literal()\n"
     (format_to_string empty_plan)
 
 let test_requalify_renders_header_with_indented_input () =
@@ -303,7 +303,7 @@ let users_kind : Relation.kind =
 let test_drop_table_renders_with_table_name () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
   Alcotest.(check string)
-    "DropTable on a single line" "DropTable(users)\n" (format_to_string plan)
+    "Drop_table on a single line" "Drop_table(users)\n" (format_to_string plan)
 
 let test_create_table_renders_a_type_source_indented () =
   let plan : Physical.t =
@@ -311,8 +311,8 @@ let test_create_table_renders_a_type_source_indented () =
       { table_name = "users"; source = Relation_type_literal users_kind }
   in
   Alcotest.(check string)
-    "CreateTable prints header with its type source indented one level"
-    "CreateTable(users)\n  RelationTypeLiteral(attributes=id, name)\n"
+    "Create_table prints header with its type source indented one level"
+    "Create_table(users)\n  Relation_type_literal(attributes=id, name)\n"
     (format_to_string plan)
 
 let test_create_table_renders_a_relation_source_indented () =
@@ -320,8 +320,8 @@ let test_create_table_renders_a_relation_source_indented () =
     Create_table { table_name = "users"; source = users_full_scan }
   in
   Alcotest.(check string)
-    "CreateTable prints header with its relation source indented one level"
-    "CreateTable(users)\n  Full_scan(users)\n" (format_to_string plan)
+    "Create_table prints header with its relation source indented one level"
+    "Create_table(users)\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_nested_indentation_compounds () =
   (* A Filter wrapping a Cross_product: confirms that each level of nesting
@@ -385,23 +385,23 @@ let () =
             "Indexed_nested_loop_join renders each subquery after its outer"
             `Quick
             test_indexed_nested_loop_join_renders_each_subquery_after_its_outer;
-          Alcotest.test_case "Type renders header with indented input" `Quick
+          Alcotest.test_case "Type_op renders header with indented input" `Quick
             test_type_op_renders_header_with_indented_input;
           Alcotest.test_case "Expression renders inline" `Quick
             test_expression_renders_inline;
           Alcotest.test_case "Expression renders its subqueries below" `Quick
             test_expression_renders_its_subqueries_below;
-          Alcotest.test_case "RowLiteral renders attributes comma-separated"
+          Alcotest.test_case "Row_literal renders attributes comma-separated"
             `Quick test_row_literal_renders_attributes;
           Alcotest.test_case "Requalify renders header with indented input"
             `Quick test_requalify_renders_header_with_indented_input;
           Alcotest.test_case "nested indentation compounds across levels" `Quick
             test_nested_indentation_compounds;
-          Alcotest.test_case "DropTable renders with table name" `Quick
+          Alcotest.test_case "Drop_table renders with table name" `Quick
             test_drop_table_renders_with_table_name;
-          Alcotest.test_case "CreateTable renders a type source indented" `Quick
-            test_create_table_renders_a_type_source_indented;
-          Alcotest.test_case "CreateTable renders a relation source indented"
+          Alcotest.test_case "Create_table renders a type source indented"
+            `Quick test_create_table_renders_a_type_source_indented;
+          Alcotest.test_case "Create_table renders a relation source indented"
             `Quick test_create_table_renders_a_relation_source_indented;
         ] );
     ]

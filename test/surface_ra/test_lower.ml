@@ -113,7 +113,7 @@ let test_names_where_in_its_errors () =
   check_lowering_fails "one argument" "where: expected 2 arguments, got 1"
     (call "where" [ positional (Name "users") ])
 
-let test_lowers_a_bare_name_in_an_expression_to_a_attribute () =
+let test_lowers_a_bare_name_in_an_expression_to_an_attribute () =
   Alcotest.check logical_testable "restrict(users, active)"
     (Restrict
        {
@@ -974,7 +974,7 @@ let () =
             test_names_where_in_its_errors;
           Alcotest.test_case
             "lowers a bare name in an expression to an attribute" `Quick
-            test_lowers_a_bare_name_in_an_expression_to_a_attribute;
+            test_lowers_a_bare_name_in_an_expression_to_an_attribute;
           Alcotest.test_case "lowers and, or and not" `Quick
             test_lowers_and_or_and_not;
           Alcotest.test_case

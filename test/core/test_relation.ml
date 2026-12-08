@@ -23,7 +23,7 @@ let values_list_testable =
 
 (* A kind where the key is in the middle of the row, exercising
    that [assemble_row] interleaves by attribute order rather than appending. *)
-let mid_pk_kind : Relation.kind =
+let mid_key_kind : Relation.kind =
   {
     row_kind =
       [
@@ -34,7 +34,7 @@ let mid_pk_kind : Relation.kind =
     refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
 
-let composite_pk_kind : Relation.kind =
+let composite_key_kind : Relation.kind =
   {
     row_kind =
       [
@@ -72,9 +72,9 @@ let test_assembles_in_attribute_order_with_leading_key () =
   in
   Alcotest.(check row_testable) "leading key" expected assembled
 
-let test_assembles_with_pk_in_the_middle () =
+let test_assembles_with_key_in_the_middle () =
   let assembled =
-    Relation.assemble_row mid_pk_kind ~key_values:[ Scalar.Int64 7L ]
+    Relation.assemble_row mid_key_kind ~key_values:[ Scalar.Int64 7L ]
       ~non_key_values:[ Scalar.String "Bob"; Scalar.Bool false ]
   in
   let expected : Row.value =
@@ -84,7 +84,7 @@ let test_assembles_with_pk_in_the_middle () =
 
 let test_assembles_composite_key () =
   let assembled =
-    Relation.assemble_row composite_pk_kind
+    Relation.assemble_row composite_key_kind
       ~key_values:[ Scalar.String "acme"; Scalar.Int64 3L ]
       ~non_key_values:[ Scalar.String "Carol" ]
   in
@@ -112,11 +112,11 @@ let test_splits_row_with_leading_key () =
     ]
     non_key_values
 
-let test_splits_row_with_pk_in_the_middle () =
+let test_splits_row_with_key_in_the_middle () =
   let row : Row.value =
     [| Scalar.String "Bob"; Scalar.Int64 7L; Scalar.Bool false |]
   in
-  let key_values, non_key_values = Relation.split_row mid_pk_kind row in
+  let key_values, non_key_values = Relation.split_row mid_key_kind row in
   Alcotest.(check values_list_testable)
     "key values" [ Scalar.Int64 7L ] key_values;
   Alcotest.(check values_list_testable)
@@ -128,7 +128,7 @@ let test_splits_row_with_composite_key () =
   let row : Row.value =
     [| Scalar.String "acme"; Scalar.String "Carol"; Scalar.Int64 3L |]
   in
-  let key_values, non_key_values = Relation.split_row composite_pk_kind row in
+  let key_values, non_key_values = Relation.split_row composite_key_kind row in
   Alcotest.(check values_list_testable)
     "key values in key order"
     [ Scalar.String "acme"; Scalar.Int64 3L ]
@@ -140,9 +140,9 @@ let test_split_is_the_inverse_of_assemble () =
   let row : Row.value =
     [| Scalar.String "acme"; Scalar.String "Carol"; Scalar.Int64 3L |]
   in
-  let key_values, non_key_values = Relation.split_row composite_pk_kind row in
+  let key_values, non_key_values = Relation.split_row composite_key_kind row in
   let reassembled =
-    Relation.assemble_row composite_pk_kind ~key_values ~non_key_values
+    Relation.assemble_row composite_key_kind ~key_values ~non_key_values
   in
   Alcotest.(check row_testable)
     "split then assemble round-trips the row" row reassembled
@@ -168,7 +168,7 @@ let test_requalify_replaces_qualifiers_in_attributes_and_key () =
   in
   Alcotest.(check bool)
     "requalified kind" true
-    (Relation.requalify_kind ~qualifier:"people" mid_pk_kind = Ok expected)
+    (Relation.requalify_kind ~qualifier:"people" mid_key_kind = Ok expected)
 
 let test_requalify_rejects_a_bare_name_collision () =
   let colliding_kind : Relation.kind =
@@ -192,12 +192,12 @@ let test_key_attributes_come_with_their_positions () =
   in
   Alcotest.(check bool)
     "position and attribute" true
-    (Relation.key_attributes mid_pk_kind = [ (1, id_attribute) ])
+    (Relation.key_attributes mid_key_kind = [ (1, id_attribute) ])
 
 let test_key_attributes_are_in_key_order () =
   let kind : Relation.kind =
     {
-      composite_pk_kind with
+      composite_key_kind with
       refinements =
         [
           Key
@@ -228,7 +228,7 @@ let test_key_attributes_match_the_qualifier () =
     (List.map fst (Relation.key_attributes kind))
 
 let test_no_key_has_no_key_attributes () =
-  let kind : Relation.kind = { mid_pk_kind with refinements = [] } in
+  let kind : Relation.kind = { mid_key_kind with refinements = [] } in
   Alcotest.(check int)
     "number of key attributes" 0
     (List.length (Relation.key_attributes kind))
@@ -244,7 +244,7 @@ let test_concatenated_kind_puts_left_attributes_first () =
 
 let test_concatenated_kind_has_no_refinements () =
   let kind =
-    Relation.concatenated_kind users_kind.row_kind mid_pk_kind.row_kind
+    Relation.concatenated_kind users_kind.row_kind mid_key_kind.row_kind
   in
   Alcotest.(check int) "number of refinements" 0 (List.length kind.refinements)
 
@@ -282,7 +282,7 @@ let () =
             "interleaves values in attribute order with leading key" `Quick
             test_assembles_in_attribute_order_with_leading_key;
           Alcotest.test_case "interleaves values when key sits in the middle"
-            `Quick test_assembles_with_pk_in_the_middle;
+            `Quick test_assembles_with_key_in_the_middle;
           Alcotest.test_case "interleaves values for a composite key" `Quick
             test_assembles_composite_key;
         ] );
@@ -291,7 +291,7 @@ let () =
           Alcotest.test_case "splits a row whose key is the leading attribute"
             `Quick test_splits_row_with_leading_key;
           Alcotest.test_case "splits a row whose key sits in the middle" `Quick
-            test_splits_row_with_pk_in_the_middle;
+            test_splits_row_with_key_in_the_middle;
           Alcotest.test_case "splits a row with a composite key in key order"
             `Quick test_splits_row_with_composite_key;
           Alcotest.test_case "round-trips through assemble_row" `Quick

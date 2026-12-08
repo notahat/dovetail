@@ -154,10 +154,10 @@ let check_duplicate_attributes ~operator (result_row_kind : Row.kind) :
       Projection_repeated_attribute { operator; attribute_reference })
     (Repeats.find (List.map Row.reference_of_attribute result_row_kind))
 
-(* For each attribute reference [references] holds, emit an [Unresolved_attribute]
-   error when it does not resolve to exactly one attribute of [row_kind].
-   [operator] becomes the error's user-facing prefix. Used for the bare
-   attribute-reference lists projections carry. *)
+(* For each attribute reference [references] holds, emit an
+   [Unresolved_attribute] error when it does not resolve to exactly one
+   attribute of [row_kind]. [operator] becomes the error's user-facing
+   prefix. Used for the bare attribute-reference lists projections carry. *)
 let check_attribute_references ~operator ~row_kind references : error list =
   List.filter_map
     (fun reference ->
@@ -259,8 +259,8 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       source_errors @ existing_table_errors @ create_errors
   | Requalify { input; qualifier } ->
       let input_errors = collect_errors ~catalog ~enclosing input in
-      (* Every attribute takes the same qualifier, so two attributes collide exactly
-         when they share a bare name. *)
+      (* Every attribute takes the same qualifier, so two attributes collide
+         exactly when they share a bare name. *)
       let repeated_attribute_errors row_kind =
         List.map
           (fun attribute ->
@@ -347,12 +347,12 @@ and check_relation_input ~catalog ~enclosing ~operator input check_input =
           ])
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
-   Covers unresolved attribute references at every [Attribute] node, per-[Compare]
-   kind and ordering checks, [And] / [Or] / [Not] operand-kind checks, [??]
-   checks, and
-   each subquery, checked as a plan whose enclosing rows are [scope].
-   [operator] becomes the user-facing prefix on every error emitted by this
-   walk. [scope] is the row kinds names resolve against, innermost first. *)
+   Covers unresolved attribute references at every [Attribute] node,
+   per-[Compare] kind and ordering checks, [And] / [Or] / [Not] operand-kind
+   checks, [??] checks, and each subquery, checked as a plan whose enclosing
+   rows are [scope]. [operator] becomes the user-facing prefix on every error
+   emitted by this walk. [scope] is the row kinds names resolve against,
+   innermost first. *)
 and check_expression ~catalog ~operator ~scope
     (expression : Logical.t Expression.t) : error list =
   let check_expression = check_expression ~catalog ~operator ~scope in

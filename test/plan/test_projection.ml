@@ -281,7 +281,8 @@ let test_format_empty_projection_renders_empty_string () =
   Alcotest.(check string)
     "empty list renders as the empty string" "" (format_to_string [])
 
-(* [users] crossed with a one-attribute [orders], so two qualifiers share a row. *)
+(* [users] crossed with a one-attribute [orders], so two qualifiers share a
+   row. *)
 let users_and_orders_row_kind : Row.kind =
   users_kind.row_kind
   @ [ { name = "amount"; kind = Int64; qualifier = Some "orders" } ]

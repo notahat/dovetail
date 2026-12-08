@@ -26,7 +26,7 @@ val evaluate :
      ~right_key_reference continue] emits each [left] row combined with every
     [right] row whose value at [right_key_reference] equals the left row's value
     at [left_key_reference]. Rows come out in the nested loop's order: left rows
-    in [left]'s order, and each one's matches in [right]'s order. Fields are
+    in [left]'s order, and each one's matches in [right]'s order. Attributes are
     ordered left then right, with qualifiers preserved.
 
     [right] is read in full before the first row is emitted, and [left] is

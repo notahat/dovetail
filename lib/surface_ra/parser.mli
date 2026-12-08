@@ -4,20 +4,21 @@
     call without parentheses, optionally followed by pipeline stages.
 
     - A value is a bare name, a qualified name, a literal, a row, a relation, a
-      type, a call, or an expression in parentheses. The parentheses only group, so they
-      leave no node in the AST.
+      type, a call, or an expression in parentheses. The parentheses only
+      group, so they leave no node in the AST.
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
       [users.id]. The reserved words [and], [or], [not], [in], [as], [let],
-      [true], [false], [none] and the type names [int64], [string] and [bool] can't be
-      names, though a longer name can start with one, as [android] does. [let]
-      is reserved for later and has no meaning yet. Type names are reserved so
-      a type can be told from a value: [{id: int64}] is a row type and
-      [{id: 1}] a row. So each new scalar type, such as [date], becomes a
-      reserved word and breaks any attribute or table already using that name.
+      [true], [false], [none] and the type names [int64], [string] and [bool]
+      can't be names, though a longer name can start with one, as [android]
+      does. [let] is reserved for later and has no meaning yet. Type names are
+      reserved so a type can be told from a value: [{id: int64}] is a row
+      type and [{id: 1}] a row. So each new scalar type, such as [date],
+      becomes a reserved word and breaks any attribute or table already using
+      that name.
     - A literal is an int64, with an optional leading minus sign, [true],
-      [false], [none], or a double-quoted string. The only escapes in a string are a
-      backslash before a double quote or before another backslash.
+      [false], [none], or a double-quoted string. The only escapes in a string
+      are a backslash before a double quote or before another backslash.
     - A row is one or more comma-separated attribute values in braces, as in
       [{id: 1, users.name: "Alice"}]. Each is an attribute name, bare or
       qualified, followed directly by a colon and then a literal. A row's values

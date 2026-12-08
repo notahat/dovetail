@@ -11,8 +11,8 @@ let cell_text (value : Scalar.value) =
   | Scalar.Bool boolean -> if boolean then "true" else "false"
   | Scalar.None -> ""
 
-(* Pad [text] to [width] for a cell of the given attribute's kind: Int64, present
-   or optional, right-aligns, String and Bool left-align. *)
+(* Pad [text] to [width] for a cell of the given attribute's kind: Int64,
+   present or optional, right-aligns, String and Bool left-align. *)
 let align (attribute : Row.attribute) width text =
   let padding = String.make (width - Text.display_width text) ' ' in
   match attribute.kind with
@@ -31,8 +31,8 @@ let center width text =
 let join_cells pieces =
   String.concat "|" (List.map (fun piece -> " " ^ piece ^ " ") pieces)
 
-(* Per-column layout: the attribute, its position in the row, and its display width
-   -- the wider of the bare header name and the widest rendered cell. *)
+(* Per-column layout: the attribute, its position in the row, and its display
+   width, the wider of the bare header name and the widest rendered cell. *)
 let column_layout row_kind rows =
   List.mapi
     (fun index (attribute : Row.attribute) ->

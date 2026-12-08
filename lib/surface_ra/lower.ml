@@ -141,7 +141,8 @@ let values_in_order_of ~first_row (row : Ast.attribute_value list) =
          (describe_attributes row));
   List.map (fun (reference, _) -> List.assoc reference row) first_row
 
-(* The attribute of a relation literal's type for [reference], of type [kind]. *)
+(* The attribute of a relation literal's type for [reference], of type
+   [kind]. *)
 let attribute_with_kind (reference : Row.attribute_reference) kind :
     Row.attribute =
   { qualifier = reference.qualifier; name = reference.name; kind }
@@ -159,7 +160,8 @@ let attribute_kind_of_values (values : Scalar.value list) : Scalar.kind option =
       if List.mem Scalar.None values then Some (Optional kind) else Some kind
 
 (* The values in the [index]th attribute of [rows]. *)
-let attribute_values rows index = List.map (fun row -> List.nth row index) rows
+let values_at_position rows index =
+  List.map (fun row -> List.nth row index) rows
 
 (* The relation literal with [rows]. Its attributes are the first row's, in
    that row's order, each with the type its values give, as
@@ -177,7 +179,7 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
       let ordered_rows = List.map (values_in_order_of ~first_row) rows in
       let attribute_of_entry index ((reference : Row.attribute_reference), _) =
         match
-          attribute_kind_of_values (attribute_values ordered_rows index)
+          attribute_kind_of_values (values_at_position ordered_rows index)
         with
         | Some kind -> attribute_with_kind reference kind
         | None ->
@@ -207,11 +209,11 @@ let key_refinements (key_references : Row.attribute_reference list) :
     Relation.refinement list =
   match key_references with [] -> [] | _ -> [ Key key_references ]
 
-(* The attribute of a positional relation literal's type for [heading_attribute],
-   the heading's [index]th. Its type is the declared one, or else the type
-   its values in [rows] give, as {!attribute_kind_of_values} says. Fails when
-   neither gives one: an empty relation with an untyped attribute, or one
-   whose every value is [none]. *)
+(* The attribute of a positional relation literal's type for
+   [heading_attribute], the heading's [index]th. Its type is the declared
+   one, or else the type its values in [rows] give, as
+   {!attribute_kind_of_values} says. Fails when neither gives one: an empty
+   relation with an untyped attribute, or one whose every value is [none]. *)
 let positional_attribute_with_kind ~rows index
     (heading_attribute : Ast.heading_attribute) =
   let attribute_name =
@@ -226,7 +228,7 @@ let positional_attribute_with_kind ~rows index
              "relation literal: an empty relation needs a type for %S"
              attribute_name)
     | None, _ :: _ -> (
-        match attribute_kind_of_values (attribute_values rows index) with
+        match attribute_kind_of_values (values_at_position rows index) with
         | Some kind -> kind
         | None ->
             failwith
@@ -271,8 +273,8 @@ let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
       rows;
     }
 
-(* The attribute_values of a type with [attribute_types]. Fails, naming [context], on
-   a repeated attribute. *)
+(* The attributes of a type with [attribute_types]. Fails, naming [context],
+   on a repeated attribute. *)
 let type_attributes ~context (attribute_types : Ast.attribute_type list) =
   check_for_repeated_attributes ~context (List.map fst attribute_types);
   List.map

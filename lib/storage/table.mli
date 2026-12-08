@@ -13,7 +13,7 @@
     transaction. It holds the table's kind as the catalog had it when the handle
     was found.
 
-    Out of scope: user-facing errors. A caller that needs "no such table" in its
+    Out of scope: user-facing errors. A caller that needs "unknown table" in its
     own words checks {!find} first.
 
     Currently a table's key is a single [int64] attribute, the one key shape

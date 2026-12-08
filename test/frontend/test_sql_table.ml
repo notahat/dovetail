@@ -11,9 +11,9 @@ open Dovetail_core
    (unqualified) form a single-table scan produces. *)
 let attribute ?qualifier name kind = { Row.name; kind; qualifier }
 
-(* Build a relation from an attribute list and a list of rows, each row given as a
-   list of scalar values in attribute order. Refinements are irrelevant to
-   rendering, so the relation carries none. *)
+(* Build a relation from an attribute list and a list of rows, each row given
+   as a list of scalar values in attribute order. Refinements are irrelevant
+   to rendering, so the relation carries none. *)
 let make_relation attributes rows =
   {
     Relation.kind = { row_kind = attributes; refinements = [] };
