@@ -59,12 +59,14 @@ let get map transaction ~key =
   | value -> Some value
   | exception Lmdb.Not_found -> None
 
-(* The lmdb binding raises [Lmdb.Not_found] when the key is absent; we
-   swallow it to honour the no-op-on-absent contract. *)
+(* The lmdb binding raises [Lmdb.Not_found] when the key is absent; that
+   becomes a clear [Invalid_argument], as in [drop_map]. *)
 let delete map transaction ~key =
   match Lmdb.Map.remove map ~txn:transaction key with
   | () -> ()
-  | exception Lmdb.Not_found -> ()
+  | exception Lmdb.Not_found ->
+      invalid_arg
+        (Printf.sprintf "Storage.Engine.delete: key %S is not bound" key)
 
 (* Open a cursor for the duration of [continue] and expose a one-shot
    sequence that pulls each pair lazily.

@@ -78,10 +78,9 @@ val get : map -> [> `Read ] transaction -> key:string -> string option
 *)
 
 val delete : map -> [ `Read | `Write ] transaction -> key:string -> unit
-(** [delete map transaction ~key] removes [key] from [map]. A no-op if [key] is
-    not bound, mirroring [get]'s tolerance of an absent key: callers that
-    require an existence check are expected to perform it themselves. Must be
-    called inside a read-write transaction. *)
+(** [delete map transaction ~key] removes [key] from [map]. Raises
+    [Invalid_argument] if [key] is not bound: a caller deletes a key it knows is
+    there. Must be called inside a read-write transaction. *)
 
 val with_iter_seq :
   map -> [> `Read ] transaction -> ((string * string) Seq.t -> 'a) -> 'a

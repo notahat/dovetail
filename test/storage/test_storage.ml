@@ -136,20 +136,17 @@ let test_delete_removes_key () =
         "deleted key returns None" None
         (Storage.Engine.get map transaction ~key:"hello"))
 
-let test_delete_is_no_op_on_absent_key () =
+let test_delete_raises_on_an_absent_key () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      let map =
-        Storage.Engine.create_map environment transaction ~name:"test"
-      in
-      Storage.Engine.put map transaction ~key:"kept" ~value:"value";
-      (* The absent-key delete must not raise. *)
-      Storage.Engine.delete map transaction ~key:"never-there";
-      (* Sibling keys must remain untouched. *)
-      Alcotest.(check (option string))
-        "sibling key untouched" (Some "value")
-        (Storage.Engine.get map transaction ~key:"kept"))
+  Alcotest.check_raises "absent key raises Invalid_argument"
+    (Invalid_argument "Storage.Engine.delete: key \"never-there\" is not bound")
+    (fun () ->
+      Storage.Engine.with_write_transaction environment (fun transaction ->
+          let map =
+            Storage.Engine.create_map environment transaction ~name:"test"
+          in
+          Storage.Engine.delete map transaction ~key:"never-there"))
 
 let test_drop_map_removes_subdb_and_contents () =
   with_temp_directory @@ fun directory ->
@@ -254,8 +251,8 @@ let () =
         [
           Alcotest.test_case "delete removes a present key" `Quick
             test_delete_removes_key;
-          Alcotest.test_case "delete on an absent key is a no-op" `Quick
-            test_delete_is_no_op_on_absent_key;
+          Alcotest.test_case "delete raises on an absent key" `Quick
+            test_delete_raises_on_an_absent_key;
         ] );
       ( "drop_map",
         [

@@ -29,10 +29,6 @@ let write_catalog_entry environment transaction ~table_name kind =
   in
   Engine.put catalog transaction ~key:table_name ~value:(encode_kind kind)
 
-let delete_catalog_entry environment transaction ~table_name =
-  with_catalog environment transaction ~if_missing:() (fun catalog ->
-      Engine.delete catalog transaction ~key:table_name)
-
 (* Every catalog entry as [(table_name, encoded kind)], in byte-sorted name
    order. *)
 let read_catalog_entries environment transaction =
@@ -103,9 +99,10 @@ let insert table transaction row =
       Ok ()
 
 let drop environment transaction ~table_name =
-  if Option.is_none (read_catalog_entry environment transaction ~table_name)
-  then
-    invalid_arg
-      (Printf.sprintf "Storage.Table.drop: %S does not exist" table_name);
-  Engine.drop_map environment transaction ~name:(rows_map_name table_name);
-  delete_catalog_entry environment transaction ~table_name
+  match Engine.open_map environment transaction ~name:catalog_map_name with
+  | Some catalog when Engine.get catalog transaction ~key:table_name <> None ->
+      Engine.drop_map environment transaction ~name:(rows_map_name table_name);
+      Engine.delete catalog transaction ~key:table_name
+  | Some _ | None ->
+      invalid_arg
+        (Printf.sprintf "Storage.Table.drop: %S does not exist" table_name)
