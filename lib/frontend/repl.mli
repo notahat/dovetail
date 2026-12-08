@@ -24,7 +24,7 @@ type surface = [ `Ra | `Sql ]
 (** The surface language a session speaks. Chosen once at launch -- one surface
     per REPL run, with no per-line auto-detection or mode command. [`Ra] is the
     relational-algebra surface (prompt [> ]); [`Sql] the SQL surface (prompt
-    [sql> ]). Both lower to the same logical IR. *)
+    [sql> ]). Both lower to the same logical plan. *)
 
 (** What one call of [run]'s [read_line] gives: a line of input, without its
     line break; [Interrupted] when the user pressed Ctrl-C, abandoning what they

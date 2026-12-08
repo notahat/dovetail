@@ -18,7 +18,7 @@
     callers need only this module.
 
     The success arm returns the input {!Logical.t} unchanged — the pass
-    validates but does not itself produce a typed IR. If a typed Logical IR
+    validates but does not itself produce a typed plan. If a typed logical plan
     replaces the untyped one, the success arm widens to that type. *)
 
 open Dovetail_core

@@ -18,10 +18,10 @@ what it covers and what it deliberately leaves out.
 |---|---|---|
 | `dovetail_core` (`dovetail.core`) | [`lib/core/`](../../lib/core/README.md) | The type ladder: scalars, rows, relations; the database's schema (`Schema.t`); expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | [`lib/storage/`](../../lib/storage/README.md) | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
-| `dovetail_plan` (`.plan`) | [`lib/plan/`](../../lib/plan/README.md) | Logical & physical IR, typecheck, simplify and translate (together, the optimizer). |
+| `dovetail_plan` (`.plan`) | [`lib/plan/`](../../lib/plan/README.md) | Logical & physical plans, typecheck, simplify and translate (together, the optimizer). |
 | `dovetail_surface_parsing` (`.surface_parsing`) | [`lib/surface_parsing/`](../../lib/surface_parsing/README.md) | What both parsers share: running a parser, the parse error, lexical helpers. |
-| `dovetail_surface_ra` (`.surface_ra`) | [`lib/surface_ra/`](../../lib/surface_ra/README.md) | RA-surface parser, AST, lowering to logical IR, and result printer. |
-| `dovetail_surface_sql` (`.surface_sql`) | [`lib/surface_sql/`](../../lib/surface_sql/README.md) | SQL-surface parser, AST, lowering to logical IR. |
+| `dovetail_surface_ra` (`.surface_ra`) | [`lib/surface_ra/`](../../lib/surface_ra/README.md) | RA-surface parser, AST, lowering to a logical plan, and result printer. |
+| `dovetail_surface_sql` (`.surface_sql`) | [`lib/surface_sql/`](../../lib/surface_sql/README.md) | SQL-surface parser, AST, lowering to a logical plan. |
 | `dovetail_execution` (`.execution`) | [`lib/execution/`](../../lib/execution/README.md) | The evaluator: one file per physical operator, plus storage access. |
 | `dovetail_frontend` (`.frontend`) | [`lib/frontend/`](../../lib/frontend/README.md) | REPL loop, CLI, result rendering, demo data. |
 
@@ -49,11 +49,11 @@ database's shape, and `Expression` and `Term` crosscut.
 
 ## Operators
 
-**Logical IR:** `Plan.Logical.t` (`plan/logical.mli`) describes *what*. **No
+**Logical plan:** `Plan.Logical.t` (`plan/logical.mli`) describes *what*. **No
 `Join`:** a join is `Restrict(Cross_product …)` and becomes a join operator in
 `Translate`.
 
-**Physical IR:** `Plan.Physical.t` (`plan/physical.mli`) describes *how*.
+**Physical plan:** `Plan.Physical.t` (`plan/physical.mli`) describes *how*.
 `Eval` (`execution/eval.ml`) dispatches each constructor to
 `Eval_<constructor>.evaluate` in `lib/execution/`, with these exceptions:
 
@@ -76,7 +76,7 @@ and the conditions on them.
 
 ## Operators that do NOT exist
 
-High-frequency dead ends. None of these are constructors in either IR:
+High-frequency dead ends. None of these are constructors in either plan type:
 **Sort / Order By** (row order is unspecified, emergent from cursor order),
 **Aggregate / GroupBy / count / sum**, **Union / Intersect / Except**,
 **Distinct / dedup**, **Limit / Offset / Top-N**, **Rename** (attributes are

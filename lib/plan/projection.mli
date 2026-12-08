@@ -1,8 +1,8 @@
-(** Projection sublanguage shared across the IRs.
+(** Projection sublanguage shared by logical and physical plans.
 
     A projection is an ordered list of input attributes to keep, each with an
     optional new name. {!Physical.Project} carries a [Projection.t]; attributes
-    are referred to by name (and optional qualifier) so the IR stays
+    are referred to by name (and optional qualifier) so the plan stays
     human-readable for debugging. Mapping references to row positions is an
     executor concern, handled by {!project_row}.
 

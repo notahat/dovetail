@@ -1,4 +1,4 @@
-(** Streaming, continuation-passing executor for the physical IR.
+(** Streaming, continuation-passing executor for physical plans.
 
     {!eval_read} and {!eval_write} take a {!Physical.t} tree and a consumer
     continuation. They invoke the continuation with a {!Term.t} carrying

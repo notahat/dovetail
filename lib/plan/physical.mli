@@ -1,9 +1,9 @@
-(** Physical relational-algebra IR.
+(** Physical relational-algebra plans.
 
-    The physical IR is what {!Eval} executes. Each constructor maps to a
+    A physical plan is what {!Eval} executes. Each constructor maps to a
     concrete execution strategy: storage cursors, nested-loop joins, key
-    lookups, and so on. The earlier IRs ({!Logical}, {!Ast}) are progressively
-    translated down into this one. *)
+    lookups, and so on. The earlier representations ({!Logical}, {!Ast}) are
+    progressively translated down into this one. *)
 
 open Dovetail_core
 

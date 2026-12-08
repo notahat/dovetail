@@ -197,7 +197,7 @@ Flagged by four of the six reviewers.
   streaming. `logical.mli` says "a pipeline's root" where `physical.mli`
   says "a plan's root".
 - [x] "refinement" and "constraint" for one concept in `relation.mli`.
-- [ ] "IR" in `surface_sql/lower.mli`, `repl.mli`, `eval.mli`; elsewhere
+- [x] "IR" in `surface_sql/lower.mli`, `repl.mli`, `eval.mli`; elsewhere
   "logical plan".
 - [ ] `Ast.table_reference` (SQL: a FROM entry) vs RA `Lower`'s "table
   reference" (a bare name for `insert`, `create`, `drop`).

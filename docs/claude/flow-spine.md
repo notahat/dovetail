@@ -51,7 +51,7 @@ wrapping a `Relation.t`.
 finished: an RA query when its brackets are closed and it doesn't end in `|`
 or `,`, and a SQL query when it ends in `;`.
 
-**2. Parse.** Two surfaces, one shared IR. Both use angstrom (`open
+**2. Parse.** Two surfaces, one shared logical plan. Both use angstrom (`open
 Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
 grammar root `statement`, one `Select` node. RA:
 `lib/surface_ra/parser.ml`, which the REPL uses for `` `Ra ``. The two

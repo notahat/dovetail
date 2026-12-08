@@ -1,6 +1,6 @@
-(** Logical relational-algebra IR.
+(** Logical relational-algebra plans.
 
-    The logical IR is the layer between the surface AST and the physical
+    A logical plan is the layer between the surface AST and the physical
     operators that {!Eval} executes. Logical operators describe *what* a query
     computes — read these rows, keep these attributes, join on this predicate —
     without committing to *how*. {!Translate} turns logical operators into a

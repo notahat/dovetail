@@ -1,7 +1,7 @@
-(** Lower the SQL surface AST into the shared logical relational-algebra IR.
+(** Lower the SQL surface AST into the shared logical relational-algebra plan.
 
     {!Lower.lower} maps a {!Ast.t} onto a {!Dovetail_plan.Logical.t}. The SQL
-    surface and the relational-algebra surface lower to the *same* logical IR;
+    surface and the relational-algebra surface lower to the *same* logical plan;
     this is where SQL's vocabulary ([SELECT] / [FROM]) is translated into the
     algebraic operators ([Scan] / [Requalify] / [Cross_product] / [Restrict] /
     [Project]).

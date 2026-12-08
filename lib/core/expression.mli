@@ -1,4 +1,4 @@
-(** Expression tree used in predicate positions across the IRs.
+(** Expression tree used in predicate positions in logical and physical plans.
 
     An [Expression.t] is an algebraic expression that produces a {!Scalar.value}
     when evaluated against a {!Row.value}. The tree's leaves are literals and
@@ -38,7 +38,7 @@ type comparison_operator =
   | Greater_equal
 
 (** An expression node. ['plan] is the type of a subquery's plan, so the logical
-    and physical IRs can each hold their own plans inside expressions while
+    and physical plans can each hold their own plans inside expressions while
     sharing one expression language. *)
 type 'plan t =
   | Literal of Scalar.value  (** A constant value. *)
