@@ -5,6 +5,7 @@
   dovetail.core
   dovetail.storage
   dovetail.plan
+  dovetail.surface_parsing
   dovetail.surface_ra
   dovetail.surface_sql
   dovetail.execution))

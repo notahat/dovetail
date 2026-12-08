@@ -9,7 +9,7 @@ doc is the reading of it, but `dune` is the source of truth.
 
 ## The graph
 
-Seven libraries under `lib/` plus the `bin/` executable, in dependency
+Eight libraries under `lib/` plus the `bin/` executable, in dependency
 order (each depends only on rows above it):
 
 | Library | Depends on (Dovetail libs) | External |
@@ -17,10 +17,11 @@ order (each depends only on rows above it):
 | `core` | — *(nothing)* | — |
 | `storage` | `core` | lmdb, unix |
 | `plan` | `core` | — |
-| `surface_ra` | `core`, `plan` | angstrom |
-| `surface_sql` | `core`, `plan` | angstrom |
+| `surface_parsing` | — *(nothing)* | angstrom |
+| `surface_ra` | `core`, `plan`, `surface_parsing` | angstrom |
+| `surface_sql` | `core`, `plan`, `surface_parsing` | angstrom |
 | `execution` | `core`, `storage`, `plan` | — |
-| `frontend` | `core`, `storage`, `plan`, `surface_ra`, `surface_sql`, `execution` | — |
+| `frontend` | `core`, `storage`, `plan`, `surface_parsing`, `surface_ra`, `surface_sql`, `execution` | — |
 | `bin` | `frontend`, `storage` | — |
 
 `core` is the foundation everyone shares; `frontend` is the apex that wires
@@ -44,6 +45,9 @@ design decisions you must not violate:
 - **`surface_ra` / `surface_sql` can't see `storage` or `execution`.**
   Parsing and lowering are pure: text → `Logical.t`, no I/O. A parser/lower
   bug cannot be a storage bug.
+- **`surface_ra` and `surface_sql` can't see each other.** What both need
+  in the same form (running a parser, the parse error) lives in
+  `surface_parsing`; each keeps its own grammar and AST.
 - **`execution` can't see `surface_*`.** It evaluates `Physical.t` and has no
   idea whether the query arrived as SQL or RA — by the time a plan reaches
   execution, the surface is long gone (see flow-spine: surfaces converge at
@@ -55,8 +59,8 @@ design decisions you must not violate:
 
 The DAG lines up with the pattern:
 
-- **Pure functional core (no I/O):** `core`, `plan`, `surface_ra`,
-  `surface_sql`. Strings and values in, values out. This is where the logic —
+- **Pure functional core (no I/O):** `core`, `plan`, `surface_parsing`,
+  `surface_ra`, `surface_sql`. Strings and values in, values out. This is where the logic —
   and the bulk of the unit tests — lives.
 - **Effectful edge:** `storage` (LMDB reads/writes), `execution` (runs plans
   against live cursors).

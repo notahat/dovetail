@@ -1,0 +1,4 @@
+(library
+ (name dovetail_surface_parsing)
+ (public_name dovetail.surface_parsing)
+ (libraries angstrom bigstringaf))

@@ -7,10 +7,10 @@
     rather than SQL keywords.
 
     This is the SQL surface's own AST, kept deliberately separate from the
-    relational-algebra surface's AST. The two surfaces share only [core] and
-    [plan]; the structural overlap with the RA surface's expression sublanguage
-    is duplicated rather than shared until a third surface or real drift makes
-    extraction pay. *)
+    relational-algebra surface's AST. The two surfaces share [core], [plan] and
+    the parsing pieces in [surface_parsing], but no syntax tree: the structural
+    overlap with the RA surface's expression sublanguage is duplicated rather
+    than shared until a third surface or real drift makes extraction pay. *)
 
 open Dovetail_core
 

@@ -3,6 +3,7 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 module Surface_sql = Dovetail_surface_sql
 module Surface_ra = Dovetail_surface_ra
+module Surface_parsing = Dovetail_surface_parsing
 module Execution = Dovetail_execution
 
 (* Which surface language the session speaks. One surface per REPL run,
@@ -34,13 +35,14 @@ let prompt_for = function `Ra -> "> " | `Sql -> "sql> "
 
 (* Parse [line] with [parse], then lower the resulting AST with [lower].
    The two stages fail differently: [parse] returns an [Error] for a syntax
-   error, with the offset where it failed, while [lower] raises [Failure] for a validation error the grammar
-   can't catch (e.g. a relation literal whose row arity doesn't match its
-   declared type). Both are user-reachable, so the failed stage is tagged so
-   the caller can label the two kinds distinctly. *)
+   error, with the offset where it failed, while [lower] raises [Failure] for
+   a validation error the grammar can't catch (e.g. a relation literal whose
+   row arity doesn't match its declared type). Both are user-reachable, so
+   the failed stage is tagged so the caller can label the two kinds
+   distinctly. *)
 let parse_then_lower parse lower line =
   match parse line with
-  | Error (message, offset) -> Error (`Parse (message, offset))
+  | Error error -> Error (`Parse error)
   | Ok ast -> (
       try Ok (lower ast) with Failure message -> Error (`Lower message))
 
@@ -49,22 +51,9 @@ let parse_then_lower parse lower line =
    type unifies here even though the parse/lower pair differs by surface. *)
 let parse_and_lower surface line =
   match surface with
-  | `Ra ->
-      let parse line =
-        Result.map_error
-          (fun ({ message; offset } : Surface_ra.Parser.error) ->
-            (message, offset))
-          (Surface_ra.Parser.parse line)
-      in
-      parse_then_lower parse Surface_ra.Lower.lower line
+  | `Ra -> parse_then_lower Surface_ra.Parser.parse Surface_ra.Lower.lower line
   | `Sql ->
-      let parse line =
-        Result.map_error
-          (fun ({ message; offset } : Surface_sql.Parser.error) ->
-            (message, offset))
-          (Surface_sql.Parser.parse line)
-      in
-      parse_then_lower parse Surface_sql.Lower.lower line
+      parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
 
 (* Print [plan] to [output] under [heading]. [format_plan] ends the plan's last
    line, so the line break after it leaves a blank line before whatever comes
@@ -167,7 +156,7 @@ let evaluate_and_print session logical_plan =
 let process_query session query =
   let { output; surface; _ } = session in
   match parse_and_lower surface query with
-  | Error (`Parse (message, offset)) ->
+  | Error (`Parse ({ message; offset } : Surface_parsing.Parse.error)) ->
       Format.fprintf output "parse error: %s@\n" message;
       Error_pointer.format output ~input:query ~offset;
       Format.pp_print_flush output ()

@@ -84,14 +84,11 @@
     operators, is ignored. The parser doesn't know which functions exist;
     {!Lower} checks that. *)
 
-type error = { message : string; offset : int }
-(** A parse error. [message] names the first thing that went wrong, such as
-    ["expected ')'"] or ["\"and\" is a reserved word"]. [offset] is the byte
-    offset into the input where parsing failed, counting from 0, with line
-    breaks counted like any other character. It is the input's length when the
-    input ended too soon. A failure found only after reading a whole word, such
-    as a reserved word, is placed just after the word. *)
+module Surface_parsing := Dovetail_surface_parsing
 
-val parse : string -> (Ast.t, error) result
+val parse : string -> (Ast.t, Surface_parsing.Parse.error) result
 (** [parse input] parses [input] as a complete query. The whole input must be
-    consumed, so trailing text is an error, as is empty input. *)
+    consumed, so trailing text is an error, as is empty input. An error's
+    message names the first thing that went wrong, such as ["expected ')'"] or
+    ["\"and\" is a reserved word"]. A failure found only after reading a whole
+    word, such as a reserved word, is placed just after the word. *)

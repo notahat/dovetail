@@ -9,7 +9,7 @@
 open Angstrom
 open Dovetail_core
 
-type error = { message : string; offset : int }
+module Surface_parsing = Dovetail_surface_parsing
 
 let is_letter character =
   (character >= 'a' && character <= 'z')
@@ -324,22 +324,4 @@ let statement =
   <* option () (char ';' *> return ())
   <* whitespace <* end_of_statement
 
-(* Runs [statement] over the whole of [input], given to angstrom in one piece
-   and marked complete. Matching angstrom's final state, rather than using
-   [parse_string], keeps the bare failure message, without the ": " that
-   [parse_string] puts before it. *)
-let parse input =
-  match Unbuffered.parse statement with
-  | Partial { continue; _ } -> (
-      let buffer =
-        Bigstringaf.of_string input ~off:0 ~len:(String.length input)
-      in
-      match continue buffer ~off:0 ~len:(String.length input) Complete with
-      | Done (_, ast) -> Ok ast
-      | Fail (offset, _, message) -> Error { message; offset }
-      | Partial _ ->
-          (* Marked [Complete], angstrom never asks for more input. *)
-          assert false)
-  | Done _ | Fail _ ->
-      (* [statement] starts by skipping whitespace, which waits for input. *)
-      assert false
+let parse input = Surface_parsing.Parse.run statement input

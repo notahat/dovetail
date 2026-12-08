@@ -11,9 +11,10 @@ still settling — refine this file as cases come up.
   and, where it is durable, in the relevant `.mli` module overview. To
   orient before writing code, read those overviews and the navigation docs
   below.
-- `lib/` for library code, organised into seven sub-libraries under
-  their own dune libraries: `core`, `storage`, `plan`, `surface_ra`,
-  `surface_sql`, `execution`, `frontend`. Each has a `README.md` saying
+- `lib/` for library code, organised into eight sub-libraries under
+  their own dune libraries: `core`, `storage`, `plan`,
+  `surface_parsing`, `surface_ra`, `surface_sql`, `execution`,
+  `frontend`. Each has a `README.md` saying
   what it's for, what it covers and what it deliberately doesn't; keep it
   current when the library's scope changes. `bin/` for the executable.
   `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
@@ -158,7 +159,7 @@ there (`:=` is only allowed in signatures).
 (`Scalar`, `Row`, `Relation`, `Term`, `Catalog`, `Expression`) are
 pervasive enough that a `Core.` prefix on every reference would add
 noise without signal. The localised sublibraries (`storage`, `plan`,
-`surface_ra`, `surface_sql`, `execution`,
+`surface_parsing`, `surface_ra`, `surface_sql`, `execution`,
 `frontend`) get a library alias, so the prefix keeps group membership
 visible at the call site: `Storage.Engine.X`, `Plan.Logical.X`,
 `Execution.Eval.X`, `Frontend.Cli.X`. Put the `open` in each file that

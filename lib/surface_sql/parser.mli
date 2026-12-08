@@ -27,12 +27,9 @@
     An error names what the parser expected or found, such as [expected FROM] or
     [unexpected ';'], and where in the input that was. *)
 
-type error = { message : string; offset : int }
-(** A parse error. [message] names the first thing that went wrong. [offset] is
-    the byte offset into the input where parsing failed, counting from 0. It is
-    the input's length when the input ended too soon. *)
+module Surface_parsing := Dovetail_surface_parsing
 
-val parse : string -> (Ast.t, error) result
+val parse : string -> (Ast.t, Surface_parsing.Parse.error) result
 (** [parse input] parses [input] as a complete SQL statement. A single trailing
     semicolon is accepted; trailing junk after it is a parse error. Leading and
     trailing whitespace are accepted; the parser must consume the entire input.

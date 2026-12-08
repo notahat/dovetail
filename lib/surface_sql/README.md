@@ -35,9 +35,10 @@ with `JOIN ... ON` or `CROSS JOIN`, or the old way, with its condition in
 
 ## Where it sits
 
-Uses `core`, `plan` and the `angstrom` parsing package. Used by `frontend`
-when the REPL is started with `--sql`. It shares no code with `surface_ra`:
-the two syntax trees are kept separate, and meet only in the logical plan.
+Uses `core`, `plan`, `surface_parsing` and the `angstrom` parsing package.
+Used by `frontend` when the REPL is started with `--sql`. It shares only
+`surface_parsing` with `surface_ra`: the two syntax trees are kept separate,
+and meet only in the logical plan.
 SQL follows SQL's own conventions, not the RA language's design principles.
 For what each library may depend on, and why, see
 [`docs/claude/layering.md`](../../docs/claude/layering.md).
