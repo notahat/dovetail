@@ -73,8 +73,8 @@ let test_two_tables_lower_to_a_cross_product () =
       }
   in
   Alcotest.(check logical_testable)
-    "FROM users, orders -> CrossProduct(Scan users, Scan orders)"
-    (CrossProduct
+    "FROM users, orders -> Cross_product(Scan users, Scan orders)"
+    (Cross_product
        {
          left = Scan { table = "users"; written_as = "from" };
          right = Scan { table = "orders"; written_as = "from" };
@@ -95,9 +95,9 @@ let test_an_alias_requalifies_its_table () =
       }
   in
   Alcotest.(check logical_testable)
-    "FROM users u, orders -> CrossProduct(Requalify(Scan users, u), Scan \
+    "FROM users u, orders -> Cross_product(Requalify(Scan users, u), Scan \
      orders)"
-    (CrossProduct
+    (Cross_product
        {
          left =
            Requalify
@@ -120,11 +120,11 @@ let test_three_tables_nest_to_the_left () =
       }
   in
   Alcotest.(check logical_testable)
-    "FROM a, b, c -> CrossProduct(CrossProduct(a, b), c)"
-    (CrossProduct
+    "FROM a, b, c -> Cross_product(Cross_product(a, b), c)"
+    (Cross_product
        {
          left =
-           CrossProduct
+           Cross_product
              {
                left = Scan { table = "a"; written_as = "from" };
                right = Scan { table = "b"; written_as = "from" };
@@ -149,7 +149,7 @@ let test_where_over_two_tables_restricts_the_cross_product () =
     (Restrict
        {
          input =
-           CrossProduct
+           Cross_product
              {
                left = Scan { table = "users"; written_as = "from" };
                right = Scan { table = "orders"; written_as = "from" };
@@ -199,7 +199,7 @@ let test_each_comparison_operator_carries_through () =
              written_as = "where";
            })
         (Lower.lower ast))
-    [ Equal; NotEqual; Less; LessEqual; Greater; GreaterEqual ]
+    [ Equal; Not_equal; Less; Less_equal; Greater; Greater_equal ]
 
 let test_boolean_connectives_lower_recursively () =
   let ast =
@@ -377,11 +377,11 @@ let test_join_on_lowers_to_a_restricted_cross_product () =
       ]
   in
   Alcotest.(check logical_testable)
-    "users JOIN orders ON x -> Restrict(x, CrossProduct(users, orders))"
+    "users JOIN orders ON x -> Restrict(x, Cross_product(users, orders))"
     (Restrict
        {
          input =
-           CrossProduct
+           Cross_product
              {
                left = scan "users";
                right = scan ~written_as:"join" "orders";
@@ -404,8 +404,8 @@ let test_cross_join_lowers_to_a_cross_product () =
       ]
   in
   Alcotest.(check logical_testable)
-    "users CROSS JOIN orders o -> CrossProduct(users, orders as o)"
-    (CrossProduct
+    "users CROSS JOIN orders o -> Cross_product(users, orders as o)"
+    (Cross_product
        {
          left = scan "users";
          right =
@@ -425,12 +425,12 @@ let test_a_comma_crosses_a_join_with_the_tables_before_it () =
       ]
   in
   Alcotest.(check logical_testable)
-    "a, b CROSS JOIN c -> CrossProduct(a, CrossProduct(b, c))"
-    (CrossProduct
+    "a, b CROSS JOIN c -> Cross_product(a, Cross_product(b, c))"
+    (Cross_product
        {
          left = scan "a";
          right =
-           CrossProduct
+           Cross_product
              {
                left = scan "b";
                right = scan ~written_as:"cross join" "c";

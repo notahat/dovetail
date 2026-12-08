@@ -1,5 +1,5 @@
 (** Tests for [Translate]'s structural rewrites: one logical constructor maps to
-    one physical constructor, plus the inner-join collapse. The [IndexLookup]
+    one physical constructor, plus the inner-join collapse. The [Index_lookup]
     rewrite lives in [test_translate_index_lookup.ml]. *)
 
 open Dovetail_plan
@@ -12,8 +12,8 @@ let test_scan_lowers_to_full_scan () =
   let logical = Logical.Scan { table = "users"; written_as = "scan" } in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Scan -> FullScan"
-    (Physical.FullScan { table = "users" })
+    "Scan -> Full_scan"
+    (Physical.Full_scan { table = "users" })
     physical
 
 let test_pipeline_yields_fixture_rows () =
@@ -54,10 +54,10 @@ let test_restrict_translates_to_filter () =
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict -> Filter wrapping FullScan"
+    "Restrict -> Filter wrapping Full_scan"
     (Physical.Filter
        {
-         input = Physical.FullScan { table = "users" };
+         input = Physical.Full_scan { table = "users" };
          predicate = id_equals_three;
        })
     physical
@@ -96,10 +96,10 @@ let test_project_translates_to_physical_project () =
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Project -> Project wrapping FullScan"
+    "Project -> Project wrapping Full_scan"
     (Physical.Project
        {
-         input = Physical.FullScan { table = "users" };
+         input = Physical.Full_scan { table = "users" };
          attributes = name_then_email;
        })
     physical
@@ -136,7 +136,7 @@ let test_project_pipeline_yields_projected_rows () =
 
 let test_cross_product_translates_to_physical_cross_product () =
   let logical =
-    Logical.CrossProduct
+    Logical.Cross_product
       {
         left = Logical.Scan { table = "users"; written_as = "scan" };
         right = Logical.Scan { table = "orders"; written_as = "scan" };
@@ -145,11 +145,11 @@ let test_cross_product_translates_to_physical_cross_product () =
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.CrossProduct -> Physical.CrossProduct wrapping FullScans"
-    (Physical.CrossProduct
+    "Logical.Cross_product -> Physical.Cross_product wrapping Full_scans"
+    (Physical.Cross_product
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
        })
     physical
 
@@ -165,7 +165,7 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
     Logical.Restrict
       {
         input =
-          Logical.CrossProduct
+          Logical.Cross_product
             {
               left = Logical.Scan { table = "users"; written_as = "scan" };
               right = Logical.Scan { table = "orders"; written_as = "scan" };
@@ -177,11 +177,11 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(CrossProduct(...), pred) -> NestedLoopJoin(..., pred)"
-    (Physical.NestedLoopJoin
+    "Restrict(Cross_product(...), pred) -> Nested_loop_join(..., pred)"
+    (Physical.Nested_loop_join
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
          predicate = users_id_less_than_orders_user_id;
        })
     physical
@@ -197,10 +197,10 @@ let test_standalone_restrict_does_not_trigger_join_rewrite () =
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict over a non-CrossProduct input still becomes Filter"
+    "Restrict over a non-Cross_product input still becomes Filter"
     (Physical.Filter
        {
-         input = Physical.FullScan { table = "users" };
+         input = Physical.Full_scan { table = "users" };
          predicate = id_equals_three;
        })
     physical
@@ -235,7 +235,7 @@ let test_expression_translates_its_subqueries () =
   Alcotest.(check physical_testable)
     "the subquery's scan becomes a full scan"
     (Physical.Expression
-       (Only { plan = FullScan { table = "users" }; runs = Once }))
+       (Only { plan = Full_scan { table = "users" }; runs = Once }))
     physical
 
 let test_row_literal_translates_through () =
@@ -262,7 +262,7 @@ let test_requalify_translates_through () =
     "Logical.Requalify translates to Physical.Requalify with the input \
      translated"
     (Physical.Requalify
-       { input = Physical.FullScan { table = "users" }; qualifier = "u" })
+       { input = Physical.Full_scan { table = "users" }; qualifier = "u" })
     physical
 
 let users_kind_no_qualifier : Relation.kind =
@@ -335,13 +335,13 @@ let test_create_table_recurses_into_source () =
     (Physical.Create_table
        {
          table_name = "copy_of_users";
-         source = Physical.FullScan { table = "users" };
+         source = Physical.Full_scan { table = "users" };
        })
     physical
 
 let test_standalone_cross_product_does_not_trigger_join_rewrite () =
   let logical =
-    Logical.CrossProduct
+    Logical.Cross_product
       {
         left = Logical.Scan { table = "users"; written_as = "scan" };
         right = Logical.Scan { table = "orders"; written_as = "scan" };
@@ -350,11 +350,11 @@ let test_standalone_cross_product_does_not_trigger_join_rewrite () =
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "CrossProduct without an enclosing Restrict stays as CrossProduct"
-    (Physical.CrossProduct
+    "Cross_product without an enclosing Restrict stays as Cross_product"
+    (Physical.Cross_product
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
        })
     physical
 
@@ -390,7 +390,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
     "orders.* -> each orders attribute"
     (Physical.Project
        {
-         input = Physical.FullScan { table = "orders" };
+         input = Physical.Full_scan { table = "orders" };
          attributes =
            Projection.of_references
              (List.map Row.reference_of_attribute orders_kind.row_kind);
@@ -493,7 +493,7 @@ let () =
     [
       ( "scan",
         [
-          Alcotest.test_case "lowers Logical.Scan to Physical.FullScan" `Quick
+          Alcotest.test_case "lowers Logical.Scan to Physical.Full_scan" `Quick
             test_scan_lowers_to_full_scan;
           Alcotest.test_case
             "logical scan, translated and evaluated, yields fixture rows" `Quick
@@ -520,7 +520,7 @@ let () =
       ( "cross product",
         [
           Alcotest.test_case
-            "translates Logical.CrossProduct to Physical.CrossProduct" `Quick
+            "translates Logical.Cross_product to Physical.Cross_product" `Quick
             test_cross_product_translates_to_physical_cross_product;
         ] );
       ( "relation literal",
@@ -564,14 +564,14 @@ let () =
       ( "nested loop join rewrite",
         [
           Alcotest.test_case
-            "Restrict over CrossProduct collapses to a NestedLoopJoin" `Quick
+            "Restrict over Cross_product collapses to a Nested_loop_join" `Quick
             test_restrict_over_cross_product_translates_to_nested_loop_join;
           Alcotest.test_case
             "standalone Restrict over a base scan still becomes Filter" `Quick
             test_standalone_restrict_does_not_trigger_join_rewrite;
           Alcotest.test_case
-            "standalone CrossProduct without an enclosing Restrict stays as \
-             CrossProduct"
+            "standalone Cross_product without an enclosing Restrict stays as \
+             Cross_product"
             `Quick test_standalone_cross_product_does_not_trigger_join_rewrite;
         ] );
       ( "mutation arm",

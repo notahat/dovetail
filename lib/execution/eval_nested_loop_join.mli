@@ -1,11 +1,11 @@
-(** The physical [NestedLoopJoin] and [CrossProduct] operators.
+(** The physical [Nested_loop_join] and [Cross_product] operators.
 
-    Pairs every left row with every right row. A [NestedLoopJoin] keeps only the
-    pairs satisfying its predicate, which is fused into the inner loop; a
-    [CrossProduct] is the same loop with no predicate, keeping every pair. Both
+    Pairs every left row with every right row. A [Nested_loop_join] keeps only
+    the pairs satisfying its predicate, which is fused into the inner loop; a
+    [Cross_product] is the same loop with no predicate, keeping every pair. Both
     sub-plans are evaluated through the [eval_relation] recursor handed in by
     {!Eval}. Out of scope: index-assisted joins — that is
-    [IndexedNestedLoopJoin]. *)
+    [Indexed_nested_loop_join]. *)
 
 module Plan := Dovetail_plan
 open Dovetail_core

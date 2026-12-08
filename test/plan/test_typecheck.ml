@@ -187,7 +187,7 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
       {
         table = "orders";
         source =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "archive"; written_as = "scan" };
               right = Scan { table = "users"; written_as = "scan" };
@@ -473,7 +473,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
   let plan : Logical.t =
     Restrict
       {
-        input = CrossProduct { left; right; written_as = "cross" };
+        input = Cross_product { left; right; written_as = "cross" };
         predicate;
         written_as = "restrict";
       }
@@ -661,7 +661,7 @@ let test_restrict_compares_an_optional_attribute_with_a_value_either_way () =
       ( "optional on the left",
         restrict_phones ~left:phone ~operator:Equal ~right:value );
       ( "optional on the right",
-        restrict_phones ~left:value ~operator:NotEqual ~right:phone );
+        restrict_phones ~left:value ~operator:Not_equal ~right:phone );
     ]
 
 let test_restrict_ordering_an_optional_attribute_reports_its_type () =
@@ -769,7 +769,7 @@ let test_restrict_compares_an_optional_attribute_with_none () =
     [
       ("= none", restrict_phones ~left:phone ~operator:Equal ~right:none);
       ("none =", restrict_phones ~left:none ~operator:Equal ~right:phone);
-      ("<> none", restrict_phones ~left:phone ~operator:NotEqual ~right:none);
+      ("<> none", restrict_phones ~left:phone ~operator:Not_equal ~right:none);
     ]
 
 let test_restrict_comparing_a_present_attribute_with_none_reports_it () =
@@ -1414,7 +1414,8 @@ let test_renders_a_qualifier_that_matches_nothing () =
     Projection_unmatched_qualifier { operator = "select"; qualifier = "nosuch" }
   in
   Alcotest.(check string)
-    "rendered" "select: `nosuch.*` matches no attribute" (Typecheck.render error)
+    "rendered" "select: `nosuch.*` matches no attribute"
+    (Typecheck.render error)
 
 let test_project_reports_an_attribute_repeated_by_a_qualifier () =
   let plan =
@@ -1923,7 +1924,7 @@ let test_project_input_wrong_rung_renders_with_project_prefix () =
 
 let test_cross_product_over_row_input_reports_structured_error () =
   let plan : Logical.t =
-    CrossProduct
+    Cross_product
       {
         left = id_row_literal;
         right = Scan { table = "orders"; written_as = "scan" };
@@ -1951,7 +1952,7 @@ let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
 
 let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
   let plan : Logical.t =
-    CrossProduct
+    Cross_product
       {
         left = Scan { table = "orders"; written_as = "scan" };
         right = Scan { table = "orders"; written_as = "scan" };
@@ -1985,14 +1986,14 @@ let test_cross_product_shared_attributes_renders_each_attribute () =
     (Typecheck.render error)
 
 let test_join_over_row_input_reports_only_the_cross_product_error () =
-  (* A join lowers to a [Restrict] over a [CrossProduct]. The [Restrict]
+  (* A join lowers to a [Restrict] over a [Cross_product]. The [Restrict]
      needs its input's kind to check the predicate, so this exercises the
      kind derivation over a cross product whose left side is a row. *)
   let plan : Logical.t =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = id_row_literal;
               right = Scan { table = "orders"; written_as = "scan" };
@@ -2833,8 +2834,8 @@ let test_create_table_composite_key_renders_its_attributes () =
   in
   Alcotest.(check string)
     "rendered composite key"
-    "create: \"widgets\": the key is \"id\", \"name\"; only a key of one attribute is \
-     supported"
+    "create: \"widgets\": the key is \"id\", \"name\"; only a key of one \
+     attribute is supported"
     (Typecheck.render error)
 
 let test_create_table_with_a_string_key_reports_its_type () =
@@ -2859,7 +2860,8 @@ let test_create_table_unsupported_key_kind_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered key type"
-    "create: \"widgets\": key \"name\" is string; only an int64 key is supported"
+    "create: \"widgets\": key \"name\" is string; only an int64 key is \
+     supported"
     (Typecheck.render error)
 
 let test_create_table_with_an_optional_key_reports_it () =
@@ -3008,7 +3010,7 @@ let test_restrict_over_a_project_with_duplicate_attributes_reports_only_that ()
 let test_cross_over_a_project_with_duplicate_attributes_does_not_crash () =
   let plan : Logical.t =
     restrict_users_id_is_one
-      (CrossProduct
+      (Cross_product
          {
            left = Scan { table = "orders"; written_as = "scan" };
            right = users_projected duplicate_attribute_projection;
@@ -3054,7 +3056,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
 
 let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
   let plan : Logical.t =
-    CrossProduct
+    Cross_product
       {
         left = Scan { table = "users"; written_as = "scan" };
         right =

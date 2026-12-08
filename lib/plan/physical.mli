@@ -17,8 +17,8 @@ type t =
           checked the type's shape, key included. {!kind_of} on the node reports
           a one-row [(created : string)] result -- the source's kind is not the
           node's result kind. *)
-  | CrossProduct of { left : t; right : t }
-      (** [CrossProduct { left; right }] yields every (left, right) row pair,
+  | Cross_product of { left : t; right : t }
+      (** [Cross_product { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The
           result schema is [left]'s attributes followed by [right]'s, with
           qualifiers preserved, and no key. Cross product preserves the
@@ -42,29 +42,29 @@ type t =
       (** [Filter { input; predicate }] yields the rows from [input] for which
           [predicate] holds. Kind and multiplicity tag are passed through from
           [input] -- filtering preserves whether the input is a set or a bag. *)
-  | FullScan of { table : string }
-      (** [FullScan { table }] reads every row of [table] in key order via a
+  | Full_scan of { table : string }
+      (** [Full_scan { table }] reads every row of [table] in key order via a
           cursor over the table's storage subDB. *)
-  | HashJoin of {
+  | Hash_join of {
       left : t;
       right : t;
       left_key_reference : Row.attribute_reference;
       right_key_reference : Row.attribute_reference;
     }
-      (** [HashJoin { left; right; left_key_reference; right_key_reference }]
+      (** [Hash_join { left; right; left_key_reference; right_key_reference }]
           yields every (left, right) row pair whose values at the two key
           attributes are equal. [left_key_reference] names an attribute of
           [left]'s own attributes, and [right_key_reference] one of [right]'s,
           never an attribute of an enclosing row. {!Typecheck} has made the two
-          attributes the same kind. Kind construction matches [NestedLoopJoin]:
-          [left]'s attributes followed by [right]'s, qualifiers preserved, and
-          no key. Rows come out in the nested loop's order: each left row's
-          matches, in [right]'s order.
+          attributes the same kind. Kind construction matches
+          [Nested_loop_join]: [left]'s attributes followed by [right]'s,
+          qualifiers preserved, and no key. Rows come out in the nested loop's
+          order: each left row's matches, in [right]'s order.
 
           {!Eval} reads [right] into a hash table keyed on
           [right_key_reference], then streams [left] and looks up each left
           row's key, so it considers only the pairs whose keys are equal. *)
-  | IndexedNestedLoopJoin of {
+  | Indexed_nested_loop_join of {
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
@@ -72,7 +72,7 @@ type t =
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-      (** [IndexedNestedLoopJoin { outer; inner_table; inner_qualifier;
+      (** [Indexed_nested_loop_join { outer; inner_table; inner_qualifier;
            inner_predicate; outer_key_reference; inner_position }] streams
           [outer] and probes [inner_table]'s storage subDB once per outer row by
           the value at [outer_key_reference], joining on the inner's key.
@@ -98,20 +98,20 @@ type t =
           dropped.
 
           [inner_position] records where the inner sat in the original logical
-          [CrossProduct]: [`Left] produces
+          [Cross_product]: [`Left] produces
           [inner.attributes @ outer.attributes], [`Right] produces
           [outer.attributes @ inner.attributes]. The tag exists so the indexed
           rewrite doesn't silently reorder a query's output attributes when the
           optimisation flips outer and inner -- optimisations are observable in
           the plan and in performance, not in the result shape.
 
-          The output has no key, matching [NestedLoopJoin] and [CrossProduct].
-      *)
-  | IndexLookup of { table : string; key : int64 }
-      (** [IndexLookup { table; key }] fetches the single row in [table] whose
+          The output has no key, matching [Nested_loop_join] and
+          [Cross_product]. *)
+  | Index_lookup of { table : string; key : int64 }
+      (** [Index_lookup { table; key }] fetches the single row in [table] whose
           key equals [key], via [Storage.Table.lookup]. The result is a relation
           with the table's full schema and either zero or one rows. Always
-          cheaper than a [FullScan] when the predicate fixes the key.
+          cheaper than a [Full_scan] when the predicate fixes the key.
 
           The [key] field is [int64] because only a single-attribute [Int64] key
           can be looked up. TODO(composite-key): widen it to [Scalar.value] when
@@ -122,16 +122,16 @@ type t =
           affected-row count. {!Eval} handles it as a regular case, writing rows
           inside the active write transaction and producing the (insert_count :
           int64) result. *)
-  | NestedLoopJoin of { left : t; right : t; predicate : expression }
-      (** [NestedLoopJoin { left; right; predicate }] yields every (left, right)
-          row pair for which [predicate] holds, executed as a nested loop with
-          the right side materialised once and the predicate fused into the
-          inner loop. Kind construction matches [CrossProduct]: [left]'s
+  | Nested_loop_join of { left : t; right : t; predicate : expression }
+      (** [Nested_loop_join { left; right; predicate }] yields every (left,
+          right) row pair for which [predicate] holds, executed as a nested loop
+          with the right side materialised once and the predicate fused into the
+          inner loop. Kind construction matches [Cross_product]: [left]'s
           attributes followed by [right]'s, qualifiers preserved, and no key.
 
-          Per-pair work is the same as [Filter (CrossProduct ...)]. {!Translate}
-          emits it for a join that can be neither an [IndexedNestedLoopJoin] nor
-          a [HashJoin]. *)
+          Per-pair work is the same as [Filter (Cross_product ...)].
+          {!Translate} emits it for a join that can be neither an
+          [Indexed_nested_loop_join] nor a [Hash_join]. *)
   | Project of { input : t; attributes : Projection.t }
       (** [Project { input; attributes }] yields the rows from [input] narrowed
           to the named [attributes], in the order given. The output keeps the
@@ -210,8 +210,8 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     {!Eval} would hand its continuation, without opening any cursors or pulling
     any rows.
 
-    [catalog] supplies the kind for the [FullScan] / [IndexLookup] /
-    [IndexedNestedLoopJoin] cases that reference a stored table; the other
+    [catalog] supplies the kind for the [Full_scan] / [Index_lookup] /
+    [Indexed_nested_loop_join] cases that reference a stored table; the other
     operators compute their kind from their inputs alone. Raises [Failure] when
     [catalog] has no kind for a referenced table, or when a [Requalify] or an
     [inner_qualifier] would give two attributes the same name.
@@ -226,8 +226,8 @@ val inner_row_kind :
   inner_qualifier:string option ->
   Row.kind
 (** [inner_row_kind ~catalog ~inner_table ~inner_qualifier] is the row kind of
-    an [IndexedNestedLoopJoin]'s inner rows: [inner_table]'s, with its qualifier
-    replaced by [inner_qualifier] if there is one. It's the row an
+    an [Indexed_nested_loop_join]'s inner rows: [inner_table]'s, with its
+    qualifier replaced by [inner_qualifier] if there is one. It's the row an
     [inner_predicate] is evaluated against. Raises [Failure] as {!kind_of} does.
 *)
 
@@ -235,12 +235,12 @@ val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,
     one operator per line, with each operator's inputs indented two spaces
     further than the operator itself. Every operator renders its name followed
-    by its distinguishing parameters inside parentheses ([FullScan(table)],
-    [Filter(predicate)], [Project(attributes)], [IndexLookup(table, key=KEY)],
-    [NestedLoopJoin(predicate)], [HashJoin(left_key=..., right_key=...)],
-    [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)], with
-    [inner_qualifier=...] and [inner_predicate=...] added when they're set,
+    by its distinguishing parameters inside parentheses ([Full_scan(table)],
+    [Filter(predicate)], [Project(attributes)], [Index_lookup(table, key=KEY)],
+    [Nested_loop_join(predicate)], [Hash_join(left_key=..., right_key=...)],
+    [Indexed_nested_loop_join(inner=..., outer_key=..., inner_position=...)],
+    with [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [RelationLiteral(attributes=..., rows=N)], [Insert(table)]). Operators with
-    no parameters, such as [CrossProduct], [Tables] and [Type], render bare. The
-    output is for EXPLAIN-style debug printing -- the [--show-physical] flag on
-    the binary is the primary consumer. *)
+    no parameters, such as [Cross_product], [Tables] and [Type], render bare.
+    The output is for EXPLAIN-style debug printing -- the [--show-physical] flag
+    on the binary is the primary consumer. *)

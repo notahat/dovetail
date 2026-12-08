@@ -9,7 +9,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Build a Filter wrapping a FullScan over the users fixture, evaluate it,
+(* Build a Filter wrapping a Full_scan over the users fixture, evaluate it,
    and return the resulting rows. *)
 let evaluate_users_filter predicate =
   with_temp_directory @@ fun dir ->
@@ -18,7 +18,7 @@ let evaluate_users_filter predicate =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan =
         Plan.Physical.Filter
-          { input = Plan.Physical.FullScan { table = "users" }; predicate }
+          { input = Plan.Physical.Full_scan { table = "users" }; predicate }
       in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
@@ -64,7 +64,7 @@ let test_filter_inequality_yields_complement () =
     evaluate_users_filter
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:NotEqual
+         ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check int) "four rows with id <> 3" 4 (List.length rows)
@@ -74,7 +74,7 @@ let test_filter_matches_all_rows () =
     evaluate_users_filter
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:NotEqual
+         ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
   Alcotest.(check row_list_testable)
@@ -107,7 +107,7 @@ let user_has_orders : Plan.Physical.expression =
     (physical_subquery
        (Filter
           {
-            input = FullScan { table = "orders" };
+            input = Full_scan { table = "orders" };
             predicate =
               expression_compare
                 ~left:

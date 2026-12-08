@@ -1,20 +1,20 @@
-(** Tests for [Translate]'s [IndexedNestedLoopJoin] rewrite.
+(** Tests for [Translate]'s [Indexed_nested_loop_join] rewrite.
 
     The rewrite widens the existing
-    [Restrict (CrossProduct (left, right), predicate)] arm: when one side is a
+    [Restrict (Cross_product (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
     schema has a single-attribute [Int64] key, and the predicate contains a
     cross-side equality naming that key attribute on exactly one side, translate
-    emits an [IndexedNestedLoopJoin] streaming the other side. A renamed side's
-    key has its new qualifier. The side's own [Restrict] becomes the inner
-    predicate, unless it holds a subquery that runs once per row or can become
-    an [IndexLookup], which rule the side out. The join's predicate is flattened
-    into a conjunct list; the first key-equality conjunct is folded into the
-    indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
-    other shape (no matching key, any other side, no key-equality conjunct)
-    falls through to {!Physical.HashJoin} when there's an equality between the
-    sides, as [test_translate_hash_join] covers, and to
-    {!Physical.NestedLoopJoin} otherwise.
+    emits an [Indexed_nested_loop_join] streaming the other side. A renamed
+    side's key has its new qualifier. The side's own [Restrict] becomes the
+    inner predicate, unless it holds a subquery that runs once per row or can
+    become an [Index_lookup], which rule the side out. The join's predicate is
+    flattened into a conjunct list; the first key-equality conjunct is folded
+    into the indexed join, and any remaining conjuncts become a wrapping
+    [Filter]. Every other shape (no matching key, any other side, no
+    key-equality conjunct) falls through to {!Physical.Hash_join} when there's
+    an equality between the sides, as [test_translate_hash_join] covers, and to
+    {!Physical.Nested_loop_join} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -99,7 +99,7 @@ let users_join_orders_on_pk_equality : Logical.t =
   Restrict
     {
       input =
-        CrossProduct
+        Cross_product
           {
             left = Scan { table = "users"; written_as = "scan" };
             right = Scan { table = "orders"; written_as = "scan" };
@@ -113,18 +113,18 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
   (* [users | join orders on users.id = orders.user_id]: users.id is the
      key of [users], so users is the inner. Orders streams as outer; the
      outer's [orders.user_id] is the probe key. Users sat on the left of
-     the CrossProduct, so inner_position = Left -- output attributes are
+     the Cross_product, so inner_position = Left -- output attributes are
      users.* then orders.* . *)
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
       users_join_orders_on_pk_equality
   in
   Alcotest.(check physical_testable)
-    "Restrict(CrossProduct, users.id = orders.user_id) -> \
-     IndexedNestedLoopJoin streaming orders, probing users"
+    "Restrict(Cross_product, users.id = orders.user_id) -> \
+     Indexed_nested_loop_join streaming orders, probing users"
     (indexed_join ~inner_table:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 let test_mirrored_equality_folds_to_the_same_indexed_join () =
@@ -138,7 +138,7 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -155,11 +155,11 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
     "mirrored key equality produces the same indexed join"
     (indexed_join ~inner_table:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 let test_syntactic_flip_picks_users_as_inner_with_right_position () =
-  (* CrossProduct now has orders on the left and users on the right.
+  (* Cross_product now has orders on the left and users on the right.
      Users is still the only key-equality candidate, so users is still
      the inner -- but now its logical side is Right, so the output's
      attribute order is orders.* then users.* (outer-then-inner). *)
@@ -167,7 +167,7 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "orders"; written_as = "scan" };
               right = Scan { table = "users"; written_as = "scan" };
@@ -184,7 +184,7 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
     "users on the right -> inner_position = Right"
     (indexed_join ~inner_table:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
@@ -201,7 +201,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "admins"; written_as = "scan" };
@@ -218,7 +218,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
     "both qualify -> right (admins) is the inner"
     (indexed_join ~inner_table:"admins" ~outer_key_reference:users_id_attribute
        ~inner_position:`Right
-       (FullScan { table = "users" }))
+       (Full_scan { table = "users" }))
     physical
 
 let test_inner_candidate_wrapped_in_project_falls_back () =
@@ -229,7 +229,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left =
                 Project
@@ -251,17 +251,17 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "users wrapped in Project -> HashJoin"
-    (Physical.HashJoin
+    "users wrapped in Project -> Hash_join"
+    (Physical.Hash_join
        {
          left =
            Physical.Project
              {
-               input = Physical.FullScan { table = "users" };
+               input = Physical.Full_scan { table = "users" };
                attributes =
                  Projection.of_references [ row_attribute_reference "id" ];
              };
-         right = Physical.FullScan { table = "orders" };
+         right = Physical.Full_scan { table = "orders" };
          left_key_reference = users_id_attribute;
          right_key_reference = orders_user_id_attribute;
        })
@@ -284,7 +284,7 @@ let test_equality_on_non_pk_attributes_falls_back () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -298,11 +298,11 @@ let test_equality_on_non_pk_attributes_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "non-key equality -> HashJoin"
-    (Physical.HashJoin
+    "non-key equality -> Hash_join"
+    (Physical.Hash_join
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
          left_key_reference = users_name;
          right_key_reference = orders_description;
        })
@@ -319,7 +319,7 @@ let test_ordering_predicate_falls_back () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -333,11 +333,11 @@ let test_ordering_predicate_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "non-Equal predicate -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
+    "non-Equal predicate -> Nested_loop_join fallback"
+    (Physical.Nested_loop_join
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
          predicate;
        })
     physical
@@ -356,7 +356,7 @@ let test_both_sides_reference_the_same_scan_falls_back () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "users"; written_as = "scan" };
@@ -370,11 +370,11 @@ let test_both_sides_reference_the_same_scan_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "self-join self-equality -> HashJoin"
-    (Physical.HashJoin
+    "self-join self-equality -> Hash_join"
+    (Physical.Hash_join
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "users" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "users" };
          left_key_reference = users_id_attribute;
          right_key_reference = users_id_attribute;
        })
@@ -403,7 +403,7 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "admins"; written_as = "scan" };
@@ -426,7 +426,7 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
                (qualified_row_attribute_reference ~qualifier:"admins"
                   ~name:"level")
              ~inner_position:`Left
-             (FullScan { table = "admins" });
+             (Full_scan { table = "admins" });
          predicate = users_active_equals_admins_id;
        })
     physical
@@ -453,7 +453,7 @@ let test_nested_and_tree_flattens_before_partitioning () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -473,7 +473,7 @@ let test_nested_and_tree_flattens_before_partitioning () =
          input =
            indexed_join ~inner_table:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-             (FullScan { table = "orders" });
+             (Full_scan { table = "orders" });
          predicate = expression_and ~left:r1 ~right:r2;
        })
     physical
@@ -492,7 +492,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -512,17 +512,17 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
          input =
            indexed_join ~inner_table:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-             (FullScan { table = "orders" });
+             (Full_scan { table = "orders" });
          predicate = residual;
        })
     physical
 
 let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
   (* [users.id = orders.user_id and active]: the key-equality conjunct
-     folds into the IndexedNestedLoopJoin; the [active] conjunct stays
+     folds into the Indexed_nested_loop_join; the [active] conjunct stays
      in a wrapping Filter. (The bare [active] reference is resolved
      against the join's combined schema at eval time, the same way the
-     pre-fold NestedLoopJoin would have resolved it.) *)
+     pre-fold Nested_loop_join would have resolved it.) *)
   let residual = expression_attribute "active" in
   let predicate =
     expression_and ~left:users_id_equals_orders_user_id ~right:residual
@@ -531,7 +531,7 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -545,13 +545,13 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "key-eq + residual -> Filter(residual, IndexedNestedLoopJoin(...))"
+    "key-eq + residual -> Filter(residual, Indexed_nested_loop_join(...))"
     (Physical.Filter
        {
          input =
            indexed_join ~inner_table:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-             (FullScan { table = "orders" });
+             (Full_scan { table = "orders" });
          predicate = residual;
        })
     physical
@@ -561,8 +561,8 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
      physical plan whether the user spells it on the [on]-clause or in
      a trailing [| restrict]. Building both as logical plans:
 
-       (a) Restrict(CrossProduct, key_eq and amount_gt)
-       (b) Restrict(Restrict(CrossProduct, key_eq), amount_gt)
+       (a) Restrict(Cross_product, key_eq and amount_gt)
+       (b) Restrict(Restrict(Cross_product, key_eq), amount_gt)
 
      ... and translating both should produce equal Physical.t values.
      Without partitioning (or with a pushdown rule that ran on (a)
@@ -575,7 +575,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let cross_product : Logical.t =
-    CrossProduct
+    Cross_product
       {
         left = Scan { table = "users"; written_as = "scan" };
         right = Scan { table = "orders"; written_as = "scan" };
@@ -642,7 +642,7 @@ let test_conjunction_with_no_pk_equality_falls_back () =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             {
               left = Scan { table = "users"; written_as = "scan" };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -656,14 +656,14 @@ let test_conjunction_with_no_pk_equality_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "conjunction with no key-eq -> Filter over a HashJoin"
+    "conjunction with no key-eq -> Filter over a Hash_join"
     (Physical.Filter
        {
          input =
-           HashJoin
+           Hash_join
              {
-               left = Physical.FullScan { table = "users" };
-               right = Physical.FullScan { table = "orders" };
+               left = Physical.Full_scan { table = "users" };
+               right = Physical.Full_scan { table = "orders" };
                left_key_reference = users_name;
                right_key_reference = orders_description;
              };
@@ -671,12 +671,12 @@ let test_conjunction_with_no_pk_equality_falls_back () =
        })
     physical
 
-(* [Restrict (CrossProduct (users, orders), predicate)]. *)
+(* [Restrict (Cross_product (users, orders), predicate)]. *)
 let users_cross_orders_where predicate : Logical.t =
   Restrict
     {
       input =
-        CrossProduct
+        Cross_product
           {
             left = Scan { table = "users"; written_as = "scan" };
             right = Scan { table = "orders"; written_as = "scan" };
@@ -699,11 +699,11 @@ let test_an_equality_within_the_inner_side_falls_back () =
       (users_cross_orders_where orders_id_equals_orders_user_id)
   in
   Alcotest.(check physical_testable)
-    "equality within orders -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
+    "equality within orders -> Nested_loop_join fallback"
+    (Physical.Nested_loop_join
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
          predicate = orders_id_equals_orders_user_id;
        })
     physical
@@ -723,11 +723,11 @@ let test_an_equality_with_an_enclosing_row_falls_back () =
       (users_cross_orders_where predicate)
   in
   Alcotest.(check physical_testable)
-    "equality with an enclosing row -> NestedLoopJoin fallback"
-    (Physical.NestedLoopJoin
+    "equality with an enclosing row -> Nested_loop_join fallback"
+    (Physical.Nested_loop_join
        {
-         left = Physical.FullScan { table = "users" };
-         right = Physical.FullScan { table = "orders" };
+         left = Physical.Full_scan { table = "users" };
+         right = Physical.Full_scan { table = "orders" };
          predicate;
        })
     physical
@@ -746,7 +746,7 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
          input =
            indexed_join ~inner_table:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-             (FullScan { table = "orders" });
+             (Full_scan { table = "orders" });
          predicate = orders_id_equals_orders_user_id;
        })
     physical
@@ -754,9 +754,9 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
 let restrict predicate input : Logical.t =
   Restrict { input; predicate; written_as = "restrict" }
 
-(* [Restrict (CrossProduct (left, right), condition)], as [join] lowers to. *)
+(* [Restrict (Cross_product (left, right), condition)], as [join] lowers to. *)
 let join_on condition left right : Logical.t =
-  restrict condition (CrossProduct { left; right; written_as = "cross" })
+  restrict condition (Cross_product { left; right; written_as = "cross" })
 
 let users : Logical.t = Scan { table = "users"; written_as = "scan" }
 let orders : Logical.t = Scan { table = "orders"; written_as = "scan" }
@@ -794,7 +794,7 @@ let test_a_filtered_table_can_be_the_inner () =
     "the restrict becomes the inner predicate"
     (indexed_join ~inner_predicate:active ~inner_table:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 let test_both_sides_can_be_filtered () =
@@ -810,7 +810,7 @@ let test_both_sides_can_be_filtered () =
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
        (Filter
           {
-            input = FullScan { table = "orders" };
+            input = Full_scan { table = "orders" };
             predicate = amount_over_five;
           }))
     physical
@@ -829,7 +829,7 @@ let test_an_unfiltered_inner_is_preferred () =
        ~inner_position:`Left
        (Filter
           {
-            input = FullScan { table = "admins" };
+            input = Full_scan { table = "admins" };
             predicate = level_over_three;
           }))
     physical
@@ -864,7 +864,7 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
              ~outer_key_reference:admins_level_attribute ~inner_position:`Left
              (Filter
                 {
-                  input = FullScan { table = "admins" };
+                  input = Full_scan { table = "admins" };
                   predicate = level_over_three;
                 });
          predicate = users_name_equals_admins_id;
@@ -880,10 +880,10 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "users is still looked up once"
-    (Physical.HashJoin
+    (Physical.Hash_join
        {
-         left = IndexLookup { table = "users"; key = 1L };
-         right = FullScan { table = "orders" };
+         left = Index_lookup { table = "users"; key = 1L };
+         right = Full_scan { table = "orders" };
          left_key_reference = users_id_attribute;
          right_key_reference = orders_user_id_attribute;
        })
@@ -898,15 +898,15 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "users is still looked up once, then filtered"
-    (Physical.HashJoin
+    (Physical.Hash_join
        {
          left =
            Filter
              {
-               input = IndexLookup { table = "users"; key = 1L };
+               input = Index_lookup { table = "users"; key = 1L };
                predicate = active;
              };
-         right = FullScan { table = "orders" };
+         right = Full_scan { table = "orders" };
          left_key_reference = users_id_attribute;
          right_key_reference = orders_user_id_attribute;
        })
@@ -923,10 +923,10 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
     "the subquery becomes part of the inner predicate"
     (indexed_join
        ~inner_predicate:
-         (Exists { plan = FullScan { table = "orders" }; runs = Once })
+         (Exists { plan = Full_scan { table = "orders" }; runs = Once })
        ~inner_table:"users" ~outer_key_reference:orders_user_id_attribute
        ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 let orders_user_id_equals_users_id =
@@ -945,7 +945,7 @@ let users_have_an_order_translated : Physical.expression =
       plan =
         Filter
           {
-            input = FullScan { table = "orders" };
+            input = Full_scan { table = "orders" };
             predicate = orders_user_id_equals_users_id;
           };
       runs = Once_per_row;
@@ -954,10 +954,10 @@ let users_have_an_order_translated : Physical.expression =
 (* The plan for a join of users, filtered by [predicate], with orders, where
    users stays a filtered side of a hash join. *)
 let hash_join_with_filtered_users predicate : Physical.t =
-  HashJoin
+  Hash_join
     {
-      left = Filter { input = FullScan { table = "users" }; predicate };
-      right = FullScan { table = "orders" };
+      left = Filter { input = Full_scan { table = "users" }; predicate };
+      right = Full_scan { table = "orders" };
       left_key_reference = users_id_attribute;
       right_key_reference = orders_user_id_attribute;
     }
@@ -990,7 +990,7 @@ let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inne
        (expression_and
           ~left:
             (Exists
-               { Physical.plan = FullScan { table = "orders" }; runs = Once })
+               { Physical.plan = Full_scan { table = "orders" }; runs = Once })
           ~right:users_have_an_order_translated))
     physical
 
@@ -1010,7 +1010,7 @@ let test_a_renamed_table_can_be_the_inner () =
     "the new name becomes the inner qualifier"
     (indexed_join ~inner_qualifier:"u" ~inner_table:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 let test_a_renamed_and_filtered_table_can_be_the_inner () =
@@ -1026,7 +1026,7 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
     (indexed_join ~inner_qualifier:"u" ~inner_predicate:u_active
        ~inner_table:"users" ~outer_key_reference:orders_user_id_attribute
        ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     physical
 
 (* Both sides are [users], so only the qualifiers tell them apart. *)
@@ -1042,7 +1042,7 @@ let test_a_self_join_uses_the_renamed_side () =
     "users streams, and u is looked up"
     (indexed_join ~inner_qualifier:"u" ~inner_table:"users"
        ~outer_key_reference:users_id_attribute ~inner_position:`Right
-       (FullScan { table = "users" }))
+       (Full_scan { table = "users" }))
     physical
 
 (* Inside a subquery, [users.id] can belong to an enclosing row. It isn't the
@@ -1053,12 +1053,12 @@ let test_a_renamed_table's_old_name_is_not_its_key () =
       (join_on users_id_equals_orders_user_id (rename "u" users) orders)
   in
   Alcotest.(check physical_testable)
-    "the condition stays in a NestedLoopJoin"
-    (Physical.NestedLoopJoin
+    "the condition stays in a Nested_loop_join"
+    (Physical.Nested_loop_join
        {
          left =
-           Requalify { input = FullScan { table = "users" }; qualifier = "u" };
-         right = FullScan { table = "orders" };
+           Requalify { input = Full_scan { table = "users" }; qualifier = "u" };
+         right = Full_scan { table = "orders" };
          predicate = users_id_equals_orders_user_id;
        })
     physical
@@ -1072,15 +1072,15 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
   in
   Alcotest.(check physical_testable)
     "users is looked up once, then renamed"
-    (Physical.HashJoin
+    (Physical.Hash_join
        {
          left =
            Requalify
              {
-               input = IndexLookup { table = "users"; key = 1L };
+               input = Index_lookup { table = "users"; key = 1L };
                qualifier = "u";
              };
-         right = FullScan { table = "orders" };
+         right = Full_scan { table = "orders" };
          left_key_reference = u_id_attribute;
          right_key_reference = orders_user_id_attribute;
        })
@@ -1151,7 +1151,7 @@ let () =
             test_both_sides_qualify_tiebreaker_picks_right_as_inner;
           Alcotest.test_case
             "key-eq + residual conjunct folds into Filter(residual, \
-             IndexedNestedLoopJoin)"
+             Indexed_nested_loop_join)"
             `Quick
             test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter;
           Alcotest.test_case

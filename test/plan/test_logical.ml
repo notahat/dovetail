@@ -41,7 +41,7 @@ let test_restrict_over_scan_requires_read_access () =
 
 let test_cross_product_of_scans_requires_read_access () =
   let plan : Logical.t =
-    CrossProduct
+    Cross_product
       {
         left = Scan { table = "users"; written_as = "scan" };
         right = Scan { table = "orders"; written_as = "scan" };
@@ -49,7 +49,7 @@ let test_cross_product_of_scans_requires_read_access () =
       }
   in
   Alcotest.(check bool)
-    "CrossProduct of two Scans requires Read access" true
+    "Cross_product of two Scans requires Read access" true
     (Logical.required_access plan = `Read)
 
 let test_insert_requires_write_access () =
@@ -166,12 +166,12 @@ let test_project_renders_attributes_in_order () =
 
 let test_cross_product_renders_both_inputs_indented () =
   let plan : Logical.t =
-    CrossProduct
+    Cross_product
       { left = users_scan; right = orders_scan; written_as = "cross" }
   in
   Alcotest.(check string)
-    "CrossProduct lists left then right"
-    "CrossProduct\n  Scan(users)\n  Scan(orders)\n" (format_to_string plan)
+    "Cross_product lists left then right"
+    "Cross_product\n  Scan(users)\n  Scan(orders)\n" (format_to_string plan)
 
 let test_relation_literal_renders_attributes_and_row_count () =
   let plan : Logical.t =
@@ -194,14 +194,14 @@ let test_relation_literal_renders_attributes_and_row_count () =
     "RelationLiteral(attributes=id, name, rows=1)\n" (format_to_string plan)
 
 let test_nested_indentation_compounds () =
-  (* A Restrict wrapping a CrossProduct: confirms that each level of nesting
+  (* A Restrict wrapping a Cross_product: confirms that each level of nesting
      adds two spaces, not just the immediate one. Mirrors the matching test
      in [test_physical.ml]. *)
   let plan : Logical.t =
     Restrict
       {
         input =
-          CrossProduct
+          Cross_product
             { left = users_scan; right = orders_scan; written_as = "cross" };
         predicate = users_id_equals_orders_user_id;
         written_as = "restrict";
@@ -210,7 +210,7 @@ let test_nested_indentation_compounds () =
   Alcotest.(check string)
     "indentation compounds across levels"
     "Restrict(users.id = orders.user_id)\n\
-    \  CrossProduct\n\
+    \  Cross_product\n\
     \    Scan(users)\n\
     \    Scan(orders)\n"
     (format_to_string plan)
@@ -429,7 +429,7 @@ let () =
             test_scan_requires_read_access;
           Alcotest.test_case "Restrict over Scan requires Read access" `Quick
             test_restrict_over_scan_requires_read_access;
-          Alcotest.test_case "CrossProduct of two Scans requires Read access"
+          Alcotest.test_case "Cross_product of two Scans requires Read access"
             `Quick test_cross_product_of_scans_requires_read_access;
           Alcotest.test_case "Insert requires Write access" `Quick
             test_insert_requires_write_access;
@@ -463,7 +463,7 @@ let () =
             `Quick test_restrict_renders_each_subquery_after_its_input;
           Alcotest.test_case "Project renders attributes in order" `Quick
             test_project_renders_attributes_in_order;
-          Alcotest.test_case "CrossProduct renders both inputs indented" `Quick
+          Alcotest.test_case "Cross_product renders both inputs indented" `Quick
             test_cross_product_renders_both_inputs_indented;
           Alcotest.test_case "RelationLiteral renders attributes and row count"
             `Quick test_relation_literal_renders_attributes_and_row_count;

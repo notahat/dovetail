@@ -11,9 +11,9 @@ wanted next.
 - Every table needs exactly one key, a single `int64` attribute.
 - Storage keeps rows in an LMDB sub-database keyed by that attribute, encoded so
   that byte order matches value order. Rows are stored with `Marshal`.
-- Translate uses the key for `IndexLookup` (key equals a literal) and for
-  `IndexedNestedLoopJoin` (a join equality on one side's key). Other
-  equi-joins become `HashJoin`.
+- Translate uses the key for `Index_lookup` (key equals a literal) and for
+  `Indexed_nested_loop_join` (a join equality on one side's key). Other
+  equi-joins become `Hash_join`.
 - No range scans, composite keys, indexes or generated attributes.
 - Insert is the only write, so keeping an index current means insert and drop
   only.
@@ -25,7 +25,7 @@ wanted next.
    terminator) so concatenated attributes still sort correctly. Composite keys
    and indexes both need it. A new `Format_version`, so possibly the moment to
    replace `Marshal` for rows too.
-2. **Keys of any type.** `string` and `bool` keys. `IndexLookup` and
+2. **Keys of any type.** `string` and `bool` keys. `Index_lookup` and
    `Table.lookup` take a `Scalar.value`. Indexed joins work on any key type.
 3. **Keys as a set: `key {...}`.** Replace the `key` marker on attributes with a
    clause on the relation type, as in `[{id: int64, name: string}] key {id}`,

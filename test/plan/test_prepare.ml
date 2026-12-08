@@ -29,7 +29,7 @@ let expect_physical_plan label expected result =
 
 let test_translates_a_valid_plan () =
   expect_physical_plan "a scan becomes a full scan"
-    (FullScan { table = "users" })
+    (Full_scan { table = "users" })
     (Prepare.prepare ~catalog users)
 
 let test_reads_table_kinds_from_the_catalog () =
@@ -40,7 +40,7 @@ let test_reads_table_kinds_from_the_catalog () =
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   expect_physical_plan "a key equality becomes a key lookup"
-    (IndexLookup { table = "users"; key = 1L })
+    (Index_lookup { table = "users"; key = 1L })
     (Prepare.prepare ~catalog
        (Restrict
           { input = users; predicate = id_is_one; written_as = "restrict" }))

@@ -34,12 +34,12 @@ let test_type_op_over_full_scan_yields_users_catalog_kind () =
         | None -> Alcotest.fail "fixture did not populate the users catalog"
       in
       let plan : Plan.Physical.t =
-        Type_op { input = FullScan { table = "users" } }
+        Type_op { input = Full_scan { table = "users" } }
       in
       Eval.eval_read environment transaction plan
         (expect_relation_kind (fun kind ->
              Alcotest.(check relation_kind_testable)
-               "Type_op over FullScan yields the users catalog kind"
+               "Type_op over Full_scan yields the users catalog kind"
                expected_kind kind)))
 
 let test_type_op_over_missing_table_raises () =
@@ -48,7 +48,7 @@ let test_type_op_over_missing_table_raises () =
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
-        Type_op { input = FullScan { table = "ghost" } }
+        Type_op { input = Full_scan { table = "ghost" } }
       in
       Alcotest.check_raises "missing table inside Type_op"
         (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->

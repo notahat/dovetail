@@ -137,7 +137,7 @@ let physical_subquery plan : Plan.Physical.subquery =
 
 let indexed_join ?inner_qualifier ?inner_predicate ~inner_table
     ~outer_key_reference ~inner_position outer : Plan.Physical.t =
-  IndexedNestedLoopJoin
+  Indexed_nested_loop_join
     {
       outer;
       inner_table;

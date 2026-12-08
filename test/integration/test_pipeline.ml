@@ -33,7 +33,7 @@ let test_restrict_equality_yields_one_row () =
 
 let test_restrict_pk_equality_yields_alice () =
   (* End-to-end check that [id = 1] still produces Alice once Translate
-     starts folding it to IndexLookup. The shape of the plan is verified
+     starts folding it to Index_lookup. The shape of the plan is verified
      in test_translate.ml; this test pins the user-visible behaviour. *)
   with_query_result "users | restrict id = 1" (fun rows ->
       Alcotest.(check row_list_testable)
@@ -205,10 +205,10 @@ let expected_join_rows : Row.value list =
   ]
 
 let test_indexed_join_yields_expected_rows_and_attribute_order () =
-  (* Translate now folds this query into an IndexedNestedLoopJoin
+  (* Translate now folds this query into an Indexed_nested_loop_join
      (orders streamed, users probed). The inner_position = Left tag
      keeps the output attributes in users.* / orders.* order -- the same
-     order the pre-rewrite NestedLoopJoin produced -- so existing
+     order the pre-rewrite Nested_loop_join produced -- so existing
      callers see no shape change. *)
   with_query_result "users | join orders, on: users.id = orders.user_id"
     (fun rows ->
@@ -526,7 +526,7 @@ let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for attribute-on-attribute
      equalities that name an inner's key. An ordering predicate like
      [users.id < orders.user_id] doesn't match, so this query keeps
-     running through the NestedLoopJoin path. We don't assert
+     running through the Nested_loop_join path. We don't assert
      the plan shape directly here (test_translate_indexed_nested_loop_join
      does), only that the end-to-end behaviour is unchanged. *)
   with_query_result "users | cross orders | restrict users.id < orders.user_id"
@@ -538,7 +538,7 @@ let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
 
 (* Evaluate [plan] against the populated fixture and render the result
    the way Repl does, returning the rendered string for substring
-   assertions. Used by the IndexedNestedLoopJoin pipeline test, which
+   assertions. Used by the Indexed_nested_loop_join pipeline test, which
    builds its plan by hand. *)
 let render_plan_against_fixture plan =
   with_fixture_environment @@ fun environment ->
@@ -558,7 +558,7 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
-      (FullScan { table = "orders" })
+      (Full_scan { table = "orders" })
   in
   let rendered = render_plan_against_fixture plan in
   List.iter
@@ -874,10 +874,10 @@ let () =
           Alcotest.test_case "yields matched (user, order) pairs" `Quick
             test_join_yields_matched_pairs;
           Alcotest.test_case
-            "hand-built IndexedNestedLoopJoin renders matched pairs" `Quick
+            "hand-built Indexed_nested_loop_join renders matched pairs" `Quick
             test_indexed_nested_loop_join_renders_matched_pairs;
           Alcotest.test_case
-            "parsed join folds to IndexedNestedLoopJoin and keeps row and \
+            "parsed join folds to Indexed_nested_loop_join and keeps row and \
              attribute order"
             `Quick test_indexed_join_yields_expected_rows_and_attribute_order;
           Alcotest.test_case
@@ -891,7 +891,7 @@ let () =
             "parsed join with trailing | restrict yields the same rows" `Quick
             test_indexed_join_with_trailing_restrict_yields_same_rows;
           Alcotest.test_case
-            "cross with an ordering predicate keeps the NestedLoopJoin path"
+            "cross with an ordering predicate keeps the Nested_loop_join path"
             `Quick
             test_cross_with_ordering_predicate_still_uses_nested_loop_join;
           Alcotest.test_case

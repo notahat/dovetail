@@ -9,10 +9,11 @@
     Derivation is best-effort and never fails. When a sub-plan has errors of its
     own (a scan of a missing table, a [project] of an unknown attribute or onto
     a repeated attribute, a [Requalify] that would make two attributes collide,
-    a [CrossProduct] whose sides share attributes), the derived kind is degraded
-    but well-shaped, with no two attributes sharing a qualifier and name, so
-    {!Typecheck} can keep walking and report further errors below. Reporting the
-    sub-plan's own errors is {!Typecheck}'s job, not this module's.
+    a [Cross_product] whose sides share attributes), the derived kind is
+    degraded but well-shaped, with no two attributes sharing a qualifier and
+    name, so {!Typecheck} can keep walking and report further errors below.
+    Reporting the sub-plan's own errors is {!Typecheck}'s job, not this
+    module's.
 
     This is not {!Physical.kind_of}, which computes the exact kind of a physical
     plan that has already passed typecheck. *)

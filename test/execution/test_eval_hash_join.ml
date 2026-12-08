@@ -1,14 +1,14 @@
-(** End-to-end tests for [Eval] on [Physical.HashJoin]. *)
+(** End-to-end tests for [Eval] on [Physical.Hash_join]. *)
 
 open Test_helpers
 open Dovetail_core
 module Plan = Dovetail_plan
 
 let users_join_orders_on_id : Plan.Physical.t =
-  HashJoin
+  Hash_join
     {
-      left = FullScan { table = "users" };
-      right = FullScan { table = "orders" };
+      left = Full_scan { table = "users" };
+      right = Full_scan { table = "orders" };
       left_key_reference =
         qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
       right_key_reference =
@@ -17,12 +17,12 @@ let users_join_orders_on_id : Plan.Physical.t =
 
 (* [(orders as a) | join (orders as b), on: a.user_id = b.user_id]. *)
 let orders_join_orders_on_user_id : Plan.Physical.t =
-  HashJoin
+  Hash_join
     {
       left =
-        Requalify { input = FullScan { table = "orders" }; qualifier = "a" };
+        Requalify { input = Full_scan { table = "orders" }; qualifier = "a" };
       right =
-        Requalify { input = FullScan { table = "orders" }; qualifier = "b" };
+        Requalify { input = Full_scan { table = "orders" }; qualifier = "b" };
       left_key_reference =
         qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
       right_key_reference =
@@ -82,7 +82,7 @@ let optional_ids ~qualifier values : Plan.Physical.t =
 
 let test_none_pairs_with_none () =
   let plan : Plan.Physical.t =
-    HashJoin
+    Hash_join
       {
         left = optional_ids ~qualifier:"a" [ Scalar.None; Scalar.Int64 1L ];
         right = optional_ids ~qualifier:"b" [ Scalar.Int64 2L; Scalar.None ];

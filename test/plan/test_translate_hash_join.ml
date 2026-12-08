@@ -1,10 +1,10 @@
-(** Tests for [Translate]'s [HashJoin] rewrite.
+(** Tests for [Translate]'s [Hash_join] rewrite.
 
     When a join can't be an indexed join, but its condition has an equality
-    between an attribute of each side, translate emits a [HashJoin] keyed on
+    between an attribute of each side, translate emits a [Hash_join] keyed on
     those two attributes. The first such equality is the key, and the other
     conjuncts go in a [Filter] above the join. Anything else stays a
-    [NestedLoopJoin].
+    [Nested_loop_join].
 
     Most tests join [users | project id, name] with [orders]. The [Project]
     stops [users] from being an indexed join's inner, and [orders.user_id] isn't
@@ -65,13 +65,13 @@ let projected_users : Logical.t =
 
 let projected_users_translated : Physical.t =
   Project
-    { input = FullScan { table = "users" }; attributes = users_projection }
+    { input = Full_scan { table = "users" }; attributes = users_projection }
 
 (* [left | join right, on: predicate], before translation. *)
 let join_on predicate left right : Logical.t =
   Restrict
     {
-      input = CrossProduct { left; right; written_as = "cross" };
+      input = Cross_product { left; right; written_as = "cross" };
       predicate;
       written_as = "restrict";
     }
@@ -84,19 +84,19 @@ let translate_users_join_orders predicate =
 
 let users_hash_join_orders ~left_key_reference ~right_key_reference : Physical.t
     =
-  HashJoin
+  Hash_join
     {
       left = projected_users_translated;
-      right = FullScan { table = "orders" };
+      right = Full_scan { table = "orders" };
       left_key_reference;
       right_key_reference;
     }
 
 let users_nested_loop_join_orders predicate : Physical.t =
-  NestedLoopJoin
+  Nested_loop_join
     {
       left = projected_users_translated;
-      right = FullScan { table = "orders" };
+      right = Full_scan { table = "orders" };
       predicate;
     }
 
@@ -131,13 +131,13 @@ let test_a_self_join_on_a_attribute_that_is_not_a_key_is_a_hash_join () =
       { input = Scan { table = "orders"; written_as = "scan" }; qualifier }
   in
   let orders_as_translated qualifier : Physical.t =
-    Requalify { input = FullScan { table = "orders" }; qualifier }
+    Requalify { input = Full_scan { table = "orders" }; qualifier }
   in
   let a_user_id = qualified "a" "user_id" in
   let b_user_id = qualified "b" "user_id" in
   Alcotest.(check physical_testable)
     "a hash join on a.user_id and b.user_id"
-    (HashJoin
+    (Hash_join
        {
          left = orders_as_translated "a";
          right = orders_as_translated "b";
@@ -180,7 +180,7 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
         plan =
           Filter
             {
-              input = FullScan { table = "users" };
+              input = Full_scan { table = "users" };
               predicate =
                 equal (attribute (qualified "users" "id")) (attribute orders_id);
             };
@@ -241,7 +241,7 @@ let test_an_indexed_join_is_still_preferred () =
     "an indexed join probing users"
     (indexed_join ~inner_table:"users" ~outer_key_reference:orders_user_id
        ~inner_position:`Left
-       (FullScan { table = "orders" }))
+       (Full_scan { table = "orders" }))
     (Translate.translate ~catalog
        (join_on users_id_equals_orders_user_id
           (Scan { table = "users"; written_as = "scan" })

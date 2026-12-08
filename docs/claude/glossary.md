@@ -14,17 +14,17 @@ the wrong stage's name finds nothing.
 |---|---|---|---|
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
-| Base-table read | a table name | `Scan` | `FullScan` *or* `IndexLookup` |
-| Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(CrossProduct …)`)* | `NestedLoopJoin` / `IndexedNestedLoopJoin` / `HashJoin` |
+| Base-table read | a table name | `Scan` | `Full_scan` *or* `Index_lookup` |
+| Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Indexed_nested_loop_join` / `Hash_join` |
 
 - **RA `select` is projection, not selection.** Textbook relational algebra
   calls σ "selection", but RA's `select` is an alias for `project`, borrowed
   from SQL. Selection is `restrict`, or its alias `where`.
 - **There is no logical `Join`.** A join exists only after `Translate` turns
-  `Restrict(CrossProduct …)` into a physical join operator. Grepping
+  `Restrict(Cross_product …)` into a physical join operator. Grepping
   `logical.ml` for `Join` finds nothing — that's correct, not a bug.
 - **`Scan` is access-method-free.** Which physical operator it becomes
-  (`FullScan` vs `IndexLookup`) is decided by `Translate`, not the parser.
+  (`Full_scan` vs `Index_lookup`) is decided by `Translate`, not the parser.
 
 ## Same word, two different things
 

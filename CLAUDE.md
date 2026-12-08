@@ -58,6 +58,8 @@ still settling — refine this file as cases come up.
 - Use submodules when a module owns multiple peer concepts that each
   deserve a namespace, so each peer's primary type can be `.t` without
   constructor clashes between them.
+- Write multi-word constructors in `Snake_case` (`Cross_product`,
+  `Create_table_no_key`), the OCaml convention, never `CamelCase`.
 
 ### Exceptions where short forms stay
 

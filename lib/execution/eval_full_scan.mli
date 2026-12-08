@@ -1,4 +1,4 @@
-(** The physical [FullScan] operator.
+(** The physical [Full_scan] operator.
 
     Streams every row of a base table by opening a storage cursor and handing
     the consumer a relation backed by it. Out of scope: any filtering or

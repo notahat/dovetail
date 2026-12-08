@@ -192,12 +192,12 @@ let test_parses_each_comparison_operator () =
               })))
     [
       ("=", Expression.Equal);
-      ("<>", Expression.NotEqual);
-      ("!=", Expression.NotEqual);
+      ("<>", Expression.Not_equal);
+      ("!=", Expression.Not_equal);
       ("<", Expression.Less);
-      ("<=", Expression.LessEqual);
+      ("<=", Expression.Less_equal);
       (">", Expression.Greater);
-      (">=", Expression.GreaterEqual);
+      (">=", Expression.Greater_equal);
     ]
 
 let test_where_keyword_is_case_insensitive () =

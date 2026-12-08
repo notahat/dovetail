@@ -1,4 +1,4 @@
-(** End-to-end tests for [Eval] on [Physical.IndexLookup]. *)
+(** End-to-end tests for [Eval] on [Physical.Index_lookup]. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -6,14 +6,14 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Build an [IndexLookup] over [table] with [key], evaluate it against the
+(* Build an [Index_lookup] over [table] with [key], evaluate it against the
    populated fixture, and return the resulting rows. *)
 let evaluate_index_lookup ~table ~key =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let plan = Plan.Physical.IndexLookup { table; key } in
+      let plan = Plan.Physical.Index_lookup { table; key } in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              (relation.kind, List.of_seq relation.value))))
@@ -41,7 +41,7 @@ let test_index_lookup_returns_no_rows_for_a_missing_key () =
 let test_index_lookup_preserves_table_kind () =
   (* The resulting relation should carry the table's full kind, including
      its key refinement, so downstream operators see the same shape
-     they would from a [FullScan]. *)
+     they would from a [Full_scan]. *)
   let kind, _rows = evaluate_index_lookup ~table:"users" ~key:1L in
   Alcotest.(check (list string))
     "key carried through" [ "users.id" ]

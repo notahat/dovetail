@@ -99,7 +99,7 @@ let test_names_the_column_as_written () =
         (Restrict
            {
              input =
-               CrossProduct
+               Cross_product
                  {
                    left = Scan { table = "people"; written_as = "from" };
                    right = Scan { table = "orders"; written_as = "from" };

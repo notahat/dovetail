@@ -23,17 +23,17 @@
 
 (** Comparison operator.
 
-    {!Equal} and {!NotEqual} apply to any pair of operands whose kinds agree;
+    {!Equal} and {!Not_equal} apply to any pair of operands whose kinds agree;
     the four ordering operators are defined only for kinds with a meaningful
     order -- {!Scalar.Int64} (numeric) and {!Scalar.String} (lexicographic by
     byte). Typecheck rejects an ordering operator on {!Scalar.Bool} operands. *)
 type comparison_operator =
   | Equal
-  | NotEqual
+  | Not_equal
   | Less
-  | LessEqual
+  | Less_equal
   | Greater
-  | GreaterEqual
+  | Greater_equal
 
 (** An expression node. ['plan] is the type of a subquery's plan, so the logical
     and physical IRs can each hold their own plans inside expressions while

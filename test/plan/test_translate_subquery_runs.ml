@@ -48,7 +48,7 @@ let runs_testable = Alcotest.testable format_runs ( = )
 let top_subquery_marks (plan : Physical.t) =
   let expression =
     match plan with
-    | Filter { predicate; _ } | NestedLoopJoin { predicate; _ } -> predicate
+    | Filter { predicate; _ } | Nested_loop_join { predicate; _ } -> predicate
     | Expression expression -> expression
     | _ -> Alcotest.failf "no expression at the top of the plan"
   in
@@ -85,14 +85,14 @@ let test_each_subquery_is_marked_on_its_own () =
 let test_a_nested_loop_joins_subquery_sees_the_joined_row () =
   check_marks "once per row" [ Once_per_row ]
     (restrict
-       (CrossProduct
+       (Cross_product
           { left = scan "orders"; right = scan "users"; written_as = "cross" })
        (orders_of "users"))
 
 let test_a_nested_loop_joins_subquery_can_run_once () =
   check_marks "once" [ Once ]
     (restrict
-       (CrossProduct
+       (Cross_product
           { left = scan "orders"; right = scan "users"; written_as = "cross" })
        (orders_of "c"))
 
@@ -107,7 +107,7 @@ let test_an_indexed_joins_leftover_subquery_sees_the_joined_row () =
   let plan =
     Translate.translate ~catalog
       (restrict
-         (CrossProduct
+         (Cross_product
             { left = scan "orders"; right = scan "users"; written_as = "cross" })
          (expression_and
             ~left:
@@ -115,7 +115,7 @@ let test_an_indexed_joins_leftover_subquery_sees_the_joined_row () =
             ~right:(orders_of "users")))
   in
   (match plan with
-  | Filter { input = IndexedNestedLoopJoin _; _ } -> ()
+  | Filter { input = Indexed_nested_loop_join _; _ } -> ()
   | _ -> Alcotest.fail "expected a filter over an indexed join");
   Alcotest.(check (list runs_testable))
     "once per row" [ Once_per_row ] (top_subquery_marks plan)

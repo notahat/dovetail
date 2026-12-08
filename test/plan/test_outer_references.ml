@@ -21,7 +21,7 @@ let catalog = function
   | "orders" -> Some (table_kind "orders" [ "id"; "user_id" ])
   | _ -> None
 
-let scan table : Physical.t = FullScan { table }
+let scan table : Physical.t = Full_scan { table }
 let filter input predicate : Physical.t = Filter { input; predicate }
 let qualified qualifier name = expression_qualified_attribute ~qualifier ~name
 
@@ -84,7 +84,7 @@ let test_a_row_kind_is_only_worked_out_for_a_qualified_name () =
 
 let test_a_nested_loop_joins_predicate_sees_both_sides () =
   check_outer_references "only c.id" [ "c.id" ]
-    (NestedLoopJoin
+    (Nested_loop_join
        {
          left = scan "orders";
          right = scan "users";
@@ -97,7 +97,7 @@ let test_a_nested_loop_joins_predicate_sees_both_sides () =
 
 let test_a_hash_join_includes_its_sides_outer_references () =
   check_outer_references "only c.id" [ "c.id" ]
-    (HashJoin
+    (Hash_join
        {
          left = filter (scan "orders") (equal (qualified "c" "id") one);
          right = scan "users";
@@ -109,7 +109,7 @@ let test_a_hash_join_includes_its_sides_outer_references () =
 
 (* An indexed join over [orders] whose inner is [users]. *)
 let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
-  IndexedNestedLoopJoin
+  Indexed_nested_loop_join
     {
       outer = scan "orders";
       inner_table = "users";
@@ -145,7 +145,7 @@ let test_a_name_a_project_dropped_is_an_outer_reference () =
     (filter
        (Project
           {
-            input = CrossProduct { left = scan "orders"; right = scan "users" };
+            input = Cross_product { left = scan "orders"; right = scan "users" };
             attributes =
               Projection.of_references
                 [
@@ -163,7 +163,7 @@ let test_an_inner_qualifier_hides_an_outer_one () =
 
 let test_an_inputs_outer_references_are_included () =
   check_outer_references "users.id" [ "users.id" ]
-    (CrossProduct
+    (Cross_product
        {
          left = filter (scan "orders") (equal (qualified "users" "id") one);
          right = scan "users";

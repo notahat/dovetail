@@ -7,7 +7,7 @@ plan for `execution` to run.
 ## What's here
 
 - **Two plan languages.** `Logical` says *what* a query computes, in
-  relational-algebra terms (`Scan`, `Restrict`, `Project`, `CrossProduct`,
+  relational-algebra terms (`Scan`, `Restrict`, `Project`, `Cross_product`,
   and so on). `Physical` says *how*: full scans, key lookups, and nested loop,
   indexed and hash joins.
 - **`Typecheck`**: checks a logical plan against the catalog and reports

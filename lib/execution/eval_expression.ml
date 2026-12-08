@@ -92,11 +92,11 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
       let comparator =
         match operator with
         | Equal -> ( = )
-        | NotEqual -> ( <> )
+        | Not_equal -> ( <> )
         | Less -> ( < )
-        | LessEqual -> ( <= )
+        | Less_equal -> ( <= )
         | Greater -> ( > )
-        | GreaterEqual -> ( >= )
+        | Greater_equal -> ( >= )
       in
       fun row -> Scalar.Bool (comparator (read_left row) (read_right row))
   | And (left, right) -> (

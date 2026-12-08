@@ -21,7 +21,7 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    Its own check reports the collision.
 
    A [Requalify] over something other than a relation or row degrades to an
-   empty relation, after reporting its own rung error. A [CrossProduct] whose
+   empty relation, after reporting its own rung error. A [Cross_product] whose
    sides share attributes degrades by dropping the right side's copies, so later
    attribute lookups still find each attribute exactly once. *)
 let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
@@ -34,7 +34,7 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   | Restrict { input; _ } -> Relation (derive_relation ~catalog input)
   | Project { input; attributes } ->
       Relation (derive_projection ~catalog ~input ~attributes)
-  | CrossProduct { left; right } ->
+  | Cross_product { left; right } ->
       let left_row_kind = (derive_relation ~catalog left).row_kind in
       let right_row_kind = (derive_relation ~catalog right).row_kind in
       let right_only_attributes =
@@ -74,7 +74,7 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   | Type_op { input } -> Kind (derive ~catalog input)
 
 (* A [join] over a row derives its [Restrict]'s input kind through the
-   [CrossProduct] whose left side is the row, which is why a non-relation
+   [Cross_product] whose left side is the row, which is why a non-relation
    gives the empty kind rather than failing. *)
 and derive_relation ~catalog plan : Relation.kind =
   match derive ~catalog plan with

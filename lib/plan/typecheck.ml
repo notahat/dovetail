@@ -10,8 +10,8 @@ let render = Typecheck_error.render
    optional kind has none, since any place for a missing value in the order
    would be a guess. *)
 let is_ordering_operator : Expression.comparison_operator -> bool = function
-  | Less | LessEqual | Greater | GreaterEqual -> true
-  | Equal | NotEqual -> false
+  | Less | Less_equal | Greater | Greater_equal -> true
+  | Equal | Not_equal -> false
 
 let is_ordered_kind : Scalar.kind -> bool = function
   | Int64 | String -> true
@@ -287,7 +287,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
           let scope = input_kind.row_kind :: enclosing in
           check_expression ~catalog ~operator ~scope predicate
           @ check_predicate_kind ~catalog ~operator ~scope predicate)
-  | CrossProduct { left; right; written_as = operator } ->
+  | Cross_product { left; right; written_as = operator } ->
       let left_kind = Plan_kind.derive ~catalog left in
       let right_kind = Plan_kind.derive ~catalog right in
       let rung_errors : Term.kind -> error list = function

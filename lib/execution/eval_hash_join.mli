@@ -1,4 +1,4 @@
-(** The physical [HashJoin] operator.
+(** The physical [Hash_join] operator.
 
     Joins two relations on one key attribute from each side. The right side is
     read once into a hash table keyed on its key attribute's values, then the

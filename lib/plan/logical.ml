@@ -8,7 +8,7 @@ type t =
       attributes : Projection.entry list;
       written_as : string;
     }
-  | CrossProduct of { left : t; right : t; written_as : string }
+  | Cross_product of { left : t; right : t; written_as : string }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Insert of { table : string; source : t }
   | Requalify of { input : t; qualifier : string }
@@ -34,7 +34,7 @@ let rec required_access = function
   | Scan _ -> `Read
   | Restrict { input; _ } -> required_access input
   | Project { input; _ } -> required_access input
-  | CrossProduct { left; right } ->
+  | Cross_product { left; right } ->
       access_max (required_access left) (required_access right)
   | Relation_literal _ -> `Read
   | Insert { source; _ } -> access_max `Write (required_access source)
@@ -70,8 +70,8 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sProject(%a)@\n" prefix
         Projection.format_entries attributes;
       format_at formatter (indent + 1) input
-  | CrossProduct { left; right } ->
-      Format.fprintf formatter "%sCrossProduct@\n" prefix;
+  | Cross_product { left; right } ->
+      Format.fprintf formatter "%sCross_product@\n" prefix;
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Relation_literal { kind; rows } ->

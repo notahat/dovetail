@@ -99,19 +99,19 @@ let column_reference =
 
 (* The six comparison operators. Dispatched by lookahead on the leading
    character, with a second lookahead disambiguating [<]/[<=]/[<>] and
-   [>]/[>=]. Both [<>] and [!=] produce [NotEqual]. *)
+   [>]/[>=]. Both [<>] and [!=] produce [Not_equal]. *)
 let comparison_operator =
   peek_char >>= function
   | Some '=' -> char '=' *> return Expression.Equal
-  | Some '!' -> char '!' *> Lexical.expect '=' *> return Expression.NotEqual
+  | Some '!' -> char '!' *> Lexical.expect '=' *> return Expression.Not_equal
   | Some '<' -> (
       char '<' *> peek_char >>= function
-      | Some '>' -> char '>' *> return Expression.NotEqual
-      | Some '=' -> char '=' *> return Expression.LessEqual
+      | Some '>' -> char '>' *> return Expression.Not_equal
+      | Some '=' -> char '=' *> return Expression.Less_equal
       | _ -> return Expression.Less)
   | Some '>' -> (
       char '>' *> peek_char >>= function
-      | Some '=' -> char '=' *> return Expression.GreaterEqual
+      | Some '=' -> char '=' *> return Expression.Greater_equal
       | _ -> return Expression.Greater)
   | _ -> fail "expected a comparison operator"
 

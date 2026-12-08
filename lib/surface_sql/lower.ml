@@ -37,7 +37,7 @@ let rec lower_table_reference (table_reference : Ast.table_reference) :
       Restrict
         {
           input =
-            CrossProduct
+            Cross_product
               {
                 left = lower_table_reference left;
                 right = lower_from_item ~written_as:"join" right;
@@ -47,7 +47,7 @@ let rec lower_table_reference (table_reference : Ast.table_reference) :
           written_as = "on";
         }
   | Cross_join { left; right } ->
-      CrossProduct
+      Cross_product
         {
           left = lower_table_reference left;
           right = lower_from_item ~written_as:"cross join" right;
@@ -61,7 +61,7 @@ let lower_from entries : Plan.Logical.t =
   | first_entry :: more_entries ->
       List.fold_left
         (fun left entry : Plan.Logical.t ->
-          CrossProduct
+          Cross_product
             { left; right = lower_table_reference entry; written_as = "from" })
         (lower_table_reference first_entry)
         more_entries

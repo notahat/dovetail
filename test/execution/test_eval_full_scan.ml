@@ -1,4 +1,4 @@
-(** End-to-end tests for [Eval] on [Physical.FullScan]. *)
+(** End-to-end tests for [Eval] on [Physical.Full_scan]. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -12,7 +12,7 @@ let test_full_scan_yields_fixture_rows () =
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.FullScan { table = "users" })
+        (Plan.Physical.Full_scan { table = "users" })
         (expect_relation (fun relation ->
              Alcotest.(check (list string))
                "kind key" [ "users.id" ]

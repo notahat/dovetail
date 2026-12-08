@@ -96,7 +96,7 @@ let test_insert_writes_row_and_reports_one_affected () =
      the write committed rather than just being visible to the writer. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.FullScan { table = "orders" })
+        (Plan.Physical.Full_scan { table = "orders" })
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              let inserted =
@@ -182,7 +182,7 @@ let test_insert_with_existing_key_raises () =
      be unchanged. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.FullScan { table = "orders" })
+        (Plan.Physical.Full_scan { table = "orders" })
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              Alcotest.(check row_list_testable)
@@ -238,7 +238,7 @@ let test_insert_writes_a_row_source () =
                (List.of_seq relation.value))));
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.IndexLookup { table = "orders"; key = 9L })
+        (Plan.Physical.Index_lookup { table = "orders"; key = 9L })
         (expect_relation (fun relation ->
              Alcotest.(check row_list_testable)
                "the row is stored in the target's attribute order"
@@ -261,7 +261,7 @@ let test_insert_reads_its_source_before_writing () =
       (physical_subquery
          (Filter
             {
-              input = FullScan { table = "orders" };
+              input = Full_scan { table = "orders" };
               predicate =
                 expression_compare
                   ~left:

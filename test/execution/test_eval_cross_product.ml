@@ -1,14 +1,14 @@
-(** End-to-end tests for [Eval] on [Physical.CrossProduct]. *)
+(** End-to-end tests for [Eval] on [Physical.Cross_product]. *)
 
 open Test_helpers
 open Dovetail_core
 module Plan = Dovetail_plan
 
 let users_cross_orders_plan : Plan.Physical.t =
-  CrossProduct
+  Cross_product
     {
-      left = FullScan { table = "users" };
-      right = FullScan { table = "orders" };
+      left = Full_scan { table = "users" };
+      right = Full_scan { table = "orders" };
     }
 
 let test_cross_product_yields_thirty_rows () =

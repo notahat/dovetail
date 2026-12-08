@@ -160,12 +160,12 @@ let comparison_operator : Expression.comparison_operator t =
   | Some '=' -> char '=' *> return Expression.Equal
   | Some '<' -> (
       char '<' *> peek_char >>= function
-      | Some '>' -> char '>' *> return Expression.NotEqual
-      | Some '=' -> char '=' *> return Expression.LessEqual
+      | Some '>' -> char '>' *> return Expression.Not_equal
+      | Some '=' -> char '=' *> return Expression.Less_equal
       | _ -> return Expression.Less)
   | Some '>' -> (
       char '>' *> peek_char >>= function
-      | Some '=' -> char '=' *> return Expression.GreaterEqual
+      | Some '=' -> char '=' *> return Expression.Greater_equal
       | _ -> return Expression.Greater)
   | _ -> fail "expected a comparison operator"
 

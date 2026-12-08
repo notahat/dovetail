@@ -1,10 +1,10 @@
 type comparison_operator =
   | Equal
-  | NotEqual
+  | Not_equal
   | Less
-  | LessEqual
+  | Less_equal
   | Greater
-  | GreaterEqual
+  | Greater_equal
 
 type 'plan t =
   | Literal of Scalar.value
@@ -85,11 +85,11 @@ let build_conjunction = function
 
 let render_operator = function
   | Equal -> "="
-  | NotEqual -> "<>"
+  | Not_equal -> "<>"
   | Less -> "<"
-  | LessEqual -> "<="
+  | Less_equal -> "<="
   | Greater -> ">"
-  | GreaterEqual -> ">="
+  | Greater_equal -> ">="
 
 (* Pretty-printer precedence levels, higher value binds tighter. The
    formatter wraps a sub-expression in parens when its precedence is

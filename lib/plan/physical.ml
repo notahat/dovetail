@@ -2,18 +2,18 @@ open Dovetail_core
 
 type t =
   | Create_table of { table_name : string; source : t }
-  | CrossProduct of { left : t; right : t }
+  | Cross_product of { left : t; right : t }
   | Drop_table of { table_name : string }
   | Expression of expression
   | Filter of { input : t; predicate : expression }
-  | FullScan of { table : string }
-  | HashJoin of {
+  | Full_scan of { table : string }
+  | Hash_join of {
       left : t;
       right : t;
       left_key_reference : Row.attribute_reference;
       right_key_reference : Row.attribute_reference;
     }
-  | IndexedNestedLoopJoin of {
+  | Indexed_nested_loop_join of {
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
@@ -21,9 +21,9 @@ type t =
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-  | IndexLookup of { table : string; key : int64 }
+  | Index_lookup of { table : string; key : int64 }
   | Insert of { table : string; source : t }
-  | NestedLoopJoin of { left : t; right : t; predicate : expression }
+  | Nested_loop_join of { left : t; right : t; predicate : expression }
   | Project of { input : t; attributes : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind
@@ -47,7 +47,7 @@ let attribute_names (row_kind : Row.kind) =
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
    its inputs at one more level of indent. The recursion terminates at the
-   leaves, such as [FullScan] and [IndexLookup].
+   leaves, such as [Full_scan] and [Index_lookup].
 
    The function is long because it is one dispatch over the [Physical.t]
    constructors, where each arm is a single [fprintf] tailored to its
@@ -59,8 +59,8 @@ let rec format_at formatter indent plan =
   | Create_table { table_name; source } ->
       Format.fprintf formatter "%sCreateTable(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
-  | CrossProduct { left; right } ->
-      Format.fprintf formatter "%sCrossProduct@\n" prefix;
+  | Cross_product { left; right } ->
+      Format.fprintf formatter "%sCross_product@\n" prefix;
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Drop_table { table_name } ->
@@ -70,15 +70,16 @@ let rec format_at formatter indent plan =
         predicate;
       format_at formatter (indent + 1) input;
       format_subqueries formatter (indent + 1) predicate
-  | FullScan { table } ->
-      Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
-  | HashJoin { left; right; left_key_reference; right_key_reference } ->
-      Format.fprintf formatter "%sHashJoin(left_key=%s, right_key=%s)@\n" prefix
+  | Full_scan { table } ->
+      Format.fprintf formatter "%sFull_scan(%s)@\n" prefix table
+  | Hash_join { left; right; left_key_reference; right_key_reference } ->
+      Format.fprintf formatter "%sHash_join(left_key=%s, right_key=%s)@\n"
+        prefix
         (Row.format_attribute_reference left_key_reference)
         (Row.format_attribute_reference right_key_reference);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
-  | IndexedNestedLoopJoin
+  | Indexed_nested_loop_join
       {
         outer;
         inner_table;
@@ -98,7 +99,8 @@ let rec format_at formatter indent plan =
           predicate
       in
       Format.fprintf formatter
-        "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
+        "%sIndexed_nested_loop_join(inner=%s, outer_key=%s, \
+         inner_position=%s%a%a)@\n"
         prefix inner_table
         (Row.format_attribute_reference outer_key_reference)
         inner_position_label
@@ -108,13 +110,13 @@ let rec format_at formatter indent plan =
         inner_predicate;
       format_at formatter (indent + 1) outer;
       Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
-  | IndexLookup { table; key } ->
-      Format.fprintf formatter "%sIndexLookup(%s, key=%Ld)@\n" prefix table key
+  | Index_lookup { table; key } ->
+      Format.fprintf formatter "%sIndex_lookup(%s, key=%Ld)@\n" prefix table key
   | Insert { table; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table;
       format_at formatter (indent + 1) source
-  | NestedLoopJoin { left; right; predicate } ->
-      Format.fprintf formatter "%sNestedLoopJoin(%a)@\n" prefix
+  | Nested_loop_join { left; right; predicate } ->
+      Format.fprintf formatter "%sNested_loop_join(%a)@\n" prefix
         Expression.format predicate;
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right;
@@ -202,16 +204,16 @@ let inner_row_kind ~catalog ~inner_table ~inner_qualifier =
 let rec kind_of ~catalog (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Result_kind.create_table
-  | CrossProduct { left; right }
-  | NestedLoopJoin { left; right; _ }
-  | HashJoin { left; right; _ } ->
+  | Cross_product { left; right }
+  | Nested_loop_join { left; right; _ }
+  | Hash_join { left; right; _ } ->
       Relation.concatenated_kind (kind_of ~catalog left).row_kind
         (kind_of ~catalog right).row_kind
   | Drop_table _ -> Result_kind.drop_table
   | Filter { input; _ } -> kind_of ~catalog input
-  | FullScan { table } | IndexLookup { table; _ } ->
+  | Full_scan { table } | Index_lookup { table; _ } ->
       lookup_table_kind ~catalog table
-  | IndexedNestedLoopJoin
+  | Indexed_nested_loop_join
       { outer; inner_table; inner_qualifier; inner_position; _ } -> (
       let outer_row_kind = (kind_of ~catalog outer).row_kind in
       let inner_row_kind =

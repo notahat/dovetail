@@ -35,28 +35,28 @@ let fixture_catalog = function
   | _ -> None
 
 let test_full_scan_returns_table_kind () =
-  let plan : Physical.t = FullScan { table = "users" } in
+  let plan : Physical.t = Full_scan { table = "users" } in
   Alcotest.(check relation_kind_testable)
-    "FullScan carries the table's catalog kind" users_kind
+    "Full_scan carries the table's catalog kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_full_scan_unknown_table_raises () =
-  let plan : Physical.t = FullScan { table = "ghost" } in
+  let plan : Physical.t = Full_scan { table = "ghost" } in
   Alcotest.check_raises "missing table"
     (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
       ignore (Physical.kind_of ~catalog:fixture_catalog plan))
 
 let test_index_lookup_returns_table_kind () =
-  let plan : Physical.t = IndexLookup { table = "users"; key = 1L } in
+  let plan : Physical.t = Index_lookup { table = "users"; key = 1L } in
   Alcotest.(check relation_kind_testable)
-    "IndexLookup carries the table's catalog kind" users_kind
+    "Index_lookup carries the table's catalog kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_filter_passes_through_input_kind () =
   let plan : Physical.t =
     Filter
       {
-        input = FullScan { table = "users" };
+        input = Full_scan { table = "users" };
         predicate = expression_literal (Scalar.Bool true);
       }
   in
@@ -68,7 +68,7 @@ let test_project_narrows_to_named_attributes () =
   let plan : Physical.t =
     Project
       {
-        input = FullScan { table = "users" };
+        input = Full_scan { table = "users" };
         attributes =
           Projection.of_references
             [ row_attribute_reference "name"; row_attribute_reference "active" ];
@@ -90,25 +90,25 @@ let test_project_narrows_to_named_attributes () =
 
 let test_cross_product_concatenates_row_kinds () =
   let plan : Physical.t =
-    CrossProduct
+    Cross_product
       {
-        left = FullScan { table = "users" };
-        right = FullScan { table = "orders" };
+        left = Full_scan { table = "users" };
+        right = Full_scan { table = "orders" };
       }
   in
   let expected : Relation.kind =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
   Alcotest.(check relation_kind_testable)
-    "CrossProduct concatenates left.row_kind and right.row_kind" expected
+    "Cross_product concatenates left.row_kind and right.row_kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_nested_loop_join_concatenates_row_kinds () =
   let plan : Physical.t =
-    NestedLoopJoin
+    Nested_loop_join
       {
-        left = FullScan { table = "users" };
-        right = FullScan { table = "orders" };
+        left = Full_scan { table = "users" };
+        right = Full_scan { table = "orders" };
         predicate = expression_literal (Scalar.Bool true);
       }
   in
@@ -116,15 +116,15 @@ let test_nested_loop_join_concatenates_row_kinds () =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
   Alcotest.(check relation_kind_testable)
-    "NestedLoopJoin matches CrossProduct's combined row_kind" expected
+    "Nested_loop_join matches Cross_product's combined row_kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_hash_join_concatenates_row_kinds () =
   let plan : Physical.t =
-    HashJoin
+    Hash_join
       {
-        left = FullScan { table = "users" };
-        right = FullScan { table = "orders" };
+        left = Full_scan { table = "users" };
+        right = Full_scan { table = "orders" };
         left_key_reference =
           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
         right_key_reference =
@@ -135,7 +135,7 @@ let test_hash_join_concatenates_row_kinds () =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
   Alcotest.(check relation_kind_testable)
-    "HashJoin matches NestedLoopJoin's combined row_kind" expected
+    "Hash_join matches Nested_loop_join's combined row_kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_indexed_nested_loop_join_left_puts_inner_first () =
@@ -144,7 +144,7 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
-      (FullScan { table = "orders" })
+      (Full_scan { table = "orders" })
   in
   let expected : Relation.kind =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
@@ -160,7 +160,7 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
-      (FullScan { table = "orders" })
+      (Full_scan { table = "orders" })
   in
   let expected : Relation.kind =
     { row_kind = orders_kind.row_kind @ users_kind.row_kind; refinements = [] }
@@ -176,7 +176,7 @@ let test_indexed_nested_loop_join_renames_only_the_inner () =
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
-      (FullScan { table = "orders" })
+      (Full_scan { table = "orders" })
   in
   let rename (attribute : Row.attribute) =
     { attribute with qualifier = Some "u" }
@@ -283,11 +283,11 @@ let test_create_table_from_a_type_returns_created_kind () =
 let test_create_table_returns_created_kind_not_source_kind () =
   (* The result kind is always the one-row (created : string) relation,
      regardless of the source's shape. Exercises a non-trivial source
-     (FullScan over users) so a returned source kind would be visibly
+     (Full_scan over users) so a returned source kind would be visibly
      wrong. *)
   let plan : Physical.t =
     Create_table
-      { table_name = "copy_of_users"; source = FullScan { table = "users" } }
+      { table_name = "copy_of_users"; source = Full_scan { table = "users" } }
   in
   Alcotest.(check relation_kind_testable)
     "Create_table ignores source kind and reports (created : string)"
@@ -296,7 +296,7 @@ let test_create_table_returns_created_kind_not_source_kind () =
 
 let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   let plan : Physical.t =
-    Requalify { input = FullScan { table = "users" }; qualifier = "u" }
+    Requalify { input = Full_scan { table = "users" }; qualifier = "u" }
   in
   let requalify (attribute : Dovetail_core.Row.attribute) =
     { attribute with qualifier = Some "u" }
@@ -320,10 +320,10 @@ let test_requalify_rejects_collision_on_bare_name () =
           Project
             {
               input =
-                CrossProduct
+                Cross_product
                   {
-                    left = FullScan { table = "users" };
-                    right = FullScan { table = "orders" };
+                    left = Full_scan { table = "users" };
+                    right = Full_scan { table = "orders" };
                   };
               attributes =
                 Projection.of_references
@@ -345,7 +345,7 @@ let test_requalify_rejects_collision_on_bare_name () =
    [Typecheck] keep it out of every caller, so reaching this arm is an
    invariant violation, surfaced as an [Assert_failure]. *)
 let test_type_op_invariant_violation_raises () =
-  let plan : Physical.t = Type_op { input = FullScan { table = "users" } } in
+  let plan : Physical.t = Type_op { input = Full_scan { table = "users" } } in
   match Physical.kind_of ~catalog:fixture_catalog plan with
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
@@ -393,30 +393,31 @@ let () =
     [
       ( "kind_of",
         [
-          Alcotest.test_case "FullScan carries the table's catalog kind" `Quick
+          Alcotest.test_case "Full_scan carries the table's catalog kind" `Quick
             test_full_scan_returns_table_kind;
-          Alcotest.test_case "FullScan raises Failure when the table is missing"
-            `Quick test_full_scan_unknown_table_raises;
-          Alcotest.test_case "IndexLookup carries the table's catalog kind"
+          Alcotest.test_case
+            "Full_scan raises Failure when the table is missing" `Quick
+            test_full_scan_unknown_table_raises;
+          Alcotest.test_case "Index_lookup carries the table's catalog kind"
             `Quick test_index_lookup_returns_table_kind;
           Alcotest.test_case "Filter preserves the input kind" `Quick
             test_filter_passes_through_input_kind;
           Alcotest.test_case "Project narrows to the named attributes" `Quick
             test_project_narrows_to_named_attributes;
-          Alcotest.test_case "CrossProduct concatenates row kinds" `Quick
+          Alcotest.test_case "Cross_product concatenates row kinds" `Quick
             test_cross_product_concatenates_row_kinds;
-          Alcotest.test_case "NestedLoopJoin concatenates row kinds" `Quick
+          Alcotest.test_case "Nested_loop_join concatenates row kinds" `Quick
             test_nested_loop_join_concatenates_row_kinds;
-          Alcotest.test_case "HashJoin concatenates row kinds" `Quick
+          Alcotest.test_case "Hash_join concatenates row kinds" `Quick
             test_hash_join_concatenates_row_kinds;
           Alcotest.test_case
-            "IndexedNestedLoopJoin with `Left places inner first" `Quick
+            "Indexed_nested_loop_join with `Left places inner first" `Quick
             test_indexed_nested_loop_join_left_puts_inner_first;
           Alcotest.test_case
-            "IndexedNestedLoopJoin with `Right places outer first" `Quick
+            "Indexed_nested_loop_join with `Right places outer first" `Quick
             test_indexed_nested_loop_join_right_puts_outer_first;
           Alcotest.test_case
-            "IndexedNestedLoopJoin with a qualifier renames only the inner"
+            "Indexed_nested_loop_join with a qualifier renames only the inner"
             `Quick test_indexed_nested_loop_join_renames_only_the_inner;
           Alcotest.test_case
             "Relation_literal returns the kind it was built with" `Quick

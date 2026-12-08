@@ -34,7 +34,7 @@ let eval_subquery_returning rows_for : Eval_recurse.eval_subquery =
 
 (* The plan inside the [exists] tests. The stand-in runners ignore it. *)
 let exists_orders : Plan.Physical.expression =
-  Exists (physical_subquery (FullScan { table = "orders" }))
+  Exists (physical_subquery (Full_scan { table = "orders" }))
 
 (* The fixture's [users] schema, repeated here so the predicate tests are
    self-contained and don't need to spin up an LMDB environment. The
@@ -118,7 +118,7 @@ let test_inequality_on_int64_attribute () =
     filter_users
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:NotEqual
+         ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check int) "four rows with id <> 3" 4 (List.length matched)
@@ -180,7 +180,7 @@ let test_attribute_inequality_on_orders () =
     filter_orders
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:NotEqual
+         ~operator:Not_equal
          ~right:(expression_attribute "user_id"))
   in
   Alcotest.(check int) "five rows with id <> user_id" 5 (List.length matched)
@@ -203,7 +203,7 @@ let test_int64_less_or_equal_yields_lower_inclusive () =
     filter_users
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:LessEqual
+         ~operator:Less_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -229,7 +229,7 @@ let test_int64_greater_or_equal_yields_upper_inclusive () =
     filter_users
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:GreaterEqual
+         ~operator:Greater_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -244,7 +244,7 @@ let test_string_greater_or_equal_orders_lexicographically () =
     filter_users
       (expression_compare
          ~left:(expression_attribute "name")
-         ~operator:GreaterEqual
+         ~operator:Greater_equal
          ~right:(expression_literal (Scalar.String "C")))
   in
   Alcotest.(check row_list_testable)
@@ -472,7 +472,7 @@ let id_in_subquery : Plan.Physical.expression =
   In
     {
       value = expression_attribute "id";
-      subquery = physical_subquery (FullScan { table = "ids" });
+      subquery = physical_subquery (Full_scan { table = "ids" });
     }
 
 let test_in_is_true_when_the_subquery_holds_the_value () =
@@ -511,7 +511,7 @@ let id_is_only_subquery : Plan.Physical.expression =
   expression_compare
     ~left:(expression_attribute "id")
     ~operator:Equal
-    ~right:(Only (physical_subquery (FullScan { table = "ids" })))
+    ~right:(Only (physical_subquery (Full_scan { table = "ids" })))
 
 let test_only_is_the_single_value_of_its_subquery () =
   let id_two _enclosing = [ [| Scalar.Int64 2L |] ] in
@@ -578,7 +578,7 @@ let counting_eval_subquery rows_for =
   (counting, run_count)
 
 let orders_subquery runs : Plan.Physical.subquery =
-  { plan = FullScan { table = "orders" }; runs }
+  { plan = Full_scan { table = "orders" }; runs }
 
 (* Count the subquery runs when [expression] is evaluated against [rows] of
    users, through one closure. [rows_for] gives the subquery's rows. *)
@@ -785,7 +785,7 @@ let test_evaluate_gives_a_comparison's_result () =
 let test_evaluate_gives_an_only's_value () =
   let seven _enclosing = [ [| Scalar.Int64 7L |] ] in
   let expression : Plan.Physical.expression =
-    Only (physical_subquery (FullScan { table = "sevens" }))
+    Only (physical_subquery (Full_scan { table = "sevens" }))
   in
   Alcotest.(check scalar_value_testable)
     "seven" (Scalar.Int64 7L)
@@ -829,7 +829,7 @@ let test_a_value_differs_from_none () =
     (filter_phones
        (expression_compare
           ~left:(expression_attribute "phone")
-          ~operator:NotEqual
+          ~operator:Not_equal
           ~right:(expression_literal (Scalar.String "555"))))
 
 let phone_or_empty : Plan.Physical.expression =
@@ -860,7 +860,7 @@ let test_a_default_is_not_read_for_a_present_value () =
     Default
       {
         value = expression_literal (Scalar.String "555");
-        default = Only (physical_subquery (FullScan { table = "phones" }));
+        default = Only (physical_subquery (Full_scan { table = "phones" }));
       }
   in
   Alcotest.(check scalar_value_testable)

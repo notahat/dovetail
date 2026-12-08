@@ -51,7 +51,7 @@ let test_format_inequality_uses_angle_brackets () =
     format_to_string
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:NotEqual
+         ~operator:Not_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id <> 3" "id <> 3" rendered
@@ -80,7 +80,7 @@ let test_format_less_equal () =
     format_to_string
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:LessEqual
+         ~operator:Less_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id <= 3" "id <= 3" rendered
@@ -100,7 +100,7 @@ let test_format_greater_equal () =
     format_to_string
       (expression_compare
          ~left:(expression_attribute "id")
-         ~operator:GreaterEqual
+         ~operator:Greater_equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id >= 3" "id >= 3" rendered

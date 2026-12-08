@@ -50,14 +50,14 @@ database's schema, and `Expression` and `Term` crosscut.
 ## Operators
 
 **Logical IR:** `Plan.Logical.t` (`plan/logical.mli`) describes *what*. **No
-`Join`:** a join is `Restrict(CrossProduct …)` and becomes a join operator in
+`Join`:** a join is `Restrict(Cross_product …)` and becomes a join operator in
 `Translate`.
 
 **Physical IR:** `Plan.Physical.t` (`plan/physical.mli`) describes *how*.
 `Eval` (`execution/eval.ml`) dispatches each constructor to
 `Eval_<constructor>.evaluate` in `lib/execution/`, with these exceptions:
 
-- `CrossProduct` runs in `eval_nested_loop_join.ml`, with no predicate.
+- `Cross_product` runs in `eval_nested_loop_join.ml`, with no predicate.
 - `Expression`, `Relation_type_literal` and `Row_type_literal` are handled
   inline in `eval.ml`.
 
@@ -71,7 +71,7 @@ only; there is no `Recurse` operator).
 **Optimizer:** `Plan.Simplify` rearranges the logical plan so that more of it
 has the shapes `Plan.Translate` rewrites, then `Translate` picks physical
 operators: key lookups for `Restrict(Scan, key = K)`, and a join operator for
-`Restrict(CrossProduct …)`. The `.mli` overviews of both list their rewrites
+`Restrict(Cross_product …)`. The `.mli` overviews of both list their rewrites
 and the conditions on them.
 
 ## Operators that do NOT exist
@@ -82,8 +82,8 @@ High-frequency dead ends. None of these are constructors in either IR:
 **Distinct / dedup**, **Limit / Offset / Top-N**, **Rename** (attributes are
 renamed only inside a projection's items; `Requalify` changes qualifiers),
 **outer joins** (inner only), **recursion / fixpoint**, and the logical
-**`Join`** (it desugars to `Restrict(CrossProduct …)`). Adding any of these is
-a full cross-stage feature, not a parse-and-lower change.
+**`Join`** (it desugars to `Restrict(Cross_product …)`). Adding any of these
+is a full cross-stage feature, not a parse-and-lower change.
 
 ## Surface / parsing
 

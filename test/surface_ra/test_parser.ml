@@ -6,11 +6,11 @@ open Dovetail_core
 let describe_comparison_operator : Expression.comparison_operator -> string =
   function
   | Equal -> "="
-  | NotEqual -> "<>"
+  | Not_equal -> "<>"
   | Less -> "<"
-  | LessEqual -> "<="
+  | Less_equal -> "<="
   | Greater -> ">"
-  | GreaterEqual -> ">="
+  | Greater_equal -> ">="
 
 let rec describe : Ast.t -> string = function
   | Name name -> "Name " ^ name
@@ -339,16 +339,16 @@ let test_parses_each_comparison_operator () =
         ("id " ^ spelling ^ " 1"))
     [
       ("=", Equal);
-      ("<>", NotEqual);
+      ("<>", Not_equal);
       ("<", Less);
-      ("<=", LessEqual);
+      ("<=", Less_equal);
       (">", Greater);
-      (">=", GreaterEqual);
+      (">=", Greater_equal);
     ]
 
 let test_needs_no_whitespace_around_a_comparison () =
   check_parses_to "tight comparison"
-    (compare (Name "id") LessEqual (Literal (Int64 1L)))
+    (compare (Name "id") Less_equal (Literal (Int64 1L)))
     "id<=1"
 
 let test_rejects_a_chained_comparison () = check_rejects "chained" "1 < id < 3"

@@ -7,7 +7,7 @@
     physical plan that picks an execution strategy.
 
     Constructor names follow relational-algebra terms (σ → [Restrict], π →
-    [Project], × → [CrossProduct]) rather than SQL keywords, leaving room for a
+    [Project], × → [Cross_product]) rather than SQL keywords, leaving room for a
     SQL front end to map its vocabulary onto the same IR.
 
     Those three operators and [Scan] carry [written_as], the name of what the
@@ -42,8 +42,8 @@ type t =
           kind. The output keeps the input's key when every key attribute is
           among the expanded attributes, and has none otherwise; see
           {!Projection.result_kind}. *)
-  | CrossProduct of { left : t; right : t; written_as : string }
-      (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the
+  | Cross_product of { left : t; right : t; written_as : string }
+      (** [Cross_product { left; right; _ }] is the cartesian product (×) of the
           two inputs: every (left, right) row pair. The result schema is
           [left]'s attributes followed by [right]'s, with qualifiers preserved.
           The output has no key. *)
@@ -139,6 +139,6 @@ val format : Format.formatter -> t -> unit
     their distinguishing parameters in parentheses ([Scan(table)],
     [Restrict(predicate)], [Project(attributes)],
     [RelationLiteral(attributes=..., rows=N)], [Insert(table)]). Operators with
-    no parameters, such as [CrossProduct], render bare. The output is for
+    no parameters, such as [Cross_product], render bare. The output is for
     EXPLAIN-style debug printing -- the [--show-logical] flag on the binary is
     the primary consumer. *)

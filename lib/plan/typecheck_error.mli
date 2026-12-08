@@ -268,14 +268,14 @@ type t =
            <actual>]. *)
   | Operator_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
       (** A relational operator's input is not a relation: a [Restrict]'s or a
-          [Project]'s input, or either side of a [CrossProduct]. [operator] is
+          [Project]'s input, or either side of a [Cross_product]. [operator] is
           the operator's [written_as]. A restrict's or project's own checks are
           skipped then, since a non-relation input has no attributes to check
           them against. A cross product reports each such side, left first; a
-          [join] lowers to a [Restrict] over a [CrossProduct], so a non-relation
-          piped into [join] reports this too. The renderer turns it into
-          [<operator>: expected a relation, got <actual>]. For a row, it adds a
-          hint to wrap it in [[ ]], as it does for every error below that
+          [join] lowers to a [Restrict] over a [Cross_product], so a
+          non-relation piped into [join] reports this too. The renderer turns it
+          into [<operator>: expected a relation, got <actual>]. For a row, it
+          adds a hint to wrap it in [[ ]], as it does for every error below that
           expects a relation. *)
   | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
       (** A subquery is not a relation. [function_name] is the function that
@@ -308,15 +308,15 @@ type t =
       operator : string;
       attributes : string list;
     }
-      (** A [CrossProduct]'s two inputs share attributes: the same qualifier and
-          name on both sides, as in a table crossed with itself. The result
+      (** A [Cross_product]'s two inputs share attributes: the same qualifier
+          and name on both sides, as in a table crossed with itself. The result
           would have attributes no reference could tell apart. [operator] is the
           cross product's [written_as]. [attributes] holds each shared attribute
           formatted as [qualifier.name], in the right input's order. The
           renderer turns it into
           [<operator>: both sides have "users.id", ...; use `as` to give one
-           side another qualifier]. Because a [join] lowers to a [CrossProduct],
-          a self-join reports this too. *)
+           side another qualifier]. Because a [join] lowers to a
+          [Cross_product], a self-join reports this too. *)
   | Create_table_source_wrong_rung of {
       table_name : string;
       actual : Plan_kind.rung;

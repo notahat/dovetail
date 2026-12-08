@@ -51,8 +51,8 @@ let test_blank_lines_are_skipped_without_error () =
 let test_show_physical_defaults_off_omits_plan () =
   let output = run_with_input [ "users" ] in
   Alcotest.(check bool)
-    "no FullScan in default output" false
-    (contains_substring output "FullScan")
+    "no Full_scan in default output" false
+    (contains_substring output "Full_scan")
 
 let test_show_logical_defaults_off_omits_plan () =
   let output = run_with_input [ "users" ] in
@@ -80,7 +80,7 @@ let test_show_logical_prints_plan_before_results () =
     (plan_position < row_position)
 
 let test_both_show_flags_print_logical_then_physical () =
-  (* [restrict active] keeps Restrict/Filter separate (no IndexLookup fold),
+  (* [restrict active] keeps Restrict/Filter separate (no Index_lookup fold),
      so the logical and physical plans render distinguishable header lines.
      Asserting Restrict appears before Filter pins down the ordering: the
      REPL prints logical (pipeline-direction first) before physical. *)
@@ -111,18 +111,18 @@ let test_both_show_flags_print_logical_then_physical () =
     (logical_position < physical_position)
 
 let test_show_physical_prints_plan_before_results () =
-  (* [restrict active] stays as Filter(FullScan) -- a predicate that
-     doesn't fold to IndexLookup, so the printed plan has two lines and
+  (* [restrict active] stays as Filter(Full_scan) -- a predicate that
+     doesn't fold to Index_lookup, so the printed plan has two lines and
      this test can check both the header and the indented input. *)
   let output =
     run_with_input ~show_physical:true [ "users | restrict active" ]
   in
   check_contains "plan header line" output "Filter(active)";
-  check_contains "plan input line" output "FullScan(users)";
+  check_contains "plan input line" output "Full_scan(users)";
   (* The plan prints before the result table; assert ordering by checking
-     that "FullScan" appears before the first row's name in the captured
+     that "Full_scan" appears before the first row's name in the captured
      output. *)
-  let plan_position = String.index output 'F' (* opening "FullScan" *) in
+  let plan_position = String.index output 'F' (* opening "Full_scan" *) in
   let row_position =
     let rec search position =
       if position >= String.length output - 5 then String.length output
@@ -141,7 +141,7 @@ let test_simplifies_the_plan_before_translating_it () =
       [ "users | restrict active | restrict id = 1" ]
   in
   check_contains "merged restricts use a key lookup" output
-    "Filter(active)\n  IndexLookup(users, key=1)\n"
+    "Filter(active)\n  Index_lookup(users, key=1)\n"
 
 let test_show_physical_prints_work_counts_after_results () =
   let output =

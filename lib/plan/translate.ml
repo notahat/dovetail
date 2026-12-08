@@ -18,7 +18,7 @@ let attribute_is_key ~table_qualifier ~key_name
 
 (* If [kind] has a single-attribute [Int64] key, return the key attribute's
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
-   only a key like that can be looked up, by an [IndexLookup] or an indexed
+   only a key like that can be looked up, by an [Index_lookup] or an indexed
    join. *)
 let single_int64_key (kind : Relation.kind) =
   match Relation.key_attributes kind with
@@ -68,8 +68,8 @@ let find_first_conjunct try_match conjuncts =
    its new qualifier if it's renamed. *)
 let scanned_table (plan : Physical.t) =
   match plan with
-  | FullScan { table } -> Some (table, None)
-  | Requalify { input = FullScan { table }; qualifier } ->
+  | Full_scan { table } -> Some (table, None)
+  | Requalify { input = Full_scan { table }; qualifier } ->
       Some (table, Some qualifier)
   | _ -> None
 
@@ -113,7 +113,7 @@ let filter_by ~translate_predicate ~catalog conjuncts input =
   | None -> input
   | Some predicate -> filter ~translate_predicate ~catalog predicate input
 
-(* Rewrite rule: restrict [input], already translated, with an [IndexLookup]
+(* Rewrite rule: restrict [input], already translated, with an [Index_lookup]
    when [input] is a full scan of a table, renamed or not, and [predicate]
    contains an equality between the table's [Int64] key and a
    literal. A renamed table's lookup is wrapped in a [Requalify]. Any other
@@ -136,7 +136,7 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
       (try_key_equality_literal ~table_qualifier ~key_name)
       (Expression.flatten_conjunction predicate)
   in
-  let table_lookup = Physical.IndexLookup { table; key } in
+  let table_lookup = Physical.Index_lookup { table; key } in
   let lookup =
     match new_qualifier with
     | None -> table_lookup
@@ -164,7 +164,7 @@ type inner_candidate = {
 
 (* [side] as an inner candidate, if it's a full scan of a suitable table, with
    at most a rename over that and a filter over both. Matching the translated
-   side rules out one whose restrict became an [IndexLookup]: it's cheaper to
+   side rules out one whose restrict became an [Index_lookup]: it's cheaper to
    look up that one row than to probe the table for every outer row. A filter
    with a subquery that runs once per row is ruled out too: as an inner
    predicate it would run once per probe that hits, which can be far more
@@ -232,7 +232,7 @@ let try_join_pk_attribute_equality candidate
 (* What the indexed-join rewrite needs from the conjunct it folds in to emit
    the operator: the chosen outer's physical sub-plan, the chosen inner, the
    outer's probe attribute, and the inner's position in the original
-   [CrossProduct]. *)
+   [Cross_product]. *)
 type indexed_join_match = {
   outer : Physical.t;
   inner : inner_candidate;
@@ -242,7 +242,7 @@ type indexed_join_match = {
 
 (* Match a single conjunct against the left/right candidates. When both
    match, the right side is the inner, so the outer side keeps the logical
-   [CrossProduct]'s attribute order. [left] and [right] are the two sides
+   [Cross_product]'s attribute order. [left] and [right] are the two sides
    already translated.
 
    A candidate matches only when the probe attribute is one of the other
@@ -268,8 +268,8 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
       |> Option.map (fun (inner, outer_key_reference) ->
           { outer = right; inner; outer_key_reference; inner_position = `Left })
 
-(* Rewrite rule: collapse [Restrict (CrossProduct(left, right), predicate)]
-   into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
+(* Rewrite rule: collapse [Restrict (Cross_product(left, right), predicate)]
+   into an [Indexed_nested_loop_join] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is an [inner_candidate] and
    [predicate] contains an attribute-on-attribute equality naming its key and one of
    the other side's attributes. Returns [None] when no such match is found, so
@@ -282,7 +282,7 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
    conjuncts, left-to-right order wins. Then, within a single conjunct that
    names both candidates' keys (e.g. [a.id = b.id] with both having key
    [id]), the tiebreaker prefers the right side as the inner so the
-   outer side preserves the logical [CrossProduct]'s attribute order.
+   outer side preserves the logical [Cross_product]'s attribute order.
    [left] and [right] are the sides already translated, so each is
    translated only once however the match goes. [translate_predicate] is as
    for [filter]. *)
@@ -319,7 +319,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
         },
         residual_conjuncts ) ->
       let join =
-        Physical.IndexedNestedLoopJoin
+        Physical.Indexed_nested_loop_join
           {
             outer;
             inner_table = table;
@@ -350,7 +350,7 @@ let try_hash_join_key ~left_row_kind ~right_row_kind
   | _ -> None
 
 (* Rewrite rule: join [left] and [right], the sides already translated, with
-   a [HashJoin] when [predicate] has an equality between an attribute of each
+   a [Hash_join] when [predicate] has an equality between an attribute of each
    side. The first such equality is the key, and any other conjuncts go in a
    [Filter] above the join, where they see the same combined row a nested
    loop's predicate would. Returns [None] when there's no such equality.
@@ -366,7 +366,7 @@ let rewrite_hash_join ~translate_predicate ~catalog ~left ~right ~predicate =
   | None -> None
   | Some ((left_key_reference, right_key_reference), residual_conjuncts) ->
       let join =
-        Physical.HashJoin
+        Physical.Hash_join
           { left; right; left_key_reference; right_key_reference }
       in
       Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
@@ -388,9 +388,9 @@ let translate_join ~translate_predicate ~catalog ~left ~right ~predicate :
       | Some plan -> plan
       | None ->
           let joined_row_kind =
-            lazy_row_kind ~catalog (CrossProduct { left; right })
+            lazy_row_kind ~catalog (Cross_product { left; right })
           in
-          NestedLoopJoin
+          Nested_loop_join
             {
               left;
               right;
@@ -430,9 +430,9 @@ let expand_projection ~catalog input entries : Projection.t =
 let rec translate ~catalog (plan : Logical.t) : Physical.t =
   let translate_predicate = translate_predicate ~catalog in
   match plan with
-  | Scan { table } -> FullScan { table }
+  | Scan { table } -> Full_scan { table }
   (* A join: must precede the general [Restrict] case below. *)
-  | Restrict { input = CrossProduct { left; right }; predicate } ->
+  | Restrict { input = Cross_product { left; right }; predicate } ->
       translate_join ~translate_predicate ~catalog
         ~left:(translate ~catalog left) ~right:(translate ~catalog right)
         ~predicate
@@ -449,8 +449,8 @@ let rec translate ~catalog (plan : Logical.t) : Physical.t =
       let input = translate ~catalog input in
       Project
         { input; attributes = expand_projection ~catalog input attributes }
-  | CrossProduct { left; right } ->
-      CrossProduct
+  | Cross_product { left; right } ->
+      Cross_product
         { left = translate ~catalog left; right = translate ~catalog right }
   | Relation_literal { kind; rows } -> Relation_literal { kind; rows }
   | Insert { table; source } ->

@@ -61,11 +61,11 @@ reference only core types (`Scalar`, `Row.attribute_reference`,
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
 dissolves: SQL `WHERE`→`Restrict`, each `FROM` table→`Scan` (wrapped in
-`Requalify` when aliased), several `FROM` entries→nested `CrossProduct`s,
-`JOIN ... ON`→`Restrict(CrossProduct …)`, `CROSS JOIN`→`CrossProduct`,
+`Requalify` when aliased), several `FROM` entries→nested `Cross_product`s,
+`JOIN ... ON`→`Restrict(Cross_product …)`, `CROSS JOIN`→`Cross_product`,
 column list→`Project`, with `users.*` left as an unexpanded
 `Every_attribute_of` entry (`surface_sql/lower.ml`); RA `Join` **desugars to
-`Restrict(CrossProduct …)`**, the same shape as a SQL join written with
+`Restrict(Cross_product …)`**, the same shape as a SQL join written with
 `JOIN ... ON` or in `WHERE` — there is no `Logical.Join` constructor
 (`surface_ra/lower.ml`).
 
@@ -98,7 +98,7 @@ The two `.mli` overviews list the rewrites and their conditions.
 
 If you're looking for "query planning" or "optimization," it is all in these
 two modules. If a rewrite's condition doesn't match the plan's shape, the plan
-falls through to the unoptimized operator (e.g. `FullScan`).
+falls through to the unoptimized operator (e.g. `Full_scan`).
 
 **7. Evaluate.** `Execution.Eval` is a CPS streaming tree-walker: it
 pattern-matches each `Physical.t` constructor and dispatches it, mostly to a

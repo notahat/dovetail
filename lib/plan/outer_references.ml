@@ -14,13 +14,13 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
       @ references_in_expression ~catalog
           ~row_kind:(lazy (Physical.kind_of ~catalog input).row_kind)
           predicate
-  | NestedLoopJoin { left; right; predicate } ->
+  | Nested_loop_join { left; right; predicate } ->
       references_in_plan ~catalog left
       @ references_in_plan ~catalog right
       @ references_in_expression ~catalog
           ~row_kind:(lazy (Physical.kind_of ~catalog plan).row_kind)
           predicate
-  | IndexedNestedLoopJoin
+  | Indexed_nested_loop_join
       { outer; inner_table; inner_qualifier; inner_predicate; _ } ->
       let inner_references =
         match inner_predicate with
@@ -36,7 +36,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
       references_in_plan ~catalog outer @ inner_references
   (* A hash join's key attributes are always its sides' own, so only its sides
      can hold outer references. *)
-  | CrossProduct { left; right } | HashJoin { left; right; _ } ->
+  | Cross_product { left; right } | Hash_join { left; right; _ } ->
       references_in_plan ~catalog left @ references_in_plan ~catalog right
   | Project { input; _ } | Requalify { input; _ } | Type_op { input } ->
       references_in_plan ~catalog input
@@ -45,7 +45,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
   | Expression expression ->
       (* A whole-query expression is evaluated with no row in scope. *)
       references_in_expression ~catalog ~row_kind:(lazy []) expression
-  | Drop_table _ | FullScan _ | IndexLookup _ | Relation_literal _
+  | Drop_table _ | Full_scan _ | Index_lookup _ | Relation_literal _
   | Relation_type_literal _ | Row_literal _ | Row_type_literal _ | Tables ->
       []
 

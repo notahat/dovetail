@@ -1,11 +1,11 @@
-(** The physical [IndexedNestedLoopJoin] operator.
+(** The physical [Indexed_nested_loop_join] operator.
 
     Streams the outer sub-plan and probes the inner table's storage once per
     outer row, joining on the inner's key. An optional qualifier renames the
     inner, and an optional predicate filters the inner rows the probes find. The
     outer sub-plan is evaluated through the [eval_relation] recursor handed in
     by {!Eval}, and the predicate's subqueries through [eval_subquery]. Out of
-    scope: joins not keyed on the inner's key — those are [NestedLoopJoin]. *)
+    scope: joins not keyed on the inner's key — those are [Nested_loop_join]. *)
 
 module Plan := Dovetail_plan
 open Dovetail_core

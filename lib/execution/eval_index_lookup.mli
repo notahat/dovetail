@@ -1,4 +1,4 @@
-(** The physical [IndexLookup] operator.
+(** The physical [Index_lookup] operator.
 
     Probes a table's storage by a single key value, yielding the one matching
     row or none. Out of scope: range scans and multi-key lookups. *)

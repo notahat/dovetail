@@ -214,7 +214,7 @@ let test_format_writes_a_default () =
             left =
               Default
                 { value = attribute "phone"; default = Literal (String "") };
-            operator = NotEqual;
+            operator = Not_equal;
             right = Literal (String "555");
           }))
 

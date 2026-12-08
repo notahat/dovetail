@@ -167,11 +167,11 @@ let describe_expression : Logical.t Expression.t -> string = function
 let render_comparison_operator : Expression.comparison_operator -> string =
   function
   | Equal -> "="
-  | NotEqual -> "<>"
+  | Not_equal -> "<>"
   | Less -> "<"
-  | LessEqual -> "<="
+  | Less_equal -> "<="
   | Greater -> ">"
-  | GreaterEqual -> ">="
+  | Greater_equal -> ">="
 
 (* [rung] with its article, as in "got a row". *)
 let render_rung : Plan_kind.rung -> string = function

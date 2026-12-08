@@ -16,8 +16,8 @@ let format_to_string plan =
   Format.pp_print_flush formatter ();
   Buffer.contents buffer
 
-let users_full_scan : Physical.t = FullScan { table = "users" }
-let orders_full_scan : Physical.t = FullScan { table = "orders" }
+let users_full_scan : Physical.t = Full_scan { table = "users" }
+let orders_full_scan : Physical.t = Full_scan { table = "orders" }
 
 let id_equals_three =
   expression_compare
@@ -33,7 +33,7 @@ let users_id_equals_orders_user_id =
 
 let test_full_scan_renders_with_table_name () =
   Alcotest.(check string)
-    "FullScan(users) on a single line" "FullScan(users)\n"
+    "Full_scan(users) on a single line" "Full_scan(users)\n"
     (format_to_string users_full_scan)
 
 let test_filter_renders_predicate_and_indents_input () =
@@ -41,8 +41,8 @@ let test_filter_renders_predicate_and_indents_input () =
     Filter { input = users_full_scan; predicate = id_equals_three }
   in
   Alcotest.(check string)
-    "Filter wraps its input two spaces in" "Filter(id = 3)\n  FullScan(users)\n"
-    (format_to_string plan)
+    "Filter wraps its input two spaces in"
+    "Filter(id = 3)\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_project_renders_attributes_in_order () =
   let plan : Physical.t =
@@ -56,20 +56,20 @@ let test_project_renders_attributes_in_order () =
   in
   Alcotest.(check string)
     "Project lists attributes comma-separated"
-    "Project(name, email)\n  FullScan(users)\n" (format_to_string plan)
+    "Project(name, email)\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_cross_product_renders_both_inputs_indented () =
   let plan : Physical.t =
-    CrossProduct { left = users_full_scan; right = orders_full_scan }
+    Cross_product { left = users_full_scan; right = orders_full_scan }
   in
   Alcotest.(check string)
-    "CrossProduct lists left then right"
-    "CrossProduct\n  FullScan(users)\n  FullScan(orders)\n"
+    "Cross_product lists left then right"
+    "Cross_product\n  Full_scan(users)\n  Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_nested_loop_join_renders_predicate_and_both_inputs () =
   let plan : Physical.t =
-    NestedLoopJoin
+    Nested_loop_join
       {
         left = users_full_scan;
         right = orders_full_scan;
@@ -77,15 +77,15 @@ let test_nested_loop_join_renders_predicate_and_both_inputs () =
       }
   in
   Alcotest.(check string)
-    "NestedLoopJoin renders predicate then both inputs"
-    "NestedLoopJoin(users.id = orders.user_id)\n\
-    \  FullScan(users)\n\
-    \  FullScan(orders)\n"
+    "Nested_loop_join renders predicate then both inputs"
+    "Nested_loop_join(users.id = orders.user_id)\n\
+    \  Full_scan(users)\n\
+    \  Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_hash_join_renders_its_keys_and_both_inputs () =
   let plan : Physical.t =
-    HashJoin
+    Hash_join
       {
         left = users_full_scan;
         right = orders_full_scan;
@@ -96,10 +96,10 @@ let test_hash_join_renders_its_keys_and_both_inputs () =
       }
   in
   Alcotest.(check string)
-    "HashJoin renders its keys then both inputs"
-    "HashJoin(left_key=users.id, right_key=orders.user_id)\n\
-    \  FullScan(users)\n\
-    \  FullScan(orders)\n"
+    "Hash_join renders its keys then both inputs"
+    "Hash_join(left_key=users.id, right_key=orders.user_id)\n\
+    \  Full_scan(users)\n\
+    \  Full_scan(orders)\n"
     (format_to_string plan)
 
 let orders_for_the_user : Physical.subquery =
@@ -114,10 +114,10 @@ let test_filter_renders_each_subquery_after_its_input () =
   Alcotest.(check string)
     "subquery under a labelled child"
     "Filter(exists(...))\n\
-    \  FullScan(users)\n\
+    \  Full_scan(users)\n\
     \  subquery:\n\
     \    Filter(users.id = orders.user_id)\n\
-    \      FullScan(orders)\n"
+    \      Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_a_subquery_that_runs_once_says_so () =
@@ -131,14 +131,14 @@ let test_a_subquery_that_runs_once_says_so () =
   Alcotest.(check string)
     "subquery labelled as the same for every row"
     "Filter(exists(...))\n\
-    \  FullScan(users)\n\
+    \  Full_scan(users)\n\
     \  subquery (same for every row):\n\
-    \    FullScan(orders)\n"
+    \    Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
   let plan : Physical.t =
-    NestedLoopJoin
+    Nested_loop_join
       {
         left = users_full_scan;
         right = orders_full_scan;
@@ -147,19 +147,19 @@ let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
   in
   Alcotest.(check string)
     "subquery after both inputs"
-    "NestedLoopJoin(exists(...))\n\
-    \  FullScan(users)\n\
-    \  FullScan(orders)\n\
+    "Nested_loop_join(exists(...))\n\
+    \  Full_scan(users)\n\
+    \  Full_scan(orders)\n\
     \  subquery:\n\
     \    Filter(users.id = orders.user_id)\n\
-    \      FullScan(orders)\n"
+    \      Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_index_lookup_renders_with_table_and_key () =
-  let plan : Physical.t = IndexLookup { table = "users"; key = 3L } in
+  let plan : Physical.t = Index_lookup { table = "users"; key = 3L } in
   Alcotest.(check string)
-    "IndexLookup renders table and key on a single line"
-    "IndexLookup(users, key=3)\n" (format_to_string plan)
+    "Index_lookup renders table and key on a single line"
+    "Index_lookup(users, key=3)\n" (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_with_inner_position_left () =
   let plan : Physical.t =
@@ -169,10 +169,10 @@ let test_indexed_nested_loop_join_renders_with_inner_position_left () =
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
-    "IndexedNestedLoopJoin renders header attributes and indents outer"
-    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+    "Indexed_nested_loop_join renders header attributes and indents outer"
+    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left)\n\
-    \  FullScan(orders)\n"
+    \  Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_with_inner_position_right () =
@@ -183,10 +183,10 @@ let test_indexed_nested_loop_join_renders_with_inner_position_right () =
       ~inner_position:`Right orders_full_scan
   in
   Alcotest.(check string)
-    "IndexedNestedLoopJoin renders inner_position=Right"
-    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+    "Indexed_nested_loop_join renders inner_position=Right"
+    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
      inner_position=Right)\n\
-    \  FullScan(orders)\n"
+    \  Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_its_inner_predicate () =
@@ -198,9 +198,9 @@ let test_indexed_nested_loop_join_renders_its_inner_predicate () =
   in
   Alcotest.(check string)
     "inner_predicate follows the other attributes"
-    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left, inner_predicate=id = 3)\n\
-    \  FullScan(orders)\n"
+    \  Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
@@ -213,9 +213,9 @@ let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
   in
   Alcotest.(check string)
     "inner_qualifier comes before inner_predicate"
-    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left, inner_qualifier=u, inner_predicate=id = 3)\n\
-    \  FullScan(orders)\n"
+    \  Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
@@ -228,19 +228,19 @@ let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
   in
   Alcotest.(check string)
     "subquery after the outer"
-    "IndexedNestedLoopJoin(inner=users, outer_key=orders.user_id, \
+    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left, inner_predicate=exists(...))\n\
-    \  FullScan(orders)\n\
+    \  Full_scan(orders)\n\
     \  subquery:\n\
     \    Filter(users.id = orders.user_id)\n\
-    \      FullScan(orders)\n"
+    \      Full_scan(orders)\n"
     (format_to_string plan)
 
 let test_type_op_renders_header_with_indented_input () =
   let plan : Physical.t = Type_op { input = users_full_scan } in
   Alcotest.(check string)
     "Type prints a bare header with its input indented one level"
-    "Type\n  FullScan(users)\n" (format_to_string plan)
+    "Type\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_expression_renders_inline () =
   let plan : Physical.t =
@@ -260,7 +260,7 @@ let test_expression_renders_its_subqueries_below () =
   in
   Alcotest.(check string)
     "a subquery follows the expression"
-    "Expression(only(...))\n  subquery:\n    FullScan(users)\n"
+    "Expression(only(...))\n  subquery:\n    Full_scan(users)\n"
     (format_to_string plan)
 
 let test_row_literal_renders_attributes () =
@@ -288,7 +288,7 @@ let test_requalify_renders_header_with_indented_input () =
   in
   Alcotest.(check string)
     "Requalify prints its qualifier with its input indented one level"
-    "Requalify(u)\n  FullScan(users)\n" (format_to_string plan)
+    "Requalify(u)\n  Full_scan(users)\n" (format_to_string plan)
 
 let users_kind : Relation.kind =
   {
@@ -321,25 +321,25 @@ let test_create_table_renders_a_relation_source_indented () =
   in
   Alcotest.(check string)
     "CreateTable prints header with its relation source indented one level"
-    "CreateTable(users)\n  FullScan(users)\n" (format_to_string plan)
+    "CreateTable(users)\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_nested_indentation_compounds () =
-  (* A Filter wrapping a CrossProduct: confirms that each level of nesting
+  (* A Filter wrapping a Cross_product: confirms that each level of nesting
      adds two spaces, not just the immediate one. *)
   let plan : Physical.t =
     Filter
       {
         input =
-          CrossProduct { left = users_full_scan; right = orders_full_scan };
+          Cross_product { left = users_full_scan; right = orders_full_scan };
         predicate = id_equals_three;
       }
   in
   Alcotest.(check string)
     "indentation compounds across levels"
     "Filter(id = 3)\n\
-    \  CrossProduct\n\
-    \    FullScan(users)\n\
-    \    FullScan(orders)\n"
+    \  Cross_product\n\
+    \    Full_scan(users)\n\
+    \    Full_scan(orders)\n"
     (format_to_string plan)
 
 let () =
@@ -347,39 +347,43 @@ let () =
     [
       ( "format",
         [
-          Alcotest.test_case "FullScan renders with table name" `Quick
+          Alcotest.test_case "Full_scan renders with table name" `Quick
             test_full_scan_renders_with_table_name;
           Alcotest.test_case "Filter renders predicate and indents input" `Quick
             test_filter_renders_predicate_and_indents_input;
           Alcotest.test_case "Project renders attributes in order" `Quick
             test_project_renders_attributes_in_order;
-          Alcotest.test_case "CrossProduct renders both inputs indented" `Quick
+          Alcotest.test_case "Cross_product renders both inputs indented" `Quick
             test_cross_product_renders_both_inputs_indented;
-          Alcotest.test_case "NestedLoopJoin renders predicate and both inputs"
-            `Quick test_nested_loop_join_renders_predicate_and_both_inputs;
-          Alcotest.test_case "HashJoin renders its keys and both inputs" `Quick
+          Alcotest.test_case
+            "Nested_loop_join renders predicate and both inputs" `Quick
+            test_nested_loop_join_renders_predicate_and_both_inputs;
+          Alcotest.test_case "Hash_join renders its keys and both inputs" `Quick
             test_hash_join_renders_its_keys_and_both_inputs;
           Alcotest.test_case "Filter renders each subquery after its input"
             `Quick test_filter_renders_each_subquery_after_its_input;
           Alcotest.test_case "a subquery that runs once says so" `Quick
             test_a_subquery_that_runs_once_says_so;
           Alcotest.test_case
-            "NestedLoopJoin renders each subquery after its inputs" `Quick
+            "Nested_loop_join renders each subquery after its inputs" `Quick
             test_nested_loop_join_renders_each_subquery_after_its_inputs;
-          Alcotest.test_case "IndexLookup renders table and key" `Quick
+          Alcotest.test_case "Index_lookup renders table and key" `Quick
             test_index_lookup_renders_with_table_and_key;
           Alcotest.test_case
-            "IndexedNestedLoopJoin renders with inner_position=Left" `Quick
+            "Indexed_nested_loop_join renders with inner_position=Left" `Quick
             test_indexed_nested_loop_join_renders_with_inner_position_left;
           Alcotest.test_case
-            "IndexedNestedLoopJoin renders with inner_position=Right" `Quick
+            "Indexed_nested_loop_join renders with inner_position=Right" `Quick
             test_indexed_nested_loop_join_renders_with_inner_position_right;
-          Alcotest.test_case "IndexedNestedLoopJoin renders its inner predicate"
-            `Quick test_indexed_nested_loop_join_renders_its_inner_predicate;
-          Alcotest.test_case "IndexedNestedLoopJoin renders its inner qualifier"
-            `Quick test_indexed_nested_loop_join_renders_its_inner_qualifier;
           Alcotest.test_case
-            "IndexedNestedLoopJoin renders each subquery after its outer" `Quick
+            "Indexed_nested_loop_join renders its inner predicate" `Quick
+            test_indexed_nested_loop_join_renders_its_inner_predicate;
+          Alcotest.test_case
+            "Indexed_nested_loop_join renders its inner qualifier" `Quick
+            test_indexed_nested_loop_join_renders_its_inner_qualifier;
+          Alcotest.test_case
+            "Indexed_nested_loop_join renders each subquery after its outer"
+            `Quick
             test_indexed_nested_loop_join_renders_each_subquery_after_its_outer;
           Alcotest.test_case "Type renders header with indented input" `Quick
             test_type_op_renders_header_with_indented_input;

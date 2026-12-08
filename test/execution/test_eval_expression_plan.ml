@@ -58,7 +58,7 @@ let only_bobs_name : Plan.Physical.t =
                input =
                  Filter
                    {
-                     input = FullScan { table = "users" };
+                     input = Full_scan { table = "users" };
                      predicate =
                        expression_compare
                          ~left:(expression_attribute "id")

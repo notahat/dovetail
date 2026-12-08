@@ -402,7 +402,7 @@ and lower_query ~context (ast : Ast.t) : Plan.Logical.t =
 
 and lower_cross arguments : Plan.Logical.t =
   let left, right = two_arguments ~function_name:"cross" arguments in
-  CrossProduct
+  Cross_product
     {
       left = lower_relation ~context:"cross" left;
       right = lower_relation ~context:"cross" right;
@@ -450,7 +450,7 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
       Restrict
         {
           input =
-            CrossProduct
+            Cross_product
               {
                 left = lower_relation ~context:"join" left;
                 right = lower_relation ~context:"join" right;

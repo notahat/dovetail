@@ -27,7 +27,7 @@ let test_lowers_tables_to_the_list_of_tables () =
 
 let test_lowers_cross_to_a_cross_product () =
   Alcotest.check logical_testable "cross(users, orders)"
-    (CrossProduct
+    (Cross_product
        {
          left = Scan { table = "users"; written_as = "scan" };
          right = Scan { table = "orders"; written_as = "scan" };
@@ -41,10 +41,10 @@ let test_lowers_arguments_that_are_calls () =
     call "cross" [ positional (Name "users"); positional (Name "orders") ]
   in
   Alcotest.check logical_testable "cross(cross(users, orders), users)"
-    (CrossProduct
+    (Cross_product
        {
          left =
-           CrossProduct
+           Cross_product
              {
                left = Scan { table = "users"; written_as = "scan" };
                right = Scan { table = "orders"; written_as = "scan" };
@@ -431,7 +431,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
     (Restrict
        {
          input =
-           CrossProduct
+           Cross_product
              {
                left = Scan { table = "users"; written_as = "scan" };
                right = Scan { table = "orders"; written_as = "scan" };
@@ -633,7 +633,8 @@ let test_rejects_rows_with_different_attributes () =
        ])
 
 let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
-  check_lowering_fails "repeated" "relation literal: attribute \"id\" appears twice"
+  check_lowering_fails "repeated"
+    "relation literal: attribute \"id\" appears twice"
     (Relation [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ])
 
 let test_rejects_a_relation_where_an_expression_is_expected () =
@@ -697,7 +698,8 @@ let test_rejects_a_positional_row_of_the_wrong_length () =
        })
 
 let test_rejects_a_heading_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "relation literal: attribute \"id\" appears twice"
+  check_lowering_fails "repeated"
+    "relation literal: attribute \"id\" appears twice"
     (Positional_relation
        {
          heading =
@@ -793,8 +795,8 @@ let test_an_untyped_attribute_without_none_is_present () =
 
 let test_rejects_an_untyped_attribute_with_only_none () =
   check_lowering_fails "only none"
-    "relation literal: \"name\" needs a type in the heading, since every value is \
-     none"
+    "relation literal: \"name\" needs a type in the heading, since every value \
+     is none"
     (untyped_names [ [ None ]; [ None ] ])
 
 let test_a_row_form_attribute_with_none_is_optional () =
@@ -804,8 +806,8 @@ let test_a_row_form_attribute_with_none_is_optional () =
 
 let test_rejects_a_row_form_attribute_with_only_none () =
   check_lowering_fails "only none"
-    "relation literal: \"name\" needs a type, since every value is none; write the \
-     relation with a heading that gives one"
+    "relation literal: \"name\" needs a type, since every value is none; write \
+     the relation with a heading that gives one"
     (Relation [ [ (name, None) ]; [ (name, None) ] ])
 
 let test_lowers_a_row_type_to_a_row_type_literal () =
@@ -861,7 +863,8 @@ let test_lowers_a_relation_type_to_a_relation_type_literal () =
           { attribute_types = [ (id, Int64); (name, String) ]; key = [ id ] }))
 
 let test_rejects_a_relation_type_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "relation type: attribute \"id\" appears twice"
+  check_lowering_fails "repeated"
+    "relation type: attribute \"id\" appears twice"
     (Relation_type { attribute_types = [ (id, Int64); (id, Int64) ]; key = [] })
 
 let test_rejects_the_type_of_a_type_literal () =
@@ -890,7 +893,7 @@ let test_rejects_as_in_an_expression () =
 
 let test_lowers_as_on_a_relation_to_a_requalify () =
   Alcotest.check logical_testable "cross(users as u, orders)"
-    (CrossProduct
+    (Cross_product
        {
          left =
            Requalify

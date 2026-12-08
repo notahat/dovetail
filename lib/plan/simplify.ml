@@ -42,7 +42,7 @@ let rec restrict ~catalog ~predicate ~written_as (input : Logical.t) : Logical.t
   match merge_restrict ~predicate ~written_as input with
   | Restrict
       {
-        input = CrossProduct { left; right; written_as = cross_written_as };
+        input = Cross_product { left; right; written_as = cross_written_as };
         predicate;
         written_as;
       } ->
@@ -94,7 +94,7 @@ and restrict_cross_product ~catalog ~predicate ~written_as ~cross_written_as
   let right_conjuncts, remaining_conjuncts =
     partition_movable (row_kind right) other_conjuncts
   in
-  CrossProduct
+  Cross_product
     {
       left = move_into ~catalog ~written_as left_conjuncts left;
       right = move_into ~catalog ~written_as right_conjuncts right;
@@ -138,8 +138,8 @@ let rec simplify ~catalog (plan : Logical.t) : Logical.t =
         ~written_as (simplify ~catalog input)
   | Project { input; attributes; written_as } ->
       Project { input = simplify ~catalog input; attributes; written_as }
-  | CrossProduct { left; right; written_as } ->
-      CrossProduct
+  | Cross_product { left; right; written_as } ->
+      Cross_product
         {
           left = simplify ~catalog left;
           right = simplify ~catalog right;

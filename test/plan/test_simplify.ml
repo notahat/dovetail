@@ -51,7 +51,7 @@ let restrict predicate input : Logical.t =
   Restrict { input; predicate; written_as = "restrict" }
 
 let cross left right : Logical.t =
-  CrossProduct { left; right; written_as = "cross" }
+  Cross_product { left; right; written_as = "cross" }
 
 let attribute qualifier name = expression_qualified_attribute ~qualifier ~name
 let equals left right = expression_compare ~left ~operator:Equal ~right
@@ -455,14 +455,14 @@ let test_simplifies_operator_inputs () =
   check_simplifies_inside "as" (fun input ->
       Requalify { input; qualifier = "u" });
   check_simplifies_inside "left of cross" (fun left ->
-      CrossProduct
+      Cross_product
         {
           left;
           right = Scan { table = "orders"; written_as = "scan" };
           written_as = "cross";
         });
   check_simplifies_inside "right of cross" (fun right ->
-      CrossProduct
+      Cross_product
         {
           left = Scan { table = "orders"; written_as = "scan" };
           right;

@@ -1,12 +1,12 @@
-(** Tests for [Translate]'s [IndexLookup] rewrite.
+(** Tests for [Translate]'s [Index_lookup] rewrite.
 
     The rewrite folds [Restrict (Scan t, key = K)] into a single
-    {!Physical.IndexLookup} when the catalog says [t] has a single-attribute
+    {!Physical.Index_lookup} when the catalog says [t] has a single-attribute
     [Int64] key and one of the predicate's conjuncts is a key-equality with an
     [Int64] literal. A [Requalify] over the [Scan] stays, above the lookup, and
     its qualifier replaces the table's name in the key-equality. Any other
     conjuncts go in a [Filter] above both. Every other shape falls through to a
-    [Filter] over the [FullScan].
+    [Filter] over the [Full_scan].
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; a single end-to-end pipeline test threads through the real
@@ -63,8 +63,8 @@ let test_pk_equality_literal_folds_to_index_lookup () =
   let logical = scan_users_restricted_by (id_equals_int64_literal 5L) in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(Scan, id = 5) -> IndexLookup(users, 5)"
-    (Physical.IndexLookup { table = "users"; key = 5L })
+    "Restrict(Scan, id = 5) -> Index_lookup(users, 5)"
+    (Physical.Index_lookup { table = "users"; key = 5L })
     physical
 
 let test_mirrored_pk_equality_literal_folds () =
@@ -78,8 +78,8 @@ let test_mirrored_pk_equality_literal_folds () =
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(Scan, 5 = id) -> IndexLookup(users, 5)"
-    (Physical.IndexLookup { table = "users"; key = 5L })
+    "Restrict(Scan, 5 = id) -> Index_lookup(users, 5)"
+    (Physical.Index_lookup { table = "users"; key = 5L })
     physical
 
 let test_qualified_pk_attribute_folds () =
@@ -92,8 +92,8 @@ let test_qualified_pk_attribute_folds () =
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(Scan, users.id = 5) -> IndexLookup(users, 5)"
-    (Physical.IndexLookup { table = "users"; key = 5L })
+    "Restrict(Scan, users.id = 5) -> Index_lookup(users, 5)"
+    (Physical.Index_lookup { table = "users"; key = 5L })
     physical
 
 let test_mis_qualified_pk_attribute_does_not_fold () =
@@ -109,15 +109,15 @@ let test_mis_qualified_pk_attribute_does_not_fold () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan)"
+    "stays as Filter(Full_scan)"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_non_int64_literal_on_pk_does_not_fold () =
   (* [id = "five"] is malformed against an int64 key; the residual Filter
      will fail at resolve time, same as today. Translation must not fold
-     a non-int64 literal into IndexLookup's [int64 key] attribute. *)
+     a non-int64 literal into Index_lookup's [int64 key] attribute. *)
   let predicate =
     expression_compare
       ~left:(expression_attribute "id")
@@ -127,9 +127,9 @@ let test_non_int64_literal_on_pk_does_not_fold () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan)"
+    "stays as Filter(Full_scan)"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_non_pk_attribute_equality_does_not_fold () =
@@ -142,24 +142,24 @@ let test_non_pk_attribute_equality_does_not_fold () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan)"
+    "stays as Filter(Full_scan)"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_pk_inequality_does_not_fold () =
   let predicate =
     expression_compare
       ~left:(expression_attribute "id")
-      ~operator:NotEqual
+      ~operator:Not_equal
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan)"
+    "stays as Filter(Full_scan)"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_pk_ordering_comparison_does_not_fold () =
@@ -172,9 +172,9 @@ let test_pk_ordering_comparison_does_not_fold () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan)"
+    "stays as Filter(Full_scan)"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_pk_equality_with_residual_conjunct_folds () =
@@ -188,10 +188,10 @@ let test_pk_equality_with_residual_conjunct_folds () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(active, IndexLookup(users, 5))"
+    "Filter(active, Index_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.IndexLookup { table = "users"; key = 5L };
+         input = Physical.Index_lookup { table = "users"; key = 5L };
          predicate = expression_attribute "active";
        })
     physical
@@ -207,10 +207,10 @@ let test_residual_then_pk_equality_folds () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(active, IndexLookup(users, 5))"
+    "Filter(active, Index_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.IndexLookup { table = "users"; key = 5L };
+         input = Physical.Index_lookup { table = "users"; key = 5L };
          predicate = expression_attribute "active";
        })
     physical
@@ -227,10 +227,10 @@ let test_two_pk_equalities_keep_first_and_drop_rest_into_residual () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(id = 7, IndexLookup(users, 5))"
+    "Filter(id = 7, Index_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.IndexLookup { table = "users"; key = 5L };
+         input = Physical.Index_lookup { table = "users"; key = 5L };
          predicate = id_equals_int64_literal 7L;
        })
     physical
@@ -261,10 +261,10 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
       ~right:(expression_attribute "active")
   in
   Alcotest.(check physical_testable)
-    "Filter(name = \"Alice\" and active, IndexLookup(users, 5))"
+    "Filter(name = \"Alice\" and active, Index_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.IndexLookup { table = "users"; key = 5L };
+         input = Physical.Index_lookup { table = "users"; key = 5L };
          predicate = expected_residual;
        })
     physical
@@ -296,17 +296,17 @@ let test_right_associative_nesting_flattens () =
       ~right:name_equals_alice
   in
   Alcotest.(check physical_testable)
-    "Filter(active and name = \"Alice\", IndexLookup(users, 5))"
+    "Filter(active and name = \"Alice\", Index_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.IndexLookup { table = "users"; key = 5L };
+         input = Physical.Index_lookup { table = "users"; key = 5L };
          predicate = expected_residual;
        })
     physical
 
 let test_conjunction_with_no_pk_equality_does_not_fold () =
   (* No conjunct names the key; the rewrite must not invent one and must
-     keep the original predicate intact for [Filter (FullScan ...)]. *)
+     keep the original predicate intact for [Filter (Full_scan ...)]. *)
   let name_equals_alice =
     expression_compare
       ~left:(expression_attribute "name")
@@ -320,9 +320,9 @@ let test_conjunction_with_no_pk_equality_does_not_fold () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan)"
+    "stays as Filter(Full_scan)"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_unknown_table_skips_folding () =
@@ -332,9 +332,9 @@ let test_unknown_table_skips_folding () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan) when catalog returns None"
+    "stays as Filter(Full_scan) when catalog returns None"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_composite_pk_does_not_fold () =
@@ -361,9 +361,9 @@ let test_composite_pk_does_not_fold () =
     Translate.translate ~catalog:(users_catalog_with kind) logical
   in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan) for composite keys"
+    "stays as Filter(Full_scan) for composite keys"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_string_pk_does_not_fold () =
@@ -379,9 +379,9 @@ let test_string_pk_does_not_fold () =
     Translate.translate ~catalog:(users_catalog_with kind) logical
   in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan) for non-Int64 keys"
+    "stays as Filter(Full_scan) for non-Int64 keys"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let test_missing_pk_does_not_fold () =
@@ -397,9 +397,9 @@ let test_missing_pk_does_not_fold () =
     Translate.translate ~catalog:(users_catalog_with kind) logical
   in
   Alcotest.(check physical_testable)
-    "stays as Filter(FullScan) for tables with no key"
+    "stays as Filter(Full_scan) for tables with no key"
     (Physical.Filter
-       { input = Physical.FullScan { table = "users" }; predicate })
+       { input = Physical.Full_scan { table = "users" }; predicate })
     physical
 
 let renamed_users_restricted_by predicate : Logical.t =
@@ -423,7 +423,7 @@ let qualified_id_equals_five qualifier =
 
 let renamed_lookup : Physical.t =
   Requalify
-    { input = IndexLookup { table = "users"; key = 5L }; qualifier = "u" }
+    { input = Index_lookup { table = "users"; key = 5L }; qualifier = "u" }
 
 let test_renamed_table's_key_folds () =
   let logical = renamed_users_restricted_by (qualified_id_equals_five "u") in
@@ -446,7 +446,7 @@ let test_renamed_table's_other_conjuncts_stay_above_the_rename () =
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(u.active, Requalify(u, IndexLookup(users, 5)))"
+    "Filter(u.active, Requalify(u, Index_lookup(users, 5)))"
     (Filter { input = renamed_lookup; predicate = u_active })
     physical
 
@@ -457,11 +457,11 @@ let test_renamed_table's_old_name_does_not_fold () =
   let logical = renamed_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "stays as Filter(Requalify(FullScan))"
+    "stays as Filter(Requalify(Full_scan))"
     (Filter
        {
          input =
-           Requalify { input = FullScan { table = "users" }; qualifier = "u" };
+           Requalify { input = Full_scan { table = "users" }; qualifier = "u" };
          predicate;
        })
     physical
@@ -475,8 +475,8 @@ let test_index_lookup_pipeline_yields_one_row () =
       let catalog = make_catalog environment transaction in
       let physical = Translate.translate ~catalog logical in
       Alcotest.(check physical_testable)
-        "translates through the real catalog to IndexLookup"
-        (Physical.IndexLookup { table = "users"; key = 1L })
+        "translates through the real catalog to Index_lookup"
+        (Physical.Index_lookup { table = "users"; key = 1L })
         physical;
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
@@ -491,11 +491,11 @@ let () =
     [
       ( "fold",
         [
-          Alcotest.test_case "key = literal folds to IndexLookup" `Quick
+          Alcotest.test_case "key = literal folds to Index_lookup" `Quick
             test_pk_equality_literal_folds_to_index_lookup;
-          Alcotest.test_case "literal = key (mirrored) folds to IndexLookup"
+          Alcotest.test_case "literal = key (mirrored) folds to Index_lookup"
             `Quick test_mirrored_pk_equality_literal_folds;
-          Alcotest.test_case "qualified key attribute folds to IndexLookup"
+          Alcotest.test_case "qualified key attribute folds to Index_lookup"
             `Quick test_qualified_pk_attribute_folds;
         ] );
       ( "no fold",
@@ -541,7 +541,7 @@ let () =
         [
           Alcotest.test_case
             "catalog without the table skips folding (falls through to \
-             FullScan)"
+             Full_scan)"
             `Quick test_unknown_table_skips_folding;
           Alcotest.test_case "composite key does not fold" `Quick
             test_composite_pk_does_not_fold;

@@ -1,4 +1,4 @@
-(** End-to-end tests for [Eval] on [Physical.NestedLoopJoin]. *)
+(** End-to-end tests for [Eval] on [Physical.Nested_loop_join]. *)
 
 open Test_helpers
 open Dovetail_core
@@ -44,7 +44,7 @@ let always_true_predicate =
 let always_false_predicate =
   expression_compare
     ~left:(expression_literal (Scalar.Int64 1L))
-    ~operator:NotEqual
+    ~operator:Not_equal
     ~right:(expression_literal (Scalar.Int64 1L))
 
 let users_join_orders_on_id_predicate =
@@ -54,10 +54,10 @@ let users_join_orders_on_id_predicate =
     ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
 
 let nested_loop_join_plan predicate : Plan.Physical.t =
-  NestedLoopJoin
+  Nested_loop_join
     {
-      left = FullScan { table = "users" };
-      right = FullScan { table = "orders" };
+      left = Full_scan { table = "users" };
+      right = Full_scan { table = "orders" };
       predicate;
     }
 

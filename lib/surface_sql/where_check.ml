@@ -39,7 +39,7 @@ let rec check ~catalog (plan : Plan.Logical.t) =
   match plan with
   | Scan _ -> ()
   | Requalify { input; _ } | Project { input; _ } -> check ~catalog input
-  | CrossProduct { left; right } ->
+  | Cross_product { left; right } ->
       check ~catalog left;
       check ~catalog right
   | Restrict { input; predicate; written_as } ->
