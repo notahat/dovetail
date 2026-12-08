@@ -267,3 +267,8 @@ let contains_substring haystack needle =
     else scan (position + 1)
   in
   scan 0
+
+let projection_entries references =
+  List.map
+    (fun item -> Plan.Projection.Item item)
+    (Plan.Projection.of_references references)

@@ -2,6 +2,7 @@
 
 open Dovetail_surface_ra
 module Plan = Dovetail_plan
+open Test_helpers
 
 let logical_testable : Plan.Logical.t Alcotest.testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical-plan>")) ( = )
@@ -349,7 +350,7 @@ let test_lowers_project_to_a_projection () =
        {
          input = Scan { table_name = "users"; written_as = "scan" };
          attributes =
-           Plan.Projection.entries_of_references
+           projection_entries
              [
                { qualifier = None; name = "name" };
                { qualifier = Some "users"; name = "id" };
@@ -406,9 +407,7 @@ let test_lowers_select_to_a_projection () =
     (Project
        {
          input = Scan { table_name = "users"; written_as = "scan" };
-         attributes =
-           Plan.Projection.entries_of_references
-             [ { qualifier = None; name = "name" } ];
+         attributes = projection_entries [ { qualifier = None; name = "name" } ];
          written_as = "select";
        })
     (Lower.lower (call "select" [ positional users; positional (Name "name") ]))

@@ -448,8 +448,7 @@ let test_simplifies_operator_inputs () =
       Project
         {
           input;
-          attributes =
-            Projection.entries_of_references [ row_attribute_reference "id" ];
+          attributes = projection_entries [ row_attribute_reference "id" ];
           written_as = "project";
         });
   check_simplifies_inside "as" (fun input ->

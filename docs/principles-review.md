@@ -235,11 +235,12 @@ Flagged by four of the six reviewers.
   `surface_ra`. Move it, or say why in `layering.md`.
 - [x] `Plan_kind.has_same_attribute` is a row-kind predicate; it belongs in
   `Row`.
-- [ ] `Relation_kind_check.check_relation_literal` also checks cell values
+- [x] `Relation_kind_check.check_relation_literal` also checks cell values
   and repeated keys, more than the module's overview says.
-- [ ] `Plan.Typecheck.render` and `error` only forward to `Typecheck_error`;
+- [x] `Plan.Typecheck.render` and `error` only forward to `Typecheck_error`;
   the atlas names one, `repl.ml` uses the other.
-- [ ] `Projection.entries_of_references` is used only by tests.
+  Kept: they are the entry point callers use; the atlas now says so.
+- [x] `Projection.entries_of_references` is used only by tests.
 - [x] `lib/plan/README.md` doesn't mention `Outer_references`,
   `Projection` or `Result_kind`.
 - [ ] `Repl.run ?show_physical` also turns on work counts.

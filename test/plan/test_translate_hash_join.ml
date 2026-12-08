@@ -59,7 +59,7 @@ let projected_users : Logical.t =
   Project
     {
       input = Scan { table_name = "users"; written_as = "scan" };
-      attributes = Projection.entries_of_references users_projection_references;
+      attributes = projection_entries users_projection_references;
       written_as = "project";
     }
 

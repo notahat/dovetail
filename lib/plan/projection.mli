@@ -39,10 +39,6 @@ val of_references : Row.attribute_reference list -> t
 (** [of_references references] projects [references] in order, each keeping its
     own name. *)
 
-val entries_of_references : Row.attribute_reference list -> entry list
-(** [entries_of_references references] is {!of_references} as a logical
-    projection's entries. *)
-
 val expand : Row.kind -> entry list -> t
 (** [expand input_row_kind entries] is [entries] with each
     [Every_attribute_of qualifier] replaced by an item for each attribute of

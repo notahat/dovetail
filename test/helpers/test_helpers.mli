@@ -173,6 +173,12 @@ val key_lookup_join :
     through this function, so that adding a field to it doesn't mean editing all
     of them. *)
 
+val projection_entries :
+  Row.attribute_reference list -> Plan.Projection.entry list
+(** [projection_entries references] is a logical projection's entries keeping
+    each of [references] under its own name, as a project of plain names lowers
+    to. *)
+
 (** {1 Pipeline integration}
 
     The [with_query_*] helpers run a query, written in the RA syntax, the way

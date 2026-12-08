@@ -3,6 +3,7 @@
 open Dovetail_surface_sql
 module Plan = Dovetail_plan
 open Dovetail_core
+open Test_helpers
 
 let logical_testable : Plan.Logical.t Alcotest.testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical-plan>")) ( = )
@@ -224,7 +225,7 @@ let test_column_list_lowers_to_project_preserving_order () =
        {
          input = Scan { table_name = "users"; written_as = "from" };
          attributes =
-           Plan.Projection.entries_of_references
+           projection_entries
              [ attribute_reference "name"; attribute_reference "id" ];
          written_as = "select";
        })
@@ -251,8 +252,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
                predicate = ir_column "active";
                written_as = "where";
              };
-         attributes =
-           Plan.Projection.entries_of_references [ attribute_reference "id" ];
+         attributes = projection_entries [ attribute_reference "id" ];
          written_as = "select";
        })
     (Lower.lower ast)
@@ -291,8 +291,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
        {
          input = Scan { table_name = "users"; written_as = "from" };
          attributes =
-           Plan.Projection.entries_of_references
-             [ qualified_attribute_reference "users" "id" ];
+           projection_entries [ qualified_attribute_reference "users" "id" ];
          written_as = "select";
        })
     (Lower.lower ast)

@@ -1296,8 +1296,7 @@ let test_project_with_unresolved_attribute_reports_structured_error () =
       {
         input = two_attribute_literal;
         attributes =
-          Projection.entries_of_references
-            [ { qualifier = None; name = "missing" } ];
+          projection_entries [ { qualifier = None; name = "missing" } ];
         written_as = "project";
       }
   in
@@ -1323,7 +1322,7 @@ let test_project_emits_one_error_per_unresolved_attribute () =
       {
         input = two_attribute_literal;
         attributes =
-          Projection.entries_of_references
+          projection_entries
             [
               { qualifier = None; name = "id" };
               { qualifier = None; name = "missing_one" };
@@ -1360,7 +1359,7 @@ let test_project_with_duplicate_attribute_reports_structured_error () =
       {
         input = two_attribute_literal;
         attributes =
-          Projection.entries_of_references
+          projection_entries
             [
               { qualifier = None; name = "id" };
               { qualifier = None; name = "id" };
@@ -1764,8 +1763,7 @@ let test_attributes_resolve_under_the_new_qualifier () =
       {
         input = Requalify { input = two_attribute_literal; qualifier = "t" };
         attributes =
-          Projection.entries_of_references
-            [ { qualifier = Some "t"; name = "id" } ];
+          projection_entries [ { qualifier = Some "t"; name = "id" } ];
         written_as = "project";
       }
   in
@@ -1905,8 +1903,7 @@ let test_project_over_scalar_input_reports_structured_error () =
     Project
       {
         input = Expression (Literal (Scalar.Int64 42L));
-        attributes =
-          Projection.entries_of_references [ { qualifier = None; name = "id" } ];
+        attributes = projection_entries [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in
@@ -2945,7 +2942,7 @@ let users_projected attributes : Logical.t =
     }
 
 let unknown_attribute_projection =
-  Projection.entries_of_references [ { qualifier = None; name = "nosuch" } ]
+  projection_entries [ { qualifier = None; name = "nosuch" } ]
 
 (* [id, id as id]: both result attributes are [users.id]. *)
 let duplicate_attribute_projection : Projection.entry list =
@@ -3059,8 +3056,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
     Project
       {
         input = Scan { table_name = "ghost"; written_as = "scan" };
-        attributes =
-          Projection.entries_of_references [ { qualifier = None; name = "id" } ];
+        attributes = projection_entries [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in

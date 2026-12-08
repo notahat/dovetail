@@ -7,9 +7,6 @@ type entry = Item of item | Every_attribute_of of string
 let of_references references =
   List.map (fun reference -> { reference; new_name = None }) references
 
-let entries_of_references references =
-  List.map (fun item -> Item item) (of_references references)
-
 (* The attributes of [row_kind] with [qualifier], in order. *)
 let attributes_with_qualifier (row_kind : Row.kind) qualifier =
   List.filter
