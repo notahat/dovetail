@@ -7,7 +7,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~input
     eval_relation context input
   in
   let evaluate_predicate =
-    Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
+    Eval_expression.build_predicate ~eval_subquery ~enclosing:context.enclosing
       input_relation.kind.row_kind predicate
   in
   continue

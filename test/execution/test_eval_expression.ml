@@ -1,7 +1,7 @@
-(** Tests for [Eval_expression.resolve] and [Eval_expression.evaluate].
+(** Tests for [Eval_expression.build_predicate] and [Eval_expression.evaluate].
 
-    Exercises evaluation and the resolve-time validation errors across every
-    node kind in the tree. Formatter tests live in
+    Exercises evaluation and the validation errors raised while building a
+    predicate across every node kind in the tree. Formatter tests live in
     [test/core/test_expression_format.ml]; parser tests for the expression
     sublanguage live in [test_expression_parser.ml]. *)
 
@@ -63,7 +63,7 @@ let orders_rows = expected_orders_rows
 (* Apply [predicate] to every users fixture row and return the survivors. *)
 let filter_users predicate =
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       users_row_kind predicate
   in
   List.filter evaluator users_rows
@@ -71,7 +71,7 @@ let filter_users predicate =
 (* Apply [predicate] to every orders fixture row and return the survivors. *)
 let filter_orders predicate =
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       orders_row_kind predicate
   in
   List.filter evaluator orders_rows
@@ -270,7 +270,7 @@ let test_bare_bool_attribute_resolves_as_predicate () =
      resolves directly as a predicate; each row's verdict equals its
      [active] flag. *)
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       users_row_kind
       (expression_attribute "active")
   in
@@ -284,7 +284,7 @@ let test_bare_bool_literal_resolves_as_predicate () =
   (* A standalone Bool literal is a valid (degenerate) predicate; the
      verdict is constant across all rows. *)
   let always_true =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       users_row_kind
       (expression_literal (Scalar.Bool true))
   in
@@ -356,7 +356,7 @@ let test_and_short_circuits_on_false_left () =
       ~right:(expression_attribute "active")
   in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       users_row_kind predicate
   in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
@@ -373,7 +373,7 @@ let test_or_short_circuits_on_true_left () =
       ~right:(expression_attribute "active")
   in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       users_row_kind predicate
   in
   let too_short_to_contain_active = [| Scalar.Int64 1L |] in
@@ -404,8 +404,8 @@ let alice : Row.t = { kind = users_row_kind; value = List.nth users_rows 0 }
 (* Apply [predicate] to every orders fixture row, inside Alice's row. *)
 let filter_orders_inside_alice predicate =
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[ alice ]
-      orders_row_kind predicate
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries
+      ~enclosing:[ alice ] orders_row_kind predicate
   in
   List.filter evaluator orders_rows
 
@@ -442,7 +442,7 @@ let test_exists_runs_its_subquery_inside_the_current_row () =
     | _ -> []
   in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning rows_for_alice_only)
       ~enclosing:[] users_row_kind exists_orders
   in
@@ -459,7 +459,7 @@ let test_exists_keeps_the_enclosing_rows_outside_the_current_row () =
     | _ -> []
   in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning rows_inside_alice)
       ~enclosing:[ alice ] orders_row_kind exists_orders
   in
@@ -480,7 +480,7 @@ let test_in_is_true_when_the_subquery_holds_the_value () =
     [ [| Scalar.Int64 1L |]; [| Int64 3L |] ]
   in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning ids_one_and_three)
       ~enclosing:[] users_row_kind id_in_subquery
   in
@@ -497,7 +497,7 @@ let test_in_runs_its_subquery_inside_the_current_row () =
     | _ -> []
   in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning the_current_id)
       ~enclosing:[] users_row_kind id_in_subquery
   in
@@ -516,7 +516,7 @@ let id_is_only_subquery : Plan.Physical.expression =
 let test_only_is_the_single_value_of_its_subquery () =
   let id_two _enclosing = [ [| Scalar.Int64 2L |] ] in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning id_two)
       ~enclosing:[] users_row_kind id_is_only_subquery
   in
@@ -532,7 +532,7 @@ let test_only_runs_its_subquery_inside_the_current_row () =
     | [] -> []
   in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning the_current_id)
       ~enclosing:[] users_row_kind id_is_only_subquery
   in
@@ -545,7 +545,7 @@ let test_only_fails_on_several_rows () =
     [ [| Scalar.Int64 1L |]; [| Int64 2L |]; [| Int64 3L |] ]
   in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning three_ids)
       ~enclosing:[] users_row_kind id_is_only_subquery
   in
@@ -555,7 +555,7 @@ let test_only_fails_on_several_rows () =
 let test_only_fails_on_no_rows () =
   let no_ids _enclosing = [] in
   let evaluator =
-    Eval_expression.resolve
+    Eval_expression.build_predicate
       ~eval_subquery:(eval_subquery_returning no_ids)
       ~enclosing:[] users_row_kind id_is_only_subquery
   in
@@ -586,7 +586,7 @@ let count_runs ?(rows_for = fun _enclosing -> [ [||] ]) ?(rows = users_rows)
     expression =
   let eval_subquery, run_count = counting_eval_subquery rows_for in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+    Eval_expression.build_predicate ~eval_subquery ~enclosing:[] users_row_kind
       expression
   in
   List.iter (fun row -> ignore (evaluator row)) rows;
@@ -622,7 +622,7 @@ let test_only_that_runs_once_per_row_runs_for_each_row () =
 let test_a_subquery_that_runs_once_gives_its_answer_for_every_row () =
   let eval_subquery, _run_count = counting_eval_subquery one_id in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+    Eval_expression.build_predicate ~eval_subquery ~enclosing:[] users_row_kind
       (id_is_only_orders Once)
   in
   Alcotest.(check row_list_testable)
@@ -657,7 +657,7 @@ let three_ids _enclosing =
 let test_an_only_that_runs_once_doesnt_fail_when_skipped () =
   let eval_subquery, _run_count = counting_eval_subquery three_ids in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+    Eval_expression.build_predicate ~eval_subquery ~enclosing:[] users_row_kind
       (expression_and
          ~left:(expression_literal (Scalar.Bool false))
          ~right:(id_is_only_orders Once))
@@ -669,7 +669,7 @@ let test_an_only_that_runs_once_doesnt_fail_when_skipped () =
 let test_an_only_that_runs_once_fails_when_needed () =
   let eval_subquery, _run_count = counting_eval_subquery three_ids in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+    Eval_expression.build_predicate ~eval_subquery ~enclosing:[] users_row_kind
       (id_is_only_orders Once)
   in
   Alcotest.check_raises "three rows" (Failure "only: expected one row, got 3")
@@ -681,7 +681,8 @@ let test_a_new_closure_runs_the_subquery_again () =
   in
   let run_through_a_new_closure () =
     let evaluator =
-      Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+      Eval_expression.build_predicate ~eval_subquery ~enclosing:[]
+        users_row_kind
         (Exists (orders_subquery Once))
     in
     List.iter (fun row -> ignore (evaluator row)) users_rows
@@ -699,7 +700,7 @@ let test_a_new_closure_sees_new_enclosing_rows () =
   let eval_subquery, _run_count = counting_eval_subquery rows_inside_alice in
   let orders_kept_inside outer =
     let evaluator =
-      Eval_expression.resolve ~eval_subquery ~enclosing:[ outer ]
+      Eval_expression.build_predicate ~eval_subquery ~enclosing:[ outer ]
         orders_row_kind
         (Exists (orders_subquery Once))
     in
@@ -731,7 +732,7 @@ let test_an_in_that_runs_once_per_row_runs_for_each_row () =
 let test_an_in_that_runs_once_gives_its_answer_for_every_row () =
   let eval_subquery, _run_count = counting_eval_subquery ids_one_and_three in
   let evaluator =
-    Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
+    Eval_expression.build_predicate ~eval_subquery ~enclosing:[] users_row_kind
       (id_in_orders Once)
   in
   Alcotest.(check row_list_testable)
@@ -753,8 +754,8 @@ let test_a_new_closure_runs_an_ins_subquery_again () =
   in
   let run_through_a_new_closure () =
     let evaluator =
-      Eval_expression.resolve ~eval_subquery ~enclosing:[] users_row_kind
-        (id_in_orders Once)
+      Eval_expression.build_predicate ~eval_subquery ~enclosing:[]
+        users_row_kind (id_in_orders Once)
     in
     List.iter (fun row -> ignore (evaluator row)) users_rows
   in
@@ -807,7 +808,7 @@ let phones_rows : Row.value list =
 
 let filter_phones predicate =
   let evaluator =
-    Eval_expression.resolve ~eval_subquery:no_subqueries ~enclosing:[]
+    Eval_expression.build_predicate ~eval_subquery:no_subqueries ~enclosing:[]
       phones_row_kind predicate
   in
   List.filter evaluator phones_rows

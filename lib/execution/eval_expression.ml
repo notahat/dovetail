@@ -171,7 +171,7 @@ let rec resolve_value ~(eval_subquery : Sub_plan_evaluator.eval_subquery)
                     (Printf.sprintf "only: expected one row, got %d"
                        (List.length rows))))
 
-let resolve ~eval_subquery ~enclosing row_kind expression =
+let build_predicate ~eval_subquery ~enclosing row_kind expression =
   let read_value =
     resolve_value ~eval_subquery ~enclosing row_kind expression
   in

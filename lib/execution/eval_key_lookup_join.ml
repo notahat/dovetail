@@ -27,8 +27,8 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     match inner_predicate with
     | None -> Fun.const true
     | Some predicate ->
-        Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
-          inner_row_kind predicate
+        Eval_expression.build_predicate ~eval_subquery
+          ~enclosing:context.enclosing inner_row_kind predicate
   in
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context outer

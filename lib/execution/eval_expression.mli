@@ -16,17 +16,17 @@
 open Dovetail_core
 module Plan := Dovetail_plan
 
-val resolve :
+val build_predicate :
   eval_subquery:Sub_plan_evaluator.eval_subquery ->
   enclosing:Row.t list ->
   Row.kind ->
   Plan.Physical.expression ->
   Row.value ->
   bool
-(** [resolve ~eval_subquery ~enclosing row_kind expression] returns a closure
-    that evaluates [expression] against a single row of kind [row_kind] as a
-    boolean predicate. [resolve] does no validation of its own: it walks
-    [expression] once, looks each [Attribute_reference] up, and assembles
+(** [build_predicate ~eval_subquery ~enclosing row_kind expression] returns a
+    closure that evaluates [expression] against a single row of kind [row_kind]
+    as a boolean predicate. [build_predicate] does no validation of its own: it
+    walks [expression] once, looks each [Attribute_reference] up, and assembles
     operator closures. [And] and [Or] short-circuit, reading their right operand
     only when the left one doesn't decide the result.
 
@@ -70,10 +70,10 @@ val evaluate :
 (** [evaluate ~eval_subquery expression] is the value of [expression] outside
     any row, as for a whole query that is an expression, such as [1 = 1] or
     [only(r)]. It is any scalar, not only a [Bool]. Subqueries run through
-    [eval_subquery] as for {!resolve}, inside a row with no attributes.
+    [eval_subquery] as for {!build_predicate}, inside a row with no attributes.
 
-    Raises [Failure] as {!resolve}'s closure does.
+    Raises [Failure] as {!build_predicate}'s closure does.
 
     Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} with no
     rows in scope, so it holds no [Attribute_reference], and otherwise as for
-    {!resolve}, except that its kind may be any scalar kind. *)
+    {!build_predicate}, except that its kind may be any scalar kind. *)

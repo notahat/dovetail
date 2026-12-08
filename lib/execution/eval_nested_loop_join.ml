@@ -24,8 +24,8 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~left
     match predicate with
     | None -> Fun.const true
     | Some predicate ->
-        Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
-          combined_kind.row_kind predicate
+        Eval_expression.build_predicate ~eval_subquery
+          ~enclosing:context.enclosing combined_kind.row_kind predicate
   in
   let combined_value =
     Seq.flat_map
