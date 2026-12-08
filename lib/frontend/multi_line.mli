@@ -26,13 +26,13 @@
 
 val is_unfinished_ra : string -> bool
 (** [is_unfinished_ra query] is [true] when [query], all the lines read so far
-    joined with line breaks, needs another line. That is when more of [(], [[]
-    and [{] are open than have been closed, or when the last character other
-    than whitespace is [|] or [,]. Brackets, pipes and commas inside
-    double-quoted strings don't count, and a backslash in a string escapes the
-    next character, as in the RA language. The three kinds of bracket are
-    counted together, so mismatched brackets are left for the parser to
-    report. *)
+    joined with line breaks, needs another line. That is when more opening
+    parentheses, brackets and braces have been read than closing ones, or when
+    the last character other than whitespace is [|] or [,]. Brackets, pipes and
+    commas inside double-quoted strings don't count, and a backslash in a string
+    escapes the next character, as in the RA language. The three kinds of
+    bracket are counted together, so mismatched brackets are left for the parser
+    to report. *)
 
 val is_unfinished_sql : string -> bool
 (** [is_unfinished_sql query] is [true] when [query], all the lines read so far
