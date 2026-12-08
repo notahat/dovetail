@@ -25,8 +25,8 @@ type options = {
     otherwise. *)
 
 val default_environment_path : string
-(** Path used when no positional argument is supplied -- a sibling directory of
-    the binary's working directory, lazily created by [Storage]. *)
+(** Path used when no positional argument is supplied: a subdirectory of the
+    working directory, lazily created by [Storage]. *)
 
 val show_logical_flag : string
 (** The literal flag string [--show-logical], exposed so callers and tests don't

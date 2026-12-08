@@ -188,9 +188,9 @@ val expect_relation :
 
 val noop_catalog : string -> Relation.kind option
 (** A catalog callback that knows about no tables. Use in [Translate]-level unit
-    tests that don't exercise schema-dependent rewrites; the catalog is
-    consulted only for [IndexLookup] recognition, so a [None]-everywhere
-    callback yields a catalog-free translation. *)
+    tests whose plans need no table's kind: with it the key-lookup rewrites
+    never fire, and [Translate.translate] raises [Failure] on a subquery with
+    outer references or a join whose condition equates two columns. *)
 
 val make_catalog :
   Storage.Engine.environment ->

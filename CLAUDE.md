@@ -123,10 +123,10 @@ from that paragraph.
   `drop`, so its errors start `drop:`.
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
-  the prefix (`Projection.resolve: ...`, `Relation.assemble_tuple: ...`).
+  the prefix (`Physical.kind_of: ...`, `Relation.assemble_row: ...`).
 - Prefer `failwith` for user-reachable failures; reserve
   `invalid_arg` for argument-shape precondition violations that callers
-  could and should have prevented (e.g. `assemble_tuple`'s length checks).
+  could and should have prevented (e.g. `assemble_row`'s length checks).
 - `assert false` (with a one-line comment naming the invariant) is the
   right form for arms the layering upstream is supposed to guarantee.
   These are not the same as user-reachable failures; treating them as

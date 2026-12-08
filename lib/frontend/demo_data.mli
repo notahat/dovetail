@@ -13,8 +13,8 @@ module Storage := Dovetail_storage
 
 val run : Storage.Engine.environment -> unit
 (** [run environment] seeds the example tables into [environment] by feeding the
-    script through {!Repl.run} with a discarding formatter. Idempotent at the
-    table level: if every table the script creates is already in the catalog,
-    [run] returns without writes. Otherwise it runs the whole script and raises
-    [Failure] if any statement produces an error line, so a script bug surfaces
+    script through {!Repl.run}, capturing its output. Idempotent at the table
+    level: if every table the script creates is already in the catalog, [run]
+    returns without writes. Otherwise it runs the whole script and raises
+    [Failure] if the captured output has an error line, so a script bug surfaces
     loudly instead of being absorbed by the REPL's per-line error guard. *)

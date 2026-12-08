@@ -9,14 +9,14 @@
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
       [users.id]. The reserved words [and], [or], [not], [in], [as], [let],
-      [true], [false] and the type names [int64], [string] and [bool] can't be
+      [true], [false], [none] and the type names [int64], [string] and [bool] can't be
       names, though a longer name can start with one, as [android] does. [let]
       is reserved for later and has no meaning yet. Type names are reserved so
       a type can be told from a value: [{id: int64}] is a row type and
       [{id: 1}] a row. So each new scalar type, such as [date], becomes a
       reserved word and breaks any attribute or table already using that name.
-    - A literal is an int64, with an optional leading minus sign, [true] or
-      [false], or a double-quoted string. The only escapes in a string are a
+    - A literal is an int64, with an optional leading minus sign, [true],
+      [false], [none], or a double-quoted string. The only escapes in a string are a
       backslash before a double quote or before another backslash.
     - A row is one or more comma-separated fields in braces, as in
       [{id: 1, users.name: "Alice"}]. A field is an attribute name, bare or

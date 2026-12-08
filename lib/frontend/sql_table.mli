@@ -16,16 +16,16 @@ val format : Format.formatter -> _ Dovetail_core.Relation.t -> unit
 (** [format formatter relation] writes [relation] as a psql-style table.
 
     The header line centres each column's bare field name (any qualifier is
-    stripped -- safe while results are single-table, since no two columns can
-    then collide on their bare name) over a column whose width is the wider of
-    the header and the widest cell, both measured in characters rather than
-    bytes, as {!Dovetail_core.Text.display_width} does. A dashed rule
-    ([---+---]) separates the header from the rows. Int64 cells are
-    right-aligned; string and bool cells are left-aligned. Every cell is
-    surrounded by a single space inside the [|] separators, so left-padded and
-    short cells carry trailing spaces, matching psql. A trailing [(N rows)]
-    count closes the table, with [(1 row)] in the singular and [(0 rows)] for an
-    empty relation -- whose header and rule are still emitted.
+    stripped, so a join can show two columns with the same header, as psql does)
+    over a column whose width is the wider of the header and the widest cell,
+    both measured in characters rather than bytes, as
+    {!Dovetail_core.Text.display_width} does. A dashed rule ([---+---])
+    separates the header from the rows. Int64 cells are right-aligned; string
+    and bool cells are left-aligned. Every cell is surrounded by a single space
+    inside the [|] separators, so left-padded and short cells carry trailing
+    spaces, matching psql. A trailing [(N rows)] count closes the table, with
+    [(1 row)] in the singular and [(0 rows)] for an empty relation -- whose
+    header and rule are still emitted.
 
     Materialises the relation's [value] sequence eagerly to measure column
     widths. No trailing newline is emitted after the footer, matching the other

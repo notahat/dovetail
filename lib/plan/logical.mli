@@ -67,13 +67,14 @@ type t =
           (yields a row under the new kind). Two fields that share a bare name
           would collide, which {!Typecheck} reports before the plan runs. *)
   | Type_op of { input : t }
-      (** [Type_op { input }] yields [input]'s relation type rather than its
-          rows. {!Eval} reads the static {!Relation.kind} via
-          {!Physical.kind_of} without opening any cursors. The node sits at the
-          root of a pipeline only — [Lower] rejects a nested
-          [Type_op { input = Type_op _ }] with a user-facing error.
-          {!required_access} recurses into [input], so a [Type_op] over a
-          read-only sub-plan stays read-only. *)
+      (** [Type_op { input }] yields [input]'s type rather than its value: a
+          scalar kind for an [Expression], a row kind for a row literal
+          (possibly requalified), and a relation kind for anything else. {!Eval}
+          works the kind out statically, without opening any cursors. The node
+          sits at the root of a pipeline only. [Lower] rejects a [type] whose
+          input is already a type: another [type], a row type literal or a
+          relation type literal. {!required_access} recurses into [input], so a
+          [Type_op] over a read-only sub-plan stays read-only. *)
   | Expression of t Expression.t
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)], yielding the expression's value.

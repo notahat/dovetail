@@ -168,11 +168,13 @@ type t =
           static result kind, so [tables | type] falls out of the default
           dispatch in [Eval_type_op.evaluate]. *)
   | Type_op of { input : t }
-      (** [Type_op { input }] yields [input]'s relation kind rather than its
-          rows. {!Eval} reads the static kind via {!kind_of} without opening any
-          cursors. The node sits at the root of a plan only; {!kind_of} must not
-          be called on a [Type_op] directly, since the operator's evaluation
-          result is a kind, not a relation. *)
+      (** [Type_op { input }] yields [input]'s kind rather than its value: a
+          scalar kind for an [Expression], a row kind for a row literal
+          (possibly requalified), and otherwise the relation kind {!kind_of}
+          gives. {!Eval} works the kind out without opening any cursors. The
+          node sits at the root of a plan only; {!kind_of} must not be called on
+          a [Type_op] directly, since the operator's evaluation result is a
+          kind, not a relation. *)
   | Requalify of { input : t; qualifier : string }
       (** [Requalify { input; qualifier }] replaces the qualifier of every field
           of [input]'s row kind with [qualifier]. {!Eval} runs the input, builds
@@ -213,10 +215,7 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
 
     [plan] must yield a relation: a [Type_op], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
-    invariant ([assert false]), not a recoverable error.
-
-    Used by the [type] operator's evaluator to report the type of its input
-    without materialising the input. *)
+    invariant ([assert false]), not a recoverable error. *)
 
 val inner_row_kind :
   catalog:(string -> Relation.kind option) ->
