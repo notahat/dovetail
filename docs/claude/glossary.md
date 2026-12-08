@@ -84,6 +84,12 @@ the wrong stage's name finds nothing.
   default`: the value, or the default when the value is `none`. Unrelated to
   defaults elsewhere, such as `Cli.default_environment_path` or an optional
   argument's default.
+- **expression** — in the code, an `Expression.t`: something that gives one
+  scalar, such as a literal, an attribute name, a comparison, `exists` or
+  `only(...)`. RA's `Lower` uses the word the same way. In
+  `language-principles.md` ("a query is just an expression"), and in
+  everyday use, any query is an expression, including `users`, which gives a
+  relation.
 
 ## Code word vs user word
 
