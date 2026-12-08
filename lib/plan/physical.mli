@@ -215,11 +215,10 @@ val kind_of :
     [find_table_kind] supplies the kind for the [Full_scan] / [Key_lookup] /
     [Indexed_nested_loop_join] cases that reference a stored table; the other
     operators compute their kind from their inputs alone. It's a function rather
-    than a {!Catalog.schema} because execution calls [kind_of] inside a
-    transaction, where it looks each table up in storage as needed. Raises
-    [Failure] when [find_table_kind] has no kind for a referenced table, or when
-    a [Requalify] or an [inner_qualifier] would give two attributes the same
-    name.
+    than a {!Schema.t} because execution calls [kind_of] inside a transaction,
+    where it looks each table up in storage as needed. Raises [Failure] when
+    [find_table_kind] has no kind for a referenced table, or when a [Requalify]
+    or an [inner_qualifier] would give two attributes the same name.
 
     [plan] must yield a relation: a [Type_op], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken

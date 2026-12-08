@@ -26,7 +26,7 @@
     lowers to a [Project] over that FROM/WHERE sub-plan, keeping the columns in
     the order written. [users.*] lowers to an entry for every attribute with the
     qualifier [users], which the plan expands once it knows the input's kind,
-    since lowering doesn't see the catalog. *)
+    since lowering doesn't see the schema. *)
 
 module Plan := Dovetail_plan
 

@@ -16,7 +16,7 @@ need.
 | Find which file/symbol owns a concept, or check if a feature exists | [`atlas.md`](atlas.md) |
 | Know what a sub-library may depend on, or where new code belongs | [`layering.md`](layering.md) |
 | Know what a sub-library is for and what it leaves out | the `README.md` in its `lib/` directory |
-| Disambiguate a confusing term (`kind` vs `type`, the catalog type vs the catalog on disk, `Restrict`/`Filter`, RA `select`) | [`glossary.md`](glossary.md) |
+| Disambiguate a confusing term (`kind` vs `type`, catalog vs schema, `Restrict`/`Filter`, RA `select`) | [`glossary.md`](glossary.md) |
 | Check whether a limitation or oddity is already known | [`../rough-edges.md`](../rough-edges.md) |
 
 ## The two highest-value jumps

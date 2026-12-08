@@ -95,9 +95,9 @@ let check_source_attributes ~table_name ~target_kind ~source_row_kind ~supplied
     if attribute_errors <> [] then attribute_errors
     else check_value_kinds ~table_name ~target_kind supplied
 
-let check ~(catalog : Catalog.schema) ~table_name ~(source : Logical.t)
+let check ~(schema : Schema.t) ~table_name ~(source : Logical.t)
     ~is_source_clean : Typecheck_error.t list =
-  match Catalog.find_kind catalog table_name with
+  match Schema.find_kind schema table_name with
   | None -> [ Insert_unknown_table { table_name } ]
   | Some _ when not is_source_clean -> []
   | Some target_kind -> (
@@ -118,7 +118,7 @@ let check ~(catalog : Catalog.schema) ~table_name ~(source : Logical.t)
         check_source_attributes ~table_name ~target_kind ~source_row_kind
           ~supplied
       in
-      match Plan_kind.derive ~catalog source with
+      match Plan_kind.derive ~schema source with
       | Relation source_kind -> check_source_row_kind source_kind.row_kind
       | Row source_row_kind -> check_source_row_kind source_row_kind
       | Scalar _ | Kind _ -> [])

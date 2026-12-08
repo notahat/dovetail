@@ -28,11 +28,13 @@ the wrong stage's name finds nothing.
 
 ## Same word, two different things
 
-- **catalog** — `Catalog.schema` (`core/catalog.ml`) is the database's schema:
-  each table's name paired with its relation kind, the snapshot typecheck
-  checks a plan against. On disk, the catalog is a subDB of table kinds that
-  only `storage/table.ml` reads or writes; `Storage.Table.catalog_schema`
-  returns it as a `Catalog.schema`.
+- **catalog vs schema** — the *catalog* is the subDB where storage keeps
+  each table's kind; only `Storage.Table` reads or writes it. A *schema*
+  (`Schema.t`, `core/schema.mli`) is a snapshot of it as a value: every
+  table's name paired with its relation kind. `Table.catalog_schema` reads
+  one inside the query's transaction, and the frontend passes it to `plan`
+  as `~schema`, since `plan` can't read storage itself. Typecheck and
+  simplify check a plan against it.
 - **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
   subDB holding its rows. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.
@@ -42,7 +44,7 @@ the wrong stage's name finds nothing.
   a query's result (`users | type`): `Term.t`'s `_kind` arms hold such
   results, and the `Kind` arm of `Term.kind` and of `Plan_kind.rung` means
   "this yields a type, not a value". The whole database's type is its
-  schema, `Catalog.schema`, not a kind. Helpers named after the word
+  schema, `Schema.t`, not a kind. Helpers named after the word
   (`Plan_kind`, `Result_kind`, `Physical.kind_of`) work out one of these.
 - **`environment`** — the LMDB handle / the on-disk database directory
   (`Engine.environment`), *and* the CLI positional argument that

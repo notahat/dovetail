@@ -18,7 +18,7 @@ let table_kind table_name attributes : Relation.kind =
     refinements = [];
   }
 
-let catalog : Catalog.schema =
+let schema : Schema.t =
   {
     relation_kinds =
       [
@@ -42,7 +42,7 @@ let catalog : Catalog.schema =
 
 let check_simplifies label ~from ~expected =
   Alcotest.check logical_testable label expected
-    (Simplify.simplify ~catalog from)
+    (Simplify.simplify ~schema from)
 
 let users : Logical.t = Scan { table_name = "users"; written_as = "scan" }
 let orders : Logical.t = Scan { table_name = "orders"; written_as = "scan" }

@@ -16,7 +16,7 @@ what it covers and what it deliberately leaves out.
 
 | Library (public name) | Directory | Owns |
 |---|---|---|
-| `dovetail_core` (`dovetail.core`) | [`lib/core/`](../../lib/core/README.md) | The type ladder: scalars, rows, relations; the database's schema (`Catalog.schema`); expressions; the `Term` payload. |
+| `dovetail_core` (`dovetail.core`) | [`lib/core/`](../../lib/core/README.md) | The type ladder: scalars, rows, relations; the database's schema (`Schema.t`); expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | [`lib/storage/`](../../lib/storage/README.md) | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
 | `dovetail_plan` (`.plan`) | [`lib/plan/`](../../lib/plan/README.md) | Logical & physical IR, typecheck, simplify and translate (together, the optimizer). |
 | `dovetail_surface_parsing` (`.surface_parsing`) | [`lib/surface_parsing/`](../../lib/surface_parsing/README.md) | What both parsers share: running a parser, the parse error, lexical helpers. |
@@ -28,7 +28,7 @@ what it covers and what it deliberately leaves out.
 ## Core type ladder
 
 Every rung pairs a `kind` (static shape) with a `value` (runtime data). The
-ladder is Scalar → Row → Relation; `Catalog.schema` is the whole
+ladder is Scalar → Row → Relation; `Schema.t` is the whole
 database's shape, and `Expression` and `Term` crosscut.
 
 | Concept | Symbol (file) |
@@ -43,7 +43,7 @@ database's shape, and `Expression` and `Term` crosscut.
 | Relation shape, and its key | `Relation.kind`, `Relation.Key`, `Relation.key_attributes` (`core/relation.ml`) |
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
-| Catalog: table name → relation kind | `Catalog.schema` (`core/catalog.ml`) |
+| Schema: table name → relation kind | `Schema.t` (`core/schema.mli`) |
 | What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.ml`) |
 | Width of UTF-8 text in characters, for lining up columns | `Text.display_width` (`core/text.ml`) |
 
@@ -120,7 +120,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | LMDB environment, transactions, sub-database handles, cursors | `Engine` (`storage/engine.ml`) |
 | Stored format version: record it, or reject an incompatible environment | `Format_version.check_or_record` (`storage/format_version.ml`); called by `bin/main.ml`, not by `open_environment` |
 | A stored table: find, scan, key lookup, create, insert, drop | `Storage.Table` (`storage/table.ml`) |
-| Catalog snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
+| Schema snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
 | Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.ml`; nothing outside `Table` touches them |
 | **Key index = the LMDB key itself** (no separate index) | `Encoding.encode_int64_key` (`storage/encoding.ml`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.ml`) |

@@ -28,7 +28,7 @@ Dovetail tables and rows rather than bytes.
 ## Where it sits
 
 Uses `core` and the `lmdb` package. Used by `execution`, which reads and
-writes rows through `Table`; by `frontend`, which takes the catalog snapshot
-that planning checks against; and by the executable (`bin/main.ml`), which
+writes rows through `Table`; by `frontend`, which reads the catalog into the
+schema that planning checks against; and by the executable (`bin/main.ml`), which
 opens the environment. For what each library may depend on, and why, see
 [`docs/claude/layering.md`](../../docs/claude/layering.md).

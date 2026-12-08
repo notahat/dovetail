@@ -69,7 +69,7 @@ val list_names :
     byte-sorted order. Empty when no table has ever been created. *)
 
 val catalog_schema :
-  Engine.environment -> [> `Read ] Engine.transaction -> Catalog.schema
+  Engine.environment -> [> `Read ] Engine.transaction -> Schema.t
 (** [catalog_schema environment transaction] pairs every table's name with its
     kind, in the same order as {!list_names}. This is the catalog snapshot the
     typechecker checks plans against. *)

@@ -24,19 +24,19 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    empty relation, after reporting its own rung error. A [Cross_product] whose
    sides share attributes degrades by dropping the right side's copies, so later
    attribute lookups still find each attribute exactly once. *)
-let rec derive ~(catalog : Catalog.schema) (plan : Logical.t) : Term.kind =
+let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
   match plan with
   | Scan { table_name } ->
       Relation
         (Option.value
-           (Catalog.find_kind catalog table_name)
+           (Schema.find_kind schema table_name)
            ~default:empty_relation_kind)
-  | Restrict { input; _ } -> Relation (derive_relation ~catalog input)
+  | Restrict { input; _ } -> Relation (derive_relation ~schema input)
   | Project { input; attributes } ->
-      Relation (derive_projection ~catalog ~input ~attributes)
+      Relation (derive_projection ~schema ~input ~attributes)
   | Cross_product { left; right } ->
-      let left_row_kind = (derive_relation ~catalog left).row_kind in
-      let right_row_kind = (derive_relation ~catalog right).row_kind in
+      let left_row_kind = (derive_relation ~schema left).row_kind in
+      let right_row_kind = (derive_relation ~schema right).row_kind in
       let right_only_attributes =
         List.filter
           (fun attribute -> not (has_same_attribute left_row_kind attribute))
@@ -46,7 +46,7 @@ let rec derive ~(catalog : Catalog.schema) (plan : Logical.t) : Term.kind =
   | Relation_literal { kind; rows = _ } -> Relation kind
   | Insert _ -> Relation Result_kind.insert
   | Requalify { input; qualifier } -> (
-      match derive ~catalog input with
+      match derive ~schema input with
       | Relation input_kind ->
           Relation
             (Result.value
@@ -64,20 +64,20 @@ let rec derive ~(catalog : Catalog.schema) (plan : Logical.t) : Term.kind =
   (* An expression whose kind is unknown, or a bare [none], has an error of
      its own, so the [Bool] stand-in only keeps it at the scalar rung. *)
   | Expression expression -> (
-      match expression_kind ~catalog ~scope:[] expression with
+      match expression_kind ~schema ~scope:[] expression with
       | Of_kind kind -> Scalar kind
       | Untyped_none | Unknown -> Scalar Scalar.Bool)
   | Row_literal { attribute_values } ->
       Row (Row.kind_of_attribute_values attribute_values)
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
-  | Type_op { input } -> Kind (derive ~catalog input)
+  | Type_op { input } -> Kind (derive ~schema input)
 
 (* A [join] over a row derives its [Restrict]'s input kind through the
    [Cross_product] whose left side is the row, which is why a non-relation
    gives the empty kind rather than failing. *)
-and derive_relation ~catalog plan : Relation.kind =
-  match derive ~catalog plan with
+and derive_relation ~schema plan : Relation.kind =
+  match derive ~schema plan with
   | Relation kind -> kind
   | Scalar _ | Row _ | Kind _ -> empty_relation_kind
 
@@ -86,8 +86,8 @@ and derive_relation ~catalog plan : Relation.kind =
    with a qualifier expands to the attributes [input] has, which may be none.
    A result attribute that repeats an earlier one's qualifier and name is
    dropped, so later lookups find each attribute exactly once. *)
-and derive_projection ~catalog ~input ~attributes : Relation.kind =
-  let input_kind = derive_relation ~catalog input in
+and derive_projection ~schema ~input ~attributes : Relation.kind =
+  let input_kind = derive_relation ~schema input in
   let attributes = Projection.expand input_kind.row_kind attributes in
   let resolves reference =
     Result.is_ok (Row.find_attribute input_kind.row_kind reference)
@@ -103,7 +103,7 @@ and derive_projection ~catalog ~input ~attributes : Relation.kind =
           projected_kind.row_kind;
     }
 
-and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
+and expression_kind ~schema ~scope (expression : Logical.t Expression.t) :
     expression_kind =
   match expression with
   | Literal Scalar.None -> Untyped_none
@@ -116,14 +116,14 @@ and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
   | Only subquery -> (
       match
         ( Logical.required_access subquery,
-          (derive_relation ~catalog subquery).row_kind )
+          (derive_relation ~schema subquery).row_kind )
       with
       | `Read, [ attribute ] -> Of_kind attribute.kind
       | `Read, _ | `Write, _ -> Unknown)
   | Default { value; default } -> (
       match
-        ( expression_kind ~catalog ~scope value,
-          expression_kind ~catalog ~scope default )
+        ( expression_kind ~schema ~scope value,
+          expression_kind ~schema ~scope default )
       with
       | Of_kind (Optional _ as value_kind), Untyped_none -> Of_kind value_kind
       | Of_kind (Optional _ as value_kind), Of_kind default_kind

@@ -1,15 +1,15 @@
 (** Single home for the kind-discipline and attribute-resolution checks a query
     must pass before {!Translate} and {!Eval} run.
 
-    {!typecheck} walks a {!Logical.t} against a snapshotted {!Catalog.schema}
-    and accumulates every error it finds, so one walk reports every problem
-    rather than just the first. The pass owns the kind-discipline,
-    attribute-resolution, catalog-existence, and operator-shape checks
-    enumerated by {!Typecheck_error.t}, with one error constructor per check.
-    Two kinds of check live elsewhere by design: structural checks each
-    surface's [Lower] can make before a catalog is in hand (relation-literal
-    attribute names and arity) stay there, and checks that depend on runtime
-    values rather than kinds (key collisions on insert) stay in {!Eval}.
+    {!typecheck} walks a {!Logical.t} against a snapshotted {!Schema.t} and
+    accumulates every error it finds, so one walk reports every problem rather
+    than just the first. The pass owns the kind-discipline,
+    attribute-resolution, table-existence, and operator-shape checks enumerated
+    by {!Typecheck_error.t}, with one error constructor per check. Two kinds of
+    check live elsewhere by design: structural checks each surface's [Lower] can
+    make before a schema is in hand (relation-literal attribute names and arity)
+    stay there, and checks that depend on runtime values rather than kinds (key
+    collisions on insert) stay in {!Eval}.
 
     The walk learns what each operator's input yields from {!Plan_kind}, hands
     an insert's own checks to {!Insert_check} and the checks on a declared
@@ -31,10 +31,9 @@ val render : error -> string
 (** [render error] is {!Typecheck_error.render}: [error] formatted for a human
     reader, with a lowercase prefix naming what the user wrote. *)
 
-val typecheck :
-  catalog:Catalog.schema -> Logical.t -> (Logical.t, error list) result
-(** [typecheck ~catalog plan] checks [plan] against [catalog] and returns it
-    unchanged on success, or an accumulated list of every error found. [catalog]
+val typecheck : schema:Schema.t -> Logical.t -> (Logical.t, error list) result
+(** [typecheck ~schema plan] checks [plan] against [schema] and returns it
+    unchanged on success, or an accumulated list of every error found. [schema]
     is a snapshot taken inside the read transaction the caller will later use
-    for execution, so the catalog kinds the pass validates against can't shift
+    for execution, so the table kinds the pass validates against can't shift
     before evaluation. *)

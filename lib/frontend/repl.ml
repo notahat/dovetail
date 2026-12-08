@@ -74,12 +74,11 @@ let translate_in session transaction logical_plan =
   let { environment; output; show_logical; show_physical; surface } = session in
   if show_logical then
     print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
-  let catalog_snapshot = Storage.Table.catalog_schema environment transaction in
+  let schema = Storage.Table.catalog_schema environment transaction in
   if surface = `Sql then
-    Surface_sql.Optional_column_check.check ~catalog:catalog_snapshot
-      logical_plan;
+    Surface_sql.Optional_column_check.check ~schema logical_plan;
   let physical_plan =
-    match Plan.Prepare.prepare ~catalog:catalog_snapshot logical_plan with
+    match Plan.Prepare.prepare ~schema logical_plan with
     | Ok plan -> plan
     | Error errors -> raise (Typecheck_failed errors)
   in

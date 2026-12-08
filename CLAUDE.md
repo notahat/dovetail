@@ -206,7 +206,7 @@ declare, so use `open Dovetail_core` and `module Plan = Dovetail_plan`
 there (`:=` is only allowed in signatures).
 
 **Which form for which library.** `core` gets an `open`: its types
-(`Scalar`, `Row`, `Relation`, `Term`, `Catalog`, `Expression`) are
+(`Scalar`, `Row`, `Relation`, `Term`, `Schema`, `Expression`) are
 pervasive enough that a `Core.` prefix on every reference would add
 noise without signal. The localised sublibraries (`storage`, `plan`,
 `surface_parsing`, `surface_ra`, `surface_sql`, `execution`,

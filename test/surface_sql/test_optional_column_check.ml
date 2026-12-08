@@ -24,7 +24,7 @@ let orders_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "orders"; name = "order_id" } ] ];
   }
 
-let catalog : Catalog.schema =
+let schema : Schema.t =
   { relation_kinds = [ ("orders", orders_kind); ("people", people_kind) ] }
 
 let column ?qualifier name : _ Expression.t = Attribute { qualifier; name }
@@ -50,14 +50,14 @@ let phone_error =
 
 let test_reports_an_optional_column () =
   Alcotest.check_raises "phone" phone_error (fun () ->
-      Optional_column_check.check ~catalog (restrict_people phone_is_empty))
+      Optional_column_check.check ~schema (restrict_people phone_is_empty))
 
 let test_takes_its_prefix_from_the_restrict () =
   Alcotest.check_raises "on"
     (Failure
        "on: \"phone\" is string?, which may be missing, and SQL's handling of \
         missing values isn't supported yet") (fun () ->
-      Optional_column_check.check ~catalog
+      Optional_column_check.check ~schema
         (Restrict
            {
              input = Scan { table_name = "people"; written_as = "from" };
@@ -66,22 +66,22 @@ let test_takes_its_prefix_from_the_restrict () =
            }))
 
 let test_allows_present_columns () =
-  Optional_column_check.check ~catalog (restrict_people name_is_ann)
+  Optional_column_check.check ~schema (restrict_people name_is_ann)
 
 (* Optional_column_check runs before typecheck, which reports a column that
    doesn't resolve. *)
 let test_leaves_an_unknown_column_to_typecheck () =
-  Optional_column_check.check ~catalog
+  Optional_column_check.check ~schema
     (restrict_people (equals (column "nosuch") (Literal (String ""))))
 
 let test_reports_an_optional_column_inside_a_condition () =
   Alcotest.check_raises "phone" phone_error (fun () ->
-      Optional_column_check.check ~catalog
+      Optional_column_check.check ~schema
         (restrict_people (And (name_is_ann, Not phone_is_empty))))
 
 let test_reports_an_optional_column_under_a_project () =
   Alcotest.check_raises "phone" phone_error (fun () ->
-      Optional_column_check.check ~catalog
+      Optional_column_check.check ~schema
         (Project
            {
              input = restrict_people phone_is_empty;
@@ -95,7 +95,7 @@ let test_names_the_column_as_written () =
     (Failure
        "where: \"people.phone\" is string?, which may be missing, and SQL's \
         handling of missing values isn't supported yet") (fun () ->
-      Optional_column_check.check ~catalog
+      Optional_column_check.check ~schema
         (Restrict
            {
              input =
@@ -111,7 +111,7 @@ let test_names_the_column_as_written () =
            }))
 
 let test_allows_selecting_an_optional_column () =
-  Optional_column_check.check ~catalog
+  Optional_column_check.check ~schema
     (Project
        {
          input = restrict_people name_is_ann;

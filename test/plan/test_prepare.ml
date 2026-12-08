@@ -17,7 +17,7 @@ let users_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
-let catalog : Catalog.schema = { relation_kinds = [ ("users", users_kind) ] }
+let schema : Schema.t = { relation_kinds = [ ("users", users_kind) ] }
 let users : Logical.t = Scan { table_name = "users"; written_as = "scan" }
 
 let expect_physical_plan label expected result =
@@ -30,7 +30,7 @@ let expect_physical_plan label expected result =
 let test_translates_a_valid_plan () =
   expect_physical_plan "a scan becomes a full scan"
     (Full_scan { table_name = "users" })
-    (Prepare.prepare ~catalog users)
+    (Prepare.prepare ~schema users)
 
 let test_reads_table_kinds_from_the_catalog () =
   let id_is_one =
@@ -41,13 +41,13 @@ let test_reads_table_kinds_from_the_catalog () =
   in
   expect_physical_plan "a key equality becomes a key lookup"
     (Key_lookup { table_name = "users"; key = 1L })
-    (Prepare.prepare ~catalog
+    (Prepare.prepare ~schema
        (Restrict
           { input = users; predicate = id_is_one; written_as = "restrict" }))
 
 let test_returns_the_typecheck_errors_for_an_invalid_plan () =
   match
-    Prepare.prepare ~catalog
+    Prepare.prepare ~schema
       (Scan { table_name = "missing"; written_as = "scan" })
   with
   | Ok _ -> Alcotest.fail "expected typecheck errors"
@@ -60,7 +60,7 @@ let () =
         [
           Alcotest.test_case "translates a valid plan" `Quick
             test_translates_a_valid_plan;
-          Alcotest.test_case "reads table kinds from the catalog" `Quick
+          Alcotest.test_case "reads table kinds from the schema" `Quick
             test_reads_table_kinds_from_the_catalog;
           Alcotest.test_case "returns the typecheck errors for an invalid plan"
             `Quick test_returns_the_typecheck_errors_for_an_invalid_plan;

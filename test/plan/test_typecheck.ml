@@ -1,6 +1,6 @@
 (** Tests for [Typecheck].
 
-    The pass walks a [Logical.t] against a snapshotted catalog and accumulates
+    The pass walks a [Logical.t] against a snapshotted schema and accumulates
     structured errors. Tests assert both the structured variant and its rendered
     form for each error class. *)
 
@@ -8,7 +8,7 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-let empty_catalog : Catalog.schema = { relation_kinds = [] }
+let empty_schema : Schema.t = { relation_kinds = [] }
 
 let logical_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical>")) ( = )
@@ -51,11 +51,10 @@ let insert_literal ~table_name ~pairs : Logical.t =
           { kind = { row_kind; refinements = [] }; rows = [ row ] };
     }
 
-let orders_catalog : Catalog.schema =
-  { relation_kinds = [ ("orders", orders_kind) ] }
+let orders_schema : Schema.t = { relation_kinds = [ ("orders", orders_kind) ] }
 
 let test_no_op_pass_returns_input_unchanged () =
-  (* The catalog has to know about the scanned table for the pass to be a
+  (* The schema has to know about the scanned table for the pass to be a
      no-op now that Typecheck checks unknown sources. *)
   let users_kind : Relation.kind =
     {
@@ -63,11 +62,9 @@ let test_no_op_pass_returns_input_unchanged () =
       refinements = [];
     }
   in
-  let catalog : Catalog.schema =
-    { relation_kinds = [ ("users", users_kind) ] }
-  in
+  let schema : Schema.t = { relation_kinds = [ ("users", users_kind) ] } in
   let plan : Logical.t = Scan { table_name = "users"; written_as = "scan" } in
-  match Typecheck.typecheck ~catalog plan with
+  match Typecheck.typecheck ~schema plan with
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
   | Error _ -> Alcotest.fail "expected Ok with no errors"
 
@@ -86,7 +83,7 @@ let test_insert_with_missing_attributes_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_attribute_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
@@ -137,7 +134,7 @@ let users_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
-let insert_catalog : Catalog.schema =
+let insert_schema : Schema.t =
   {
     relation_kinds =
       [
@@ -165,7 +162,7 @@ let test_insert_from_a_scan_checks_the_attributes () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_attribute_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
@@ -178,7 +175,7 @@ let test_insert_matches_attributes_by_bare_name () =
         source = Scan { table_name = "archive"; written_as = "scan" };
       }
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.fail (String.concat " | " (List.map Typecheck.render errors))
@@ -200,7 +197,7 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Insert_repeated_attribute { table_name = "orders"; attribute = "id" } ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -227,7 +224,7 @@ let test_insert_skips_attribute_checks_when_the_source_has_errors () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -240,7 +237,7 @@ let test_insert_into_unknown_table_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Insert_unknown_table { table_name = "widgets" } ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -259,7 +256,7 @@ let test_scan_of_unknown_table_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -278,7 +275,7 @@ let test_drop_of_unknown_table_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Drop_table_unknown { table_name = "ghost" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Drop_table_unknown error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -303,7 +300,7 @@ let test_create_of_existing_table_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Create_table_already_exists { table_name = "orders" } ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_already_exists error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -337,7 +334,7 @@ let test_insert_with_kind_mismatch_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_kind_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -360,7 +357,7 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
 
 (* A two-attribute literal used as the input of [Restrict] / [Project] tests
    below. Kind is declared inline so the typecheck walker can derive the
-   input row kind without a catalog lookup. *)
+   input row kind without a schema lookup. *)
 let two_attribute_literal : Logical.t =
   Relation_literal
     {
@@ -405,7 +402,7 @@ let test_restrict_with_unresolved_attribute_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -496,7 +493,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -527,7 +524,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Compare_kind_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -584,7 +581,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
         { operator = "restrict"; comparison_operator = Greater; kind = Bool };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ ->
       Alcotest.fail "expected an Ordering_operator_on_unordered_kind error"
   | Error errors ->
@@ -616,7 +613,7 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
     Restrict
       { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected one Compare_kind_mismatch error"
   | Error errors ->
       let count = List.length errors in
@@ -654,7 +651,7 @@ let test_restrict_compares_an_optional_attribute_with_a_value_either_way () =
   let value : Logical.t Expression.t = Literal (Scalar.String "555-1234") in
   List.iter
     (fun (description, plan) ->
-      match Typecheck.typecheck ~catalog:empty_catalog plan with
+      match Typecheck.typecheck ~schema:empty_schema plan with
       | Ok _ -> ()
       | Error errors ->
           Alcotest.failf "%s: unexpected errors: %s" description
@@ -680,7 +677,7 @@ let test_restrict_ordering_an_optional_attribute_reports_its_type () =
   in
   List.iter
     (fun (description, plan) ->
-      match Typecheck.typecheck ~catalog:empty_catalog plan with
+      match Typecheck.typecheck ~schema:empty_schema plan with
       | Ok _ -> Alcotest.failf "%s: expected an ordering error" description
       | Error errors ->
           Alcotest.(check error_list_testable) description expected errors)
@@ -706,8 +703,8 @@ let test_ordering_on_an_optional_type_renders_the_type () =
      with ?? first"
     (Typecheck.render error)
 
-let expect_no_errors ~catalog plan =
-  match Typecheck.typecheck ~catalog plan with
+let expect_no_errors ~schema plan =
+  match Typecheck.typecheck ~schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got %s"
@@ -735,7 +732,7 @@ let test_insert_puts_a_present_value_into_an_optional_attribute () =
       }
   in
   expect_no_errors
-    ~catalog:{ relation_kinds = [ ("phones", phones_kind) ] }
+    ~schema:{ relation_kinds = [ ("phones", phones_kind) ] }
     (Insert { table_name = "phones"; source })
 
 let test_relation_literal_takes_a_present_value_under_an_optional_type () =
@@ -751,15 +748,15 @@ let test_relation_literal_takes_a_present_value_under_an_optional_type () =
         rows = [ [ Scalar.String "555" ] ];
       }
   in
-  expect_no_errors ~catalog:empty_catalog literal
+  expect_no_errors ~schema:empty_schema literal
 
 let none : Logical.t Expression.t = Literal Scalar.None
 
 let id_attribute : Logical.t Expression.t =
   Attribute { qualifier = None; name = "id" }
 
-let typecheck_errors ?(catalog = empty_catalog) plan =
-  match Typecheck.typecheck ~catalog plan with
+let typecheck_errors ?(schema = empty_schema) plan =
+  match Typecheck.typecheck ~schema plan with
   | Ok _ -> []
   | Error errors -> errors
 
@@ -1041,8 +1038,7 @@ let people_kind : Relation.kind =
     refinements = [ Key [ row_attribute_reference "id" ] ];
   }
 
-let people_catalog : Catalog.schema =
-  { relation_kinds = [ ("people", people_kind) ] }
+let people_schema : Schema.t = { relation_kinds = [ ("people", people_kind) ] }
 
 let insert_person attribute_values : Logical.t =
   Insert
@@ -1061,7 +1057,7 @@ let insert_person attribute_values : Logical.t =
 let test_insert_puts_none_into_an_optional_attribute () =
   Alcotest.(check error_list_testable)
     "phone: none" []
-    (typecheck_errors ~catalog:people_catalog
+    (typecheck_errors ~schema:people_schema
        (insert_person
           [
             ("id", Scalar.Int64 2L);
@@ -1076,7 +1072,7 @@ let test_insert_of_none_into_a_present_attribute_reports_it () =
       Insert_unexpected_none
         { table_name = "people"; attribute = "name"; expected = String };
     ]
-    (typecheck_errors ~catalog:people_catalog
+    (typecheck_errors ~schema:people_schema
        (insert_person
           [
             ("id", Scalar.Int64 2L);
@@ -1104,7 +1100,7 @@ let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
           actual = Int64;
         };
     ]
-    (typecheck_errors ~catalog:people_catalog
+    (typecheck_errors ~schema:people_schema
        (insert_person
           [
             ("id", Scalar.Int64 2L);
@@ -1161,7 +1157,7 @@ let test_restrict_with_non_bool_predicate_reports_structured_error () =
         { operator = "restrict"; expression = predicate; actual_kind = Int64 };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Predicate_not_boolean error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1205,7 +1201,7 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Boolean_operand_required error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1246,7 +1242,7 @@ let test_restrict_with_non_bool_not_operand_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Boolean_operand_required error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1309,7 +1305,7 @@ let test_project_with_unresolved_attribute_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1346,7 +1342,7 @@ let test_project_emits_one_error_per_unresolved_attribute () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected two Unresolved_attribute errors"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1375,7 +1371,7 @@ let test_project_with_duplicate_attribute_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1392,7 +1388,7 @@ let project_orders entries : Logical.t =
 
 let test_project_accepts_every_attribute_of_a_qualifier () =
   let plan = project_orders [ Every_attribute_of "orders" ] in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
   | Error errors ->
       Alcotest.failf "expected no errors, got %s"
@@ -1406,7 +1402,7 @@ let test_project_reports_a_qualifier_that_matches_nothing () =
         { operator = "project"; qualifier = "nosuch" };
     ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Projection_unmatched_qualifier error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured" expected errors
@@ -1436,7 +1432,7 @@ let test_project_reports_an_attribute_repeated_by_a_qualifier () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured" expected errors
@@ -1459,7 +1455,7 @@ let test_project_allows_one_attribute_under_two_names () =
         written_as = "project";
       }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got %s"
@@ -1492,7 +1488,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1546,7 +1542,7 @@ let test_relation_literal_with_kind_mismatch_reports_structured_error () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Relation_literal_kind_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1597,7 +1593,7 @@ let test_relation_literal_with_a_repeated_key_reports_structured_error () =
         { key = [ (row_attribute_reference "id", Scalar.Int64 1L) ] };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Relation_literal_repeated_key error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1622,7 +1618,7 @@ let test_relation_literal_reports_each_repeated_key_once () =
         { key = [ (row_attribute_reference "id", Scalar.Int64 1L) ] };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Relation_literal_repeated_key error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1656,7 +1652,7 @@ let test_relation_literal_with_distinct_keys_passes () =
           ];
       }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got %s"
@@ -1678,7 +1674,7 @@ let test_relation_literal_with_an_unknown_key_attribute_reports_structured_error
   let expected : Typecheck.error list =
     [ Relation_literal_unknown_key_attribute { attribute = "bogus" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ ->
       Alcotest.fail "expected a Relation_literal_unknown_key_attribute error"
   | Error errors ->
@@ -1704,7 +1700,7 @@ let test_requalify_over_scalar_input_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Requalify_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1743,7 +1739,7 @@ let test_requalify_reports_a_repeated_bare_name () =
   let expected : Typecheck.error list =
     [ Requalify_repeated_attribute { qualifier = "t"; attribute = "id" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Requalify_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1767,7 +1763,7 @@ let test_attributes_resolve_under_the_new_qualifier () =
         written_as = "project";
       }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got %s"
@@ -1781,7 +1777,7 @@ let test_insert_from_scalar_input_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Insert_source_wrong_rung { table_name = "orders"; actual = Scalar } ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_source_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1809,7 +1805,7 @@ let test_insert_accepts_a_row_with_the_target's_attributes () =
         ("description", Scalar.String "Pretzel");
       ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.fail (String.concat " | " (List.map Typecheck.render errors))
@@ -1826,7 +1822,7 @@ let test_insert_checks_a_row's_attributes () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_attribute_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
@@ -1852,7 +1848,7 @@ let test_restrict_over_row_input_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Operator_input_wrong_rung { operator = "restrict"; actual = Row } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1872,7 +1868,7 @@ let test_restrict_over_type_literal_reports_a_kind_input () =
         written_as = "restrict";
       }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1911,7 +1907,7 @@ let test_project_over_scalar_input_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Operator_input_wrong_rung { operator = "project"; actual = Scalar } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1937,7 +1933,7 @@ let test_cross_product_over_row_input_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -1971,7 +1967,7 @@ let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Cross_product_shared_attributes error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2015,7 +2011,7 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
   let expected : Typecheck.error list =
     [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
-  match Typecheck.typecheck ~catalog:orders_catalog plan with
+  match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2028,7 +2024,7 @@ let test_create_table_seeded_from_row_input_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Create_table_source_wrong_rung { table_name = "widgets"; actual = Row } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_source_wrong_rung"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2050,7 +2046,7 @@ let test_create_table_seeded_checks_the_source's_type () =
   let expected : Typecheck.error list =
     [ Create_table_no_key { table_name = "widgets" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_no_key"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2067,7 +2063,7 @@ let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2085,7 +2081,7 @@ let test_create_table_from_a_row_type_reports_a_row_type_source () =
   let expected : Typecheck.error list =
     [ Create_table_row_type_source { table_name = "widgets" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_row_type_source"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2124,7 +2120,7 @@ let test_create_table_from_a_qualified_source_matches_bare_names () =
         { table_name = "widgets"; attribute = "id" };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_repeated_attribute"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2198,7 +2194,7 @@ let purchases_row_kind : Row.kind =
     { name = "user_id"; kind = Int64; qualifier = Some "purchases" };
   ]
 
-let users_and_purchases_catalog : Catalog.schema =
+let users_and_purchases_schema : Schema.t =
   {
     relation_kinds =
       [
@@ -2237,7 +2233,7 @@ let test_exists_subquery_resolves_a_qualified_name_in_an_enclosing_row () =
       (purchases_matching_users_id
          { qualifier = Some "purchases"; name = "user_id" })
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got: %s"
@@ -2258,7 +2254,7 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "whole scope" expected errors
@@ -2270,7 +2266,7 @@ let test_exists_reports_errors_inside_its_subquery () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error" expected errors
@@ -2280,7 +2276,7 @@ let test_exists_over_a_row_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Subquery_wrong_rung { function_name = "exists"; actual = Row } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable) "exists rung error" expected errors
@@ -2300,7 +2296,7 @@ let test_exists_over_a_drop_reports_a_write () =
   let expected : Typecheck.error list =
     [ Subquery_writes { function_name = "exists" } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
   | Error errors ->
       Alcotest.(check error_list_testable) "exists write" expected errors
@@ -2341,7 +2337,7 @@ let test_in_looking_for_none_among_present_values_reports_it () =
           kind = Int64;
         };
     ]
-    (typecheck_errors ~catalog:users_and_purchases_catalog
+    (typecheck_errors ~schema:users_and_purchases_schema
        (users_where_in ~value:(Literal Scalar.None)
           (purchases_projected "user_id")))
 
@@ -2354,7 +2350,7 @@ let test_in_over_a_drop_reports_a_write_naming_in () =
   let expected : Typecheck.error list =
     [ Subquery_writes { function_name = "in" } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
   | Error errors ->
       Alcotest.(check error_list_testable) "in write" expected errors
@@ -2375,7 +2371,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "value error" expected errors
@@ -2386,7 +2382,7 @@ let test_in_accepts_a_one_attribute_subquery_of_a_matching_type () =
       ~value:(Attribute { qualifier = None; name = "id" })
       (purchases_projected "user_id")
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got: %s"
@@ -2401,7 +2397,7 @@ let test_in_reports_a_subquery_with_two_attributes () =
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "in"; count = 2 } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
   | Error errors ->
       Alcotest.(check error_list_testable) "attribute count" expected errors
@@ -2429,7 +2425,7 @@ let test_in_reports_a_value_of_another_type () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an In_kind_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "kind mismatch" expected errors
@@ -2458,7 +2454,7 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
@@ -2485,14 +2481,14 @@ let test_only_over_a_drop_reports_a_write_naming_only () =
   let expected : Typecheck.error list =
     [ Subquery_writes { function_name = "only" } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
   | Error errors ->
       Alcotest.(check error_list_testable) "only write" expected errors
 
 let test_only_accepts_a_one_attribute_subquery () =
   let plan = users_where_equals_only "id" (purchases_projected "user_id") in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got: %s"
@@ -2506,7 +2502,7 @@ let test_only_reports_a_subquery_with_two_attributes () =
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
   | Error errors ->
       Alcotest.(check error_list_testable) "attribute count" expected errors
@@ -2525,7 +2521,7 @@ let test_only_has_the_type_of_its_attribute () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Compare_kind_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "kind mismatch" expected errors
@@ -2538,7 +2534,7 @@ let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable) "subquery error only" expected errors
@@ -2562,7 +2558,7 @@ let test_expression_accepts_a_comparison_of_literals () =
            right = Literal (Int64 1L);
          })
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got: %s"
@@ -2580,14 +2576,14 @@ let test_expression_has_no_attributes_in_scope () =
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "unknown x" expected errors
 
 let test_expression_unknown_attribute_renders_with_query_prefix () =
   let plan : Logical.t = Expression unknown_x_equals_one in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check (list string))
@@ -2602,7 +2598,7 @@ let test_expression_checks_its_subqueries () =
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
   | Error errors ->
       Alcotest.(check error_list_testable) "attribute count" expected errors
@@ -2626,7 +2622,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
       Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar };
     ]
   in
-  match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
+  match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected errors"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2654,7 +2650,7 @@ let test_create_table_empty_with_no_attributes_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Create_table_no_attributes { table_name = "widgets" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_no_attributes error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2689,7 +2685,7 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
         { table_name = "widgets"; attribute = "id" };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2718,7 +2714,7 @@ let test_create_table_empty_with_empty_key_reports_structured_error () =
   let expected : Typecheck.error list =
     [ Create_table_no_key { table_name = "widgets" } ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_no_key error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2750,7 +2746,7 @@ let test_create_table_empty_with_unknown_key_attribute_reports_structured_error
         { table_name = "widgets"; attribute = "missing" };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_unknown_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2789,7 +2785,7 @@ let test_create_table_empty_with_duplicate_key_attribute_reports_structured_erro
         { table_name = "widgets"; attribute = "id" };
     ]
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_repeated_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2810,7 +2806,7 @@ let typecheck_create_errors (kind : Relation.kind) =
   let plan : Logical.t =
     Create_table { table_name = "widgets"; source = Relation_type_literal kind }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> []
   | Error errors -> errors
 
@@ -2916,13 +2912,13 @@ let test_create_table_empty_with_well_formed_kind_passes () =
     Create_table
       { table_name = "widgets"; source = Relation_type_literal widgets_kind }
   in
-  match Typecheck.typecheck ~catalog:empty_catalog plan with
+  match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> ()
   | Error errors ->
       Alcotest.failf "expected no errors, got: %s"
         (String.concat " | " (List.map Typecheck.render errors))
 
-(* [users | project <attributes>], against [insert_catalog]'s one-attribute
+(* [users | project <attributes>], against [insert_schema]'s one-attribute
    [users]. *)
 let users_projected attributes : Logical.t =
   Project
@@ -2969,7 +2965,7 @@ let test_restrict_over_a_project_of_an_unknown_attribute_reports_only_that () =
   let plan =
     restrict_users_id_is_one (users_projected unknown_attribute_projection)
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -2985,7 +2981,7 @@ let test_insert_from_a_project_of_an_unknown_attribute_reports_only_that () =
         source = users_projected unknown_attribute_projection;
       }
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -3007,7 +3003,7 @@ let test_restrict_over_a_project_with_duplicate_attributes_reports_only_that ()
         };
     ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -3023,7 +3019,7 @@ let test_cross_over_a_project_with_duplicate_attributes_does_not_crash () =
            written_as = "cross";
          })
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check int) "one error, from the project" 1 (List.length errors)
@@ -3036,7 +3032,7 @@ let test_restrict_over_an_unknown_table_reports_only_that () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -3055,7 +3051,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
@@ -3078,7 +3074,7 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
   let expected : Typecheck.error list =
     [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
-  match Typecheck.typecheck ~catalog:insert_catalog plan with
+  match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)

@@ -35,11 +35,11 @@ The interesting content is the deliberate non-dependencies — they encode
 design decisions you must not violate:
 
 - **`plan` can't see `storage`.** The typechecker and optimizer never read
-  the database. The catalog is **passed in** as a `~catalog` parameter: the
-  frontend takes a snapshot from storage (`Table.catalog_schema`) and hands it
+  the database. A schema is **passed in** as a `~schema` parameter: the
+  frontend takes a snapshot of the catalog (`Table.catalog_schema`) and hands it
   to `Prepare.prepare`. Consequence: planning is pure and testable with
   no environment open — *don't* reach for `Storage` from inside `plan`;
-  thread the data through `~catalog`, or `~find_table_kind` where a
+  thread the data through `~schema`, or `~find_table_kind` where a
   lookup function is wanted, instead.
 - **`storage` can't see `plan`.** It speaks only `core` types (it stores a
   `Relation.kind`); it knows nothing about logical/physical plans.

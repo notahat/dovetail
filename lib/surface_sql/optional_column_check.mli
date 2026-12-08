@@ -9,19 +9,18 @@
     names an optional column is an error. Selecting one is fine.
 
     {!Dovetail_plan.Typecheck} doesn't know which surface a plan came from, and
-    SQL's {!Lower} doesn't see the catalog, so this check is its own pass. Run
-    it on a lowered SQL plan before typecheck. Typecheck's errors for an
-    optional value in a condition advise a default with [??], which SQL can't
-    write, so this check has to report the column first. It skips a column that
-    doesn't resolve, or a table that doesn't exist, leaving typecheck to report
-    them. *)
+    SQL's {!Lower} doesn't see the schema, so this check is its own pass. Run it
+    on a lowered SQL plan before typecheck. Typecheck's errors for an optional
+    value in a condition advise a default with [??], which SQL can't write, so
+    this check has to report the column first. It skips a column that doesn't
+    resolve, or a table that doesn't exist, leaving typecheck to report them. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan
 
-val check : catalog:Catalog.schema -> Plan.Logical.t -> unit
-(** [check ~catalog plan] raises [Failure] with a message naming the first
+val check : schema:Schema.t -> Plan.Logical.t -> unit
+(** [check ~schema plan] raises [Failure] with a message naming the first
     optional column found in one of [plan]'s conditions, with tables' types
-    taken from [catalog]. The message's prefix is the restrict's [written_as],
-    so it names the clause the condition came from, [where:] or [on:]. It
-    returns when there's none. [plan] must be one SQL's {!Lower} can produce. *)
+    taken from [schema]. The message's prefix is the restrict's [written_as], so
+    it names the clause the condition came from, [where:] or [on:]. It returns
+    when there's none. [plan] must be one SQL's {!Lower} can produce. *)

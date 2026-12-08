@@ -12,11 +12,11 @@ logical plans the RA language produces.
   a scan, an alias renames its qualifier, several tables become cross
   products, `WHERE` becomes a restrict and the select list a project, which
   renames a column given an alias. `users.*` stays unexpanded in the plan,
-  since lowering doesn't see the catalog. Each operator is named for the
+  since lowering doesn't see the schema. Each operator is named for the
   clause it came from, so typecheck's errors name the clause.
 - **`Optional_column_check`**: refuses a condition, in `WHERE` or `ON`, that
   uses an optional column, since SQL's `NULL` rules aren't lowered onto
-  Dovetail's `none` yet. Run before typecheck, with the catalog's types.
+  Dovetail's `none` yet. Run before typecheck, with the schema's types.
 
 Today it covers read-only `SELECT` with a select list whose columns can be
 renamed, and which can take every column of a table with `users.*`, a `FROM`

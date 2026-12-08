@@ -294,9 +294,9 @@ Flagged by four of the six reviewers.
   - A precondition the upstream layer guarantees is a `Pre:` paragraph in
     the `.mli`, enforced with `assert false`.
   - `open Dovetail_core` comes before library aliases.
-- **`Catalog.schema` instead of `Catalog.t`.** Either state the exception in
-  `CLAUDE.md` and the `.mli`, or rename to `t`. Recommendation: state it;
-  "schema" is the word a database person knows.
+- [x] **`Catalog.schema` instead of `Catalog.t`.** Decided: the module is
+  now `Schema`, its type `Schema.t`, and the label `~schema`. "Catalog"
+  means only storage's subDB.
 - **`failwith` vs `invalid_arg` for database state.** `Table.create`,
   `Table.drop`, `Engine.delete` and `Engine.drop_map` raise `invalid_arg`
   for "already exists" and "does not exist". Either switch them, or widen

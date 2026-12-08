@@ -10,7 +10,7 @@ plan for `execution` to run.
   relational-algebra terms (`Scan`, `Restrict`, `Project`, `Cross_product`,
   and so on). `Physical` says *how*: full scans, key lookups, and nested loop,
   indexed and hash joins.
-- **`Typecheck`**: checks a logical plan against the catalog and reports
+- **`Typecheck`**: checks a logical plan against the database's schema and reports
   every error it finds at once, as `Typecheck_error`s. `Plan_kind` works out
   what each part of a plan yields, and smaller modules hold the checks for
   inserts and declared relation types.
@@ -32,7 +32,7 @@ translate), so callers don't wire them up themselves.
 
 ## Where it sits
 
-Uses `core`, and is handed the catalog rather than reading storage. Used by
+Uses `core`, and is handed a schema rather than reading storage. Used by
 the surfaces (`surface_ra`, `surface_sql`), which produce logical plans; by
 `execution`, which runs physical ones; and by `frontend`, which calls
 `Prepare`. For what each library may depend on, and why, see

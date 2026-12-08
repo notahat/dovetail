@@ -132,18 +132,16 @@ type t =
           predicate, kept for tools that want the detail even though the
           renderer does not name it. *)
   | Scan_unknown_table of { operator : string; table_name : string }
-      (** A query reads from a table that does not exist in the catalog
-          snapshot. [operator] is the scan's [written_as] and becomes the
-          renderer's prefix: [<operator>: unknown table "<table_name>"]. *)
+      (** A query reads from a table that does not exist in the schema.
+          [operator] is the scan's [written_as] and becomes the renderer's
+          prefix: [<operator>: unknown table "<table_name>"]. *)
   | Insert_unknown_table of { table_name : string }
-      (** An insert targets a table that does not exist in the catalog snapshot.
-      *)
+      (** An insert targets a table that does not exist in the schema. *)
   | Drop_table_unknown of { table_name : string }
-      (** A [Drop_table] names a table that does not exist in the catalog
-          snapshot. *)
+      (** A [Drop_table] names a table that does not exist in the schema. *)
   | Create_table_already_exists of { table_name : string }
-      (** A [Create_table] names a table that already exists in the catalog
-          snapshot. Reported alongside any errors in the new table's kind. *)
+      (** A [Create_table] names a table that already exists in the schema.
+          Reported alongside any errors in the new table's kind. *)
   | Projection_repeated_attribute of {
       operator : string;
       attribute_reference : Row.attribute_reference;

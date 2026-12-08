@@ -3,8 +3,8 @@
     {!Typecheck} needs to know what each operator's input yields before it can
     check the operator: a scalar, a row, a relation or a type, and that value's
     shape. {!Simplify} needs the same to decide where a restrict can move. This
-    module derives that from a {!Logical.t} and a catalog snapshot, without
-    running anything.
+    module derives that from a {!Logical.t} and a {!Schema.t}, without running
+    anything.
 
     Derivation is best-effort and never fails. When a sub-plan has errors of its
     own (a scan of a missing table, a [project] of an unknown attribute or onto
@@ -25,16 +25,16 @@ open Dovetail_core
     kind of value an operator's input actually has when it has the wrong one. *)
 type rung = Scalar | Row | Relation | Kind
 
-val derive : catalog:Catalog.schema -> Logical.t -> Term.kind
-(** [derive ~catalog plan] is the static kind of the term [plan] hands its
+val derive : schema:Schema.t -> Logical.t -> Term.kind
+(** [derive ~schema plan] is the static kind of the term [plan] hands its
     continuation, degraded as the module overview describes when [plan] has
-    errors. A scan of a table missing from [catalog] yields an empty relation
+    errors. A scan of a table missing from [schema] yields an empty relation
     kind, and a whole query that is an expression of unknown kind (see
     {!expression_kind}), or a bare [none], yields [Bool]. A row literal's [none]
     attribute has a stand-in kind, as {!Row.kind_of_attribute_values} says. *)
 
-val derive_relation : catalog:Catalog.schema -> Logical.t -> Relation.kind
-(** [derive_relation ~catalog plan] is [plan]'s relation kind, or the empty
+val derive_relation : schema:Schema.t -> Logical.t -> Relation.kind
+(** [derive_relation ~schema plan] is [plan]'s relation kind, or the empty
     relation kind when [plan] yields something other than a relation. The empty
     kind keeps an enclosing operator's checks from crashing after the wrong rung
     has been reported. *)
@@ -54,11 +54,11 @@ type expression_kind =
           says why, so callers check nothing further. *)
 
 val expression_kind :
-  catalog:Catalog.schema ->
+  schema:Schema.t ->
   scope:Row.kind list ->
   Logical.t Expression.t ->
   expression_kind
-(** [expression_kind ~catalog ~scope expression] is the static scalar kind of
+(** [expression_kind ~schema ~scope expression] is the static scalar kind of
     [expression], with its names resolved against [scope], a stack of row kinds,
     innermost first.
 
@@ -73,7 +73,7 @@ val expression_kind :
     A comparison, [and], [or], [not], [exists] or [in] is [Bool] whether or not
     its own operands check out, so one bad operand doesn't make every enclosing
     expression's kind unknown. An [Only]'s kind is its subquery's single
-    attribute's, with the subquery's kind derived against [catalog]. A [??]'s
+    attribute's, with the subquery's kind derived against [schema]. A [??]'s
     kind is its default's, or its left side's when the default is [none]. *)
 
 val has_same_attribute : Row.kind -> Row.attribute -> bool

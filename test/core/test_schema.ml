@@ -1,4 +1,4 @@
-(** Tests for [Catalog]. *)
+(** Tests for [Schema]. *)
 
 open Dovetail_core
 
@@ -8,18 +8,18 @@ let users_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
-let schema : Catalog.schema = { relation_kinds = [ ("users", users_kind) ] }
+let schema : Schema.t = { relation_kinds = [ ("users", users_kind) ] }
 
 let test_find_kind_gives_a_tables_kind () =
   Alcotest.(check bool)
     "found" true
-    (Catalog.find_kind schema "users" = Some users_kind)
+    (Schema.find_kind schema "users" = Some users_kind)
 
 let test_find_kind_gives_nothing_for_an_unknown_table () =
-  Alcotest.(check bool) "missing" true (Catalog.find_kind schema "ghost" = None)
+  Alcotest.(check bool) "missing" true (Schema.find_kind schema "ghost" = None)
 
 let () =
-  Alcotest.run "catalog"
+  Alcotest.run "schema"
     [
       ( "find_kind",
         [

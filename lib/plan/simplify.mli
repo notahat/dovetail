@@ -46,8 +46,8 @@
 
 open Dovetail_core
 
-val simplify : catalog:Catalog.schema -> Logical.t -> Logical.t
-(** [simplify ~catalog plan] is [plan] rearranged as the module overview
+val simplify : schema:Schema.t -> Logical.t -> Logical.t
+(** [simplify ~schema plan] is [plan] rearranged as the module overview
     describes, throughout the plan: in every operator's input, in the sources of
-    writes, and in subqueries. [catalog] must be the one [plan] passed
+    writes, and in subqueries. [schema] must be the one [plan] passed
     {!Typecheck} with. It gives the attributes of the tables [plan] scans. *)

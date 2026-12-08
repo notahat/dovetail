@@ -217,7 +217,7 @@ let test_catalog_schema_is_empty_for_a_fresh_environment () =
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check catalog_schema_testable "catalog schema"
-        ({ relation_kinds = [] } : Catalog.schema)
+        ({ relation_kinds = [] } : Schema.t)
         (Table.catalog_schema environment transaction))
 
 let test_catalog_schema_pairs_each_table_with_its_kind () =
@@ -231,7 +231,7 @@ let test_catalog_schema_pairs_each_table_with_its_kind () =
            relation_kinds =
              [ ("orders", kind_of "orders"); ("users", kind_of "users") ];
          }
-          : Catalog.schema)
+          : Schema.t)
         (Table.catalog_schema environment transaction))
 
 let test_find_kind_returns_the_kind_find_would () =

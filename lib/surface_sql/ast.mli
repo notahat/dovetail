@@ -41,8 +41,8 @@ type select_item =
           name in the result, keeping its qualifier. *)
   | Every_column_of of string
       (** [users.*]: every column with the qualifier [users], in the order the
-          FROM relation has them. Which columns those are depends on the
-          catalog, so they're worked out in the plan, not here. *)
+          FROM relation has them. Which columns those are depends on the schema,
+          so they're worked out in the plan, not here. *)
 
 type select_list =
   | All

@@ -81,8 +81,8 @@ write operator reached through `eval_read` is an `assert false`.
 `Surface_sql.Optional_column_check`, which refuses an optional column in a
 `WHERE` or `ON` condition (SQL's `NULL` rules aren't lowered yet). Then
 `Plan.Typecheck` accumulates *all* errors (not first-fail), resolving
-predicate kinds (must be `Bool`) and attribute existence against a catalog
-snapshot. On failure the REPL raises `Typecheck_failed` to abort the
+predicate kinds (must be `Bool`) and attribute existence against the
+schema. On failure the REPL raises `Typecheck_failed` to abort the
 transaction without committing. `Typecheck.render` turns each error
 into user text.
 
@@ -90,7 +90,7 @@ into user text.
 (`lib/plan/simplify.ml`) rearranges the logical plan, so that more plans have
 the shapes `Translate` recognises. It merges adjacent restricts and moves
 conjuncts into the sides of cross products and below projects and `as` (except
-directly over a table), using the same catalog snapshot as typecheck to find
+directly over a table), using the same schema as typecheck to find
 the attributes there. `--show-logical` prints the plan from before typecheck,
 so it doesn't show this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses
 *how*: most operators map one-for-one, and a few rewrites turn a restrict on a

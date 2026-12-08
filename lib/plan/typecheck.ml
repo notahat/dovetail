@@ -63,11 +63,11 @@ let check_compare_with_none ~operator ~comparison_operator ~expression kind :
    Skips the ordering check when the mismatch error has already fired, to
    avoid noise atop noise. A [none] takes its kind from the other side, so
    that side must be optional, and two [none]s have no kind between them. *)
-let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
+let check_compare ~schema ~operator ~scope ~left ~comparison_operator ~right :
     error list =
   match
-    ( Plan_kind.expression_kind ~catalog ~scope left,
-      Plan_kind.expression_kind ~catalog ~scope right )
+    ( Plan_kind.expression_kind ~schema ~scope left,
+      Plan_kind.expression_kind ~schema ~scope right )
   with
   | Unknown, _ | _, Unknown -> []
   | Untyped_none, Untyped_none -> [ None_needs_a_type { operator } ]
@@ -89,10 +89,10 @@ let check_compare ~catalog ~operator ~scope ~left ~comparison_operator ~right :
    optional, and [default] must fit it, by being of the same kind, that kind
    made optional, or [none]. A side of unknown kind has been reported
    already. *)
-let check_default ~catalog ~operator ~scope ~value ~default : error list =
+let check_default ~schema ~operator ~scope ~value ~default : error list =
   match
-    ( Plan_kind.expression_kind ~catalog ~scope value,
-      Plan_kind.expression_kind ~catalog ~scope default )
+    ( Plan_kind.expression_kind ~schema ~scope value,
+      Plan_kind.expression_kind ~schema ~scope default )
   with
   | Unknown, _ | _, Unknown -> []
   | Untyped_none, _ -> [ Default_for_none { operator } ]
@@ -112,9 +112,9 @@ let check_default ~catalog ~operator ~scope ~value ~default : error list =
    determined, such as for an unresolved [Attribute], skips the check: another
    error already covers the operand, and speculating about the missing kind
    would be noise. *)
-let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
+let check_boolean_operand ~schema ~operator ~logical_operator ~scope operand :
     error list =
-  match Plan_kind.expression_kind ~catalog ~scope operand with
+  match Plan_kind.expression_kind ~schema ~scope operand with
   | Of_kind Scalar.Bool | Unknown -> []
   | Untyped_none -> [ None_needs_a_type { operator } ]
   | Of_kind operand_kind ->
@@ -127,16 +127,16 @@ let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
    [Bool]. Emits at most one error. As with {!check_boolean_operand}, an
    unknown kind skips the check. A [bool?] isn't [Bool], so it's not a
    predicate. *)
-let check_predicate_kind ~catalog ~operator ~scope expression : error list =
-  match Plan_kind.expression_kind ~catalog ~scope expression with
+let check_predicate_kind ~schema ~operator ~scope expression : error list =
+  match Plan_kind.expression_kind ~schema ~scope expression with
   | Of_kind Scalar.Bool | Unknown -> []
   | Untyped_none -> [ None_needs_a_type { operator } ]
   | Of_kind actual_kind ->
       [ Predicate_not_boolean { operator; expression; actual_kind } ]
 
 (* A whole query that is a bare [none] has nothing to give it a kind. *)
-let check_whole_query_kind ~catalog expression : error list =
-  match Plan_kind.expression_kind ~catalog ~scope:[] expression with
+let check_whole_query_kind ~schema expression : error list =
+  match Plan_kind.expression_kind ~schema ~scope:[] expression with
   | Untyped_none -> [ None_needs_a_type { operator = "expression" } ]
   | Of_kind _ | Unknown -> []
 
@@ -200,11 +200,11 @@ let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
    contributed by the operator itself. [enclosing] holds the row kinds around
    [plan], innermost first, when [plan] is a subquery; names in [plan]'s
    predicates can resolve against them. *)
-let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
-    : error list =
+let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
+    error list =
   match plan with
   | Scan { table_name; written_as = operator } -> (
-      match Catalog.find_kind catalog table_name with
+      match Schema.find_kind schema table_name with
       | Some _ -> []
       | None -> [ Scan_unknown_table { operator; table_name } ])
   | Relation_literal { kind; rows } ->
@@ -226,16 +226,16 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
   (* Evaluation reads a whole query that is an expression outside any row,
      so no names are in scope. *)
   | Expression expression ->
-      check_expression ~catalog ~operator:"expression" ~scope:[] expression
-      @ check_whole_query_kind ~catalog expression
+      check_expression ~schema ~operator:"expression" ~scope:[] expression
+      @ check_whole_query_kind ~schema expression
   | Drop_table { table_name } ->
-      if Option.is_some (Catalog.find_kind catalog table_name) then []
+      if Option.is_some (Schema.find_kind schema table_name) then []
       else [ Drop_table_unknown { table_name } ]
-  | Type_op { input } -> collect_errors ~catalog ~enclosing input
+  | Type_op { input } -> collect_errors ~schema ~enclosing input
   | Create_table { table_name; source } ->
-      let source_errors = collect_errors ~catalog ~enclosing source in
+      let source_errors = collect_errors ~schema ~enclosing source in
       let existing_table_errors =
-        if Option.is_some (Catalog.find_kind catalog table_name) then
+        if Option.is_some (Schema.find_kind schema table_name) then
           [ Create_table_already_exists { table_name } ]
         else []
       in
@@ -243,7 +243,7 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
          relation type source stands for. A source with errors of its own
          has a degraded kind, so checking it would report false errors. *)
       let create_errors =
-        match Plan_kind.derive ~catalog source with
+        match Plan_kind.derive ~schema source with
         | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
               Relation_kind_check.check_new_table_kind ~table_name
@@ -258,7 +258,7 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
       in
       source_errors @ existing_table_errors @ create_errors
   | Requalify { input; qualifier } ->
-      let input_errors = collect_errors ~catalog ~enclosing input in
+      let input_errors = collect_errors ~schema ~enclosing input in
       (* Every attribute takes the same qualifier, so two attributes collide
          exactly when they share a bare name. *)
       let repeated_attribute_errors row_kind =
@@ -268,7 +268,7 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
           (Row.repeated_bare_names row_kind)
       in
       let requalify_errors =
-        match Plan_kind.derive ~catalog input with
+        match Plan_kind.derive ~schema input with
         | Relation input_kind -> repeated_attribute_errors input_kind.row_kind
         | Row row_kind -> repeated_attribute_errors row_kind
         | (Scalar _ | Kind _) as input_kind ->
@@ -279,17 +279,16 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
       in
       input_errors @ requalify_errors
   | Project { input; attributes; written_as = operator } ->
-      check_relation_input ~catalog ~enclosing ~operator input
-        (fun input_kind -> check_project ~operator ~input_kind attributes)
+      check_relation_input ~schema ~enclosing ~operator input (fun input_kind ->
+          check_project ~operator ~input_kind attributes)
   | Restrict { input; predicate; written_as = operator } ->
-      check_relation_input ~catalog ~enclosing ~operator input
-        (fun input_kind ->
+      check_relation_input ~schema ~enclosing ~operator input (fun input_kind ->
           let scope = input_kind.row_kind :: enclosing in
-          check_expression ~catalog ~operator ~scope predicate
-          @ check_predicate_kind ~catalog ~operator ~scope predicate)
+          check_expression ~schema ~operator ~scope predicate
+          @ check_predicate_kind ~schema ~operator ~scope predicate)
   | Cross_product { left; right; written_as = operator } ->
-      let left_kind = Plan_kind.derive ~catalog left in
-      let right_kind = Plan_kind.derive ~catalog right in
+      let left_kind = Plan_kind.derive ~schema left in
+      let right_kind = Plan_kind.derive ~schema right in
       let rung_errors : Term.kind -> error list = function
         | Relation _ -> []
         | side_kind ->
@@ -306,17 +305,17 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
               ~right_row_kind:right_relation_kind.row_kind
         | _ -> []
       in
-      collect_errors ~catalog ~enclosing left
-      @ collect_errors ~catalog ~enclosing right
+      collect_errors ~schema ~enclosing left
+      @ collect_errors ~schema ~enclosing right
       @ rung_errors left_kind @ rung_errors right_kind @ shared_attribute_errors
   | Insert { table_name; source } ->
       let source_errors =
         match source with
         | Row_literal _ -> []
-        | _ -> collect_errors ~catalog ~enclosing source
+        | _ -> collect_errors ~schema ~enclosing source
       in
       let rung_errors =
-        match Plan_kind.derive ~catalog source with
+        match Plan_kind.derive ~schema source with
         | Relation _ | Row _ -> []
         | source_kind ->
             [
@@ -325,7 +324,7 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
             ]
       in
       let insert_errors =
-        Insert_check.check ~catalog ~table_name ~source
+        Insert_check.check ~schema ~table_name ~source
           ~is_source_clean:(source_errors = [])
       in
       source_errors @ rung_errors @ insert_errors
@@ -334,11 +333,11 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
    an operator, written [operator], that needs a relation input. The input's
    kind is degraded when the input has errors of its own, so nothing further
    is checked then. An input that isn't a relation is an error instead. *)
-and check_relation_input ~catalog ~enclosing ~operator input check_input =
-  match collect_errors ~catalog ~enclosing input with
+and check_relation_input ~schema ~enclosing ~operator input check_input =
+  match collect_errors ~schema ~enclosing input with
   | _ :: _ as input_errors -> input_errors
   | [] -> (
-      match Plan_kind.derive ~catalog input with
+      match Plan_kind.derive ~schema input with
       | Relation input_kind -> check_input input_kind
       | input_kind ->
           [
@@ -353,10 +352,10 @@ and check_relation_input ~catalog ~enclosing ~operator input check_input =
    rows are [scope]. [operator] becomes the user-facing prefix on every error
    emitted by this walk. [scope] is the row kinds names resolve against,
    innermost first. *)
-and check_expression ~catalog ~operator ~scope
+and check_expression ~schema ~operator ~scope
     (expression : Logical.t Expression.t) : error list =
-  let check_expression = check_expression ~catalog ~operator ~scope in
-  let check_boolean_operand = check_boolean_operand ~catalog ~operator ~scope in
+  let check_expression = check_expression ~schema ~operator ~scope in
+  let check_boolean_operand = check_boolean_operand ~schema ~operator ~scope in
   match expression with
   | Literal _ -> []
   | Attribute reference -> (
@@ -371,8 +370,7 @@ and check_expression ~catalog ~operator ~scope
       let left_errors = check_expression left in
       let right_errors = check_expression right in
       let compare_errors =
-        check_compare ~catalog ~operator ~scope ~left ~comparison_operator
-          ~right
+        check_compare ~schema ~operator ~scope ~left ~comparison_operator ~right
       in
       left_errors @ right_errors @ compare_errors
   | And (left, right) ->
@@ -388,30 +386,30 @@ and check_expression ~catalog ~operator ~scope
       @ check_boolean_operand ~logical_operator:"not" operand
   | Default { value; default } ->
       check_expression value @ check_expression default
-      @ check_default ~catalog ~operator ~scope ~value ~default
+      @ check_default ~schema ~operator ~scope ~value ~default
   | Exists subquery ->
-      check_subquery ~catalog ~enclosing:scope ~function_name:"exists" subquery
+      check_subquery ~schema ~enclosing:scope ~function_name:"exists" subquery
   | In { value; subquery } -> (
       let value_errors = check_expression value in
       match
-        check_subquery ~catalog ~enclosing:scope ~function_name:"in" subquery
+        check_subquery ~schema ~enclosing:scope ~function_name:"in" subquery
       with
-      | [] -> value_errors @ check_in_attribute ~catalog ~scope ~value subquery
+      | [] -> value_errors @ check_in_attribute ~schema ~scope ~value subquery
       | subquery_errors -> value_errors @ subquery_errors)
   | Only subquery -> (
       match
-        check_subquery ~catalog ~enclosing:scope ~function_name:"only" subquery
+        check_subquery ~schema ~enclosing:scope ~function_name:"only" subquery
       with
-      | [] -> check_only_attribute ~catalog subquery
+      | [] -> check_only_attribute ~schema subquery
       | subquery_errors -> subquery_errors)
 
 (* Errors in a [subquery] held by the function [function_name]: its own
    errors, checked with [enclosing] as the rows around it, then whether it
    yields a relation and whether it writes. *)
-and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
-  let subquery_errors = collect_errors ~catalog ~enclosing subquery in
+and check_subquery ~schema ~enclosing ~function_name subquery : error list =
+  let subquery_errors = collect_errors ~schema ~enclosing subquery in
   let rung_errors =
-    match Plan_kind.derive ~catalog subquery with
+    match Plan_kind.derive ~schema subquery with
     | Relation _ -> []
     | subquery_kind ->
         [
@@ -431,10 +429,10 @@ and check_subquery ~catalog ~enclosing ~function_name subquery : error list =
    [none]. The subquery must already
    be free of errors, so its kind is the real one. A [value] of unknown kind
    has been reported already, so only the attribute count is checked then. *)
-and check_in_attribute ~catalog ~scope ~value subquery : error list =
-  match (Plan_kind.derive_relation ~catalog subquery).row_kind with
+and check_in_attribute ~schema ~scope ~value subquery : error list =
+  match (Plan_kind.derive_relation ~schema subquery).row_kind with
   | [ attribute ] -> (
-      match Plan_kind.expression_kind ~catalog ~scope value with
+      match Plan_kind.expression_kind ~schema ~scope value with
       | Of_kind value_kind
         when not (Scalar.comparable value_kind attribute.kind) ->
           [
@@ -460,8 +458,8 @@ and check_in_attribute ~catalog ~scope ~value subquery : error list =
 (* Errors in what an [only] reads its value from: its [subquery] must have
    exactly one attribute. The subquery must already be free of errors, so
    its kind is the real one. *)
-and check_only_attribute ~catalog subquery : error list =
-  match (Plan_kind.derive_relation ~catalog subquery).row_kind with
+and check_only_attribute ~schema subquery : error list =
+  match (Plan_kind.derive_relation ~schema subquery).row_kind with
   | [ _ ] -> []
   | attributes ->
       [
@@ -469,7 +467,7 @@ and check_only_attribute ~catalog subquery : error list =
           { function_name = "only"; count = List.length attributes };
       ]
 
-let typecheck ~catalog plan =
-  match collect_errors ~catalog ~enclosing:[] plan with
+let typecheck ~schema plan =
+  match collect_errors ~schema ~enclosing:[] plan with
   | [] -> Ok plan
   | errors -> Error errors

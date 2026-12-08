@@ -10,11 +10,9 @@
 open Dovetail_core
 
 val prepare :
-  catalog:Catalog.schema ->
-  Logical.t ->
-  (Physical.t, Typecheck.error list) result
-(** [prepare ~catalog logical] typechecks [logical] against [catalog], then
-    simplifies and translates it. [catalog] must be a snapshot taken in the
+  schema:Schema.t -> Logical.t -> (Physical.t, Typecheck.error list) result
+(** [prepare ~schema logical] typechecks [logical] against [schema], then
+    simplifies and translates it. [schema] must be a snapshot taken in the
     transaction the physical plan will run in. Returns the typecheck errors, in
     the order {!Typecheck.typecheck} gives them, when [logical] doesn't
     typecheck. Raises [Failure] as {!Translate.translate} does. *)

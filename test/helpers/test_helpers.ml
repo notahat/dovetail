@@ -170,8 +170,8 @@ let lower_query query =
    [Failure] carrying the rendered errors, joined by newlines, when typecheck
    rejects the plan. *)
 let prepare_or_fail environment transaction logical =
-  let catalog = Storage.Table.catalog_schema environment transaction in
-  match Plan.Prepare.prepare ~catalog logical with
+  let schema = Storage.Table.catalog_schema environment transaction in
+  match Plan.Prepare.prepare ~schema logical with
   | Ok physical -> physical
   | Error errors ->
       failwith (String.concat "\n" (List.map Plan.Typecheck.render errors))
