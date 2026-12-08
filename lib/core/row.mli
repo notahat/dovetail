@@ -95,7 +95,11 @@ val find_attribute :
     The error is a message without a prefix, for the caller to put its own in
     front: [unknown attribute "x"] when nothing matches, or
     [ambiguous: "a.id" or "b.id"], naming each match, when a bare name matches
-    more than one. *)
+    more than one.
+
+    Pre: no two attributes of [row_kind] share both qualifier and name, as
+    typecheck ensures for every row kind a plan builds. A qualified reference
+    that matches two attributes fails with [assert false]. *)
 
 val has_qualifier : string -> kind -> bool
 (** [has_qualifier qualifier row_kind] is whether any attribute of [row_kind]

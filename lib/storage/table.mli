@@ -1,8 +1,10 @@
 (** A stored table: its catalog entry and the subDB that holds its rows.
 
     A table lives in two places in storage: its kind in the catalog (one subDB
-    mapping every table name to its kind), and its rows in a subDB of their own,
-    keyed by encoded key. This module is the only code that reads or writes
+    mapping every table name to its kind, named [catalog]), and its rows in a
+    subDB of their own, named [table:<table_name>] and keyed by encoded key.
+    Those names are part of the stored format: changing them needs a new version
+    in {!Format_version}. This module is the only code that reads or writes
     either, so every catalog entry has a rows subDB and every rows subDB has a
     catalog entry. Callers deal in tables and rows rather than in subDB names,
     byte encodings and map handles. {!find_kind}, {!list_names} and

@@ -32,4 +32,11 @@ val evaluate :
     [right] is read in full before the first row is emitted, and [left] is
     streamed. Each pair with equal join values is added to the context's row
     pairs; pairs with different join values are never considered, so they aren't
-    counted. *)
+    counted.
+
+    Join values match as [=] does in a predicate, so [none] matches [none], as
+    {!Scalar.value} describes.
+
+    Pre: [left_join_reference] names exactly one attribute of [left]'s rows, and
+    [right_join_reference] one of [right]'s, as {!Plan.Translate} ensures when
+    it builds the join. A reference that doesn't fails with [assert false]. *)

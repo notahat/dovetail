@@ -18,8 +18,8 @@
     deliberately absent, pending settled semantics. *)
 
 type t = { relation_kinds : (string * Relation.kind) list }
-(** An ordered association list mapping each table's name to its
-    {!Relation.kind}. Sorted byte-wise by table name. *)
+(** An association list mapping each table's name to its {!Relation.kind}, with
+    each name once. Its order carries no meaning. *)
 
 val find_kind : t -> string -> Relation.kind option
 (** [find_kind schema table_name] gives the kind of the table named

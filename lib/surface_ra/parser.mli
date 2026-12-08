@@ -34,6 +34,10 @@
       literals in parentheses. There may be no rows, as in [{id: int64 key}[]].
       Braces not directly followed by an opening bracket are a row, so
       [{id, name}] and [{id} [(1)]] are errors asking for a value.
+    - A type name is [int64], [string] or [bool], optionally followed straight
+      away by [?] for a type whose value may be missing, as in [string?]. A
+      second [?], as in [string??], fails with
+      [a type can be optional only once].
     - A row type is braces whose first attribute has a type, not directly
       followed by an opening bracket, as in [{id: int64, name: string}]. Every
       attribute needs a type, and none can be marked [key].
