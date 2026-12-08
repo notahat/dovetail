@@ -1,9 +1,9 @@
 (** Database values.
 
     [Scalar.value] is a runtime value: one of the supported types, carrying its
-    payload. [Scalar.kind] is the static tag used in schemas to declare the type
-    of an attribute. The two are deliberately separated so schemas can be
-    described without committing to any particular value.
+    payload. [Scalar.kind] is the static tag used in row and relation kinds to
+    declare the type of an attribute. The two are deliberately separated so
+    kinds can be described without committing to any particular value.
 
     The constructor names ([Int64], [String], [Bool]) are shared between the two
     types. OCaml's type-directed disambiguation picks the right one in nearly
@@ -17,10 +17,10 @@
     paste back as input, and the SQL table ([Frontend.Sql_table]) shows strings
     without quotes. *)
 
-(** The static kind of a value, used in schemas to declare the type of an
-    attribute. [Optional kind] is a [kind] whose value may be missing, written
-    [T?] at the surface. Only one level is meant: an [Optional (Optional _)] is
-    never built.
+(** The static kind of a value, used in row and relation kinds to declare the
+    type of an attribute. [Optional kind] is a [kind] whose value may be
+    missing, written [T?] at the surface. Only one level is meant: an
+    [Optional (Optional _)] is never built.
 
     Saved in table kinds, so changing this type needs a new version in storage's
     [Format_version], unless the change keeps existing data readable: [Marshal]

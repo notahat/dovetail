@@ -219,8 +219,8 @@ let test_catalog_kind_is_empty_for_a_fresh_environment () =
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check catalog_kind_testable "catalog kind"
-        ({ relation_kinds = [] } : Catalog.kind)
-        (Table.catalog_kind environment transaction))
+        ({ relation_kinds = [] } : Catalog.schema)
+        (Table.catalog_schema environment transaction))
 
 let test_catalog_kind_pairs_each_table_with_its_kind () =
   with_fixture_environment @@ fun environment ->
@@ -233,8 +233,8 @@ let test_catalog_kind_pairs_each_table_with_its_kind () =
            relation_kinds =
              [ ("orders", kind_of "orders"); ("users", kind_of "users") ];
          }
-          : Catalog.kind)
-        (Table.catalog_kind environment transaction))
+          : Catalog.schema)
+        (Table.catalog_schema environment transaction))
 
 let test_find_kind_returns_the_kind_find_would () =
   with_fixture_environment @@ fun environment ->
@@ -314,7 +314,7 @@ let () =
           Alcotest.test_case "returns names in byte order" `Quick
             test_list_names_returns_names_in_byte_order;
         ] );
-      ( "catalog_kind",
+      ( "catalog_schema",
         [
           Alcotest.test_case "is empty for a fresh environment" `Quick
             test_catalog_kind_is_empty_for_a_fresh_environment;

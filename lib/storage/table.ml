@@ -59,7 +59,7 @@ let find_kind = read_catalog_entry
 let list_names environment transaction =
   read_catalog_entries environment transaction |> List.map fst
 
-let catalog_kind environment transaction : Catalog.kind =
+let catalog_schema environment transaction : Catalog.schema =
   let relation_kinds =
     read_catalog_entries environment transaction
     |> List.map (fun (table_name, bytes) -> (table_name, decode_kind bytes))

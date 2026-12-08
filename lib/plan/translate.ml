@@ -197,7 +197,7 @@ let only_unfiltered candidate =
 
    The rewrite requires qualified references: a bare attribute couldn't be
    reliably attributed to a side of the cross product without resolving
-   against a combined schema, and the canonical join queries already
+   against a combined row kind, and the canonical join queries already
    produce qualified references from the parser. *)
 let attribute_references_candidate_key candidate
     (reference : Row.attribute_reference) =

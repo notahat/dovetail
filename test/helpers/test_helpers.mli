@@ -200,7 +200,7 @@ val make_catalog :
   Relation.kind option
 (** [make_catalog environment transaction] returns a catalog callback bound to
     [environment] and [transaction], so that [Translate] sees the real fixture
-    schemas. *)
+    tables' kinds. *)
 
 val with_query_result : string -> (Row.value list -> 'a) -> 'a
 (** [with_query_result query check_rows] runs [query] through the full parse /

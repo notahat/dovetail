@@ -24,7 +24,7 @@ let orders_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "orders"; name = "order_id" } ] ];
   }
 
-let catalog : Catalog.kind =
+let catalog : Catalog.schema =
   { relation_kinds = [ ("orders", orders_kind); ("people", people_kind) ] }
 
 let column ?qualifier name : _ Expression.t = Attribute { qualifier; name }

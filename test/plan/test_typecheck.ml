@@ -8,7 +8,7 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-let empty_catalog : Catalog.kind = { relation_kinds = [] }
+let empty_catalog : Catalog.schema = { relation_kinds = [] }
 
 let logical_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical>")) ( = )
@@ -20,7 +20,7 @@ let error_list_testable =
     ( = )
 
 (* Three attributes, all qualified to "orders". Used as a stand-in target
-   schema for the Insert tests below. *)
+   kind for the Insert tests below. *)
 let orders_kind : Relation.kind =
   {
     row_kind =
@@ -51,7 +51,7 @@ let insert_literal ~table_name ~pairs : Logical.t =
           { kind = { row_kind; refinements = [] }; rows = [ row ] };
     }
 
-let orders_catalog : Catalog.kind =
+let orders_catalog : Catalog.schema =
   { relation_kinds = [ ("orders", orders_kind) ] }
 
 let test_no_op_pass_returns_input_unchanged () =
@@ -63,7 +63,9 @@ let test_no_op_pass_returns_input_unchanged () =
       refinements = [];
     }
   in
-  let catalog : Catalog.kind = { relation_kinds = [ ("users", users_kind) ] } in
+  let catalog : Catalog.schema =
+    { relation_kinds = [ ("users", users_kind) ] }
+  in
   let plan : Logical.t = Scan { table_name = "users"; written_as = "scan" } in
   match Typecheck.typecheck ~catalog plan with
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
@@ -135,7 +137,7 @@ let users_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
-let insert_catalog : Catalog.kind =
+let insert_catalog : Catalog.schema =
   {
     relation_kinds =
       [
@@ -1039,7 +1041,7 @@ let people_kind : Relation.kind =
     refinements = [ Key [ row_attribute_reference "id" ] ];
   }
 
-let people_catalog : Catalog.kind =
+let people_catalog : Catalog.schema =
   { relation_kinds = [ ("people", people_kind) ] }
 
 let insert_person attribute_values : Logical.t =
@@ -2196,7 +2198,7 @@ let purchases_row_kind : Row.kind =
     { name = "user_id"; kind = Int64; qualifier = Some "purchases" };
   ]
 
-let users_and_purchases_catalog : Catalog.kind =
+let users_and_purchases_catalog : Catalog.schema =
   {
     relation_kinds =
       [

@@ -6,7 +6,7 @@
     code that reads or writes either, so every catalog entry has a rows
     sub-database and every rows sub-database has a catalog entry. Callers deal
     in tables and rows rather than in sub-database names, byte encodings and map
-    handles. {!find_kind}, {!list_names} and {!catalog_kind} answer questions
+    handles. {!find_kind}, {!list_names} and {!catalog_schema} answer questions
     about tables as a whole from the catalog, without touching any rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
@@ -68,9 +68,9 @@ val list_names :
 (** [list_names environment transaction] returns the name of every table, in
     byte-sorted order. Empty when no table has ever been created. *)
 
-val catalog_kind :
-  Engine.environment -> [> `Read ] Engine.transaction -> Catalog.kind
-(** [catalog_kind environment transaction] pairs every table's name with its
+val catalog_schema :
+  Engine.environment -> [> `Read ] Engine.transaction -> Catalog.schema
+(** [catalog_schema environment transaction] pairs every table's name with its
     kind, in the same order as {!list_names}. This is the catalog snapshot the
     typechecker checks plans against. *)
 

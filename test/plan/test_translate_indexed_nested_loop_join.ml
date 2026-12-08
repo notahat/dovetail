@@ -3,7 +3,7 @@
     The rewrite widens the existing
     [Restrict (Cross_product (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
-    schema has a single-attribute [Int64] key, and the predicate contains a
+    kind has a single-attribute [Int64] key, and the predicate contains a
     cross-side equality naming that key attribute on exactly one side, translate
     emits an [Indexed_nested_loop_join] streaming the other side. A renamed
     side's key has its new qualifier. The side's own [Restrict] becomes the
@@ -521,7 +521,7 @@ let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
   (* [users.id = orders.user_id and active]: the key-equality conjunct
      folds into the Indexed_nested_loop_join; the [active] conjunct stays
      in a wrapping Filter. (The bare [active] reference is resolved
-     against the join's combined schema at eval time, the same way the
+     against the join's combined row kind at eval time, the same way the
      pre-fold Nested_loop_join would have resolved it.) *)
   let residual = expression_attribute "active" in
   let predicate =

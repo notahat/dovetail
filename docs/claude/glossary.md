@@ -28,19 +28,22 @@ the wrong stage's name finds nothing.
 
 ## Same word, two different things
 
-- **catalog** — `Catalog.kind` (`core/catalog.ml`) is the database's schema:
+- **catalog** — `Catalog.schema` (`core/catalog.ml`) is the database's schema:
   each table's name paired with its relation kind, the snapshot typecheck
   checks a plan against. On disk, the catalog is a subDB of table kinds that
-  only `storage/table.ml` reads or writes; `Storage.Table.catalog_kind`
-  returns it as a `Catalog.kind`.
+  only `storage/table.ml` reads or writes; `Storage.Table.catalog_schema`
+  returns it as a `Catalog.schema`.
 - **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
   subDB holding its rows. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.
-- **`kind`** — usually means "static shape" (the `kind`/`value` pairing, see
-  below). But `Plan_kind.rung` *also* has a `Kind` arm
-  (`Scalar|Row|Relation|Kind`) meaning "this plan yields a type, not a
-  value" (what `Type_op` produces). Context: a `Relation.kind` is a shape; a
-  `rung` of `Kind` is "operates one level up, on shapes."
+- **`kind`** — the code's word for a type, on a ladder: `Scalar.kind` is a
+  value's type, `Row.kind` a row's (its attributes), and `Relation.kind` a
+  relation's (its row kind plus its key). One level up, a type can itself be
+  a query's result (`users | type`): `Term.t`'s `_kind` arms hold such
+  results, and the `Kind` arm of `Term.kind` and of `Plan_kind.rung` means
+  "this yields a type, not a value". The whole database's type is its
+  schema, `Catalog.schema`, not a kind. Helpers named after the word
+  (`Plan_kind`, `Result_kind`, `Physical.kind_of`) work out one of these.
 - **`environment`** — the LMDB handle / the on-disk database directory
   (`Engine.environment`), *and* the CLI positional argument that
   names that directory (`Cli.default_environment_path`). Not an OCaml
@@ -70,11 +73,11 @@ the wrong stage's name finds nothing.
 
 ## Pairings you must keep straight
 
-- **`kind` vs `value`.** Every rung splits into a static `kind` (the shape /
-  schema) and a runtime `value` (the data). `Scalar.kind` is `Int64|String|
-  Bool`, or `Optional` of one (`string?` at the surface); `Scalar.value` is
-  an actual `42`. A `Relation.kind` is the schema; a
-  `Relation.t` carries kind + rows.
+- **`kind` vs `value`.** Every rung splits into a static `kind` (the shape)
+  and a runtime `value` (the data). `Scalar.kind` is `Int64|String|Bool`, or
+  `Optional` of one (`string?` at the surface); `Scalar.value` is an actual
+  `42`. A `Relation.kind` is one relation's shape; a `Relation.t` carries
+  kind + rows.
 - **`Term.Relation_kind` vs `Term.Kind`.** `Term.t` is a runtime payload, and
   its `_kind` arms (`Relation_kind`, `Row_kind`, ...) are values that happen
   to be types, such as the result of `users | type`. `Term.kind` is the

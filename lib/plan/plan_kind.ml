@@ -24,7 +24,7 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    empty relation, after reporting its own rung error. A [Cross_product] whose
    sides share attributes degrades by dropping the right side's copies, so later
    attribute lookups still find each attribute exactly once. *)
-let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
+let rec derive ~(catalog : Catalog.schema) (plan : Logical.t) : Term.kind =
   match plan with
   | Scan { table_name } ->
       Relation

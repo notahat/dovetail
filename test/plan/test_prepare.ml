@@ -17,7 +17,7 @@ let users_kind : Relation.kind =
     refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
-let catalog : Catalog.kind = { relation_kinds = [ ("users", users_kind) ] }
+let catalog : Catalog.schema = { relation_kinds = [ ("users", users_kind) ] }
 let users : Logical.t = Scan { table_name = "users"; written_as = "scan" }
 
 let expect_physical_plan label expected result =

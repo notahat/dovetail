@@ -42,7 +42,7 @@ type 'plan t =
   | Literal of Scalar.value  (** A constant value. *)
   | Attribute of Row.attribute_reference
       (** A reference to an attribute in the surrounding row kind. The qualifier
-          is set when the schema exposes same-named attributes from different
+          is set when the row kind has same-named attributes from different
           inputs. *)
   | Compare of {
       left : 'plan t;

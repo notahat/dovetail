@@ -28,8 +28,8 @@ what it covers and what it deliberately leaves out.
 ## Core type ladder
 
 Every rung pairs a `kind` (static shape) with a `value` (runtime data). The
-ladder is Scalar → Row → Relation; `Catalog.kind` describes the whole
-database's schema, and `Expression` and `Term` crosscut.
+ladder is Scalar → Row → Relation; `Catalog.schema` is the whole
+database's shape, and `Expression` and `Term` crosscut.
 
 | Concept | Symbol (file) |
 |---|---|
@@ -43,7 +43,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Relation shape, and its key | `Relation.kind`, `Relation.Key`, `Relation.key_attributes` (`core/relation.ml`) |
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
-| Catalog: table name → relation kind | `Catalog.kind` (`core/catalog.ml`) |
+| Catalog: table name → relation kind | `Catalog.schema` (`core/catalog.ml`) |
 | What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.ml`) |
 | Width of UTF-8 text in characters, for lining up columns | `Text.display_width` (`core/text.ml`) |
 
@@ -120,7 +120,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | LMDB environment, transactions, sub-database handles, cursors | `Engine` (`storage/engine.ml`) |
 | Stored format version: record it, or reject an incompatible environment | `Format_version.check_or_record` (`storage/format_version.ml`); called by `bin/main.ml`, not by `open_environment` |
 | A stored table: find, scan, key lookup, create, insert, drop | `Storage.Table` (`storage/table.ml`) |
-| Catalog snapshot for planning; table names | `Table.catalog_kind`; `Table.list_names` |
+| Catalog snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
 | Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.ml`; nothing outside `Table` touches them |
 | **Key index = the LMDB key itself** (no separate index) | `Encoding.encode_int64_key` (`storage/encoding.ml`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.ml`) |

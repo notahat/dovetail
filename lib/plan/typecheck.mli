@@ -1,9 +1,9 @@
 (** Single home for the kind-discipline and attribute-resolution checks a query
     must pass before {!Translate} and {!Eval} run.
 
-    {!typecheck} walks a {!Logical.t} against a snapshotted {!Catalog.kind} and
-    accumulates every error it finds, so one walk reports every problem rather
-    than just the first. The pass owns the kind-discipline,
+    {!typecheck} walks a {!Logical.t} against a snapshotted {!Catalog.schema}
+    and accumulates every error it finds, so one walk reports every problem
+    rather than just the first. The pass owns the kind-discipline,
     attribute-resolution, catalog-existence, and operator-shape checks
     enumerated by {!Typecheck_error.t}, with one error constructor per check.
     Two kinds of check live elsewhere by design: structural checks each
@@ -32,7 +32,7 @@ val render : error -> string
     reader, with a lowercase prefix naming what the user wrote. *)
 
 val typecheck :
-  catalog:Catalog.kind -> Logical.t -> (Logical.t, error list) result
+  catalog:Catalog.schema -> Logical.t -> (Logical.t, error list) result
 (** [typecheck ~catalog plan] checks [plan] against [catalog] and returns it
     unchanged on success, or an accumulated list of every error found. [catalog]
     is a snapshot taken inside the read transaction the caller will later use

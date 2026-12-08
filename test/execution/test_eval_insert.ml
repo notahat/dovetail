@@ -24,7 +24,7 @@ let kind_from_pairs pairs : Relation.kind =
   }
 
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
-   with the same target schema as [insert_mutation], but with [qualifier]
+   with the same target kind as [insert_mutation], but with [qualifier]
    stamped onto each source attribute. Lets a test check that the sink matches
    attributes by bare name without going through a scan or a join. *)
 let insert_mutation_qualified ~table_name ~qualifier ~pairs : Plan.Physical.t =
@@ -42,7 +42,7 @@ let insert_mutation_qualified ~table_name ~qualifier ~pairs : Plan.Physical.t =
   Insert { table_name; source = Relation_literal { kind; rows = [ values ] } }
 
 (* Build a [Physical.Insert] sourced from a multi-row literal in target
-   schema order, so the count-reporting tests can vary the source size.
+   attribute order, so the count-reporting tests can vary the source size.
    [attribute_kinds] declares the literal's kind; every row in [rows] has the
    same arity and per-position kinds. *)
 let insert_mutation_multi ~table_name ~attribute_kinds ~rows : Plan.Physical.t =
@@ -59,7 +59,7 @@ let insert_mutation_multi ~table_name ~attribute_kinds ~rows : Plan.Physical.t =
   Insert { table_name; source = Relation_literal { kind; rows } }
 
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
-   with the given attribute/value pairs. The pairs are in target schema order;
+   with the given attribute/value pairs. The pairs are in target attribute order;
    this keeps the tests focused on the sink itself and not on attribute
    reordering (Translate-level permutation validation lets the sink trust
    its input). *)

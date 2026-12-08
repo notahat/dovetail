@@ -36,7 +36,7 @@ design decisions you must not violate:
 
 - **`plan` can't see `storage`.** The typechecker and optimizer never read
   the database. The catalog is **passed in** as a `~catalog` parameter: the
-  frontend takes a snapshot from storage (`Table.catalog_kind`) and hands it
+  frontend takes a snapshot from storage (`Table.catalog_schema`) and hands it
   to `Prepare.prepare`. Consequence: planning is pure and testable with
   no environment open — *don't* reach for `Storage` from inside `plan`;
   thread the data through `~catalog` instead.

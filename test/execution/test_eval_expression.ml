@@ -36,7 +36,7 @@ let eval_subquery_returning rows_for : Sub_plan_evaluator.eval_subquery =
 let exists_orders : Plan.Physical.expression =
   Exists (physical_subquery (Full_scan { table_name = "orders" }))
 
-(* The fixture's [users] schema, repeated here so the predicate tests are
+(* The fixture's [users] kind, repeated here so the predicate tests are
    self-contained and don't need to spin up an LMDB environment. The
    qualifier is set to [Some "users"], matching what {!Fixture} writes. *)
 let users_row_kind : Row.kind =

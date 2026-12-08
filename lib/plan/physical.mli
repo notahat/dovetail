@@ -20,7 +20,7 @@ type t =
   | Cross_product of { left : t; right : t }
       (** [Cross_product { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The
-          result schema is [left]'s attributes followed by [right]'s, with
+          result row kind is [left]'s attributes followed by [right]'s, with
           qualifiers preserved, and no key. Cross product preserves the
           multiplicity tag, since pairing two rows can only duplicate values
           that the inputs already had. A cross product with a condition becomes
@@ -91,7 +91,7 @@ type t =
           join: there, a bare name could be ambiguous, and a name meant for an
           enclosing row could match an attribute of [outer].
 
-          [outer_key_reference] names an attribute in [outer]'s schema; its
+          [outer_key_reference] names an attribute in [outer]'s row kind; its
           per-row value is the key passed to [Storage.Table.lookup]. Its kind is
           [Int64], the inner's key kind, because {!Typecheck} makes the two
           sides of the join's equality agree. An outer row whose probe misses is
@@ -110,9 +110,9 @@ type t =
   | Index_lookup of { table_name : string; key : int64 }
       (** [Index_lookup { table_name; key }] fetches the single row in
           [table_name] whose key equals [key], via [Storage.Table.lookup]. The
-          result is a relation with the table's full schema and either zero or
-          one rows. Always cheaper than a [Full_scan] when the predicate fixes
-          the key.
+          result is a relation with the table's full kind and either zero or one
+          rows. Always cheaper than a [Full_scan] when the predicate fixes the
+          key.
 
           The [key] field is [int64] because only a single-attribute [Int64] key
           can be looked up. TODO(composite-key): widen it to [Scalar.value] when

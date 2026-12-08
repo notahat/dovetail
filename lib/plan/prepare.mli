@@ -10,7 +10,9 @@
 open Dovetail_core
 
 val prepare :
-  catalog:Catalog.kind -> Logical.t -> (Physical.t, Typecheck.error list) result
+  catalog:Catalog.schema ->
+  Logical.t ->
+  (Physical.t, Typecheck.error list) result
 (** [prepare ~catalog logical] typechecks [logical] against [catalog], then
     simplifies and translates it. [catalog] must be a snapshot taken in the
     transaction the physical plan will run in. Returns the typecheck errors, in

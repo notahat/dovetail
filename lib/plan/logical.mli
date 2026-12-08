@@ -44,7 +44,7 @@ type t =
           {!Projection.result_kind}. *)
   | Cross_product of { left : t; right : t; written_as : string }
       (** [Cross_product { left; right; _ }] is the cartesian product (×) of the
-          two inputs: every (left, right) row pair. The result schema is
+          two inputs: every (left, right) row pair. The result row kind is
           [left]'s attributes followed by [right]'s, with qualifiers preserved.
           The output has no key. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }

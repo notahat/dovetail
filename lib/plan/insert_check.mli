@@ -9,7 +9,7 @@
 open Dovetail_core
 
 val check :
-  catalog:Catalog.kind ->
+  catalog:Catalog.schema ->
   table_name:string ->
   source:Logical.t ->
   is_source_clean:bool ->

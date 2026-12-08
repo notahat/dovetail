@@ -1,1 +1,1 @@
-type kind = { relation_kinds : (string * Relation.kind) list }
+type schema = { relation_kinds : (string * Relation.kind) list }

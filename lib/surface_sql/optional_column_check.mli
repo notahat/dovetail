@@ -19,7 +19,7 @@
 open Dovetail_core
 module Plan := Dovetail_plan
 
-val check : catalog:Catalog.kind -> Plan.Logical.t -> unit
+val check : catalog:Catalog.schema -> Plan.Logical.t -> unit
 (** [check ~catalog plan] raises [Failure] with a message naming the first
     optional column found in one of [plan]'s conditions, with tables' types
     taken from [catalog]. The message's prefix is the restrict's [written_as],

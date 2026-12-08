@@ -25,7 +25,7 @@ open Dovetail_core
     kind of value an operator's input actually has when it has the wrong one. *)
 type rung = Scalar | Row | Relation | Kind
 
-val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
+val derive : catalog:Catalog.schema -> Logical.t -> Term.kind
 (** [derive ~catalog plan] is the static kind of the term [plan] hands its
     continuation, degraded as the module overview describes when [plan] has
     errors. A scan of a table missing from [catalog] yields an empty relation
@@ -33,7 +33,7 @@ val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
     {!expression_kind}), or a bare [none], yields [Bool]. A row literal's [none]
     attribute has a stand-in kind, as {!Row.kind_of_attribute_values} says. *)
 
-val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
+val derive_relation : catalog:Catalog.schema -> Logical.t -> Relation.kind
 (** [derive_relation ~catalog plan] is [plan]'s relation kind, or the empty
     relation kind when [plan] yields something other than a relation. The empty
     kind keeps an enclosing operator's checks from crashing after the wrong rung
@@ -54,7 +54,7 @@ type expression_kind =
           says why, so callers check nothing further. *)
 
 val expression_kind :
-  catalog:Catalog.kind ->
+  catalog:Catalog.schema ->
   scope:Row.kind list ->
   Logical.t Expression.t ->
   expression_kind

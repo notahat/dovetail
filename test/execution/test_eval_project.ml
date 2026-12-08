@@ -78,7 +78,7 @@ let test_project_reorders_attributes () =
 
 let test_project_then_filter () =
   (* Build Filter(Project(scan, [name; active]), active = true) by hand.
-     Tests that a Filter can read attributes from a projected schema. *)
+     Tests that a Filter can read attributes from a projected row kind. *)
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;

@@ -18,7 +18,7 @@ let table_kind table_name attributes : Relation.kind =
     refinements = [];
   }
 
-let catalog : Catalog.kind =
+let catalog : Catalog.schema =
   {
     relation_kinds =
       [

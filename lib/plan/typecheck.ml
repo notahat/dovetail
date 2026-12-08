@@ -200,8 +200,8 @@ let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
    contributed by the operator itself. [enclosing] holds the row kinds around
    [plan], innermost first, when [plan] is a subquery; names in [plan]'s
    predicates can resolve against them. *)
-let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
-    error list =
+let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
+    : error list =
   match plan with
   | Scan { table_name; written_as = operator } -> (
       match List.assoc_opt table_name catalog.relation_kinds with

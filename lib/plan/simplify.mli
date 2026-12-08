@@ -46,7 +46,7 @@
 
 open Dovetail_core
 
-val simplify : catalog:Catalog.kind -> Logical.t -> Logical.t
+val simplify : catalog:Catalog.schema -> Logical.t -> Logical.t
 (** [simplify ~catalog plan] is [plan] rearranged as the module overview
     describes, throughout the plan: in every operator's input, in the sources of
     writes, and in subqueries. [catalog] must be the one [plan] passed
