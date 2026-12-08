@@ -73,9 +73,9 @@ val result_kind : Relation.kind -> t -> Relation.kind
     Its [row_kind] is in the order requested by [items], each attribute carrying
     the kind and qualifier it had in [input_kind] and its new name, if any. It
     keeps the input's key when every key attribute is among [items], since the
-    projected rows are then still unique on it, and has no key otherwise. A kept
-    key names each key attribute as the result does, using the first occurrence
-    when an attribute is projected more than once.
+    projected rows are then still unique on it, and has no declared key
+    otherwise. A kept key names each key attribute as the result does, using the
+    first occurrence when an attribute is projected more than once.
 
     Pre: every reference in [items] resolves uniquely against [input_kind].
     {!Plan.Typecheck} checks this, and also rejects a result that repeats an

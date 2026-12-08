@@ -18,7 +18,7 @@ open Dovetail_core
 val check_key_shape : Relation.kind -> unit
 (** [check_key_shape kind] returns when [kind]'s key is a single [int64]
     attribute, the one shape this module can encode. Raises [Invalid_argument]
-    for any other key, including no key at all. *)
+    for any other key, including no declared key. *)
 
 val encode_key : Scalar.value list -> string
 (** [encode_key key_values] encodes a key, given its values in key order, as the

@@ -91,6 +91,12 @@ the wrong stage's name finds nothing.
   everyday use, any query is an expression, including `users`, which gives a
   relation. User errors call the scalar rung "a scalar", never
   "an expression".
+- **outer** — in `Key_lookup_join`, the *outer* side is the one it streams
+  (`outer`, `outer_key_reference`); for each outer row it *probes* the inner
+  table, looking up the row with that key. An *outer reference*
+  (`Outer_references`) is a name in a subquery that refers to an enclosing
+  row, which decides whether the subquery runs once or once per row. The two
+  are the textbook terms in their own settings and never meet.
 
 ## Code word vs user word
 
@@ -137,13 +143,18 @@ the wrong stage's name finds nothing.
   both surfaces, so a SQL user can see `select: unknown attribute "x"`.
   Outside SQL, "column" means a position in text (`Error_pointer`, `Text`) or
   a column of printed output (`Sql_table`, the RA printer's aligned rows).
+- **Cell.** One scalar in a row, the value of one attribute: `Row.value` is
+  an array of cells in attribute order. A stored row keeps its key cells in
+  the LMDB key and the rest, its *non-key cells*, in the LMDB value
+  (`Encoding.encode_non_key_cells`).
   "Field" means only an OCaml record field.
 - **Key, never "primary key".** A relation's key (`Relation.Key`,
   `Relation.key_references`) is what users mark with `key`. No key is
   primary (see `docs/data-model.md`); if tables gain several keys, the one
   storage orders rows by is a storage detail with its own name.
 - **Key vs index.** A key is a rule (no two rows share it); an index is a
-  structure for finding rows. `Key_lookup` reads the one row with a given
+  structure for finding rows. Storage keeps rows in key order, which is how
+  the key is carried out, not an index. `Key_lookup` reads the one row with a given
   key, and `Key_lookup_join` probes its inner table by key once per outer
   row. Neither uses an index: there are no user indexes yet
   (`docs/index-roadmap.md`).
@@ -201,7 +212,8 @@ run the plan:
 - **eval / evaluate** — `Eval.eval_read` (read plans) and `Eval.eval_write`
   (plans that write) are the dispatcher's two entry points; each operator's
   worker is `Eval_<op>.evaluate`. "eval" the loop, "evaluate" the
-  per-operator fn.
+  per-operator fn. `Eval_expression` is the exception: its `evaluate` runs a
+  whole query that is an expression, not an operator.
 
 ## LMDB terms
 

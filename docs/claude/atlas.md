@@ -120,7 +120,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Schema snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
 | Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.mli`; nothing outside `Table` touches them |
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with key k already exists` |
-| **Key index = the LMDB key itself** (no separate index) | `Encoding.encode_int64_key` (`storage/encoding.mli`) |
+| Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key` (`storage/encoding.mli`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend
@@ -148,7 +148,8 @@ matters:
   **storage encodes a single-attribute `Int64` key only**
   (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
   looks keys up in that case.
-- **No secondary indexes.** The key is the only index.
+- **No indexes.** Rows are stored in key order, which is how a key lookup
+  finds a row; that's the key, not an index (`docs/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
   (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change

@@ -118,13 +118,13 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 ### Glossary and vocabulary (P8)
 
-- [ ] Missing entries: outer reference, probe, and cell (one scalar
+- [x] Missing entries: outer reference, probe, and cell (one scalar
   in a row, the word `row.mli` uses for `Row.value`'s parts).
-- [ ] The stage-verbs entry says every `Eval_<op>.evaluate` is an operator's
+- [x] The stage-verbs entry says every `Eval_<op>.evaluate` is an operator's
   worker; `Eval_expression.evaluate` isn't.
-- [ ] Key vs index: `data-model.md`, the glossary and the atlas disagree on
+- [x] Key vs index: `data-model.md`, the glossary and the atlas disagree on
   whether storing rows by key counts as an index.
-- [ ] `data-model.md` calls a key a "constraint", and says every relation has
+- [x] `data-model.md` calls a key a "constraint", and says every relation has
   a key, while code docs say results have "no key". Say "no declared key".
 - [ ] `Multi_line` copies each surface's lexical rules; `layering.md` should
   say why it stays in `frontend`.

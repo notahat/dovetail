@@ -18,12 +18,12 @@ it's created.
 
 | Idea | Answers | Lives on | Can it change a result or an error? |
 |---|---|---|---|
-| Key | What identifies a row? | the relation's type | yes: it's a constraint |
+| Key | What identifies a row? | the relation's type | yes: it's a rule |
 | Index | What should be fast? | the table | no: it's an optimisation |
 | Generated | Where does this value come from? | the table | yes: it's a value source |
 
 The test that tells a key from an index: would removing it change any query's
-result, or make any insert succeed or fail? If so, it's a constraint, not an
+result, or make any insert succeed or fail? If so, it's a rule, not an
 optimisation.
 
 ### Keys
@@ -40,8 +40,9 @@ No key is "primary". A table may have several keys, all equal to the user.
 Which one the implementation stores rows by is its own business.
 
 Every relation has at least one key. Relations are sets, so no two rows are
-identical, which makes all of a relation's attributes together a key. A table
-that declares no key has that one.
+identical, which makes all of a relation's attributes together a key. A
+relation whose type declares no key has only that one, and the code says such
+a relation has "no declared key".
 
 "Unique" isn't a separate idea: a unique constraint is another key.
 
@@ -55,7 +56,7 @@ and a derived relation or a literal has nothing to index. So they're kept in
 the catalog, not in the relation's type, and `type` doesn't show them.
 
 The implementation may use an index of its own to enforce a key, but that's
-how a constraint is carried out, not a user's index.
+how a rule is carried out, not a user's index.
 
 ### Generated values
 
@@ -95,8 +96,9 @@ rules.
 
 - Every table must declare exactly one key, of one `int64` attribute, marked
   with `key` (`{id: int64 key, ...}`) rather than written as a set.
-- There are no indexes, other than the one storage keeps for the key, and no
-  generated attributes.
+- There are no indexes and no generated attributes. Storage keeps a table's
+  rows in key order, which lets a key lookup find a row directly, but that's
+  how the key is carried out, not an index.
 - A stored key can't include an optional attribute, since storage keys are a
   single `int64`. A derived relation's key can.
 - There are no outer joins, which would make the unmatched side's attributes

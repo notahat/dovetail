@@ -47,9 +47,9 @@ val lower : Ast.t -> Plan.Logical.t
     - A row literal becomes a row literal plan, which typecheck rejects where an
       operator needs a relation.
     - A relation literal with named rows takes its attributes from its first
-      row, and has no key. The other rows may list the same attributes in any
-      order. Each attribute's type is that of its values across every row: a
-      [T], or a [T?] when some of them are [none].
+      row, and has no declared key. The other rows may list the same attributes
+      in any order. Each attribute's type is that of its values across every
+      row: a [T], or a [T?] when some of them are [none].
     - A relation literal with a heading takes each attribute's type from the
       heading where one is given, and otherwise from its values, as for named
       rows. Its key is the attributes marked [key], if any.

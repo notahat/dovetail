@@ -21,7 +21,7 @@ type t =
       (** [Cross_product { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The
           result row kind is [left]'s attributes followed by [right]'s, with
-          qualifiers preserved, and no key. Cross product preserves the
+          qualifiers preserved, and no declared key. Cross product preserves the
           multiplicity tag, since pairing two rows can only duplicate values
           that the inputs already had. A cross product with a condition becomes
           one of the join operators instead. *)
@@ -58,8 +58,8 @@ type t =
           never an attribute of an enclosing row. {!Typecheck} has made the two
           attributes the same kind. Kind construction matches
           [Nested_loop_join]: [left]'s attributes followed by [right]'s,
-          qualifiers preserved, and no key. Rows come out in the nested loop's
-          order: each left row's matches, in [right]'s order.
+          qualifiers preserved, and no declared key. Rows come out in the nested
+          loop's order: each left row's matches, in [right]'s order.
 
           {!Eval} reads [right] into a hash table keyed on
           [right_join_reference], then streams [left] and looks up each left
@@ -107,7 +107,7 @@ type t =
           optimisations are observable in the plan and in performance, not in
           the result shape.
 
-          The output has no key, matching [Nested_loop_join] and
+          The output has no declared key, matching [Nested_loop_join] and
           [Cross_product]. *)
   | Key_lookup of { table_name : string; key : int64 }
       (** [Key_lookup { table_name; key }] fetches the single row in
@@ -130,7 +130,8 @@ type t =
           right) row pair for which [predicate] holds, executed as a nested loop
           with the right side materialised once and the predicate fused into the
           inner loop. Kind construction matches [Cross_product]: [left]'s
-          attributes followed by [right]'s, qualifiers preserved, and no key.
+          attributes followed by [right]'s, qualifiers preserved, and no
+          declared key.
 
           Per-pair work is the same as [Filter (Cross_product ...)].
           {!Translate} emits it for a join that can be neither an
