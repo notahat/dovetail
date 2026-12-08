@@ -222,7 +222,7 @@ let test_insert_skips_attribute_checks_when_the_source_has_errors () =
       }
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -254,7 +254,7 @@ let test_unknown_table_renders_with_insert_prefix () =
 let test_scan_of_unknown_table_reports_structured_error () =
   let plan : Logical.t = Scan { table_name = "ghost"; written_as = "scan" } in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -264,7 +264,7 @@ let test_scan_of_unknown_table_reports_structured_error () =
 
 let test_unknown_table_renders_with_scan_prefix () =
   let error : Typecheck.error =
-    Scan_unknown_table { operator = "scan"; table_name = "ghost" }
+    Scan_unknown_table { written_as = "scan"; table_name = "ghost" }
   in
   Alcotest.(check string)
     "rendered scan unknown-table error" "scan: unknown table \"ghost\""
@@ -398,7 +398,7 @@ let test_restrict_with_unresolved_attribute_reports_structured_error () =
         {
           attribute_reference = { qualifier = None; name = "missing" };
           scope = [ two_attribute_row_kind ];
-          operator = "restrict";
+          written_as = "restrict";
         };
     ]
   in
@@ -414,7 +414,7 @@ let test_restrict_unknown_attribute_renders_with_restrict_prefix () =
       {
         attribute_reference = { qualifier = None; name = "missing" };
         scope = [ two_attribute_row_kind ];
-        operator = "restrict";
+        written_as = "restrict";
       }
   in
   Alcotest.(check string)
@@ -427,7 +427,7 @@ let test_restrict_qualified_unknown_renders_dotted () =
       {
         attribute_reference = { qualifier = Some "users"; name = "id" };
         scope = [ two_attribute_row_kind ];
-        operator = "restrict";
+        written_as = "restrict";
       }
   in
   Alcotest.(check string)
@@ -489,7 +489,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
                 { name = "id"; kind = Int64; qualifier = Some "right" };
               ];
             ];
-          operator = "restrict";
+          written_as = "restrict";
         };
     ]
   in
@@ -516,7 +516,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
     [
       Compare_kind_mismatch
         {
-          operator = "restrict";
+          written_as = "restrict";
           left = Attribute { qualifier = None; name = "description" };
           left_kind = String;
           right = Literal (Scalar.Int64 1L);
@@ -534,7 +534,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Compare_kind_mismatch
       {
-        operator = "restrict";
+        written_as = "restrict";
         left = Attribute { qualifier = None; name = "description" };
         left_kind = String;
         right = Literal (Scalar.Int64 1L);
@@ -578,7 +578,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
   let expected : Typecheck.error list =
     [
       Ordering_operator_on_unordered_kind
-        { operator = "restrict"; comparison_operator = Greater; kind = Bool };
+        { written_as = "restrict"; comparison_operator = Greater; kind = Bool };
     ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
@@ -591,7 +591,7 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
 let test_ordering_on_bool_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Ordering_operator_on_unordered_kind
-      { operator = "restrict"; comparison_operator = Greater; kind = Bool }
+      { written_as = "restrict"; comparison_operator = Greater; kind = Bool }
   in
   Alcotest.(check string)
     "rendered ordering error"
@@ -669,7 +669,7 @@ let test_restrict_ordering_an_optional_attribute_reports_its_type () =
     [
       Ordering_operator_on_unordered_kind
         {
-          operator = "restrict";
+          written_as = "restrict";
           comparison_operator = Less;
           kind = Optional String;
         };
@@ -692,7 +692,7 @@ let test_ordering_on_an_optional_type_renders_the_type () =
   let error : Typecheck.error =
     Ordering_operator_on_unordered_kind
       {
-        operator = "restrict";
+        written_as = "restrict";
         comparison_operator = Less;
         kind = Optional String;
       }
@@ -776,7 +776,7 @@ let test_restrict_comparing_a_present_attribute_with_none_reports_it () =
     "id = none"
     [
       Compare_present_with_none
-        { operator = "restrict"; expression = id_attribute; kind = Int64 };
+        { written_as = "restrict"; expression = id_attribute; kind = Int64 };
     ]
     (typecheck_errors
        (restrict_phones ~left:id_attribute ~operator:Equal ~right:none))
@@ -784,7 +784,7 @@ let test_restrict_comparing_a_present_attribute_with_none_reports_it () =
 let test_compare_present_with_none_renders_the_type () =
   let error : Typecheck.error =
     Compare_present_with_none
-      { operator = "restrict"; expression = id_attribute; kind = Int64 }
+      { written_as = "restrict"; expression = id_attribute; kind = Int64 }
   in
   Alcotest.(check string)
     "rendered"
@@ -795,15 +795,16 @@ let test_compare_present_with_none_renders_the_type () =
 let test_restrict_comparing_none_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "none = none"
-    [ None_needs_a_type { operator = "restrict" } ]
-    (typecheck_errors (restrict_phones ~left:none ~operator:Equal ~right:none))
+    [ None_needs_a_type { written_as = "restrict" } ]
+    (typecheck_errors
+       (restrict_phones ~left:none ~operator:Equal ~right:none))
 
 let test_none_needs_a_type_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
     "restrict: `none` has no type here; compare it with an optional attribute, \
      or insert it into one"
-    (Typecheck.render (None_needs_a_type { operator = "restrict" }))
+    (Typecheck.render (None_needs_a_type { written_as = "restrict" }))
 
 let test_restrict_ordering_an_optional_attribute_with_none_reports_it () =
   Alcotest.(check error_list_testable)
@@ -811,17 +812,18 @@ let test_restrict_ordering_an_optional_attribute_with_none_reports_it () =
     [
       Ordering_operator_on_unordered_kind
         {
-          operator = "restrict";
+          written_as = "restrict";
           comparison_operator = Less;
           kind = Optional String;
         };
     ]
-    (typecheck_errors (restrict_phones ~left:phone ~operator:Less ~right:none))
+    (typecheck_errors
+       (restrict_phones ~left:phone ~operator:Less ~right:none))
 
 let test_restrict_on_none_alone_reports_it () =
   Alcotest.(check error_list_testable)
     "restrict none"
-    [ None_needs_a_type { operator = "restrict" } ]
+    [ None_needs_a_type { written_as = "restrict" } ]
     (typecheck_errors
        (Restrict
           { input = phones_literal; predicate = none; written_as = "restrict" }))
@@ -829,7 +831,7 @@ let test_restrict_on_none_alone_reports_it () =
 let test_not_none_reports_it () =
   Alcotest.(check error_list_testable)
     "not none"
-    [ None_needs_a_type { operator = "restrict" } ]
+    [ None_needs_a_type { written_as = "restrict" } ]
     (typecheck_errors
        (Restrict
           {
@@ -841,7 +843,7 @@ let test_not_none_reports_it () =
 let test_a_query_of_none_alone_reports_it () =
   Alcotest.(check error_list_testable)
     "none"
-    [ None_needs_a_type { operator = "expression" } ]
+    [ None_needs_a_type { written_as = "expression" } ]
     (typecheck_errors (Expression none))
 
 let test_restrict_on_an_optional_bool_reports_it () =
@@ -865,7 +867,7 @@ let test_restrict_on_an_optional_bool_reports_it () =
     [
       Predicate_not_boolean
         {
-          operator = "restrict";
+          written_as = "restrict";
           expression = active;
           actual_kind = Optional Bool;
         };
@@ -881,7 +883,7 @@ let test_predicate_on_an_optional_bool_renders_a_hint () =
     (Typecheck.render
        (Predicate_not_boolean
           {
-            operator = "restrict";
+            written_as = "restrict";
             expression = Attribute { qualifier = None; name = "active" };
             actual_kind = Optional Bool;
           }))
@@ -919,7 +921,7 @@ let test_a_default_of_none_keeps_the_optional_type () =
     [
       Ordering_operator_on_unordered_kind
         {
-          operator = "restrict";
+          written_as = "restrict";
           comparison_operator = Less;
           kind = Optional String;
         };
@@ -933,7 +935,7 @@ let test_a_default_for_a_present_value_reports_it () =
     "id ?? 0 = 1"
     [
       Default_for_present_value
-        { operator = "restrict"; value = id_attribute; kind = Int64 };
+        { written_as = "restrict"; value = id_attribute; kind = Int64 };
     ]
     (typecheck_errors
        (restrict_phones
@@ -947,12 +949,12 @@ let test_a_default_for_present_value_renders_the_type () =
      used"
     (Typecheck.render
        (Default_for_present_value
-          { operator = "restrict"; value = id_attribute; kind = Int64 }))
+          { written_as = "restrict"; value = id_attribute; kind = Int64 }))
 
 let test_a_default_for_none_reports_it () =
   Alcotest.(check error_list_testable)
     "none ?? \"\" = \"\""
-    [ Default_for_none { operator = "restrict" } ]
+    [ Default_for_none { written_as = "restrict" } ]
     (typecheck_errors
        (restrict_phones
           ~left:(default none empty_string)
@@ -963,7 +965,7 @@ let test_a_default_for_none_renders_a_hint () =
     "rendered"
     "restrict: the left side of `??` is `none`, so the default is always used; \
      write the default on its own"
-    (Typecheck.render (Default_for_none { operator = "restrict" }))
+    (Typecheck.render (Default_for_none { written_as = "restrict" }))
 
 let test_a_default_of_the_wrong_type_reports_it () =
   Alcotest.(check error_list_testable)
@@ -971,7 +973,7 @@ let test_a_default_of_the_wrong_type_reports_it () =
     [
       Default_kind_mismatch
         {
-          operator = "restrict";
+          written_as = "restrict";
           value = phone;
           value_kind = Optional String;
           default = zero;
@@ -988,7 +990,7 @@ let test_a_default_kind_mismatch_renders_both_types () =
     (Typecheck.render
        (Default_kind_mismatch
           {
-            operator = "restrict";
+            written_as = "restrict";
             value = phone;
             value_kind = Optional String;
             default = zero;
@@ -1156,7 +1158,7 @@ let test_restrict_with_non_bool_predicate_reports_structured_error () =
   let expected : Typecheck.error list =
     [
       Predicate_not_boolean
-        { operator = "restrict"; expression = predicate; actual_kind = Int64 };
+        { written_as = "restrict"; expression = predicate; actual_kind = Int64 };
     ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
@@ -1169,7 +1171,7 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Predicate_not_boolean
       {
-        operator = "restrict";
+        written_as = "restrict";
         expression = Attribute { qualifier = None; name = "id" };
         actual_kind = Int64;
       }
@@ -1196,7 +1198,7 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
     [
       Boolean_operand_required
         {
-          operator = "restrict";
+          written_as = "restrict";
           logical_operator = "and";
           operand = left_operand;
           operand_kind = Int64;
@@ -1213,7 +1215,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Boolean_operand_required
       {
-        operator = "restrict";
+        written_as = "restrict";
         logical_operator = "and";
         operand = Attribute { qualifier = None; name = "id" };
         operand_kind = Int64;
@@ -1237,7 +1239,7 @@ let test_restrict_with_non_bool_not_operand_reports_structured_error () =
     [
       Boolean_operand_required
         {
-          operator = "restrict";
+          written_as = "restrict";
           logical_operator = "not";
           operand;
           operand_kind = Int64;
@@ -1254,7 +1256,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
   let error : Typecheck.error =
     Boolean_operand_required
       {
-        operator = "restrict";
+        written_as = "restrict";
         logical_operator = "not";
         operand = Attribute { qualifier = None; name = "id" };
         operand_kind = Int64;
@@ -1270,7 +1272,7 @@ let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
     Typecheck.render
       (Boolean_operand_required
          {
-           operator = "restrict";
+           written_as = "restrict";
            logical_operator;
            operand = Attribute { qualifier = None; name = "active" };
            operand_kind = Optional Bool;
@@ -1303,7 +1305,7 @@ let test_project_with_unresolved_attribute_reports_structured_error () =
         {
           attribute_reference = { qualifier = None; name = "missing" };
           scope = [ two_attribute_row_kind ];
-          operator = "project";
+          written_as = "project";
         };
     ]
   in
@@ -1334,13 +1336,13 @@ let test_project_emits_one_error_per_unresolved_attribute () =
         {
           attribute_reference = { qualifier = None; name = "missing_one" };
           scope = [ two_attribute_row_kind ];
-          operator = "project";
+          written_as = "project";
         };
       Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "missing_two" };
           scope = [ two_attribute_row_kind ];
-          operator = "project";
+          written_as = "project";
         };
     ]
   in
@@ -1368,7 +1370,7 @@ let test_project_with_duplicate_attribute_reports_structured_error () =
     [
       Projection_repeated_attribute
         {
-          operator = "project";
+          written_as = "project";
           attribute_reference = { qualifier = None; name = "id" };
         };
     ]
@@ -1401,7 +1403,7 @@ let test_project_reports_a_qualifier_that_matches_nothing () =
   let expected : Typecheck.error list =
     [
       Projection_unmatched_qualifier
-        { operator = "project"; qualifier = "nosuch" };
+        { written_as = "project"; qualifier = "nosuch" };
     ]
   in
   match Typecheck.typecheck ~schema:orders_schema plan with
@@ -1411,7 +1413,8 @@ let test_project_reports_a_qualifier_that_matches_nothing () =
 
 let test_renders_a_qualifier_that_matches_nothing () =
   let error : Typecheck.error =
-    Projection_unmatched_qualifier { operator = "select"; qualifier = "nosuch" }
+    Projection_unmatched_qualifier
+      { written_as = "select"; qualifier = "nosuch" }
   in
   Alcotest.(check string)
     "rendered" "select: `nosuch.*` matches no attribute"
@@ -1429,7 +1432,7 @@ let test_project_reports_an_attribute_repeated_by_a_qualifier () =
     [
       Projection_repeated_attribute
         {
-          operator = "project";
+          written_as = "project";
           attribute_reference = { qualifier = Some "orders"; name = "id" };
         };
     ]
@@ -1485,7 +1488,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
     [
       Projection_repeated_attribute
         {
-          operator = "project";
+          written_as = "project";
           attribute_reference = { qualifier = None; name = "id" };
         };
     ]
@@ -1500,7 +1503,7 @@ let test_projection_duplicate_renders_with_project_prefix () =
   let error : Typecheck.error =
     Projection_repeated_attribute
       {
-        operator = "project";
+        written_as = "project";
         attribute_reference = { qualifier = None; name = "id" };
       }
   in
@@ -1514,7 +1517,7 @@ let test_project_unknown_attribute_renders_with_project_prefix () =
       {
         attribute_reference = { qualifier = None; name = "missing" };
         scope = [ two_attribute_row_kind ];
-        operator = "project";
+        written_as = "project";
       }
   in
   Alcotest.(check string)
@@ -1847,7 +1850,7 @@ let test_restrict_over_row_input_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Operator_input_wrong_rung { operator = "restrict"; actual = Row } ]
+    [ Operator_input_wrong_rung { written_as = "restrict"; actual = Row } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
@@ -1874,12 +1877,12 @@ let test_restrict_over_type_literal_reports_a_kind_input () =
   | Error errors ->
       Alcotest.(check error_list_testable)
         "restrict over a type"
-        [ Operator_input_wrong_rung { operator = "restrict"; actual = Kind } ]
+        [ Operator_input_wrong_rung { written_as = "restrict"; actual = Kind } ]
         errors
 
 let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
   let error : Typecheck.error =
-    Operator_input_wrong_rung { operator = "restrict"; actual = Row }
+    Operator_input_wrong_rung { written_as = "restrict"; actual = Row }
   in
   Alcotest.(check string)
     "rendered restrict rung error"
@@ -1889,7 +1892,7 @@ let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
 
 let test_wrong_rung_error_calls_a_kind_a_type () =
   let error : Typecheck.error =
-    Operator_input_wrong_rung { operator = "restrict"; actual = Kind }
+    Operator_input_wrong_rung { written_as = "restrict"; actual = Kind }
   in
   Alcotest.(check string)
     "rendered restrict rung error" "restrict: expected a relation, got a type"
@@ -1906,7 +1909,7 @@ let test_project_over_scalar_input_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Operator_input_wrong_rung { operator = "project"; actual = Scalar } ]
+    [ Operator_input_wrong_rung { written_as = "project"; actual = Scalar } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
@@ -1916,7 +1919,7 @@ let test_project_over_scalar_input_reports_structured_error () =
 
 let test_project_input_wrong_rung_renders_with_project_prefix () =
   let error : Typecheck.error =
-    Operator_input_wrong_rung { operator = "project"; actual = Scalar }
+    Operator_input_wrong_rung { written_as = "project"; actual = Scalar }
   in
   Alcotest.(check string)
     "rendered project rung error" "project: expected a relation, got a scalar"
@@ -1932,7 +1935,7 @@ let test_cross_product_over_row_input_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
+    [ Operator_input_wrong_rung { written_as = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
@@ -1942,7 +1945,7 @@ let test_cross_product_over_row_input_reports_structured_error () =
 
 let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
   let error : Typecheck.error =
-    Operator_input_wrong_rung { operator = "cross"; actual = Row }
+    Operator_input_wrong_rung { written_as = "cross"; actual = Row }
   in
   Alcotest.(check string)
     "rendered cross product rung error"
@@ -1963,7 +1966,7 @@ let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
     [
       Cross_product_shared_attributes
         {
-          operator = "cross";
+          written_as = "cross";
           attributes = [ "orders.id"; "orders.description"; "orders.amount" ];
         };
     ]
@@ -1977,7 +1980,7 @@ let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
 let test_cross_product_shared_attributes_renders_each_attribute () =
   let error : Typecheck.error =
     Cross_product_shared_attributes
-      { operator = "cross"; attributes = [ "orders.id"; "orders.amount" ] }
+      { written_as = "cross"; attributes = [ "orders.id"; "orders.amount" ] }
   in
   Alcotest.(check string)
     "rendered shared attributes error"
@@ -2010,7 +2013,7 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
+    [ Operator_input_wrong_rung { written_as = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~schema:orders_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
@@ -2062,7 +2065,7 @@ let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
       }
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2159,7 +2162,7 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
               { name = "id"; kind = Int64; qualifier = Some "right" };
             ];
           ];
-        operator = "restrict";
+        written_as = "restrict";
       }
   in
   Alcotest.(check string)
@@ -2175,7 +2178,7 @@ let test_unresolved_attribute_in_an_enclosing_row_renders_the_qualify_hint () =
       {
         attribute_reference = { qualifier = None; name = "email" };
         scope = [ two_attribute_row_kind; enclosing_row_kind ];
-        operator = "restrict";
+        written_as = "restrict";
       }
   in
   Alcotest.(check string)
@@ -2252,7 +2255,7 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
         {
           attribute_reference = { qualifier = None; name = "email" };
           scope = [ purchases_row_kind; users_row_kind ];
-          operator = "restrict";
+          written_as = "restrict";
         };
     ]
   in
@@ -2266,7 +2269,7 @@ let test_exists_reports_errors_inside_its_subquery () =
     users_where_exists (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "missing" } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2276,7 +2279,7 @@ let test_exists_reports_errors_inside_its_subquery () =
 let test_exists_over_a_row_reports_structured_error () =
   let plan = users_where_exists id_row_literal in
   let expected : Typecheck.error list =
-    [ Subquery_wrong_rung { function_name = "exists"; actual = Row } ]
+    [ Subquery_wrong_rung { written_as = "exists"; actual = Row } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_wrong_rung error"
@@ -2285,7 +2288,7 @@ let test_exists_over_a_row_reports_structured_error () =
 
 let test_exists_input_wrong_rung_renders_with_exists_prefix () =
   let error : Typecheck.error =
-    Subquery_wrong_rung { function_name = "exists"; actual = Row }
+    Subquery_wrong_rung { written_as = "exists"; actual = Row }
   in
   Alcotest.(check string)
     "rendered exists rung error"
@@ -2296,7 +2299,7 @@ let test_exists_input_wrong_rung_renders_with_exists_prefix () =
 let test_exists_over_a_drop_reports_a_write () =
   let plan = users_where_exists (Drop_table { table_name = "purchases" }) in
   let expected : Typecheck.error list =
-    [ Subquery_writes { function_name = "exists" } ]
+    [ Subquery_writes { written_as = "exists" } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
@@ -2307,7 +2310,7 @@ let test_exists_subquery_writes_renders_with_exists_prefix () =
   Alcotest.(check string)
     "rendered exists write error"
     "exists: a subquery can't insert, create or drop"
-    (Typecheck.render (Subquery_writes { function_name = "exists" }))
+    (Typecheck.render (Subquery_writes { written_as = "exists" }))
 
 (* [users | restrict <value> in (subquery)]. *)
 let users_where_in ~value subquery : Logical.t =
@@ -2334,7 +2337,7 @@ let test_in_looking_for_none_among_present_values_reports_it () =
     [
       Compare_present_with_none
         {
-          operator = "in";
+          written_as = "in";
           expression = Attribute { qualifier = None; name = "user_id" };
           kind = Int64;
         };
@@ -2350,7 +2353,7 @@ let test_in_over_a_drop_reports_a_write_naming_in () =
       (Drop_table { table_name = "purchases" })
   in
   let expected : Typecheck.error list =
-    [ Subquery_writes { function_name = "in" } ]
+    [ Subquery_writes { written_as = "in" } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
@@ -2369,7 +2372,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
         {
           attribute_reference = { qualifier = None; name = "bogus" };
           scope = [ users_row_kind ];
-          operator = "restrict";
+          written_as = "restrict";
         };
     ]
   in
@@ -2397,7 +2400,7 @@ let test_in_reports_a_subquery_with_two_attributes () =
       (Scan { table_name = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Subquery_attribute_count { function_name = "in"; count = 2 } ]
+    [ Subquery_attribute_count { written_as = "in"; count = 2 } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
@@ -2409,7 +2412,7 @@ let test_in_attribute_count_renders_with_in_prefix () =
     "rendered attribute count error"
     "in: expected a subquery with one attribute, got 2"
     (Typecheck.render
-       (Subquery_attribute_count { function_name = "in"; count = 2 }))
+       (Subquery_attribute_count { written_as = "in"; count = 2 }))
 
 let test_in_reports_a_value_of_another_type () =
   let value : Logical.t Expression.t =
@@ -2454,7 +2457,7 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
       (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "missing" } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2481,7 +2484,7 @@ let test_only_over_a_drop_reports_a_write_naming_only () =
     users_where_equals_only "id" (Drop_table { table_name = "purchases" })
   in
   let expected : Typecheck.error list =
-    [ Subquery_writes { function_name = "only" } ]
+    [ Subquery_writes { written_as = "only" } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_writes error"
@@ -2502,7 +2505,7 @@ let test_only_reports_a_subquery_with_two_attributes () =
       (Scan { table_name = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
+    [ Subquery_attribute_count { written_as = "only"; count = 2 } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
@@ -2515,7 +2518,7 @@ let test_only_has_the_type_of_its_attribute () =
     [
       Compare_kind_mismatch
         {
-          operator = "restrict";
+          written_as = "restrict";
           left = Attribute { qualifier = None; name = "email" };
           left_kind = String;
           right = Only (purchases_projected "user_id");
@@ -2534,7 +2537,7 @@ let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
       (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "missing" } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -2574,7 +2577,7 @@ let test_expression_has_no_attributes_in_scope () =
         {
           attribute_reference = { qualifier = None; name = "x" };
           scope = [];
-          operator = "expression";
+          written_as = "expression";
         };
     ]
   in
@@ -2598,7 +2601,7 @@ let test_expression_checks_its_subqueries () =
     Expression (Only (Scan { table_name = "purchases"; written_as = "scan" }))
   in
   let expected : Typecheck.error list =
-    [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
+    [ Subquery_attribute_count { written_as = "only"; count = 2 } ]
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
   | Ok _ -> Alcotest.fail "expected a Subquery_attribute_count error"
@@ -2619,7 +2622,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
         {
           attribute_reference = { qualifier = None; name = "x" };
           scope = [];
-          operator = "expression";
+          written_as = "expression";
         };
       Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar };
     ]
@@ -2960,7 +2963,7 @@ let unknown_attribute_error : Typecheck.error =
     {
       attribute_reference = { qualifier = None; name = "nosuch" };
       scope = [ users_kind.row_kind ];
-      operator = "project";
+      written_as = "project";
     }
 
 let test_restrict_over_a_project_of_an_unknown_attribute_reports_only_that () =
@@ -3000,7 +3003,7 @@ let test_restrict_over_a_project_with_duplicate_attributes_reports_only_that ()
     [
       Projection_repeated_attribute
         {
-          operator = "project";
+          written_as = "project";
           attribute_reference = { qualifier = Some "users"; name = "id" };
         };
     ]
@@ -3032,7 +3035,7 @@ let test_restrict_over_an_unknown_table_reports_only_that () =
       (Scan { table_name = "ghost"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -3051,7 +3054,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
       }
   in
   let expected : Typecheck.error list =
-    [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
+    [ Scan_unknown_table { written_as = "scan"; table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an unknown table error"
@@ -3074,7 +3077,7 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
+    [ Operator_input_wrong_rung { written_as = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
@@ -3356,8 +3359,8 @@ let () =
         [
           Alcotest.test_case "kind mismatch produces a structured error" `Quick
             test_restrict_with_compare_kind_mismatch_reports_structured_error;
-          Alcotest.test_case "kind mismatch renders with operator prefix" `Quick
-            test_compare_kind_mismatch_renders_with_operator_prefix;
+          Alcotest.test_case "kind mismatch renders with operator prefix"
+            `Quick test_compare_kind_mismatch_renders_with_operator_prefix;
           Alcotest.test_case "ordering on Bool produces a structured error"
             `Quick test_restrict_with_ordering_on_bool_reports_structured_error;
           Alcotest.test_case "ordering error renders with operator prefix"
@@ -3386,8 +3389,9 @@ let () =
           Alcotest.test_case "non-Bool predicate produces a structured error"
             `Quick
             test_restrict_with_non_bool_predicate_reports_structured_error;
-          Alcotest.test_case "predicate-kind error renders with operator prefix"
-            `Quick test_predicate_not_boolean_renders_with_operator_prefix;
+          Alcotest.test_case
+            "predicate-kind error renders with operator prefix" `Quick
+            test_predicate_not_boolean_renders_with_operator_prefix;
         ] );
       ( "boolean operand kind",
         [

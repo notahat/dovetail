@@ -179,8 +179,10 @@ Flagged by four of the six reviewers.
 - [ ] "key" covers relation keys, hash-join attributes
   (`Hash_join.left_key_reference`, `Eval_hash_join.resolve_key_position`)
   and LMDB keys (`Engine.put ~key`).
-- [ ] The user-facing operator label has five names: `written_as`,
-  `operator`, `function_name`, `context`, `error_prefix`.
+- [x] The user-facing operator label has five names: `written_as`,
+  `operator`, `function_name`, `context`, `error_prefix`. Now `written_as`,
+  except `error_prefix`, which holds a whole composed prefix such as
+  `insert: into "orders"`, not the operator's spelling.
 - [ ] About 16 `Typecheck_error` fields are `attribute : string` or
   `attributes : string list`; they hold names, so `attribute_name`.
 - [ ] `Expression.Attribute`, `Expression.attributes` and
@@ -205,7 +207,7 @@ Flagged by four of the six reviewers.
   strings while every other `format` is a printer; `env` in two test
   labels; "catalog cursor order" vs "byte-sorted by table name".
 - [ ] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
-  join attribute vs key, `written_as`, environment vs database.
+  environment vs database. (Join attribute vs key and `written_as` are done.)
 
 ### 8. Placement and modules (P3, P7)
 
@@ -318,8 +320,9 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
   - [x] `Frontend.Heading` to `Section_title`.
   - [x] `Hash_join`'s key fields to `left_join_reference` and
     `right_join_reference`.
-- [ ] **One name for the user-facing operator label:** `written_as`,
-  replacing `operator`, `function_name`, `context` and `error_prefix`.
+- [x] **One name for the user-facing operator label:** `written_as`,
+  replacing `operator`, `function_name` and `context`. `error_prefix` keeps
+  its name: it is a different thing (see section 7).
 - [ ] **Placement.** Move `Eval_type_op`'s kind derivation into `Physical`
   (`TODO(kind-of-uniform)`). `Sql_table` stays in `frontend`;
   `layering.md` says why.
@@ -333,6 +336,6 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 5. [x] `CLAUDE.md` rules from the decisions, with the `dovetail:` prefix for
    command-line errors.
 6. [x] The six renames, one commit each.
-7. `written_as` for the operator label.
+7. [x] `written_as` for the operator label.
 8. Kind derivation from `Eval_type_op` into `Physical`.
 9. The rest of sections 7–10.

@@ -21,22 +21,22 @@ type t =
   | Unresolved_attribute of {
       attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
-      operator : string;
+      written_as : string;
     }
   | Compare_present_with_none of {
-      operator : string;
+      written_as : string;
       expression : Logical.t Expression.t;
       kind : Scalar.kind;
     }
-  | None_needs_a_type of { operator : string }
+  | None_needs_a_type of { written_as : string }
   | Default_for_present_value of {
-      operator : string;
+      written_as : string;
       value : Logical.t Expression.t;
       kind : Scalar.kind;
     }
-  | Default_for_none of { operator : string }
+  | Default_for_none of { written_as : string }
   | Default_kind_mismatch of {
-      operator : string;
+      written_as : string;
       value : Logical.t Expression.t;
       value_kind : Scalar.kind;
       default : Logical.t Expression.t;
@@ -44,32 +44,35 @@ type t =
     }
   | Row_literal_none_needs_a_type of { attribute : string }
   | Compare_kind_mismatch of {
-      operator : string;
+      written_as : string;
       left : Logical.t Expression.t;
       left_kind : Scalar.kind;
       right : Logical.t Expression.t;
       right_kind : Scalar.kind;
     }
   | Boolean_operand_required of {
-      operator : string;
+      written_as : string;
       logical_operator : string;
       operand : Logical.t Expression.t;
       operand_kind : Scalar.kind;
     }
   | Predicate_not_boolean of {
-      operator : string;
+      written_as : string;
       expression : Logical.t Expression.t;
       actual_kind : Scalar.kind;
     }
-  | Scan_unknown_table of { operator : string; table_name : string }
+  | Scan_unknown_table of { written_as : string; table_name : string }
   | Insert_unknown_table of { table_name : string }
   | Drop_table_unknown of { table_name : string }
   | Create_table_already_exists of { table_name : string }
   | Projection_repeated_attribute of {
-      operator : string;
+      written_as : string;
       attribute_reference : Row.attribute_reference;
     }
-  | Projection_unmatched_qualifier of { operator : string; qualifier : string }
+  | Projection_unmatched_qualifier of {
+      written_as : string;
+      qualifier : string;
+    }
   | Relation_literal_unexpected_none of {
       row_index : int;
       attribute : string;
@@ -120,10 +123,13 @@ type t =
     }
   | Requalify_repeated_attribute of { qualifier : string; attribute : string }
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
-  | Operator_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
-  | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
-  | Subquery_writes of { function_name : string }
-  | Subquery_attribute_count of { function_name : string; count : int }
+  | Operator_input_wrong_rung of {
+      written_as : string;
+      actual : Plan_kind.rung;
+    }
+  | Subquery_wrong_rung of { written_as : string; actual : Plan_kind.rung }
+  | Subquery_writes of { written_as : string }
+  | Subquery_attribute_count of { written_as : string; count : int }
   | In_kind_mismatch of {
       value : Logical.t Expression.t;
       value_kind : Scalar.kind;
@@ -131,7 +137,7 @@ type t =
       attribute_kind : Scalar.kind;
     }
   | Cross_product_shared_attributes of {
-      operator : string;
+      written_as : string;
       attributes : string list;
     }
   | Create_table_source_wrong_rung of {
@@ -139,7 +145,7 @@ type t =
       actual : Plan_kind.rung;
     }
   | Ordering_operator_on_unordered_kind of {
-      operator : string;
+      written_as : string;
       comparison_operator : Expression.comparison_operator;
       kind : Scalar.kind;
     }
@@ -228,7 +234,7 @@ let render = function
       Printf.sprintf
         "insert: into %S: two attributes named %S; project or rename one"
         table_name attribute
-  | Unresolved_attribute { attribute_reference; scope; operator } ->
+  | Unresolved_attribute { attribute_reference; scope; written_as } ->
       let detail =
         match Row.find_in_scope scope attribute_reference with
         | Error message -> message
@@ -236,32 +242,32 @@ let render = function
            fail the same way at render time. *)
         | Ok _ -> assert false
       in
-      Printf.sprintf "%s: %s" operator detail
-  | Compare_present_with_none { operator; expression; kind } ->
+      Printf.sprintf "%s: %s" written_as detail
+  | Compare_present_with_none { written_as; expression; kind } ->
       Format.asprintf
         "%s: `%a` is %s, which is never `none`, so comparing it with `none` is \
          always false"
-        operator Expression.format expression
+        written_as Expression.format expression
         (Scalar.kind_to_string kind)
-  | None_needs_a_type { operator } ->
+  | None_needs_a_type { written_as } ->
       Printf.sprintf
         "%s: `none` has no type here; compare it with an optional attribute, \
          or insert it into one"
-        operator
-  | Default_for_present_value { operator; value; kind } ->
+        written_as
+  | Default_for_present_value { written_as; value; kind } ->
       Format.asprintf
         "%s: `%a` is %s, which is never `none`, so its default is never used"
-        operator Expression.format value
+        written_as Expression.format value
         (Scalar.kind_to_string kind)
-  | Default_for_none { operator } ->
+  | Default_for_none { written_as } ->
       Printf.sprintf
         "%s: the left side of `??` is `none`, so the default is always used; \
          write the default on its own"
-        operator
-  | Default_kind_mismatch { operator; value; value_kind; default; default_kind }
-    ->
+        written_as
+  | Default_kind_mismatch
+      { written_as; value; value_kind; default; default_kind } ->
       Format.asprintf "%s: can't use `%a` (%s) as a default for `%a` (%s)"
-        operator Expression.format default
+        written_as Expression.format default
         (Scalar.kind_to_string default_kind)
         Expression.format value
         (Scalar.kind_to_string value_kind)
@@ -270,39 +276,39 @@ let render = function
         "row literal: %S is `none`, which has no type here; a row literal \
          gives `none` a type only when it's inserted into a table"
         attribute
-  | Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ->
-      Format.asprintf "%s: can't compare `%a` (%s) with `%a` (%s)" operator
+  | Compare_kind_mismatch { written_as; left; left_kind; right; right_kind } ->
+      Format.asprintf "%s: can't compare `%a` (%s) with `%a` (%s)" written_as
         Expression.format left
         (Scalar.kind_to_string left_kind)
         Expression.format right
         (Scalar.kind_to_string right_kind)
   | Boolean_operand_required
-      { operator; logical_operator; operand; operand_kind } ->
+      { written_as; logical_operator; operand; operand_kind } ->
       let required =
         if logical_operator = "not" then "a bool operand" else "bool operands"
       in
-      Printf.sprintf "%s: `%s` requires %s: %s is %s%s" operator
+      Printf.sprintf "%s: `%s` requires %s: %s is %s%s" written_as
         logical_operator required
         (describe_expression operand)
         (Scalar.kind_to_string operand_kind)
         (default_hint operand_kind)
-  | Predicate_not_boolean { operator; expression = _; actual_kind } ->
-      Printf.sprintf "%s: predicate position requires bool, got %s%s" operator
+  | Predicate_not_boolean { written_as; expression = _; actual_kind } ->
+      Printf.sprintf "%s: predicate position requires bool, got %s%s" written_as
         (Scalar.kind_to_string actual_kind)
         (default_hint actual_kind)
-  | Scan_unknown_table { operator; table_name } ->
-      Printf.sprintf "%s: unknown table %S" operator table_name
+  | Scan_unknown_table { written_as; table_name } ->
+      Printf.sprintf "%s: unknown table %S" written_as table_name
   | Insert_unknown_table { table_name } ->
       Printf.sprintf "insert: into %S: unknown table" table_name
   | Drop_table_unknown { table_name } ->
       Printf.sprintf "drop: %S: unknown table" table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
-  | Projection_repeated_attribute { operator; attribute_reference } ->
-      Printf.sprintf "%s: attribute %S appears twice" operator
+  | Projection_repeated_attribute { written_as; attribute_reference } ->
+      Printf.sprintf "%s: attribute %S appears twice" written_as
         (Row.format_attribute_reference attribute_reference)
-  | Projection_unmatched_qualifier { operator; qualifier } ->
-      Printf.sprintf "%s: `%s.*` matches no attribute" operator qualifier
+  | Projection_unmatched_qualifier { written_as; qualifier } ->
+      Printf.sprintf "%s: `%s.*` matches no attribute" written_as qualifier
   | Relation_literal_unexpected_none { row_index; attribute; expected } ->
       Printf.sprintf
         "relation literal: row %d: attribute %S expects %s, got `none`"
@@ -364,33 +370,33 @@ let render = function
   | Insert_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "insert: into %S: expected a relation or row, got %s"
         table_name (render_rung actual)
-  | Operator_input_wrong_rung { operator; actual } ->
-      operator ^ ": " ^ render_relation_expected actual
-  | Subquery_wrong_rung { function_name; actual } ->
-      function_name ^ ": " ^ render_relation_expected actual
-  | Subquery_writes { function_name } ->
-      Printf.sprintf "%s: a subquery can't insert, create or drop" function_name
-  | Subquery_attribute_count { function_name; count } ->
+  | Operator_input_wrong_rung { written_as; actual } ->
+      written_as ^ ": " ^ render_relation_expected actual
+  | Subquery_wrong_rung { written_as; actual } ->
+      written_as ^ ": " ^ render_relation_expected actual
+  | Subquery_writes { written_as } ->
+      Printf.sprintf "%s: a subquery can't insert, create or drop" written_as
+  | Subquery_attribute_count { written_as; count } ->
       Printf.sprintf "%s: expected a subquery with one attribute, got %d"
-        function_name count
+        written_as count
   | In_kind_mismatch { value; value_kind; attribute; attribute_kind } ->
       Format.asprintf "in: can't look for `%a` (%s) among %S (%s)"
         Expression.format value
         (Scalar.kind_to_string value_kind)
         attribute
         (Scalar.kind_to_string attribute_kind)
-  | Cross_product_shared_attributes { operator; attributes } ->
+  | Cross_product_shared_attributes { written_as; attributes } ->
       Printf.sprintf
         "%s: both sides have %s; use `as` to give one side another qualifier"
-        operator
+        written_as
         (String.concat ", " (List.map (Printf.sprintf "%S") attributes))
   | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: %s" table_name
         (render_relation_expected actual)
-  | Ordering_operator_on_unordered_kind { operator; comparison_operator; kind }
-    ->
+  | Ordering_operator_on_unordered_kind
+      { written_as; comparison_operator; kind } ->
       Printf.sprintf "%s: ordering operator `%s` is not defined for %s%s"
-        operator
+        written_as
         (render_comparison_operator comparison_operator)
         (Scalar.kind_to_string kind)
         (default_hint kind)

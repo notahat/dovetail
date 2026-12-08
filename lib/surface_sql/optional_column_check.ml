@@ -2,8 +2,8 @@ open Dovetail_core
 module Plan = Dovetail_plan
 
 (* Fail if [reference], resolved in [row_kind], is an optional column, with
-   [operator] as the error's prefix. *)
-let check_column ~schema ~operator row_kind
+   [written_as] as the error's prefix. *)
+let check_column ~schema ~written_as row_kind
     (reference : Row.attribute_reference) =
   match
     Plan.Plan_kind.expression_kind ~schema ~scope:[ row_kind ]
@@ -14,19 +14,19 @@ let check_column ~schema ~operator row_kind
         (Printf.sprintf
            "%s: %S is %s, which may be missing, and SQL's handling of missing \
             values isn't supported yet"
-           operator
+           written_as
            (Row.format_attribute_reference reference)
            (Scalar.kind_to_string kind))
   | Of_kind _ | Untyped_none | Unknown -> ()
 
 (* Check each column [predicate] names against [row_kind], the kind of the
-   rows it filters. [operator] is the prefix for an error. *)
-let rec check_predicate ~schema ~operator row_kind (predicate : _ Expression.t)
-    =
-  let check_predicate = check_predicate ~schema ~operator row_kind in
+   rows it filters. [written_as] is the prefix for an error. *)
+let rec check_predicate ~schema ~written_as row_kind
+    (predicate : _ Expression.t) =
+  let check_predicate = check_predicate ~schema ~written_as row_kind in
   match predicate with
   | Literal _ -> ()
-  | Attribute reference -> check_column ~schema ~operator row_kind reference
+  | Attribute reference -> check_column ~schema ~written_as row_kind reference
   | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
       check_predicate left;
       check_predicate right
@@ -45,7 +45,7 @@ let rec check ~schema (plan : Plan.Logical.t) =
   | Restrict { input; predicate; written_as } ->
       check ~schema input;
       let input_kind = Plan.Plan_kind.derive_relation ~schema input in
-      check_predicate ~schema ~operator:written_as input_kind.row_kind predicate
+      check_predicate ~schema ~written_as input_kind.row_kind predicate
   | Relation_literal _ | Insert _ | Type_of _ | Expression _ | Drop_table _
   | Create_table _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Tables ->

@@ -114,6 +114,12 @@ the wrong stage's name finds nothing.
   key, and `Key_lookup_join` probes its inner table by key once per outer
   row. Neither uses an index: there are no user indexes yet
   (`docs/index-roadmap.md`).
+- **`written_as`.** How the user wrote an operator or function, such as
+  `where` or `restrict` for one `Logical.Restrict`. Logical nodes carry it,
+  and typecheck and lowering errors use it as their prefix, so an error names
+  what the user typed rather than the plan node. `Row_writer`'s
+  `error_prefix` is different: a whole composed prefix such as
+  `insert: into "orders"`.
 - **Join attribute vs key.** A `Hash_join` matches rows on one attribute from
   each side, its join attributes (`left_join_reference`,
   `right_join_reference`), which need not be either side's key. A

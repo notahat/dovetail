@@ -5,7 +5,7 @@ type error = Typecheck_error.t
 
 let render = Typecheck_error.render
 
-(* Whether [operator] compares by order rather than by equality. Ordering
+(* Whether an operator compares by order rather than by equality. Ordering
    operators have a meaningful result only on kinds with a natural order. An
    optional kind has none, since any place for a missing value in the order
    would be a guess. *)
@@ -19,8 +19,8 @@ let is_ordered_kind : Scalar.kind -> bool = function
 
 (* A cross product's two sides must not share an attribute: the result would
    have two attributes with the same qualifier and name, which no reference
-   could tell apart. [operator] becomes the error's user-facing prefix. *)
-let check_shared_attributes ~operator ~left_row_kind ~right_row_kind =
+   could tell apart. [written_as] becomes the error's user-facing prefix. *)
+let check_shared_attributes ~written_as ~left_row_kind ~right_row_kind =
   match
     List.filter (Plan_kind.has_same_attribute left_row_kind) right_row_kind
   with
@@ -29,33 +29,33 @@ let check_shared_attributes ~operator ~left_row_kind ~right_row_kind =
       [
         Cross_product_shared_attributes
           {
-            operator;
+            written_as;
             attributes = List.map Row.format_attribute_name shared_attributes;
           };
       ]
 
 (* An ordering error when [comparison_operator] orders and one of [kinds]
    has no order, naming the first such kind. *)
-let check_ordering ~operator ~comparison_operator kinds : error list =
+let check_ordering ~written_as ~comparison_operator kinds : error list =
   if not (is_ordering_operator comparison_operator) then []
   else
     match List.find_opt (fun kind -> not (is_ordered_kind kind)) kinds with
     | Some kind ->
         [
           Ordering_operator_on_unordered_kind
-            { operator; comparison_operator; kind };
+            { written_as; comparison_operator; kind };
         ]
     | None -> []
 
 (* Errors in comparing [none] with [expression], of kind [kind]: the
    comparison is only meaningful when [kind] is optional, and an ordering
    operator is then still an error, as for any optional kind. *)
-let check_compare_with_none ~operator ~comparison_operator ~expression kind :
+let check_compare_with_none ~written_as ~comparison_operator ~expression kind :
     error list =
   match (kind : Scalar.kind) with
-  | Optional _ -> check_ordering ~operator ~comparison_operator [ kind ]
+  | Optional _ -> check_ordering ~written_as ~comparison_operator [ kind ]
   | Int64 | String | Bool ->
-      [ Compare_present_with_none { operator; expression; kind } ]
+      [ Compare_present_with_none { written_as; expression; kind } ]
 
 (* Errors specific to a single [Compare] node: whether the two operand
    sub-expressions' kinds can be compared, then, for an ordering operator,
@@ -63,48 +63,50 @@ let check_compare_with_none ~operator ~comparison_operator ~expression kind :
    Skips the ordering check when the mismatch error has already fired, to
    avoid noise atop noise. A [none] takes its kind from the other side, so
    that side must be optional, and two [none]s have no kind between them. *)
-let check_compare ~schema ~operator ~scope ~left ~comparison_operator ~right :
+let check_compare ~schema ~written_as ~scope ~left ~comparison_operator ~right :
     error list =
   match
     ( Plan_kind.expression_kind ~schema ~scope left,
       Plan_kind.expression_kind ~schema ~scope right )
   with
   | Unknown, _ | _, Unknown -> []
-  | Untyped_none, Untyped_none -> [ None_needs_a_type { operator } ]
+  | Untyped_none, Untyped_none -> [ None_needs_a_type { written_as } ]
   | Untyped_none, Of_kind kind ->
-      check_compare_with_none ~operator ~comparison_operator ~expression:right
+      check_compare_with_none ~written_as ~comparison_operator ~expression:right
         kind
   | Of_kind kind, Untyped_none ->
-      check_compare_with_none ~operator ~comparison_operator ~expression:left
+      check_compare_with_none ~written_as ~comparison_operator ~expression:left
         kind
   | Of_kind left_kind, Of_kind right_kind ->
       if Scalar.comparable left_kind right_kind then
-        check_ordering ~operator ~comparison_operator [ left_kind; right_kind ]
+        check_ordering ~written_as ~comparison_operator
+          [ left_kind; right_kind ]
       else
         [
-          Compare_kind_mismatch { operator; left; left_kind; right; right_kind };
+          Compare_kind_mismatch
+            { written_as; left; left_kind; right; right_kind };
         ]
 
 (* Errors specific to a single [value ?? default] node: [value] must be
    optional, and [default] must fit it, by being of the same kind, that kind
    made optional, or [none]. A side of unknown kind has been reported
    already. *)
-let check_default ~schema ~operator ~scope ~value ~default : error list =
+let check_default ~schema ~written_as ~scope ~value ~default : error list =
   match
     ( Plan_kind.expression_kind ~schema ~scope value,
       Plan_kind.expression_kind ~schema ~scope default )
   with
   | Unknown, _ | _, Unknown -> []
-  | Untyped_none, _ -> [ Default_for_none { operator } ]
+  | Untyped_none, _ -> [ Default_for_none { written_as } ]
   | Of_kind (Optional _), Untyped_none -> []
   | Of_kind (Optional _ as value_kind), Of_kind default_kind ->
       if Scalar.accepts ~expected:value_kind default_kind then []
       else
         [
           Default_kind_mismatch
-            { operator; value; value_kind; default; default_kind };
+            { written_as; value; value_kind; default; default_kind };
         ]
-  | Of_kind kind, _ -> [ Default_for_present_value { operator; value; kind } ]
+  | Of_kind kind, _ -> [ Default_for_present_value { written_as; value; kind } ]
 
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
    kind [Bool]. Emits at most one [Boolean_operand_required], or
@@ -112,32 +114,32 @@ let check_default ~schema ~operator ~scope ~value ~default : error list =
    determined, such as for an unresolved [Attribute], skips the check: another
    error already covers the operand, and speculating about the missing kind
    would be noise. *)
-let check_boolean_operand ~schema ~operator ~logical_operator ~scope operand :
+let check_boolean_operand ~schema ~written_as ~logical_operator ~scope operand :
     error list =
   match Plan_kind.expression_kind ~schema ~scope operand with
   | Of_kind Scalar.Bool | Unknown -> []
-  | Untyped_none -> [ None_needs_a_type { operator } ]
+  | Untyped_none -> [ None_needs_a_type { written_as } ]
   | Of_kind operand_kind ->
       [
         Boolean_operand_required
-          { operator; logical_operator; operand; operand_kind };
+          { written_as; logical_operator; operand; operand_kind };
       ]
 
 (* Check that the top expression in a predicate position has scalar kind
    [Bool]. Emits at most one error. As with {!check_boolean_operand}, an
    unknown kind skips the check. A [bool?] isn't [Bool], so it's not a
    predicate. *)
-let check_predicate_kind ~schema ~operator ~scope expression : error list =
+let check_predicate_kind ~schema ~written_as ~scope expression : error list =
   match Plan_kind.expression_kind ~schema ~scope expression with
   | Of_kind Scalar.Bool | Unknown -> []
-  | Untyped_none -> [ None_needs_a_type { operator } ]
+  | Untyped_none -> [ None_needs_a_type { written_as } ]
   | Of_kind actual_kind ->
-      [ Predicate_not_boolean { operator; expression; actual_kind } ]
+      [ Predicate_not_boolean { written_as; expression; actual_kind } ]
 
 (* A whole query that is a bare [none] has nothing to give it a kind. *)
 let check_whole_query_kind ~schema expression : error list =
   match Plan_kind.expression_kind ~schema ~scope:[] expression with
-  | Untyped_none -> [ None_needs_a_type { operator = "expression" } ]
+  | Untyped_none -> [ None_needs_a_type { written_as = "expression" } ]
   | Of_kind _ | Unknown -> []
 
 (* Walk a projection's result attributes, [result_row_kind], left-to-right,
@@ -147,18 +149,18 @@ let check_whole_query_kind ~schema expression : error list =
    ([name, users.name]) and a rename onto another attribute
    ([id, name as id]), and allows one attribute under two names
    ([id, id as other]). *)
-let check_duplicate_attributes ~operator (result_row_kind : Row.kind) :
+let check_duplicate_attributes ~written_as (result_row_kind : Row.kind) :
     error list =
   List.map
     (fun attribute_reference ->
-      Projection_repeated_attribute { operator; attribute_reference })
+      Projection_repeated_attribute { written_as; attribute_reference })
     (Repeats.find (List.map Row.reference_of_attribute result_row_kind))
 
 (* For each attribute reference [references] holds, emit an
    [Unresolved_attribute] error when it does not resolve to exactly one
-   attribute of [row_kind]. [operator] becomes the error's user-facing
+   attribute of [row_kind]. [written_as] becomes the error's user-facing
    prefix. Used for the bare attribute-reference lists projections carry. *)
-let check_attribute_references ~operator ~row_kind references : error list =
+let check_attribute_references ~written_as ~row_kind references : error list =
   List.filter_map
     (fun reference ->
       match Row.find_attribute row_kind reference with
@@ -169,32 +171,34 @@ let check_attribute_references ~operator ~row_kind references : error list =
                {
                  attribute_reference = reference;
                  scope = [ row_kind ];
-                 operator;
+                 written_as;
                }))
     references
 
 (* Errors in projecting [entries] from a relation of kind [input_kind]: each
    qualifier asked for in full must match an attribute, each attribute must
-   resolve, and the result must not repeat an attribute. [operator] becomes
+   resolve, and the result must not repeat an attribute. [written_as] becomes
    the errors' user-facing prefix. [Projection.result_kind] needs every
    reference to resolve, so the result is only checked for repeats when they
    all do. *)
-let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
+let check_project ~written_as ~(input_kind : Relation.kind) entries : error list
+    =
   let qualifier_errors =
     List.map
-      (fun qualifier -> Projection_unmatched_qualifier { operator; qualifier })
+      (fun qualifier ->
+        Projection_unmatched_qualifier { written_as; qualifier })
       (Projection.unmatched_qualifiers input_kind.row_kind entries)
   in
   let attributes = Projection.expand input_kind.row_kind entries in
   match
     qualifier_errors
-    @ check_attribute_references ~operator ~row_kind:input_kind.row_kind
+    @ check_attribute_references ~written_as ~row_kind:input_kind.row_kind
         (Projection.references attributes)
   with
   | _ :: _ as errors -> errors
   | [] ->
       let result_kind = Projection.result_kind input_kind attributes in
-      check_duplicate_attributes ~operator result_kind.row_kind
+      check_duplicate_attributes ~written_as result_kind.row_kind
 
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. [enclosing] holds the row kinds around
@@ -203,10 +207,10 @@ let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
 let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
     error list =
   match plan with
-  | Scan { table_name; written_as = operator } -> (
+  | Scan { table_name; written_as } -> (
       match Schema.find_kind schema table_name with
       | Some _ -> []
-      | None -> [ Scan_unknown_table { operator; table_name } ])
+      | None -> [ Scan_unknown_table { written_as; table_name } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
   (* A row literal as an insert's source is checked by [Insert_check], which
@@ -226,7 +230,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
   (* Evaluation reads a whole query that is an expression outside any row,
      so no names are in scope. *)
   | Expression expression ->
-      check_expression ~schema ~operator:"expression" ~scope:[] expression
+      check_expression ~schema ~written_as:"expression" ~scope:[] expression
       @ check_whole_query_kind ~schema expression
   | Drop_table { table_name } ->
       if Option.is_some (Schema.find_kind schema table_name) then []
@@ -278,15 +282,16 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
             ]
       in
       input_errors @ requalify_errors
-  | Project { input; attributes; written_as = operator } ->
-      check_relation_input ~schema ~enclosing ~operator input (fun input_kind ->
-          check_project ~operator ~input_kind attributes)
-  | Restrict { input; predicate; written_as = operator } ->
-      check_relation_input ~schema ~enclosing ~operator input (fun input_kind ->
+  | Project { input; attributes; written_as } ->
+      check_relation_input ~schema ~enclosing ~written_as input
+        (fun input_kind -> check_project ~written_as ~input_kind attributes)
+  | Restrict { input; predicate; written_as } ->
+      check_relation_input ~schema ~enclosing ~written_as input
+        (fun input_kind ->
           let scope = input_kind.row_kind :: enclosing in
-          check_expression ~schema ~operator ~scope predicate
-          @ check_predicate_kind ~schema ~operator ~scope predicate)
-  | Cross_product { left; right; written_as = operator } ->
+          check_expression ~schema ~written_as ~scope predicate
+          @ check_predicate_kind ~schema ~written_as ~scope predicate)
+  | Cross_product { left; right; written_as } ->
       let left_kind = Plan_kind.derive ~schema left in
       let right_kind = Plan_kind.derive ~schema right in
       let rung_errors : Term.kind -> error list = function
@@ -294,13 +299,13 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
         | side_kind ->
             [
               Operator_input_wrong_rung
-                { operator; actual = Plan_kind.rung_of side_kind };
+                { written_as; actual = Plan_kind.rung_of side_kind };
             ]
       in
       let shared_attribute_errors =
         match (left_kind, right_kind) with
         | Relation left_relation_kind, Relation right_relation_kind ->
-            check_shared_attributes ~operator
+            check_shared_attributes ~written_as
               ~left_row_kind:left_relation_kind.row_kind
               ~right_row_kind:right_relation_kind.row_kind
         | _ -> []
@@ -330,10 +335,10 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
       source_errors @ rung_errors @ insert_errors
 
 (* The errors of [input], or else of [check_input] on its relation kind, for
-   an operator, written [operator], that needs a relation input. The input's
+   an operator, written [written_as], that needs a relation input. The input's
    kind is degraded when the input has errors of its own, so nothing further
    is checked then. An input that isn't a relation is an error instead. *)
-and check_relation_input ~schema ~enclosing ~operator input check_input =
+and check_relation_input ~schema ~enclosing ~written_as input check_input =
   match collect_errors ~schema ~enclosing input with
   | _ :: _ as input_errors -> input_errors
   | [] -> (
@@ -342,20 +347,22 @@ and check_relation_input ~schema ~enclosing ~operator input check_input =
       | input_kind ->
           [
             Operator_input_wrong_rung
-              { operator; actual = Plan_kind.rung_of input_kind };
+              { written_as; actual = Plan_kind.rung_of input_kind };
           ])
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
    Covers unresolved attribute references at every [Attribute] node,
    per-[Compare] kind and ordering checks, [And] / [Or] / [Not] operand-kind
    checks, [??] checks, and each subquery, checked as a plan whose enclosing
-   rows are [scope]. [operator] becomes the user-facing prefix on every error
+   rows are [scope]. [written_as] becomes the user-facing prefix on every error
    emitted by this walk. [scope] is the row kinds names resolve against,
    innermost first. *)
-and check_expression ~schema ~operator ~scope
+and check_expression ~schema ~written_as ~scope
     (expression : Logical.t Expression.t) : error list =
-  let check_expression = check_expression ~schema ~operator ~scope in
-  let check_boolean_operand = check_boolean_operand ~schema ~operator ~scope in
+  let check_expression = check_expression ~schema ~written_as ~scope in
+  let check_boolean_operand =
+    check_boolean_operand ~schema ~written_as ~scope
+  in
   match expression with
   | Literal _ -> []
   | Attribute reference -> (
@@ -364,13 +371,14 @@ and check_expression ~schema ~operator ~scope
       | Error _ ->
           [
             Unresolved_attribute
-              { attribute_reference = reference; scope; operator };
+              { attribute_reference = reference; scope; written_as };
           ])
   | Compare { left; operator = comparison_operator; right } ->
       let left_errors = check_expression left in
       let right_errors = check_expression right in
       let compare_errors =
-        check_compare ~schema ~operator ~scope ~left ~comparison_operator ~right
+        check_compare ~schema ~written_as ~scope ~left ~comparison_operator
+          ~right
       in
       left_errors @ right_errors @ compare_errors
   | And (left, right) ->
@@ -386,27 +394,27 @@ and check_expression ~schema ~operator ~scope
       @ check_boolean_operand ~logical_operator:"not" operand
   | Default { value; default } ->
       check_expression value @ check_expression default
-      @ check_default ~schema ~operator ~scope ~value ~default
+      @ check_default ~schema ~written_as ~scope ~value ~default
   | Exists subquery ->
-      check_subquery ~schema ~enclosing:scope ~function_name:"exists" subquery
+      check_subquery ~schema ~enclosing:scope ~written_as:"exists" subquery
   | In { value; subquery } -> (
       let value_errors = check_expression value in
       match
-        check_subquery ~schema ~enclosing:scope ~function_name:"in" subquery
+        check_subquery ~schema ~enclosing:scope ~written_as:"in" subquery
       with
       | [] -> value_errors @ check_in_attribute ~schema ~scope ~value subquery
       | subquery_errors -> value_errors @ subquery_errors)
   | Only subquery -> (
       match
-        check_subquery ~schema ~enclosing:scope ~function_name:"only" subquery
+        check_subquery ~schema ~enclosing:scope ~written_as:"only" subquery
       with
       | [] -> check_only_attribute ~schema subquery
       | subquery_errors -> subquery_errors)
 
-(* Errors in a [subquery] held by the function [function_name]: its own
+(* Errors in a [subquery] held by the function [written_as]: its own
    errors, checked with [enclosing] as the rows around it, then whether it
    yields a relation and whether it writes. *)
-and check_subquery ~schema ~enclosing ~function_name subquery : error list =
+and check_subquery ~schema ~enclosing ~written_as subquery : error list =
   let subquery_errors = collect_errors ~schema ~enclosing subquery in
   let rung_errors =
     match Plan_kind.derive ~schema subquery with
@@ -414,13 +422,13 @@ and check_subquery ~schema ~enclosing ~function_name subquery : error list =
     | subquery_kind ->
         [
           Subquery_wrong_rung
-            { function_name; actual = Plan_kind.rung_of subquery_kind };
+            { written_as; actual = Plan_kind.rung_of subquery_kind };
         ]
   in
   let write_errors =
     match Logical.required_access subquery with
     | `Read -> []
-    | `Write -> [ Subquery_writes { function_name } ]
+    | `Write -> [ Subquery_writes { written_as } ]
   in
   subquery_errors @ rung_errors @ write_errors
 
@@ -445,14 +453,14 @@ and check_in_attribute ~schema ~scope ~value subquery : error list =
               };
           ]
       | Untyped_none ->
-          check_compare_with_none ~operator:"in" ~comparison_operator:Equal
+          check_compare_with_none ~written_as:"in" ~comparison_operator:Equal
             ~expression:(Attribute { qualifier = None; name = attribute.name })
             attribute.kind
       | Of_kind _ | Unknown -> [])
   | attributes ->
       [
         Subquery_attribute_count
-          { function_name = "in"; count = List.length attributes };
+          { written_as = "in"; count = List.length attributes };
       ]
 
 (* Errors in what an [only] reads its value from: its [subquery] must have
@@ -464,7 +472,7 @@ and check_only_attribute ~schema subquery : error list =
   | attributes ->
       [
         Subquery_attribute_count
-          { function_name = "only"; count = List.length attributes };
+          { written_as = "only"; count = List.length attributes };
       ]
 
 let typecheck ~schema plan =

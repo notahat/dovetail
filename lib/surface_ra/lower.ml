@@ -2,48 +2,47 @@ module Plan = Dovetail_plan
 open Dovetail_core
 
 (* The values of [arguments], which must all be positional. Fails, naming
-   [function_name], on a named argument. *)
-let unlabelled_arguments ~function_name (arguments : Ast.argument list) =
+   [written_as], on a named argument. *)
+let unlabelled_arguments ~written_as (arguments : Ast.argument list) =
   List.map
     (fun (argument : Ast.argument) ->
       Option.iter
         (fun label ->
           failwith
-            (Printf.sprintf "%s: unexpected named argument %S" function_name
-               label))
+            (Printf.sprintf "%s: unexpected named argument %S" written_as label))
         argument.label;
       argument.value)
     arguments
 
-(* Fails because [function_name] was given [values] rather than [count]
+(* Fails because [written_as] was given [values] rather than [count]
    arguments. *)
-let fail_argument_count ~function_name ~count values =
+let fail_argument_count ~written_as ~count values =
   failwith
-    (Printf.sprintf "%s: expected %d argument%s, got %d" function_name count
+    (Printf.sprintf "%s: expected %d argument%s, got %d" written_as count
        (if count = 1 then "" else "s")
        (List.length values))
 
 (* The value of [arguments], which must be one positional argument. Fails,
-   naming [function_name], on a named argument or a wrong count. *)
-let one_argument ~function_name arguments =
-  match unlabelled_arguments ~function_name arguments with
+   naming [written_as], on a named argument or a wrong count. *)
+let one_argument ~written_as arguments =
+  match unlabelled_arguments ~written_as arguments with
   | [ value ] -> value
-  | values -> fail_argument_count ~function_name ~count:1 values
+  | values -> fail_argument_count ~written_as ~count:1 values
 
 (* The values of [arguments], which must be two positional arguments, in the
-   order written. Fails, naming [function_name], on a named argument or a
+   order written. Fails, naming [written_as], on a named argument or a
    wrong count. *)
-let two_arguments ~function_name arguments =
-  match unlabelled_arguments ~function_name arguments with
+let two_arguments ~written_as arguments =
+  match unlabelled_arguments ~written_as arguments with
   | [ first; second ] -> (first, second)
-  | values -> fail_argument_count ~function_name ~count:2 values
+  | values -> fail_argument_count ~written_as ~count:2 values
 
-(* Fails on [as] where it can't be used, naming [context], the function whose
+(* Fails on [as] where it can't be used, naming [written_as], the function whose
    argument it is. *)
-let reject_as ~context =
+let reject_as ~written_as =
   failwith
     (Printf.sprintf
-       "%s: `as` is only allowed in project's list or on a relation" context)
+       "%s: `as` is only allowed in project's list or on a relation" written_as)
 
 (* What [ast] gives. A call is what its function gives: [exists] and [only]
    give an expression, [type] a type, and any other function a relation.
@@ -70,49 +69,49 @@ let describe ast =
   | `Row -> "a row"
 
 (* Fails because [ast] isn't [expected], as in "a relation", naming
-   [context], the function whose argument [ast] is. *)
-let fail_expected ~context ~expected ast =
+   [written_as], the function whose argument [ast] is. *)
+let fail_expected ~written_as ~expected ast =
   failwith
-    (Printf.sprintf "%s: expected %s, got %s" context expected (describe ast))
+    (Printf.sprintf "%s: expected %s, got %s" written_as expected (describe ast))
 
-(* The attribute [ast] names, in [project]'s list. [function_name] is how
+(* The attribute [ast] names, in [project]'s list. [written_as] is how
    the user spelled [project], for the error. *)
-let lower_attribute ~function_name (ast : Ast.t) : Row.attribute_reference =
+let lower_attribute ~written_as (ast : Ast.t) : Row.attribute_reference =
   match ast with
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
-  | _ -> failwith (function_name ^ ": expected an attribute name")
+  | _ -> failwith (written_as ^ ": expected an attribute name")
 
 (* One item of [project]'s list: an attribute, optionally renamed with [as].
-   [function_name] is as for [lower_attribute]. *)
-let lower_projection_item ~function_name (ast : Ast.t) : Plan.Projection.item =
+   [written_as] is as for [lower_attribute]. *)
+let lower_projection_item ~written_as (ast : Ast.t) : Plan.Projection.item =
   match ast with
   | As { value; name } ->
-      { reference = lower_attribute ~function_name value; new_name = Some name }
-  | _ -> { reference = lower_attribute ~function_name ast; new_name = None }
+      { reference = lower_attribute ~written_as value; new_name = Some name }
+  | _ -> { reference = lower_attribute ~written_as ast; new_name = None }
 
 (* Fails on an attribute that appears twice in [attributes], qualifier and
-   name alike. The message starts with [context], naming what holds the
+   name alike. The message starts with [written_as], naming what holds the
    attributes. *)
-let rec check_for_repeated_attributes ~context
+let rec check_for_repeated_attributes ~written_as
     (references : Row.attribute_reference list) =
   match references with
   | [] -> ()
   | reference :: rest ->
       if List.mem reference rest then
         failwith
-          (Printf.sprintf "%s: attribute %S appears twice" context
+          (Printf.sprintf "%s: attribute %S appears twice" written_as
              (Row.format_attribute_reference reference));
-      check_for_repeated_attributes ~context rest
+      check_for_repeated_attributes ~written_as rest
 
-(* Fails, naming [context], on an attribute that appears twice in a row's
+(* Fails, naming [written_as], on an attribute that appears twice in a row's
    [attribute_values]. *)
-let check_row_for_repeated_attributes ~context
+let check_row_for_repeated_attributes ~written_as
     (attribute_values : Ast.attribute_value list) =
-  check_for_repeated_attributes ~context (List.map fst attribute_values)
+  check_for_repeated_attributes ~written_as (List.map fst attribute_values)
 
 let lower_row attribute_values : Plan.Logical.t =
-  check_row_for_repeated_attributes ~context:"row literal" attribute_values;
+  check_row_for_repeated_attributes ~written_as:"row literal" attribute_values;
   Row_literal { attribute_values }
 
 (* [attribute_values]' attributes in braces, as in [{id, users.name}]. *)
@@ -172,7 +171,9 @@ let values_at_position rows index =
    attribute whose every value is [none]. *)
 let lower_relation_literal (rows : Ast.attribute_value list list) :
     Plan.Logical.t =
-  List.iter (check_row_for_repeated_attributes ~context:"relation literal") rows;
+  List.iter
+    (check_row_for_repeated_attributes ~written_as:"relation literal")
+    rows;
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
@@ -253,7 +254,7 @@ let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
         heading_attribute.reference)
       heading
   in
-  check_for_repeated_attributes ~context:"relation literal" references;
+  check_for_repeated_attributes ~written_as:"relation literal" references;
   let attribute_count = List.length references in
   let check_length row =
     let value_count = List.length row in
@@ -273,21 +274,21 @@ let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
       rows;
     }
 
-(* The attributes of a type with [attribute_types]. Fails, naming [context],
+(* The attributes of a type with [attribute_types]. Fails, naming [written_as],
    on a repeated attribute. *)
-let type_attributes ~context (attribute_types : Ast.attribute_type list) =
-  check_for_repeated_attributes ~context (List.map fst attribute_types);
+let type_attributes ~written_as (attribute_types : Ast.attribute_type list) =
+  check_for_repeated_attributes ~written_as (List.map fst attribute_types);
   List.map
     (fun (reference, kind) -> attribute_with_kind reference kind)
     attribute_types
 
 let lower_row_type attribute_types : Plan.Logical.t =
-  Row_type_literal (type_attributes ~context:"row type" attribute_types)
+  Row_type_literal (type_attributes ~written_as:"row type" attribute_types)
 
 let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
   Relation_type_literal
     {
-      row_kind = type_attributes ~context:"relation type" attribute_types;
+      row_kind = type_attributes ~written_as:"relation type" attribute_types;
       refinements = key_refinements key;
     }
 
@@ -296,19 +297,20 @@ let built_in_names = [ "tables" ]
 
 (* The name of the table [ast] refers to, for an operator such as [insert]
    that changes a table. Only a bare name is a table reference; anything else
-   fails, naming [context] and what [ast] is instead. Whether the table
+   fails, naming [written_as] and what [ast] is instead. Whether the table
    exists is checked later, by typecheck. *)
-let lower_table_reference ~context (ast : Ast.t) =
+let lower_table_reference ~written_as (ast : Ast.t) =
   match ast with
   | Name table_name -> table_name
-  | As _ -> reject_as ~context
-  | _ -> fail_expected ~context ~expected:"a table reference" ast
+  | As _ -> reject_as ~written_as
+  | _ -> fail_expected ~written_as ~expected:"a table reference" ast
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table, while the
-   argument of [exists] or [only] is a relation. [context] names the function
+   argument of [exists] or [only] is a relation. [written_as] names the function
    whose argument this is, for the error on any other call. *)
-let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
+let rec lower_expression ~written_as (ast : Ast.t) : Plan.Logical.t Expression.t
+    =
   match ast with
   | Name name -> Attribute { qualifier = None; name }
   | Qualified_name { qualifier; name } ->
@@ -317,70 +319,70 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   | Compare { left; operator; right } ->
       Compare
         {
-          left = lower_expression ~context left;
+          left = lower_expression ~written_as left;
           operator;
-          right = lower_expression ~context right;
+          right = lower_expression ~written_as right;
         }
   | And (left, right) ->
-      And (lower_expression ~context left, lower_expression ~context right)
+      And (lower_expression ~written_as left, lower_expression ~written_as right)
   | Or (left, right) ->
-      Or (lower_expression ~context left, lower_expression ~context right)
-  | Not operand -> Not (lower_expression ~context operand)
+      Or (lower_expression ~written_as left, lower_expression ~written_as right)
+  | Not operand -> Not (lower_expression ~written_as operand)
   | Default { value; default } ->
       Default
         {
-          value = lower_expression ~context value;
-          default = lower_expression ~context default;
+          value = lower_expression ~written_as value;
+          default = lower_expression ~written_as default;
         }
   | In { value; subquery } ->
       In
         {
-          value = lower_expression ~context value;
-          subquery = lower_relation ~context:"in" subquery;
+          value = lower_expression ~written_as value;
+          subquery = lower_relation ~written_as:"in" subquery;
         }
   | Call { name = "exists"; arguments } -> lower_exists arguments
   | Call { name = "only"; arguments } -> lower_only arguments
   | Call { name; _ } ->
       failwith
-        (Printf.sprintf "%s: expected an expression, got a call to %s" context
-           name)
-  | As _ -> reject_as ~context
+        (Printf.sprintf "%s: expected an expression, got a call to %s"
+           written_as name)
+  | As _ -> reject_as ~written_as
   | Row _ | Relation _ | Positional_relation _ | Row_type _ | Relation_type _ ->
-      fail_expected ~context ~expected:"an expression" ast
+      fail_expected ~written_as ~expected:"an expression" ast
 
 (* A subquery, true when its relation has any rows. Whether the argument is
    read-only is checked later, by typecheck. *)
 and lower_exists arguments : Plan.Logical.t Expression.t =
-  let subquery = one_argument ~function_name:"exists" arguments in
-  Exists (lower_relation ~context:"exists" subquery)
+  let subquery = one_argument ~written_as:"exists" arguments in
+  Exists (lower_relation ~written_as:"exists" subquery)
 
 (* A subquery, the single value of its relation. Whether the relation has
    one attribute is checked later, by typecheck, and whether it has one row
    by evaluation. *)
 and lower_only arguments : Plan.Logical.t Expression.t =
-  let subquery = one_argument ~function_name:"only" arguments in
-  Only (lower_relation ~context:"only" subquery)
+  let subquery = one_argument ~written_as:"only" arguments in
+  Only (lower_relation ~written_as:"only" subquery)
 
 (* The plan [ast] means in a relation position. [as] there gives every
-   attribute of the relation a new qualifier. [context] names the function
+   attribute of the relation a new qualifier. [written_as] names the function
    whose argument this is, or ["expression"] for a whole query, for the error on
    an expression. *)
-and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
+and lower_relation ~written_as (ast : Ast.t) : Plan.Logical.t =
   match ast with
   | Name "tables" -> Tables
   | Name table_name -> Scan { table_name; written_as = "scan" }
   | Call { name = "cross"; arguments } -> lower_cross arguments
-  | Call { name = ("restrict" | "where") as function_name; arguments } ->
-      lower_restrict ~function_name arguments
-  | Call { name = ("project" | "select") as function_name; arguments } ->
-      lower_project ~function_name arguments
+  | Call { name = ("restrict" | "where") as written_as; arguments } ->
+      lower_restrict ~written_as arguments
+  | Call { name = ("project" | "select") as written_as; arguments } ->
+      lower_project ~written_as arguments
   | Call { name = "join"; arguments } -> lower_join arguments
   | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name = "insert"; arguments } -> lower_insert arguments
   | Call { name = "create"; arguments } -> lower_create arguments
   | Call { name = "drop"; arguments } -> lower_drop arguments
   | Call { name = "exists" | "only"; _ } ->
-      fail_expected ~context ~expected:"a relation" ast
+      fail_expected ~written_as ~expected:"a relation" ast
   | Call { name; _ } -> failwith (Printf.sprintf "%s: unknown function" name)
   | Row attribute_values -> lower_row attribute_values
   | Relation rows -> lower_relation_literal rows
@@ -390,56 +392,56 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Relation_type { attribute_types; key } ->
       lower_relation_type ~attribute_types ~key
   | As { value; name } ->
-      Requalify { input = lower_relation ~context value; qualifier = name }
+      Requalify { input = lower_relation ~written_as value; qualifier = name }
   | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ | In _
   | Default _ ->
-      fail_expected ~context ~expected:"a relation" ast
+      fail_expected ~written_as ~expected:"a relation" ast
 
 (* The plan [ast] means as a whole query, or as [type]'s argument: an
    expression, read outside any row, or otherwise a relation. A bare name is
    a table here, and [as] requalifies a relation, as in a relation position.
-   [context] is as for [lower_relation]. *)
-and lower_query ~context (ast : Ast.t) : Plan.Logical.t =
+   [written_as] is as for [lower_relation]. *)
+and lower_query ~written_as (ast : Ast.t) : Plan.Logical.t =
   match (ast, category ast) with
   | (Name _ | As _), _ | _, (`Type | `Relation | `Row) ->
-      lower_relation ~context ast
-  | _, `Expression -> Expression (lower_expression ~context ast)
+      lower_relation ~written_as ast
+  | _, `Expression -> Expression (lower_expression ~written_as ast)
 
 and lower_cross arguments : Plan.Logical.t =
-  let left, right = two_arguments ~function_name:"cross" arguments in
+  let left, right = two_arguments ~written_as:"cross" arguments in
   Cross_product
     {
-      left = lower_relation ~context:"cross" left;
-      right = lower_relation ~context:"cross" right;
+      left = lower_relation ~written_as:"cross" left;
+      right = lower_relation ~written_as:"cross" right;
       written_as = "cross";
     }
 
-(* [function_name] is how the user spelled [restrict], which also answers
+(* [written_as] is how the user spelled [restrict], which also answers
    to [where], for errors and for the plan's [written_as]. *)
-and lower_restrict ~function_name arguments : Plan.Logical.t =
-  let input, predicate = two_arguments ~function_name arguments in
+and lower_restrict ~written_as arguments : Plan.Logical.t =
+  let input, predicate = two_arguments ~written_as arguments in
   Restrict
     {
-      input = lower_relation ~context:function_name input;
-      predicate = lower_expression ~context:function_name predicate;
-      written_as = function_name;
+      input = lower_relation ~written_as input;
+      predicate = lower_expression ~written_as predicate;
+      written_as;
     }
 
-(* [function_name] is how the user spelled [project], which also answers to
+(* [written_as] is how the user spelled [project], which also answers to
    [select], for errors and for the plan's [written_as]. *)
-and lower_project ~function_name arguments : Plan.Logical.t =
-  match unlabelled_arguments ~function_name arguments with
-  | [] | [ _ ] -> failwith (function_name ^ ": expected at least one attribute")
+and lower_project ~written_as arguments : Plan.Logical.t =
+  match unlabelled_arguments ~written_as arguments with
+  | [] | [ _ ] -> failwith (written_as ^ ": expected at least one attribute")
   | input :: attributes ->
       Project
         {
-          input = lower_relation ~context:function_name input;
+          input = lower_relation ~written_as input;
           attributes =
             List.map
               (fun attribute : Plan.Projection.entry ->
-                Item (lower_projection_item ~function_name attribute))
+                Item (lower_projection_item ~written_as attribute))
               attributes;
-          written_as = function_name;
+          written_as;
         }
 
 (* A join is a cross product restricted by the [on:] predicate, as the
@@ -457,20 +459,20 @@ and lower_join (arguments : Ast.argument list) : Plan.Logical.t =
           input =
             Cross_product
               {
-                left = lower_relation ~context:"join" left;
-                right = lower_relation ~context:"join" right;
+                left = lower_relation ~written_as:"join" left;
+                right = lower_relation ~written_as:"join" right;
                 written_as = "join";
               };
-          predicate = lower_expression ~context:"join" predicate;
+          predicate = lower_expression ~written_as:"join" predicate;
           written_as = "join";
         }
   | _ -> failwith "join: expected join(left, right, on: predicate)"
 
 and lower_type arguments : Plan.Logical.t =
-  match one_argument ~function_name:"type" arguments with
+  match one_argument ~written_as:"type" arguments with
   | Call { name = "type"; _ } | Row_type _ | Relation_type _ ->
       failwith "type: input is already a type"
-  | input -> Type_of { input = lower_query ~context:"type" input }
+  | input -> Type_of { input = lower_query ~written_as:"type" input }
 
 and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   match arguments with
@@ -479,8 +481,8 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   ] ->
       Insert
         {
-          table_name = lower_table_reference ~context:"insert" target;
-          source = lower_relation ~context:"insert" source;
+          table_name = lower_table_reference ~written_as:"insert" target;
+          source = lower_relation ~written_as:"insert" source;
         }
   | _ -> failwith "insert: expected insert(source, into: table)"
 
@@ -488,14 +490,15 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
    table's type from either, so lowering doesn't tell them apart. Fails on a
    built-in name, which a table would be unreachable under. *)
 and lower_create arguments : Plan.Logical.t =
-  let source, target = two_arguments ~function_name:"create" arguments in
-  let table_name = lower_table_reference ~context:"create" target in
+  let source, target = two_arguments ~written_as:"create" arguments in
+  let table_name = lower_table_reference ~written_as:"create" target in
   if List.mem table_name built_in_names then
     failwith (Printf.sprintf "create: %S is a built-in name" table_name);
-  Create_table { table_name; source = lower_relation ~context:"create" source }
+  Create_table
+    { table_name; source = lower_relation ~written_as:"create" source }
 
 and lower_drop arguments : Plan.Logical.t =
-  let target = one_argument ~function_name:"drop" arguments in
-  Drop_table { table_name = lower_table_reference ~context:"drop" target }
+  let target = one_argument ~written_as:"drop" arguments in
+  Drop_table { table_name = lower_table_reference ~written_as:"drop" target }
 
-let lower ast = lower_query ~context:"expression" ast
+let lower ast = lower_query ~written_as:"expression" ast
