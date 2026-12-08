@@ -343,7 +343,8 @@ let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
         (Printf.sprintf "%s: expected an expression, got a call to %s" context
            name)
   | As _ -> reject_as ~context
-  | _ -> fail_expected ~context ~expected:"an expression" ast
+  | Row _ | Relation _ | Positional_relation _ | Row_type _ | Relation_type _ ->
+      fail_expected ~context ~expected:"an expression" ast
 
 (* A subquery, true when its relation has any rows. Whether the argument is
    read-only is checked later, by typecheck. *)
@@ -360,7 +361,7 @@ and lower_only arguments : Plan.Logical.t Expression.t =
 
 (* The plan [ast] means in a relation position. [as] there gives every
    attribute of the relation a new qualifier. [context] names the function
-   whose argument this is, or ["query"] for a whole query, for the error on
+   whose argument this is, or ["expression"] for a whole query, for the error on
    an expression. *)
 and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   match ast with
@@ -388,7 +389,9 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
       lower_relation_type ~attribute_types ~key
   | As { value; name } ->
       Requalify { input = lower_relation ~context value; qualifier = name }
-  | _ -> fail_expected ~context ~expected:"a relation" ast
+  | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _ | In _
+  | Default _ ->
+      fail_expected ~context ~expected:"a relation" ast
 
 (* The plan [ast] means as a whole query, or as [type]'s argument: an
    expression, read outside any row, or otherwise a relation. A bare name is
