@@ -153,16 +153,16 @@ let test_rejects_as_with_no_alias () =
   rejects "SELECT * FROM users AS" ~message:"expected an alias after AS"
 
 let test_rejects_trailing_junk_after_alias () =
-  rejects "SELECT * FROM users u orders" ~message:"unexpected 'o'"
+  rejects "SELECT * FROM users u orders" ~message:"unexpected `o`"
 
 let test_rejects_as_as_a_column_name () =
   rejects "SELECT * FROM users WHERE as" ~message:"\"as\" is a reserved word"
 
 let test_rejects_trailing_junk_after_semicolon () =
-  rejects "SELECT * FROM users; SELECT * FROM orders" ~message:"unexpected 'S'"
+  rejects "SELECT * FROM users; SELECT * FROM orders" ~message:"unexpected `S`"
 
 let test_rejects_double_semicolon () =
-  rejects "SELECT * FROM users;;" ~message:"unexpected ';'"
+  rejects "SELECT * FROM users;;" ~message:"unexpected `;`"
 
 let test_parses_simple_comparison () =
   parses "SELECT * FROM users WHERE id = 1"
@@ -268,29 +268,29 @@ let test_parses_qualified_column_in_predicate () =
 
 let test_rejects_a_dot_with_no_column_name () =
   rejects "SELECT * FROM users WHERE users. = 1"
-    ~message:"expected a column name after '.'"
+    ~message:"expected a column name after `.`"
 
 let test_rejects_where_with_no_predicate () =
   rejects "SELECT * FROM users WHERE"
-    ~message:"expected a column reference, literal, or '('"
+    ~message:"expected a column reference, literal, or `(`"
 
 let test_rejects_double_quoted_string_literal () =
   rejects "SELECT * FROM users WHERE name = \"Alice\""
-    ~message:"expected a column reference, literal, or '('"
+    ~message:"expected a column reference, literal, or `(`"
 
 let test_rejects_comparison_with_no_right_side () =
   rejects "SELECT * FROM users WHERE id ="
-    ~message:"expected a column reference, literal, or '('"
+    ~message:"expected a column reference, literal, or `(`"
 
 let test_rejects_a_minus_with_no_digits () =
   rejects "SELECT * FROM users WHERE id = -x" ~message:"expected a digit"
 
 let test_rejects_and_with_no_right_side () =
   rejects "SELECT * FROM users WHERE active AND"
-    ~message:"expected a column reference, literal, or '('"
+    ~message:"expected a column reference, literal, or `(`"
 
 let test_rejects_unclosed_parenthesis () =
-  rejects "SELECT * FROM users WHERE (active" ~message:"expected ')'"
+  rejects "SELECT * FROM users WHERE (active" ~message:"expected `)`"
 
 let test_rejects_unterminated_string () =
   rejects "SELECT * FROM users WHERE name = 'Al" ~message:"unterminated string"
@@ -485,7 +485,7 @@ let test_rejects_a_join_without_on () =
 
 let test_rejects_on_with_no_condition () =
   rejects "SELECT * FROM users JOIN orders ON"
-    ~message:"expected a column reference, literal, or '('"
+    ~message:"expected a column reference, literal, or `(`"
 
 let test_rejects_a_join_with_no_table () =
   rejects "SELECT * FROM users JOIN ON x" ~message:"expected a table name"

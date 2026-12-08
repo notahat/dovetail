@@ -407,7 +407,7 @@ let test_let_is_reserved () =
 let test_parse_error_points_at_the_failing_column () =
   let output = run_with_input [ "users | project (id" ] in
   check_contains "pointer" output
-    "parse error: expected ')'\n  users | project (id\n                     ^\n"
+    "parse error: expected `)`\n  users | project (id\n                     ^\n"
 
 (* Run the RA REPL with [inputs] as what successive reads return, then
    [End_of_input], capturing the transcript. *)
@@ -457,7 +457,7 @@ let test_end_of_input_mid_query_reports_a_parse_error () =
 let test_a_parse_error_points_into_a_later_line () =
   let output = run_with_input [ "users |"; "project (id" ] in
   check_contains "pointer" output
-    "parse error: expected ')'\n  project (id\n             ^\n"
+    "parse error: expected `)`\n  project (id\n             ^\n"
 
 (* The queries [Repl.run] records when given [inputs] as successive reads. *)
 let record_queries inputs =

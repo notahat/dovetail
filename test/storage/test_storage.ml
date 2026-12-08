@@ -140,7 +140,7 @@ let test_delete_raises_on_an_absent_key () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Alcotest.check_raises "absent key raises Invalid_argument"
-    (Invalid_argument "Storage.Engine.delete: key \"never-there\" is not bound")
+    (Invalid_argument "Engine.delete: key \"never-there\" is not bound")
     (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
           let map =
@@ -166,8 +166,7 @@ let test_drop_map_raises_on_missing_subdb () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Alcotest.check_raises "missing subDB raises Invalid_argument"
-    (Invalid_argument
-       "Storage.Engine.drop_map: subDB \"never-there\" does not exist")
+    (Invalid_argument "Engine.drop_map: subDB \"never-there\" does not exist")
     (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
           Storage.Engine.drop_map environment transaction ~name:"never-there"))

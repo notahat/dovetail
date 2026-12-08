@@ -50,8 +50,8 @@ let find environment transaction ~table_name =
       | None ->
           failwith
             (Printf.sprintf
-               "Storage.Table.find: catalog has %S but no rows sub-database"
-               table_name))
+               "Table.find: catalog has %S but no rows sub-database" table_name)
+      )
 
 let kind table = table.kind
 let find_kind = read_catalog_entry
@@ -79,9 +79,7 @@ let lookup table transaction key =
 let create environment transaction ~table_name kind =
   Row_codec.check_key_shape kind;
   if Option.is_some (read_catalog_entry environment transaction ~table_name)
-  then
-    invalid_arg
-      (Printf.sprintf "Storage.Table.create: %S already exists" table_name);
+  then invalid_arg (Printf.sprintf "Table.create: %S already exists" table_name);
   let rows =
     Engine.create_map environment transaction ~name:(rows_map_name table_name)
   in
@@ -104,5 +102,4 @@ let drop environment transaction ~table_name =
       Engine.drop_map environment transaction ~name:(rows_map_name table_name);
       Engine.delete catalog transaction ~key:table_name
   | Some _ | None ->
-      invalid_arg
-        (Printf.sprintf "Storage.Table.drop: %S does not exist" table_name)
+      invalid_arg (Printf.sprintf "Table.drop: %S does not exist" table_name)

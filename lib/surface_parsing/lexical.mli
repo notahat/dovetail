@@ -25,7 +25,7 @@ val whitespace : unit Angstrom.t
 
 val expect : char -> char Angstrom.t
 (** [expect character] reads exactly [character], failing with a message that
-    names it, such as ["expected ')'"]. *)
+    names it, such as ["expected `)`"]. *)
 
 val comma_separated : 'item Angstrom.t -> 'item list Angstrom.t
 (** [comma_separated item] reads one or more [item]s separated by commas, with

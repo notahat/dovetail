@@ -6,14 +6,14 @@ it says otherwise. Remove an entry when it's fixed.
 ## Parse errors
 
 - A reserved word as the first argument of a stage without parentheses, as
-  in `users | project string`, reports "unexpected 's'", because the stage
+  in `users | project string`, reports "unexpected `s`", because the stage
   falls back to a bare name.
 - "a call inside an argument needs parentheses" is slightly off when the
   name isn't in an argument, as in `a and b c`.
-- `cross (users, orders)` reports "expected ')'" rather than anything about
+- `cross (users, orders)` reports "expected `)`" rather than anything about
   tuples.
 - `{...}` is a row, a row type or a heading, decided after it's read, so
-  some errors are vague: `[{id: int64}, {id: 1}]` reports "expected ']'".
+  some errors are vague: `[{id: int64}, {id: 1}]` reports "expected `]`".
 - `as` isn't parsed on a pipeline head without parentheses: `users as u |
   ...` needs `(users as u) | ...`.
 - An error found after reading a whole word, such as a reserved word or "a
@@ -21,7 +21,7 @@ it says otherwise. Remove an entry when it's fixed.
   word rather than at its start, since angstrom can't fail at an earlier
   offset.
 - `as` followed by more of an expression, as in `restrict year as y > 1980`,
-  reports "unexpected '>'" rather than saying where `as` is allowed. Without
+  reports "unexpected `>`" rather than saying where `as` is allowed. Without
   the comparison, `restrict year as y` gets the specific message.
 
 ## Literals
@@ -75,7 +75,7 @@ it says otherwise. Remove an entry when it's fixed.
   and typecheck's other errors don't appear.
 - A `*` after a comma, as in `SELECT name, *` or `SELECT users.*, *`,
   reports angstrom's own "satisfy: '*'".
-- `OUTER JOIN` reports "unexpected 'O'", where `LEFT JOIN` says it isn't
+- `OUTER JOIN` reports "unexpected `O`", where `LEFT JOIN` says it isn't
   supported.
 - A doubled quote inside a string, as in `'it''s'`, is rejected by the
   parser, though the prompt's line reader accepts it and waits for the `;`.

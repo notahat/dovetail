@@ -148,7 +148,7 @@ let brace_entry =
     | No_annotation, false -> (
         Lexical.whitespace *> peek_char >>= function
         | Some (',' | '}') -> return ()
-        | _ -> fail "expected ':'")
+        | _ -> fail "expected `:`")
     | _ -> return ()
   in
   check_what_follows >>| fun () -> { reference; annotation; is_key }
@@ -521,7 +521,7 @@ let expression =
 let end_of_query =
   peek_char >>= function
   | None -> return ()
-  | Some character -> fail (Printf.sprintf "unexpected %C" character)
+  | Some character -> fail (Printf.sprintf "unexpected `%c`" character)
 
 let program =
   Lexical.whitespace *> expression <* Lexical.whitespace <* end_of_query

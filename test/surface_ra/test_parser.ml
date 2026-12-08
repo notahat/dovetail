@@ -492,7 +492,7 @@ let test_reports_an_integer_out_of_range_inside_a_call () =
     "users | restrict(id = 99999999999999999999)"
 
 let test_reports_trailing_input () =
-  check_rejects_with "trailing" "unexpected ';'" "users;"
+  check_rejects_with "trailing" "unexpected `;`" "users;"
 
 let test_reports_a_missing_value () =
   check_rejects_with "after comparison" "expected a value"
@@ -501,8 +501,8 @@ let test_reports_a_missing_value () =
   check_rejects_with "after and" "expected a value" "a and"
 
 let test_reports_a_missing_closing_parenthesis () =
-  check_rejects_with "call" "expected ')'" "cross(users, orders";
-  check_rejects_with "group" "expected ')'" "(a or b"
+  check_rejects_with "call" "expected `)`" "cross(users, orders";
+  check_rejects_with "group" "expected `)`" "(a or b"
 
 let test_reports_a_missing_name_after_a_pipe () =
   check_rejects_with "stage" "expected a name" "users |"
@@ -571,7 +571,7 @@ let test_as_binds_more_loosely_than_a_comparison () =
     "restrict(users, id = 1 as matched)"
 
 let test_rejects_as_inside_a_comparison () =
-  check_rejects_with "as" "unexpected '>'" "users | restrict year as y > 1980"
+  check_rejects_with "as" "unexpected `>`" "users | restrict year as y > 1980"
 
 let test_reports_a_missing_name_after_as () =
   check_rejects_with "as" "expected a name" "project(users, name as)"
@@ -696,15 +696,15 @@ let test_pipes_a_row_into_a_stage () =
     "{id: 1} | type"
 
 let test_reports_a_missing_colon_in_a_row () =
-  check_rejects_with "missing colon" "expected ':'" "{id 1}"
+  check_rejects_with "missing colon" "expected `:`" "{id 1}"
 
 let test_reports_a_row_value_that_is_not_a_literal () =
   check_rejects_with "name as value" "expected a literal or a type name"
     "{id: other}";
-  check_rejects_with "comparison as value" "expected '}'" "{id: 1 = 1}"
+  check_rejects_with "comparison as value" "expected `}`" "{id: 1 = 1}"
 
 let test_reports_a_missing_closing_brace () =
-  check_rejects_with "unclosed" "expected '}'" "{id: 1"
+  check_rejects_with "unclosed" "expected `}`" "{id: 1"
 
 let test_rejects_an_empty_row () =
   check_rejects_with "empty" "expected a name" "{}"
@@ -720,13 +720,13 @@ let test_ignores_whitespace_inside_a_relation () =
     "[ {id: 1} ,{id: 2} ]"
 
 let test_reports_a_relation_element_that_is_not_a_row () =
-  check_rejects_with "scalar element" "expected '{'" "[1]"
+  check_rejects_with "scalar element" "expected `{`" "[1]"
 
 let test_reports_a_missing_closing_bracket () =
-  check_rejects_with "unclosed" "expected ']'" "[{id: 1}"
+  check_rejects_with "unclosed" "expected `]`" "[{id: 1}"
 
 let test_rejects_an_empty_relation_without_a_type () =
-  check_rejects_with "empty" "expected '{'" "[]"
+  check_rejects_with "empty" "expected `{`" "[]"
 
 let test_reports_a_named_row_without_values () =
   check_rejects_with "heading as a row" "expected a value for \"id\"" "[{id}]"
@@ -816,13 +816,13 @@ let test_rejects_a_value_in_a_heading () =
     "{id: 1}[(1)]"
 
 let test_reports_a_positional_row_without_parentheses () =
-  check_rejects_with "bare value" "expected '('" "{id}[1]"
+  check_rejects_with "bare value" "expected `(`" "{id}[1]"
 
 let test_reports_a_missing_closing_parenthesis_in_a_positional_row () =
-  check_rejects_with "unclosed row" "expected ')'" "{id}[(1]"
+  check_rejects_with "unclosed row" "expected `)`" "{id}[(1]"
 
 let test_reports_a_missing_closing_bracket_after_positional_rows () =
-  check_rejects_with "unclosed relation" "expected ']'" "{id}[(1)"
+  check_rejects_with "unclosed relation" "expected `]`" "{id}[(1)"
 
 let test_parses_a_row_type () =
   check_parses_to "row type"
@@ -889,7 +889,7 @@ let test_rejects_an_optional_optional_type () =
     "{age: int64??}"
 
 let test_rejects_a_second_row_after_a_relation_type () =
-  check_rejects_with "two types" "expected ']'" "[{id: int64}, {id: int64}]"
+  check_rejects_with "two types" "expected `]`" "[{id: int64}, {id: int64}]"
 
 let () =
   Alcotest.run "parser"

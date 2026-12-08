@@ -13,7 +13,7 @@ let is_whitespace = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
 let whitespace = skip_while is_whitespace
 
 let expect character =
-  char character <|> fail (Printf.sprintf "expected %C" character)
+  char character <|> fail (Printf.sprintf "expected `%c`" character)
 
 let comma_separated item =
   item >>= fun first ->

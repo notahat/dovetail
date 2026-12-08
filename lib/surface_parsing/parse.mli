@@ -8,7 +8,7 @@
 
 type error = { message : string; offset : int }
 (** A parse error. [message] names the first thing that went wrong, such as
-    ["expected ')'"]. [offset] is the byte offset into the query where parsing
+    ["expected `)`"]. [offset] is the byte offset into the query where parsing
     failed, counting from 0, with line breaks counted like any other character.
     It is the query's length when the query ended too soon. *)
 

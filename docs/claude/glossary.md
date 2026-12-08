@@ -93,7 +93,8 @@ the wrong stage's name finds nothing.
   (`Row.attribute`) is a declaration in a row kind: a name, a kind and a
   qualifier. An *attribute reference* (`Row.attribute_reference`) is a name
   as written, qualified or bare, before it's resolved to an attribute; a
-  variable holding one is called `reference`. An *attribute value*
+  local variable holding one is called `reference`, and a record label may
+  say which one (`outer_key_reference`). An *attribute value*
   (`Ast.attribute_value`, `Row_literal`'s `attribute_values`) is a row
   literal's reference paired with its value. "Attribute" is the relational
   model's word; SQL's word is *column*, which the SQL surface keeps in its own

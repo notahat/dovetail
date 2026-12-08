@@ -25,7 +25,7 @@
     empty input) is rejected.
 
     An error names what the parser expected or found, such as [expected FROM] or
-    [unexpected ';'], and where in the input that was. *)
+    [unexpected `;`], and where in the input that was. *)
 
 module Surface_parsing := Dovetail_surface_parsing
 

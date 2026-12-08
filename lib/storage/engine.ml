@@ -49,7 +49,7 @@ let drop_map environment transaction ~name =
   | Some map -> Lmdb.Map.drop ~txn:transaction ~delete:true map
   | None ->
       invalid_arg
-        (Printf.sprintf "Storage.Engine.drop_map: subDB %S does not exist" name)
+        (Printf.sprintf "Engine.drop_map: subDB %S does not exist" name)
 
 let put map transaction ~key ~value =
   Lmdb.Map.set map ~txn:transaction key value
@@ -65,8 +65,7 @@ let delete map transaction ~key =
   match Lmdb.Map.remove map ~txn:transaction key with
   | () -> ()
   | exception Lmdb.Not_found ->
-      invalid_arg
-        (Printf.sprintf "Storage.Engine.delete: key %S is not bound" key)
+      invalid_arg (Printf.sprintf "Engine.delete: key %S is not bound" key)
 
 (* Open a cursor for the duration of [continue] and expose a one-shot
    sequence that pulls each pair lazily.

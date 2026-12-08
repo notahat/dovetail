@@ -70,8 +70,7 @@ let test_find_fails_when_the_rows_are_missing () =
       Engine.drop_map environment transaction ~name:"table:orphan");
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check_raises "catalog entry without rows"
-        (Failure
-           "Storage.Table.find: catalog has \"orphan\" but no rows sub-database")
+        (Failure "Table.find: catalog has \"orphan\" but no rows sub-database")
         (fun () ->
           ignore (Table.find environment transaction ~table_name:"orphan")))
 
@@ -113,8 +112,7 @@ let test_create_rejects_an_existing_table () =
   with_fixture_environment @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "existing table"
-        (Invalid_argument "Storage.Table.create: \"users\" already exists")
-        (fun () ->
+        (Invalid_argument "Table.create: \"users\" already exists") (fun () ->
           ignore
             (Table.create environment transaction ~table_name:"users"
                widgets_kind)))
@@ -192,7 +190,7 @@ let test_drop_rejects_an_unknown_table () =
   with_fixture_environment @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "unknown table"
-        (Invalid_argument "Storage.Table.drop: \"never-created\" does not exist")
+        (Invalid_argument "Table.drop: \"never-created\" does not exist")
         (fun () ->
           Table.drop environment transaction ~table_name:"never-created"))
 

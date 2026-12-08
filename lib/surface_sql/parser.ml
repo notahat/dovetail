@@ -89,7 +89,7 @@ let column_reference =
   let name_after_dot =
     peek_char >>= function
     | Some character when Lexical.is_letter character -> identifier
-    | _ -> fail "expected a column name after '.'"
+    | _ -> fail "expected a column name after `.`"
   in
   identifier >>= fun first_name ->
   option None (char '.' *> commit *> name_after_dot >>| Option.some)
@@ -148,7 +148,7 @@ let expression =
         | Some '(' ->
             char '(' *> commit *> Lexical.whitespace *> expression
             <* Lexical.whitespace <* Lexical.expect ')'
-        | _ -> fail "expected a column reference, literal, or '('"
+        | _ -> fail "expected a column reference, literal, or `(`"
       in
       (* A comparison: a term, optionally followed by a comparison operator and
          a second term. The term alone is a valid predicate atom; the kind
@@ -280,7 +280,7 @@ let select_statement =
 let end_of_statement =
   peek_char >>= function
   | None -> return ()
-  | Some character -> fail (Printf.sprintf "unexpected %C" character)
+  | Some character -> fail (Printf.sprintf "unexpected `%c`" character)
 
 (* The top-level grammar: optional leading whitespace, one statement, an
    optional trailing semicolon, then end of input. Trailing junk, including a

@@ -113,7 +113,8 @@ from that paragraph.
 A relation's named, typed parts are *attributes*, the relational model's
 word, in code, user-facing strings and prose alike. Keep three concepts
 apart in names: an attribute (`Row.attribute`), an attribute reference
-(`Row.attribute_reference`, held in variables called `reference`), and a
+(`Row.attribute_reference`, held in local variables called `reference`;
+a record label may say which one, as in `outer_key_reference`), and a
 row literal's attribute value (`Ast.attribute_value`). The SQL surface
 says *column*, SQL's word, in its own code and tests and in the errors it
 raises itself, and its lowering maps that onto attributes. Errors from
@@ -149,9 +150,17 @@ attribute value" entry has the details.
   "no such X". Quote names of tables, attributes and arguments with
   `%S` (`attribute "id" appears twice`), and put syntax the user wrote
   in backticks (`` `nosuch.*` matches no attribute ``, `` use `as` ``).
+- Parse errors are the exception to the prefix: the input didn't parse,
+  so there is nothing yet to name. They print as `parse error: detail`
+  with a caret line pointing at where parsing stopped, and the caret does
+  the prefix's job. Tokens in them are syntax, so they go in backticks
+  too (`` expected `)` ``, `` unexpected `;` ``).
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
   the prefix (`Physical.kind_of: ...`, `Relation.assemble_row: ...`).
+  Give the module and function without the library (`Table.find:`, not
+  `Storage.Table.find:`): module names are unique across libraries, so
+  that is enough to find the code.
 - Prefer `failwith` for user-reachable failures; reserve
   `invalid_arg` for argument-shape precondition violations that callers
   could and should have prevented (e.g. `assemble_row`'s length checks).

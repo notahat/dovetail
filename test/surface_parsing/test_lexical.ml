@@ -37,7 +37,7 @@ let test_skips_every_kind_of_whitespace () =
     " \t\r\n a" 'a' Alcotest.char
 
 let test_expect_names_the_missing_character () =
-  rejects "expect" (Lexical.expect ')') "x" ~message:"expected ')'" ~offset:0
+  rejects "expect" (Lexical.expect ')') "x" ~message:"expected `)`" ~offset:0
 
 let test_a_word_continues_with_letters_digits_and_underscores () =
   Alcotest.(check (list bool))
