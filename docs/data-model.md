@@ -79,7 +79,8 @@ removing duplicates uses the same equality as everything else, and a key over
 all of a relation's columns still holds when some are optional.
 
 SQL's `NULL` works differently, with three-valued logic. The SQL surface
-lowers its rules onto `none` rather than the other way round.
+should lower its rules onto `none`, rather than `none` taking on `NULL`'s
+rules.
 
 ## What follows
 
@@ -101,6 +102,7 @@ lowers its rules onto `none` rather than the other way round.
 - There are no outer joins, which would make the unmatched side's columns
   optional.
 - The SQL surface doesn't lower `NULL`'s rules onto `none` yet. It refuses a
-  `WHERE` that uses an optional column instead.
+  `WHERE` or `ON` condition that uses an optional column instead.
+- The code, and some error messages, call the key the "primary key".
 - Projection and relation literals can produce duplicate rows, so derived
   relations aren't always sets.

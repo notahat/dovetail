@@ -135,9 +135,10 @@ from that paragraph.
   right form for arms the layering upstream is supposed to guarantee.
   These are not the same as user-reachable failures; treating them as
   `failwith` makes them masquerade as recoverable errors.
-- A `(* TODO(slice-N) *)` or `(* TODO(composite-pk) *)`-style marker
-  beats prose for slice-1/slice-6 limitation notes — a searchable token
-  shortens the lift when the limitation is addressed.
+- Mark a known limitation with a topic tag, such as
+  `(* TODO(composite-pk) *)`, rather than prose alone. A searchable tag
+  shortens the lift when the limitation is addressed. Name the topic,
+  never a slice.
 
 ## Cross-library aliases
 
@@ -228,8 +229,7 @@ library aliases for the rest, and no opens of other libraries.
   during normal edit cycles. Run the formatter before considering a
   step done — it has opinions and will adjust line breaks and comment
   wrapping.
-- Test framework: `alcotest`. Parser library: `angstrom` (arrives in
-  slice 1 step 8).
+- Test framework: `alcotest`. Parser library: `angstrom`.
 
 ## Workflow
 
