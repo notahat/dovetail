@@ -59,9 +59,9 @@ val lower : Ast.t -> Plan.Logical.t
     Raises [Failure] for:
     - a call to an unknown function;
     - a call whose arguments don't fit its function: the wrong number, a label
-      the function doesn't take or lacks, or an argument of the wrong kind, such
-      as an expression where it takes a relation, or anything but a name where
-      it takes an attribute name or a table name;
+      the function doesn't take or lacks, or an argument on the wrong rung, such
+      as a scalar where it takes a relation, or anything but a name where it
+      takes an attribute name or a table name;
     - [type] of a [type] or of a type literal;
     - [create] with a built-in name such as [tables];
     - a row, heading or type with an attribute written twice, a relation literal
@@ -75,6 +75,7 @@ val lower : Ast.t -> Plan.Logical.t
     ([relation literal:], [row type:]), or [expression:] for a whole query that
     is an expression. For example: [frobnicate: unknown function],
     [cross: expected 2 arguments, got 1],
+    [cross: expected a relation, got a scalar],
     [join: expected join(left, right, on: predicate)],
     [insert: expected insert(source, into: table)] and
     [create: "tables" is a built-in name]. *)

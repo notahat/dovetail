@@ -117,7 +117,7 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 ### Glossary and vocabulary (P8)
 
-- [ ] Missing entries: rung, outer reference, probe, and cell (one scalar
+- [ ] Missing entries: outer reference, probe, and cell (one scalar
   in a row, the word `row.mli` uses for `Row.value`'s parts).
 - [ ] The stage-verbs entry says every `Eval_<op>.evaluate` is an operator's
   worker; `Eval_expression.evaluate` isn't.
@@ -132,10 +132,6 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 Each needs a choice before any code changes.
 
-- [ ] **The rung has three vocabularies.** `language-principles.md` says
-  "kind" for a rung; errors say "a scalar" in typecheck and "an expression" in
-  RA's lowering *(checked)*; `Lower.category` is a third spelling of
-  `Plan_kind.rung`. Pick one user word and one code type.
 - [ ] **Renames.** `Sub_plan_evaluator` holds only callback types;
   `Eval_expression.resolve` builds a predicate; `Plan_kind.derive` and
   `Physical.kind_of` name the same job differently; `Outer_references` uses

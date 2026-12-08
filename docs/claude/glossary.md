@@ -89,7 +89,8 @@ the wrong stage's name finds nothing.
   `only(...)`. RA's `Lower` uses the word the same way. In
   `language-principles.md` ("a query is just an expression"), and in
   everyday use, any query is an expression, including `users`, which gives a
-  relation.
+  relation. User errors call the scalar rung "a scalar", never
+  "an expression".
 
 ## Code word vs user word
 
@@ -107,6 +108,11 @@ the wrong stage's name finds nothing.
   `Optional` of one (`string?` at the surface); `Scalar.value` is an actual
   `42`. A `Relation.kind` is one relation's shape; a `Relation.t` carries
   kind + rows.
+- **Rung vs kind.** A *rung* is what a query gives: a scalar, a row, a
+  relation or a type (`Plan_kind.rung`). A *kind* is the type itself, so
+  `int64` and `string` are two kinds on the scalar rung. The `*_wrong_rung`
+  typecheck errors and RA's `Lower` describe a misplaced argument by its
+  rung, as in `expected a relation, got a scalar`.
 - **`Term.Relation_kind` vs `Term.Kind`.** `Term.t` is a runtime payload, and
   its `_kind` arms (`Relation_kind`, `Row_kind`, ...) are values that happen
   to be types, such as the result of `users | type`. `Term.kind` is the

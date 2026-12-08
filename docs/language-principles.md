@@ -9,7 +9,7 @@ rather than the wording.
 They apply to RA only. The SQL surface follows SQL's own conventions.
 
 1. **A query is just an expression.** Subqueries, literals and types are
-   ordinary values that can go anywhere their kind is expected, with no
+   ordinary values that can go anywhere their rung is expected, with no
    special forms. *Why:* subqueries then need no feature of their own.
    `exists(orders | restrict user_id = users.id)` is an ordinary call, and
    anything that produces a relation works wherever a relation does.
@@ -19,10 +19,11 @@ They apply to RA only. The SQL surface follows SQL's own conventions.
    what a piece of syntax is without knowing the operator around it. A rename
    written `project title, published: year` was ruled out because it looks
    like a named argument.
-3. **No implicit conversions between kinds.** A row is not a one-row
-   relation, and a relation is not a scalar. An operator can accept more than
-   one kind when the meaning is the same either way, and explicit functions
-   such as `only` convert. *Why:* a conversion makes operators ambiguous and
+3. **No implicit conversions between rungs.** A query gives a scalar, a row,
+   a relation or a type, its *rung*. A row is not a one-row relation, and a
+   relation is not a scalar. An operator can accept more than one rung when
+   the meaning is the same either way, and explicit functions such as `only`
+   convert. *Why:* a conversion makes operators ambiguous and
    hides mistakes. If a row were a one-row relation, `{id: 4} | type` could
    mean either type, and `{id: 4} | restrict id > 2` would quietly turn a row
    into a relation.

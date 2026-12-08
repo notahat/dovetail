@@ -44,29 +44,29 @@ let reject_as ~written_as =
     (Printf.sprintf
        "%s: `as` is only allowed in project's list or on a relation" written_as)
 
-(* What [ast] gives. A call is what its function gives: [exists] and [only]
-   give an expression, [type] a type, and any other function a relation.
-   [value as name] is whatever [value] is. A bare name is an expression here,
+(* The rung of what [ast] gives. A call is what its function gives: [exists]
+   and [only] give a scalar, [type] a type, and any other function a relation.
+   [value as name] is whatever [value] is. A bare name is a scalar here,
    though a relation position reads it as a table. *)
-let rec category (ast : Ast.t) =
+let rec rung (ast : Ast.t) : Plan.Plan_kind.rung =
   match ast with
   | Name _ | Qualified_name _ | Literal _ | Compare _ | And _ | Or _ | Not _
   | In _ | Default _
   | Call { name = "exists" | "only"; _ } ->
-      `Expression
-  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> `Type
-  | Call _ | Relation _ | Positional_relation _ -> `Relation
-  | Row _ -> `Row
-  | As { value; _ } -> category value
+      Scalar
+  | Call { name = "type"; _ } | Row_type _ | Relation_type _ -> Kind
+  | Call _ | Relation _ | Positional_relation _ -> Relation
+  | Row _ -> Row
+  | As { value; _ } -> rung value
 
 (* What [ast] is, with its article, as in "a row", for an error naming what
    was found where something else was expected. *)
 let describe ast =
-  match category ast with
-  | `Expression -> "an expression"
-  | `Type -> "a type"
-  | `Relation -> "a relation"
-  | `Row -> "a row"
+  match rung ast with
+  | Scalar -> "a scalar"
+  | Kind -> "a type"
+  | Relation -> "a relation"
+  | Row -> "a row"
 
 (* Fails because [ast] isn't [expected], as in "a relation", naming
    [written_as], the function whose argument [ast] is. *)
@@ -343,11 +343,11 @@ let rec lower_expression ~written_as (ast : Ast.t) : Plan.Logical.t Expression.t
   | Call { name = "only"; arguments } -> lower_only arguments
   | Call { name; _ } ->
       failwith
-        (Printf.sprintf "%s: expected an expression, got a call to %s"
-           written_as name)
+        (Printf.sprintf "%s: expected a scalar, got a call to %s" written_as
+           name)
   | As _ -> reject_as ~written_as
   | Row _ | Relation _ | Positional_relation _ | Row_type _ | Relation_type _ ->
-      fail_expected ~written_as ~expected:"an expression" ast
+      fail_expected ~written_as ~expected:"a scalar" ast
 
 (* A subquery, true when its relation has any rows. Whether the argument is
    read-only is checked later, by typecheck. *)
@@ -401,10 +401,10 @@ and lower_relation ~written_as (ast : Ast.t) : Plan.Logical.t =
    a table here, and [as] requalifies a relation, as in a relation position.
    [written_as] is as for [lower_relation]. *)
 and lower_query ~written_as (ast : Ast.t) : Plan.Logical.t =
-  match (ast, category ast) with
-  | (Name _ | As _), _ | _, (`Type | `Relation | `Row) ->
+  match (ast, rung ast) with
+  | (Name _ | As _), _ | _, (Kind | Relation | Row) ->
       lower_relation ~written_as ast
-  | _, `Expression -> Expression (lower_expression ~written_as ast)
+  | _, Scalar -> Expression (lower_expression ~written_as ast)
 
 and lower_cross arguments : Plan.Logical.t =
   let left, right = two_arguments ~written_as:"cross" arguments in

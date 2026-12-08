@@ -185,11 +185,11 @@ let test_lowers_and_or_and_not () =
           ]))
 
 let test_rejects_a_boolean_expression_where_a_relation_is_expected () =
-  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+  check_lowering_fails "cross" "cross: expected a relation, got a scalar"
     (call "cross" [ positional (Name "users"); positional (Not (Name "a")) ])
 
 let test_rejects_an_expression_where_a_relation_is_expected () =
-  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+  check_lowering_fails "cross" "cross: expected a relation, got a scalar"
     (call "cross" [ positional (Name "users"); positional users_name_is_bob ])
 
 let test_lowers_a_literal_query_to_an_expression () =
@@ -226,7 +226,7 @@ let test_lowers_type_of_an_expression () =
 
 let test_rejects_a_call_where_an_expression_is_expected () =
   check_lowering_fails "restrict"
-    "restrict: expected an expression, got a call to cross"
+    "restrict: expected a scalar, got a call to cross"
     (call "restrict"
        [
          positional (Name "users");
@@ -260,7 +260,7 @@ let test_rejects_exists_with_two_arguments () =
        ])
 
 let test_rejects_exists_where_a_relation_is_expected () =
-  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+  check_lowering_fails "cross" "cross: expected a relation, got a scalar"
     (call "cross"
        [ positional users; positional (call "exists" [ positional orders ]) ])
 
@@ -285,7 +285,7 @@ let test_lowers_in_to_a_subquery () =
           ]))
 
 let test_rejects_an_expression_as_the_subquery_of_in () =
-  check_lowering_fails "in" "in: expected a relation, got an expression"
+  check_lowering_fails "in" "in: expected a relation, got a scalar"
     (call "restrict"
        [
          positional users;
@@ -293,7 +293,7 @@ let test_rejects_an_expression_as_the_subquery_of_in () =
        ])
 
 let test_rejects_in_where_a_relation_is_expected () =
-  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+  check_lowering_fails "cross" "cross: expected a relation, got a scalar"
     (call "cross"
        [
          positional users;
@@ -337,12 +337,12 @@ let test_rejects_only_with_two_arguments () =
        ])
 
 let test_rejects_only_where_a_relation_is_expected () =
-  check_lowering_fails "cross" "cross: expected a relation, got an expression"
+  check_lowering_fails "cross" "cross: expected a relation, got a scalar"
     (call "cross"
        [ positional users; positional (call "only" [ positional orders ]) ])
 
 let test_rejects_exists_as_a_table_name () =
-  check_lowering_fails "drop" "drop: expected a table name, got an expression"
+  check_lowering_fails "drop" "drop: expected a table name, got a scalar"
     (call "drop" [ positional (call "exists" [ positional orders ]) ])
 
 let test_lowers_project_to_a_projection () =
@@ -571,7 +571,7 @@ let test_rejects_a_row_with_a_repeated_attribute () =
 
 let test_rejects_a_row_where_an_expression_is_expected () =
   check_lowering_fails "row predicate"
-    "restrict: expected an expression, got a row"
+    "restrict: expected a scalar, got a row"
     (call "restrict"
        [
          positional users;
@@ -639,7 +639,7 @@ let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
 
 let test_rejects_a_relation_where_an_expression_is_expected () =
   check_lowering_fails "relation predicate"
-    "restrict: expected an expression, got a relation"
+    "restrict: expected a scalar, got a relation"
     (call "restrict"
        [ positional users; positional (Relation [ [ (id, Int64 1L) ] ]) ])
 
@@ -879,7 +879,7 @@ let test_rejects_the_type_of_a_type_literal () =
 
 let test_rejects_a_type_where_an_expression_is_expected () =
   check_lowering_fails "type predicate"
-    "restrict: expected an expression, got a type"
+    "restrict: expected a scalar, got a type"
     (call "restrict"
        [ positional users; positional (Row_type [ (id, Int64) ]) ])
 
