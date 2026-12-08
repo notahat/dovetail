@@ -1,3 +1,5 @@
+module Surface_parsing = Dovetail_surface_parsing
+
 (* What the scan has seen so far: how many brackets are open, whether it is
    inside a string, and the last character outside a string other than
    whitespace. *)
@@ -7,12 +9,10 @@ type scan = {
   last_significant : char option;
 }
 
-let is_whitespace = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
-
 (* The scan after [character], outside a string. *)
 let step_outside_string scan character =
   let scan =
-    if is_whitespace character then scan
+    if Surface_parsing.Lexical.is_whitespace character then scan
     else { scan with last_significant = Some character }
   in
   match character with
@@ -49,7 +49,7 @@ let is_unfinished_ra query =
 let last_significant_outside_sql_string query =
   let step (is_in_string, last_significant) character =
     if character = '\'' then (not is_in_string, Some character)
-    else if is_in_string || is_whitespace character then
+    else if is_in_string || Surface_parsing.Lexical.is_whitespace character then
       (is_in_string, last_significant)
     else (is_in_string, Some character)
   in

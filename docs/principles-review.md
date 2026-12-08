@@ -226,7 +226,7 @@ Flagged by four of the six reviewers.
   as a kind helper.
 - [x] `Physical.kind_of` uses `failwith` for cases typecheck rules out;
   `assert false` elsewhere.
-- [ ] `multi_line.ml` redefines `is_whitespace`; use `Lexical.is_whitespace`.
+- [x] `multi_line.ml` redefines `is_whitespace`; use `Lexical.is_whitespace`.
 - [ ] `lib/execution/README.md`: "one module per physical operator" isn't
   true (`Relation_type_literal`, `Row_type_literal` inline;
   `Cross_product` shares `Eval_nested_loop_join`), and `Sub_plan_evaluator`
