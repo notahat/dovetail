@@ -39,6 +39,8 @@ let parse arguments =
     | argument :: rest when argument = sql_flag ->
         if options.surface = `Sql then Error "duplicate --sql flag"
         else walk { options with surface = `Sql } ~is_path_given rest
+    | argument :: _ when String.starts_with ~prefix:"-" argument ->
+        Error ("unknown flag " ^ argument)
     | path :: rest ->
         if is_path_given then Error "multiple environment paths"
         else

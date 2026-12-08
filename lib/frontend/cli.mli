@@ -2,8 +2,10 @@
 
     The grammar is small enough that a hand-rolled walker is clearer than a CLI
     library dependency: a handful of boolean flags that may appear in any
-    position, and an optional positional environment path. A repeated flag or a
-    second positional path is a usage error. *)
+    position, and an optional positional environment path. A repeated flag, an
+    unknown one, or a second positional path is a usage error. Any argument
+    starting with [-] is taken as a flag, so a path that starts with one is
+    written [./-name]. *)
 
 type options = {
   show_logical : bool;

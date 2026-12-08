@@ -703,6 +703,23 @@ let test_help_prints_usage_without_creating_a_database () =
     "no database created" false
     (Sys.file_exists environment_path)
 
+(* A mistyped flag is a usage error, not a database path, so it exits with
+   code 2 and creates no database. *)
+let test_unknown_flag_exits_without_creating_a_database () =
+  with_temp_directory @@ fun directory ->
+  let environment_path = Filename.concat directory "never-created" in
+  let status, _stdout_text, stderr_text =
+    run_binary_to_exit ~extra_flags:[ "--sqll" ] ~environment_path
+      ~stdin_text:"" ()
+  in
+  Alcotest.(check bool) "exit code 2" true (status = Unix.WEXITED 2);
+  Alcotest.(check bool)
+    "names the flag" true
+    (contains_substring stderr_text "unknown flag --sqll");
+  Alcotest.(check bool)
+    "no database created" false
+    (Sys.file_exists environment_path)
+
 (* [orders.*] keeps every column of [orders], in its order, with the named
    column after them. *)
 let test_sql_every_column_of_a_table_keeps_its_columns () =
@@ -930,6 +947,8 @@ let () =
             test_sql_unknown_column_in_on_reports_on;
           Alcotest.test_case "[--sql] an unknown table in JOIN reports join:"
             `Slow test_sql_unknown_table_in_join_reports_join;
+          Alcotest.test_case "an unknown flag exits without creating a database"
+            `Slow test_unknown_flag_exits_without_creating_a_database;
           Alcotest.test_case "--help prints usage without creating a database"
             `Slow test_help_prints_usage_without_creating_a_database;
           Alcotest.test_case "[--sql] table.* keeps the table's columns" `Slow

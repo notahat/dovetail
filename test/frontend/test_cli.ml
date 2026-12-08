@@ -181,6 +181,10 @@ let test_duplicate_sql_is_rejected () =
   check_parse_error ~label:"duplicate sql" "duplicate --sql flag"
     [ "--sql"; "--sql" ]
 
+let test_unknown_flag_is_rejected () =
+  check_parse_error ~label:"unknown flag" "unknown flag --sqll"
+    [ "--sqll"; "/tmp/example" ]
+
 let test_help_is_asked_for_anywhere_in_the_arguments () =
   Alcotest.(check bool)
     "help after other arguments" true
@@ -233,6 +237,8 @@ let () =
             test_sql_combines_with_other_flags_and_path;
           Alcotest.test_case "a repeated --sql is rejected" `Quick
             test_duplicate_sql_is_rejected;
+          Alcotest.test_case "an unknown flag is rejected" `Quick
+            test_unknown_flag_is_rejected;
         ] );
       ( "asks_for_help",
         [
