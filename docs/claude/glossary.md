@@ -94,9 +94,11 @@ the wrong stage's name finds nothing.
   (`Ast.attribute_value`, `Row_literal`'s `attribute_values`) is a row
   literal's reference paired with its value. "Attribute" is the relational
   model's word; SQL's word is *column*, which the SQL surface keeps in its own
-  AST, parser and messages. Outside SQL, "column" means a position in text
-  (`Error_pointer`, `Text`) or a column of printed output (`Sql_table`, the
-  RA printer's aligned rows). "Field" means only an OCaml record field.
+  AST, parser and errors. Shared checks such as typecheck say "attribute" on
+  both surfaces, so a SQL user can see `select: unknown attribute "x"`.
+  Outside SQL, "column" means a position in text (`Error_pointer`, `Text`) or
+  a column of printed output (`Sql_table`, the RA printer's aligned rows).
+  "Field" means only an OCaml record field.
 - **Key, never "primary key".** A relation's key (`Relation.Key`,
   `Relation.key_references`) is what users mark with `key`. No key is
   primary (see `docs/data-model.md`); if tables gain several keys, the one
