@@ -24,7 +24,9 @@
     maps onto the shared {!Dovetail_core.Expression.t} (both [<>] and [!=]
     having already been collapsed to [NotEqual] by the parser). A column-list
     select lowers to a [Project] over that FROM/WHERE sub-plan, keeping the
-    columns in the order written. *)
+    columns in the order written. [users.*] lowers to an entry for every
+    attribute with the qualifier [users], which the plan expands once it knows
+    the input's kind, since lowering doesn't see the catalog. *)
 
 module Plan := Dovetail_plan
 

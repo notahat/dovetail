@@ -12,7 +12,10 @@ type expression =
   | Or of expression * expression
   | Not of expression
 
-type select_item = { column : Row.column_reference; alias : string option }
+type select_item =
+  | Named_column of { column : Row.column_reference; alias : string option }
+  | Every_column_of of string
+
 type select_list = All | Columns of select_item list
 type from_item = { table_name : string; alias : string option }
 

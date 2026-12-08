@@ -49,7 +49,7 @@ let qualified_column qualifier name : Ast.expression =
 
 (* A bare column with no alias, for a select list. *)
 let select_column name : Ast.select_item =
-  { column = { qualifier = None; name }; alias = None }
+  Named_column { column = { qualifier = None; name }; alias = None }
 
 (* A [SELECT <items> FROM <table>] expectation. *)
 let select_items table items =
@@ -329,10 +329,11 @@ let test_parses_qualified_column_in_select_list () =
          select_list =
            Ast.Columns
              [
-               {
-                 column = { qualifier = Some "users"; name = "id" };
-                 alias = None;
-               };
+               Named_column
+                 {
+                   column = { qualifier = Some "users"; name = "id" };
+                   alias = None;
+                 };
                select_column "name";
              ];
          from = [ unaliased "users" ];
@@ -346,10 +347,11 @@ let test_parses_a_column_alias_after_as () =
   parses "SELECT name AS customer, email FROM users"
     (select_items "users"
        [
-         {
-           column = { qualifier = None; name = "name" };
-           alias = Some "customer";
-         };
+         Named_column
+           {
+             column = { qualifier = None; name = "name" };
+             alias = Some "customer";
+           };
          select_column "email";
        ])
 
@@ -357,20 +359,22 @@ let test_parses_a_column_alias_without_as () =
   parses "SELECT name customer FROM users"
     (select_items "users"
        [
-         {
-           column = { qualifier = None; name = "name" };
-           alias = Some "customer";
-         };
+         Named_column
+           {
+             column = { qualifier = None; name = "name" };
+             alias = Some "customer";
+           };
        ])
 
 let test_parses_an_alias_on_a_qualified_column () =
   parses "SELECT users.name as customer FROM users"
     (select_items "users"
        [
-         {
-           column = { qualifier = Some "users"; name = "name" };
-           alias = Some "customer";
-         };
+         Named_column
+           {
+             column = { qualifier = Some "users"; name = "name" };
+             alias = Some "customer";
+           };
        ])
 
 let test_rejects_as_with_no_column_alias () =
@@ -378,6 +382,21 @@ let test_rejects_as_with_no_column_alias () =
 
 let test_rejects_a_dotted_column_alias () =
   rejects "SELECT name AS a.b FROM users" ~message:"expected FROM"
+
+let test_parses_every_column_of_a_qualifier () =
+  parses "SELECT users.* FROM users"
+    (select_items "users" [ Every_column_of "users" ])
+
+let test_parses_every_column_of_a_qualifier_among_columns () =
+  parses "SELECT name, orders.*, email FROM users"
+    (select_items "users"
+       [ select_column "name"; Every_column_of "orders"; select_column "email" ])
+
+let test_rejects_an_alias_on_every_column_of_a_qualifier () =
+  rejects "SELECT users.* AS everything FROM users" ~message:"expected FROM"
+
+let test_rejects_a_bare_star_among_columns () =
+  rejects "SELECT *, name FROM users" ~message:"expected FROM"
 
 (* A [FROM] table with no alias, for a join's right side. *)
 let table table_name : Ast.from_item = { table_name; alias = None }
@@ -611,6 +630,14 @@ let () =
             test_rejects_as_with_no_column_alias;
           Alcotest.test_case "rejects a dotted column alias" `Quick
             test_rejects_a_dotted_column_alias;
+          Alcotest.test_case "parses every column of a qualifier" `Quick
+            test_parses_every_column_of_a_qualifier;
+          Alcotest.test_case "parses every column of a qualifier among columns"
+            `Quick test_parses_every_column_of_a_qualifier_among_columns;
+          Alcotest.test_case "rejects an alias on every column of a qualifier"
+            `Quick test_rejects_an_alias_on_every_column_of_a_qualifier;
+          Alcotest.test_case "rejects a bare star among columns" `Quick
+            test_rejects_a_bare_star_among_columns;
         ] );
       ( "joins",
         [

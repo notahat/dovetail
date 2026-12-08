@@ -36,7 +36,7 @@ let qualified_column_reference qualifier name : Row.column_reference =
 
 (* [reference] in a select list, with no alias. *)
 let unaliased_column reference : Ast.select_item =
-  { column = reference; alias = None }
+  Named_column { column = reference; alias = None }
 
 (* A [SELECT <columns> FROM <table>] AST with a column-list select. *)
 let select_columns table names =
@@ -294,6 +294,33 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
        })
     (Lower.lower ast)
 
+let test_every_column_of_a_qualifier_lowers_to_every_attribute_of_it () =
+  let ast =
+    Ast.Select
+      {
+        select_list =
+          Ast.Columns
+            [
+              Every_column_of "users"; unaliased_column (column_reference "id");
+            ];
+        from = [ unaliased "users" ];
+        where = None;
+      }
+  in
+  Alcotest.(check logical_testable)
+    "SELECT users.*, id -> Project([users.*; id], Scan)"
+    (Project
+       {
+         input = Scan { table = "users"; written_as = "from" };
+         columns =
+           [
+             Every_attribute_of "users";
+             Item { attribute = column_reference "id"; new_name = None };
+           ];
+         written_as = "select";
+       })
+    (Lower.lower ast)
+
 let test_an_aliased_column_lowers_to_a_renaming_project () =
   let ast =
     Ast.Select
@@ -301,7 +328,8 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
         select_list =
           Ast.Columns
             [
-              { column = column_reference "name"; alias = Some "customer" };
+              Named_column
+                { column = column_reference "name"; alias = Some "customer" };
               unaliased_column (column_reference "id");
             ];
         from = [ unaliased "users" ];
@@ -457,5 +485,8 @@ let () =
             test_qualified_column_in_select_list_keeps_its_qualifier;
           Alcotest.test_case "an aliased column lowers to a renaming project"
             `Quick test_an_aliased_column_lowers_to_a_renaming_project;
+          Alcotest.test_case
+            "every column of a qualifier lowers to every attribute of it" `Quick
+            test_every_column_of_a_qualifier_lowers_to_every_attribute_of_it;
         ] );
     ]

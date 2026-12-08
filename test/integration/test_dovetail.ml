@@ -690,6 +690,32 @@ let test_sql_unknown_column_in_on_reports_on () =
   expect_stdout_contains stdout_text
     [ "error: on: unknown attribute \"nosuch\"" ]
 
+(* [orders.*] keeps every column of [orders], in its order, with the named
+   column after them. *)
+let test_sql_every_column_of_a_table_keeps_its_columns () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:
+        "SELECT orders.*, name FROM users JOIN orders ON users.id = user_id \
+         WHERE orders.id = 1;\n"
+      ()
+  in
+  expect_stdout_contains stdout_text
+    [
+      "id | user_id | description | amount | name"; "Coffee"; "Alice"; "(1 row)";
+    ]
+
+(* [nosuch.*] names no table in [FROM], so it's an error naming [SELECT]. *)
+let test_sql_every_column_of_an_unknown_qualifier_reports_select () =
+  with_temp_directory @@ fun environment_path ->
+  let stdout_text =
+    run_binary ~extra_flags:[ "--sql" ] ~environment_path
+      ~stdin_text:"SELECT nosuch.* FROM users;\n" ()
+  in
+  expect_stdout_contains stdout_text
+    [ "error: select: nosuch.* matches no attribute" ]
+
 (* An unknown table on the right of a [JOIN] is an error naming [JOIN]. *)
 let test_sql_unknown_table_in_join_reports_join () =
   with_temp_directory @@ fun environment_path ->
@@ -891,6 +917,10 @@ let () =
             test_sql_unknown_column_in_on_reports_on;
           Alcotest.test_case "[--sql] an unknown table in JOIN reports join:"
             `Slow test_sql_unknown_table_in_join_reports_join;
+          Alcotest.test_case "[--sql] table.* keeps the table's columns" `Slow
+            test_sql_every_column_of_a_table_keeps_its_columns;
+          Alcotest.test_case "[--sql] an unknown qualifier's .* reports select:"
+            `Slow test_sql_every_column_of_an_unknown_qualifier_reports_select;
           Alcotest.test_case "[--sql] an optional column in ON reports on:"
             `Slow test_sql_optional_column_in_on_reports_on;
           Alcotest.test_case "[--sql] LEFT JOIN is a parse error" `Slow

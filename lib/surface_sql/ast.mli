@@ -33,11 +33,16 @@ type expression =
   | Or of expression * expression
   | Not of expression
 
-type select_item = { column : Row.column_reference; alias : string option }
-(** One column in a select list: [name], or [name customer] or
-    [name AS customer] with an alias. The column is bare or qualified. An
-    aliased column takes the alias as its name in the result, keeping its
-    qualifier. *)
+(** One item in a select list. *)
+type select_item =
+  | Named_column of { column : Row.column_reference; alias : string option }
+      (** [name], or [name customer] or [name AS customer] with an alias. The
+          column is bare or qualified. An aliased column takes the alias as its
+          name in the result, keeping its qualifier. *)
+  | Every_column_of of string
+      (** [users.*]: every column with the qualifier [users], in the order the
+          FROM relation has them. Which columns those are depends on the
+          catalog, so they're worked out in the plan, not here. *)
 
 type select_list =
   | All

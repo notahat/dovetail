@@ -139,7 +139,7 @@ ON` lowers to a restrict, `Where_check` refuses an `ON` that uses an optional
 column, and since it takes its prefix from the restrict (step 2c), the error
 says `on:`. Add an end-to-end test for it.
 
-## 5. `SELECT users.*`
+## 5. `SELECT users.*`: **Done**
 
 Lowering can't expand `users.*` into columns, because it doesn't see the
 catalog. So the plan learns to carry it, in two commits.
@@ -154,7 +154,7 @@ catalog. So the plan learns to carry it, in two commits.
   or work out a kind, and typecheck reports a qualifier that matches nothing
   as `Projection_unmatched_qualifier`. `Translate` expands as it builds the
   physical `Project`, consulting the catalog only when an entry needs it.
-- **5b. The syntax.** The select list accepts `users.*` as an item, alone or
+- **5b. The syntax: Done.** The select list accepts `users.*` as an item, alone or
   mixed with columns, as in `SELECT users.*, description`. A bare `*` stays a
   select list on its own. Tests: parser, lowering, and end-to-end rows,
   including a qualifier that matches nothing. About 5 files.

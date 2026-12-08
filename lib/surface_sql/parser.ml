@@ -242,11 +242,20 @@ let optional_alias =
   in
   option None (whitespace *> (alias_after_as <|> identifier) >>| Option.some)
 
-(* A column in the select list, with an optional alias, as in
-   [name AS customer]. *)
+(* An item in the select list: every column of a table, as in [users.*], or
+   a column with an optional alias, as in [name AS customer]. [users.*] is
+   tried first; it commits to nothing, so [users.id] falls back to a column. *)
 let select_item =
-  column_reference >>= fun column ->
-  optional_alias >>| fun alias : Ast.select_item -> { column; alias }
+  let every_column_of =
+    identifier <* char '.' <* char '*' >>| fun qualifier : Ast.select_item ->
+    Every_column_of qualifier
+  in
+  let column =
+    column_reference >>= fun column ->
+    optional_alias >>| fun alias : Ast.select_item ->
+    Named_column { column; alias }
+  in
+  every_column_of <|> column
 
 (* The select list: either [*] (every column) or a non-empty comma-separated
    list of columns, in the order written. The leading [*] is tried first; on
