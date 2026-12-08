@@ -4,7 +4,7 @@ open Typecheck_error
 (* Symmetric difference of [expected] and [actual] as two lists: the names
    in [expected] but not in [actual] and the names in [actual] but not in
    [expected]. Each result preserves the order of its source list. *)
-let multiset_difference ~expected ~actual =
+let symmetric_difference ~expected ~actual =
   let missing = List.filter (fun name -> not (List.mem name actual)) expected in
   let extra = List.filter (fun name -> not (List.mem name expected)) actual in
   (missing, extra)
@@ -31,7 +31,7 @@ let check_columns ~table_name ~(target_kind : Relation.kind)
     List.map (fun (field : Row.field) -> field.name) source_row_kind
   in
   let missing, extra =
-    multiset_difference ~expected:target_column_names
+    symmetric_difference ~expected:target_column_names
       ~actual:source_column_names
   in
   if missing = [] && extra = [] then []
@@ -93,6 +93,7 @@ let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
     ~is_source_clean : Typecheck_error.t list =
   match List.assoc_opt table catalog.relation_kinds with
   | None -> [ Insert_unknown_table { table_name = table } ]
+  | Some _ when not is_source_clean -> []
   | Some target_kind -> (
       let check_source_row_kind (source_row_kind : Row.kind) =
         let supplied =
@@ -108,10 +109,8 @@ let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
                   (field.name, Values_of_kind field.kind))
                 source_row_kind
         in
-        if is_source_clean then
-          check_source_columns ~table_name:table ~target_kind ~source_row_kind
-            ~supplied
-        else []
+        check_source_columns ~table_name:table ~target_kind ~source_row_kind
+          ~supplied
       in
       match Plan_kind.derive ~catalog source with
       | Relation source_kind -> check_source_row_kind source_kind.row_kind

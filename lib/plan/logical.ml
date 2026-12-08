@@ -21,6 +21,10 @@ type t =
   | Row_type_literal of Row.kind
   | Tables
 
+(* The stronger of two accesses: [`Write] if either writes. *)
+let access_max left right =
+  match (left, right) with `Write, _ | _, `Write -> `Write | _ -> `Read
+
 (* Walks a plan and reports the strongest transaction access any operator
    in it needs. [Insert], [Create_table] and [Drop_table] write; every other
    operator threads its inputs' access through unchanged. *)
@@ -40,9 +44,6 @@ let rec required_access = function
   | Drop_table _ -> `Write
   | Create_table { source; _ } -> access_max `Write (required_access source)
   | Tables -> `Read
-
-and access_max left right =
-  match (left, right) with `Write, _ | _, `Write -> `Write | _ -> `Read
 
 (* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =
@@ -71,12 +72,9 @@ let rec format_at formatter indent plan =
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Relation_literal { kind; rows } ->
-      let columns =
-        List.map (fun (field : Row.field) -> field.name) kind.row_kind
-      in
       Format.fprintf formatter "%sRelationLiteral(columns=%s, rows=%d)@\n"
         prefix
-        (String.concat ", " columns)
+        (column_names kind.row_kind)
         (List.length rows)
   | Insert { table; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table;

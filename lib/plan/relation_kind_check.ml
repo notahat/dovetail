@@ -14,9 +14,8 @@ open Typecheck_error
    would be an internal invariant violation. *)
 let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
     (row : Scalar.value list) : Typecheck_error.t list =
-  List.mapi
-    (fun column_index value ->
-      let field = List.nth row_kind column_index in
+  List.combine row_kind row
+  |> List.filter_map (fun ((field : Row.field), value) ->
       if Scalar.fits ~expected:field.kind value then None
       else if value = Scalar.None then
         Some
@@ -32,8 +31,6 @@ let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
                expected = field.kind;
                actual = actual_kind;
              }))
-    row
-  |> List.filter_map (fun result -> result)
 
 (* Walk every row of a [Relation_literal] in source order, accumulating
    per-cell kind mismatches across all rows. *)

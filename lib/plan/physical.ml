@@ -121,12 +121,9 @@ let rec format_at formatter indent plan =
         columns;
       format_at formatter (indent + 1) input
   | Relation_literal { kind; rows } ->
-      let columns =
-        List.map (fun (field : Row.field) -> field.name) kind.row_kind
-      in
       Format.fprintf formatter "%sRelationLiteral(columns=%s, rows=%d)@\n"
         prefix
-        (String.concat ", " columns)
+        (column_names kind.row_kind)
         (List.length rows)
   | Relation_type_literal kind ->
       Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix

@@ -189,20 +189,15 @@ let default_hint : Scalar.kind -> string = function
 
 let render = function
   | Insert_column_mismatch { table_name; missing; extra } ->
-      let halves =
-        (if missing = [] then []
-         else
-           [
-             Printf.sprintf "missing attribute(s): %s"
-               (String.concat ", " missing);
-           ])
-        @
-        if extra = [] then []
+      let describe label names =
+        if names = [] then []
         else
           [
-            Printf.sprintf "unknown attribute(s): %s" (String.concat ", " extra);
+            Printf.sprintf "%s attribute(s): %s" label
+              (String.concat ", " names);
           ]
       in
+      let halves = describe "missing" missing @ describe "unknown" extra in
       Printf.sprintf "insert: into %S: %s" table_name
         (String.concat "; " halves)
   | Insert_kind_mismatch { table_name; column; expected; actual } ->
@@ -268,16 +263,14 @@ let render = function
         (Scalar.kind_to_string right_kind)
   | Boolean_operand_required
       { operator; logical_operator; operand; operand_kind } ->
-      let operand_description = describe_expression operand in
-      let operand_kind_name = Scalar.kind_to_string operand_kind in
-      if logical_operator = "not" then
-        Printf.sprintf "%s: %s requires a bool operand: %s is %s%s" operator
-          logical_operator operand_description operand_kind_name
-          (default_hint operand_kind)
-      else
-        Printf.sprintf "%s: %s requires bool operands: %s is %s%s" operator
-          logical_operator operand_description operand_kind_name
-          (default_hint operand_kind)
+      let required =
+        if logical_operator = "not" then "a bool operand" else "bool operands"
+      in
+      Printf.sprintf "%s: %s requires %s: %s is %s%s" operator logical_operator
+        required
+        (describe_expression operand)
+        (Scalar.kind_to_string operand_kind)
+        (default_hint operand_kind)
   | Predicate_not_boolean { operator; expression = _; actual_kind } ->
       Printf.sprintf "%s: predicate position requires bool, got %s%s" operator
         (Scalar.kind_to_string actual_kind)
