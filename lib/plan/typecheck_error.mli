@@ -1,10 +1,10 @@
 (** The errors {!Typecheck} reports, and how they read to a user.
 
-    Each constructor is one check that a query can fail, carrying the structured
-    detail an LSP needs; {!render} turns one into the user-facing string. This
-    module only describes and renders errors: deciding which errors a plan has
-    is {!Typecheck}'s job, and {!Typecheck} re-exports [t] as
-    {!Typecheck.error}.
+    Each constructor is one check that a query can fail, carrying what went
+    wrong as data rather than text, so tests can check an error without matching
+    its message; {!render} turns one into the user-facing string. This module
+    only describes and renders errors: deciding which errors a plan has is
+    {!Typecheck}'s job, and {!Typecheck} re-exports [t] as {!Typecheck.error}.
 
     A constructor's [written_as] is how the user wrote the operator or function
     the error is about, such as [where] for a restrict, as {!Logical}'s nodes
@@ -170,9 +170,8 @@ type t =
           [Restrict]'s predicate) has a scalar kind other than [Bool].
           [written_as] names the user-facing operator the predicate belongs to
           and becomes the renderer's prefix; [expression] is the whole offending
-          predicate, kept for tools that want the detail even though the
-          renderer does not name it. Renders as
-          [<written_as>: predicate position requires bool, got <kind>], with
+          predicate. Renders as
+          [<written_as>: expected a bool, got `<expression>` (<kind>)], with
           [; give a default with `??` first] after an optional kind. *)
   | Scan_unknown_table of { written_as : string; table_name : string }
       (** A query reads from a table that does not exist in the schema.

@@ -6,12 +6,12 @@ reviewers as the first: the newcomer test, docs accuracy, the `.mli` files in
 two halves, naming, and layering. The first pass's list is in the git log.
 
 This pass found nothing structural: the dependency graph, the nav docs'
-symbols and the lib READMEs all check out. What's left is below, in two
-parts. Part 1 is fixes to make. Part 2 is decisions to take first. Items marked
+symbols and the lib READMEs all check out. What's left is below: fixes,
+now that the decisions they needed have been taken. Items marked
 *(checked)* were confirmed against the code; check the others before fixing.
 Tick items off as they're fixed, and delete this file when the list is done.
 
-## Part 1: fixes
+## Fixes
 
 ### Docs that point at the wrong place (P12, P14)
 
@@ -127,10 +127,3 @@ Tick items off as they're fixed, and delete this file when the list is done.
   a key, while code docs say results have "no key". Say "no declared key".
 - [ ] `Multi_line` copies each surface's lexical rules; `layering.md` should
   say why it stays in `frontend`.
-
-## Part 2: decisions
-
-Each needs a choice before any code changes.
-
-- [ ] **Fields kept for tools.** `Typecheck_error` keeps detail "an LSP needs"
-  that nothing reads. Say so, or drop it.

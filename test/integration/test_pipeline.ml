@@ -591,7 +591,7 @@ let test_cross_then_ambiguous_restrict_raises () =
 
 let test_restrict_with_non_bool_expression_raises () =
   with_query_failure ~label:"non-Bool predicate from int64 attribute"
-    ~expected:(Failure "restrict: predicate position requires bool, got int64")
+    ~expected:(Failure "restrict: expected a bool, got `id` (int64)")
     "users | restrict id"
 
 let test_type_on_users_yields_relation_type () =

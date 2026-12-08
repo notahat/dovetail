@@ -878,8 +878,8 @@ let test_restrict_on_an_optional_bool_reports_it () =
 let test_predicate_on_an_optional_bool_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
-    "restrict: predicate position requires bool, got bool?; give a default \
-     with `??` first"
+    "restrict: expected a bool, got `active` (bool?); give a default with `??` \
+     first"
     (Typecheck.render
        (Predicate_not_boolean
           {
@@ -1180,8 +1180,7 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered predicate-kind error"
-    "restrict: predicate position requires bool, got int64"
-    (Typecheck.render error)
+    "restrict: expected a bool, got `id` (int64)" (Typecheck.render error)
 
 let test_restrict_with_non_bool_and_operand_reports_structured_error () =
   (* And requires Bool on both sides; supplying [id] (Int64) on the left

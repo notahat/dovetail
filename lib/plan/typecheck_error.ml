@@ -299,8 +299,9 @@ let render = function
         (describe_expression operand)
         (Scalar.kind_to_string operand_kind)
         (default_hint operand_kind)
-  | Predicate_not_boolean { written_as; expression = _; actual_kind } ->
-      Printf.sprintf "%s: predicate position requires bool, got %s%s" written_as
+  | Predicate_not_boolean { written_as; expression; actual_kind } ->
+      Format.asprintf "%s: expected a bool, got `%a` (%s)%s" written_as
+        Expression.format expression
         (Scalar.kind_to_string actual_kind)
         (default_hint actual_kind)
   | Scan_unknown_table { written_as; table_name } ->
