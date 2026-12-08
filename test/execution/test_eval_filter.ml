@@ -18,7 +18,10 @@ let evaluate_users_filter predicate =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan =
         Plan.Physical.Filter
-          { input = Plan.Physical.Full_scan { table = "users" }; predicate }
+          {
+            input = Plan.Physical.Full_scan { table_name = "users" };
+            predicate;
+          }
       in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
@@ -107,7 +110,7 @@ let user_has_orders : Plan.Physical.expression =
     (physical_subquery
        (Filter
           {
-            input = Full_scan { table = "orders" };
+            input = Full_scan { table_name = "orders" };
             predicate =
               expression_compare
                 ~left:

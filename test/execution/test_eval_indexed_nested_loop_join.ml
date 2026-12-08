@@ -48,9 +48,9 @@ let orders_id_attribute =
   qualified_row_attribute_reference ~qualifier:"orders" ~name:"id"
 
 let canonical_indexed_join_plan inner_position : Plan.Physical.t =
-  indexed_join ~inner_table:"users"
+  indexed_join ~inner_table_name:"users"
     ~outer_key_reference:orders_user_id_attribute ~inner_position
-    (Full_scan { table = "orders" })
+    (Full_scan { table_name = "orders" })
 
 let test_indexed_join_left_yields_matched_pairs () =
   let _kind, rows =
@@ -121,9 +121,9 @@ let test_indexed_join_right_kind_has_outer_then_inner_attributes () =
    rows instead of six. *)
 let test_indexed_join_drops_outer_rows_whose_probe_misses () =
   let plan : Plan.Physical.t =
-    indexed_join ~inner_table:"users" ~outer_key_reference:orders_id_attribute
-      ~inner_position:`Left
-      (Full_scan { table = "orders" })
+    indexed_join ~inner_table_name:"users"
+      ~outer_key_reference:orders_id_attribute ~inner_position:`Left
+      (Full_scan { table_name = "orders" })
   in
   let _kind, rows = evaluate_against_fixture plan in
   Alcotest.(check int) "five rows -- order 6 misses" 5 (List.length rows)
@@ -132,9 +132,9 @@ let test_indexed_join_drops_outer_rows_whose_probe_misses () =
    [inner_predicate]. *)
 let filtered_indexed_join_plan ~inner_position inner_predicate : Plan.Physical.t
     =
-  indexed_join ~inner_predicate ~inner_table:"users"
+  indexed_join ~inner_predicate ~inner_table_name:"users"
     ~outer_key_reference:orders_user_id_attribute ~inner_position
-    (Full_scan { table = "orders" })
+    (Full_scan { table_name = "orders" })
 
 let test_indexed_join_drops_rows_the_inner_predicate_rejects () =
   let _kind, rows =
@@ -176,7 +176,7 @@ let user_ordered_cake : Plan.Physical.expression =
     (physical_subquery
        (Filter
           {
-            input = Full_scan { table = "orders" };
+            input = Full_scan { table_name = "orders" };
             predicate =
               expression_and
                 ~left:
@@ -222,7 +222,7 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
     evaluate_against_fixture
       (Filter
          {
-           input = Full_scan { table = "orders" };
+           input = Full_scan { table_name = "orders" };
            predicate = Exists (physical_subquery join);
          })
   in
@@ -234,9 +234,9 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
 
 (* The canonical join, with the probed users renamed to [u]. *)
 let renamed_indexed_join_plan ?inner_predicate () : Plan.Physical.t =
-  indexed_join ~inner_qualifier:"u" ?inner_predicate ~inner_table:"users"
+  indexed_join ~inner_qualifier:"u" ?inner_predicate ~inner_table_name:"users"
     ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
-    (Full_scan { table = "orders" })
+    (Full_scan { table_name = "orders" })
 
 let u_id = expression_qualified_attribute ~qualifier:"u" ~name:"id"
 
@@ -287,7 +287,7 @@ let test_indexed_join_inner_qualifier_hides_the_table_name () =
     evaluate_against_fixture
       (Filter
          {
-           input = Full_scan { table = "users" };
+           input = Full_scan { table_name = "users" };
            predicate = Exists (physical_subquery join);
          })
   in
@@ -311,7 +311,7 @@ let test_indexed_join_probes_with_an_optional_outer_attribute () =
       }
   in
   let plan =
-    indexed_join ~inner_table:"users"
+    indexed_join ~inner_table_name:"users"
       ~outer_key_reference:(row_attribute_reference "buyer")
       ~inner_position:`Right outer
   in
@@ -335,7 +335,7 @@ let test_indexed_join_finds_nothing_for_a_none_probe () =
       }
   in
   let plan =
-    indexed_join ~inner_table:"users"
+    indexed_join ~inner_table_name:"users"
       ~outer_key_reference:(row_attribute_reference "buyer")
       ~inner_position:`Right outer
   in

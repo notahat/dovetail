@@ -26,10 +26,10 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    attribute lookups still find each attribute exactly once. *)
 let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   match plan with
-  | Scan { table } ->
+  | Scan { table_name } ->
       Relation
         (Option.value
-           (List.assoc_opt table catalog.relation_kinds)
+           (List.assoc_opt table_name catalog.relation_kinds)
            ~default:empty_relation_kind)
   | Restrict { input; _ } -> Relation (derive_relation ~catalog input)
   | Project { input; attributes } ->

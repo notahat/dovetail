@@ -16,8 +16,8 @@ let format_to_string plan =
   Format.pp_print_flush formatter ();
   Buffer.contents buffer
 
-let users_full_scan : Physical.t = Full_scan { table = "users" }
-let orders_full_scan : Physical.t = Full_scan { table = "orders" }
+let users_full_scan : Physical.t = Full_scan { table_name = "users" }
+let orders_full_scan : Physical.t = Full_scan { table_name = "orders" }
 
 let id_equals_three =
   expression_compare
@@ -156,14 +156,14 @@ let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
     (format_to_string plan)
 
 let test_index_lookup_renders_with_table_and_key () =
-  let plan : Physical.t = Index_lookup { table = "users"; key = 3L } in
+  let plan : Physical.t = Index_lookup { table_name = "users"; key = 3L } in
   Alcotest.(check string)
     "Index_lookup renders table and key on a single line"
     "Index_lookup(users, key=3)\n" (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_with_inner_position_left () =
   let plan : Physical.t =
-    indexed_join ~inner_table:"users"
+    indexed_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
@@ -177,7 +177,7 @@ let test_indexed_nested_loop_join_renders_with_inner_position_left () =
 
 let test_indexed_nested_loop_join_renders_with_inner_position_right () =
   let plan : Physical.t =
-    indexed_join ~inner_table:"users"
+    indexed_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right orders_full_scan
@@ -191,7 +191,7 @@ let test_indexed_nested_loop_join_renders_with_inner_position_right () =
 
 let test_indexed_nested_loop_join_renders_its_inner_predicate () =
   let plan : Physical.t =
-    indexed_join ~inner_predicate:id_equals_three ~inner_table:"users"
+    indexed_join ~inner_predicate:id_equals_three ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
@@ -206,7 +206,7 @@ let test_indexed_nested_loop_join_renders_its_inner_predicate () =
 let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
   let plan : Physical.t =
     indexed_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
-      ~inner_table:"users"
+      ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
@@ -221,7 +221,7 @@ let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
 let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
   let plan : Physical.t =
     indexed_join ~inner_predicate:(Exists orders_for_the_user)
-      ~inner_table:"users"
+      ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan

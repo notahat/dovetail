@@ -58,14 +58,17 @@ let users_projection = Projection.of_references users_projection_references
 let projected_users : Logical.t =
   Project
     {
-      input = Scan { table = "users"; written_as = "scan" };
+      input = Scan { table_name = "users"; written_as = "scan" };
       attributes = Projection.entries_of_references users_projection_references;
       written_as = "project";
     }
 
 let projected_users_translated : Physical.t =
   Project
-    { input = Full_scan { table = "users" }; attributes = users_projection }
+    {
+      input = Full_scan { table_name = "users" };
+      attributes = users_projection;
+    }
 
 (* [left | join right, on: predicate], before translation. *)
 let join_on predicate left right : Logical.t =
@@ -80,14 +83,14 @@ let join_on predicate left right : Logical.t =
 let translate_users_join_orders predicate =
   Translate.translate ~catalog
     (join_on predicate projected_users
-       (Scan { table = "orders"; written_as = "scan" }))
+       (Scan { table_name = "orders"; written_as = "scan" }))
 
 let users_hash_join_orders ~left_key_reference ~right_key_reference : Physical.t
     =
   Hash_join
     {
       left = projected_users_translated;
-      right = Full_scan { table = "orders" };
+      right = Full_scan { table_name = "orders" };
       left_key_reference;
       right_key_reference;
     }
@@ -96,7 +99,7 @@ let users_nested_loop_join_orders predicate : Physical.t =
   Nested_loop_join
     {
       left = projected_users_translated;
-      right = Full_scan { table = "orders" };
+      right = Full_scan { table_name = "orders" };
       predicate;
     }
 
@@ -128,10 +131,10 @@ let test_bare_names_can_be_the_key () =
 let test_a_self_join_on_a_attribute_that_is_not_a_key_is_a_hash_join () =
   let orders_as qualifier : Logical.t =
     Requalify
-      { input = Scan { table = "orders"; written_as = "scan" }; qualifier }
+      { input = Scan { table_name = "orders"; written_as = "scan" }; qualifier }
   in
   let orders_as_translated qualifier : Physical.t =
-    Requalify { input = Full_scan { table = "orders" }; qualifier }
+    Requalify { input = Full_scan { table_name = "orders" }; qualifier }
   in
   let a_user_id = qualified "a" "user_id" in
   let b_user_id = qualified "b" "user_id" in
@@ -155,7 +158,7 @@ let a_user_shares_the_orders_id : Logical.t Expression.t =
   Exists
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            equal (attribute (qualified "users" "id")) (attribute orders_id);
          written_as = "restrict";
@@ -180,7 +183,7 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
         plan =
           Filter
             {
-              input = Full_scan { table = "users" };
+              input = Full_scan { table_name = "users" };
               predicate =
                 equal (attribute (qualified "users" "id")) (attribute orders_id);
             };
@@ -239,13 +242,13 @@ let test_a_condition_with_no_equality_stays_a_nested_loop () =
 let test_an_indexed_join_is_still_preferred () =
   Alcotest.(check physical_testable)
     "an indexed join probing users"
-    (indexed_join ~inner_table:"users" ~outer_key_reference:orders_user_id
+    (indexed_join ~inner_table_name:"users" ~outer_key_reference:orders_user_id
        ~inner_position:`Left
-       (Full_scan { table = "orders" }))
+       (Full_scan { table_name = "orders" }))
     (Translate.translate ~catalog
        (join_on users_id_equals_orders_user_id
-          (Scan { table = "users"; written_as = "scan" })
-          (Scan { table = "orders"; written_as = "scan" })))
+          (Scan { table_name = "users"; written_as = "scan" })
+          (Scan { table_name = "orders"; written_as = "scan" })))
 
 let () =
   Alcotest.run "translate_hash_join"

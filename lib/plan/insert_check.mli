@@ -10,13 +10,13 @@ open Dovetail_core
 
 val check :
   catalog:Catalog.kind ->
-  table:string ->
+  table_name:string ->
   source:Logical.t ->
   is_source_clean:bool ->
   Typecheck_error.t list
-(** [check ~catalog ~table ~source ~is_source_clean] reports an unknown target
-    [table] or, when the target exists, the source's attribute mismatches:
-    repeated bare names first, then a differing attribute set, then
+(** [check ~catalog ~table_name ~source ~is_source_clean] reports an unknown
+    target [table_name] or, when the target exists, the source's attribute
+    mismatches: repeated bare names first, then a differing attribute set, then
     per-attribute kind mismatches, each check running only when the one before
     it found nothing. The attribute checks are skipped unless [is_source_clean],
     since a source with errors of its own has a degraded kind that would produce

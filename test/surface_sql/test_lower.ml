@@ -60,7 +60,7 @@ let test_select_star_lowers_to_scan () =
   let logical = Lower.lower ast in
   Alcotest.(check logical_testable)
     "SELECT * FROM users -> Scan(users)"
-    (Scan { table = "users"; written_as = "from" })
+    (Scan { table_name = "users"; written_as = "from" })
     logical
 
 let test_two_tables_lower_to_a_cross_product () =
@@ -76,8 +76,8 @@ let test_two_tables_lower_to_a_cross_product () =
     "FROM users, orders -> Cross_product(Scan users, Scan orders)"
     (Cross_product
        {
-         left = Scan { table = "users"; written_as = "from" };
-         right = Scan { table = "orders"; written_as = "from" };
+         left = Scan { table_name = "users"; written_as = "from" };
+         right = Scan { table_name = "orders"; written_as = "from" };
          written_as = "from";
        })
     (Lower.lower ast)
@@ -102,10 +102,10 @@ let test_an_alias_requalifies_its_table () =
          left =
            Requalify
              {
-               input = Scan { table = "users"; written_as = "from" };
+               input = Scan { table_name = "users"; written_as = "from" };
                qualifier = "u";
              };
-         right = Scan { table = "orders"; written_as = "from" };
+         right = Scan { table_name = "orders"; written_as = "from" };
          written_as = "from";
        })
     (Lower.lower ast)
@@ -126,11 +126,11 @@ let test_three_tables_nest_to_the_left () =
          left =
            Cross_product
              {
-               left = Scan { table = "a"; written_as = "from" };
-               right = Scan { table = "b"; written_as = "from" };
+               left = Scan { table_name = "a"; written_as = "from" };
+               right = Scan { table_name = "b"; written_as = "from" };
                written_as = "from";
              };
-         right = Scan { table = "c"; written_as = "from" };
+         right = Scan { table_name = "c"; written_as = "from" };
          written_as = "from";
        })
     (Lower.lower ast)
@@ -151,8 +151,8 @@ let test_where_over_two_tables_restricts_the_cross_product () =
          input =
            Cross_product
              {
-               left = Scan { table = "users"; written_as = "from" };
-               right = Scan { table = "orders"; written_as = "from" };
+               left = Scan { table_name = "users"; written_as = "from" };
+               right = Scan { table_name = "orders"; written_as = "from" };
                written_as = "from";
              };
          predicate = ir_column "active";
@@ -166,7 +166,7 @@ let test_where_bare_column_lowers_to_restrict () =
     "WHERE active -> Restrict(Scan, Attribute active)"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "from" };
+         input = Scan { table_name = "users"; written_as = "from" };
          predicate = ir_column "active";
          written_as = "where";
        })
@@ -188,7 +188,7 @@ let test_each_comparison_operator_carries_through () =
         "operator carries through"
         (Restrict
            {
-             input = Scan { table = "t"; written_as = "from" };
+             input = Scan { table_name = "t"; written_as = "from" };
              predicate =
                Expression.Compare
                  {
@@ -209,7 +209,7 @@ let test_boolean_connectives_lower_recursively () =
     "AND/NOT lower recursively"
     (Restrict
        {
-         input = Scan { table = "t"; written_as = "from" };
+         input = Scan { table_name = "t"; written_as = "from" };
          predicate =
            Expression.And (ir_column "a", Expression.Not (ir_column "b"));
          written_as = "where";
@@ -222,7 +222,7 @@ let test_column_list_lowers_to_project_preserving_order () =
     "SELECT name, id -> Project([name; id], Scan)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "from" };
+         input = Scan { table_name = "users"; written_as = "from" };
          attributes =
            Plan.Projection.entries_of_references
              [ attribute_reference "name"; attribute_reference "id" ];
@@ -247,7 +247,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
          input =
            Restrict
              {
-               input = Scan { table = "users"; written_as = "from" };
+               input = Scan { table_name = "users"; written_as = "from" };
                predicate = ir_column "active";
                written_as = "where";
              };
@@ -266,7 +266,7 @@ let test_qualified_column_in_where_keeps_its_qualifier () =
     "WHERE users.active -> Restrict(Scan, Attribute users.active)"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "from" };
+         input = Scan { table_name = "users"; written_as = "from" };
          predicate =
            Expression.Attribute (qualified_attribute_reference "users" "active");
          written_as = "where";
@@ -288,7 +288,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
     "SELECT users.id -> Project([users.id], Scan)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "from" };
+         input = Scan { table_name = "users"; written_as = "from" };
          attributes =
            Plan.Projection.entries_of_references
              [ qualified_attribute_reference "users" "id" ];
@@ -314,7 +314,7 @@ let test_every_column_of_a_qualifier_lowers_to_every_attribute_of_it () =
     "SELECT users.*, id -> Project([users.*; id], Scan)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "from" };
+         input = Scan { table_name = "users"; written_as = "from" };
          attributes =
            [
              Every_attribute_of "users";
@@ -343,7 +343,7 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
     "SELECT name AS customer, id -> Project([name as customer; id], Scan)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "from" };
+         input = Scan { table_name = "users"; written_as = "from" };
          attributes =
            [
              Item
@@ -361,8 +361,8 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
 let select_all_from from =
   Ast.Select { select_list = Ast.All; from; where = None }
 
-let scan ?(written_as = "from") table : Plan.Logical.t =
-  Scan { table; written_as }
+let scan ?(written_as = "from") table_name : Plan.Logical.t =
+  Scan { table_name; written_as }
 
 let test_join_on_lowers_to_a_restricted_cross_product () =
   let ast =

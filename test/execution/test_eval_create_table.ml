@@ -61,7 +61,7 @@ let stored_kind environment ~table_name =
 let stored_rows environment ~table_name =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.Full_scan { table = table_name })
+        (Plan.Physical.Full_scan { table_name })
         (expect_relation (fun relation -> List.of_seq relation.value)))
 
 let test_creates_an_empty_table_from_a_type () =
@@ -82,7 +82,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
     (Create_table
        {
          table_name = "users_shape";
-         source = Type_op { input = Full_scan { table = "users" } };
+         source = Type_op { input = Full_scan { table_name = "users" } };
        });
   let kind = stored_kind environment ~table_name:"users_shape" in
   Alcotest.(check (list string))
@@ -114,7 +114,10 @@ let test_seeds_a_table_from_a_qualified_scan () =
   with_fixture_environment @@ fun environment ->
   check_creates ~table_name:"users_copy" environment
     (Create_table
-       { table_name = "users_copy"; source = Full_scan { table = "users" } });
+       {
+         table_name = "users_copy";
+         source = Full_scan { table_name = "users" };
+       });
   Alcotest.(check (list (option string)))
     "every stored attribute is qualified by the new table name"
     [
@@ -151,7 +154,7 @@ let test_reads_its_source_before_creating_the_table () =
          source =
            Filter
              {
-               input = Full_scan { table = "users" };
+               input = Full_scan { table_name = "users" };
                predicate = snapshot_exists;
              };
        });

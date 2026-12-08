@@ -15,7 +15,7 @@ open Test_helpers
 open Dovetail_core
 
 let test_scan_requires_read_access () =
-  let plan : Logical.t = Scan { table = "users"; written_as = "scan" } in
+  let plan : Logical.t = Scan { table_name = "users"; written_as = "scan" } in
   Alcotest.(check bool)
     "Scan requires Read access" true
     (Logical.required_access plan = `Read)
@@ -30,7 +30,7 @@ let test_restrict_over_scan_requires_read_access () =
   let plan : Logical.t =
     Restrict
       {
-        input = Scan { table = "users"; written_as = "scan" };
+        input = Scan { table_name = "users"; written_as = "scan" };
         predicate;
         written_as = "restrict";
       }
@@ -43,8 +43,8 @@ let test_cross_product_of_scans_requires_read_access () =
   let plan : Logical.t =
     Cross_product
       {
-        left = Scan { table = "users"; written_as = "scan" };
-        right = Scan { table = "orders"; written_as = "scan" };
+        left = Scan { table_name = "users"; written_as = "scan" };
+        right = Scan { table_name = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -56,7 +56,7 @@ let test_insert_requires_write_access () =
   let plan : Logical.t =
     Insert
       {
-        table = "orders";
+        table_name = "orders";
         source =
           Relation_literal
             {
@@ -75,7 +75,7 @@ let test_insert_requires_write_access () =
 
 let test_type_op_required_access_passes_through () =
   let plan : Logical.t =
-    Type_op { input = Scan { table = "users"; written_as = "scan" } }
+    Type_op { input = Scan { table_name = "users"; written_as = "scan" } }
   in
   Alcotest.(check bool)
     "Type_op over a read-only input is read-only" true
@@ -90,8 +90,10 @@ let test_expression_requires_read_access () =
 let format_to_string plan =
   with_captured_formatter (fun formatter -> Logical.format formatter plan)
 
-let users_scan : Logical.t = Scan { table = "users"; written_as = "scan" }
-let orders_scan : Logical.t = Scan { table = "orders"; written_as = "scan" }
+let users_scan : Logical.t = Scan { table_name = "users"; written_as = "scan" }
+
+let orders_scan : Logical.t =
+  Scan { table_name = "orders"; written_as = "scan" }
 
 let id_equals_three =
   expression_compare
@@ -237,7 +239,7 @@ let test_expression_renders_inline () =
 
 let test_expression_renders_its_subqueries_below () =
   let plan : Logical.t =
-    Expression (Only (Scan { table = "users"; written_as = "scan" }))
+    Expression (Only (Scan { table_name = "users"; written_as = "scan" }))
   in
   Alcotest.(check string)
     "a subquery follows the expression"
@@ -275,7 +277,10 @@ let test_row_literal_renders_attributes () =
 let test_requalify_required_access_passes_through () =
   let plan : Logical.t =
     Requalify
-      { input = Scan { table = "users"; written_as = "scan" }; qualifier = "u" }
+      {
+        input = Scan { table_name = "users"; written_as = "scan" };
+        qualifier = "u";
+      }
   in
   Alcotest.(check bool)
     "Requalify over a read-only input is read-only" true
@@ -317,7 +322,7 @@ let test_create_table_from_a_relation_requires_write_access () =
     Create_table
       {
         table_name = "users";
-        source = Scan { table = "other"; written_as = "scan" };
+        source = Scan { table_name = "other"; written_as = "scan" };
       }
   in
   Alcotest.(check bool)
@@ -375,7 +380,7 @@ let test_insert_renders_header_with_indented_source () =
   let plan : Logical.t =
     Insert
       {
-        table = "orders";
+        table_name = "orders";
         source =
           Relation_literal
             {

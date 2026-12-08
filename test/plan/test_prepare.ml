@@ -18,7 +18,7 @@ let users_kind : Relation.kind =
   }
 
 let catalog : Catalog.kind = { relation_kinds = [ ("users", users_kind) ] }
-let users : Logical.t = Scan { table = "users"; written_as = "scan" }
+let users : Logical.t = Scan { table_name = "users"; written_as = "scan" }
 
 let expect_physical_plan label expected result =
   match result with
@@ -29,7 +29,7 @@ let expect_physical_plan label expected result =
 
 let test_translates_a_valid_plan () =
   expect_physical_plan "a scan becomes a full scan"
-    (Full_scan { table = "users" })
+    (Full_scan { table_name = "users" })
     (Prepare.prepare ~catalog users)
 
 let test_reads_table_kinds_from_the_catalog () =
@@ -40,14 +40,15 @@ let test_reads_table_kinds_from_the_catalog () =
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   expect_physical_plan "a key equality becomes a key lookup"
-    (Index_lookup { table = "users"; key = 1L })
+    (Index_lookup { table_name = "users"; key = 1L })
     (Prepare.prepare ~catalog
        (Restrict
           { input = users; predicate = id_is_one; written_as = "restrict" }))
 
 let test_returns_the_typecheck_errors_for_an_invalid_plan () =
   match
-    Prepare.prepare ~catalog (Scan { table = "missing"; written_as = "scan" })
+    Prepare.prepare ~catalog
+      (Scan { table_name = "missing"; written_as = "scan" })
   with
   | Ok _ -> Alcotest.fail "expected typecheck errors"
   | Error errors -> Alcotest.(check int) "one error" 1 (List.length errors)

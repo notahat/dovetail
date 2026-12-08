@@ -365,7 +365,7 @@ and lower_only arguments : Plan.Logical.t Expression.t =
 and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   match ast with
   | Name "tables" -> Tables
-  | Name table_name -> Scan { table = table_name; written_as = "scan" }
+  | Name table_name -> Scan { table_name; written_as = "scan" }
   | Call { name = "cross"; arguments } -> lower_cross arguments
   | Call { name = ("restrict" | "where") as function_name; arguments } ->
       lower_restrict ~function_name arguments
@@ -474,7 +474,7 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   ] ->
       Insert
         {
-          table = lower_table_reference ~context:"insert" target;
+          table_name = lower_table_reference ~context:"insert" target;
           source = lower_relation ~context:"insert" source;
         }
   | _ -> failwith "insert: expected insert(source, into: table)"

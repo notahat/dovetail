@@ -162,12 +162,12 @@ val physical_subquery : Plan.Physical.t -> Plan.Physical.subquery
 val indexed_join :
   ?inner_qualifier:string ->
   ?inner_predicate:Plan.Physical.expression ->
-  inner_table:string ->
+  inner_table_name:string ->
   outer_key_reference:Row.attribute_reference ->
   inner_position:[ `Left | `Right ] ->
   Plan.Physical.t ->
   Plan.Physical.t
-(** [indexed_join ?inner_qualifier ?inner_predicate ~inner_table
+(** [indexed_join ?inner_qualifier ?inner_predicate ~inner_table_name
      ~outer_key_reference ~inner_position outer] is the
     [Plan.Physical.Indexed_nested_loop_join] with those attributes. Tests build
     the node through this function, so that adding a field to it doesn't mean

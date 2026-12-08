@@ -18,7 +18,7 @@ let check_lowering_fails label expected_message ast =
 
 let test_lowers_a_name_to_a_scan_of_that_table () =
   Alcotest.check logical_testable "users -> Scan users"
-    (Scan { table = "users"; written_as = "scan" })
+    (Scan { table_name = "users"; written_as = "scan" })
     (Lower.lower (Name "users"))
 
 let test_lowers_tables_to_the_list_of_tables () =
@@ -29,8 +29,8 @@ let test_lowers_cross_to_a_cross_product () =
   Alcotest.check logical_testable "cross(users, orders)"
     (Cross_product
        {
-         left = Scan { table = "users"; written_as = "scan" };
-         right = Scan { table = "orders"; written_as = "scan" };
+         left = Scan { table_name = "users"; written_as = "scan" };
+         right = Scan { table_name = "orders"; written_as = "scan" };
          written_as = "cross";
        })
     (Lower.lower
@@ -46,11 +46,11 @@ let test_lowers_arguments_that_are_calls () =
          left =
            Cross_product
              {
-               left = Scan { table = "users"; written_as = "scan" };
-               right = Scan { table = "orders"; written_as = "scan" };
+               left = Scan { table_name = "users"; written_as = "scan" };
+               right = Scan { table_name = "orders"; written_as = "scan" };
                written_as = "cross";
              };
-         right = Scan { table = "users"; written_as = "scan" };
+         right = Scan { table_name = "users"; written_as = "scan" };
          written_as = "cross";
        })
     (Lower.lower (call "cross" [ positional inner; positional (Name "users") ]))
@@ -84,7 +84,7 @@ let test_lowers_restrict_to_a_restriction () =
   Alcotest.check logical_testable "restrict(users, users.name = \"Bob\")"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            Compare
              {
@@ -102,7 +102,7 @@ let test_lowers_where_to_a_restriction () =
   Alcotest.check logical_testable "where(users, active)"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate = Attribute { qualifier = None; name = "active" };
          written_as = "where";
        })
@@ -117,7 +117,7 @@ let test_lowers_a_bare_name_in_an_expression_to_a_attribute () =
   Alcotest.check logical_testable "restrict(users, active)"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate = Attribute { qualifier = None; name = "active" };
          written_as = "restrict";
        })
@@ -129,7 +129,7 @@ let test_lowers_a_default () =
   Alcotest.check logical_testable "restrict(users, phone ?? \"\" = \"\")"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            Compare
              {
@@ -164,7 +164,7 @@ let test_lowers_and_or_and_not () =
   Alcotest.check logical_testable "restrict(users, not active or active and x)"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            Or
              ( Not (Attribute { qualifier = None; name = "active" }),
@@ -210,7 +210,7 @@ let test_lowers_a_qualified_name_query_to_an_expression () =
 
 let test_lowers_an_exists_query_to_an_expression () =
   Alcotest.check logical_testable "exists(users)"
-    (Expression (Exists (Scan { table = "users"; written_as = "scan" })))
+    (Expression (Exists (Scan { table_name = "users"; written_as = "scan" })))
     (Lower.lower (call "exists" [ positional (Name "users") ]))
 
 let test_lowers_type_of_an_expression () =
@@ -236,8 +236,9 @@ let test_lowers_exists_to_a_subquery () =
   Alcotest.check logical_testable "restrict(users, exists(orders))"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
-         predicate = Exists (Scan { table = "orders"; written_as = "scan" });
+         input = Scan { table_name = "users"; written_as = "scan" };
+         predicate =
+           Exists (Scan { table_name = "orders"; written_as = "scan" });
          written_as = "restrict";
        })
     (Lower.lower
@@ -261,12 +262,12 @@ let test_lowers_in_to_a_subquery () =
   Alcotest.check logical_testable "restrict(users, id in orders)"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            In
              {
                value = Attribute { qualifier = None; name = "id" };
-               subquery = Scan { table = "orders"; written_as = "scan" };
+               subquery = Scan { table_name = "orders"; written_as = "scan" };
              };
          written_as = "restrict";
        })
@@ -297,13 +298,14 @@ let test_lowers_only_to_a_subquery () =
   Alcotest.check logical_testable "restrict(users, id = only(orders))"
     (Restrict
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            Compare
              {
                left = Attribute { qualifier = None; name = "id" };
                operator = Equal;
-               right = Only (Scan { table = "orders"; written_as = "scan" });
+               right =
+                 Only (Scan { table_name = "orders"; written_as = "scan" });
              };
          written_as = "restrict";
        })
@@ -342,7 +344,7 @@ let test_lowers_project_to_a_projection () =
   Alcotest.check logical_testable "project(users, name, users.id)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          attributes =
            Plan.Projection.entries_of_references
              [
@@ -363,7 +365,7 @@ let test_lowers_as_in_project_to_a_rename () =
   Alcotest.check logical_testable "project(users, id, name as full_name)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          attributes =
            [
              Item
@@ -400,7 +402,7 @@ let test_lowers_select_to_a_projection () =
   Alcotest.check logical_testable "select(users, name)"
     (Project
        {
-         input = Scan { table = "users"; written_as = "scan" };
+         input = Scan { table_name = "users"; written_as = "scan" };
          attributes =
            Plan.Projection.entries_of_references
              [ { qualifier = None; name = "name" } ];
@@ -433,8 +435,8 @@ let test_lowers_join_to_a_restricted_cross_product () =
          input =
            Cross_product
              {
-               left = Scan { table = "users"; written_as = "scan" };
-               right = Scan { table = "orders"; written_as = "scan" };
+               left = Scan { table_name = "users"; written_as = "scan" };
+               right = Scan { table_name = "orders"; written_as = "scan" };
                written_as = "join";
              };
          predicate =
@@ -462,7 +464,7 @@ let test_rejects_join_with_on_unlabelled () =
 
 let test_lowers_type_to_a_type_operation () =
   Alcotest.check logical_testable "type(users)"
-    (Type_op { input = Scan { table = "users"; written_as = "scan" } })
+    (Type_op { input = Scan { table_name = "users"; written_as = "scan" } })
     (Lower.lower (call "type" [ positional users ]))
 
 let test_rejects_the_type_of_a_type () =
@@ -473,8 +475,8 @@ let test_lowers_insert_to_an_insert () =
   Alcotest.check logical_testable "insert(users, into: orders)"
     (Insert
        {
-         table = "orders";
-         source = Scan { table = "users"; written_as = "scan" };
+         table_name = "orders";
+         source = Scan { table_name = "users"; written_as = "scan" };
        })
     (Lower.lower (call "insert" [ positional users; named "into" orders ]))
 
@@ -506,7 +508,7 @@ let test_lowers_create_to_a_create_table () =
     (Create_table
        {
          table_name = "archive";
-         source = Scan { table = "users"; written_as = "scan" };
+         source = Scan { table_name = "users"; written_as = "scan" };
        })
     (Lower.lower
        (call "create" [ positional users; positional (Name "archive") ]))
@@ -898,10 +900,10 @@ let test_lowers_as_on_a_relation_to_a_requalify () =
          left =
            Requalify
              {
-               input = Scan { table = "users"; written_as = "scan" };
+               input = Scan { table_name = "users"; written_as = "scan" };
                qualifier = "u";
              };
-         right = Scan { table = "orders"; written_as = "scan" };
+         right = Scan { table_name = "orders"; written_as = "scan" };
          written_as = "cross";
        })
     (Lower.lower

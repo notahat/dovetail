@@ -31,7 +31,7 @@ let evaluate_users_project ~input_plan attribute_names =
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
 
-let users_full_scan = Plan.Physical.Full_scan { table = "users" }
+let users_full_scan = Plan.Physical.Full_scan { table_name = "users" }
 
 let test_project_single_attribute () =
   let rows = evaluate_users_project ~input_plan:users_full_scan [ "name" ] in

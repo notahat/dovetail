@@ -7,8 +7,8 @@ module Plan = Dovetail_plan
 let users_join_orders_on_id : Plan.Physical.t =
   Hash_join
     {
-      left = Full_scan { table = "users" };
-      right = Full_scan { table = "orders" };
+      left = Full_scan { table_name = "users" };
+      right = Full_scan { table_name = "orders" };
       left_key_reference =
         qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
       right_key_reference =
@@ -20,9 +20,11 @@ let orders_join_orders_on_user_id : Plan.Physical.t =
   Hash_join
     {
       left =
-        Requalify { input = Full_scan { table = "orders" }; qualifier = "a" };
+        Requalify
+          { input = Full_scan { table_name = "orders" }; qualifier = "a" };
       right =
-        Requalify { input = Full_scan { table = "orders" }; qualifier = "b" };
+        Requalify
+          { input = Full_scan { table_name = "orders" }; qualifier = "b" };
       left_key_reference =
         qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
       right_key_reference =

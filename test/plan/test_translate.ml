@@ -9,11 +9,11 @@ module Storage = Dovetail_storage
 open Dovetail_core
 
 let test_scan_lowers_to_full_scan () =
-  let logical = Logical.Scan { table = "users"; written_as = "scan" } in
+  let logical = Logical.Scan { table_name = "users"; written_as = "scan" } in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "Scan -> Full_scan"
-    (Physical.Full_scan { table = "users" })
+    (Physical.Full_scan { table_name = "users" })
     physical
 
 let test_pipeline_yields_fixture_rows () =
@@ -21,7 +21,9 @@ let test_pipeline_yields_fixture_rows () =
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let logical = Logical.Scan { table = "users"; written_as = "scan" } in
+      let logical =
+        Logical.Scan { table_name = "users"; written_as = "scan" }
+      in
       let catalog = make_catalog environment transaction in
       let physical = Translate.translate ~catalog logical in
       Execution.Eval.eval_read environment transaction physical
@@ -47,7 +49,7 @@ let test_restrict_translates_to_filter () =
   let logical =
     Logical.Restrict
       {
-        input = Logical.Scan { table = "users"; written_as = "scan" };
+        input = Logical.Scan { table_name = "users"; written_as = "scan" };
         predicate = id_equals_three;
         written_as = "restrict";
       }
@@ -57,7 +59,7 @@ let test_restrict_translates_to_filter () =
     "Restrict -> Filter wrapping Full_scan"
     (Physical.Filter
        {
-         input = Physical.Full_scan { table = "users" };
+         input = Physical.Full_scan { table_name = "users" };
          predicate = id_equals_three;
        })
     physical
@@ -70,7 +72,7 @@ let test_restrict_pipeline_yields_filtered_rows () =
       let logical =
         Logical.Restrict
           {
-            input = Logical.Scan { table = "users"; written_as = "scan" };
+            input = Logical.Scan { table_name = "users"; written_as = "scan" };
             predicate = id_equals_three;
             written_as = "restrict";
           }
@@ -89,7 +91,7 @@ let test_project_translates_to_physical_project () =
   let logical =
     Logical.Project
       {
-        input = Logical.Scan { table = "users"; written_as = "scan" };
+        input = Logical.Scan { table_name = "users"; written_as = "scan" };
         attributes = name_then_email_entries;
         written_as = "project";
       }
@@ -99,7 +101,7 @@ let test_project_translates_to_physical_project () =
     "Project -> Project wrapping Full_scan"
     (Physical.Project
        {
-         input = Physical.Full_scan { table = "users" };
+         input = Physical.Full_scan { table_name = "users" };
          attributes = name_then_email;
        })
     physical
@@ -112,7 +114,7 @@ let test_project_pipeline_yields_projected_rows () =
       let logical =
         Logical.Project
           {
-            input = Logical.Scan { table = "users"; written_as = "scan" };
+            input = Logical.Scan { table_name = "users"; written_as = "scan" };
             attributes = name_then_email_entries;
             written_as = "project";
           }
@@ -138,8 +140,8 @@ let test_cross_product_translates_to_physical_cross_product () =
   let logical =
     Logical.Cross_product
       {
-        left = Logical.Scan { table = "users"; written_as = "scan" };
-        right = Logical.Scan { table = "orders"; written_as = "scan" };
+        left = Logical.Scan { table_name = "users"; written_as = "scan" };
+        right = Logical.Scan { table_name = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -148,8 +150,8 @@ let test_cross_product_translates_to_physical_cross_product () =
     "Logical.Cross_product -> Physical.Cross_product wrapping Full_scans"
     (Physical.Cross_product
        {
-         left = Physical.Full_scan { table = "users" };
-         right = Physical.Full_scan { table = "orders" };
+         left = Physical.Full_scan { table_name = "users" };
+         right = Physical.Full_scan { table_name = "orders" };
        })
     physical
 
@@ -167,8 +169,9 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
         input =
           Logical.Cross_product
             {
-              left = Logical.Scan { table = "users"; written_as = "scan" };
-              right = Logical.Scan { table = "orders"; written_as = "scan" };
+              left = Logical.Scan { table_name = "users"; written_as = "scan" };
+              right =
+                Logical.Scan { table_name = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate = users_id_less_than_orders_user_id;
@@ -180,8 +183,8 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
     "Restrict(Cross_product(...), pred) -> Nested_loop_join(..., pred)"
     (Physical.Nested_loop_join
        {
-         left = Physical.Full_scan { table = "users" };
-         right = Physical.Full_scan { table = "orders" };
+         left = Physical.Full_scan { table_name = "users" };
+         right = Physical.Full_scan { table_name = "orders" };
          predicate = users_id_less_than_orders_user_id;
        })
     physical
@@ -190,7 +193,7 @@ let test_standalone_restrict_does_not_trigger_join_rewrite () =
   let logical =
     Logical.Restrict
       {
-        input = Logical.Scan { table = "users"; written_as = "scan" };
+        input = Logical.Scan { table_name = "users"; written_as = "scan" };
         predicate = id_equals_three;
         written_as = "restrict";
       }
@@ -200,7 +203,7 @@ let test_standalone_restrict_does_not_trigger_join_rewrite () =
     "Restrict over a non-Cross_product input still becomes Filter"
     (Physical.Filter
        {
-         input = Physical.Full_scan { table = "users" };
+         input = Physical.Full_scan { table_name = "users" };
          predicate = id_equals_three;
        })
     physical
@@ -229,13 +232,13 @@ let test_relation_literal_translates_through () =
 
 let test_expression_translates_its_subqueries () =
   let logical : Logical.t =
-    Expression (Only (Scan { table = "users"; written_as = "scan" }))
+    Expression (Only (Scan { table_name = "users"; written_as = "scan" }))
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "the subquery's scan becomes a full scan"
     (Physical.Expression
-       (Only { plan = Full_scan { table = "users" }; runs = Once }))
+       (Only { plan = Full_scan { table_name = "users" }; runs = Once }))
     physical
 
 let test_row_literal_translates_through () =
@@ -255,14 +258,17 @@ let test_row_literal_translates_through () =
 let test_requalify_translates_through () =
   let logical : Logical.t =
     Requalify
-      { input = Scan { table = "users"; written_as = "scan" }; qualifier = "u" }
+      {
+        input = Scan { table_name = "users"; written_as = "scan" };
+        qualifier = "u";
+      }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
     "Logical.Requalify translates to Physical.Requalify with the input \
      translated"
     (Physical.Requalify
-       { input = Physical.Full_scan { table = "users" }; qualifier = "u" })
+       { input = Physical.Full_scan { table_name = "users" }; qualifier = "u" })
     physical
 
 let users_kind_no_qualifier : Relation.kind =
@@ -326,7 +332,7 @@ let test_create_table_recurses_into_source () =
     Create_table
       {
         table_name = "copy_of_users";
-        source = Scan { table = "users"; written_as = "scan" };
+        source = Scan { table_name = "users"; written_as = "scan" };
       }
   in
   let physical = Translate.translate ~catalog:noop_catalog logical in
@@ -335,7 +341,7 @@ let test_create_table_recurses_into_source () =
     (Physical.Create_table
        {
          table_name = "copy_of_users";
-         source = Physical.Full_scan { table = "users" };
+         source = Physical.Full_scan { table_name = "users" };
        })
     physical
 
@@ -343,8 +349,8 @@ let test_standalone_cross_product_does_not_trigger_join_rewrite () =
   let logical =
     Logical.Cross_product
       {
-        left = Logical.Scan { table = "users"; written_as = "scan" };
-        right = Logical.Scan { table = "orders"; written_as = "scan" };
+        left = Logical.Scan { table_name = "users"; written_as = "scan" };
+        right = Logical.Scan { table_name = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -353,8 +359,8 @@ let test_standalone_cross_product_does_not_trigger_join_rewrite () =
     "Cross_product without an enclosing Restrict stays as Cross_product"
     (Physical.Cross_product
        {
-         left = Physical.Full_scan { table = "users" };
-         right = Physical.Full_scan { table = "orders" };
+         left = Physical.Full_scan { table_name = "users" };
+         right = Physical.Full_scan { table_name = "orders" };
        })
     physical
 
@@ -381,7 +387,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
   let logical =
     Logical.Project
       {
-        input = Logical.Scan { table = "orders"; written_as = "scan" };
+        input = Logical.Scan { table_name = "orders"; written_as = "scan" };
         attributes = [ Every_attribute_of "orders" ];
         written_as = "project";
       }
@@ -390,7 +396,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
     "orders.* -> each orders attribute"
     (Physical.Project
        {
-         input = Physical.Full_scan { table = "orders" };
+         input = Physical.Full_scan { table_name = "orders" };
          attributes =
            Projection.of_references
              (List.map Row.reference_of_attribute orders_kind.row_kind);
@@ -402,7 +408,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
    the literal's declared kind mirrors that order with per-attribute kinds
    inferred from each value's runtime constructor -- the same shape Lower
    produces for a typed relation literal. *)
-let insert_plan ~table ~pairs : Logical.t =
+let insert_plan ~table_name ~pairs : Logical.t =
   let kind : Relation.kind =
     {
       row_kind =
@@ -414,11 +420,11 @@ let insert_plan ~table ~pairs : Logical.t =
     }
   in
   let values = List.map snd pairs in
-  Insert { table; source = Relation_literal { kind; rows = [ values ] } }
+  Insert { table_name; source = Relation_literal { kind; rows = [ values ] } }
 
 let test_mutation_in_target_order_translates_through () =
   let plan =
-    insert_plan ~table:"orders"
+    insert_plan ~table_name:"orders"
       ~pairs:
         [
           ("id", Scalar.Int64 9L);
@@ -445,7 +451,7 @@ let test_mutation_in_target_order_translates_through () =
      through"
     (Physical.Insert
        {
-         table = "orders";
+         table_name = "orders";
          source =
            Physical.Relation_literal
              {
@@ -467,7 +473,7 @@ let test_mutation_in_permuted_order_translates_through () =
   (* Permutation is allowed; Translate validates the attribute set, not the
      order. Eval-side reordering then happens at write time. *)
   let plan =
-    insert_plan ~table:"orders"
+    insert_plan ~table_name:"orders"
       ~pairs:
         [
           ("description", Scalar.String "Pretzel");
@@ -478,9 +484,9 @@ let test_mutation_in_permuted_order_translates_through () =
   in
   let translated = Translate.translate ~catalog:orders_catalog plan in
   match translated with
-  | Physical.Insert { table; source = Relation_literal _ } ->
+  | Physical.Insert { table_name; source = Relation_literal _ } ->
       Alcotest.(check string)
-        "the target table name reaches the Physical Insert" "orders" table
+        "the target table name reaches the Physical Insert" "orders" table_name
   | _ -> Alcotest.fail "expected a Physical.Insert wrapping a Relation_literal"
 
 (* Insert-literal attribute-set agreement, per-attribute kind agreement, and

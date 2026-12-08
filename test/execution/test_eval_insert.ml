@@ -27,7 +27,7 @@ let kind_from_pairs pairs : Relation.kind =
    with the same target schema as [insert_mutation], but with [qualifier]
    stamped onto each source attribute. Lets a test check that the sink matches
    attributes by bare name without going through a scan or a join. *)
-let insert_mutation_qualified ~table ~qualifier ~pairs : Plan.Physical.t =
+let insert_mutation_qualified ~table_name ~qualifier ~pairs : Plan.Physical.t =
   let kind : Relation.kind =
     {
       row_kind =
@@ -39,13 +39,13 @@ let insert_mutation_qualified ~table ~qualifier ~pairs : Plan.Physical.t =
     }
   in
   let values = List.map snd pairs in
-  Insert { table; source = Relation_literal { kind; rows = [ values ] } }
+  Insert { table_name; source = Relation_literal { kind; rows = [ values ] } }
 
 (* Build a [Physical.Insert] sourced from a multi-row literal in target
    schema order, so the count-reporting tests can vary the source size.
    [attribute_kinds] declares the literal's kind; every row in [rows] has the
    same arity and per-position kinds. *)
-let insert_mutation_multi ~table ~attribute_kinds ~rows : Plan.Physical.t =
+let insert_mutation_multi ~table_name ~attribute_kinds ~rows : Plan.Physical.t =
   let kind : Relation.kind =
     {
       row_kind =
@@ -56,22 +56,22 @@ let insert_mutation_multi ~table ~attribute_kinds ~rows : Plan.Physical.t =
       refinements = [];
     }
   in
-  Insert { table; source = Relation_literal { kind; rows } }
+  Insert { table_name; source = Relation_literal { kind; rows } }
 
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
    with the given attribute/value pairs. The pairs are in target schema order;
    this keeps the tests focused on the sink itself and not on attribute
    reordering (Translate-level permutation validation lets the sink trust
    its input). *)
-let insert_mutation ~table ~pairs : Plan.Physical.t =
+let insert_mutation ~table_name ~pairs : Plan.Physical.t =
   let kind = kind_from_pairs pairs in
   let values = List.map snd pairs in
-  Insert { table; source = Relation_literal { kind; rows = [ values ] } }
+  Insert { table_name; source = Relation_literal { kind; rows = [ values ] } }
 
 let test_insert_writes_row_and_reports_one_affected () =
   with_fixture_environment @@ fun environment ->
   let mutation =
-    insert_mutation ~table:"orders"
+    insert_mutation ~table_name:"orders"
       ~pairs:
         [
           ("id", Scalar.Int64 9L);
@@ -96,7 +96,7 @@ let test_insert_writes_row_and_reports_one_affected () =
      the write committed rather than just being visible to the writer. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.Full_scan { table = "orders" })
+        (Plan.Physical.Full_scan { table_name = "orders" })
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              let inserted =
@@ -122,7 +122,7 @@ let test_insert_writes_row_and_reports_one_affected () =
 let test_insert_three_rows_reports_count_of_three () =
   with_fixture_environment @@ fun environment ->
   let mutation =
-    insert_mutation_multi ~table:"orders"
+    insert_mutation_multi ~table_name:"orders"
       ~attribute_kinds:
         [
           ("id", Int64);
@@ -163,7 +163,7 @@ let test_insert_three_rows_reports_count_of_three () =
 let test_insert_with_existing_key_raises () =
   with_fixture_environment @@ fun environment ->
   let mutation =
-    insert_mutation ~table:"orders"
+    insert_mutation ~table_name:"orders"
       ~pairs:
         [
           (* Order id 1 is the first fixture row -- guaranteed collision. *)
@@ -182,7 +182,7 @@ let test_insert_with_existing_key_raises () =
      be unchanged. *)
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.Full_scan { table = "orders" })
+        (Plan.Physical.Full_scan { table_name = "orders" })
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
              Alcotest.(check row_list_testable)
@@ -191,7 +191,7 @@ let test_insert_with_existing_key_raises () =
 let test_insert_writes_a_qualified_source_by_bare_name () =
   with_fixture_environment @@ fun environment ->
   let mutation =
-    insert_mutation_qualified ~table:"orders" ~qualifier:"archive"
+    insert_mutation_qualified ~table_name:"orders" ~qualifier:"archive"
       ~pairs:
         [
           ("id", Scalar.Int64 9L);
@@ -216,7 +216,7 @@ let test_insert_writes_a_row_source () =
   let mutation : Plan.Physical.t =
     Insert
       {
-        table = "orders";
+        table_name = "orders";
         source =
           Row_literal
             {
@@ -238,7 +238,7 @@ let test_insert_writes_a_row_source () =
                (List.of_seq relation.value))));
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.Index_lookup { table = "orders"; key = 9L })
+        (Plan.Physical.Index_lookup { table_name = "orders"; key = 9L })
         (expect_relation (fun relation ->
              Alcotest.(check row_list_testable)
                "the row is stored in the target's attribute order"
@@ -261,7 +261,7 @@ let test_insert_reads_its_source_before_writing () =
       (physical_subquery
          (Filter
             {
-              input = Full_scan { table = "orders" };
+              input = Full_scan { table_name = "orders" };
               predicate =
                 expression_compare
                   ~left:
@@ -302,7 +302,7 @@ let test_insert_reads_its_source_before_writing () =
   let mutation : Plan.Physical.t =
     Insert
       {
-        table = "orders";
+        table_name = "orders";
         source = Filter { input = new_orders; predicate = Not order_100_exists };
       }
   in

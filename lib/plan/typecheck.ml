@@ -203,10 +203,10 @@ let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
 let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
     error list =
   match plan with
-  | Scan { table; written_as = operator } -> (
-      match List.assoc_opt table catalog.relation_kinds with
+  | Scan { table_name; written_as = operator } -> (
+      match List.assoc_opt table_name catalog.relation_kinds with
       | Some _ -> []
-      | None -> [ Scan_unknown_table { operator; table_name = table } ])
+      | None -> [ Scan_unknown_table { operator; table_name } ])
   | Relation_literal { kind; rows } ->
       Relation_kind_check.check_relation_literal ~kind ~rows
   (* A row literal as an insert's source is checked by [Insert_check], which
@@ -309,7 +309,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       collect_errors ~catalog ~enclosing left
       @ collect_errors ~catalog ~enclosing right
       @ rung_errors left_kind @ rung_errors right_kind @ shared_attribute_errors
-  | Insert { table; source } ->
+  | Insert { table_name; source } ->
       let source_errors =
         match source with
         | Row_literal _ -> []
@@ -321,11 +321,11 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         | source_kind ->
             [
               Insert_source_wrong_rung
-                { table_name = table; actual = Plan_kind.rung_of source_kind };
+                { table_name; actual = Plan_kind.rung_of source_kind };
             ]
       in
       let insert_errors =
-        Insert_check.check ~catalog ~table ~source
+        Insert_check.check ~catalog ~table_name ~source
           ~is_source_clean:(source_errors = [])
       in
       source_errors @ rung_errors @ insert_errors

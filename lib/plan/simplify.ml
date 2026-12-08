@@ -145,8 +145,8 @@ let rec simplify ~catalog (plan : Logical.t) : Logical.t =
           right = simplify ~catalog right;
           written_as;
         }
-  | Insert { table; source } ->
-      Insert { table; source = simplify ~catalog source }
+  | Insert { table_name; source } ->
+      Insert { table_name; source = simplify ~catalog source }
   | Requalify { input; qualifier } ->
       Requalify { input = simplify ~catalog input; qualifier }
   | Type_op { input } -> Type_op { input = simplify ~catalog input }

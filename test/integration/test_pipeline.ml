@@ -554,11 +554,11 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
      where only the colliding [id]s keep their qualifiers, and every
      (user, order) pair the join should produce. *)
   let plan : Plan.Physical.t =
-    indexed_join ~inner_table:"users"
+    indexed_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
-      (Full_scan { table = "orders" })
+      (Full_scan { table_name = "orders" })
   in
   let rendered = render_plan_against_fixture plan in
   List.iter

@@ -1,7 +1,7 @@
 open Dovetail_core
 
 type t =
-  | Scan of { table : string; written_as : string }
+  | Scan of { table_name : string; written_as : string }
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
   | Project of {
       input : t;
@@ -10,7 +10,7 @@ type t =
     }
   | Cross_product of { left : t; right : t; written_as : string }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
-  | Insert of { table : string; source : t }
+  | Insert of { table_name : string; source : t }
   | Requalify of { input : t; qualifier : string }
   | Type_op of { input : t }
   | Expression of t Expression.t
@@ -60,7 +60,8 @@ let attribute_names (row_kind : Row.kind) =
 let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
-  | Scan { table; _ } -> Format.fprintf formatter "%sScan(%s)@\n" prefix table
+  | Scan { table_name; _ } ->
+      Format.fprintf formatter "%sScan(%s)@\n" prefix table_name
   | Restrict { input; predicate } ->
       Format.fprintf formatter "%sRestrict(%a)@\n" prefix Expression.format
         predicate;
@@ -79,8 +80,8 @@ let rec format_at formatter indent plan =
         prefix
         (attribute_names kind.row_kind)
         (List.length rows)
-  | Insert { table; source } ->
-      Format.fprintf formatter "%sInsert(%s)@\n" prefix table;
+  | Insert { table_name; source } ->
+      Format.fprintf formatter "%sInsert(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
   | Requalify { input; qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;

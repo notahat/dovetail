@@ -6,7 +6,7 @@ type t =
   | Drop_table of { table_name : string }
   | Expression of expression
   | Filter of { input : t; predicate : expression }
-  | Full_scan of { table : string }
+  | Full_scan of { table_name : string }
   | Hash_join of {
       left : t;
       right : t;
@@ -15,14 +15,14 @@ type t =
     }
   | Indexed_nested_loop_join of {
       outer : t;
-      inner_table : string;
+      inner_table_name : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-  | Index_lookup of { table : string; key : int64 }
-  | Insert of { table : string; source : t }
+  | Index_lookup of { table_name : string; key : int64 }
+  | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
   | Project of { input : t; attributes : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
@@ -70,8 +70,8 @@ let rec format_at formatter indent plan =
         predicate;
       format_at formatter (indent + 1) input;
       format_subqueries formatter (indent + 1) predicate
-  | Full_scan { table } ->
-      Format.fprintf formatter "%sFull_scan(%s)@\n" prefix table
+  | Full_scan { table_name } ->
+      Format.fprintf formatter "%sFull_scan(%s)@\n" prefix table_name
   | Hash_join { left; right; left_key_reference; right_key_reference } ->
       Format.fprintf formatter "%sHash_join(left_key=%s, right_key=%s)@\n"
         prefix
@@ -82,7 +82,7 @@ let rec format_at formatter indent plan =
   | Indexed_nested_loop_join
       {
         outer;
-        inner_table;
+        inner_table_name;
         inner_qualifier;
         inner_predicate;
         outer_key_reference;
@@ -101,7 +101,7 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter
         "%sIndexed_nested_loop_join(inner=%s, outer_key=%s, \
          inner_position=%s%a%a)@\n"
-        prefix inner_table
+        prefix inner_table_name
         (Row.format_attribute_reference outer_key_reference)
         inner_position_label
         (Format.pp_print_option format_inner_qualifier)
@@ -110,10 +110,11 @@ let rec format_at formatter indent plan =
         inner_predicate;
       format_at formatter (indent + 1) outer;
       Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
-  | Index_lookup { table; key } ->
-      Format.fprintf formatter "%sIndex_lookup(%s, key=%Ld)@\n" prefix table key
-  | Insert { table; source } ->
-      Format.fprintf formatter "%sInsert(%s)@\n" prefix table;
+  | Index_lookup { table_name; key } ->
+      Format.fprintf formatter "%sIndex_lookup(%s, key=%Ld)@\n" prefix
+        table_name key
+  | Insert { table_name; source } ->
+      Format.fprintf formatter "%sInsert(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
   | Nested_loop_join { left; right; predicate } ->
       Format.fprintf formatter "%sNested_loop_join(%a)@\n" prefix
@@ -178,11 +179,12 @@ and format_subqueries formatter indent expression =
 
 let format formatter plan = format_at formatter 0 plan
 
-(* Look up [table] in [catalog] or raise a user-readable [Failure]. *)
-let lookup_table_kind ~catalog table =
-  match catalog table with
+(* Look up [table_name] in [catalog] or raise a user-readable [Failure]. *)
+let lookup_table_kind ~catalog table_name =
+  match catalog table_name with
   | Some kind -> kind
-  | None -> failwith (Printf.sprintf "Physical.kind_of: unknown table %S" table)
+  | None ->
+      failwith (Printf.sprintf "Physical.kind_of: unknown table %S" table_name)
 
 (* [kind] with every qualifier replaced by [qualifier], raising [Failure] if
    that would give two attributes the same name. *)
@@ -192,8 +194,8 @@ let requalify_kind ~qualifier kind =
   | Error detail ->
       failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
 
-let inner_row_kind ~catalog ~inner_table ~inner_qualifier =
-  let table_kind = lookup_table_kind ~catalog inner_table in
+let inner_row_kind ~catalog ~inner_table_name ~inner_qualifier =
+  let table_kind = lookup_table_kind ~catalog inner_table_name in
   let inner_kind =
     match inner_qualifier with
     | None -> table_kind
@@ -211,13 +213,13 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
         (kind_of ~catalog right).row_kind
   | Drop_table _ -> Result_kind.drop_table
   | Filter { input; _ } -> kind_of ~catalog input
-  | Full_scan { table } | Index_lookup { table; _ } ->
-      lookup_table_kind ~catalog table
+  | Full_scan { table_name } | Index_lookup { table_name; _ } ->
+      lookup_table_kind ~catalog table_name
   | Indexed_nested_loop_join
-      { outer; inner_table; inner_qualifier; inner_position; _ } -> (
+      { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
       let outer_row_kind = (kind_of ~catalog outer).row_kind in
       let inner_row_kind =
-        inner_row_kind ~catalog ~inner_table ~inner_qualifier
+        inner_row_kind ~catalog ~inner_table_name ~inner_qualifier
       in
       match inner_position with
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind

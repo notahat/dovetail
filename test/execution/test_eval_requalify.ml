@@ -28,7 +28,7 @@ let test_requalify_sets_the_qualifier_of_a_relation () =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
         Requalify
-          { input = Full_scan { table = "users" }; qualifier = "people" }
+          { input = Full_scan { table_name = "users" }; qualifier = "people" }
       in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->

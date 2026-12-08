@@ -56,8 +56,8 @@ let users_join_orders_on_id_predicate =
 let nested_loop_join_plan predicate : Plan.Physical.t =
   Nested_loop_join
     {
-      left = Full_scan { table = "users" };
-      right = Full_scan { table = "orders" };
+      left = Full_scan { table_name = "users" };
+      right = Full_scan { table_name = "orders" };
       predicate;
     }
 

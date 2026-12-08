@@ -7,8 +7,8 @@ module Plan = Dovetail_plan
 let users_cross_orders_plan : Plan.Physical.t =
   Cross_product
     {
-      left = Full_scan { table = "users" };
-      right = Full_scan { table = "orders" };
+      left = Full_scan { table_name = "users" };
+      right = Full_scan { table_name = "orders" };
     }
 
 let test_cross_product_yields_thirty_rows () =

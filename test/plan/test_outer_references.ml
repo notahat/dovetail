@@ -21,7 +21,7 @@ let catalog = function
   | "orders" -> Some (table_kind "orders" [ "id"; "user_id" ])
   | _ -> None
 
-let scan table : Physical.t = Full_scan { table }
+let scan table_name : Physical.t = Full_scan { table_name }
 let filter input predicate : Physical.t = Filter { input; predicate }
 let qualified qualifier name = expression_qualified_attribute ~qualifier ~name
 
@@ -112,7 +112,7 @@ let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
   Indexed_nested_loop_join
     {
       outer = scan "orders";
-      inner_table = "users";
+      inner_table_name = "users";
       inner_qualifier;
       inner_predicate = Some inner_predicate;
       outer_key_reference =

@@ -12,7 +12,7 @@ let test_full_scan_yields_fixture_rows () =
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.Full_scan { table = "users" })
+        (Plan.Physical.Full_scan { table_name = "users" })
         (expect_relation (fun relation ->
              Alcotest.(check (list string))
                "kind key" [ "users.id" ]

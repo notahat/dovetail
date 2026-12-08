@@ -68,9 +68,9 @@ let find_first_conjunct try_match conjuncts =
    its new qualifier if it's renamed. *)
 let scanned_table (plan : Physical.t) =
   match plan with
-  | Full_scan { table } -> Some (table, None)
-  | Requalify { input = Full_scan { table }; qualifier } ->
-      Some (table, Some qualifier)
+  | Full_scan { table_name } -> Some (table_name, None)
+  | Requalify { input = Full_scan { table_name }; qualifier } ->
+      Some (table_name, Some qualifier)
   | _ -> None
 
 (* The row kind of [plan]'s rows, worked out only when forced. A predicate
@@ -81,7 +81,7 @@ let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
    rewrite can look rows up in by key: the table, its new qualifier if it's
    renamed, and the key's name. *)
 type keyed_scan = {
-  table : string;
+  table_name : string;
   new_qualifier : string option;
   key_name : string;
 }
@@ -89,10 +89,10 @@ type keyed_scan = {
 (* [plan] as a keyed scan, if it's a full scan, renamed or not, of a table
    whose key is a single [Int64] attribute. *)
 let keyed_scan ~catalog plan =
-  let* table, new_qualifier = scanned_table plan in
-  let* kind = catalog table in
+  let* table_name, new_qualifier = scanned_table plan in
+  let* kind = catalog table_name in
   let* key_name = single_int64_key kind in
-  Some { table; new_qualifier; key_name }
+  Some { table_name; new_qualifier; key_name }
 
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
@@ -127,16 +127,16 @@ let filter_by ~translate_predicate ~catalog conjuncts input =
    in the [Filter], which checks it against the row found. That's correct
    even when the two keys disagree. *)
 let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
-  let* ({ table; new_qualifier; key_name } : keyed_scan) =
+  let* ({ table_name; new_qualifier; key_name } : keyed_scan) =
     keyed_scan ~catalog input
   in
-  let table_qualifier = Option.value new_qualifier ~default:table in
+  let table_qualifier = Option.value new_qualifier ~default:table_name in
   let* key, residual_conjuncts =
     find_first_conjunct
       (try_key_equality_literal ~table_qualifier ~key_name)
       (Expression.flatten_conjunction predicate)
   in
-  let table_lookup = Physical.Index_lookup { table; key } in
+  let table_lookup = Physical.Index_lookup { table_name; key } in
   let lookup =
     match new_qualifier with
     | None -> table_lookup
@@ -156,7 +156,7 @@ let has_attribute row_kind reference =
    a single-attribute [Int64] key, the qualifier that renames it, if
    there is one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
-  table : string;
+  table_name : string;
   key_name : string;
   inner_qualifier : string option;
   inner_predicate : Physical.expression option;
@@ -178,10 +178,11 @@ let inner_candidate ~catalog (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table; new_qualifier; key_name } : keyed_scan) =
+  let* ({ table_name; new_qualifier; key_name } : keyed_scan) =
     keyed_scan ~catalog unfiltered_side
   in
-  Some { table; key_name; inner_qualifier = new_qualifier; inner_predicate }
+  Some
+    { table_name; key_name; inner_qualifier = new_qualifier; inner_predicate }
 
 (* [candidate], unless a predicate filters it. *)
 let only_unfiltered candidate =
@@ -200,7 +201,7 @@ let only_unfiltered candidate =
 let attribute_references_candidate_key candidate
     (reference : Row.attribute_reference) =
   let qualifier =
-    Option.value candidate.inner_qualifier ~default:candidate.table
+    Option.value candidate.inner_qualifier ~default:candidate.table_name
   in
   reference.qualifier = Some qualifier && reference.name = candidate.key_name
 
@@ -313,7 +314,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
   | Some
       ( {
           outer;
-          inner = { table; inner_qualifier; inner_predicate; _ };
+          inner = { table_name; inner_qualifier; inner_predicate; _ };
           outer_key_reference;
           inner_position;
         },
@@ -322,7 +323,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
         Physical.Indexed_nested_loop_join
           {
             outer;
-            inner_table = table;
+            inner_table_name = table_name;
             inner_qualifier;
             inner_predicate;
             outer_key_reference;
@@ -430,7 +431,7 @@ let expand_projection ~catalog input entries : Projection.t =
 let rec translate ~catalog (plan : Logical.t) : Physical.t =
   let translate_predicate = translate_predicate ~catalog in
   match plan with
-  | Scan { table } -> Full_scan { table }
+  | Scan { table_name } -> Full_scan { table_name }
   (* A join: must precede the general [Restrict] case below. *)
   | Restrict { input = Cross_product { left; right }; predicate } ->
       translate_join ~translate_predicate ~catalog
@@ -453,8 +454,8 @@ let rec translate ~catalog (plan : Logical.t) : Physical.t =
       Cross_product
         { left = translate ~catalog left; right = translate ~catalog right }
   | Relation_literal { kind; rows } -> Relation_literal { kind; rows }
-  | Insert { table; source } ->
-      Insert { table; source = translate ~catalog source }
+  | Insert { table_name; source } ->
+      Insert { table_name; source = translate ~catalog source }
   | Requalify { input; qualifier } ->
       Requalify { input = translate ~catalog input; qualifier }
   | Type_op { input } -> Type_op { input = translate ~catalog input }

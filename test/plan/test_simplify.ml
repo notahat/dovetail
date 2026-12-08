@@ -44,8 +44,8 @@ let check_simplifies label ~from ~expected =
   Alcotest.check logical_testable label expected
     (Simplify.simplify ~catalog from)
 
-let users : Logical.t = Scan { table = "users"; written_as = "scan" }
-let orders : Logical.t = Scan { table = "orders"; written_as = "scan" }
+let users : Logical.t = Scan { table_name = "users"; written_as = "scan" }
+let orders : Logical.t = Scan { table_name = "orders"; written_as = "scan" }
 
 let restrict predicate input : Logical.t =
   Restrict { input; predicate; written_as = "restrict" }
@@ -458,13 +458,13 @@ let test_simplifies_operator_inputs () =
       Cross_product
         {
           left;
-          right = Scan { table = "orders"; written_as = "scan" };
+          right = Scan { table_name = "orders"; written_as = "scan" };
           written_as = "cross";
         });
   check_simplifies_inside "right of cross" (fun right ->
       Cross_product
         {
-          left = Scan { table = "orders"; written_as = "scan" };
+          left = Scan { table_name = "orders"; written_as = "scan" };
           right;
           written_as = "cross";
         });
@@ -472,12 +472,14 @@ let test_simplifies_operator_inputs () =
 
 let test_simplifies_the_sources_of_writes () =
   check_simplifies_inside "insert" (fun source ->
-      Insert { table = "archive"; source });
+      Insert { table_name = "archive"; source });
   check_simplifies_inside "create" (fun source ->
       Create_table { table_name = "archive"; source })
 
 let test_simplifies_subqueries_in_a_restrict () =
-  let orders : Logical.t = Scan { table = "orders"; written_as = "scan" } in
+  let orders : Logical.t =
+    Scan { table_name = "orders"; written_as = "scan" }
+  in
   check_simplifies_inside "exists" (fun subquery ->
       orders |> restrict (Exists subquery));
   check_simplifies_inside "in" (fun subquery ->
@@ -491,7 +493,9 @@ let test_simplifies_subqueries_in_a_restrict () =
               ~operator:Equal ~right:(Only subquery)))
 
 let test_simplifies_subqueries_in_merged_restricts () =
-  let orders : Logical.t = Scan { table = "orders"; written_as = "scan" } in
+  let orders : Logical.t =
+    Scan { table_name = "orders"; written_as = "scan" }
+  in
   check_simplifies "both subqueries and the restricts holding them"
     ~from:(orders |> restrict (Exists unmerged) |> restrict (Exists unmerged))
     ~expected:

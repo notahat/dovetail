@@ -32,12 +32,12 @@ module Plan := Dovetail_plan
 
 val lower : Ast.t -> Plan.Logical.t
 (** [lower ast] lowers a parsed SQL statement to a logical plan.
-    [SELECT * FROM <table>] lowers to [Scan { table; _ }], and [FROM a, b] to
-    [Cross_product { left = Scan a; right = Scan b; _ }]; a [WHERE <predicate>]
-    wraps that in [Restrict { input; predicate; _ }]; a column-list select wraps
-    the result in [Project { input; columns; _ }], preserving column order. The
-    predicate's kind discipline (it must resolve to [Bool]) and the projected
-    columns' existence are enforced later, by {!Plan.Typecheck}, exactly as for
-    the relational-algebra surface. Each operator is [written_as] the clause it
-    came from, [from], [join], [on], [cross join], [where] or [select], so
-    typecheck's errors name the clause. *)
+    [SELECT * FROM <table>] lowers to [Scan { table_name; _ }], and [FROM a, b]
+    to [Cross_product { left = Scan a; right = Scan b; _ }]; a
+    [WHERE <predicate>] wraps that in [Restrict { input; predicate; _ }]; a
+    column-list select wraps the result in [Project { input; columns; _ }],
+    preserving column order. The predicate's kind discipline (it must resolve to
+    [Bool]) and the projected columns' existence are enforced later, by
+    {!Plan.Typecheck}, exactly as for the relational-algebra surface. Each
+    operator is [written_as] the clause it came from, [from], [join], [on],
+    [cross join], [where] or [select], so typecheck's errors name the clause. *)

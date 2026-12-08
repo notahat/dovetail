@@ -56,29 +56,29 @@ let rec eval_in :
   | Filter { input; predicate } ->
       Eval_filter.evaluate ~eval_relation ~eval_subquery context ~input
         ~predicate continue
-  | Full_scan { table } ->
-      Eval_full_scan.evaluate context ~table_name:table continue
+  | Full_scan { table_name } ->
+      Eval_full_scan.evaluate context ~table_name continue
   | Hash_join { left; right; left_key_reference; right_key_reference } ->
       Eval_hash_join.evaluate ~eval_relation context ~left ~right
         ~left_key_reference ~right_key_reference continue
   | Indexed_nested_loop_join
       {
         outer;
-        inner_table;
+        inner_table_name;
         inner_qualifier;
         inner_predicate;
         outer_key_reference;
         inner_position;
       } ->
       Eval_indexed_nested_loop_join.evaluate ~eval_relation ~eval_subquery
-        context ~outer ~inner_table_name:inner_table ~inner_qualifier
-        ~inner_predicate ~outer_key_reference ~inner_position continue
-  | Index_lookup { table; key } ->
-      Eval_index_lookup.evaluate context ~table_name:table ~key continue
-  | Insert { table; source } ->
+        context ~outer ~inner_table_name ~inner_qualifier ~inner_predicate
+        ~outer_key_reference ~inner_position continue
+  | Index_lookup { table_name; key } ->
+      Eval_index_lookup.evaluate context ~table_name ~key continue
+  | Insert { table_name; source } ->
       Eval_insert.evaluate
         ~eval:(eval_in ~write_transaction)
-        (require_write_context ()) ~table_name:table ~source continue
+        (require_write_context ()) ~table_name ~source continue
   | Nested_loop_join { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate:(Some predicate) continue

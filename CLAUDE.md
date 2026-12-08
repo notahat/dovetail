@@ -46,8 +46,10 @@ still settling — refine this file as cases come up.
 
 - Spell things out. Use `environment`, not `env`. Use `transaction`, not
   `txn`. Use `table_name` rather than bare `name` when the kind of name is
-  ambiguous from context. We're early enough that clarity matters more
-  than terseness.
+  ambiguous from context. A label or variable holding a table's name is
+  `table_name` (or `inner_table_name`, …), never `table`, which is kept
+  for a table value such as `Storage.Table.t`. We're early enough that
+  clarity matters more than terseness.
 - Apply this to function names, parameter names, and type names alike.
 - Single-letter names are out, per the global rules — no `f`, `x`, `xs`,
   `i`. Pick a real name even in short closures.

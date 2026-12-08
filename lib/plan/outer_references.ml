@@ -21,7 +21,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
           ~row_kind:(lazy (Physical.kind_of ~catalog plan).row_kind)
           predicate
   | Indexed_nested_loop_join
-      { outer; inner_table; inner_qualifier; inner_predicate; _ } ->
+      { outer; inner_table_name; inner_qualifier; inner_predicate; _ } ->
       let inner_references =
         match inner_predicate with
         | None -> []
@@ -29,7 +29,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
             references_in_expression ~catalog
               ~row_kind:
                 (lazy
-                  (Physical.inner_row_kind ~catalog ~inner_table
+                  (Physical.inner_row_kind ~catalog ~inner_table_name
                      ~inner_qualifier))
               predicate
       in

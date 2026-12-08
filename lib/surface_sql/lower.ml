@@ -22,7 +22,7 @@ let rec lower_expression (expression : Ast.expression) :
    RA's [as] does. *)
 let lower_from_item ~written_as ({ table_name; alias } : Ast.from_item) :
     Plan.Logical.t =
-  let scan : Plan.Logical.t = Scan { table = table_name; written_as } in
+  let scan : Plan.Logical.t = Scan { table_name; written_as } in
   match alias with
   | None -> scan
   | Some qualifier -> Requalify { input = scan; qualifier }

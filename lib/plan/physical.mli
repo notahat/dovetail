@@ -42,9 +42,9 @@ type t =
       (** [Filter { input; predicate }] yields the rows from [input] for which
           [predicate] holds. Kind and multiplicity tag are passed through from
           [input] -- filtering preserves whether the input is a set or a bag. *)
-  | Full_scan of { table : string }
-      (** [Full_scan { table }] reads every row of [table] in key order via a
-          cursor over the table's storage subDB. *)
+  | Full_scan of { table_name : string }
+      (** [Full_scan { table_name }] reads every row of [table_name] in key
+          order via a cursor over the table's storage subDB. *)
   | Hash_join of {
       left : t;
       right : t;
@@ -66,16 +66,16 @@ type t =
           row's key, so it considers only the pairs whose keys are equal. *)
   | Indexed_nested_loop_join of {
       outer : t;
-      inner_table : string;
+      inner_table_name : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-      (** [Indexed_nested_loop_join { outer; inner_table; inner_qualifier;
+      (** [Indexed_nested_loop_join { outer; inner_table_name; inner_qualifier;
            inner_predicate; outer_key_reference; inner_position }] streams
-          [outer] and probes [inner_table]'s storage subDB once per outer row by
-          the value at [outer_key_reference], joining on the inner's key.
+          [outer] and probes [inner_table_name]'s storage subDB once per outer
+          row by the value at [outer_key_reference], joining on the inner's key.
           Per-row cost is O(log |inner|) rather than the O(|inner|) of a plain
           nested-loop join.
 
@@ -107,21 +107,22 @@ type t =
 
           The output has no key, matching [Nested_loop_join] and
           [Cross_product]. *)
-  | Index_lookup of { table : string; key : int64 }
-      (** [Index_lookup { table; key }] fetches the single row in [table] whose
-          key equals [key], via [Storage.Table.lookup]. The result is a relation
-          with the table's full schema and either zero or one rows. Always
-          cheaper than a [Full_scan] when the predicate fixes the key.
+  | Index_lookup of { table_name : string; key : int64 }
+      (** [Index_lookup { table_name; key }] fetches the single row in
+          [table_name] whose key equals [key], via [Storage.Table.lookup]. The
+          result is a relation with the table's full schema and either zero or
+          one rows. Always cheaper than a [Full_scan] when the predicate fixes
+          the key.
 
           The [key] field is [int64] because only a single-attribute [Int64] key
           can be looked up. TODO(composite-key): widen it to [Scalar.value] when
           other keys can be. *)
-  | Insert of { table : string; source : t }
-      (** [Insert { table; source }] writes [source] to [table], every row of a
-          relation or a single row, and yields a one-row relation reporting the
-          affected-row count. {!Eval} handles it as a regular case, writing rows
-          inside the active write transaction and producing the (insert_count :
-          int64) result. *)
+  | Insert of { table_name : string; source : t }
+      (** [Insert { table_name; source }] writes [source] to [table_name], every
+          row of a relation or a single row, and yields a one-row relation
+          reporting the affected-row count. {!Eval} handles it as a regular
+          case, writing rows inside the active write transaction and producing
+          the (insert_count : int64) result. *)
   | Nested_loop_join of { left : t; right : t; predicate : expression }
       (** [Nested_loop_join { left; right; predicate }] yields every (left,
           right) row pair for which [predicate] holds, executed as a nested loop
@@ -222,12 +223,12 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
 
 val inner_row_kind :
   catalog:(string -> Relation.kind option) ->
-  inner_table:string ->
+  inner_table_name:string ->
   inner_qualifier:string option ->
   Row.kind
-(** [inner_row_kind ~catalog ~inner_table ~inner_qualifier] is the row kind of
-    an [Indexed_nested_loop_join]'s inner rows: [inner_table]'s, with its
-    qualifier replaced by [inner_qualifier] if there is one. It's the row an
+(** [inner_row_kind ~catalog ~inner_table_name ~inner_qualifier] is the row kind
+    of an [Indexed_nested_loop_join]'s inner rows: [inner_table_name]'s, with
+    its qualifier replaced by [inner_qualifier] if there is one. It's the row an
     [inner_predicate] is evaluated against. Raises [Failure] as {!kind_of} does.
 *)
 

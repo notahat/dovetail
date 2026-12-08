@@ -35,7 +35,7 @@ let orders_kind : Relation.kind =
 (* Build an [Insert] of a [Relation_literal] whose [kind] is derived from the
    supplied [pairs] (one per attribute). Values are placeholders -- this slice
    only cares about attribute-name agreement. *)
-let insert_literal ~table ~pairs : Logical.t =
+let insert_literal ~table_name ~pairs : Logical.t =
   let row_kind =
     List.map
       (fun (name, value) : Row.attribute ->
@@ -45,7 +45,7 @@ let insert_literal ~table ~pairs : Logical.t =
   let row = List.map snd pairs in
   Insert
     {
-      table;
+      table_name;
       source =
         Relation_literal
           { kind = { row_kind; refinements = [] }; rows = [ row ] };
@@ -64,14 +64,14 @@ let test_no_op_pass_returns_input_unchanged () =
     }
   in
   let catalog : Catalog.kind = { relation_kinds = [ ("users", users_kind) ] } in
-  let plan : Logical.t = Scan { table = "users"; written_as = "scan" } in
+  let plan : Logical.t = Scan { table_name = "users"; written_as = "scan" } in
   match Typecheck.typecheck ~catalog plan with
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
   | Error _ -> Alcotest.fail "expected Ok with no errors"
 
 let test_insert_with_missing_attributes_reports_structured_error () =
   let plan =
-    insert_literal ~table:"orders" ~pairs:[ ("id", Scalar.Int64 9L) ]
+    insert_literal ~table_name:"orders" ~pairs:[ ("id", Scalar.Int64 9L) ]
     (* description and amount missing. *)
   in
   let expected : Typecheck.error list =
@@ -149,8 +149,8 @@ let test_insert_from_a_scan_checks_the_attributes () =
   let plan : Logical.t =
     Insert
       {
-        table = "orders";
-        source = Scan { table = "users"; written_as = "scan" };
+        table_name = "orders";
+        source = Scan { table_name = "users"; written_as = "scan" };
       }
   in
   let expected : Typecheck.error list =
@@ -172,8 +172,8 @@ let test_insert_matches_attributes_by_bare_name () =
   let plan : Logical.t =
     Insert
       {
-        table = "orders";
-        source = Scan { table = "archive"; written_as = "scan" };
+        table_name = "orders";
+        source = Scan { table_name = "archive"; written_as = "scan" };
       }
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
@@ -185,12 +185,12 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
   let plan : Logical.t =
     Insert
       {
-        table = "orders";
+        table_name = "orders";
         source =
           Cross_product
             {
-              left = Scan { table = "archive"; written_as = "scan" };
-              right = Scan { table = "users"; written_as = "scan" };
+              left = Scan { table_name = "archive"; written_as = "scan" };
+              right = Scan { table_name = "users"; written_as = "scan" };
               written_as = "cross";
             };
       }
@@ -218,8 +218,8 @@ let test_insert_skips_attribute_checks_when_the_source_has_errors () =
   let plan : Logical.t =
     Insert
       {
-        table = "orders";
-        source = Scan { table = "ghost"; written_as = "scan" };
+        table_name = "orders";
+        source = Scan { table_name = "ghost"; written_as = "scan" };
       }
   in
   let expected : Typecheck.error list =
@@ -233,7 +233,7 @@ let test_insert_skips_attribute_checks_when_the_source_has_errors () =
 
 let test_insert_into_unknown_table_reports_structured_error () =
   let plan =
-    insert_literal ~table:"widgets" ~pairs:[ ("id", Scalar.Int64 1L) ]
+    insert_literal ~table_name:"widgets" ~pairs:[ ("id", Scalar.Int64 1L) ]
   in
   let expected : Typecheck.error list =
     [ Insert_unknown_table { table_name = "widgets" } ]
@@ -253,7 +253,7 @@ let test_unknown_table_renders_with_insert_prefix () =
     "insert: into \"widgets\": unknown table" (Typecheck.render error)
 
 let test_scan_of_unknown_table_reports_structured_error () =
-  let plan : Logical.t = Scan { table = "ghost"; written_as = "scan" } in
+  let plan : Logical.t = Scan { table_name = "ghost"; written_as = "scan" } in
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
   in
@@ -315,7 +315,7 @@ let test_create_existing_table_renders_with_create_prefix () =
 
 let test_insert_with_kind_mismatch_reports_structured_error () =
   let plan =
-    insert_literal ~table:"orders"
+    insert_literal ~table_name:"orders"
       ~pairs:
         [
           ("id", Scalar.Int64 9L);
@@ -734,7 +734,7 @@ let test_insert_puts_a_present_value_into_an_optional_attribute () =
   in
   expect_no_errors
     ~catalog:{ relation_kinds = [ ("phones", phones_kind) ] }
-    (Insert { table = "phones"; source })
+    (Insert { table_name = "phones"; source })
 
 let test_relation_literal_takes_a_present_value_under_an_optional_type () =
   let literal : Logical.t =
@@ -1045,7 +1045,7 @@ let people_catalog : Catalog.kind =
 let insert_person attribute_values : Logical.t =
   Insert
     {
-      table = "people";
+      table_name = "people";
       source =
         Row_literal
           {
@@ -1383,7 +1383,7 @@ let test_project_with_duplicate_attribute_reports_structured_error () =
 let project_orders entries : Logical.t =
   Project
     {
-      input = Scan { table = "orders"; written_as = "scan" };
+      input = Scan { table_name = "orders"; written_as = "scan" };
       attributes = entries;
       written_as = "project";
     }
@@ -1773,7 +1773,8 @@ let test_attributes_resolve_under_the_new_qualifier () =
 
 let test_insert_from_scalar_input_reports_structured_error () =
   let plan : Logical.t =
-    Insert { table = "orders"; source = Expression (Literal (Scalar.Int64 9L)) }
+    Insert
+      { table_name = "orders"; source = Expression (Literal (Scalar.Int64 9L)) }
   in
   let expected : Typecheck.error list =
     [ Insert_source_wrong_rung { table_name = "orders"; actual = Scalar } ]
@@ -1791,7 +1792,7 @@ let insert_row attribute_values : Logical.t =
   in
   Insert
     {
-      table = "orders";
+      table_name = "orders";
       source =
         Row_literal
           { attribute_values = List.map attribute_value attribute_values };
@@ -1927,7 +1928,7 @@ let test_cross_product_over_row_input_reports_structured_error () =
     Cross_product
       {
         left = id_row_literal;
-        right = Scan { table = "orders"; written_as = "scan" };
+        right = Scan { table_name = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -1954,8 +1955,8 @@ let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
   let plan : Logical.t =
     Cross_product
       {
-        left = Scan { table = "orders"; written_as = "scan" };
-        right = Scan { table = "orders"; written_as = "scan" };
+        left = Scan { table_name = "orders"; written_as = "scan" };
+        right = Scan { table_name = "orders"; written_as = "scan" };
         written_as = "cross";
       }
   in
@@ -1996,7 +1997,7 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
           Cross_product
             {
               left = id_row_literal;
-              right = Scan { table = "orders"; written_as = "scan" };
+              right = Scan { table_name = "orders"; written_as = "scan" };
               written_as = "cross";
             };
         predicate =
@@ -2058,7 +2059,7 @@ let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
     Create_table
       {
         table_name = "widgets";
-        source = Scan { table = "ghost"; written_as = "scan" };
+        source = Scan { table_name = "ghost"; written_as = "scan" };
       }
   in
   let expected : Typecheck.error list =
@@ -2208,7 +2209,7 @@ let users_and_purchases_catalog : Catalog.kind =
 let users_where_exists subquery : Logical.t =
   Restrict
     {
-      input = Scan { table = "users"; written_as = "scan" };
+      input = Scan { table_name = "users"; written_as = "scan" };
       predicate = Exists subquery;
       written_as = "restrict";
     }
@@ -2217,7 +2218,7 @@ let users_where_exists subquery : Logical.t =
 let purchases_matching_users_id reference : Logical.t =
   Restrict
     {
-      input = Scan { table = "purchases"; written_as = "scan" };
+      input = Scan { table_name = "purchases"; written_as = "scan" };
       predicate =
         Compare
           {
@@ -2262,7 +2263,7 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
 
 let test_exists_reports_errors_inside_its_subquery () =
   let plan =
-    users_where_exists (Scan { table = "missing"; written_as = "scan" })
+    users_where_exists (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
@@ -2312,7 +2313,7 @@ let test_exists_subquery_writes_renders_with_exists_prefix () =
 let users_where_in ~value subquery : Logical.t =
   Restrict
     {
-      input = Scan { table = "users"; written_as = "scan" };
+      input = Scan { table_name = "users"; written_as = "scan" };
       predicate = In { value; subquery };
       written_as = "restrict";
     }
@@ -2321,7 +2322,7 @@ let users_where_in ~value subquery : Logical.t =
 let purchases_projected name : Logical.t =
   Project
     {
-      input = Scan { table = "purchases"; written_as = "scan" };
+      input = Scan { table_name = "purchases"; written_as = "scan" };
       attributes =
         [ Item { reference = { qualifier = None; name }; new_name = None } ];
       written_as = "project";
@@ -2393,7 +2394,7 @@ let test_in_reports_a_subquery_with_two_attributes () =
   let plan =
     users_where_in
       ~value:(Attribute { qualifier = None; name = "id" })
-      (Scan { table = "purchases"; written_as = "scan" })
+      (Scan { table_name = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "in"; count = 2 } ]
@@ -2450,7 +2451,7 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   let plan =
     users_where_in
       ~value:(Attribute { qualifier = None; name = "id" })
-      (Scan { table = "missing"; written_as = "scan" })
+      (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
@@ -2464,7 +2465,7 @@ let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
 let users_where_equals_only name subquery : Logical.t =
   Restrict
     {
-      input = Scan { table = "users"; written_as = "scan" };
+      input = Scan { table_name = "users"; written_as = "scan" };
       predicate =
         Compare
           {
@@ -2498,7 +2499,7 @@ let test_only_accepts_a_one_attribute_subquery () =
 let test_only_reports_a_subquery_with_two_attributes () =
   let plan =
     users_where_equals_only "id"
-      (Scan { table = "purchases"; written_as = "scan" })
+      (Scan { table_name = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
@@ -2530,7 +2531,7 @@ let test_only_has_the_type_of_its_attribute () =
 let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
   let plan =
     users_where_equals_only "id"
-      (Scan { table = "missing"; written_as = "scan" })
+      (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "missing" } ]
@@ -2594,7 +2595,7 @@ let test_expression_unknown_attribute_renders_with_query_prefix () =
 
 let test_expression_checks_its_subqueries () =
   let plan : Logical.t =
-    Expression (Only (Scan { table = "purchases"; written_as = "scan" }))
+    Expression (Only (Scan { table_name = "purchases"; written_as = "scan" }))
   in
   let expected : Typecheck.error list =
     [ Subquery_attribute_count { function_name = "only"; count = 2 } ]
@@ -2924,7 +2925,7 @@ let test_create_table_empty_with_well_formed_kind_passes () =
 let users_projected attributes : Logical.t =
   Project
     {
-      input = Scan { table = "users"; written_as = "scan" };
+      input = Scan { table_name = "users"; written_as = "scan" };
       attributes;
       written_as = "project";
     }
@@ -2977,7 +2978,10 @@ let test_restrict_over_a_project_of_an_unknown_attribute_reports_only_that () =
 let test_insert_from_a_project_of_an_unknown_attribute_reports_only_that () =
   let plan : Logical.t =
     Insert
-      { table = "users"; source = users_projected unknown_attribute_projection }
+      {
+        table_name = "users";
+        source = users_projected unknown_attribute_projection;
+      }
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
   | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
@@ -3012,7 +3016,7 @@ let test_cross_over_a_project_with_duplicate_attributes_does_not_crash () =
     restrict_users_id_is_one
       (Cross_product
          {
-           left = Scan { table = "orders"; written_as = "scan" };
+           left = Scan { table_name = "orders"; written_as = "scan" };
            right = users_projected duplicate_attribute_projection;
            written_as = "cross";
          })
@@ -3024,7 +3028,8 @@ let test_cross_over_a_project_with_duplicate_attributes_does_not_crash () =
 
 let test_restrict_over_an_unknown_table_reports_only_that () =
   let plan =
-    restrict_users_id_is_one (Scan { table = "ghost"; written_as = "scan" })
+    restrict_users_id_is_one
+      (Scan { table_name = "ghost"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
     [ Scan_unknown_table { operator = "scan"; table_name = "ghost" } ]
@@ -3039,7 +3044,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
   let plan : Logical.t =
     Project
       {
-        input = Scan { table = "ghost"; written_as = "scan" };
+        input = Scan { table_name = "ghost"; written_as = "scan" };
         attributes =
           Projection.entries_of_references [ { qualifier = None; name = "id" } ];
         written_as = "project";
@@ -3058,7 +3063,7 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
   let plan : Logical.t =
     Cross_product
       {
-        left = Scan { table = "users"; written_as = "scan" };
+        left = Scan { table_name = "users"; written_as = "scan" };
         right =
           Row_literal
             {

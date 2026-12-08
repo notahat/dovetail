@@ -21,10 +21,10 @@
 open Dovetail_core
 
 type t =
-  | Scan of { table : string; written_as : string }
-      (** [Scan { table; _ }] reads every row of [table]. The logical operator
-          carries no execution detail; it's the [Translate] layer's job to pick
-          between full-scan, index-scan, and so on. *)
+  | Scan of { table_name : string; written_as : string }
+      (** [Scan { table_name; _ }] reads every row of [table_name]. The logical
+          operator carries no execution detail; it's the [Translate] layer's job
+          to pick between full-scan, index-scan, and so on. *)
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
       (** [Restrict { input; predicate; _ }] keeps the rows of [input] for which
           [predicate] holds. The constructor name follows the relational-algebra
@@ -53,12 +53,12 @@ type t =
           list of values in the order of [kind.row_kind]'s attributes. The empty
           form ([rows = []]) is valid because the kind is declared directly, not
           inferred from a first row. *)
-  | Insert of { table : string; source : t }
-      (** [Insert { table; source }] writes [source] to [table], every row of a
-          relation or a single row, and yields a one-row relation reporting the
-          affected-row count. Insert declares [`Write] in {!required_access},
-          which is how the REPL knows to open a write transaction for any plan
-          that contains it. *)
+  | Insert of { table_name : string; source : t }
+      (** [Insert { table_name; source }] writes [source] to [table_name], every
+          row of a relation or a single row, and yields a one-row relation
+          reporting the affected-row count. Insert declares [`Write] in
+          {!required_access}, which is how the REPL knows to open a write
+          transaction for any plan that contains it. *)
   | Requalify of { input : t; qualifier : string }
       (** [Requalify { input; qualifier }] replaces the qualifier of every
           attribute of [input]'s row kind with [qualifier]. [input] is either a
