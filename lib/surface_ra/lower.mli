@@ -8,11 +8,10 @@
     Each argument is lowered according to the kind of argument its operator
     takes: a relation, such as both of [cross]'s arguments, an expression, such
     as [restrict]'s predicate, an attribute name, such as each of [project]'s
-    attributes, or a table reference, such as [insert]'s [into:]. A bare name
-    means a table in a relation position and an attribute in an expression
-    position, and a table reference must be a bare name. Whether a named table
-    or attribute exists, and whether an expression's types fit, are checked
-    later, by typecheck. *)
+    attributes, or a table name, such as [insert]'s [into:]. A bare name means a
+    table in a relation position and an attribute in an expression position, and
+    a table name must be a bare name. Whether a named table or attribute exists,
+    and whether an expression's types fit, are checked later, by typecheck. *)
 
 module Plan := Dovetail_plan
 
@@ -62,7 +61,7 @@ val lower : Ast.t -> Plan.Logical.t
     - a call whose arguments don't fit its function: the wrong number, a label
       the function doesn't take or lacks, or an argument of the wrong kind, such
       as an expression where it takes a relation, or anything but a name where
-      it takes an attribute name or a table reference;
+      it takes an attribute name or a table name;
     - [type] of a [type] or of a type literal;
     - [create] with a built-in name such as [tables];
     - a row, heading or type with an attribute written twice, a relation literal

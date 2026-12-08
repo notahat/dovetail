@@ -296,14 +296,13 @@ let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
 let built_in_names = [ "tables" ]
 
 (* The name of the table [ast] refers to, for an operator such as [insert]
-   that changes a table. Only a bare name is a table reference; anything else
-   fails, naming [written_as] and what [ast] is instead. Whether the table
+   that changes a table. Only a bare name is a table name; anything else fails, naming [written_as] and what [ast] is instead. Whether the table
    exists is checked later, by typecheck. *)
-let lower_table_reference ~written_as (ast : Ast.t) =
+let lower_table_name ~written_as (ast : Ast.t) =
   match ast with
   | Name table_name -> table_name
   | As _ -> reject_as ~written_as
-  | _ -> fail_expected ~written_as ~expected:"a table reference" ast
+  | _ -> fail_expected ~written_as ~expected:"a table name" ast
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table, while the
@@ -481,7 +480,7 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   ] ->
       Insert
         {
-          table_name = lower_table_reference ~written_as:"insert" target;
+          table_name = lower_table_name ~written_as:"insert" target;
           source = lower_relation ~written_as:"insert" source;
         }
   | _ -> failwith "insert: expected insert(source, into: table)"
@@ -491,7 +490,7 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
    built-in name, which a table would be unreachable under. *)
 and lower_create arguments : Plan.Logical.t =
   let source, target = two_arguments ~written_as:"create" arguments in
-  let table_name = lower_table_reference ~written_as:"create" target in
+  let table_name = lower_table_name ~written_as:"create" target in
   if List.mem table_name built_in_names then
     failwith (Printf.sprintf "create: %S is a built-in name" table_name);
   Create_table
@@ -499,6 +498,6 @@ and lower_create arguments : Plan.Logical.t =
 
 and lower_drop arguments : Plan.Logical.t =
   let target = one_argument ~written_as:"drop" arguments in
-  Drop_table { table_name = lower_table_reference ~written_as:"drop" target }
+  Drop_table { table_name = lower_table_name ~written_as:"drop" target }
 
 let lower ast = lower_query ~written_as:"expression" ast

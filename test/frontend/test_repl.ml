@@ -860,7 +860,7 @@ let test_insert_into_an_expression_reports_error () =
     run_with_input [ "orders | insert into: (orders | restrict id > 2)" ]
   in
   check_contains "table reference required" output
-    "error: insert: expected a table reference, got a relation"
+    "error: insert: expected a table name, got a relation"
 
 let test_insert_does_not_see_its_own_writes () =
   let output =
@@ -1005,7 +1005,7 @@ let test_drop_removes_the_table () =
 let test_drop_of_an_expression_reports_error () =
   let output = run_with_input [ "drop (users | restrict id = 1)" ] in
   check_contains "table reference required" output
-    "error: drop: expected a table reference, got a relation"
+    "error: drop: expected a table name, got a relation"
 
 let test_unknown_function_reports_error_and_continues () =
   let output = run_with_input [ "frobnicate(users)"; "users" ] in

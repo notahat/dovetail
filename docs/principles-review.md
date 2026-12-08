@@ -199,7 +199,7 @@ Flagged by four of the six reviewers.
 - [x] "refinement" and "constraint" for one concept in `relation.mli`.
 - [x] "IR" in `surface_sql/lower.mli`, `repl.mli`, `eval.mli`; elsewhere
   "logical plan".
-- [ ] `Ast.table_reference` (SQL: a FROM entry) vs RA `Lower`'s "table
+- [x] `Ast.table_reference` (SQL: a FROM entry) vs RA `Lower`'s "table
   reference" (a bare name for `insert`, `create`, `drop`).
 - [ ] Smaller: `Drop_table_unknown` vs `Scan_unknown_table`; joins use
   `left`/`right` except `Indexed_nested_loop_join`'s `outer`/`inner_*`;

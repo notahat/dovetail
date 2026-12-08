@@ -339,9 +339,8 @@ let test_rejects_only_where_a_relation_is_expected () =
     (call "cross"
        [ positional users; positional (call "only" [ positional orders ]) ])
 
-let test_rejects_exists_as_a_table_reference () =
-  check_lowering_fails "drop"
-    "drop: expected a table reference, got an expression"
+let test_rejects_exists_as_a_table_name () =
+  check_lowering_fails "drop" "drop: expected a table name, got an expression"
     (call "drop" [ positional (call "exists" [ positional orders ]) ])
 
 let test_lowers_project_to_a_projection () =
@@ -487,7 +486,7 @@ let test_lowers_insert_to_an_insert () =
 
 let test_rejects_insert_into_a_relation_expression () =
   check_lowering_fails "relation target"
-    "insert: expected a table reference, got a relation"
+    "insert: expected a table name, got a relation"
     (call "insert"
        [
          positional users;
@@ -496,8 +495,7 @@ let test_rejects_insert_into_a_relation_expression () =
        ])
 
 let test_rejects_insert_into_a_row () =
-  check_lowering_fails "row target"
-    "insert: expected a table reference, got a row"
+  check_lowering_fails "row target" "insert: expected a table name, got a row"
     (call "insert"
        [
          positional users;
@@ -520,7 +518,7 @@ let test_lowers_create_to_a_create_table () =
 
 let test_rejects_create_with_a_relation_for_a_name () =
   check_lowering_fails "relation target"
-    "create: expected a table reference, got a relation"
+    "create: expected a table name, got a relation"
     (call "create"
        [
          positional users;
@@ -542,7 +540,7 @@ let test_lowers_drop_to_a_drop_table () =
 
 let test_rejects_drop_of_a_relation_expression () =
   check_lowering_fails "relation target"
-    "drop: expected a table reference, got a relation"
+    "drop: expected a table name, got a relation"
     (call "drop"
        [ positional (call "cross" [ positional users; positional orders ]) ])
 
@@ -915,7 +913,7 @@ let test_lowers_as_on_a_relation_to_a_requalify () =
        (call "cross"
           [ positional (As { value = users; name = "u" }); positional orders ]))
 
-let test_rejects_as_on_a_table_reference () =
+let test_rejects_as_on_a_table_name () =
   check_lowering_fails "as target"
     "insert: `as` is only allowed in project's list or on a relation"
     (call "insert"
@@ -945,8 +943,8 @@ let () =
             test_rejects_as_in_an_expression;
           Alcotest.test_case "lowers as on a relation to a requalify" `Quick
             test_lowers_as_on_a_relation_to_a_requalify;
-          Alcotest.test_case "rejects as on a table reference" `Quick
-            test_rejects_as_on_a_table_reference;
+          Alcotest.test_case "rejects as on a table name" `Quick
+            test_rejects_as_on_a_table_name;
         ] );
       ( "names",
         [
@@ -1009,8 +1007,8 @@ let () =
             test_rejects_exists_with_two_arguments;
           Alcotest.test_case "rejects exists where a relation is expected"
             `Quick test_rejects_exists_where_a_relation_is_expected;
-          Alcotest.test_case "rejects exists as a table reference" `Quick
-            test_rejects_exists_as_a_table_reference;
+          Alcotest.test_case "rejects exists as a table name" `Quick
+            test_rejects_exists_as_a_table_name;
         ] );
       ( "in",
         [
