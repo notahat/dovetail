@@ -69,15 +69,8 @@ let identifier =
     fail (Printf.sprintf "%S is a reserved word" word)
   else return word
 
-(* Match a single character case-insensitively. Used to assemble the
-   case-insensitive keyword matcher; SQL keywords ignore case
-   ([SELECT] = [select] = [SeLeCt]). *)
-let character_ignoring_case expected =
-  satisfy (fun character ->
-      Char.lowercase_ascii character = Char.lowercase_ascii expected)
-  *> return ()
-
-(* Match a keyword case-insensitively, then require a word break (a
+(* Match a keyword case-insensitively, as SQL keywords are
+   ([SELECT] = [select] = [SeLeCt]), then require a word break (a
    non-identifier character or end of input) afterwards. [name] is the
    canonical lowercase spelling. The word break is what stops [keyword "from"]
    from matching the leading [from] of an identifier like [fromage]. Fails
@@ -88,11 +81,7 @@ let keyword name =
     | Some character when is_identifier_continuation character -> fail ""
     | Some _ | None -> return ()
   in
-  String.fold_left
-    (fun matched_so_far character ->
-      matched_so_far *> character_ignoring_case character)
-    (return ()) name
-  *> word_break
+  string_ci name *> word_break
   <|> fail (Printf.sprintf "expected %s" (String.uppercase_ascii name))
 
 (* A signed int64 literal: optional leading minus, then one or more digits.
