@@ -22,9 +22,8 @@ contents for the whole journey:
   the evaluator it's given, `Execution.Eval.eval_read` or `eval_write`
   (stage 7), then render.
 
-Read `process_query` and `print_result` and you've seen the whole spine
-wired together in two functions, instead of grepping it out of six
-libraries.
+Read `process_query` and the four functions it leads to and you've seen the
+whole spine wired together, instead of grepping it out of six libraries.
 
 ## The spine at a glance
 
@@ -39,8 +38,9 @@ libraries.
 | 7 | Evaluate | `Execution.Eval.eval_read` / `eval_write` | `Physical.t` → `Term.t` (CPS) |
 | 8 | Render | `Repl.format_term` | `Term.t` → text |
 
-`Plan.Prepare.prepare` runs stages 5 and 6 together. Stages 5–7 all run
-**inside the one transaction** opened at stage 4. The
+`Plan.Prepare.prepare` runs stages 5 and 6 together. Stages 5–8 all run
+**inside the one transaction** opened at stage 4: rendering pulls the rows,
+so it happens inside the evaluator's continuation. The
 payload is one core type at each handoff; the result that comes back is
 always a `Term.t` (`lib/core/term.ml`), in practice the `Relation_value` arm
 wrapping a `Relation.t`.
@@ -107,7 +107,10 @@ one-operator-per-file `Eval_<op>.evaluate` in `lib/execution/` (the atlas
 lists the exceptions). Each
 operator builds a `Relation.t` whose rows are a lazy `Row.value Seq.t`
 pulled from live LMDB cursors — **rows are only valid inside the
-continuation**; nothing is materialized except join inner inputs. The result
+continuation**. Rows stream where they can; the exceptions that hold rows in
+memory are join inner inputs, a write's source (`Row_writer.read_every_row`),
+an `in` subquery's values (`Subquery_values`) and the answer of a subquery
+marked `Once`. The result
 is handed to the continuation as a `Term.t`, not returned. A subquery in a
 filter or join predicate re-enters the evaluator through `eval_in` in `eval.ml`,
 in a copy of the `Eval_context.t` with the current row pushed onto

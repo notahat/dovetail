@@ -16,7 +16,7 @@ what it covers and what it deliberately leaves out.
 
 | Library (public name) | Directory | Owns |
 |---|---|---|
-| `dovetail_core` (`dovetail.core`) | [`lib/core/`](../../lib/core/README.md) | The type ladder: scalars, rows, relations; the catalog's kind; expressions; the `Term` payload. |
+| `dovetail_core` (`dovetail.core`) | [`lib/core/`](../../lib/core/README.md) | The type ladder: scalars, rows, relations; the database's schema (`Catalog.schema`); expressions; the `Term` payload. |
 | `dovetail_storage` (`.storage`) | [`lib/storage/`](../../lib/storage/README.md) | LMDB engine, the table-metadata catalog, byte encoding of keys/rows. |
 | `dovetail_plan` (`.plan`) | [`lib/plan/`](../../lib/plan/README.md) | Logical & physical IR, typecheck, simplify and translate (together, the optimizer). |
 | `dovetail_surface_parsing` (`.surface_parsing`) | [`lib/surface_parsing/`](../../lib/surface_parsing/README.md) | What both parsers share: running a parser, the parse error, lexical helpers. |
@@ -58,11 +58,11 @@ database's shape, and `Expression` and `Term` crosscut.
 `Eval_<constructor>.evaluate` in `lib/execution/`, with these exceptions:
 
 - `Cross_product` runs in `eval_nested_loop_join.ml`, with no predicate.
-- `Expression`, `Relation_type_literal` and `Row_type_literal` are handled
-  inline in `eval.ml`.
+- `Relation_type_literal` and `Row_type_literal` are handled inline in
+  `eval.ml`.
 
-Execution modules that aren't operators: `table_access.ml` (reading tables,
-counting rows read and lookups), `eval_context.ml` (the state for one run of a
+Execution modules that aren't operators: `table_access.ml` (finding tables
+and looking rows up by key, counting the lookups), `eval_context.ml` (the state for one run of a
 plan), `work_counts.ml`, `row_writer.ml` (writing rows for insert and create),
 `subquery_values.ml`, `continuation_syntax.ml` (the `let*` that flattens CPS
 code) and `sub_plan_evaluator.ml` (the callback types an operator uses to
@@ -149,7 +149,7 @@ matters:
 - **Keys.** The core type allows a multi-attribute key of any kind, but
   **storage encodes a single-attribute `Int64` key only**
   (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
-  indexes that case.
+  looks keys up in that case.
 - **No secondary indexes.** The key is the only index.
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration

@@ -52,9 +52,6 @@ it says otherwise. Remove an entry when it's fixed.
 
 - In RA, an unknown table reports `scan:`, which isn't anything the user
   typed.
-- The indexed nested loop join's `join:` errors can come from a query with
-  no `join` in it. Typecheck likely stops those cases first, which would
-  make them preconditions rather than user errors.
 - `insert into: tables` and `drop tables` report an unknown table rather
   than a built-in name.
 - Typecheck's insert messages say "missing attribute(s): ..." and "unknown
@@ -63,7 +60,7 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## SQL
 
-- `SELECT users.` reports "expected a column name after '.'", though `*`
+- `SELECT users.` reports "expected a column name after `.`", though `*`
   would do too.
 - An alias on `users.*`, as in `SELECT users.* AS x`, reports "expected
   FROM" rather than saying `.*` can't be renamed.
@@ -79,7 +76,7 @@ it says otherwise. Remove an entry when it's fixed.
   supported.
 - A doubled quote inside a string, as in `'it''s'`, is rejected by the
   parser, though the prompt's line reader accepts it and waits for the `;`.
-- A `WHERE` that uses an optional column is refused, since SQL's `NULL`,
+- A `WHERE` or `ON` condition that uses an optional column is refused, since SQL's `NULL`,
   `IS NULL` and three-valued logic aren't lowered onto `none` yet. Larger
   than the rest.
 

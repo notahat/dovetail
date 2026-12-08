@@ -335,7 +335,8 @@ sql> SELECT name, phone FROM users;
 ```
 
 SQL's `NULL` follows different rules from `none`, which Dovetail doesn't
-follow yet, so a `WHERE` that uses an optional column is an error for now.
+follow yet, so a `WHERE` or `ON` condition that uses an optional column is an
+error for now.
 
 The SQL surface can't change anything, so reach for RA whenever you need to
 create or modify data.

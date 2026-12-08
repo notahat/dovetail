@@ -21,7 +21,7 @@ val translate :
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
-    [Restrict (Scan t, key = K)] becomes an [Key_lookup]. It also works when [t]
+    [Restrict (Scan t, key = K)] becomes a [Key_lookup]. It also works when [t]
     is renamed, giving a [Requalify] over the [Key_lookup]. The key must then be
     bare or have the new qualifier: in a subquery, [t]'s own name can mean an
     enclosing row. [Restrict (Cross_product (L, R), pred)] becomes a join, as

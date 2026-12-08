@@ -20,7 +20,7 @@ the database and through each operator.
   through `storage`.
 - **`Eval_context`** and **`Work_counts`**: the state shared by one run of a
   plan, including counts of rows scanned, key lookups and row pairs, which
-  tests use to check that a query used an index.
+  tests use to check that a query used a key lookup or a join operator.
 
 Rows stream lazily where they can. A result is only usable inside the
 continuation, because the database cursors behind it close when it returns.

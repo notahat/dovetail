@@ -28,7 +28,8 @@ same thing, its type lives here.
 
 ## Where it sits
 
-Uses no other Dovetail library. Used by all of them, which open it (`open
-Dovetail_core`) rather than prefixing its names. For what each library may
+Uses no other Dovetail library. Used by every library except
+`surface_parsing`, each of which opens it (`open Dovetail_core`) rather than
+prefixing its names. For what each library may
 depend on, and why, see
 [`docs/claude/layering.md`](../../docs/claude/layering.md).

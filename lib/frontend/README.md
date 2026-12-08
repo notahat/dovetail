@@ -9,7 +9,9 @@ sees all the others, because its job is to wire them together.
 - **`Repl`**: the read-eval-print loop. For each query it parses and lowers
   with the session's language, opens a read or write transaction, then
   typechecks, simplifies, translates, evaluates and prints inside it. Start
-  here: `process_query` shows the whole pipeline in one place.
+  at `process_query`;
+  [`docs/claude/flow-spine.md`](../../docs/claude/flow-spine.md) walks the
+  functions it calls.
 - **`Cli`**: command-line options, such as `--sql` and `--demo-data`.
 - **Reading input**: `Multi_line` decides when an RA query or a SQL
   statement continues onto the next line.

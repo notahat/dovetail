@@ -1,7 +1,7 @@
 (** Physical relational-algebra IR.
 
     The physical IR is what {!Eval} executes. Each constructor maps to a
-    concrete execution strategy: storage cursors, nested-loop joins, index
+    concrete execution strategy: storage cursors, nested-loop joins, key
     lookups, and so on. The earlier IRs ({!Logical}, {!Ast}) are progressively
     translated down into this one. *)
 

@@ -109,7 +109,7 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.
   There are no outer joins, ordering, grouping, aggregation or subqueries,
-  and a `WHERE` can't use an optional column, since SQL's `NULL` rules aren't
+  and a `WHERE` or `ON` condition can't use an optional column, since SQL's `NULL` rules aren't
   supported. Creating tables and inserting are RA-only.
 - **The on-disk format is not stable.** It's tied to the OCaml runtime and has
   no migration story, so treat a database as disposable: if the schema or a

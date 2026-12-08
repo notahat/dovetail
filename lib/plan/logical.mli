@@ -3,12 +3,12 @@
     The logical IR is the layer between the surface AST and the physical
     operators that {!Eval} executes. Logical operators describe *what* a query
     computes — read these rows, keep these attributes, join on this predicate —
-    without committing to *how*. {!Translate} lowers logical operators into a
+    without committing to *how*. {!Translate} turns logical operators into a
     physical plan that picks an execution strategy.
 
     Constructor names follow relational-algebra terms (σ → [Restrict], π →
-    [Project], × → [Cross_product]) rather than SQL keywords, leaving room for a
-    SQL front end to map its vocabulary onto the same IR.
+    [Project], × → [Cross_product]) rather than SQL keywords. Both the RA and
+    SQL surfaces lower their own vocabulary onto these constructors.
 
     Those three operators and [Scan] carry [written_as], the name of what the
     user wrote that lowered to the operator, such as [restrict] or [where]. A
@@ -24,7 +24,7 @@ type t =
   | Scan of { table_name : string; written_as : string }
       (** [Scan { table_name; _ }] reads every row of [table_name]. The logical
           operator carries no execution detail; it's the [Translate] layer's job
-          to pick between full-scan, index-scan, and so on. *)
+          to pick a [Full_scan] or a [Key_lookup]. *)
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
       (** [Restrict { input; predicate; _ }] keeps the rows of [input] for which
           [predicate] holds. The constructor name follows the relational-algebra

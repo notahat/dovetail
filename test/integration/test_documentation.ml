@@ -11,9 +11,9 @@ open Test_helpers
 
 (** Markdown files that participate in doctest verification: the user-facing
     tutorial and the top-level README. Each must also be listed in the [(deps)]
-    of [test/integration/dune], which copies it into the build tree. The RA
-    design and plan docs are excluded: their examples describe the language
-    rather than transcribe sessions. *)
+    of [test/integration/dune], which copies it into the build tree. The other
+    docs are excluded: their examples describe the language rather than
+    transcribe sessions. *)
 let verified_files = [ "../../docs/tutorial.md"; "../../README.md" ]
 
 (** Verify one markdown file end to end: spin up a fresh environment, seed the

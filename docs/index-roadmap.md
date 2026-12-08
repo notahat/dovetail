@@ -1,10 +1,7 @@
 # Keys and indexes: candidates
 
-Status: draft, not yet reviewed.
-
 Candidates for making keys and indexes more capable, following the model in
-[`data-model.md`](data-model.md). Roughly in dependency order. Trim to what's
-wanted next.
+[`data-model.md`](data-model.md). Roughly in dependency order.
 
 ## Where it stands
 
@@ -34,7 +31,7 @@ wanted next.
 4. **Optional keys.** A type with no `key` clause has every attribute as its
    key. Storage keys rows by all their attributes, with an empty value. Needs
    RA's derived relations to be sets first, or a type with no key would claim
-   a key its rows break; that's planned separately.
+   a key its rows break (see "Sets and bags" below).
 5. **Range scans on the key.** A `KeyRange` physical operator that seeks a
    cursor to a lower bound and stops at an upper one, for `<`, `<=`, `>`, `>=`
    on the key, and for fixing a prefix of a composite key.
@@ -44,7 +41,7 @@ wanted next.
    key. Insert maintains them; creating an index fills it; dropping a table
    drops its indexes. An `IndexScan` operator (equality or range) followed by
    key lookups; indexed joins learn to probe an index. Shown in
-   `--show-physical`, counted in `Work_counts`. Large: its own plan.
+   `--show-physical`, counted in `Work_counts`. Large.
 7. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.
 8. **Generated attributes.** A table setting that fills an attribute on insert.
@@ -61,7 +58,8 @@ indexes, and using an index's order for a sort once one exists.
 - **Generated values:** what they produce (a counter, or max + 1), whether a
   user may supply one anyway, and the syntax for table settings on `create`.
 - **Sets and bags for derived relations:** whether projection should remove
-  duplicates, as principle 9 suggests. Separate from keys, since stored tables
-  are sets either way, but it affects what key a derived relation can claim.
+  duplicates, as [language principle 9](language-principles.md) suggests.
+  Separate from keys, since stored tables are sets either way, but it affects
+  what key a derived relation can claim.
 - **SQL DDL:** SQL has no `CREATE TABLE` today. If it gets one, it should
   take the standard's `PRIMARY KEY (...)` and the usual `CREATE INDEX`.

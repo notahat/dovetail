@@ -21,10 +21,10 @@ need.
 
 ## The two highest-value jumps
 
-- **The whole query pipeline is wired in three functions:**
-  `Frontend.Repl.process_query` → `evaluate_and_print` (which opens the
-  transaction) → `print_result` (`lib/frontend/repl.ml`). Read those before
-  grepping for "where does X happen."
+- **The whole query pipeline is wired in a few functions in
+  `lib/frontend/repl.ml`, starting at `process_query`.**
+  [`flow-spine.md`](flow-spine.md) walks them. Read those before grepping
+  for "where does X happen."
 - **Before assuming a relational feature exists** (sort, group by, union,
   outer join…), check the atlas's "Operators that do NOT exist" — several
   common ones aren't built, and proving that by grep is slow.
