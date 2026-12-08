@@ -270,34 +270,15 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
             ]
       in
       input_errors @ requalify_errors
-  (* Restrict and Project check names against their input's kind, which is
-     degraded when the input has errors of its own, so they check nothing
-     further then. *)
-  | Project { input; columns; written_as = operator } -> (
-      match collect_errors ~catalog ~enclosing input with
-      | _ :: _ as input_errors -> input_errors
-      | [] -> (
-          match Plan_kind.derive ~catalog input with
-          | Relation input_kind -> check_project ~operator ~input_kind columns
-          | input_kind ->
-              [
-                Project_input_wrong_rung
-                  { operator; actual = Plan_kind.rung_of input_kind };
-              ]))
-  | Restrict { input; predicate; written_as = operator } -> (
-      match collect_errors ~catalog ~enclosing input with
-      | _ :: _ as input_errors -> input_errors
-      | [] -> (
-          match Plan_kind.derive ~catalog input with
-          | Relation input_kind ->
-              let scope = input_kind.row_kind :: enclosing in
-              check_expression ~catalog ~operator ~scope predicate
-              @ check_predicate_kind ~catalog ~operator ~scope predicate
-          | input_kind ->
-              [
-                Restrict_input_wrong_rung
-                  { operator; actual = Plan_kind.rung_of input_kind };
-              ]))
+  | Project { input; columns; written_as = operator } ->
+      check_relation_input ~catalog ~enclosing ~operator input
+        (fun input_kind -> check_project ~operator ~input_kind columns)
+  | Restrict { input; predicate; written_as = operator } ->
+      check_relation_input ~catalog ~enclosing ~operator input
+        (fun input_kind ->
+          let scope = input_kind.row_kind :: enclosing in
+          check_expression ~catalog ~operator ~scope predicate
+          @ check_predicate_kind ~catalog ~operator ~scope predicate)
   | CrossProduct { left; right; written_as = operator } ->
       let left_kind = Plan_kind.derive ~catalog left in
       let right_kind = Plan_kind.derive ~catalog right in
@@ -305,7 +286,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
         | Relation _ -> []
         | side_kind ->
             [
-              Cross_product_input_wrong_rung
+              Operator_input_wrong_rung
                 { operator; actual = Plan_kind.rung_of side_kind };
             ]
       in
@@ -340,6 +321,22 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
           ~is_source_clean:(source_errors = [])
       in
       source_errors @ rung_errors @ insert_errors
+
+(* The errors of [input], or else of [check_input] on its relation kind, for
+   an operator, written [operator], that needs a relation input. The input's
+   kind is degraded when the input has errors of its own, so nothing further
+   is checked then. An input that isn't a relation is an error instead. *)
+and check_relation_input ~catalog ~enclosing ~operator input check_input =
+  match collect_errors ~catalog ~enclosing input with
+  | _ :: _ as input_errors -> input_errors
+  | [] -> (
+      match Plan_kind.derive ~catalog input with
+      | Relation input_kind -> check_input input_kind
+      | input_kind ->
+          [
+            Operator_input_wrong_rung
+              { operator; actual = Plan_kind.rung_of input_kind };
+          ])
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
    Covers unresolved column references at every [Column] node, per-[Compare]
@@ -440,19 +437,10 @@ and check_in_attribute ~catalog ~scope ~value subquery : error list =
                 attribute_kind = attribute.kind;
               };
           ]
-      | Untyped_none -> (
-          match attribute.kind with
-          | Optional _ -> []
-          | Int64 | String | Bool ->
-              [
-                Compare_present_with_none
-                  {
-                    operator = "in";
-                    expression =
-                      Column { qualifier = None; name = attribute.name };
-                    kind = attribute.kind;
-                  };
-              ])
+      | Untyped_none ->
+          check_compare_with_none ~operator:"in" ~comparison_operator:Equal
+            ~expression:(Column { qualifier = None; name = attribute.name })
+            attribute.kind
       | Of_kind _ | Unknown -> [])
   | attributes ->
       [

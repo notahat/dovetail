@@ -1831,10 +1831,10 @@ let test_restrict_over_row_input_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Restrict_input_wrong_rung { operator = "restrict"; actual = Row } ]
+    [ Operator_input_wrong_rung { operator = "restrict"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Restrict_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured restrict rung error" expected errors
@@ -1854,16 +1854,16 @@ let test_restrict_over_type_literal_reports_a_kind_input () =
       }
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Restrict_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "restrict over a type"
-        [ Restrict_input_wrong_rung { operator = "restrict"; actual = Kind } ]
+        [ Operator_input_wrong_rung { operator = "restrict"; actual = Kind } ]
         errors
 
 let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
   let error : Typecheck.error =
-    Restrict_input_wrong_rung { operator = "restrict"; actual = Row }
+    Operator_input_wrong_rung { operator = "restrict"; actual = Row }
   in
   Alcotest.(check string)
     "rendered restrict rung error"
@@ -1873,7 +1873,7 @@ let test_restrict_input_wrong_rung_renders_with_restrict_prefix () =
 
 let test_wrong_rung_error_calls_a_kind_a_type () =
   let error : Typecheck.error =
-    Restrict_input_wrong_rung { operator = "restrict"; actual = Kind }
+    Operator_input_wrong_rung { operator = "restrict"; actual = Kind }
   in
   Alcotest.(check string)
     "rendered restrict rung error" "restrict: expected a relation, got a type"
@@ -1890,17 +1890,17 @@ let test_project_over_scalar_input_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Project_input_wrong_rung { operator = "project"; actual = Scalar } ]
+    [ Operator_input_wrong_rung { operator = "project"; actual = Scalar } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Project_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured project rung error" expected errors
 
 let test_project_input_wrong_rung_renders_with_project_prefix () =
   let error : Typecheck.error =
-    Project_input_wrong_rung { operator = "project"; actual = Scalar }
+    Operator_input_wrong_rung { operator = "project"; actual = Scalar }
   in
   Alcotest.(check string)
     "rendered project rung error" "project: expected a relation, got a scalar"
@@ -1916,17 +1916,17 @@ let test_cross_product_over_row_input_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Cross_product_input_wrong_rung { operator = "cross"; actual = Row } ]
+    [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured cross product rung error" expected errors
 
 let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
   let error : Typecheck.error =
-    Cross_product_input_wrong_rung { operator = "cross"; actual = Row }
+    Operator_input_wrong_rung { operator = "cross"; actual = Row }
   in
   Alcotest.(check string)
     "rendered cross product rung error"
@@ -1994,10 +1994,10 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Cross_product_input_wrong_rung { operator = "cross"; actual = Row } ]
+    [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the cross product rung error" expected errors
@@ -3043,10 +3043,10 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Cross_product_input_wrong_rung { operator = "cross"; actual = Row } ]
+    [ Operator_input_wrong_rung { operator = "cross"; actual = Row } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Cross_product_input_wrong_rung error"
+  | Ok _ -> Alcotest.fail "expected a Operator_input_wrong_rung error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured rung error" expected errors
