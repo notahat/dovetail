@@ -18,11 +18,11 @@ type options = {
     LMDB environment lives; it defaults to {!default_environment_path} when no
     positional argument is given. [show_logical] becomes [true] only when
     [--show-logical] appears in the argument list; [show_physical] mirrors that
-    for [--show-physical]. [demo_data] becomes [true] only when [--demo-data]
-    appears in the argument list; the binary uses it to decide whether to seed
-    the example tables on boot. [surface] is the language the session speaks:
-    [`Sql] when [--sql] appears, and the relational-algebra surface [`Ra]
-    otherwise. *)
+    for [--show-physical], which also prints the work each query did (see
+    {!Repl.run}). [demo_data] becomes [true] only when [--demo-data] appears in
+    the argument list; the binary uses it to decide whether to seed the example
+    tables on boot. [surface] is the language the session speaks: [`Sql] when
+    [--sql] appears, and the relational-algebra surface [`Ra] otherwise. *)
 
 val default_environment_path : string
 (** Path used when no positional argument is supplied: [./dovetail-data], a

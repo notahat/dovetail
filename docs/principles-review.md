@@ -243,7 +243,8 @@ Flagged by four of the six reviewers.
 - [x] `Projection.entries_of_references` is used only by tests.
 - [x] `lib/plan/README.md` doesn't mention `Outer_references`,
   `Projection` or `Result_kind`.
-- [ ] `Repl.run ?show_physical` also turns on work counts.
+- [x] `Repl.run ?show_physical` also turns on work counts. `repl.mli` says
+  so; `cli.mli` now does too.
 
 ### 9. Routing and docs that restate (P12, P13)
 
