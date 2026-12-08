@@ -140,8 +140,6 @@ Each needs a choice before any code changes.
   `Eval_expression.resolve` builds a predicate; `Plan_kind.derive` and
   `Physical.kind_of` name the same job differently; `Outer_references` uses
   "outer", which `Key_lookup_join` also uses for its streamed side.
-- [ ] **Startup error prefix.** `bin/main.ml` prints `error: database ...`;
-  CLAUDE.md gives command-line errors `dovetail:`.
 - [ ] **Small modules.** Fold `Encoding` into `Row_codec`? Keep
   `Projection.of_references` public for tests? Keep `Typecheck.error` and
   `render` forwarding to `Typecheck_error`? Reuse `Physical.inner_row_kind` in

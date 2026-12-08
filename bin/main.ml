@@ -5,7 +5,7 @@
    [Frontend.*] so it's testable without spawning a subprocess.
 
    What a user sees from here: exit code 0 after a session or [--help], 1
-   when the environment's format is incompatible (with [error: database
+   when the environment's format is incompatible (with [dovetail: database
    "<path>": made by an incompatible version of Dovetail; delete it or use a
    new path] on stderr), and 2 for malformed arguments. An interactive
    session keeps its history in [~/.dovetail_history]. *)
@@ -123,7 +123,7 @@ let run (options : Frontend.Cli.options) environment =
       0
   | Error `Incompatible ->
       Printf.eprintf
-        "error: database %S: made by an incompatible version of Dovetail; \
+        "dovetail: database %S: made by an incompatible version of Dovetail; \
          delete it or use a new path\n"
         options.environment_path;
       1

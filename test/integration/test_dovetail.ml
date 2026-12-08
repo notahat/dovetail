@@ -806,7 +806,7 @@ let test_rejects_an_incompatible_environment () =
   Alcotest.(check string)
     "error"
     (Printf.sprintf
-       "error: database %S: made by an incompatible version of Dovetail; \
+       "dovetail: database %S: made by an incompatible version of Dovetail; \
         delete it or use a new path\n"
        environment_path)
     stderr_text
