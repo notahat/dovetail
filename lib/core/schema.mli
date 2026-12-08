@@ -1,11 +1,14 @@
-(** A database's schema: every table's name and relation kind, as one value.
+(** A database's schema: the name and kind of every table in it.
 
-    A schema is to the whole database what a {!Relation.kind} is to one
-    relation. Storage keeps the tables' kinds in its catalog, a subDB that only
-    [Storage.Table] reads or writes; [Storage.Table.catalog_schema] reads the
-    catalog into a schema. The planning library can't see storage, so the
-    frontend takes that snapshot inside the query's transaction and passes it
-    in, and {!Dovetail_plan.Typecheck} checks a plan against it.
+    A table's kind lists its attributes, with each one's name and scalar kind,
+    and says which of them is its key. So the schema describes the database's
+    shape, and holds none of its rows.
+
+    Storage keeps each table's kind in its catalog, a subDB that only
+    [Storage.Table] reads or writes, and [Storage.Table.catalog_schema] reads
+    the whole catalog into a schema. The planning library can't see storage, so
+    the frontend takes that snapshot inside the query's transaction and passes
+    it in, and {!Dovetail_plan.Typecheck} checks a plan against it.
 
     A schema is ordered byte-sorted by table name, matching the order
     [Storage.Table.list_names] yields. This is the canonical iteration order;
