@@ -237,14 +237,20 @@ let row_fields entries =
   in
   all_or_first_error (List.map field entries)
 
+(* The attributes of [entries] marked [key], in the order written. *)
+let key_attributes entries =
+  List.filter_map
+    (fun entry -> if entry.is_key then Some entry.attribute else None)
+    entries
+
 (* [entries] as a heading, or a failure if any entry gives a value. *)
 let heading entries =
-  let heading_attribute { attribute; annotation; is_key } :
+  let heading_attribute { attribute; annotation; _ } :
       (Ast.heading_attribute, string) result =
     match annotation with
     | Value _ -> Error "a heading can't give values"
-    | No_annotation -> Ok { attribute; kind = None; is_key }
-    | Type kind -> Ok { attribute; kind = Some kind; is_key }
+    | No_annotation -> Ok { attribute; kind = None }
+    | Type kind -> Ok { attribute; kind = Some kind }
   in
   all_or_first_error (List.map heading_attribute entries)
 
@@ -278,12 +284,7 @@ let row_type entries =
 let relation_type entries =
   all_or_first_error (List.map attribute_type entries)
   >>| fun attribute_types ->
-  let key =
-    List.filter_map
-      (fun entry -> if entry.is_key then Some entry.attribute else None)
-      entries
-  in
-  Ast.Relation_type { attribute_types; key }
+  Ast.Relation_type { attribute_types; key = key_attributes entries }
 
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
@@ -307,7 +308,8 @@ let braced_value =
   peek_char >>= function
   | Some '[' ->
       heading entries >>= fun heading ->
-      positional_rows >>| fun rows -> Ast.Positional_relation { heading; rows }
+      positional_rows >>| fun rows ->
+      Ast.Positional_relation { heading; key = key_attributes entries; rows }
   | _ when starts_with_a_type entries -> row_type entries
   | _ -> row_fields entries >>| fun fields -> Ast.Row fields
 

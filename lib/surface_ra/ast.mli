@@ -46,11 +46,13 @@ type t =
           or more rows, in the order written. *)
   | Positional_relation of {
       heading : heading_attribute list;
+      key : Row.column_reference list;
       rows : Scalar.value list list;
     }
       (** A relation literal with a heading and positional rows, such as
           [{id key, name}[(1, "Alice"), (2, "Bob")]]. Each row's values are in
-          the heading's order. *)
+          the heading's order. [key] holds the attributes marked [key], as in
+          {!Relation_type}. *)
   | Row_type of attribute_type list
       (** A row type, such as [{id: int64, name: string}]: one or more
           attributes, each with a type, in the order written. *)
@@ -81,6 +83,5 @@ and heading_attribute = {
   attribute : Row.column_reference;
   kind : Scalar.kind option;
       (** The attribute's declared type, or [None] when the rows give it. *)
-  is_key : bool;  (** Whether the attribute is marked [key]. *)
 }
 (** One attribute of a positional relation literal's heading. *)

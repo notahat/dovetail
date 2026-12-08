@@ -196,14 +196,6 @@ let key_refinements (key_attributes : Row.column_reference list) :
     Relation.refinement list =
   match key_attributes with [] -> [] | _ -> [ Primary_key key_attributes ]
 
-(* The attributes of [heading] marked [key]. *)
-let heading_key_attributes (heading : Ast.heading_attribute list) =
-  List.filter_map
-    (fun (heading_attribute : Ast.heading_attribute) ->
-      if heading_attribute.is_key then Some heading_attribute.attribute
-      else None)
-    heading
-
 (* The field of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type
    its values in [rows] give, as {!column_kind_of_values} says. Fails when
@@ -234,13 +226,13 @@ let positional_heading_field ~rows index
   in
   heading_field heading_attribute.attribute kind
 
-(* The relation literal with [heading] and positional [rows], which may be
-   empty. Each attribute's type is the declared one, or else the one its
-   values give. Fails on a repeated attribute in the heading, a row whose
+(* The relation literal with [heading], [key] and positional [rows], which
+   may be empty. Each attribute's type is the declared one, or else the one
+   its values give. Fails on a repeated attribute in the heading, a row whose
    length differs from the heading's, or an untyped attribute whose values
    give no type. Whether the values agree with the types is checked later,
    by typecheck. *)
-let lower_positional_relation (heading : Ast.heading_attribute list) rows :
+let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
     Plan.Logical.t =
   let attributes =
     List.map
@@ -263,7 +255,7 @@ let lower_positional_relation (heading : Ast.heading_attribute list) rows :
       kind =
         {
           row_kind = List.mapi (positional_heading_field ~rows) heading;
-          refinements = key_refinements (heading_key_attributes heading);
+          refinements = key_refinements key;
         };
       rows;
     }
@@ -378,8 +370,8 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
   | Row fields -> lower_row fields
   | Relation rows -> lower_relation_literal rows
-  | Positional_relation { heading; rows } ->
-      lower_positional_relation heading rows
+  | Positional_relation { heading; key; rows } ->
+      lower_positional_relation heading ~key rows
   | Row_type attribute_types -> lower_row_type attribute_types
   | Relation_type { attribute_types; key } ->
       lower_relation_type ~attribute_types ~key

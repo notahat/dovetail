@@ -660,9 +660,10 @@ let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
           {
             heading =
               [
-                { attribute = id; kind = None; is_key = true };
-                { attribute = name; kind = None; is_key = false };
+                { attribute = id; kind = None };
+                { attribute = name; kind = None };
               ];
+            key = [ id ];
             rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
           }))
 
@@ -671,7 +672,8 @@ let test_lowers_a_positional_relation_without_a_key_to_one_with_no_key () =
     Lower.lower
       (Positional_relation
          {
-           heading = [ { attribute = id; kind = None; is_key = false } ];
+           heading = [ { attribute = id; kind = None } ];
+           key = [];
            rows = [ [ Int64 1L ] ];
          })
   with
@@ -686,9 +688,9 @@ let test_rejects_a_positional_row_of_the_wrong_length () =
        {
          heading =
            [
-             { attribute = id; kind = None; is_key = false };
-             { attribute = name; kind = None; is_key = false };
+             { attribute = id; kind = None }; { attribute = name; kind = None };
            ];
+         key = [];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L ] ];
        })
 
@@ -697,10 +699,8 @@ let test_rejects_a_heading_with_a_repeated_attribute () =
     (Positional_relation
        {
          heading =
-           [
-             { attribute = id; kind = None; is_key = false };
-             { attribute = id; kind = None; is_key = false };
-           ];
+           [ { attribute = id; kind = None }; { attribute = id; kind = None } ];
+         key = [];
          rows = [ [ Int64 1L; Int64 2L ] ];
        })
 
@@ -711,9 +711,10 @@ let test_uses_declared_types_and_infers_the_rest () =
          {
            heading =
              [
-               { attribute = id; kind = Some String; is_key = false };
-               { attribute = name; kind = None; is_key = false };
+               { attribute = id; kind = Some String };
+               { attribute = name; kind = None };
              ];
+           key = [];
            rows = [ [ Int64 1L; String "Alice" ] ];
          })
   with
@@ -740,8 +741,8 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
     (Lower.lower
        (Positional_relation
           {
-            heading =
-              [ { attribute = id; kind = Some Int64; is_key = true } ];
+            heading = [ { attribute = id; kind = Some Int64 } ];
+            key = [ id ];
             rows = [];
           }))
 
@@ -752,9 +753,10 @@ let test_rejects_an_empty_relation_missing_a_type () =
        {
          heading =
            [
-             { attribute = id; kind = Some Int64; is_key = false };
-             { attribute = name; kind = None; is_key = false };
+             { attribute = id; kind = Some Int64 };
+             { attribute = name; kind = None };
            ];
+         key = [];
          rows = [];
        })
 
@@ -770,10 +772,7 @@ let lowered_types (ast : Ast.t) =
 
 let untyped_names rows : Ast.t =
   Positional_relation
-    {
-      heading = [ { attribute = name; kind = None; is_key = false } ];
-      rows;
-    }
+    { heading = [ { attribute = name; kind = None } ]; key = []; rows }
 
 let test_an_untyped_attribute_with_none_first_is_optional () =
   Alcotest.(check (list string))

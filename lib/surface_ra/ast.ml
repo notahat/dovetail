@@ -19,6 +19,7 @@ type t =
   | Relation of field list list
   | Positional_relation of {
       heading : heading_attribute list;
+      key : Row.column_reference list;
       rows : Scalar.value list list;
     }
   | Row_type of attribute_type list
@@ -35,5 +36,4 @@ and attribute_type = Row.column_reference * Scalar.kind
 and heading_attribute = {
   attribute : Row.column_reference;
   kind : Scalar.kind option;
-  is_key : bool;
 }

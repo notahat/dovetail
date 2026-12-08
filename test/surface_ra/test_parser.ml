@@ -36,9 +36,10 @@ let rec describe : Ast.t -> string = function
   | Relation rows ->
       Printf.sprintf "Relation [%s]"
         (String.concat ", " (List.map describe_fields rows))
-  | Positional_relation { heading; rows } ->
-      Printf.sprintf "Positional_relation {%s}[%s]"
+  | Positional_relation { heading; key; rows } ->
+      Printf.sprintf "Positional_relation {%s} key {%s}[%s]"
         (String.concat ", " (List.map describe_heading_attribute heading))
+        (String.concat ", " (List.map Row.format_column_reference key))
         (String.concat ", " (List.map describe_positional_row rows))
   | Row_type attribute_types -> "Row_type " ^ describe_types attribute_types
   | Relation_type { attribute_types; key } ->
@@ -58,13 +59,12 @@ and describe_types attribute_types =
   Printf.sprintf "{%s}"
     (String.concat ", " (List.map describe_type attribute_types))
 
-and describe_heading_attribute
-    ({ attribute; kind; is_key } : Ast.heading_attribute) =
+and describe_heading_attribute ({ attribute; kind } : Ast.heading_attribute) =
   Row.format_column_reference attribute
-  ^ (match kind with
-    | Some kind -> ": " ^ Scalar.kind_to_string kind
-    | None -> "")
-  ^ if is_key then " key" else ""
+  ^
+  match kind with
+  | Some kind -> ": " ^ Scalar.kind_to_string kind
+  | None -> ""
 
 and describe_positional_row values =
   Printf.sprintf "(%s)"
@@ -730,15 +730,15 @@ let test_rejects_an_empty_relation_without_a_type () =
 let test_reports_a_named_row_without_values () =
   check_rejects_with "heading as a row" "expected a value for id" "[{id}]"
 
-let heading_attribute ?kind ?(is_key = false) name : Ast.heading_attribute =
-  { attribute = bare name; kind; is_key }
+let heading_attribute ?kind name : Ast.heading_attribute =
+  { attribute = bare name; kind }
 
 let test_parses_a_positional_relation () =
   check_parses_to "positional"
     (Positional_relation
        {
-         heading =
-           [ heading_attribute ~is_key:true "id"; heading_attribute "name" ];
+         heading = [ heading_attribute "id"; heading_attribute "name" ];
+         key = [ bare "id" ];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
        })
     "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]"
@@ -747,8 +747,8 @@ let test_ignores_whitespace_and_newlines_in_a_positional_relation () =
   check_parses_to "printed form"
     (Positional_relation
        {
-         heading =
-           [ heading_attribute ~is_key:true "id"; heading_attribute "name" ];
+         heading = [ heading_attribute "id"; heading_attribute "name" ];
+         key = [ bare "id" ];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
        })
     "{ id key , name }[\n  (1, \"Alice\"),\n  (2,  \"Bob\" )\n]"
@@ -762,14 +762,13 @@ let test_parses_qualified_attributes_in_a_heading () =
              {
                attribute = { qualifier = Some "users"; name = "id" };
                kind = None;
-               is_key = false;
              };
              {
                attribute = { qualifier = Some "orders"; name = "id" };
                kind = None;
-               is_key = false;
              };
            ];
+         key = [];
          rows = [ [ Int64 1L; Int64 2L ] ];
        })
     "{users.id, orders.id}[(1, 2)]"
@@ -780,10 +779,11 @@ let test_parses_types_in_a_heading () =
        {
          heading =
            [
-             heading_attribute ~kind:Int64 ~is_key:true "id";
+             heading_attribute ~kind:Int64 "id";
              heading_attribute "name";
              heading_attribute ~kind:Bool "active";
            ];
+         key = [ bare "id" ];
          rows = [ [ Int64 1L; String "Alice"; Bool true ] ];
        })
     "{id: int64 key, name, active: bool}[(1, \"Alice\", true)]"
@@ -794,9 +794,10 @@ let test_parses_an_empty_relation () =
        {
          heading =
            [
-             heading_attribute ~kind:Int64 ~is_key:true "id";
+             heading_attribute ~kind:Int64 "id";
              heading_attribute ~kind:String "name";
            ];
+         key = [ bare "id" ];
          rows = [];
        })
     "{id: int64 key, name: string}[ ]"
@@ -872,6 +873,7 @@ let test_parses_an_optional_type_in_a_heading () =
              heading_attribute "id";
              heading_attribute ~kind:(Optional String) "phone";
            ];
+         key = [];
          rows = [ [ Int64 1L; String "555" ] ];
        })
     "{id, phone: string?}[(1, \"555\")]"
