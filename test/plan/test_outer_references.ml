@@ -31,7 +31,7 @@ let one = expression_literal (Scalar.Int64 1L)
 
 (* The outer references of [plan], formatted for comparison. *)
 let outer_references plan =
-  List.map Row.format_attribute_reference
+  List.map Row.attribute_reference_to_string
     (Outer_references.find ~find_table_kind:catalog plan)
 
 let check_outer_references label expected plan =

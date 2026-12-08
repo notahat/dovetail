@@ -4,10 +4,8 @@
     when evaluated against a {!Row.value}. The tree's leaves are literals and
     attribute references; its internal nodes are comparisons and boolean
     composition ([and], [or], [not]), plus [exists], [in] and [only], which hold
-    a subquery's plan. Attribute_reference references carry a
-    {!Row.attribute_reference} so a qualifier (set when a cross product or join
-    exposes same-named attributes from different inputs) is preserved end to
-    end.
+    a subquery's plan. Attribute references carry a {!Row.attribute_reference}
+    so a qualifier is preserved end to end.
 
     A restrict's predicate, a join's predicate and a whole query that is an
     expression are all [Expression.t]s; expressions refer to attributes by name
@@ -128,9 +126,9 @@ val build_conjunction : 'plan t list -> 'plan t option
 
 val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
-    [expression] to [formatter]. Attribute_reference references render in the
-    dotted form when qualified ([users.id]) and bare otherwise; string literals
-    are double-quoted (no escape handling); comparisons render as
+    [expression] to [formatter]. Attribute references render in the dotted form
+    when qualified ([users.id]) and bare otherwise; string literals are
+    double-quoted (no escape handling); comparisons render as
     [left <operator> right]. A subquery renders as [exists(...)],
     [value in (...)] or [only(...)], since [core] can't print a plan; plan
     printing shows the subquery's plan separately. The output is meant for

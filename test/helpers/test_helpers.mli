@@ -116,7 +116,7 @@ val format_term : Format.formatter -> _ Term.t -> unit
 (** [format_term formatter term] writes [term] as the REPL's RA surface would,
     via [Surface_ra.Printer.format]. *)
 
-(** {1 Attribute_reference references and expressions} *)
+(** {1 Attribute references and expressions} *)
 
 val row_attribute_reference : string -> Row.attribute_reference
 (** Build a bare (unqualified) [Row.attribute_reference]. *)

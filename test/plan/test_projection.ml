@@ -21,7 +21,7 @@ let users_kind : Relation.kind =
 
 (* [kind]'s key attributes as they're written in a query. *)
 let key_names kind =
-  List.map Row.format_attribute_reference (Relation.key_references kind)
+  List.map Row.attribute_reference_to_string (Relation.key_references kind)
 
 let users_rows = expected_users_rows
 

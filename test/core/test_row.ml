@@ -159,13 +159,13 @@ let test_scope_reports_an_unknown_qualifier () =
 let test_format_attribute_reference_dotted_when_qualified () =
   Alcotest.(check string)
     "qualified" "users.id"
-    (Row.format_attribute_reference
+    (Row.attribute_reference_to_string
        (qualified_row_attribute_reference ~qualifier:"users" ~name:"id"))
 
 let test_format_attribute_reference_bare_when_unqualified () =
   Alcotest.(check string)
     "unqualified" "id"
-    (Row.format_attribute_reference (row_attribute_reference "id"))
+    (Row.attribute_reference_to_string (row_attribute_reference "id"))
 
 let test_format_attribute_name_dotted_when_qualified () =
   let attribute : Row.attribute =
@@ -173,7 +173,7 @@ let test_format_attribute_name_dotted_when_qualified () =
   in
   Alcotest.(check string)
     "qualified" "users.id"
-    (Row.format_attribute_name attribute)
+    (Row.attribute_name_to_string attribute)
 
 let test_format_attribute_name_bare_when_unqualified () =
   let attribute : Row.attribute =
@@ -181,7 +181,7 @@ let test_format_attribute_name_bare_when_unqualified () =
   in
   Alcotest.(check string)
     "unqualified" "id"
-    (Row.format_attribute_name attribute)
+    (Row.attribute_name_to_string attribute)
 
 let test_repeated_bare_names_is_empty_when_names_are_unique () =
   Alcotest.(check (list string))
@@ -283,14 +283,14 @@ let () =
           Alcotest.test_case "reports an unknown qualifier" `Quick
             test_scope_reports_an_unknown_qualifier;
         ] );
-      ( "format_attribute_reference",
+      ( "attribute_reference_to_string",
         [
           Alcotest.test_case "renders dotted form when qualified" `Quick
             test_format_attribute_reference_dotted_when_qualified;
           Alcotest.test_case "renders bare form when unqualified" `Quick
             test_format_attribute_reference_bare_when_unqualified;
         ] );
-      ( "format_attribute_name",
+      ( "attribute_name_to_string",
         [
           Alcotest.test_case "renders dotted form when attribute is qualified"
             `Quick test_format_attribute_name_dotted_when_qualified;

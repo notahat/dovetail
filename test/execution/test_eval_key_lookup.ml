@@ -45,7 +45,7 @@ let test_key_lookup_preserves_table_kind () =
   let kind, _rows = evaluate_key_lookup ~table_name:"users" ~key:1L in
   Alcotest.(check (list string))
     "key carried through" [ "users.id" ]
-    (List.map Row.format_attribute_reference (Relation.key_references kind));
+    (List.map Row.attribute_reference_to_string (Relation.key_references kind));
   let attribute_names =
     List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind
   in

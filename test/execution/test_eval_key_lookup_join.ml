@@ -65,7 +65,7 @@ let test_key_lookup_join_left_kind_has_inner_then_outer_attributes () =
     evaluate_against_fixture (canonical_key_lookup_join_plan `Left)
   in
   let qualified_attribute_names =
-    List.map Row.format_attribute_name kind.row_kind
+    List.map Row.attribute_name_to_string kind.row_kind
   in
   Alcotest.(check (list string))
     "attributes are users.* (inner) followed by orders.* (outer)"
@@ -97,7 +97,7 @@ let test_key_lookup_join_right_kind_has_outer_then_inner_attributes () =
     evaluate_against_fixture (canonical_key_lookup_join_plan `Right)
   in
   let qualified_attribute_names =
-    List.map Row.format_attribute_name kind.row_kind
+    List.map Row.attribute_name_to_string kind.row_kind
   in
   Alcotest.(check (list string))
     "attributes are orders.* (outer) followed by users.* (inner)"
@@ -256,7 +256,7 @@ let test_key_lookup_join_inner_qualifier_renames_only_the_inner () =
       "orders.description";
       "orders.amount";
     ]
-    (List.map Row.format_attribute_name kind.row_kind);
+    (List.map Row.attribute_name_to_string kind.row_kind);
   Alcotest.(check row_list_testable)
     "the rows are unchanged" expected_user_then_order_rows rows
 

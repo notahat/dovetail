@@ -66,7 +66,7 @@ type t =
     }
   | Scan_unknown_table of { written_as : string; table_name : string }
   | Insert_unknown_table of { table_name : string }
-  | Drop_table_unknown of { table_name : string }
+  | Drop_table_unknown_table of { table_name : string }
   | Create_table_already_exists of { table_name : string }
   | Projection_repeated_attribute of {
       written_as : string;
@@ -162,7 +162,8 @@ type t =
    label. *)
 let describe_expression : Logical.t Expression.t -> string = function
   | Attribute_reference reference ->
-      Printf.sprintf "attribute %S" (Row.format_attribute_reference reference)
+      Printf.sprintf "attribute %S"
+        (Row.attribute_reference_to_string reference)
   | Literal Scalar.None -> "`none`"
   | Literal value ->
       Printf.sprintf "literal %s" (Scalar.kind_to_string (Scalar.kind_of value))
@@ -306,13 +307,13 @@ let render = function
       Printf.sprintf "%s: unknown table %S" written_as table_name
   | Insert_unknown_table { table_name } ->
       Printf.sprintf "insert: into %S: unknown table" table_name
-  | Drop_table_unknown { table_name } ->
+  | Drop_table_unknown_table { table_name } ->
       Printf.sprintf "drop: %S: unknown table" table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
   | Projection_repeated_attribute { written_as; attribute_reference } ->
       Printf.sprintf "%s: attribute %S appears twice" written_as
-        (Row.format_attribute_reference attribute_reference)
+        (Row.attribute_reference_to_string attribute_reference)
   | Projection_unmatched_qualifier { written_as; qualifier } ->
       Printf.sprintf "%s: `%s.*` matches no attribute" written_as qualifier
   | Relation_literal_unexpected_none { row_index; attribute_name; expected } ->
@@ -330,7 +331,7 @@ let render = function
       Printf.sprintf "relation literal: unknown key attribute %S" attribute_name
   | Relation_literal_repeated_key { key } ->
       let describe_key_reference (reference, value) =
-        Row.format_attribute_reference reference
+        Row.attribute_reference_to_string reference
         ^ " = " ^ Scalar.to_string value
       in
       Printf.sprintf "relation literal: more than one row has %s"

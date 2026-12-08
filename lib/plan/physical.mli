@@ -170,7 +170,7 @@ type t =
           root only. *)
   | Tables
       (** [Tables] yields a one-attribute [(name: string)] relation listing
-          every table in the database, in catalog cursor order. {!kind_of}
+          every table in the database, in byte order of their names. {!kind_of}
           reports the static result kind, so [tables | type] falls out of the
           default dispatch in [Eval_type_of.evaluate]. *)
   | Type_of of { input : t }

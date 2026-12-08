@@ -38,7 +38,7 @@ type attribute_reference = { qualifier : string option; name : string }
     {!Relation.kind}'s key, so changing this type needs a new version in
     storage's [Format_version]. *)
 
-val format_attribute_reference : attribute_reference -> string
+val attribute_reference_to_string : attribute_reference -> string
 (** Render an [attribute_reference] in its source form: dotted [qualifier.name]
     when qualified, bare [name] when unqualified. *)
 
@@ -48,7 +48,7 @@ val reference_of_attribute : attribute -> attribute_reference
     for an exact match, unlike {!find_attribute}, where a bare name matches any
     qualifier. *)
 
-val format_attribute_name : attribute -> string
+val attribute_name_to_string : attribute -> string
 (** Render an [attribute]'s display name in source form: dotted [qualifier.name]
     when the attribute carries a qualifier, bare [name] otherwise. *)
 

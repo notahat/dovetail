@@ -15,7 +15,7 @@ let check_column ~schema ~written_as row_kind
            "%s: %S is %s, which may be missing, and SQL's handling of missing \
             values isn't supported yet"
            written_as
-           (Row.format_attribute_reference reference)
+           (Row.attribute_reference_to_string reference)
            (Scalar.kind_to_string kind))
   | Of_kind _ | Untyped_none | Unknown -> ()
 

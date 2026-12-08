@@ -75,8 +75,8 @@ let rec format_at formatter indent plan =
   | Hash_join { left; right; left_join_reference; right_join_reference } ->
       Format.fprintf formatter "%sHash_join(left_join=%s, right_join=%s)@\n"
         prefix
-        (Row.format_attribute_reference left_join_reference)
-        (Row.format_attribute_reference right_join_reference);
+        (Row.attribute_reference_to_string left_join_reference)
+        (Row.attribute_reference_to_string right_join_reference);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Key_lookup_join
@@ -101,7 +101,7 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter
         "%sKey_lookup_join(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
         prefix inner_table_name
-        (Row.format_attribute_reference outer_key_reference)
+        (Row.attribute_reference_to_string outer_key_reference)
         inner_position_label
         (Format.pp_print_option format_inner_qualifier)
         inner_qualifier
@@ -137,7 +137,7 @@ let rec format_at formatter indent plan =
   | Row_literal { attribute_values } ->
       let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
-          (Row.format_attribute_reference reference)
+          (Row.attribute_reference_to_string reference)
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in

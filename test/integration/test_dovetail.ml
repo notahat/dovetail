@@ -3,7 +3,8 @@
     Spawns the binary as a subprocess with a scripted stdin, an isolated LMDB
     environment in a temp directory, and verifies the expected pretty-printed
     rows appear in stdout. This is the only test that exercises argv parsing,
-    the Storage env lifecycle, and the stdin/stdout adapters together. *)
+    the storage environment lifecycle, and the stdin/stdout adapters together.
+*)
 
 open Test_helpers
 

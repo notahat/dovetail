@@ -85,7 +85,7 @@ let test_subqueries_is_empty_without_subqueries () =
 let check_attribute_references label expected (expression : int Expression.t) =
   Alcotest.(check (list string))
     label expected
-    (List.map Row.format_attribute_reference
+    (List.map Row.attribute_reference_to_string
        (Expression.attribute_references expression))
 
 let test_attribute_references_lists_attributes_left_to_right () =

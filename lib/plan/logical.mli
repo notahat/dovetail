@@ -121,8 +121,8 @@ type t =
           a leaf that yields a type. *)
   | Tables
       (** [Tables] yields a one-attribute [(name: string)] relation with one row
-          per table in the database, in catalog cursor order. A leaf. Reports
-          [`Read] from {!required_access}. *)
+          per table in the database, in byte order of their names. A leaf.
+          Reports [`Read] from {!required_access}. *)
 
 val required_access : t -> [ `Read | `Write ]
 (** [required_access plan] walks [plan] and returns the strongest transaction

@@ -8,4 +8,4 @@ open Dovetail_core
 
 val evaluate : [> `Read ] Eval_context.t -> ([ `Set | `Bag ] Term.t -> 'a) -> 'a
 (** [evaluate context continue] hands [continue] a relation of kind
-    [(name : string)] with one row per table, in catalog cursor order. *)
+    [(name : string)] with one row per table, in byte order of their names. *)

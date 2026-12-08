@@ -16,7 +16,7 @@ let test_full_scan_yields_fixture_rows () =
         (expect_relation (fun relation ->
              Alcotest.(check (list string))
                "kind key" [ "users.id" ]
-               (List.map Row.format_attribute_reference
+               (List.map Row.attribute_reference_to_string
                   (Relation.key_references relation.kind));
              let rows = List.of_seq relation.value in
              Alcotest.(check row_list_testable)

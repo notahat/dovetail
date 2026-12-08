@@ -172,7 +172,7 @@ type t =
   | Insert_unknown_table of { table_name : string }
       (** An insert targets a table that does not exist in the schema. Renders
           as [insert: into "<table_name>": unknown table]. *)
-  | Drop_table_unknown of { table_name : string }
+  | Drop_table_unknown_table of { table_name : string }
       (** A [Drop_table] names a table that does not exist in the schema.
           Renders as [drop: "<table_name>": unknown table]. *)
   | Create_table_already_exists of { table_name : string }

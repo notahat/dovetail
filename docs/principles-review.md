@@ -201,15 +201,19 @@ Flagged by four of the six reviewers.
   "logical plan".
 - [x] `Ast.table_reference` (SQL: a FROM entry) vs RA `Lower`'s "table
   reference" (a bare name for `insert`, `create`, `drop`).
-- [ ] Smaller: `Drop_table_unknown` vs `Scan_unknown_table`; joins use
+- [x] Smaller: `Drop_table_unknown` vs `Scan_unknown_table`; joins use
   `left`/`right` except `Indexed_nested_loop_join`'s `outer`/`inner_*`;
   `Project`'s `attributes` field holds entries or items; write results are
   `insert_count`, `created`, `dropped`; `Row.format_attribute_*` return
   strings while every other `format` is a printer; `env` in two test
   labels; "catalog cursor order" vs "byte-sorted by table name".
-- [ ] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
-  environment vs database. (Join attribute vs key, `written_as` and
-  environment vs database are done.)
+  Done: `Drop_table_unknown_table`, `Row.attribute_*_to_string`, the test
+  labels and "byte order of their names". Left as they are:
+  `Key_lookup_join`'s `outer`/`inner` say which side is probed, which
+  `left`/`right` wouldn't. Open: `Project`'s `attributes` field, and the
+  user-visible write-result names (`insert_count`, `created`, `dropped`).
+- [x] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
+  environment vs database, join attribute vs key, `written_as`.
 
 ### 8. Placement and modules (P3, P7)
 

@@ -39,13 +39,13 @@ let rec describe : Ast.t -> string = function
   | Positional_relation { heading; key; rows } ->
       Printf.sprintf "Positional_relation {%s} key {%s}[%s]"
         (String.concat ", " (List.map describe_heading_attribute heading))
-        (String.concat ", " (List.map Row.format_attribute_reference key))
+        (String.concat ", " (List.map Row.attribute_reference_to_string key))
         (String.concat ", " (List.map describe_positional_row rows))
   | Row_type attribute_types -> "Row_type " ^ describe_types attribute_types
   | Relation_type { attribute_types; key } ->
       Printf.sprintf "Relation_type %s key {%s}"
         (describe_types attribute_types)
-        (String.concat ", " (List.map Row.format_attribute_reference key))
+        (String.concat ", " (List.map Row.attribute_reference_to_string key))
   | As { value; name } -> Printf.sprintf "As(%s, %s)" (describe value) name
   | In { value; subquery } ->
       Printf.sprintf "In(%s, %s)" (describe value) (describe subquery)
@@ -54,13 +54,14 @@ let rec describe : Ast.t -> string = function
 
 and describe_types attribute_types =
   let describe_type (reference, kind) =
-    Row.format_attribute_reference reference ^ ": " ^ Scalar.kind_to_string kind
+    Row.attribute_reference_to_string reference
+    ^ ": " ^ Scalar.kind_to_string kind
   in
   Printf.sprintf "{%s}"
     (String.concat ", " (List.map describe_type attribute_types))
 
 and describe_heading_attribute ({ reference; kind } : Ast.heading_attribute) =
-  Row.format_attribute_reference reference
+  Row.attribute_reference_to_string reference
   ^
   match kind with
   | Some kind -> ": " ^ Scalar.kind_to_string kind
@@ -76,7 +77,7 @@ and describe_attribute_values attribute_values =
     (String.concat ", " (List.map describe_attribute_value attribute_values))
 
 and describe_attribute_value (reference, value) =
-  Row.format_attribute_reference reference ^ ": " ^ describe (Literal value)
+  Row.attribute_reference_to_string reference ^ ": " ^ describe (Literal value)
 
 and describe_argument (argument : Ast.argument) =
   match argument.label with

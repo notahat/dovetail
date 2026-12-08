@@ -47,7 +47,7 @@ let resolve_attribute input_row_kind reference =
   | Error _ -> assert false
 
 let format_item item =
-  let attribute = Row.format_attribute_reference item.reference in
+  let attribute = Row.attribute_reference_to_string item.reference in
   match item.new_name with
   | None -> attribute
   | Some new_name -> Printf.sprintf "%s as %s" attribute new_name

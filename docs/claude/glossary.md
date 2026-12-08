@@ -47,6 +47,15 @@ the wrong stage's name finds nothing.
   schema, `Schema.t`, not a kind. Helpers named after the word
   (`Plan_kind`, `Command_result_kind`, `Physical.kind_of`,
   `Physical.term_kind_of`) work out one of these.
+- **heading** — the attribute list in braces that starts an RA relation
+  literal, as in `{id key, name}[(1, "Alice")]`; the relational model's
+  word. The `== Result ==` lines the REPL prints are *section titles*
+  (`Section_title`), not headings.
+- **sub-plan vs subquery** — a *sub-plan* is any plan nested in another,
+  usually an operator's input (`Sub_plan_evaluator` evaluates them). A
+  *subquery* is the particular sub-plan an expression holds, in `exists`,
+  `in` or `only`; `Expression.subqueries` lists them, and
+  `Physical.runs` says whether one runs once or once per row.
 - **refinement** — a rule a relation's contents follow beyond their row
   shape (`Relation.refinement`). The only one today is a key. SQL would call
   it a constraint; the code avoids that word, which OCaml uses for type

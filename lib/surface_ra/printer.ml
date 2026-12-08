@@ -23,7 +23,7 @@ let scalar_literal : Scalar.value -> string = function
    another attribute shares its bare name. *)
 let attribute_name row_kind (attribute : Row.attribute) =
   if List.mem attribute.name (Row.repeated_bare_names row_kind) then
-    Row.format_attribute_name attribute
+    Row.attribute_name_to_string attribute
   else attribute.name
 
 let in_braces entries = "{" ^ String.concat ", " entries ^ "}"

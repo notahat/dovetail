@@ -11,15 +11,15 @@ type attribute_reference = { qualifier : string option; name : string }
 
 (* Render an [attribute_reference] in dotted form (or bare, when unqualified)
    for inclusion in error messages. *)
-let format_attribute_reference = function
+let attribute_reference_to_string = function
   | { qualifier = Some qualifier; name } -> qualifier ^ "." ^ name
   | { qualifier = None; name } -> name
 
 let reference_of_attribute (attribute : attribute) : attribute_reference =
   { qualifier = attribute.qualifier; name = attribute.name }
 
-let format_attribute_name attribute =
-  format_attribute_reference (reference_of_attribute attribute)
+let attribute_name_to_string attribute =
+  attribute_reference_to_string (reference_of_attribute attribute)
 
 (* Walk [row_kind], pairing each attribute with its zero-based position and
    keeping the ones whose name matches [name]. *)
@@ -68,7 +68,8 @@ let requalify_kind ~qualifier (row_kind : kind) =
 
 (* The message for a [reference] that names no attribute. *)
 let unknown_attribute_message reference =
-  Printf.sprintf "unknown attribute %S" (format_attribute_reference reference)
+  Printf.sprintf "unknown attribute %S"
+    (attribute_reference_to_string reference)
 
 let find_attribute (row_kind : kind) reference =
   let name_matches =
@@ -97,7 +98,7 @@ let find_attribute (row_kind : kind) reference =
   | _ :: _ :: _, None ->
       let qualified_names =
         List.map
-          (fun (_position, attribute) -> format_attribute_name attribute)
+          (fun (_position, attribute) -> attribute_name_to_string attribute)
           matching
       in
       Error

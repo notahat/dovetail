@@ -275,10 +275,10 @@ let test_unknown_table_renders_with_scan_prefix () =
 let test_drop_of_unknown_table_reports_structured_error () =
   let plan : Logical.t = Drop_table { table_name = "ghost" } in
   let expected : Typecheck.error list =
-    [ Drop_table_unknown { table_name = "ghost" } ]
+    [ Drop_table_unknown_table { table_name = "ghost" } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
-  | Ok _ -> Alcotest.fail "expected a Drop_table_unknown error"
+  | Ok _ -> Alcotest.fail "expected a Drop_table_unknown_table error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unknown drop target" expected errors
@@ -286,7 +286,7 @@ let test_drop_of_unknown_table_reports_structured_error () =
 let test_drop_unknown_table_renders_with_drop_prefix () =
   Alcotest.(check string)
     "rendered drop unknown-table error" "drop: \"ghost\": unknown table"
-    (Typecheck.render (Drop_table_unknown { table_name = "ghost" }))
+    (Typecheck.render (Drop_table_unknown_table { table_name = "ghost" }))
 
 let test_create_of_existing_table_reports_structured_error () =
   let new_table_kind : Relation.kind =
@@ -1010,7 +1010,7 @@ let test_a_default_reports_an_unknown_attribute_inside_it () =
   | [ Unresolved_attribute { attribute_reference; _ } ] ->
       Alcotest.(check string)
         "attribute" "mobile"
-        (Row.format_attribute_reference attribute_reference)
+        (Row.attribute_reference_to_string attribute_reference)
   | errors ->
       Alcotest.failf "expected one unresolved attribute, got %s"
         (String.concat "; " (List.map Typecheck.render errors))

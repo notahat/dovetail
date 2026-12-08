@@ -91,7 +91,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
     (List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind);
   Alcotest.(check (list string))
     "and users' key, qualified by the new table's name" [ "users_shape.id" ]
-    (List.map Row.format_attribute_reference (Relation.key_references kind))
+    (List.map Row.attribute_reference_to_string (Relation.key_references kind))
 
 let test_seeds_a_table_from_a_relation () =
   with_fixture_environment @@ fun environment ->

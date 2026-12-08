@@ -40,7 +40,7 @@ let test_requalify_sets_the_qualifier_of_a_relation () =
                   relation.kind.row_kind);
              Alcotest.(check (list string))
                "key kept, qualified people" [ "people.id" ]
-               (List.map Row.format_attribute_reference
+               (List.map Row.attribute_reference_to_string
                   (Relation.key_references relation.kind));
              Alcotest.(check row_list_testable)
                "row values are unchanged" expected_users_rows

@@ -129,7 +129,7 @@ let rec format_at min_precedence formatter expression =
     | Literal value -> Scalar.format formatter value
     | Attribute_reference reference ->
         Format.pp_print_string formatter
-          (Row.format_attribute_reference reference)
+          (Row.attribute_reference_to_string reference)
     | Compare { left; operator; right } ->
         Format.fprintf formatter "%a %s %a"
           (format_at (precedence_compare + 1))

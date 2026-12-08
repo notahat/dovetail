@@ -30,7 +30,8 @@ let () =
     List.map
       (fun markdown_path ->
         Alcotest.test_case
-          (Printf.sprintf "%s verifies clean against the demo-seeded env"
+          (Printf.sprintf
+             "%s verifies clean against the demo-seeded environment"
              markdown_path)
           `Slow (verify_one markdown_path))
       verified_files

@@ -96,7 +96,7 @@ let rec format_at formatter indent plan =
   | Row_literal { attribute_values } ->
       let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
-          (Row.format_attribute_reference reference)
+          (Row.attribute_reference_to_string reference)
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in

@@ -101,7 +101,7 @@ let rec check_for_repeated_attributes ~written_as
       if List.mem reference rest then
         failwith
           (Printf.sprintf "%s: attribute %S appears twice" written_as
-             (Row.format_attribute_reference reference));
+             (Row.attribute_reference_to_string reference));
       check_for_repeated_attributes ~written_as rest
 
 (* Fails, naming [written_as], on an attribute that appears twice in a row's
@@ -118,7 +118,7 @@ let lower_row attribute_values : Plan.Logical.t =
 let describe_attributes (attribute_values : Ast.attribute_value list) =
   let names =
     List.map
-      (fun (reference, _) -> Row.format_attribute_reference reference)
+      (fun (reference, _) -> Row.attribute_reference_to_string reference)
       attribute_values
   in
   "{" ^ String.concat ", " names ^ "}"
@@ -188,7 +188,7 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
               (Printf.sprintf
                  "relation literal: %S needs a type, since every value is \
                   none; write the relation with a heading that gives one"
-                 (Row.format_attribute_reference reference))
+                 (Row.attribute_reference_to_string reference))
       in
       Relation_literal
         {
@@ -218,7 +218,7 @@ let key_refinements (key_references : Row.attribute_reference list) :
 let positional_attribute_with_kind ~rows index
     (heading_attribute : Ast.heading_attribute) =
   let attribute_name =
-    Row.format_attribute_reference heading_attribute.reference
+    Row.attribute_reference_to_string heading_attribute.reference
   in
   let kind =
     match (heading_attribute.kind, rows) with

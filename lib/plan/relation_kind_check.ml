@@ -78,7 +78,7 @@ let check_relation_literal_key ~(kind : Relation.kind)
       List.map
         (fun reference ->
           Relation_literal_unknown_key_attribute
-            { attribute_name = Row.format_attribute_reference reference })
+            { attribute_name = Row.attribute_reference_to_string reference })
         unknown
 
 let check_relation_literal ~kind ~rows =
@@ -107,7 +107,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_optional_key
               {
                 table_name;
-                attribute_name = Row.format_attribute_reference reference;
+                attribute_name = Row.attribute_reference_to_string reference;
                 kind = attribute.kind;
               };
           ]
@@ -116,7 +116,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_unsupported_key_kind
               {
                 table_name;
-                attribute_name = Row.format_attribute_reference reference;
+                attribute_name = Row.attribute_reference_to_string reference;
                 kind = attribute.kind;
               };
           ])
@@ -127,7 +127,8 @@ let check_key_storable ~table_name (kind : Relation.kind) :
         Create_table_composite_key
           {
             table_name;
-            attribute_names = List.map Row.format_attribute_reference references;
+            attribute_names =
+              List.map Row.attribute_reference_to_string references;
           };
       ]
 
@@ -162,7 +163,7 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
               (Create_table_unknown_key_attribute
                  {
                    table_name;
-                   attribute_name = Row.format_attribute_reference reference;
+                   attribute_name = Row.attribute_reference_to_string reference;
                  }))
         key_references
   in
@@ -172,7 +173,7 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
         Create_table_repeated_key_attribute
           {
             table_name;
-            attribute_name = Row.format_attribute_reference reference;
+            attribute_name = Row.attribute_reference_to_string reference;
           })
       (Repeats.find key_references)
   in

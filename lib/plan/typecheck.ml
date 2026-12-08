@@ -31,7 +31,7 @@ let check_shared_attributes ~written_as ~left_row_kind ~right_row_kind =
           {
             written_as;
             attribute_names =
-              List.map Row.format_attribute_name shared_attributes;
+              List.map Row.attribute_name_to_string shared_attributes;
           };
       ]
 
@@ -224,7 +224,10 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
           | None ->
               Some
                 (Row_literal_none_needs_a_type
-                   { attribute_name = Row.format_attribute_reference reference })
+                   {
+                     attribute_name =
+                       Row.attribute_reference_to_string reference;
+                   })
           | Int64 _ | String _ | Bool _ -> None)
         attribute_values
   | Relation_type_literal _ | Row_type_literal _ | Tables -> []
@@ -235,7 +238,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
       @ check_whole_query_kind ~schema expression
   | Drop_table { table_name } ->
       if Option.is_some (Schema.find_kind schema table_name) then []
-      else [ Drop_table_unknown { table_name } ]
+      else [ Drop_table_unknown_table { table_name } ]
   | Type_of { input } -> collect_errors ~schema ~enclosing input
   | Create_table { table_name; source } ->
       let source_errors = collect_errors ~schema ~enclosing source in
