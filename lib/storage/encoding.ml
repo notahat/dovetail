@@ -21,6 +21,8 @@ let decode_int64_key bytes =
          (String.length bytes));
   signed_to_unsigned_order (String.get_int64_be bytes 0)
 
+(* TODO(marshal-format): replace the Marshal round-trip with a hand-rolled
+   encoding that does not depend on OCaml's runtime representation. *)
 let encode_non_key_cells values =
   Marshal.to_string (values : Scalar.value list) []
 

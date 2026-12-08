@@ -6,7 +6,7 @@ type t = { kind : Relation.kind; rows : Engine.map }
    [Marshal]-encoded kind. It is created lazily by the first [create], so every
    read below treats a missing catalog as an empty one.
 
-   TODO(catalog-format): replace the Marshal round-trip with a hand-rolled
+   TODO(marshal-format): replace the Marshal round-trip with a hand-rolled
    encoding that does not depend on OCaml's runtime representation. *)
 let catalog_map_name = "catalog"
 let decode_kind bytes : Relation.kind = Marshal.from_string bytes 0

@@ -39,8 +39,7 @@ let keywords =
 
 (* An identifier: one letter, then any number of letters, digits, or
    underscores, and not a keyword in any case. Returned verbatim:
-   identifiers are case-sensitive, matched byte-for-byte against the
-   catalog. *)
+   identifiers are case-sensitive, so later stages compare them byte for byte. *)
 let identifier =
   satisfy Lexical.is_letter >>= fun first_character ->
   take_while Lexical.is_word_continuation >>= fun continuation ->

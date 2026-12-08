@@ -151,7 +151,7 @@ matters:
 - **No secondary indexes.** The key is the only index.
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
-  (`TODO(catalog-format)`). `scalar.mli` and `relation.mli` say when a change
+  (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change
   needs a new format version, and `storage/format_version.mli` says what
   that involves.
 - **Scalars:** only `Int64`/`String`/`Bool`, each of which may be optional. No

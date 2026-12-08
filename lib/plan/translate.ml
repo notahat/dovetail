@@ -124,7 +124,7 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
    literal. A renamed table's lookup is wrapped in a [Requalify]. Any other
    conjuncts go in a [Filter] above that, because they use the new
    qualifier. Returns [None] when any precondition fails (not a full scan, no
-   catalog entry, composite or non-[Int64] key, no key-equality conjunct); the
+   kind from [find_table_kind], composite or non-[Int64] key, no key-equality conjunct); the
    caller then filters [input] instead. [translate_predicate] is as for
    [filter].
 
@@ -427,8 +427,7 @@ let subquery_runs ~find_table_kind ~row_kind plan : Physical.runs =
       in
       if List.exists names_the_row outer_references then Once_per_row else Once
 
-(* [entries] as single attributes of [input]. The catalog is consulted for
-   [input]'s kind only when an entry asks for every attribute with a
+(* [entries] as single attributes of [input]. [find_table_kind] is consulted for [input]'s kind only when an entry asks for every attribute with a
    qualifier, so a projection of named attributes translates without one. *)
 let expand_projection ~find_table_kind input entries : Projection.t =
   let input_row_kind = lazy_row_kind ~find_table_kind input in

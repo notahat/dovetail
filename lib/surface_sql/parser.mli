@@ -15,15 +15,15 @@
     around the dot. Keywords ([SELECT], [FROM], [WHERE], [AS], [AND], [OR],
     [NOT], [TRUE], [FALSE], [JOIN], [INNER], [CROSS], [ON], [LEFT], [RIGHT],
     [FULL], [OUTER]) are case-insensitive and reserved, so none can be an
-    identifier; identifiers are matched case-sensitively against the catalog. A
-    WHERE predicate is comparisons ([=], [<>]/[!=], [<], [<=], [>], [>=]), the
-    boolean connectives, parentheses, and a boolean column or literal as a
-    standalone predicate. An [ON] condition is the same. That is a subset of
-    RA's expressions: there is no [NULL] literal, [??], [IN], [EXISTS] or
-    subquery. A string literal is single-quoted and can't contain a quote: SQL's
-    doubled [''] is a parse error. Whitespace surrounding tokens is tolerated;
-    anything else (extra tokens after the statement, a malformed identifier,
-    empty input) is rejected.
+    identifier; identifiers are case-sensitive, so [Users] and [users] name
+    different tables. A WHERE predicate is comparisons ([=], [<>]/[!=], [<],
+    [<=], [>], [>=]), the boolean connectives, parentheses, and a boolean column
+    or literal as a standalone predicate. An [ON] condition is the same. That is
+    a subset of RA's expressions: there is no [NULL] literal, [??], [IN],
+    [EXISTS] or subquery. A string literal is single-quoted and can't contain a
+    quote: SQL's doubled [''] is a parse error. Whitespace surrounding tokens is
+    tolerated; anything else (extra tokens after the statement, a malformed
+    identifier, empty input) is rejected.
 
     An error names what the parser expected or found, such as [expected `FROM`]
     or [unexpected `;`], and where in the input that was. *)

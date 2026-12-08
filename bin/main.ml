@@ -86,8 +86,7 @@ let add_to_history ~history_path query =
 (* Choose how the REPL reads input and what it does with each query,
    returned as [Repl.run]'s [read_line] and [record_query]. A terminal gets
    line editing and history, with one history entry per query; piped input
-   gets the plain reader, so scripted runs print their prompts as before
-   and don't touch the history file. *)
+   gets the plain reader, so scripted runs still print their prompts but don't touch the history file. *)
 let choose_reader () =
   if Unix.isatty Unix.stdin then begin
     let history_path = history_path () in

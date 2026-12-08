@@ -86,11 +86,11 @@ Tick items off as they're fixed, and delete this file when the list is done.
 - [x] Lowering errors missing backticks: `join: expected join(left, right,
   on: predicate)`, `insert: expected insert(source, into: table)`,
   `got a call to %s`, and `Typecheck_error`'s `"?? expression"`.
-- [ ] The Marshal limitation has three topic tags: `TODO(catalog-format)`,
+- [x] The Marshal limitation has three topic tags: `TODO(catalog-format)`,
   `TODO(composite-key)`, and none in `encoding.ml`. Pick one.
-- [ ] "catalog" in `plan` (`translate.ml`) and the SQL parser, where the code
+- [x] "catalog" in `plan` (`translate.ml`) and the SQL parser, where the code
   only sees a schema or `find_table_kind`.
-- [ ] `bin/main.ml` `choose_reader`: "as before" is history.
+- [x] `bin/main.ml` `choose_reader`: "as before" is history.
 - [ ] Private helpers without header comments, in `table.ml`,
   `format_version.ml`, `surface_ra/lower.ml`, `expression.ml` and
   `projection.ml`.
