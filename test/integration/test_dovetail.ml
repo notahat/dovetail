@@ -690,6 +690,19 @@ let test_sql_unknown_column_in_on_reports_on () =
   expect_stdout_contains stdout_text
     [ "error: on: unknown attribute \"nosuch\"" ]
 
+(* [--help] prints the usage line and exits cleanly, without opening, and so
+   creating, the database at the path it was given. *)
+let test_help_prints_usage_without_creating_a_database () =
+  with_temp_directory @@ fun directory ->
+  let environment_path = Filename.concat directory "never-created" in
+  let stdout_text =
+    run_binary ~extra_flags:[ "--help" ] ~environment_path ~stdin_text:"" ()
+  in
+  expect_stdout_contains stdout_text [ "usage: "; "--help"; "--sql" ];
+  Alcotest.(check bool)
+    "no database created" false
+    (Sys.file_exists environment_path)
+
 (* [orders.*] keeps every column of [orders], in its order, with the named
    column after them. *)
 let test_sql_every_column_of_a_table_keeps_its_columns () =
@@ -917,6 +930,8 @@ let () =
             test_sql_unknown_column_in_on_reports_on;
           Alcotest.test_case "[--sql] an unknown table in JOIN reports join:"
             `Slow test_sql_unknown_table_in_join_reports_join;
+          Alcotest.test_case "--help prints usage without creating a database"
+            `Slow test_help_prints_usage_without_creating_a_database;
           Alcotest.test_case "[--sql] table.* keeps the table's columns" `Slow
             test_sql_every_column_of_a_table_keeps_its_columns;
           Alcotest.test_case "[--sql] an unknown qualifier's .* reports select:"

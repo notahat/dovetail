@@ -11,6 +11,8 @@ let show_logical_flag = "--show-logical"
 let show_physical_flag = "--show-physical"
 let demo_data_flag = "--demo-data"
 let sql_flag = "--sql"
+let help_flag = "--help"
+let asks_for_help arguments = List.mem help_flag arguments
 
 (* The options an empty argument list gives. *)
 let default_options =

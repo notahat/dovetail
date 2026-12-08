@@ -8,12 +8,19 @@ module Storage = Dovetail_storage
 module Frontend = Dovetail_frontend
 
 let usage program_name =
-  Printf.sprintf "usage: %s [%s] [%s] [%s] [%s] [environment-path]" program_name
-    Frontend.Cli.show_logical_flag Frontend.Cli.show_physical_flag
-    Frontend.Cli.demo_data_flag Frontend.Cli.sql_flag
+  Printf.sprintf "usage: %s [%s] [%s] [%s] [%s] [%s] [environment-path]"
+    program_name Frontend.Cli.help_flag Frontend.Cli.show_logical_flag
+    Frontend.Cli.show_physical_flag Frontend.Cli.demo_data_flag
+    Frontend.Cli.sql_flag
 
+(* The options [argv] asks for. Prints the usage line and exits, with 0 when
+   [argv] asks for help, and with 2, after the parse error, when [argv] is
+   malformed. *)
 let parse_argv_or_exit argv =
   let arguments = Array.to_list argv |> List.tl in
+  if Frontend.Cli.asks_for_help arguments then (
+    print_endline (usage argv.(0));
+    exit 0);
   match Frontend.Cli.parse arguments with
   | Ok options -> options
   | Error message ->

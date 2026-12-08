@@ -42,6 +42,16 @@ val sql_flag : string
 (** The literal flag string [--sql], exposed so the binary's usage line can
     render it without restating the spelling. *)
 
+val help_flag : string
+(** The literal flag string [--help], exposed so the binary's usage line can
+    render it without restating the spelling. *)
+
+val asks_for_help : string list -> bool
+(** [asks_for_help arguments] is whether [--help] appears anywhere in
+    [arguments], the argv list with the program name stripped. The binary checks
+    it before {!parse}, so [--help] prints the usage line whatever else is on
+    the command line and never opens an environment. *)
+
 val parse : string list -> (options, string) result
 (** [parse arguments] walks [arguments] -- the argv list with the program name
     already stripped -- and returns either the parsed {!options} or a short

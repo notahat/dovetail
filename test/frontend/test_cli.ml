@@ -181,6 +181,16 @@ let test_duplicate_sql_is_rejected () =
   check_parse_error ~label:"duplicate sql" "duplicate --sql flag"
     [ "--sql"; "--sql" ]
 
+let test_help_is_asked_for_anywhere_in_the_arguments () =
+  Alcotest.(check bool)
+    "help after other arguments" true
+    (Cli.asks_for_help [ "--sql"; "/tmp/example"; "--help" ])
+
+let test_help_is_not_asked_for_without_the_flag () =
+  Alcotest.(check bool)
+    "no help" false
+    (Cli.asks_for_help [ "--sql"; "/tmp/example" ])
+
 let () =
   Alcotest.run "cli"
     [
@@ -223,5 +233,12 @@ let () =
             test_sql_combines_with_other_flags_and_path;
           Alcotest.test_case "a repeated --sql is rejected" `Quick
             test_duplicate_sql_is_rejected;
+        ] );
+      ( "asks_for_help",
+        [
+          Alcotest.test_case "--help anywhere asks for help" `Quick
+            test_help_is_asked_for_anywhere_in_the_arguments;
+          Alcotest.test_case "no --help doesn't ask for help" `Quick
+            test_help_is_not_asked_for_without_the_flag;
         ] );
     ]
