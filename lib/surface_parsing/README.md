@@ -8,9 +8,8 @@ surface's parser builds on it, so the two report errors the same way.
 - **`Parse`**: runs an angstrom parser over a whole query, and the error it
   gives: a message and the byte offset where parsing failed. The REPL uses
   the offset to point at the failing column.
-- **`Lexical`**: what both languages read the same way: letters, digits,
-  whitespace, a single expected character, a signed integer, and a
-  comma-separated list.
+- **`Lexical`**: the small pieces both languages read the same way, such as
+  whitespace and a comma-separated list.
 
 ## What's not here
 

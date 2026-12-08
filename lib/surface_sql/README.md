@@ -18,11 +18,8 @@ logical plans the RA language produces.
   uses an optional column, since SQL's `NULL` rules aren't lowered onto
   Dovetail's `none` yet. Run before typecheck, with the schema's types.
 
-Today it covers read-only `SELECT` with a select list whose columns can be
-renamed, and which can take every column of a table with `users.*`, a `FROM`
-list of tables, optionally aliased, and a `WHERE` clause. A join is written
-with `JOIN ... ON` or `CROSS JOIN`, or the old way, with its condition in
-`WHERE`, and gets the same key lookup or hash join as RA's `join`.
+Today it covers read-only `SELECT`, with joins and a `WHERE` clause. The
+grammar it accepts is in `Parser`'s overview (`parser.mli`).
 
 ## What's not here
 

@@ -18,6 +18,7 @@ need.
 | Know what a sub-library is for and what it leaves out | the `README.md` in its `lib/` directory |
 | Disambiguate a confusing term (`kind` vs `type`, catalog vs schema, `Restrict`/`Filter`, RA `select`) | [`glossary.md`](glossary.md) |
 | Check whether a limitation or oddity is already known | [`../rough-edges.md`](../rough-edges.md) |
+| Understand why the RA language, the data model, or the code is shaped as it is | [`../language-principles.md`](../language-principles.md), [`../data-model.md`](../data-model.md), [`../codebase-principles.md`](../codebase-principles.md); module-specific reasoning is in each `.mli` overview |
 
 ## The two highest-value jumps
 

@@ -10,7 +10,7 @@ doc the way a line number does.
 
 ## The one function to read first
 
-`Frontend.Repl.process_query` (`lib/frontend/repl.ml`) is the table of
+`Frontend.Repl.process_query` (`lib/frontend/repl.mli`) is the table of
 contents for the whole journey:
 
 - it calls `parse_and_lower` (parse + lower, stages 2–3) **before** any
@@ -42,7 +42,7 @@ whole spine wired together, instead of grepping it out of six libraries.
 **inside the one transaction** opened at stage 4: rendering pulls the rows,
 so it happens inside the evaluator's continuation. The
 payload is one core type at each handoff; the result that comes back is
-always a `Term.t` (`lib/core/term.ml`), in practice the `Relation_value` arm
+always a `Term.t` (`lib/core/term.mli`), in practice the `Relation_value` arm
 wrapping a `Relation.t`.
 
 ## Stage notes — where to jump for X
@@ -52,22 +52,19 @@ finished: an RA query when its brackets are closed and it doesn't end in `|`
 or `,`, and a SQL query when it ends in `;`.
 
 **2. Parse.** Two surfaces, one shared logical plan. Both use angstrom (`open
-Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
+Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.mli`,
 grammar root `statement`, one `Select` node. RA:
-`lib/surface_ra/parser.ml`, which the REPL uses for `` `Ra ``. The two
-ASTs are separate (`surface_sql/ast.ml`, `surface_ra/ast.ml`) and
+`lib/surface_ra/parser.mli`, which the REPL uses for `` `Ra ``. The two
+ASTs are separate (`surface_sql/ast.mli`, `surface_ra/ast.mli`) and
 reference only core types (`Scalar`, `Row.attribute_reference`,
 `Expression.comparison_operator`); all other meaning appears after lowering.
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
-dissolves: SQL `WHERE`→`Restrict`, each `FROM` table→`Scan` (wrapped in
-`Requalify` when aliased), several `FROM` entries→nested `Cross_product`s,
-`JOIN ... ON`→`Restrict(Cross_product …)`, `CROSS JOIN`→`Cross_product`,
-column list→`Project`, with `users.*` left as an unexpanded
-`Every_attribute_of` entry (`surface_sql/lower.ml`); RA `Join` **desugars to
-`Restrict(Cross_product …)`**, the same shape as a SQL join written with
-`JOIN ... ON` or in `WHERE` — there is no `Logical.Join` constructor
-(`surface_ra/lower.ml`).
+dissolves into relational-algebra operators. The one shape worth knowing in
+advance: a join, from RA's `join` or SQL's `JOIN ... ON` or `WHERE`, lowers to
+`Restrict(Cross_product …)`, and there is no `Logical.Join` constructor. Each
+surface's mapping is listed in its `lower.mli` (`surface_sql/lower.mli`,
+`surface_ra/lower.mli`).
 
 **4. Pick transaction.** `required_access` walks the plan: any `Insert`,
 `Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL
@@ -87,15 +84,13 @@ transaction without committing. `Typecheck.render` turns each error
 into user text.
 
 **6. Simplify, then translate — the optimizer.** `Plan.Simplify`
-(`lib/plan/simplify.ml`) rearranges the logical plan, so that more plans have
-the shapes `Translate` recognises. It merges adjacent restricts and moves
-conjuncts into the sides of cross products and below projects and `as` (except
-directly over a table), using the same schema as typecheck to find
-the attributes there. `--show-logical` prints the plan from before typecheck,
-so it doesn't show this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses
-*how*: most operators map one-for-one, and a few rewrites turn a restrict on a
-table's key into a key lookup and a restrict over a cross product into a join.
-The two `.mli` overviews list the rewrites and their conditions.
+(`lib/plan/simplify.mli`) rearranges the logical plan so that more plans have
+the shapes `Translate` recognises. `--show-logical` prints the plan from
+before typecheck, so it doesn't show this. Then `Plan.Translate`
+(`lib/plan/translate.mli`) chooses *how*: most operators map one-for-one, and
+a few rewrites turn a restrict on a table's key into a key lookup and a
+restrict over a cross product into a join. The two `.mli` overviews list the
+rewrites and their conditions.
 
 If you're looking for "query planning" or "optimization," it is all in these
 two modules. If a rewrite's condition doesn't match the plan's shape, the plan
@@ -128,7 +123,7 @@ the rest.
   cross-stage feature (new constructor in `Logical`/`Physical`, new
   `eval_sort.ml`), not a parse-and-lower change.
 - **Storage access** goes through `Storage.Table`
-  (`lib/storage/table.ml`): `find`, then `with_rows` (cursor → decoded row
+  (`lib/storage/table.mli`): `find`, then `with_rows` (cursor → decoded row
   stream) or `lookup` (by key) to read, and `create` and `insert` to
   write. `Table_access.find_table` and `lookup_row` wrap the reads for the
   operators, and `lookup_row` and `Eval_full_scan` add to the query's

@@ -10,7 +10,7 @@ here.
 A relational operation is renamed as it descends the pipeline. Searching for
 the wrong stage's name finds nothing.
 
-| Concept | Surface (SQL/RA) | Logical (`plan/logical.ml`) | Physical (`plan/physical.ml`) |
+| Concept | Surface (SQL/RA) | Logical (`plan/logical.mli`) | Physical (`plan/physical.mli`) |
 |---|---|---|---|
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
@@ -22,7 +22,7 @@ the wrong stage's name finds nothing.
   from SQL. Selection is `restrict`, or its alias `where`.
 - **There is no logical `Join`.** A join exists only after `Translate` turns
   `Restrict(Cross_product …)` into a physical join operator. Grepping
-  `logical.ml` for `Join` finds nothing — that's correct, not a bug.
+  `logical.mli` for `Join` finds nothing — that's correct, not a bug.
 - **`Scan` is access-method-free.** Which physical operator it becomes
   (`Full_scan` vs `Key_lookup`) is decided by `Translate`, not the parser.
 

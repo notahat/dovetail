@@ -249,27 +249,29 @@ Flagged by four of the six reviewers.
 
 ### 9. Routing and docs that restate (P12, P13)
 
-- [ ] `README.md` links only the tutorial, `rough-edges.md` and
+- [x] `README.md` links only the tutorial, `rough-edges.md` and
   `dev/README.md`. Nothing routes a human to `docs/claude/`, the library
   READMEs or the principles docs.
-- [ ] `docs/claude/README.md`'s table has no row for "why is it like this?"
+- [x] `docs/claude/README.md`'s table has no row for "why is it like this?"
   (`data-model.md`, `language-principles.md`, `codebase-principles.md`).
-- [ ] No atlas row for key-collision enforcement (`Table.insert`,
+- [x] No atlas row for key-collision enforcement (`Table.insert`,
   `Row_writer`).
-- [ ] `layering.md:98-105` copies the alias rules from `CLAUDE.md`,
+- [x] `layering.md:98-105` copies the alias rules from `CLAUDE.md`,
   incompletely. Replace with a pointer.
-- [ ] `flow-spine.md` stages 3 and 6 and `atlas.md:71-75` restate the
+- [x] `flow-spine.md` stages 3 and 6 and `atlas.md:71-75` restate the
   lowering and Simplify's rewrites. Route to the `.mli` files.
-- [ ] `atlas.md:64-69` copies the execution directory listing; point at the
+- [x] `atlas.md:64-69` copies the execution directory listing; point at the
   execution README.
-- [ ] `lib/surface_sql/README.md:21-25` restates the parser overview.
-- [ ] `lib/surface_parsing/README.md:11-13` lists each `Lexical` value.
-- [ ] `atlas.md` and `glossary.md:13` cite `.ml` paths; cite the `.mli`.
-- [ ] `atlas.md:157`, `layering.md:80,93` name
+- [x] `lib/surface_sql/README.md:21-25` restates the parser overview.
+- [x] `lib/surface_parsing/README.md:11-13` lists each `Lexical` value.
+- [x] `atlas.md` and `glossary.md:13` cite `.ml` paths; cite the `.mli`.
+- [x] `atlas.md:157`, `layering.md:80,93` name
   `Format_version.current_version`, which the `.mli` doesn't export.
-- [ ] Untested examples: `language-principles.md:14,26-28,46-48` (including
+- [x] Untested examples: `language-principles.md:14,26-28,46-48` (including
   a claim that a query "is an error"), and inline queries in
   `tutorial.md:133,136,229-230,305-308`.
+  Checked by hand against the binary: all behave as written. They are
+  still not under test.
 
 ### 10. Tests
 
@@ -347,4 +349,4 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 6. [x] The six renames, one commit each.
 7. [x] `written_as` for the operator label.
 8. [x] Kind derivation from `Eval_type_op` into `Physical`.
-9. The rest of sections 7–10.
+9. The rest of sections 7–10. Sections 7, 8 and 9 done.

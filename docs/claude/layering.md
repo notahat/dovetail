@@ -78,8 +78,8 @@ thin orchestration.
 | New scalar kind, or row/relation/expression concept | `core` |
 | New relational operator | `plan` (`Logical.t` and `Physical.t`), then `execution` (`eval_<op>.ml`), then `surface_*` if it has syntax |
 | New SQL or RA syntax (no new operator) | the relevant `surface_sql` / `surface_ra` (parser + ast + lower) |
-| New on-disk encoding, index, or catalog change | `storage`, with a new `Format_version.current_version` |
-| New way to read or write a table's rows | `storage/table.ml`; operators in `execution` go through `Storage.Table`, not `Engine` maps |
+| New on-disk encoding, index, or catalog change | `storage`, with a new format version (`current_version` in `storage/format_version.ml`) |
+| New way to read or write a table's rows | `storage/table.mli`; operators in `execution` go through `Storage.Table`, not `Engine` maps |
 | New CLI flag, prompt, or output format | `frontend` |
 
 Result printing splits by whether the output is part of the language. RA's
@@ -97,16 +97,14 @@ own variants"). The compiler won't find:
 - the RA operator names, matched as strings in `Surface_ra.Lower`;
 - the RA type names, matched as strings in `Surface_ra.Parser`, which also
   lists them as reserved words;
-- whether a new scalar kind needs a new `Format_version.current_version`
+- whether a new scalar kind needs a new format version (`current_version` in `storage/format_version.ml`)
   (`scalar.mli` says when);
 - the docs: the README, the tutorial, and the atlas's "Operators that do NOT
   exist" and "Limits & absences".
 
 ## Cross-library aliasing
 
-Convention (also in `CLAUDE.md`, always loaded): `open Dovetail_core` in each
-file that uses `core`, because its types are pervasive and a prefix would be
-noise; alias every other library whole so the call site keeps the prefix as
-signal. The alias is `module Plan = Dovetail_plan` in a `.ml` and
-`module Plan := Dovetail_plan` in a `.mli`, so interfaces don't export it.
-Tests open the library under test and alias the rest.
+How a file brings another library's modules into scope (`open Dovetail_core`
+for `core`, a `module Plan = Dovetail_plan` alias for the rest, and `:=` in a
+`.mli`) is a convention, written down once in `CLAUDE.md` under
+"Cross-library aliases".

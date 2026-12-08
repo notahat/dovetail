@@ -33,19 +33,19 @@ database's shape, and `Expression` and `Term` crosscut.
 
 | Concept | Symbol (file) |
 |---|---|
-| Scalar kinds and values, including optional kinds and the missing value `None` | `Scalar.kind`, `Scalar.value` (`core/scalar.ml`) |
+| Scalar kinds and values, including optional kinds and the missing value `None` | `Scalar.kind`, `Scalar.value` (`core/scalar.mli`) |
 | Which kind fits where another is expected, or compares with it | `Scalar.accepts`, `Scalar.comparable`, `Scalar.fits` |
-| Attribute declaration (name, kind, qualifier) | `Row.attribute` (`core/row.ml`) |
+| Attribute declaration (name, kind, qualifier) | `Row.attribute` (`core/row.mli`) |
 | Row shape / row cells / paired | `Row.kind` / `Row.value` / `Row.t` |
 | Attribute reference (`q.name` vs bare) and resolving one | `Row.attribute_reference`, `Row.find_attribute`; against enclosing rows, `Row.find_in_scope` |
 | Replace qualifiers | `Row.requalify_kind`; `Relation.requalify_kind` for a relation's kind |
-| Predicate expression tree, including subqueries | `'plan Expression.t` (`core/expression.ml`) |
-| Relation shape, and its key | `Relation.kind`, `Relation.Key`, `Relation.key_attributes` (`core/relation.ml`) |
+| Predicate expression tree, including subqueries | `'plan Expression.t` (`core/expression.mli`) |
+| Relation shape, and its key | `Relation.kind`, `Relation.Key`, `Relation.key_attributes` (`core/relation.mli`) |
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
 | Schema: table name → relation kind | `Schema.t` (`core/schema.mli`) |
-| What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.ml`) |
-| Width of UTF-8 text in characters, for lining up columns | `Text.display_width` (`core/text.ml`) |
+| What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.mli`) |
+| Width of UTF-8 text in characters, for lining up columns | `Text.display_width` (`core/text.mli`) |
 
 ## Operators
 
@@ -54,19 +54,16 @@ database's shape, and `Expression` and `Term` crosscut.
 `Translate`.
 
 **Physical plan:** `Plan.Physical.t` (`plan/physical.mli`) describes *how*.
-`Eval` (`execution/eval.ml`) dispatches each constructor to
+`Eval` (`execution/eval.mli`) dispatches each constructor to
 `Eval_<constructor>.evaluate` in `lib/execution/`, with these exceptions:
 
 - `Cross_product` runs in `eval_nested_loop_join.ml`, with no predicate.
 - `Relation_type_literal` and `Row_type_literal` are handled inline in
   `eval.ml`.
 
-Execution modules that aren't operators: `table_access.ml` (finding tables
-and looking rows up by key, counting the lookups), `eval_context.ml` (the state for one run of a
-plan), `work_counts.ml`, `row_writer.ml` (writing rows for insert and create),
-`subquery_values.ml`, `continuation_syntax.ml` (the `let*` that flattens CPS
-code) and `sub_plan_evaluator.ml` (the callback types an operator uses to
-evaluate its sub-plans).
+The execution modules that aren't operators, such as `Table_access`,
+`Row_writer` and `Sub_plan_evaluator`, are listed in
+[`lib/execution/README.md`](../../lib/execution/README.md).
 
 **Optimizer:** `Plan.Simplify` rearranges the logical plan so that more of it
 has the shapes `Plan.Translate` rewrites, then `Translate` picks physical
@@ -100,14 +97,14 @@ is a full cross-stage feature, not a parse-and-lower change.
 
 | Concept | Symbol (file) |
 |---|---|
-| Logical plan → physical plan: typecheck, simplify, translate in order | `Plan.Prepare.prepare` (`plan/prepare.ml`) |
-| Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
+| Logical plan → physical plan: typecheck, simplify, translate in order | `Plan.Prepare.prepare` (`plan/prepare.mli`) |
+| Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.mli`) |
 | Typecheck errors and their text | `Typecheck.error` and `Typecheck.render`, which callers use; defined in `Typecheck_error` (`plan/typecheck_error.mli`) |
 | An error's prefix naming what the user wrote | `written_as` on `Logical` operators, set by each surface's lowering |
-| Insert shape checks | `Insert_check.check` (`plan/insert_check.ml`) |
-| Relation-literal cells and key; a new table's kind | `Relation_kind_check` (`plan/relation_kind_check.ml`) |
-| SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.ml`) |
-| Static kind of a logical plan | `Plan_kind.derive`, `Plan_kind.rung_of` (`plan/plan_kind.ml`) |
+| Insert shape checks | `Insert_check.check` (`plan/insert_check.mli`) |
+| Relation-literal cells and key; a new table's kind | `Relation_kind_check` (`plan/relation_kind_check.mli`) |
+| SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.mli`) |
+| Static kind of a logical plan | `Plan_kind.derive`, `Plan_kind.rung_of` (`plan/plan_kind.mli`) |
 | Static kind of a physical plan | `Plan.Physical.kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |
 | Read vs write transaction a plan needs | `Plan.Logical.required_access` |
 | A subquery's outer references, and how often it runs | `Plan.Outer_references.find`; `Physical.subquery`'s `runs` |
@@ -117,29 +114,30 @@ is a full cross-stage feature, not a parse-and-lower change.
 
 | Concept | Symbol (file) |
 |---|---|
-| LMDB environment, transactions, subDB handles, cursors | `Engine` (`storage/engine.ml`) |
-| Stored format version: record it, or reject an incompatible environment | `Format_version.check_or_record` (`storage/format_version.ml`); called by `bin/main.ml`, not by `open_environment` |
-| A stored table: find, scan, key lookup, create, insert, drop | `Storage.Table` (`storage/table.ml`) |
+| LMDB environment, transactions, subDB handles, cursors | `Engine` (`storage/engine.mli`) |
+| Stored format version: record it, or reject an incompatible environment | `Format_version.check_or_record` (`storage/format_version.mli`); called by `bin/main.ml`, not by `open_environment` |
+| A stored table: find, scan, key lookup, create, insert, drop | `Storage.Table` (`storage/table.mli`) |
 | Schema snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
-| Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.ml`; nothing outside `Table` touches them |
-| **Key index = the LMDB key itself** (no separate index) | `Encoding.encode_int64_key` (`storage/encoding.ml`) |
-| Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.ml`) |
+| Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.mli`; nothing outside `Table` touches them |
+| Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with key k already exists` |
+| **Key index = the LMDB key itself** (no separate index) | `Encoding.encode_int64_key` (`storage/encoding.mli`) |
+| Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend
 
 | Concept | Symbol (file) |
 |---|---|
 | Executable entry point | `bin/main.ml` |
-| CLI options, `--help`, usage line, default database directory | `Cli` (`frontend/cli.ml`) |
-| REPL loop and orchestration | `Repl.run`, `Repl.process_query` (`frontend/repl.ml`); see flow-spine |
-| Reading a query that spans lines | `Repl.read_rest_of_query`; `Multi_line.is_unfinished_ra` / `is_unfinished_sql` (`frontend/multi_line.ml`) |
+| CLI options, `--help`, usage line, default database directory | `Cli` (`frontend/cli.mli`) |
+| REPL loop and orchestration | `Repl.run`, `Repl.process_query` (`frontend/repl.mli`); see flow-spine |
+| Reading a query that spans lines | `Repl.read_rest_of_query`; `Multi_line.is_unfinished_ra` / `is_unfinished_sql` (`frontend/multi_line.mli`) |
 | Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |
 | RA result printer (output that pastes back as input) | `Surface_ra.Printer.format` |
-| SQL result table (does not round-trip) | `Sql_table.format` (`frontend/sql_table.ml`) |
+| SQL result table (does not round-trip) | `Sql_table.format` (`frontend/sql_table.mli`) |
 | Scalar text in plans and debug output | `Scalar.format` (does not escape quotes) |
 | Section titles with the `--show-*` flags | `Section_title.print` (`frontend/section_title.mli`) |
-| Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.ml`) |
-| `--demo-data` seed script | `Demo_data` (`frontend/demo_data.ml`) |
+| Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.mli`) |
+| `--demo-data` seed script | `Demo_data` (`frontend/demo_data.mli`) |
 
 ## Limits & absences
 
@@ -154,7 +152,8 @@ matters:
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
   (`TODO(catalog-format)`). `scalar.mli` and `relation.mli` say when a change
-  needs a new `Format_version.current_version`.
+  needs a new format version (`current_version` in
+  `storage/format_version.ml`).
 - **Scalars:** only `Int64`/`String`/`Bool`, each of which may be optional. No
   float, date or blob.
 - **Expressions:** comparison, boolean, `??` and the subquery forms
