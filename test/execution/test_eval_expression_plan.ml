@@ -2,7 +2,7 @@
     an expression.
 
     The expression's value flows through evaluation as a [Term.Scalar_value].
-    [Type_op] over an expression yields a [Term.Scalar_kind] without evaluating
+    [Type_of] over an expression yields a [Term.Scalar_kind] without evaluating
     it. *)
 
 open Dovetail_execution
@@ -100,37 +100,37 @@ let test_only_evaluates_to_its_subquery's_value () =
          Alcotest.(check scalar_value_testable)
            "Bob" (Scalar.String "Bob") value))
 
-let test_type_op_over_int64_literal_yields_int64_kind () =
+let test_type_of_over_int64_literal_yields_int64_kind () =
   eval_against_fixture
-    (Type_op { input = literal (Int64 42L) })
+    (Type_of { input = literal (Int64 42L) })
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of an Int64 literal is Int64" Scalar.Int64 kind))
 
-let test_type_op_over_string_literal_yields_string_kind () =
+let test_type_of_over_string_literal_yields_string_kind () =
   eval_against_fixture
-    (Type_op { input = literal (String "hi") })
+    (Type_of { input = literal (String "hi") })
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of a String literal is String" Scalar.String kind))
 
-let test_type_op_over_bool_literal_yields_bool_kind () =
+let test_type_of_over_bool_literal_yields_bool_kind () =
   eval_against_fixture
-    (Type_op { input = literal (Bool false) })
+    (Type_of { input = literal (Bool false) })
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of a Bool literal is Bool" Scalar.Bool kind))
 
-let test_type_op_over_comparison_yields_bool_kind () =
+let test_type_of_over_comparison_yields_bool_kind () =
   eval_against_fixture
-    (Type_op { input = one_less_than_two })
+    (Type_of { input = one_less_than_two })
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of 1 < 2 is Bool" Scalar.Bool kind))
 
-let test_type_op_over_only_yields_its_attribute's_kind () =
+let test_type_of_over_only_yields_its_attribute's_kind () =
   eval_against_fixture
-    (Type_op { input = only_bobs_name })
+    (Type_of { input = only_bobs_name })
     (expect_scalar_kind (fun kind ->
          Alcotest.(check scalar_kind_testable)
            "type of a name is String" Scalar.String kind))
@@ -154,16 +154,16 @@ let () =
       ( "type op",
         [
           Alcotest.test_case
-            "Type_op over Int64 literal yields Scalar_kind Int64" `Quick
-            test_type_op_over_int64_literal_yields_int64_kind;
+            "Type_of over Int64 literal yields Scalar_kind Int64" `Quick
+            test_type_of_over_int64_literal_yields_int64_kind;
           Alcotest.test_case
-            "Type_op over String literal yields Scalar_kind String" `Quick
-            test_type_op_over_string_literal_yields_string_kind;
-          Alcotest.test_case "Type_op over Bool literal yields Scalar_kind Bool"
-            `Quick test_type_op_over_bool_literal_yields_bool_kind;
-          Alcotest.test_case "Type_op over a comparison yields Scalar_kind Bool"
-            `Quick test_type_op_over_comparison_yields_bool_kind;
-          Alcotest.test_case "Type_op over only yields its attribute's kind"
-            `Quick test_type_op_over_only_yields_its_attribute's_kind;
+            "Type_of over String literal yields Scalar_kind String" `Quick
+            test_type_of_over_string_literal_yields_string_kind;
+          Alcotest.test_case "Type_of over Bool literal yields Scalar_kind Bool"
+            `Quick test_type_of_over_bool_literal_yields_bool_kind;
+          Alcotest.test_case "Type_of over a comparison yields Scalar_kind Bool"
+            `Quick test_type_of_over_comparison_yields_bool_kind;
+          Alcotest.test_case "Type_of over only yields its attribute's kind"
+            `Quick test_type_of_over_only_yields_its_attribute's_kind;
         ] );
     ]

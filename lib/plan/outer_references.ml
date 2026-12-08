@@ -39,7 +39,7 @@ let rec references_in_plan ~find_table_kind (plan : Physical.t) =
   | Cross_product { left; right } | Hash_join { left; right; _ } ->
       references_in_plan ~find_table_kind left
       @ references_in_plan ~find_table_kind right
-  | Project { input; _ } | Requalify { input; _ } | Type_op { input } ->
+  | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
       references_in_plan ~find_table_kind input
   | Create_table { source; _ } | Insert { source; _ } ->
       references_in_plan ~find_table_kind source

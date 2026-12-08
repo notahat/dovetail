@@ -1020,7 +1020,7 @@ let test_the_type_of_a_row_literal_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "{phone: none} | type"
     [ Row_literal_none_needs_a_type { attribute = "phone" } ]
-    (typecheck_errors (Type_op { input = phone_row_literal }))
+    (typecheck_errors (Type_of { input = phone_row_literal }))
 
 let test_row_literal_none_needs_a_type_renders_a_hint () =
   Alcotest.(check string)

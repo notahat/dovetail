@@ -476,7 +476,7 @@ let rec translate ~find_table_kind (plan : Logical.t) : Physical.t =
       Insert { table_name; source = translate ~find_table_kind source }
   | Requalify { input; qualifier } ->
       Requalify { input = translate ~find_table_kind input; qualifier }
-  | Type_op { input } -> Type_op { input = translate ~find_table_kind input }
+  | Type_of { input } -> Type_of { input = translate ~find_table_kind input }
   | Expression expression ->
       (* A whole query that is an expression is read outside any row. *)
       Expression (translate_predicate ~row_kind:(lazy []) expression)

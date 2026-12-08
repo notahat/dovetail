@@ -344,18 +344,18 @@ let test_requalify_rejects_collision_on_bare_name () =
     (Failure "Physical.kind_of: requalify: collision on \"id\"") (fun () ->
       ignore (Physical.kind_of ~find_table_kind:fixture_catalog plan))
 
-(* A [Type_op] yields a kind, so it has no relation kind. [Lower] and
+(* A [Type_of] yields a kind, so it has no relation kind. [Lower] and
    [Typecheck] keep it out of every caller, so reaching this arm is an
    invariant violation, surfaced as an [Assert_failure]. *)
-let test_type_op_invariant_violation_raises () =
+let test_type_of_invariant_violation_raises () =
   let plan : Physical.t =
-    Type_op { input = Full_scan { table_name = "users" } }
+    Type_of { input = Full_scan { table_name = "users" } }
   in
   match Physical.kind_of ~find_table_kind:fixture_catalog plan with
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
 
-(* A scalar has no relation kind. The [Type_op] evaluator and [Typecheck]
+(* A scalar has no relation kind. The [Type_of] evaluator and [Typecheck]
    keep it out of every caller, so reaching this arm is an invariant
    violation, surfaced as an [Assert_failure]. *)
 let test_expression_invariant_violation_raises () =
@@ -366,7 +366,7 @@ let test_expression_invariant_violation_raises () =
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
 
-(* A row has no relation kind. The [Type_op] evaluator and [Typecheck] keep
+(* A row has no relation kind. The [Type_of] evaluator and [Typecheck] keep
    it out of every caller, so reaching this arm is an invariant violation,
    surfaced as an [Assert_failure]. *)
 let test_row_literal_invariant_violation_raises () =
@@ -428,8 +428,8 @@ let () =
           Alcotest.test_case
             "Insert reports a one-attribute (insert_count : int64) result"
             `Quick test_insert_returns_insert_count_kind;
-          Alcotest.test_case "Type_op raises because its result is a kind"
-            `Quick test_type_op_invariant_violation_raises;
+          Alcotest.test_case "Type_of raises because its result is a kind"
+            `Quick test_type_of_invariant_violation_raises;
           Alcotest.test_case "Expression raises because its result is a scalar"
             `Quick test_expression_invariant_violation_raises;
           Alcotest.test_case "Row_literal raises because its result is a row"

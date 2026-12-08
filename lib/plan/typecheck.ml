@@ -231,7 +231,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
   | Drop_table { table_name } ->
       if Option.is_some (Schema.find_kind schema table_name) then []
       else [ Drop_table_unknown { table_name } ]
-  | Type_op { input } -> collect_errors ~schema ~enclosing input
+  | Type_of { input } -> collect_errors ~schema ~enclosing input
   | Create_table { table_name; source } ->
       let source_errors = collect_errors ~schema ~enclosing source in
       let existing_table_errors =

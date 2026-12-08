@@ -32,7 +32,7 @@ type t =
     }
   | Row_type_literal of Row.kind
   | Tables
-  | Type_op of { input : t }
+  | Type_of of { input : t }
   | Requalify of { input : t; qualifier : string }
 
 and expression = subquery Expression.t
@@ -152,8 +152,8 @@ let rec format_at formatter indent plan =
         expression;
       format_subqueries formatter (indent + 1) expression
   | Tables -> Format.fprintf formatter "%sTables@\n" prefix
-  | Type_op { input } ->
-      Format.fprintf formatter "%sType_op@\n" prefix;
+  | Type_of { input } ->
+      Format.fprintf formatter "%sType_of@\n" prefix;
       format_at formatter (indent + 1) input
   | Requalify { input; qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
@@ -229,18 +229,18 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
       Projection.result_kind (kind_of ~find_table_kind input) attributes
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
-      (* A row has no relation kind. The [Type_op] evaluator handles a row
+      (* A row has no relation kind. The [Type_of] evaluator handles a row
          input itself, including one wrapped in [Requalify]s, and
          [Typecheck] rejects a row input to every other operator, so no
          plan reaches this arm. *)
       assert false
   | Expression _ ->
-      (* A scalar has no relation kind. The [Type_op] evaluator handles a
+      (* A scalar has no relation kind. The [Type_of] evaluator handles a
          scalar input itself, and [Typecheck] rejects a scalar input to
          every other operator, so no plan reaches this arm. *)
       assert false
   | Tables -> Result_kind.tables
-  | Type_op _ | Relation_type_literal _ | Row_type_literal _ ->
+  | Type_of _ | Relation_type_literal _ | Row_type_literal _ ->
       (* These yield a type, not a relation, so they have no relation kind
          of their own. [Lower] rejects a [type] over a type, and
          [Typecheck] rejects a type input to every other operator, so no

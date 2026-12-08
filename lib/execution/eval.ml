@@ -91,7 +91,7 @@ let rec eval_in :
       Eval_row_literal.evaluate attribute_values continue
   | Row_type_literal row_kind -> continue (Term.Row_kind row_kind)
   | Tables -> Eval_tables.evaluate context continue
-  | Type_op { input } -> Eval_type_op.evaluate context ~input continue
+  | Type_of { input } -> Eval_type_of.evaluate context ~input continue
   | Requalify { input; qualifier } ->
       Eval_requalify.evaluate
         ~eval:(eval_in ~write_transaction)

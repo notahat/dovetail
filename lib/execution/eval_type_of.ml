@@ -16,7 +16,7 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
   | Create_table _ | Cross_product _ | Drop_table _ | Expression _ | Filter _
   | Full_scan _ | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
   | Nested_loop_join _ | Project _ | Relation_literal _
-  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_op _ ->
+  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_of _ ->
       None
 
 (* The scalar kind of [expression], a whole query that is an expression,
@@ -58,7 +58,7 @@ let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input
   | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
   | Nested_loop_join _ | Project _ | Relation_literal _
   | Relation_type_literal _ | Row_literal _ | Row_type_literal _ | Tables
-  | Type_op _ | Requalify _ -> (
+  | Type_of _ | Requalify _ -> (
       match row_kind_of input with
       | Some row_kind -> continue (Term.Row_kind row_kind)
       | None ->

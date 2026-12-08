@@ -1,4 +1,4 @@
-(** The physical [Type_op] operator.
+(** The physical [Type_of] operator.
 
     Reports the static kind of its input as a [Term.*_kind] value, without
     pulling any rows. Out of scope: evaluating the input for its rows — this

@@ -73,12 +73,12 @@ let test_insert_requires_write_access () =
     "Insert requires Write access" true
     (Logical.required_access plan = `Write)
 
-let test_type_op_required_access_passes_through () =
+let test_type_of_required_access_passes_through () =
   let plan : Logical.t =
-    Type_op { input = Scan { table_name = "users"; written_as = "scan" } }
+    Type_of { input = Scan { table_name = "users"; written_as = "scan" } }
   in
   Alcotest.(check bool)
-    "Type_op over a read-only input is read-only" true
+    "Type_of over a read-only input is read-only" true
     (Logical.required_access plan = `Read)
 
 let test_expression_requires_read_access () =
@@ -217,11 +217,11 @@ let test_nested_indentation_compounds () =
     \    Scan(orders)\n"
     (format_to_string plan)
 
-let test_type_op_renders_header_with_indented_input () =
-  let plan : Logical.t = Type_op { input = users_scan } in
+let test_type_of_renders_header_with_indented_input () =
+  let plan : Logical.t = Type_of { input = users_scan } in
   Alcotest.(check string)
-    "Type_op prints a bare header with its input indented one level"
-    "Type_op\n  Scan(users)\n" (format_to_string plan)
+    "Type_of prints a bare header with its input indented one level"
+    "Type_of\n  Scan(users)\n" (format_to_string plan)
 
 let test_expression_renders_inline () =
   let plan : Logical.t =
@@ -438,8 +438,8 @@ let () =
             `Quick test_cross_product_of_scans_requires_read_access;
           Alcotest.test_case "Insert requires Write access" `Quick
             test_insert_requires_write_access;
-          Alcotest.test_case "Type_op required_access passes through input"
-            `Quick test_type_op_required_access_passes_through;
+          Alcotest.test_case "Type_of required_access passes through input"
+            `Quick test_type_of_required_access_passes_through;
           Alcotest.test_case "Expression requires Read access" `Quick
             test_expression_requires_read_access;
           Alcotest.test_case "Row_literal requires Read access" `Quick
@@ -476,8 +476,8 @@ let () =
             test_nested_indentation_compounds;
           Alcotest.test_case "Insert prints header with indented source" `Quick
             test_insert_renders_header_with_indented_source;
-          Alcotest.test_case "Type_op renders header with indented input" `Quick
-            test_type_op_renders_header_with_indented_input;
+          Alcotest.test_case "Type_of renders header with indented input" `Quick
+            test_type_of_renders_header_with_indented_input;
           Alcotest.test_case "Expression renders inline" `Quick
             test_expression_renders_inline;
           Alcotest.test_case "Expression renders its subqueries below" `Quick

@@ -82,7 +82,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
     (Create_table
        {
          table_name = "users_shape";
-         source = Type_op { input = Full_scan { table_name = "users" } };
+         source = Type_of { input = Full_scan { table_name = "users" } };
        });
   let kind = stored_kind environment ~table_name:"users_shape" in
   Alcotest.(check (list string))

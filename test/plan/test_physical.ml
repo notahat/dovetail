@@ -235,11 +235,11 @@ let test_key_lookup_join_renders_each_subquery_after_its_outer () =
     \      Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_type_op_renders_header_with_indented_input () =
-  let plan : Physical.t = Type_op { input = users_full_scan } in
+let test_type_of_renders_header_with_indented_input () =
+  let plan : Physical.t = Type_of { input = users_full_scan } in
   Alcotest.(check string)
-    "Type_op prints a bare header with its input indented one level"
-    "Type_op\n  Full_scan(users)\n" (format_to_string plan)
+    "Type_of prints a bare header with its input indented one level"
+    "Type_of\n  Full_scan(users)\n" (format_to_string plan)
 
 let test_expression_renders_inline () =
   let plan : Physical.t =
@@ -379,8 +379,8 @@ let () =
           Alcotest.test_case
             "Key_lookup_join renders each subquery after its outer" `Quick
             test_key_lookup_join_renders_each_subquery_after_its_outer;
-          Alcotest.test_case "Type_op renders header with indented input" `Quick
-            test_type_op_renders_header_with_indented_input;
+          Alcotest.test_case "Type_of renders header with indented input" `Quick
+            test_type_of_renders_header_with_indented_input;
           Alcotest.test_case "Expression renders inline" `Quick
             test_expression_renders_inline;
           Alcotest.test_case "Expression renders its subqueries below" `Quick

@@ -12,7 +12,7 @@ type t =
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Insert of { table_name : string; source : t }
   | Requalify of { input : t; qualifier : string }
-  | Type_op of { input : t }
+  | Type_of of { input : t }
   | Expression of t Expression.t
   | Drop_table of { table_name : string }
   | Create_table of { table_name : string; source : t }
@@ -39,7 +39,7 @@ let rec required_access = function
   | Relation_literal _ -> `Read
   | Insert { source; _ } -> access_max `Write (required_access source)
   | Requalify { input; _ } -> required_access input
-  | Type_op { input } -> required_access input
+  | Type_of { input } -> required_access input
   | Expression _ -> `Read
   | Row_literal _ -> `Read
   | Relation_type_literal _ | Row_type_literal _ -> `Read
@@ -86,8 +86,8 @@ let rec format_at formatter indent plan =
   | Requalify { input; qualifier } ->
       Format.fprintf formatter "%sRequalify(%s)@\n" prefix qualifier;
       format_at formatter (indent + 1) input
-  | Type_op { input } ->
-      Format.fprintf formatter "%sType_op@\n" prefix;
+  | Type_of { input } ->
+      Format.fprintf formatter "%sType_of@\n" prefix;
       format_at formatter (indent + 1) input
   | Expression expression ->
       Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format

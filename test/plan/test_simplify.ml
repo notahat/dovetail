@@ -468,7 +468,7 @@ let test_simplifies_operator_inputs () =
           right;
           written_as = "cross";
         });
-  check_simplifies_inside "type" (fun input -> Type_op { input })
+  check_simplifies_inside "type" (fun input -> Type_of { input })
 
 let test_simplifies_the_sources_of_writes () =
   check_simplifies_inside "insert" (fun source ->

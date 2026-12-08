@@ -1,8 +1,8 @@
-(** End-to-end tests for [Eval] on [Physical.Type_op].
+(** End-to-end tests for [Eval] on [Physical.Type_of].
 
-    [Type_op] is the only operator whose evaluation result is a
+    [Type_of] is the only operator whose evaluation result is a
     [Term.Relation_kind] rather than a [Term.Relation_value]. The tests here
-    exercise the kind-arm path: a [Type_op] over the [users] fixture yields the
+    exercise the kind-arm path: a [Type_of] over the [users] fixture yields the
     relation kind that [Storage.Table] records for [users], without opening any
     cursors. *)
 
@@ -21,7 +21,7 @@ let expect_relation_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Row_value _ | Term.Row_kind _ ->
       Alcotest.fail "expected a relation kind but got a different term arm"
 
-let test_type_op_over_full_scan_yields_users_catalog_kind () =
+let test_type_of_over_full_scan_yields_users_catalog_kind () =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
@@ -34,23 +34,23 @@ let test_type_op_over_full_scan_yields_users_catalog_kind () =
         | None -> Alcotest.fail "fixture did not populate the users catalog"
       in
       let plan : Plan.Physical.t =
-        Type_op { input = Full_scan { table_name = "users" } }
+        Type_of { input = Full_scan { table_name = "users" } }
       in
       Eval.eval_read environment transaction plan
         (expect_relation_kind (fun kind ->
              Alcotest.(check relation_kind_testable)
-               "Type_op over Full_scan yields the users catalog kind"
+               "Type_of over Full_scan yields the users catalog kind"
                expected_kind kind)))
 
-let test_type_op_over_missing_table_raises () =
+let test_type_of_over_missing_table_raises () =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
-        Type_op { input = Full_scan { table_name = "ghost" } }
+        Type_of { input = Full_scan { table_name = "ghost" } }
       in
-      Alcotest.check_raises "missing table inside Type_op"
+      Alcotest.check_raises "missing table inside Type_of"
         (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
           Eval.eval_read environment transaction plan (fun _term -> ())))
 
@@ -62,11 +62,11 @@ let expect_row_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Scalar_value _ | Term.Scalar_kind _ ->
       Alcotest.fail "expected a row kind but got a different term arm"
 
-let test_type_op_over_requalified_row_yields_requalified_row_kind () =
+let test_type_of_over_requalified_row_yields_requalified_row_kind () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
-        Type_op
+        Type_of
           {
             input =
               Requalify
@@ -93,17 +93,17 @@ let test_type_op_over_requalified_row_yields_requalified_row_kind () =
                "the row kind with the new qualifier" expected_kind kind)))
 
 let () =
-  Alcotest.run "eval_type_op"
+  Alcotest.run "eval_type_of"
     [
       ( "type op",
         [
           Alcotest.test_case
             "yields the input's relation kind without opening cursors" `Quick
-            test_type_op_over_full_scan_yields_users_catalog_kind;
+            test_type_of_over_full_scan_yields_users_catalog_kind;
           Alcotest.test_case "raises when the input references an unknown table"
-            `Quick test_type_op_over_missing_table_raises;
+            `Quick test_type_of_over_missing_table_raises;
           Alcotest.test_case
             "over a requalified row literal yields the requalified row kind"
-            `Quick test_type_op_over_requalified_row_yields_requalified_row_kind;
+            `Quick test_type_of_over_requalified_row_yields_requalified_row_kind;
         ] );
     ]

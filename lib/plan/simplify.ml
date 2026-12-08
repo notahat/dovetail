@@ -150,7 +150,7 @@ let rec simplify ~schema (plan : Logical.t) : Logical.t =
       Insert { table_name; source = simplify ~schema source }
   | Requalify { input; qualifier } ->
       Requalify { input = simplify ~schema input; qualifier }
-  | Type_op { input } -> Type_op { input = simplify ~schema input }
+  | Type_of { input } -> Type_of { input = simplify ~schema input }
   | Expression expression -> Expression (simplify_subqueries expression)
   | Create_table { table_name; source } ->
       Create_table { table_name; source = simplify ~schema source }

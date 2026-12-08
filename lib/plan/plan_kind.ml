@@ -71,7 +71,7 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
       Row (Row.kind_of_attribute_values attribute_values)
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
-  | Type_op { input } -> Kind (derive ~schema input)
+  | Type_of { input } -> Kind (derive ~schema input)
 
 (* A [join] over a row derives its [Restrict]'s input kind through the
    [Cross_product] whose left side is the row, which is why a non-relation

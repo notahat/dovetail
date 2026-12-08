@@ -215,7 +215,7 @@ let test_lowers_an_exists_query_to_an_expression () =
 
 let test_lowers_type_of_an_expression () =
   Alcotest.check logical_testable "type(1)"
-    (Type_op { input = Expression (Literal (Int64 1L)) })
+    (Type_of { input = Expression (Literal (Int64 1L)) })
     (Lower.lower (call "type" [ positional (Literal (Int64 1L)) ]))
 
 let test_rejects_a_call_where_an_expression_is_expected () =
@@ -462,9 +462,9 @@ let test_rejects_join_with_on_unlabelled () =
     (call "join"
        [ positional users; positional orders; positional users_name_is_bob ])
 
-let test_lowers_type_to_a_type_operation () =
+let test_lowers_type_to_a_type_oferation () =
   Alcotest.check logical_testable "type(users)"
-    (Type_op { input = Scan { table_name = "users"; written_as = "scan" } })
+    (Type_of { input = Scan { table_name = "users"; written_as = "scan" } })
     (Lower.lower (call "type" [ positional users ]))
 
 let test_rejects_the_type_of_a_type () =
@@ -1050,7 +1050,7 @@ let () =
           Alcotest.test_case "rejects join with on unlabelled" `Quick
             test_rejects_join_with_on_unlabelled;
           Alcotest.test_case "lowers type to a type operation" `Quick
-            test_lowers_type_to_a_type_operation;
+            test_lowers_type_to_a_type_oferation;
           Alcotest.test_case "rejects the type of a type" `Quick
             test_rejects_the_type_of_a_type;
         ] );

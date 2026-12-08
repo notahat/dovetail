@@ -312,7 +312,7 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 - [ ] **Renames.** All six:
   - [x] `Indexed_nested_loop_join` to `Key_lookup_join`, dropping the
     glossary's note about the old name.
-  - `Type_op` and `Eval_type_op` to `Type_of` and `Eval_type_of`.
+  - [x] `Type_op` and `Eval_type_op` to `Type_of` and `Eval_type_of`.
   - `Result_kind` to `Command_result_kind`.
   - `Repl.translate_in` to `prepare_in`.
   - `Frontend.Heading` to `Section_title`.

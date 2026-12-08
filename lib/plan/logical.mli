@@ -66,15 +66,15 @@ type t =
           a row (yields a row under the new kind). Two attributes that share a
           bare name would collide, which {!Typecheck} reports before the plan
           runs. *)
-  | Type_op of { input : t }
-      (** [Type_op { input }] yields [input]'s type rather than its value: a
+  | Type_of of { input : t }
+      (** [Type_of { input }] yields [input]'s type rather than its value: a
           scalar kind for an [Expression], a row kind for a row literal
           (possibly requalified), and a relation kind for anything else. {!Eval}
           works the kind out statically, without opening any cursors. The node
           sits at the root of a pipeline only. [Lower] rejects a [type] whose
           input is already a type: another [type], a row type literal or a
           relation type literal. {!required_access} recurses into [input], so a
-          [Type_op] over a read-only sub-plan stays read-only. *)
+          [Type_of] over a read-only sub-plan stays read-only. *)
   | Expression of t Expression.t
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)], yielding the expression's value.
@@ -82,7 +82,7 @@ type t =
           unknown attribute. Sits at a pipeline's root only; the relational
           operators (Restrict, Project, …) expect relation-typed inputs, so a
           scalar source flows through rungs that match it (currently only
-          [Type_op]). Reports [`Read] from {!required_access}, as [Restrict]
+          [Type_of]). Reports [`Read] from {!required_access}, as [Restrict]
           does whatever its predicate's subqueries need: {!Typecheck} rejects a
           subquery that writes. *)
   | Drop_table of { table_name : string }

@@ -13,7 +13,7 @@
   test_eval_insert
   test_eval_drop_table
   test_eval_create_table
-  test_eval_type_op
+  test_eval_type_of
   test_eval_requalify
   test_eval_expression_plan
   test_eval_row_literal

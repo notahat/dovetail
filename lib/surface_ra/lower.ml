@@ -470,7 +470,7 @@ and lower_type arguments : Plan.Logical.t =
   match one_argument ~function_name:"type" arguments with
   | Call { name = "type"; _ } | Row_type _ | Relation_type _ ->
       failwith "type: input is already a type"
-  | input -> Type_op { input = lower_query ~context:"type" input }
+  | input -> Type_of { input = lower_query ~context:"type" input }
 
 and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
   match arguments with
