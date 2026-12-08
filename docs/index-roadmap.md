@@ -6,7 +6,7 @@ Candidates for making keys and indexes more capable, following the model in
 ## Where it stands
 
 - Every table needs exactly one key, a single `int64` attribute.
-- Storage keeps rows in an LMDB sub-database keyed by that attribute, encoded so
+- Storage keeps rows in an LMDB subDB keyed by that attribute, encoded so
   that byte order matches value order. Rows are stored with `Marshal`.
 - Translate uses the key for `Key_lookup` (key equals a literal) and for
   `Key_lookup_join` (a join equality on one side's key). Other
@@ -37,7 +37,7 @@ Candidates for making keys and indexes more capable, following the model in
    on the key, and for fixing a prefix of a composite key.
 6. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
    a way to drop one. Index definitions in the catalog; each index a
-   sub-database whose entries are the indexed attributes followed by the row's
+   subDB whose entries are the indexed attributes followed by the row's
    key. Insert maintains them; creating an index fills it; dropping a table
    drops its indexes. An `IndexScan` operator (equality or range) followed by
    key lookups; joins learn to probe an index. Shown in

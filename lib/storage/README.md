@@ -9,7 +9,7 @@ Dovetail tables and rows rather than bytes.
 - **`Engine`**: a thin layer over LMDB. Environments, read and write
   transactions scoped to a callback, and named maps of byte strings.
 - **`Table`**: a stored table, meaning its catalog entry and the
-  sub-database holding its rows. It's the only code that reads or writes
+  subDB holding its rows. It's the only code that reads or writes
   either, so the two always agree. Start here.
 - **`Encoding`** and **`Row_codec`**: turning keys and rows into bytes and
   back. Keys encode so that comparing their bytes compares their values.

@@ -2,7 +2,7 @@ open Dovetail_core
 
 type t = { kind : Relation.kind; rows : Engine.map }
 
-(* The catalog: one sub-database mapping each table name to its
+(* The catalog: one subDB mapping each table name to its
    [Marshal]-encoded kind. It is created lazily by the first [create], so every
    read below treats a missing catalog as an empty one.
 
@@ -35,8 +35,8 @@ let read_catalog_entries environment transaction =
   with_catalog environment transaction ~if_missing:[] (fun catalog ->
       Engine.with_iter_seq catalog transaction List.of_seq)
 
-(* The name of the sub-database holding [table_name]'s rows. The [table:]
-   prefix keeps row sub-databases apart from the catalog. *)
+(* The name of the subDB holding [table_name]'s rows. The [table:]
+   prefix keeps row subDBs apart from the catalog. *)
 let rows_map_name table_name = "table:" ^ table_name
 
 let find environment transaction ~table_name =
@@ -49,9 +49,8 @@ let find environment transaction ~table_name =
       | Some rows -> Some { kind; rows }
       | None ->
           failwith
-            (Printf.sprintf
-               "Table.find: catalog has %S but no rows sub-database" table_name)
-      )
+            (Printf.sprintf "Table.find: catalog has %S but no rows subDB"
+               table_name))
 
 let kind table = table.kind
 let find_kind = read_catalog_entry

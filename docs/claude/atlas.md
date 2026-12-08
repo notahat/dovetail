@@ -117,7 +117,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 
 | Concept | Symbol (file) |
 |---|---|
-| LMDB environment, transactions, sub-database handles, cursors | `Engine` (`storage/engine.ml`) |
+| LMDB environment, transactions, subDB handles, cursors | `Engine` (`storage/engine.ml`) |
 | Stored format version: record it, or reject an incompatible environment | `Format_version.check_or_record` (`storage/format_version.ml`); called by `bin/main.ml`, not by `open_environment` |
 | A stored table: find, scan, key lookup, create, insert, drop | `Storage.Table` (`storage/table.ml`) |
 | Schema snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |

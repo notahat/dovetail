@@ -237,7 +237,7 @@ let () =
         [
           Alcotest.test_case "a full database raises Failure" `Quick
             test_a_full_database_raises_failure;
-          Alcotest.test_case "too many sub-databases raises Failure" `Quick
+          Alcotest.test_case "too many subDBs raises Failure" `Quick
             test_too_many_sub_databases_raises_failure;
         ] );
       ( "round-trip",

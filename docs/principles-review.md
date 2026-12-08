@@ -189,7 +189,7 @@ Flagged by four of the six reviewers.
 - [x] `Expression.Attribute`, `Expression.attributes` and
   `map_attributes` hold attribute references. The constructor's doc also
   misstates when the qualifier is set.
-- [ ] "subDB", "sub-database" and "map" for one LMDB thing; "sub-database"
+- [x] "subDB", "sub-database" and "map" for one LMDB thing; "sub-database"
   reaches a user error in `Table.find`.
 - [ ] "environment", "database" and "directory" for the user's data store
   (`cli.ml`, `bin/main.ml`, `Engine`, README).

@@ -38,7 +38,7 @@ let test_rejects_a_different_version () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   (* [Format_version] only records the current version, so this reaches past
-     it and writes another to its private sub-database. *)
+     it and writes another to its private subDB. *)
   Engine.with_write_transaction environment (fun transaction ->
       let map = Engine.create_map environment transaction ~name:"format" in
       Engine.put map transaction ~key:"version" ~value:"another");
@@ -52,7 +52,7 @@ let hex_of bytes =
        (List.of_seq (String.to_seq bytes)))
 
 (* The bytes a table of [kind] stores in the catalog, read straight from its
-   private sub-database, since [Table] doesn't expose them. *)
+   private subDB, since [Table] doesn't expose them. *)
 let stored_kind_bytes kind =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->

@@ -1,13 +1,13 @@
-(** A stored table: its catalog entry and the sub-database that holds its rows.
+(** A stored table: its catalog entry and the subDB that holds its rows.
 
-    A table lives in two places in storage: its kind in the catalog (one
-    sub-database mapping every table name to its kind), and its rows in a
-    sub-database of their own, keyed by encoded key. This module is the only
-    code that reads or writes either, so every catalog entry has a rows
-    sub-database and every rows sub-database has a catalog entry. Callers deal
-    in tables and rows rather than in sub-database names, byte encodings and map
-    handles. {!find_kind}, {!list_names} and {!catalog_schema} answer questions
-    about tables as a whole from the catalog, without touching any rows.
+    A table lives in two places in storage: its kind in the catalog (one subDB
+    mapping every table name to its kind), and its rows in a subDB of their own,
+    keyed by encoded key. This module is the only code that reads or writes
+    either, so every catalog entry has a rows subDB and every rows subDB has a
+    catalog entry. Callers deal in tables and rows rather than in subDB names,
+    byte encodings and map handles. {!find_kind}, {!list_names} and
+    {!catalog_schema} answer questions about tables as a whole from the catalog,
+    without touching any rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
     transaction. It holds the table's kind as the catalog had it when the handle
@@ -47,8 +47,8 @@ val find :
   t option
 (** [find environment transaction ~table_name] returns the table named
     [table_name], or [None] when the catalog has no such table. Raises [Failure]
-    when the catalog has the table but its rows sub-database is missing, which
-    means storage has been corrupted. *)
+    when the catalog has the table but its rows subDB is missing, which means
+    storage has been corrupted. *)
 
 val kind : t -> Relation.kind
 (** [kind table] is the table's kind, as recorded in the catalog. *)
@@ -93,8 +93,8 @@ val create :
   t
 (** [create environment transaction ~table_name kind] records a new, empty table
     named [table_name] with shape [kind] and returns a handle on it. The rows
-    sub-database is created before the catalog entry, so a failure in between
-    aborts the enclosing write transaction with neither half written.
+    subDB is created before the catalog entry, so a failure in between aborts
+    the enclosing write transaction with neither half written.
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
     that wants its own error for that checks {!find} first), or if [kind]'s key

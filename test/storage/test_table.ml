@@ -64,13 +64,13 @@ let test_find_fails_when_the_rows_are_missing () =
     }
   in
   (* Storage offers no way to break a table, so this reaches past [Table] and
-     drops the rows sub-database by its private [table:] name. *)
+     drops the rows subDB by its private [table:] name. *)
   Engine.with_write_transaction environment (fun transaction ->
       ignore (Table.create environment transaction ~table_name:"orphan" kind);
       Engine.drop_map environment transaction ~name:"table:orphan");
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check_raises "catalog entry without rows"
-        (Failure "Table.find: catalog has \"orphan\" but no rows sub-database")
+        (Failure "Table.find: catalog has \"orphan\" but no rows subDB")
         (fun () ->
           ignore (Table.find environment transaction ~table_name:"orphan")))
 

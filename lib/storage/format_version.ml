@@ -1,6 +1,6 @@
 let current_version = "1"
 
-(* The sub-database holding the version, and the version's key in it. Every
+(* The subDB holding the version, and the version's key in it. Every
    version of Dovetail must be able to find the version, so these names and
    its plain text encoding can't change. *)
 let map_name = "format"

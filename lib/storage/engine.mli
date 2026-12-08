@@ -17,7 +17,8 @@ type -'perm transaction constraint 'perm = [< `Read | `Write ]
 (** A transaction handle, parameterised by its permissions. *)
 
 type map
-(** A handle to a named byte-keyed sub-database within an environment. *)
+(** A handle to a named byte-keyed subDB (LMDB's named sub-database) within an
+    environment. *)
 
 val open_environment : ?map_size:int -> ?max_maps:int -> string -> environment
 (** [open_environment path] opens (creating [path] as a directory if necessary)
