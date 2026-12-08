@@ -20,7 +20,12 @@
 val check_or_record : Engine.environment -> (unit, [ `Incompatible ]) result
 (** [check_or_record environment] checks that [environment] uses the current
     format. If it has no version and no tables, as when it's new, this records
-    the current version in it.
+    the current version in it. It runs in a write transaction of its own, so
+    call it outside any other.
+
+    The version is stored as plain text under the key [version] in the subDB
+    [format]. Every version of Dovetail must be able to find it there, so those
+    names and that encoding can't change.
 
     Returns [Error `Incompatible], and leaves [environment] unchanged, if it has
     a different version, or has tables but no version, as it would if it was

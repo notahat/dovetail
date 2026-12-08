@@ -107,7 +107,10 @@ val insert :
   (unit, [ `Duplicate_key ]) result
 (** [insert table transaction row] stores [row], which must be in the table's
     attribute order. Returns [Error `Duplicate_key], and leaves the table
-    unchanged, when a row with the same key is already stored. *)
+    unchanged, when a row with the same key is already stored. Raises
+    [Invalid_argument] if [row] has a different number of values from the
+    table's attributes. The values' kinds aren't checked: [Plan.Typecheck] has
+    done that before any insert runs. *)
 
 val drop :
   Engine.environment ->

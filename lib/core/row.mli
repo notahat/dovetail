@@ -85,9 +85,12 @@ val find_attribute :
     attribute record.
 
     Qualified references must match an attribute whose qualifier and name both
-    match. Unqualified references must match a unique attribute by name; if more
-    than one attribute has the same name, the error names the conflicting
-    qualifiers. *)
+    match. Unqualified references must match a unique attribute by name.
+
+    The error is a message without a prefix, for the caller to put its own in
+    front: [unknown attribute "x"] when nothing matches, or
+    [ambiguous: "a.id" or "b.id"], naming each match, when a bare name matches
+    more than one. *)
 
 val has_qualifier : string -> kind -> bool
 (** [has_qualifier qualifier row_kind] is whether any attribute of [row_kind]
@@ -107,8 +110,9 @@ val find_in_scope :
 
     A bare name resolves only against the innermost row and never reaches an
     enclosing one, so it can't silently mean an outer attribute. When the
-    innermost row lacks it but an enclosing row has it, the error says to
-    qualify it. A qualified name resolves against the innermost row that has any
-    attribute with that qualifier, which is how a reference reaches outward; an
-    inner row with the same qualifier hides outer ones. Errors are messages
-    without a prefix, for the caller to put its own in front. *)
+    innermost row lacks it but an enclosing row has it, the error is
+    [no attribute "x"; qualify it to refer to an enclosing row]. A qualified
+    name resolves against the innermost row that has any attribute with that
+    qualifier, which is how a reference reaches outward; an inner row with the
+    same qualifier hides outer ones. Other errors are worded as
+    {!find_attribute}'s, also without a prefix. *)

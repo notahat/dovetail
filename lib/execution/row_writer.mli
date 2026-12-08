@@ -27,5 +27,7 @@ val write_source_rows_into_table :
 (** [write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
      ~source_relation] streams [source_relation]'s rows into [target_table],
     reordering each into the table's attribute order by bare name and failing on
-    a key collision. Returns the number of rows written. [error_prefix] appears
-    in every user-facing error this raises. *)
+    a key collision. Returns the number of rows written. A collision raises
+    [Failure "<error_prefix>: row with key <key> already exists"], with the key
+    as RA writes it, as in
+    [insert: into "orders": row with key 1 already exists]. *)

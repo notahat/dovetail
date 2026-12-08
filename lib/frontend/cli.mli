@@ -25,8 +25,8 @@ type options = {
     otherwise. *)
 
 val default_environment_path : string
-(** Path used when no positional argument is supplied: a subdirectory of the
-    working directory, lazily created by [Storage]. *)
+(** Path used when no positional argument is supplied: [./dovetail-data], a
+    subdirectory of the working directory, created by [Storage] if missing. *)
 
 val usage : program_name:string -> string
 (** [usage ~program_name] is the one-line usage message naming every flag, as in
@@ -43,6 +43,7 @@ val asks_for_help : string list -> bool
 val parse : string list -> (options, string) result
 (** [parse arguments] walks [arguments] -- the argv list with the program name
     already stripped -- and returns either the parsed {!options} or a short
-    error string naming the offending input. The caller is responsible for
-    rendering the usage message and choosing the exit code; this module only
-    decides what the arguments mean. *)
+    error string naming the offending input: [duplicate --sql flag],
+    [unknown flag --x] or [multiple environment paths]. The caller is
+    responsible for rendering the usage message and choosing the exit code; this
+    module only decides what the arguments mean. *)

@@ -23,4 +23,6 @@ val evaluate :
   'a
 (** [evaluate ~eval context ~table_name ~source continue] creates [table_name]
     from what [source] yields, handing [continue] the one-row
-    [(created : string)] result. *)
+    [(created : string)] result. A key collision among a seeding relation's rows
+    raises [Failure] with the prefix [create: "<table_name>"], worded as
+    {!Row_writer.write_source_rows_into_table} says. *)

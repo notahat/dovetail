@@ -69,4 +69,13 @@ val lower : Ast.t -> Plan.Logical.t
       whose named rows have different attributes, a positional row whose length
       differs from its heading's, or an untyped attribute in an empty relation
       or with only [none] for values;
-    - [as] anywhere but on an attribute in [project]'s list or on a relation. *)
+    - [as] anywhere but on an attribute in [project]'s list or on a relation.
+
+    Each message starts with what the user wrote: the function as they spelled
+    it ([where:] rather than [restrict:]), the kind of literal
+    ([relation literal:], [row type:]), or [expression:] for a whole query that
+    is an expression. For example: [frobnicate: unknown function],
+    [cross: expected 2 arguments, got 1],
+    [join: expected join(left, right, on: predicate)],
+    [insert: expected insert(source, into: table)] and
+    [create: "tables" is a built-in name]. *)

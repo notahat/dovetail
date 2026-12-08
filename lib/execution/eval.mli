@@ -62,7 +62,8 @@ val eval_write :
     [Logical.required_access].
 
     Fails as {!eval_read} does, and also raises [Failure] on a key collision in
-    an [Insert] or in a seeded [Create_table]. A raise aborts the write
-    transaction via the standard exception path of
-    {!Storage.Engine.with_write_transaction}, so any earlier writes in it are
-    discarded: multi-row inserts commit all-or-nothing. *)
+    an [Insert] or in a seeded [Create_table], as {!Eval_insert.evaluate} and
+    {!Eval_create_table.evaluate} say. A raise aborts the write transaction via
+    the standard exception path of {!Storage.Engine.with_write_transaction}, so
+    any earlier writes in it are discarded: multi-row inserts commit
+    all-or-nothing. *)

@@ -22,14 +22,18 @@ type map
 val open_environment : ?map_size:int -> ?max_maps:int -> string -> environment
 (** [open_environment path] opens (creating [path] as a directory if necessary)
     an LMDB environment. The returned environment must be closed with
-    {!close_environment} on shutdown.
+    {!close_environment} on shutdown. Raises [Unix.Unix_error] if [path] doesn't
+    exist and can't be made, as when its parent is missing, and the [lmdb]
+    binding's own exception if LMDB can't open it.
 
     @param map_size virtual address space size in bytes; default 1 GiB.
     @param max_maps
       maximum number of named subDBs the environment can hold; default 4096. *)
 
 val close_environment : environment -> unit
-(** [close_environment environment] closes the environment. *)
+(** [close_environment environment] closes the environment, after which it can't
+    be used. Call it only when no transaction is running in it; the
+    [with_*_transaction] functions end theirs before they return. *)
 
 val with_read_transaction : environment -> ([ `Read ] transaction -> 'a) -> 'a
 (** [with_read_transaction environment body] runs [body] in a read-only

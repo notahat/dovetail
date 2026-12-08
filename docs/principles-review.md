@@ -41,38 +41,38 @@ Flagged by four of the six reviewers.
 
 ### 2. User-visible text missing from `.mli` files (P4)
 
-- [ ] The key-collision error, `<prefix>: row with key K already exists`, is
+- [x] The key-collision error, `<prefix>: row with key K already exists`, is
   built in `row_writer.ml`, with prefixes from `eval_insert.ml` and
   `eval_create_table.ml`. `row_writer.mli`, `eval_insert.mli` and
   `eval.mli` say only "raises Failure on a key collision".
-- [ ] `row.mli`: the attribute-resolution errors (`unknown attribute "x"`,
+- [x] `row.mli`: the attribute-resolution errors (`unknown attribute "x"`,
   `ambiguous: ...`, `no attribute "x"; qualify it ...`) are not stated, and
   `Typecheck_error.render` passes them straight through.
-- [ ] `typecheck_error.mli`: about half the constructors don't give their
+- [x] `typecheck_error.mli`: about half the constructors don't give their
   rendered text (`Insert_*`, `Compare_present_with_none`,
   `None_needs_a_type`, `Default_*`, `Predicate_not_boolean`,
   `Drop_table_unknown`, most `Create_table_*`), nor the `?? first` hint.
-- [ ] `cli.mli`: the default path `./dovetail-data` and the flag errors
+- [x] `cli.mli`: the default path `./dovetail-data` and the flag errors
   (`duplicate --sql flag`, `unknown flag --x`, `multiple environment paths`).
-- [ ] `bin/main.ml`: exit codes, `~/.dovetail_history`, and the
+- [x] `bin/main.ml`: exit codes, `~/.dovetail_history`, and the
   incompatible-version message appear in no header or README.
-- [ ] `sql_table.mli`: `none` renders as an empty cell; `Int64?` columns are
+- [x] `sql_table.mli`: `none` renders as an empty cell; `Int64?` columns are
   right-aligned.
-- [ ] `surface_ra/lower.mli`: lists the failure categories but not the
+- [x] `surface_ra/lower.mli`: lists the failure categories but not the
   prefix rule or fixed messages (`join: expected join(left, right, on:
   predicate)`, `X: unknown function`, `X: expected N argument(s), got M`).
   The list of RA operators can only be learned from `lower.ml` or the
   tutorial.
-- [ ] `format_version.mli`: doesn't say `check_or_record` opens its own write
+- [x] `format_version.mli`: doesn't say `check_or_record` opens its own write
   transaction, or where the version is stored and that the encoding can't
   change.
-- [ ] `engine.mli`: how `open_environment` fails; what `close_environment`
+- [x] `engine.mli`: how `open_environment` fails; what `close_environment`
   does to live transactions.
-- [ ] `table.mli` `insert`: a row of the wrong length raises
+- [x] `table.mli` `insert`: a row of the wrong length raises
   `Invalid_argument`; values are not checked against the table's kind.
-- [ ] `physical.mli` and `logical.mli` `format`: the `subquery:` and
+- [x] `physical.mli` and `logical.mli` `format`: the `subquery:` and
   `subquery (same for every row):` lines aren't described.
-- [ ] `demo_data.mli`: doesn't name the tables it seeds or its failure
+- [x] `demo_data.mli`: doesn't name the tables it seeds or its failure
   message; refers to the test module `Fixture`; speculates about a future
   feature.
 

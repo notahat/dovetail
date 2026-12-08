@@ -1,13 +1,9 @@
-(** Surface-driven seeder for the example tables that the [--demo-data] REPL
-    flag and the documentation doctest harness consume.
+(** The example tables that the [--demo-data] flag and the documentation
+    doctests use: [users] (id, name, email, an optional phone, active) and
+    [orders] (id, user_id, description, amount), with a few rows each.
 
-    The script lives as an OCaml [string list] of surface-form REPL statements
-    rather than a resource file. If a "load DDL/DML from a file" story arrives
-    the script can move there; today's surface doesn't need it.
-
-    The shape seeded today happens to match what [Fixture] populates in the test
-    layer, but the two are deliberately decoupled: either is free to evolve
-    without touching the other. *)
+    They are made by running a script of RA statements through {!Repl.run}, so
+    seeding goes through the same path a user's [create] and [insert] do. *)
 
 module Storage := Dovetail_storage
 
@@ -16,5 +12,6 @@ val run : Storage.Engine.environment -> unit
     script through {!Repl.run}, capturing its output. Idempotent at the table
     level: if every table the script creates is already in the catalog, [run]
     returns without writes. Otherwise it runs the whole script and raises
-    [Failure] if the captured output has an error line, so a script bug surfaces
-    loudly instead of being absorbed by the REPL's per-line error guard. *)
+    [Failure "Demo_data: <line>"], with the first error line, if the captured
+    output has one, so a script bug surfaces loudly instead of being absorbed by
+    the REPL's per-line error guard. *)

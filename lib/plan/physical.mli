@@ -247,5 +247,9 @@ val format : Format.formatter -> t -> unit
     with [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
     with no parameters, such as [Cross_product], [Tables] and [Type_op], render
-    bare. The output is for EXPLAIN-style debug printing -- the
-    [--show-physical] flag on the binary is the primary consumer. *)
+    bare. Each subquery in an operator's expressions follows the operator's
+    inputs, as a [subquery:] line at the inputs' indent with its plan one level
+    deeper. A subquery marked [Once] is labelled
+    [subquery (same for every row):] instead. The output is for EXPLAIN-style
+    debug printing -- the [--show-physical] flag on the binary is the primary
+    consumer. *)

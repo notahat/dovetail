@@ -139,6 +139,8 @@ val format : Format.formatter -> t -> unit
     followed by their distinguishing parameters in parentheses
     ([Scan(table_name)], [Restrict(predicate)], [Project(attributes)],
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
-    with no parameters, such as [Cross_product], render bare. The output is for
+    with no parameters, such as [Cross_product], render bare. Each subquery in
+    an operator's expressions follows the operator's inputs, as a [subquery:]
+    line at the inputs' indent with its plan one level deeper. The output is for
     EXPLAIN-style debug printing -- the [--show-logical] flag on the binary is
     the primary consumer. *)

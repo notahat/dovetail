@@ -2,7 +2,13 @@
    check its format with [Storage.Format_version], optionally seed the
    example tables via [Frontend.Demo_data] when the [--demo-data] flag is
    set, and hand off to the REPL. The bulk of the work lives in
-   [Frontend.*] so it's testable without spawning a subprocess. *)
+   [Frontend.*] so it's testable without spawning a subprocess.
+
+   What a user sees from here: exit code 0 after a session or [--help], 1
+   when the environment's format is incompatible (with [error: database
+   "<path>": made by an incompatible version of Dovetail; delete it or use a
+   new path] on stderr), and 2 for malformed arguments. An interactive
+   session keeps its history in [~/.dovetail_history]. *)
 
 module Storage = Dovetail_storage
 module Frontend = Dovetail_frontend

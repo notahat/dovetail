@@ -20,12 +20,12 @@ val format : Format.formatter -> _ Dovetail_core.Relation.t -> unit
     over a column whose width is the wider of the header and the widest cell,
     both measured in characters rather than bytes, as
     {!Dovetail_core.Text.display_width} does. A dashed rule ([---+---])
-    separates the header from the rows. Int64 cells are right-aligned; string
-    and bool cells are left-aligned. Every cell is surrounded by a single space
-    inside the [|] separators, so left-padded and short cells carry trailing
-    spaces, matching psql. A trailing [(N rows)] count closes the table, with
-    [(1 row)] in the singular and [(0 rows)] for an empty relation -- whose
-    header and rule are still emitted.
+    separates the header from the rows. [int64] and [int64?] cells are
+    right-aligned; other cells are left-aligned. A [none] is an empty cell.
+    Every cell is surrounded by a single space inside the [|] separators, so
+    left-padded and short cells carry trailing spaces, matching psql. A trailing
+    [(N rows)] count closes the table, with [(1 row)] in the singular and
+    [(0 rows)] for an empty relation -- whose header and rule are still emitted.
 
     Materialises the relation's [value] sequence eagerly to measure column
     widths. No trailing newline is emitted after the footer, matching the other
