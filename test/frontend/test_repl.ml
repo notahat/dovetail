@@ -269,12 +269,12 @@ let test_join_then_project_inserts_by_bare_name () =
 
 (* The "no such table" error path: dropping an unseeded table raises in
    [Eval], the REPL catches it via its generic error guard, prints the
-   failure with the [drop: ...: no such table] prefix, and
+   failure with the [drop: ...: unknown table] prefix, and
    continues so the follow-up query still executes. *)
 let test_drop_nonexistent_table_reports_error_and_continues () =
   let output = run_with_input [ "drop nonexistent"; "tables" ] in
   check_contains "no-such-table error" output
-    "drop: \"nonexistent\": no such table";
+    "drop: \"nonexistent\": unknown table";
   check_contains "loop continues after drop error" output "(\"users\")";
   check_contains "loop continues after drop error" output "(\"orders\")"
 
@@ -612,7 +612,7 @@ let test_type_of_an_expression_is_its_scalar_type () =
 let test_reports_an_attribute_in_a_whole_query_expression () =
   let output = run_with_input [ "x = 1" ] in
   check_contains "nothing in scope" output
-    "error: query: unknown attribute \"x\""
+    "error: expression: unknown attribute \"x\""
 
 let test_restrict_on_an_equality_within_one_side_of_a_cross () =
   let output =
@@ -925,14 +925,14 @@ let test_create_with_a_string_key_reports_error () =
     run_with_input [ "[{name: string key}] | create archive"; "archive" ]
   in
   check_contains "string key" output
-    "error: create: \"archive\": key name is string; only an int64 key is \
+    "error: create: \"archive\": key \"name\" is string; only an int64 key is \
      supported";
   check_contains "nothing created" output "unknown table \"archive\""
 
 let test_create_named_tables_reports_error () =
   let output = run_with_input [ "users | create tables" ] in
   check_contains "built-in name" output
-    "error: create: `tables` is a built-in name"
+    "error: create: \"tables\" is a built-in name"
 
 let test_project_of_one_attribute_spelled_two_ways_reports_error () =
   let output = run_with_input [ "users | project name, users.name" ] in
@@ -1009,7 +1009,7 @@ let test_drop_of_an_expression_reports_error () =
 
 let test_unknown_function_reports_error_and_continues () =
   let output = run_with_input [ "frobnicate(users)"; "users" ] in
-  check_contains "unknown function" output "error: frobnicate: no such function";
+  check_contains "unknown function" output "error: frobnicate: unknown function";
   check_contains "loop continues after unknown function" output "Alice"
 
 let test_unknown_table_reports_error_and_continues () =

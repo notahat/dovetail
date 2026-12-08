@@ -18,7 +18,7 @@ Dovetail tables and rows rather than bytes.
 
 ## What's not here
 
-- No user-facing errors. A caller that needs "no such table" in its own words
+- No user-facing errors. A caller that needs "unknown table" in its own words
   checks first.
 - Only single `int64` keys, and no secondary indexes or migrations.
   Kinds and row values are stored with OCaml's `Marshal` for now, so the

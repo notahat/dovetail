@@ -45,7 +45,7 @@ let restrict_people predicate : Plan.Logical.t =
 
 let phone_error =
   Failure
-    "where: phone is string?, which may be missing, and SQL's handling of \
+    "where: \"phone\" is string?, which may be missing, and SQL's handling of \
      missing values isn't supported yet"
 
 let test_reports_an_optional_column () =
@@ -55,7 +55,7 @@ let test_reports_an_optional_column () =
 let test_takes_its_prefix_from_the_restrict () =
   Alcotest.check_raises "on"
     (Failure
-       "on: phone is string?, which may be missing, and SQL's handling of \
+       "on: \"phone\" is string?, which may be missing, and SQL's handling of \
         missing values isn't supported yet") (fun () ->
       Where_check.check ~catalog
         (Restrict
@@ -93,7 +93,7 @@ let test_reports_an_optional_column_under_a_project () =
 let test_names_the_column_as_written () =
   Alcotest.check_raises "people.phone"
     (Failure
-       "where: people.phone is string?, which may be missing, and SQL's \
+       "where: \"people.phone\" is string?, which may be missing, and SQL's \
         handling of missing values isn't supported yet") (fun () ->
       Where_check.check ~catalog
         (Restrict

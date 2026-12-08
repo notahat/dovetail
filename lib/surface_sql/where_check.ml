@@ -12,7 +12,7 @@ let check_column ~catalog ~operator row_kind
   | Of_kind (Optional _ as kind) ->
       failwith
         (Printf.sprintf
-           "%s: %s is %s, which may be missing, and SQL's handling of missing \
+           "%s: %S is %s, which may be missing, and SQL's handling of missing \
             values isn't supported yet"
            operator
            (Row.format_attribute_reference reference)

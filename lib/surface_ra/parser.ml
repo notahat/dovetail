@@ -225,7 +225,7 @@ let row_attribute_values entries =
     | { annotation = Value value; reference; _ } -> Ok (reference, value)
     | { annotation = No_annotation | Type _; reference; _ } ->
         Error
-          (Printf.sprintf "expected a value for %s"
+          (Printf.sprintf "expected a value for %S"
              (Row.format_attribute_reference reference))
   in
   all_or_first_error (List.map attribute_value entries)
@@ -259,7 +259,7 @@ let attribute_type entry =
   | { annotation = Type kind; reference; _ } -> Ok (reference, kind)
   | { annotation = No_annotation | Value _; reference; _ } ->
       Error
-        (Printf.sprintf "expected a type for %s"
+        (Printf.sprintf "expected a type for %S"
            (Row.format_attribute_reference reference))
 
 (* [entries] as a row type, or a failure naming the first entry that can't

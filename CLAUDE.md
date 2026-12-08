@@ -135,7 +135,13 @@ attribute reference vs attribute value" entry has the details.
   type, the prefix names its kind (`relation literal: ...`,
   `row type: ...`). The prefix names the user-facing concept, not the
   module: `Eval_drop_table` is implementation detail, but the user typed
-  `drop`, so its errors start `drop:`.
+  `drop`, so its errors start `drop:`. A whole query that is an
+  expression, such as `x = 1`, gives `expression:`.
+- After the prefix, say "unknown X" for something that doesn't exist
+  (`unknown table "ghost"`, `frobnicate: unknown function`), not
+  "no such X". Quote names of tables, attributes and arguments with
+  `%S` (`attribute "id" appears twice`), and put syntax the user wrote
+  in backticks (`` `nosuch.*` matches no attribute ``, `` use `as` ``).
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
   the prefix (`Physical.kind_of: ...`, `Relation.assemble_row: ...`).

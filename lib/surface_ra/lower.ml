@@ -9,7 +9,8 @@ let unlabelled_arguments ~function_name (arguments : Ast.argument list) =
       Option.iter
         (fun label ->
           failwith
-            (Printf.sprintf "%s: unexpected argument %s:" function_name label))
+            (Printf.sprintf "%s: unexpected named argument %S" function_name
+               label))
         argument.label;
       argument.value)
     arguments
@@ -100,7 +101,7 @@ let rec check_for_repeated_attributes ~context
   | reference :: rest ->
       if List.mem reference rest then
         failwith
-          (Printf.sprintf "%s: attribute %s appears twice" context
+          (Printf.sprintf "%s: attribute %S appears twice" context
              (Row.format_attribute_reference reference));
       check_for_repeated_attributes ~context rest
 
@@ -182,7 +183,7 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
         | None ->
             failwith
               (Printf.sprintf
-                 "relation literal: %s needs a type, since every value is \
+                 "relation literal: %S needs a type, since every value is \
                   none; write the relation with a heading that gives one"
                  (Row.format_attribute_reference reference))
       in
@@ -222,7 +223,7 @@ let positional_attribute_with_kind ~rows index
     | None, [] ->
         failwith
           (Printf.sprintf
-             "relation literal: an empty relation needs a type for %s"
+             "relation literal: an empty relation needs a type for %S"
              attribute_name)
     | None, _ :: _ -> (
         match attribute_kind_of_values (attribute_values rows index) with
@@ -230,7 +231,7 @@ let positional_attribute_with_kind ~rows index
         | None ->
             failwith
               (Printf.sprintf
-                 "relation literal: %s needs a type in the heading, since \
+                 "relation literal: %S needs a type in the heading, since \
                   every value is none"
                  attribute_name))
   in
@@ -377,7 +378,7 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "drop"; arguments } -> lower_drop arguments
   | Call { name = "exists" | "only"; _ } ->
       fail_expected ~context ~expected:"a relation" ast
-  | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
+  | Call { name; _ } -> failwith (Printf.sprintf "%s: unknown function" name)
   | Row attribute_values -> lower_row attribute_values
   | Relation rows -> lower_relation_literal rows
   | Positional_relation { heading; key; rows } ->
@@ -485,11 +486,11 @@ and lower_create arguments : Plan.Logical.t =
   let source, target = two_arguments ~function_name:"create" arguments in
   let table_name = lower_table_reference ~context:"create" target in
   if List.mem table_name built_in_names then
-    failwith (Printf.sprintf "create: `%s` is a built-in name" table_name);
+    failwith (Printf.sprintf "create: %S is a built-in name" table_name);
   Create_table { table_name; source = lower_relation ~context:"create" source }
 
 and lower_drop arguments : Plan.Logical.t =
   let target = one_argument ~function_name:"drop" arguments in
   Drop_table { table_name = lower_table_reference ~context:"drop" target }
 
-let lower ast = lower_query ~context:"query" ast
+let lower ast = lower_query ~context:"expression" ast

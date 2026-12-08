@@ -209,7 +209,7 @@ let render = function
         else
           [
             Printf.sprintf "%s attribute(s): %s" label
-              (String.concat ", " names);
+              (String.concat ", " (List.map (Printf.sprintf "%S") names));
           ]
       in
       let halves = describe "missing" missing @ describe "unknown" extra in
@@ -295,14 +295,14 @@ let render = function
   | Insert_unknown_table { table_name } ->
       Printf.sprintf "insert: into %S: unknown table" table_name
   | Drop_table_unknown { table_name } ->
-      Printf.sprintf "drop: %S: no such table" table_name
+      Printf.sprintf "drop: %S: unknown table" table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
   | Projection_repeated_attribute { operator; attribute_reference } ->
       Printf.sprintf "%s: duplicate attribute %S" operator
         (Row.format_attribute_reference attribute_reference)
   | Projection_unmatched_qualifier { operator; qualifier } ->
-      Printf.sprintf "%s: %s.* matches no attribute" operator qualifier
+      Printf.sprintf "%s: `%s.*` matches no attribute" operator qualifier
   | Relation_literal_unexpected_none { row_index; attribute; expected } ->
       Printf.sprintf
         "relation literal: row %d: attribute %S expects %s, got none" row_index
@@ -340,13 +340,13 @@ let render = function
       Printf.sprintf
         "create: %S: the key is %s; only a key of one attribute is supported"
         table_name
-        (String.concat ", " attributes)
+        (String.concat ", " (List.map (Printf.sprintf "%S") attributes))
   | Create_table_unsupported_key_kind { table_name; attribute; kind } ->
-      Printf.sprintf "create: %S: key %s is %s; only an int64 key is supported"
+      Printf.sprintf "create: %S: key %S is %s; only an int64 key is supported"
         table_name attribute
         (Scalar.kind_to_string kind)
   | Create_table_optional_key { table_name; attribute; kind } ->
-      Printf.sprintf "create: %S: key %s is %s; a stored key can't be optional"
+      Printf.sprintf "create: %S: key %S is %s; a stored key can't be optional"
         table_name attribute
         (Scalar.kind_to_string kind)
   | Create_table_unknown_key_attribute { table_name; attribute } ->

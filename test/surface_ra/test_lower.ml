@@ -56,7 +56,7 @@ let test_lowers_arguments_that_are_calls () =
     (Lower.lower (call "cross" [ positional inner; positional (Name "users") ]))
 
 let test_rejects_an_unknown_function () =
-  check_lowering_fails "unknown" "frobnicate: no such function"
+  check_lowering_fails "unknown" "frobnicate: unknown function"
     (call "frobnicate" [ positional (Name "users") ])
 
 let test_rejects_cross_with_the_wrong_number_of_arguments () =
@@ -64,7 +64,7 @@ let test_rejects_cross_with_the_wrong_number_of_arguments () =
     (call "cross" [ positional (Name "users") ])
 
 let test_rejects_a_named_argument_cross_does_not_take () =
-  check_lowering_fails "named" "cross: unexpected argument on:"
+  check_lowering_fails "named" "cross: unexpected named argument \"on\""
     (call "cross"
        [
          positional (Name "users");
@@ -422,7 +422,7 @@ let test_rejects_an_expression_as_a_projected_attribute () =
     (call "project" [ positional users; positional users_name_is_bob ])
 
 let test_rejects_a_named_argument_project_does_not_take () =
-  check_lowering_fails "named" "project: unexpected argument as:"
+  check_lowering_fails "named" "project: unexpected named argument \"as\""
     (call "project" [ positional users; named "as" (Name "x") ])
 
 let test_lowers_join_to_a_restricted_cross_product () =
@@ -521,7 +521,7 @@ let test_rejects_create_with_a_relation_for_a_name () =
        ])
 
 let test_rejects_create_with_a_built_in_name () =
-  check_lowering_fails "built-in name" "create: `tables` is a built-in name"
+  check_lowering_fails "built-in name" "create: \"tables\" is a built-in name"
     (call "create" [ positional users; positional (Name "tables") ])
 
 let test_rejects_create_with_one_argument () =
@@ -558,7 +558,7 @@ let test_lowers_a_row_to_a_row_literal () =
 
 let test_rejects_a_row_with_a_repeated_attribute () =
   check_lowering_fails "repeated"
-    "row literal: attribute users.id appears twice"
+    "row literal: attribute \"users.id\" appears twice"
     (Row
        [
          ({ qualifier = Some "users"; name = "id" }, Int64 1L);
@@ -633,7 +633,7 @@ let test_rejects_rows_with_different_attributes () =
        ])
 
 let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
-  check_lowering_fails "repeated" "relation literal: attribute id appears twice"
+  check_lowering_fails "repeated" "relation literal: attribute \"id\" appears twice"
     (Relation [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ])
 
 let test_rejects_a_relation_where_an_expression_is_expected () =
@@ -697,7 +697,7 @@ let test_rejects_a_positional_row_of_the_wrong_length () =
        })
 
 let test_rejects_a_heading_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "relation literal: attribute id appears twice"
+  check_lowering_fails "repeated" "relation literal: attribute \"id\" appears twice"
     (Positional_relation
        {
          heading =
@@ -750,7 +750,7 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
 
 let test_rejects_an_empty_relation_missing_a_type () =
   check_lowering_fails "untyped"
-    "relation literal: an empty relation needs a type for name"
+    "relation literal: an empty relation needs a type for \"name\""
     (Positional_relation
        {
          heading =
@@ -793,7 +793,7 @@ let test_an_untyped_attribute_without_none_is_present () =
 
 let test_rejects_an_untyped_attribute_with_only_none () =
   check_lowering_fails "only none"
-    "relation literal: name needs a type in the heading, since every value is \
+    "relation literal: \"name\" needs a type in the heading, since every value is \
      none"
     (untyped_names [ [ None ]; [ None ] ])
 
@@ -804,7 +804,7 @@ let test_a_row_form_attribute_with_none_is_optional () =
 
 let test_rejects_a_row_form_attribute_with_only_none () =
   check_lowering_fails "only none"
-    "relation literal: name needs a type, since every value is none; write the \
+    "relation literal: \"name\" needs a type, since every value is none; write the \
      relation with a heading that gives one"
     (Relation [ [ (name, None) ]; [ (name, None) ] ])
 
@@ -818,7 +818,7 @@ let test_lowers_a_row_type_to_a_row_type_literal () =
     (Lower.lower (Row_type [ (id, Int64); (name, String) ]))
 
 let test_rejects_a_row_type_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "row type: attribute id appears twice"
+  check_lowering_fails "repeated" "row type: attribute \"id\" appears twice"
     (Row_type [ (id, Int64); (id, String) ])
 
 let test_keeps_the_qualifier_of_a_key () =
@@ -861,7 +861,7 @@ let test_lowers_a_relation_type_to_a_relation_type_literal () =
           { attribute_types = [ (id, Int64); (name, String) ]; key = [ id ] }))
 
 let test_rejects_a_relation_type_with_a_repeated_attribute () =
-  check_lowering_fails "repeated" "relation type: attribute id appears twice"
+  check_lowering_fails "repeated" "relation type: attribute \"id\" appears twice"
     (Relation_type { attribute_types = [ (id, Int64); (id, Int64) ]; key = [] })
 
 let test_rejects_the_type_of_a_type_literal () =

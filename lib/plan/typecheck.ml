@@ -137,7 +137,7 @@ let check_predicate_kind ~catalog ~operator ~scope expression : error list =
 (* A whole query that is a bare [none] has nothing to give it a kind. *)
 let check_whole_query_kind ~catalog expression : error list =
   match Plan_kind.expression_kind ~catalog ~scope:[] expression with
-  | Untyped_none -> [ None_needs_a_type { operator = "query" } ]
+  | Untyped_none -> [ None_needs_a_type { operator = "expression" } ]
   | Of_kind _ | Unknown -> []
 
 (* Walk a projection's result attributes, [result_row_kind], left-to-right,
@@ -226,7 +226,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
   (* Evaluation reads a whole query that is an expression outside any row,
      so no names are in scope. *)
   | Expression expression ->
-      check_expression ~catalog ~operator:"query" ~scope:[] expression
+      check_expression ~catalog ~operator:"expression" ~scope:[] expression
       @ check_whole_query_kind ~catalog expression
   | Drop_table { table_name } ->
       if List.mem_assoc table_name catalog.relation_kinds then []

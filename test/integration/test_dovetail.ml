@@ -267,7 +267,7 @@ let test_optional_key_reports_an_error () =
       ~stdin_text:"[{id: int64? key}] | create things\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "create: \"things\": key id is int64?; a stored key can't be optional" ]
+    [ "create: \"things\": key \"id\" is int64?; a stored key can't be optional" ]
 
 (* [people] as {!create_people} makes it, plus Bob with no phone. *)
 let create_people_with_bob =
@@ -353,7 +353,7 @@ let test_a_literal_with_only_none_reports_an_error () =
   in
   expect_stdout_contains stdout_text
     [
-      "error: relation literal: phone needs a type in the heading, since every \
+      "error: relation literal: \"phone\" needs a type in the heading, since every \
        value is none";
     ]
 
@@ -433,7 +433,7 @@ let test_sql_where_on_an_optional_column_reports_an_error () =
   in
   expect_stdout_contains stdout_text
     [
-      "error: where: phone is string?, which may be missing, and SQL's \
+      "error: where: \"phone\" is string?, which may be missing, and SQL's \
        handling of missing values isn't supported yet";
     ];
   expect_stdout_omits stdout_text [ "Bob" ]
@@ -441,7 +441,7 @@ let test_sql_where_on_an_optional_column_reports_an_error () =
 (* The message a WHERE that uses an optional column gets, with nothing about
    [??], which SQL can't write. *)
 let phone_may_be_missing =
-  "error: where: phone is string?, which may be missing, and SQL's handling of \
+  "error: where: \"phone\" is string?, which may be missing, and SQL's handling of \
    missing values isn't supported yet"
 
 let test_sql_ordering_an_optional_column_gets_the_sql_error () =
@@ -744,7 +744,7 @@ let test_sql_every_column_of_an_unknown_qualifier_reports_select () =
       ~stdin_text:"SELECT nosuch.* FROM users;\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "error: select: nosuch.* matches no attribute" ]
+    [ "error: select: `nosuch.*` matches no attribute" ]
 
 (* An unknown table on the right of a [JOIN] is an error naming [JOIN]. *)
 let test_sql_unknown_table_in_join_reports_join () =
@@ -765,7 +765,7 @@ let test_sql_optional_column_in_on_reports_on () =
   in
   expect_stdout_contains stdout_text
     [
-      "error: on: people.phone is string?, which may be missing, and SQL's \
+      "error: on: \"people.phone\" is string?, which may be missing, and SQL's \
        handling of missing values isn't supported yet";
     ]
 

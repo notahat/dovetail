@@ -729,7 +729,7 @@ let test_rejects_an_empty_relation_without_a_type () =
   check_rejects_with "empty" "expected '{'" "[]"
 
 let test_reports_a_named_row_without_values () =
-  check_rejects_with "heading as a row" "expected a value for id" "[{id}]"
+  check_rejects_with "heading as a row" "expected a value for \"id\"" "[{id}]"
 
 let heading_attribute ?kind name : Ast.heading_attribute =
   { reference = bare name; kind }
@@ -804,8 +804,8 @@ let test_parses_an_empty_relation () =
     "{id: int64 key, name: string}[ ]"
 
 let test_reads_braces_without_a_bracket_as_a_row () =
-  check_rejects_with "heading alone" "expected a value for id" "{id, name}";
-  check_rejects_with "space before bracket" "expected a value for id"
+  check_rejects_with "heading alone" "expected a value for \"id\"" "{id, name}";
+  check_rejects_with "space before bracket" "expected a value for \"id\""
     "{id} [(1)]"
 
 let test_rejects_a_key_in_a_row () =
@@ -834,7 +834,7 @@ let test_rejects_a_key_in_a_row_type () =
     "{id: int64 key}"
 
 let test_reports_a_value_in_a_row_type () =
-  check_rejects_with "value in row type" "expected a type for name"
+  check_rejects_with "value in row type" "expected a type for \"name\""
     "{id: int64, name: \"Alice\"}"
 
 let test_parses_a_relation_type () =
@@ -852,7 +852,7 @@ let test_parses_a_relation_type_without_a_key () =
     "[ { active: bool } ]"
 
 let test_reports_an_untyped_attribute_in_a_relation_type () =
-  check_rejects_with "untyped" "expected a type for name"
+  check_rejects_with "untyped" "expected a type for \"name\""
     "[{id: int64 key, name}]"
 
 let test_parses_an_optional_type_in_a_relation_type () =

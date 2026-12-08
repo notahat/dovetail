@@ -100,7 +100,7 @@ let test_insert_with_missing_attributes_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered missing-attributes error"
-    "insert: into \"orders\": missing attribute(s): description, amount"
+    "insert: into \"orders\": missing attribute(s): \"description\", \"amount\""
     (Typecheck.render error)
 
 let test_insert_with_unknown_attributes_renders_with_insert_prefix () =
@@ -110,7 +110,7 @@ let test_insert_with_unknown_attributes_renders_with_insert_prefix () =
   in
   Alcotest.(check string)
     "rendered unknown-attributes error"
-    "insert: into \"orders\": unknown attribute(s): colour"
+    "insert: into \"orders\": unknown attribute(s): \"colour\""
     (Typecheck.render error)
 
 let test_insert_with_both_missing_and_unknown_renders_both_halves () =
@@ -120,8 +120,8 @@ let test_insert_with_both_missing_and_unknown_renders_both_halves () =
   in
   Alcotest.(check string)
     "rendered combined error"
-    "insert: into \"orders\": missing attribute(s): amount; unknown \
-     attribute(s): colour"
+    "insert: into \"orders\": missing attribute(s): \"amount\"; unknown \
+     attribute(s): \"colour\""
     (Typecheck.render error)
 
 (* [orders_kind]'s attributes, qualified to "orders_archive" instead. *)
@@ -284,7 +284,7 @@ let test_drop_of_unknown_table_reports_structured_error () =
 
 let test_drop_unknown_table_renders_with_drop_prefix () =
   Alcotest.(check string)
-    "rendered drop unknown-table error" "drop: \"ghost\": no such table"
+    "rendered drop unknown-table error" "drop: \"ghost\": unknown table"
     (Typecheck.render (Drop_table_unknown { table_name = "ghost" }))
 
 let test_create_of_existing_table_reports_structured_error () =
@@ -842,7 +842,7 @@ let test_not_none_reports_it () =
 let test_a_query_of_none_alone_reports_it () =
   Alcotest.(check error_list_testable)
     "none"
-    [ None_needs_a_type { operator = "query" } ]
+    [ None_needs_a_type { operator = "expression" } ]
     (typecheck_errors (Expression none))
 
 let test_restrict_on_an_optional_bool_reports_it () =
@@ -1414,7 +1414,7 @@ let test_renders_a_qualifier_that_matches_nothing () =
     Projection_unmatched_qualifier { operator = "select"; qualifier = "nosuch" }
   in
   Alcotest.(check string)
-    "rendered" "select: nosuch.* matches no attribute" (Typecheck.render error)
+    "rendered" "select: `nosuch.*` matches no attribute" (Typecheck.render error)
 
 let test_project_reports_an_attribute_repeated_by_a_qualifier () =
   let plan =
@@ -2572,7 +2572,7 @@ let test_expression_has_no_attributes_in_scope () =
         {
           attribute_reference = { qualifier = None; name = "x" };
           scope = [];
-          operator = "query";
+          operator = "expression";
         };
     ]
   in
@@ -2588,7 +2588,7 @@ let test_expression_unknown_attribute_renders_with_query_prefix () =
   | Error errors ->
       Alcotest.(check (list string))
         "rendered unknown x"
-        [ "query: unknown attribute \"x\"" ]
+        [ "expression: unknown attribute \"x\"" ]
         (List.map Typecheck.render errors)
 
 let test_expression_checks_its_subqueries () =
@@ -2617,7 +2617,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
         {
           attribute_reference = { qualifier = None; name = "x" };
           scope = [];
-          operator = "query";
+          operator = "expression";
         };
       Requalify_input_wrong_rung { qualifier = "t"; actual = Scalar };
     ]
@@ -2833,7 +2833,7 @@ let test_create_table_composite_key_renders_its_attributes () =
   in
   Alcotest.(check string)
     "rendered composite key"
-    "create: \"widgets\": the key is id, name; only a key of one attribute is \
+    "create: \"widgets\": the key is \"id\", \"name\"; only a key of one attribute is \
      supported"
     (Typecheck.render error)
 
@@ -2859,7 +2859,7 @@ let test_create_table_unsupported_key_kind_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered key type"
-    "create: \"widgets\": key name is string; only an int64 key is supported"
+    "create: \"widgets\": key \"name\" is string; only an int64 key is supported"
     (Typecheck.render error)
 
 let test_create_table_with_an_optional_key_reports_it () =
@@ -2888,7 +2888,7 @@ let test_create_table_optional_key_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered optional key"
-    "create: \"widgets\": key id is int64?; a stored key can't be optional"
+    "create: \"widgets\": key \"id\" is int64?; a stored key can't be optional"
     (Typecheck.render error)
 
 let test_create_table_accepts_an_optional_attribute_outside_the_key () =
