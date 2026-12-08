@@ -36,13 +36,13 @@ let test_abandoned_scan_counts_only_rows_read () =
 
 let test_lookup_that_finds_a_row_counts_once () =
   let work_counts =
-    count_work (Index_lookup { table_name = "users"; key = 1L })
+    count_work (Key_lookup { table_name = "users"; key = 1L })
   in
   check_counts ~rows_scanned:0 ~key_lookups:1 work_counts
 
 let test_lookup_that_misses_counts_once () =
   let work_counts =
-    count_work (Index_lookup { table_name = "users"; key = 99L })
+    count_work (Key_lookup { table_name = "users"; key = 99L })
   in
   check_counts ~rows_scanned:0 ~key_lookups:1 work_counts
 

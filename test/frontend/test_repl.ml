@@ -80,7 +80,7 @@ let test_show_logical_prints_plan_before_results () =
     (plan_position < row_position)
 
 let test_both_show_flags_print_logical_then_physical () =
-  (* [restrict active] keeps Restrict/Filter separate (no Index_lookup fold),
+  (* [restrict active] keeps Restrict/Filter separate (no Key_lookup fold),
      so the logical and physical plans render distinguishable header lines.
      Asserting Restrict appears before Filter pins down the ordering: the
      REPL prints logical (pipeline-direction first) before physical. *)
@@ -112,7 +112,7 @@ let test_both_show_flags_print_logical_then_physical () =
 
 let test_show_physical_prints_plan_before_results () =
   (* [restrict active] stays as Filter(Full_scan) -- a predicate that
-     doesn't fold to Index_lookup, so the printed plan has two lines and
+     doesn't fold to Key_lookup, so the printed plan has two lines and
      this test can check both the header and the indented input. *)
   let output =
     run_with_input ~show_physical:true [ "users | restrict active" ]
@@ -141,7 +141,7 @@ let test_simplifies_the_plan_before_translating_it () =
       [ "users | restrict active | restrict id = 1" ]
   in
   check_contains "merged restricts use a key lookup" output
-    "Filter(active)\n  Index_lookup(users, key=1)\n"
+    "Filter(active)\n  Key_lookup(users, key=1)\n"
 
 let test_show_physical_prints_work_counts_after_results () =
   let output =

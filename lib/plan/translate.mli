@@ -5,9 +5,9 @@
     {!Physical.Full_scan}, [Logical.Restrict] becomes [Physical.Filter], and so
     on), but the layer also hosts the rewrite rules that recognise patterns
     worth executing as something other than the literal translation: an equality
-    on a key becomes [Index_lookup], and a restrict over a cross product becomes
-    a join: an [Indexed_nested_loop_join] when the join is on a key, a
-    [Hash_join] when it has an equality between an attribute of each side, and a
+    on a key becomes [Key_lookup], and a restrict over a cross product becomes a
+    join: an [Indexed_nested_loop_join] when the join is on a key, a [Hash_join]
+    when it has an equality between an attribute of each side, and a
     [Nested_loop_join] otherwise.
 
     These rules only match particular shapes of plan. {!Simplify} runs first,
@@ -21,11 +21,11 @@ val translate :
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
-    [Restrict (Scan t, key = K)] becomes an [Index_lookup]. It also works when
-    [t] is renamed, giving a [Requalify] over the [Index_lookup]. The key must
-    then be bare or have the new qualifier: in a subquery, [t]'s own name can
-    mean an enclosing row. [Restrict (Cross_product (L, R), pred)] becomes a
-    join, as described below.
+    [Restrict (Scan t, key = K)] becomes an [Key_lookup]. It also works when [t]
+    is renamed, giving a [Requalify] over the [Key_lookup]. The key must then be
+    bare or have the new qualifier: in a subquery, [t]'s own name can mean an
+    enclosing row. [Restrict (Cross_product (L, R), pred)] becomes a join, as
+    described below.
 
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the

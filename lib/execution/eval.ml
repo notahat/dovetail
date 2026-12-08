@@ -73,8 +73,8 @@ let rec eval_in :
       Eval_indexed_nested_loop_join.evaluate ~eval_relation ~eval_subquery
         context ~outer ~inner_table_name ~inner_qualifier ~inner_predicate
         ~outer_key_reference ~inner_position continue
-  | Index_lookup { table_name; key } ->
-      Eval_index_lookup.evaluate context ~table_name ~key continue
+  | Key_lookup { table_name; key } ->
+      Eval_key_lookup.evaluate context ~table_name ~key continue
   | Insert { table_name; source } ->
       Eval_insert.evaluate
         ~eval:(eval_in ~write_transaction)

@@ -155,11 +155,11 @@ let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
     \      Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_index_lookup_renders_with_table_and_key () =
-  let plan : Physical.t = Index_lookup { table_name = "users"; key = 3L } in
+let test_key_lookup_renders_with_table_and_key () =
+  let plan : Physical.t = Key_lookup { table_name = "users"; key = 3L } in
   Alcotest.(check string)
-    "Index_lookup renders table and key on a single line"
-    "Index_lookup(users, key=3)\n" (format_to_string plan)
+    "Key_lookup renders table and key on a single line"
+    "Key_lookup(users, key=3)\n" (format_to_string plan)
 
 let test_indexed_nested_loop_join_renders_with_inner_position_left () =
   let plan : Physical.t =
@@ -367,8 +367,8 @@ let () =
           Alcotest.test_case
             "Nested_loop_join renders each subquery after its inputs" `Quick
             test_nested_loop_join_renders_each_subquery_after_its_inputs;
-          Alcotest.test_case "Index_lookup renders table and key" `Quick
-            test_index_lookup_renders_with_table_and_key;
+          Alcotest.test_case "Key_lookup renders table and key" `Quick
+            test_key_lookup_renders_with_table_and_key;
           Alcotest.test_case
             "Indexed_nested_loop_join renders with inner_position=Left" `Quick
             test_indexed_nested_loop_join_renders_with_inner_position_left;

@@ -46,10 +46,10 @@ let test_full_scan_unknown_table_raises () =
     (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
       ignore (Physical.kind_of ~catalog:fixture_catalog plan))
 
-let test_index_lookup_returns_table_kind () =
-  let plan : Physical.t = Index_lookup { table_name = "users"; key = 1L } in
+let test_key_lookup_returns_table_kind () =
+  let plan : Physical.t = Key_lookup { table_name = "users"; key = 1L } in
   Alcotest.(check relation_kind_testable)
-    "Index_lookup carries the table's catalog kind" users_kind
+    "Key_lookup carries the table's catalog kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_filter_passes_through_input_kind () =
@@ -403,8 +403,8 @@ let () =
           Alcotest.test_case
             "Full_scan raises Failure when the table is missing" `Quick
             test_full_scan_unknown_table_raises;
-          Alcotest.test_case "Index_lookup carries the table's catalog kind"
-            `Quick test_index_lookup_returns_table_kind;
+          Alcotest.test_case "Key_lookup carries the table's catalog kind"
+            `Quick test_key_lookup_returns_table_kind;
           Alcotest.test_case "Filter preserves the input kind" `Quick
             test_filter_passes_through_input_kind;
           Alcotest.test_case "Project narrows to the named attributes" `Quick

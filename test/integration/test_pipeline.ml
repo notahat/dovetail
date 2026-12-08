@@ -33,7 +33,7 @@ let test_restrict_equality_yields_one_row () =
 
 let test_restrict_key_equality_yields_alice () =
   (* End-to-end check that [id = 1] still produces Alice once Translate
-     starts folding it to Index_lookup. The shape of the plan is verified
+     starts folding it to Key_lookup. The shape of the plan is verified
      in test_translate.ml; this test pins the user-visible behaviour. *)
   with_query_result "users | restrict id = 1" (fun rows ->
       Alcotest.(check row_list_testable)

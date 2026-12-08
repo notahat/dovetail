@@ -1,7 +1,7 @@
-(** Tests for [Translate]'s [Index_lookup] rewrite.
+(** Tests for [Translate]'s [Key_lookup] rewrite.
 
     The rewrite folds [Restrict (Scan t, key = K)] into a single
-    {!Physical.Index_lookup} when the catalog says [t] has a single-attribute
+    {!Physical.Key_lookup} when the catalog says [t] has a single-attribute
     [Int64] key and one of the predicate's conjuncts is a key-equality with an
     [Int64] literal. A [Requalify] over the [Scan] stays, above the lookup, and
     its qualifier replaces the table's name in the key-equality. Any other
@@ -41,7 +41,7 @@ let users_catalog table_name =
 
 (* Build a catalog that returns [kind] for table "users" and [None]
    elsewhere. Used in the negative-precondition cases below where the
-   kind has the wrong shape for index-lookup recognition. *)
+   kind has the wrong shape for key-lookup recognition. *)
 let users_catalog_with kind table_name =
   if table_name = "users" then Some kind else None
 
@@ -59,12 +59,12 @@ let scan_users_restricted_by predicate : Logical.t =
       written_as = "restrict";
     }
 
-let test_key_equality_literal_folds_to_index_lookup () =
+let test_key_equality_literal_folds_to_key_lookup () =
   let logical = scan_users_restricted_by (id_equals_int64_literal 5L) in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(Scan, id = 5) -> Index_lookup(users, 5)"
-    (Physical.Index_lookup { table_name = "users"; key = 5L })
+    "Restrict(Scan, id = 5) -> Key_lookup(users, 5)"
+    (Physical.Key_lookup { table_name = "users"; key = 5L })
     physical
 
 let test_mirrored_key_equality_literal_folds () =
@@ -78,8 +78,8 @@ let test_mirrored_key_equality_literal_folds () =
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(Scan, 5 = id) -> Index_lookup(users, 5)"
-    (Physical.Index_lookup { table_name = "users"; key = 5L })
+    "Restrict(Scan, 5 = id) -> Key_lookup(users, 5)"
+    (Physical.Key_lookup { table_name = "users"; key = 5L })
     physical
 
 let test_qualified_key_attribute_folds () =
@@ -92,8 +92,8 @@ let test_qualified_key_attribute_folds () =
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Restrict(Scan, users.id = 5) -> Index_lookup(users, 5)"
-    (Physical.Index_lookup { table_name = "users"; key = 5L })
+    "Restrict(Scan, users.id = 5) -> Key_lookup(users, 5)"
+    (Physical.Key_lookup { table_name = "users"; key = 5L })
     physical
 
 let test_mis_qualified_key_attribute_does_not_fold () =
@@ -117,7 +117,7 @@ let test_mis_qualified_key_attribute_does_not_fold () =
 let test_non_int64_literal_on_key_does_not_fold () =
   (* [id = "five"] is malformed against an int64 key; the residual Filter
      will fail at resolve time, same as today. Translation must not fold
-     a non-int64 literal into Index_lookup's [int64 key] attribute. *)
+     a non-int64 literal into Key_lookup's [int64 key] attribute. *)
   let predicate =
     expression_compare
       ~left:(expression_attribute "id")
@@ -188,10 +188,10 @@ let test_key_equality_with_residual_conjunct_folds () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(active, Index_lookup(users, 5))"
+    "Filter(active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Index_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = 5L };
          predicate = expression_attribute "active";
        })
     physical
@@ -207,10 +207,10 @@ let test_residual_then_key_equality_folds () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(active, Index_lookup(users, 5))"
+    "Filter(active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Index_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = 5L };
          predicate = expression_attribute "active";
        })
     physical
@@ -227,10 +227,10 @@ let test_two_key_equalities_keep_first_and_drop_rest_into_residual () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(id = 7, Index_lookup(users, 5))"
+    "Filter(id = 7, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Index_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = 5L };
          predicate = id_equals_int64_literal 7L;
        })
     physical
@@ -261,10 +261,10 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
       ~right:(expression_attribute "active")
   in
   Alcotest.(check physical_testable)
-    "Filter(name = \"Alice\" and active, Index_lookup(users, 5))"
+    "Filter(name = \"Alice\" and active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Index_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = 5L };
          predicate = expected_residual;
        })
     physical
@@ -296,10 +296,10 @@ let test_right_associative_nesting_flattens () =
       ~right:name_equals_alice
   in
   Alcotest.(check physical_testable)
-    "Filter(active and name = \"Alice\", Index_lookup(users, 5))"
+    "Filter(active and name = \"Alice\", Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Index_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = 5L };
          predicate = expected_residual;
        })
     physical
@@ -423,7 +423,7 @@ let qualified_id_equals_five qualifier =
 
 let renamed_lookup : Physical.t =
   Requalify
-    { input = Index_lookup { table_name = "users"; key = 5L }; qualifier = "u" }
+    { input = Key_lookup { table_name = "users"; key = 5L }; qualifier = "u" }
 
 let test_renamed_table's_key_folds () =
   let logical = renamed_users_restricted_by (qualified_id_equals_five "u") in
@@ -446,7 +446,7 @@ let test_renamed_table's_other_conjuncts_stay_above_the_rename () =
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
-    "Filter(u.active, Requalify(u, Index_lookup(users, 5)))"
+    "Filter(u.active, Requalify(u, Key_lookup(users, 5)))"
     (Filter { input = renamed_lookup; predicate = u_active })
     physical
 
@@ -467,7 +467,7 @@ let test_renamed_table's_old_name_does_not_fold () =
        })
     physical
 
-let test_index_lookup_pipeline_yields_one_row () =
+let test_key_lookup_pipeline_yields_one_row () =
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
@@ -476,8 +476,8 @@ let test_index_lookup_pipeline_yields_one_row () =
       let catalog = make_catalog environment transaction in
       let physical = Translate.translate ~catalog logical in
       Alcotest.(check physical_testable)
-        "translates through the real catalog to Index_lookup"
-        (Physical.Index_lookup { table_name = "users"; key = 1L })
+        "translates through the real catalog to Key_lookup"
+        (Physical.Key_lookup { table_name = "users"; key = 1L })
         physical;
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
@@ -488,15 +488,15 @@ let test_index_lookup_pipeline_yields_one_row () =
                rows)))
 
 let () =
-  Alcotest.run "translate_index_lookup"
+  Alcotest.run "translate_key_lookup"
     [
       ( "fold",
         [
-          Alcotest.test_case "key = literal folds to Index_lookup" `Quick
-            test_key_equality_literal_folds_to_index_lookup;
-          Alcotest.test_case "literal = key (mirrored) folds to Index_lookup"
+          Alcotest.test_case "key = literal folds to Key_lookup" `Quick
+            test_key_equality_literal_folds_to_key_lookup;
+          Alcotest.test_case "literal = key (mirrored) folds to Key_lookup"
             `Quick test_mirrored_key_equality_literal_folds;
-          Alcotest.test_case "qualified key attribute folds to Index_lookup"
+          Alcotest.test_case "qualified key attribute folds to Key_lookup"
             `Quick test_qualified_key_attribute_folds;
         ] );
       ( "no fold",
@@ -568,6 +568,6 @@ let () =
         [
           Alcotest.test_case
             "end-to-end: pipeline translates and evaluates against the fixture"
-            `Quick test_index_lookup_pipeline_yields_one_row;
+            `Quick test_key_lookup_pipeline_yields_one_row;
         ] );
     ]

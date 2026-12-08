@@ -19,7 +19,7 @@ let attribute_is_key ~table_qualifier ~key_name
 
 (* If [kind] has a single-attribute [Int64] key, return the key attribute's
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
-   only a key like that can be looked up, by an [Index_lookup] or an indexed
+   only a key like that can be looked up, by an [Key_lookup] or an indexed
    join. *)
 let single_int64_key (kind : Relation.kind) =
   match Relation.key_attributes kind with
@@ -114,7 +114,7 @@ let filter_by ~translate_predicate ~catalog conjuncts input =
   | None -> input
   | Some predicate -> filter ~translate_predicate ~catalog predicate input
 
-(* Rewrite rule: restrict [input], already translated, with an [Index_lookup]
+(* Rewrite rule: restrict [input], already translated, with an [Key_lookup]
    when [input] is a full scan of a table, renamed or not, and [predicate]
    contains an equality between the table's [Int64] key and a
    literal. A renamed table's lookup is wrapped in a [Requalify]. Any other
@@ -137,7 +137,7 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
       (try_key_equality_literal ~table_qualifier ~key_name)
       (Expression.flatten_conjunction predicate)
   in
-  let table_lookup = Physical.Index_lookup { table_name; key } in
+  let table_lookup = Physical.Key_lookup { table_name; key } in
   let lookup =
     match new_qualifier with
     | None -> table_lookup
@@ -165,7 +165,7 @@ type inner_candidate = {
 
 (* [side] as an inner candidate, if it's a full scan of a suitable table, with
    at most a rename over that and a filter over both. Matching the translated
-   side rules out one whose restrict became an [Index_lookup]: it's cheaper to
+   side rules out one whose restrict became an [Key_lookup]: it's cheaper to
    look up that one row than to probe the table for every outer row. A filter
    with a subquery that runs once per row is ruled out too: as an inner
    predicate it would run once per probe that hits, which can be far more

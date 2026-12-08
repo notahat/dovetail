@@ -107,8 +107,8 @@ type t =
 
           The output has no key, matching [Nested_loop_join] and
           [Cross_product]. *)
-  | Index_lookup of { table_name : string; key : int64 }
-      (** [Index_lookup { table_name; key }] fetches the single row in
+  | Key_lookup of { table_name : string; key : int64 }
+      (** [Key_lookup { table_name; key }] fetches the single row in
           [table_name] whose key equals [key], via [Storage.Table.lookup]. The
           result is a relation with the table's full kind and either zero or one
           rows. Always cheaper than a [Full_scan] when the predicate fixes the
@@ -211,7 +211,7 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     {!Eval} would hand its continuation, without opening any cursors or pulling
     any rows.
 
-    [catalog] supplies the kind for the [Full_scan] / [Index_lookup] /
+    [catalog] supplies the kind for the [Full_scan] / [Key_lookup] /
     [Indexed_nested_loop_join] cases that reference a stored table; the other
     operators compute their kind from their inputs alone. Raises [Failure] when
     [catalog] has no kind for a referenced table, or when a [Requalify] or an
@@ -238,7 +238,7 @@ val format : Format.formatter -> t -> unit
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses
     ([Full_scan(table_name)], [Filter(predicate)], [Project(attributes)],
-    [Index_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
+    [Key_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
     [Hash_join(left_key=..., right_key=...)],
     [Indexed_nested_loop_join(inner=..., outer_key=..., inner_position=...)],
     with [inner_qualifier=...] and [inner_predicate=...] added when they're set,

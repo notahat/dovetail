@@ -8,7 +8,7 @@
     emits an [Indexed_nested_loop_join] streaming the other side. A renamed
     side's key has its new qualifier. The side's own [Restrict] becomes the
     inner predicate, unless it holds a subquery that runs once per row or can
-    become an [Index_lookup], which rule the side out. The join's predicate is
+    become an [Key_lookup], which rule the side out. The join's predicate is
     flattened into a conjunct list; the first key-equality conjunct is folded
     into the indexed join, and any remaining conjuncts become a wrapping
     [Filter]. Every other shape (no matching key, any other side, no
@@ -882,7 +882,7 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
     "users is still looked up once"
     (Physical.Hash_join
        {
-         left = Index_lookup { table_name = "users"; key = 1L };
+         left = Key_lookup { table_name = "users"; key = 1L };
          right = Full_scan { table_name = "orders" };
          left_key_reference = users_id_attribute;
          right_key_reference = orders_user_id_attribute;
@@ -903,7 +903,7 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
          left =
            Filter
              {
-               input = Index_lookup { table_name = "users"; key = 1L };
+               input = Key_lookup { table_name = "users"; key = 1L };
                predicate = active;
              };
          right = Full_scan { table_name = "orders" };
@@ -1081,7 +1081,7 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
          left =
            Requalify
              {
-               input = Index_lookup { table_name = "users"; key = 1L };
+               input = Key_lookup { table_name = "users"; key = 1L };
                qualifier = "u";
              };
          right = Full_scan { table_name = "orders" };

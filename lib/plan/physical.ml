@@ -21,7 +21,7 @@ type t =
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-  | Index_lookup of { table_name : string; key : int64 }
+  | Key_lookup of { table_name : string; key : int64 }
   | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
   | Project of { input : t; attributes : Projection.t }
@@ -47,7 +47,7 @@ let attribute_names (row_kind : Row.kind) =
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
    its inputs at one more level of indent. The recursion terminates at the
-   leaves, such as [Full_scan] and [Index_lookup].
+   leaves, such as [Full_scan] and [Key_lookup].
 
    The function is long because it is one dispatch over the [Physical.t]
    constructors, where each arm is a single [fprintf] tailored to its
@@ -110,9 +110,9 @@ let rec format_at formatter indent plan =
         inner_predicate;
       format_at formatter (indent + 1) outer;
       Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
-  | Index_lookup { table_name; key } ->
-      Format.fprintf formatter "%sIndex_lookup(%s, key=%Ld)@\n" prefix
-        table_name key
+  | Key_lookup { table_name; key } ->
+      Format.fprintf formatter "%sKey_lookup(%s, key=%Ld)@\n" prefix table_name
+        key
   | Insert { table_name; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
@@ -214,7 +214,7 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
         (kind_of ~catalog right).row_kind
   | Drop_table _ -> Result_kind.drop_table
   | Filter { input; _ } -> kind_of ~catalog input
-  | Full_scan { table_name } | Index_lookup { table_name; _ } ->
+  | Full_scan { table_name } | Key_lookup { table_name; _ } ->
       lookup_table_kind ~catalog table_name
   | Indexed_nested_loop_join
       { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
