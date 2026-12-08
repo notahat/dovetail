@@ -15,4 +15,5 @@ val prepare :
     simplifies and translates it. [schema] must be a snapshot taken in the
     transaction the physical plan will run in. Returns the typecheck errors, in
     the order {!Typecheck.typecheck} gives them, when [logical] doesn't
-    typecheck. Raises [Failure] as {!Translate.translate} does. *)
+    typecheck. Translate's [Invalid_argument] can't happen here, since [schema]
+    gives the kind of every table a plan that typechecked against it names. *)

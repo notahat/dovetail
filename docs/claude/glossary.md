@@ -52,7 +52,7 @@ the wrong stage's name finds nothing.
   word. The `== Result ==` lines the REPL prints are *section titles*
   (`Section_title`), not headings.
 - **sub-plan vs subquery** — a *sub-plan* is any plan nested in another,
-  usually an operator's input (`Sub_plan_evaluator` evaluates them). A
+  usually an operator's input. `Eval` evaluates them, through callbacks whose types are in `Sub_plan_evaluator`. A
   *subquery* is the particular sub-plan an expression holds, in `exists`,
   `in` or `only`; `Expression.subqueries` lists them, and
   `Physical.runs` says whether one runs once or once per row.
@@ -61,7 +61,7 @@ the wrong stage's name finds nothing.
   it a constraint; the code avoids that word, which OCaml uses for type
   constraints.
 - **pipeline vs query pipeline** — a *pipeline* is RA's `|` chain, the
-  user's word (`users | where: id = 1`); the parser builds one from a head
+  user's word (`users | where id = 1`); the parser builds one from a head
   and its stages. The *query pipeline* is the stages every query goes
   through, from parsing to printing (`flow-spine.md`). A plan isn't a
   pipeline: say *plan* or *operator* for the tree `Eval` walks.

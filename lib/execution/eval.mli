@@ -15,7 +15,7 @@
     of operators (Full_scan / Filter / Project) stream end-to-end at O(1) memory
     per cursor. Joins stream their left input. A nested loop join or cross
     product holds all of its right input in memory, because it reads it once per
-    left row, and a hash join holds its right input in a hash table. An key
+    left row, and a hash join holds its right input in a hash table. A key
     lookup join holds nothing: it looks up each inner row as it needs it. *)
 
 open Dovetail_core

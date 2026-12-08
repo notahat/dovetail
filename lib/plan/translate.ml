@@ -153,8 +153,7 @@ let rewrite_point_lookup ~translate_predicate ~find_table_kind ~input ~predicate
 
 (* True if [reference] names one of the attributes of a join side whose rows
    have [row_kind]. A qualified name for an enclosing row isn't one, and
-   neither is an attribute of the join's other side. Forcing [row_kind] raises
-   [Failure] as [Physical.kind_of] does if the catalog doesn't know a table
+   neither is an attribute of the join's other side. Forcing [row_kind] raises [Invalid_argument] as [Physical.kind_of] does if [find_table_kind] doesn't know a table
    the side reads. *)
 let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)

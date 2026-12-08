@@ -28,5 +28,6 @@ val find :
 (** [find ~find_table_kind plan] lists [plan]'s outer references, in the order
     they first appear, without repeats. [find_table_kind] supplies stored
     tables' kinds. An operator's row kind is only worked out when its expression
-    has a qualified name to check. Raises [Failure] as {!Physical.kind_of} does,
-    if [find_table_kind] lacks a table the plan needs. *)
+    has a qualified name to check. Raises [Invalid_argument] as
+    {!Physical.kind_of} does, if [find_table_kind] lacks a table the plan needs.
+*)
