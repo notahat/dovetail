@@ -92,6 +92,9 @@ let choose_reader () =
     let history_path = history_path () in
     Option.iter (fun history_path -> load_history ~history_path) history_path;
     LNoise.catch_break true;
+    (* A line longer than the terminal wraps onto more rows rather than
+       scrolling sideways, so a long query stays readable once entered. *)
+    LNoise.set_multiline true;
     (read_line_with_editing, add_to_history ~history_path)
   end
   else (read_line_from_stdin, ignore)
