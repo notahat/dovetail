@@ -56,7 +56,8 @@ reference only core types (`Scalar`, `Row.column_reference`,
 dissolves: SQL `WHERE`→`Restrict`, each `FROM` table→`Scan` (wrapped in
 `Requalify` when aliased), several `FROM` entries→nested `CrossProduct`s,
 `JOIN ... ON`→`Restrict(CrossProduct …)`, `CROSS JOIN`→`CrossProduct`,
-column list→`Project` (`surface_sql/lower.ml`); RA `Join` **desugars to
+column list→`Project`, with `users.*` left as an unexpanded
+`Every_attribute_of` entry (`surface_sql/lower.ml`); RA `Join` **desugars to
 `Restrict(CrossProduct …)`**, the same shape as a SQL join written with
 `JOIN ... ON` or in `WHERE` — there is no `Logical.Join` constructor
 (`surface_ra/lower.ml`).
@@ -83,7 +84,9 @@ the shapes `Translate` recognises. It merges adjacent restricts and moves
 conjuncts into the sides of cross products and below projects and `as` (except
 directly over a table), using the same catalog snapshot as typecheck to find
 the columns there. `--show-logical` prints the plan from before typecheck, so it doesn't show
-this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural operators pass through; the interesting work is the
+this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural operators pass through, except that a `Project` expands any
+`users.*` entry into single attributes, so a physical plan never holds one.
+The interesting work is the
 PK-aware rewrites:
 - `Restrict(Scan, pk = K)` → `IndexLookup`, under a `Requalify` if the table
   is renamed

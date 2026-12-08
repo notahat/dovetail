@@ -147,7 +147,7 @@ these is a full cross-stage feature, not a parse-and-lower change.
 | Concept | Symbol (file) |
 |---|---|
 | SQL parse entry; grammar root | `Surface_sql.Parser.parse`; `statement` (`surface_sql/parser.ml`) |
-| SQL AST (`Select` node, `FROM` entries and joins, tables with aliases) | `Surface_sql.Ast.t`, `Surface_sql.Ast.table_reference`, `Surface_sql.Ast.from_item` (`surface_sql/ast.ml`) |
+| SQL AST (`Select` node, select-list items, `FROM` entries and joins, tables with aliases) | `Surface_sql.Ast.t`, `Surface_sql.Ast.select_item`, `Surface_sql.Ast.table_reference`, `Surface_sql.Ast.from_item` (`surface_sql/ast.ml`) |
 | SQL lower → logical | `Surface_sql.Lower.lower` (`surface_sql/lower.ml`) |
 | SQL refusing an optional column in `WHERE` | `Surface_sql.Where_check.check`, called from `Repl.translate_in` before typecheck |
 | RA parse, AST, lower, print | `Surface_ra.Parser.parse`, `Surface_ra.Ast.t`, `Surface_ra.Lower.lower`, `Surface_ra.Printer.format` (`surface_ra/`) |
@@ -161,6 +161,8 @@ core `Scalar`; all other meaning appears after lowering.
 |---|---|
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
 | Typecheck error type (one variant per check) / render | `Typecheck_error.t` / `Typecheck_error.render` (`plan/typecheck_error.ml`), re-exported as `Typecheck.error` / `Typecheck.render` |
+| An error's prefix naming what the user wrote (`select:`, `on:`, `join:`, `restrict:`) | `written_as` on `Logical.Scan`, `Restrict`, `Project` and `CrossProduct`, set by each surface's lowering |
+| SQL's `users.*` in a plan; expanding it to attributes | `Projection.entry`'s `Every_attribute_of`; `Projection.expand`, called by `Typecheck`, `Plan_kind`, `Simplify` and `Translate` |
 | Rung classification (Scalar/Row/Relation/Kind) | `Plan_kind.rung`, `Plan_kind.rung_of` |
 | Static kind of a sub-plan's term, every rung | `Plan_kind.derive` (a `Core.Term.kind`), `Plan_kind.derive_relation` (`plan/plan_kind.ml`); expressions: `Plan_kind.expression_kind` |
 | Predicate-must-be-Bool, compare-kind-agreement | `check_predicate_kind`, `check_compare` |

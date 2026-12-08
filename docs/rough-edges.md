@@ -62,7 +62,11 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## SQL
 
-- `SELECT users.*` isn't supported.
+- `SELECT users.` reports "expected a column name after '.'", though `*`
+  would do too.
+- An alias on `users.*`, as in `SELECT users.* AS x`, reports "expected
+  FROM" rather than saying `.*` can't be renamed.
+- RA's `project` can't take `users.*`, though the plan can carry it.
 - A `WHERE` that uses an optional column is refused, since SQL's `NULL`,
   `IS NULL` and three-valued logic aren't lowered onto `none` yet. Larger
   than the rest.

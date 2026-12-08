@@ -262,7 +262,7 @@ error: restrict: id is int64, which is never none, so comparing it with none is 
 ## Read it back as SQL
 
 Dovetail also has a SQL surface, but it's **experimental and very incomplete**:
-read-only, with no `JOIN` keyword, ordering, or grouping. For real work, stay
+read-only, with no ordering, grouping, or outer joins. For real work, stay
 with RA.
 
 Every Dovetail session comes with two demo tables already loaded, `users` and
@@ -287,12 +287,11 @@ sql> SELECT name, email FROM users WHERE active;
 
 It prints the familiar aligned table.
 
-To join tables, list them all in `FROM` and put the join condition in `WHERE`,
-the way SQL was written before `JOIN` arrived. Qualify a name that both tables
-have, such as `users.id`, as you would in RA:
+To join tables, use `JOIN ... ON`. Qualify a name that both tables have, such
+as `users.id`, as you would in RA:
 
 ```
-sql> SELECT name, description FROM users, orders WHERE users.id = user_id AND active;
+sql> SELECT name, description FROM users JOIN orders ON users.id = user_id WHERE active;
  name  | description 
 -------+-------------
  Alice | Coffee      
@@ -302,9 +301,22 @@ sql> SELECT name, description FROM users, orders WHERE users.id = user_id AND ac
 (4 rows)
 ```
 
-Dave is active but has no orders, so he doesn't appear. A table can also take
-an alias, as in `FROM users u` or `FROM users AS u`, which lets a table join
-itself.
+Dave is active but has no orders, so he doesn't appear. The older way of
+writing a join, listing the tables in `FROM` with the condition in `WHERE`,
+works too, and runs the same way. A table can also take an alias, as in
+`FROM users u` or `FROM users AS u`, which lets a table join itself.
+
+`AS` renames a column in the result, and `orders.*` picks every column of one
+table:
+
+```
+sql> SELECT name AS customer, orders.* FROM users JOIN orders ON users.id = user_id WHERE name = 'Alice';
+ customer | id | user_id | description | amount 
+----------+----+---------+-------------+--------
+ Alice    |  1 |       1 | Coffee      |      5 
+ Alice    |  2 |       1 | Bagel       |      4 
+(2 rows)
+```
 
 The demo `users` have an optional `phone`. SQL shows a missing value as an
 empty cell, as psql does:
