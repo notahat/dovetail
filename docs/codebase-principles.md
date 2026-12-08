@@ -81,9 +81,12 @@ after a few errors readers stop trusting the rest of it.
     a change. Point at the `.mli`, or let the compiler's exhaustiveness
     checks produce the list.
 13. **Check what can be checked.** Examples a reader might paste run as
-    tests, as the README and tutorial do. An example in a doc comment, which
-    no test runs, stays short enough that a syntax change makes it
-    obviously wrong.
+    tests, as the README and tutorial do: a fenced block that starts with a
+    prompt is a session, run against the demo data and compared with its
+    output. A pipeline written as inline code in a markdown doc is checked
+    to parse and lower, so its syntax can't go stale, though its tables
+    aren't checked. An example in a doc comment, which no test runs, stays
+    short enough that a syntax change makes it obviously wrong.
 14. **The interface is the source of truth.** When a doc and an `.mli`
     disagree, the `.mli` wins. Put load-bearing facts in the `.mli` and keep
     other docs to the map.

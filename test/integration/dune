@@ -14,4 +14,9 @@
   dovetail.execution
   dovetail.frontend
   test_helpers)
- (deps ../../bin/main.exe ../../docs/tutorial.md ../../README.md))
+ (deps
+  ../../bin/main.exe
+  (glob_files ../../*.md)
+  (glob_files ../../docs/*.md)
+  (glob_files ../../docs/claude/*.md)
+  (glob_files_rec ../../lib/README.md)))

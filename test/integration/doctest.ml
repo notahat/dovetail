@@ -33,6 +33,7 @@
     never creates, so it is only checked for its syntax, by its caller. *)
 
 module Frontend = Dovetail_frontend
+module Surface_ra = Dovetail_surface_ra
 
 type query = { source : string; expected_output : string }
 
@@ -491,3 +492,15 @@ let extract_inline_queries markdown =
           else None)
         (code_spans text))
     (paragraphs markdown)
+
+(** Whether [inline_query]'s source is valid RA: it parses, and lowers to a
+    plan. Lowering needs no tables, so this passes a query that names a table or
+    attribute that doesn't exist. The error is what the REPL would print:
+    [parse error: <message>], or the lowering error. *)
+let check_inline_query inline_query =
+  match Surface_ra.Parser.parse inline_query.source with
+  | Error { message; offset = _ } -> Error ("parse error: " ^ message)
+  | Ok ast -> (
+      match Surface_ra.Lower.lower ast with
+      | _plan -> Ok ()
+      | exception Failure message -> Error message)

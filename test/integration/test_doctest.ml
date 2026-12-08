@@ -331,6 +331,23 @@ let test_inline_code_never_spans_a_paragraph_break () =
   check_inline_queries ~expected:[]
     "An odd ` backtick.\n\nThen | a pipe ` later.\n"
 
+let check_inline_query_result ~expected source =
+  Alcotest.(check (result unit string))
+    "check" expected
+    (Doctest.check_inline_query { starts_at_line = 1; source })
+
+let test_inline_query_that_parses_and_lowers_passes () =
+  check_inline_query_result ~expected:(Ok ()) "users | where id = 1"
+
+let test_inline_query_that_fails_to_parse_is_reported () =
+  check_inline_query_result ~expected:(Error "parse error: unexpected `:`")
+    "users | where: id = 1"
+
+let test_inline_query_that_fails_to_lower_is_reported () =
+  check_inline_query_result
+    ~expected:(Error "cross: expected a relation, got a scalar")
+    "users | cross(1)"
+
 let () =
   Alcotest.run "doctest"
     [
@@ -372,6 +389,12 @@ let () =
             test_span_opened_by_two_backticks_ends_at_the_next_two;
           Alcotest.test_case "inline code never spans a paragraph break" `Quick
             test_inline_code_never_spans_a_paragraph_break;
+          Alcotest.test_case "an inline query that parses and lowers passes"
+            `Quick test_inline_query_that_parses_and_lowers_passes;
+          Alcotest.test_case "an inline query that fails to parse is reported"
+            `Quick test_inline_query_that_fails_to_parse_is_reported;
+          Alcotest.test_case "an inline query that fails to lower is reported"
+            `Quick test_inline_query_that_fails_to_lower_is_reported;
         ] );
       ( "verifier",
         [
