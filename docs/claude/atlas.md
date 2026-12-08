@@ -87,7 +87,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Concept | Symbol (file) |
 |---|---|
 | SQL parse, AST, lower | `Surface_sql.Parser.parse`, `Surface_sql.Ast.t`, `Surface_sql.Lower.lower` (`surface_sql/`) |
-| SQL refusing an optional column in a condition | `Surface_sql.Optional_column_check.check`, called from `Repl.prepare_in` before typecheck |
+| SQL refusing an optional column in a condition | `Surface_sql.Optional_column_check.check`, called from `prepare_in` (private, `frontend/repl.ml`) before typecheck |
 | RA parse, AST, lower, print | `Surface_ra.Parser.parse`, `Surface_ra.Ast.t`, `Surface_ra.Lower.lower`, `Surface_ra.Printer.format` (`surface_ra/`) |
 | RA operator names (including the `where` and `select` aliases) | the `Call { name = … }` arms of `Surface_ra.Lower` |
 | Running a parser, and the parse error both surfaces share | `Surface_parsing.Parse.run`, `Surface_parsing.Parse.error` |
@@ -129,9 +129,9 @@ is a full cross-stage feature, not a parse-and-lower change.
 |---|---|
 | Executable entry point | `bin/main.ml` |
 | CLI options, `--help`, usage line, default database directory | `Cli` (`frontend/cli.mli`) |
-| REPL loop and orchestration | `Repl.run`, `Repl.process_query` (`frontend/repl.mli`); see flow-spine |
-| Reading a query that spans lines | `Repl.read_rest_of_query`; `Multi_line.is_unfinished_ra` / `is_unfinished_sql` (`frontend/multi_line.mli`) |
-| Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |
+| REPL loop and orchestration | `Repl.run` (`frontend/repl.mli`); `process_query`, private to `frontend/repl.ml`; see flow-spine |
+| Reading a query that spans lines | `read_rest_of_query` (private, `frontend/repl.ml`); `Multi_line.is_unfinished_ra` / `is_unfinished_sql` (`frontend/multi_line.mli`) |
+| Result rendering choice (SQL table vs RA literal) | `format_term` (private, `frontend/repl.ml`) |
 | RA result printer (output that pastes back as input) | `Surface_ra.Printer.format` |
 | SQL result table (does not round-trip) | `Sql_table.format` (`frontend/sql_table.mli`) |
 | Scalar text in plans and debug output | `Scalar.format` (does not escape quotes) |
@@ -152,8 +152,8 @@ matters:
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
   (`TODO(catalog-format)`). `scalar.mli` and `relation.mli` say when a change
-  needs a new format version (`current_version` in
-  `storage/format_version.ml`).
+  needs a new format version, and `storage/format_version.mli` says what
+  that involves.
 - **Scalars:** only `Int64`/`String`/`Bool`, each of which may be optional. No
   float, date or blob.
 - **Expressions:** comparison, boolean, `??` and the subquery forms

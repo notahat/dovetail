@@ -15,28 +15,29 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 ### Docs that point at the wrong place (P12, P14)
 
-- [ ] `flow-spine.md:13`, `atlas.md:132` and `lib/frontend/README.md` cite
+- [x] `flow-spine.md:13`, `atlas.md:132` and `lib/frontend/README.md` cite
   `process_query`, `read_rest_of_query`, `format_term` and `prepare_in` as if
   `repl.mli` exported them. They are private to `repl.ml`; `repl.mli` exports
   `run`. *(checked)*
-- [ ] `flow-spine.md` stage 4 holds the only copy of which operators need a
+- [x] `flow-spine.md` stage 4 holds the only copy of which operators need a
   write transaction. Put it in `Logical.required_access`'s header and route
   there.
-- [ ] `flow-spine.md`'s subquery paragraph says a `Once` subquery runs for the
+- [x] `flow-spine.md`'s subquery paragraph says a `Once` subquery runs for the
   first row and is kept; `eval_expression.mli` says an `in` one runs at most
   twice. Route to `eval_expression.mli` and `Physical.runs` instead.
-- [ ] `atlas.md` and `layering.md` route to `current_version` in
+- [x] `atlas.md` and `layering.md` route to `current_version` in
   `format_version.ml`, which isn't exported. Route to `format_version.mli`,
   which states the rule.
-- [ ] `typecheck.mli` says key collisions on insert "stay in {!Eval}"; they're
+- [x] `typecheck.mli` says key collisions on insert "stay in {!Eval}"; they're
   in `Table.insert` and `Row_writer`.
-- [ ] `Logical.Row_literal` says the parser rejects duplicate references; RA's
+- [x] `Logical.Row_literal` says the parser rejects duplicate references; RA's
   `Lower` does.
-- [ ] `engine.mli`'s overview opens "Storage is the thin layer"; the module is
+- [x] `engine.mli`'s overview opens "Storage is the thin layer"; the module is
   `Engine`. The storage README cites `Engine.with_transaction`, which isn't
-  exported.
-- [ ] `docs/claude/README.md` doesn't route to `CLAUDE.md` for conventions.
-- [ ] `index-roadmap.md` names future operators `KeyRange` and `IndexScan`;
+  exported. (Only the first half was wrong: the README quotes an error
+  prefix, which names the private function as CLAUDE.md asks.)
+- [x] `docs/claude/README.md` doesn't route to `CLAUDE.md` for conventions.
+- [x] `index-roadmap.md` names future operators `KeyRange` and `IndexScan`;
   CLAUDE.md wants `Key_range`, `Index_scan`. *(checked)*
 
 ### Docs that restate (P12)

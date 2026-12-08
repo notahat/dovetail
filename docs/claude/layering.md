@@ -78,7 +78,7 @@ thin orchestration.
 | New scalar kind, or row/relation/expression concept | `core` |
 | New relational operator | `plan` (`Logical.t` and `Physical.t`), then `execution` (`eval_<op>.ml`), then `surface_*` if it has syntax |
 | New SQL or RA syntax (no new operator) | the relevant `surface_sql` / `surface_ra` (parser + ast + lower) |
-| New on-disk encoding, index, or catalog change | `storage`, with a new format version (`current_version` in `storage/format_version.ml`) |
+| New on-disk encoding, index, or catalog change | `storage`, with a new format version (`storage/format_version.mli`) |
 | New way to read or write a table's rows | `storage/table.mli`; operators in `execution` go through `Storage.Table`, not `Engine` maps |
 | New CLI flag, prompt, or output format | `frontend` |
 
@@ -97,7 +97,7 @@ own variants"). The compiler won't find:
 - the RA operator names, matched as strings in `Surface_ra.Lower`;
 - the RA type names, matched as strings in `Surface_ra.Parser`, which also
   lists them as reserved words;
-- whether a new scalar kind needs a new format version (`current_version` in `storage/format_version.ml`)
+- whether a new scalar kind needs a new format version (`storage/format_version.mli`)
   (`scalar.mli` says when);
 - the docs: the README, the tutorial, and the atlas's "Operators that do NOT
   exist" and "Limits & absences".

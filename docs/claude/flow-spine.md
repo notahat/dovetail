@@ -10,8 +10,9 @@ doc the way a line number does.
 
 ## The one function to read first
 
-`Frontend.Repl.process_query` (`lib/frontend/repl.mli`) is the table of
-contents for the whole journey:
+`process_query` in `lib/frontend/repl.ml` is the table of contents for the
+whole journey. It and the functions below are private to `repl.ml`, whose
+`.mli` exports only `run`, so read them in the `.ml`:
 
 - it calls `parse_and_lower` (parse + lower, stages 2–3) **before** any
   transaction is open;
@@ -29,14 +30,14 @@ whole spine wired together, instead of grepping it out of six libraries.
 
 | # | Stage | Entry point | In → Out |
 |---|---|---|---|
-| 1 | Read input | `Repl.run` loop, `read_rest_of_query` | terminal lines → one query |
+| 1 | Read input | `Repl.run` loop, `read_rest_of_query` (in `repl.ml`) | terminal lines → one query |
 | 2 | Parse | `Surface_{ra,sql}.Parser.parse` | `string` → surface `Ast.t` |
 | 3 | Lower | `Surface_{ra,sql}.Lower.lower` | `Ast.t` → `Plan.Logical.t` |
 | 4 | Pick transaction | `Plan.Logical.required_access` | `Logical.t` → `` `Read``/`` `Write`` |
 | 5 | Typecheck | `Plan.Typecheck.typecheck` | `Logical.t` → `Logical.t` \| error list |
 | 6 | Simplify, then translate | `Plan.Simplify.simplify`, `Plan.Translate.translate` | `Logical.t` → `Logical.t` → `Plan.Physical.t` |
 | 7 | Evaluate | `Execution.Eval.eval_read` / `eval_write` | `Physical.t` → `Term.t` (CPS) |
-| 8 | Render | `Repl.format_term` | `Term.t` → text |
+| 8 | Render | `format_term` (in `repl.ml`) | `Term.t` → text |
 
 `Plan.Prepare.prepare` runs stages 5 and 6 together. Stages 5–8 all run
 **inside the one transaction** opened at stage 4: rendering pulls the rows,
@@ -66,13 +67,14 @@ advance: a join, from RA's `join` or SQL's `JOIN ... ON` or `WHERE`, lowers to
 surface's mapping is listed in its `lower.mli` (`surface_sql/lower.mli`,
 `surface_ra/lower.mli`).
 
-**4. Pick transaction.** `required_access` walks the plan: any `Insert`,
-`Drop_table`, or `Create_table` ⇒ `` `Write``, else `` `Read``. The REPL
-uses this to open the right LMDB transaction *before* translating, so the
-access kind is fixed before any catalog read, and to pick the evaluator
-for stage 7: `Eval.eval_read` for read plans, `Eval.eval_write` for write plans.
-Only `eval_write` hands the write operators a write-typed transaction; a
-write operator reached through `eval_read` is an `assert false`.
+**4. Pick transaction.** `Plan.Logical.required_access` walks the plan and
+says whether it needs a write transaction; its header lists which operators
+do. The REPL uses this to open the right LMDB transaction *before*
+translating, so the access kind is fixed before any catalog read, and to
+pick the evaluator for stage 7: `Eval.eval_read` for read plans,
+`Eval.eval_write` for write plans. Only `eval_write` hands the write
+operators a write-typed transaction; a write operator reached through
+`eval_read` is an `assert false`.
 
 **5. Typecheck.** A SQL plan first goes through
 `Surface_sql.Optional_column_check`, which refuses an optional column in a
@@ -109,9 +111,9 @@ marked `Once`. The result
 is handed to the continuation as a `Term.t`, not returned. A subquery in a
 filter or join predicate re-enters the evaluator through `eval_in` in `eval.ml`,
 in a copy of the `Eval_context.t` with the current row pushed onto
-`enclosing`. It does that once per row, or, if `Translate` marked it `Once`,
-for the first row that needs it, and `Eval_expression` keeps the answer for
-the rest.
+`enclosing`. How often it runs depends on how `Translate` marked it
+(`Physical.runs`); `eval_expression.mli` gives the rules for each kind of
+subquery.
 
 - **Operator inventory:** the authoritative list is the `Physical.t`
   constructors (`lib/plan/physical.mli`), and `eval.ml` has one arm for each.

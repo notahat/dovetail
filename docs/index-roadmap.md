@@ -32,14 +32,14 @@ Candidates for making keys and indexes more capable, following the model in
    key. Storage keys rows by all their attributes, with an empty value. Needs
    RA's derived relations to be sets first, or a type with no key would claim
    a key its rows break (see "Sets and bags" below).
-5. **Range scans on the key.** A `KeyRange` physical operator that seeks a
+5. **Range scans on the key.** A `Key_range` physical operator that seeks a
    cursor to a lower bound and stops at an upper one, for `<`, `<=`, `>`, `>=`
    on the key, and for fixing a prefix of a composite key.
 6. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
    a way to drop one. Index definitions in the catalog; each index a
    subDB whose entries are the indexed attributes followed by the row's
    key. Insert maintains them; creating an index fills it; dropping a table
-   drops its indexes. An `IndexScan` operator (equality or range) followed by
+   drops its indexes. An `Index_scan` operator (equality or range) followed by
    key lookups; joins learn to probe an index. Shown in
    `--show-physical`, counted in `Work_counts`. Large.
 7. **Describing a table.** A way to see what `type` doesn't show: a table's

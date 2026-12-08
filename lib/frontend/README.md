@@ -9,7 +9,7 @@ sees all the others, because its job is to wire them together.
 - **`Repl`**: the read-eval-print loop. For each query it parses and lowers
   with the session's language, opens a read or write transaction, then
   typechecks, simplifies, translates, evaluates and prints inside it. Start
-  at `process_query`;
+  at `process_query` in `repl.ml`, which `repl.mli` keeps private;
   [`docs/claude/flow-spine.md`](../../docs/claude/flow-spine.md) walks the
   functions it calls.
 - **`Cli`**: command-line options, such as `--sql` and `--demo-data`.

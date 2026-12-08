@@ -106,8 +106,8 @@ type t =
           row, with no scan or storage involved. [attribute_values] carries the
           row's bindings in source order; each entry pairs an attribute
           reference (qualified [qualifier.name] or bare [name]) with its value.
-          The parser rejects duplicate qualified-name pairs, so the list is
-          unique. Sits at a plan's root only; the row's kind is derived eagerly
+          Lowering rejects a reference written twice, so the list has no
+          repeats. Sits at a plan's root only; the row's kind is derived eagerly
           from the values' scalar kinds and the references' qualifiers. Reports
           [`Read] from {!required_access}. *)
   | Relation_type_literal of Relation.kind
@@ -126,8 +126,10 @@ type t =
 
 val required_access : t -> [ `Read | `Write ]
 (** [required_access plan] walks [plan] and returns the strongest transaction
-    permission any operator in the tree needs. The REPL uses the result to
-    choose between {!Dovetail_storage.Engine.with_read_transaction} and
+    permission any operator in the tree needs: [`Write] if it has an [Insert],
+    [Create_table] or [Drop_table] anywhere, and [`Read] otherwise. The REPL
+    uses the result to choose between
+    {!Dovetail_storage.Engine.with_read_transaction} and
     {!Dovetail_storage.Engine.with_write_transaction} before translation, so a
     read-only query isn't unnecessarily serialised against LMDB's writer lock.
 *)

@@ -9,7 +9,9 @@
     check live elsewhere by design: structural checks each surface's [Lower] can
     make before a schema is in hand (relation-literal attribute names and arity)
     stay there, and checks that depend on runtime values rather than kinds (key
-    collisions on insert) stay in {!Eval}.
+    collisions on insert) happen during evaluation, where execution's
+    [Row_writer] words the error for a collision that [Storage.Table.insert]
+    reports.
 
     The walk learns what each operator's input yields from {!Plan_kind}, hands
     an insert's own checks to {!Insert_check} and the checks on a declared

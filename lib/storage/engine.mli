@@ -1,6 +1,6 @@
 (** LMDB environment, transactions, and named byte-keyed maps.
 
-    Storage is the thin layer above the [lmdb] package that fixes a single shape
+    [Engine] is the thin layer above the [lmdb] package that fixes a single shape
     for the rest of dovetail to talk against: every key and every value is a
     [string] of bytes. Encoding and decoding live above this layer. Kinds, rows,
     and the catalog do not appear here.
