@@ -27,6 +27,9 @@ still settling — refine this file as cases come up.
 - **Designing RA syntax.** Before changing the RA language (operators,
   syntax, output or error messages), read
   [`docs/language-principles.md`](docs/language-principles.md).
+- **Shaping code and docs for readers.** Before adding a concept, naming
+  a module, or writing or restructuring docs, read
+  [`docs/codebase-principles.md`](docs/codebase-principles.md).
 - **Designing keys, indexes or tables.** Before changing how keys, indexes
   or table declarations work, read [`docs/data-model.md`](docs/data-model.md).
 - **Navigating the code.** [`docs/claude/README.md`](docs/claude/README.md)
