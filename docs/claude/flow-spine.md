@@ -84,10 +84,10 @@ the shapes `Translate` recognises. It merges adjacent restricts and moves
 conjuncts into the sides of cross products and below projects and `as` (except
 directly over a table), using the same catalog snapshot as typecheck to find
 the columns there. `--show-logical` prints the plan from before typecheck, so it doesn't show
-this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*. Structural operators pass through, except that a `Project` expands any
+this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*.
+Structural operators pass through, except that a `Project` expands any
 `users.*` entry into single attributes, so a physical plan never holds one.
-The interesting work is the
-PK-aware rewrites:
+The interesting work is the PK-aware rewrites:
 - `Restrict(Scan, pk = K)` → `IndexLookup`, under a `Requalify` if the table
   is renamed
 - `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` when the join key

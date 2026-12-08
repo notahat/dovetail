@@ -20,8 +20,8 @@ to the same internal form:
   creates tables, inserts data, and queries it back.
 - **SQL**: a `SELECT ... FROM ... WHERE ...` surface. It is **experimental and
   very incomplete**: read-only, with inner and cross joins, column renames and
-  `users.*`, and none of the rest of SQL. It's
-  handy for a quick look at your data; RA is the surface to actually use.
+  `users.*`, and none of the rest of SQL. It's handy for a quick look at your
+  data; RA is the surface to actually use.
 
 ## Run it
 
@@ -90,9 +90,9 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.
-  There are no outer joins, ordering, grouping, aggregation or subqueries, and a `WHERE` can't use an
-  optional column, since SQL's `NULL` rules aren't supported. Creating tables
-  and inserting are RA-only.
+  There are no outer joins, ordering, grouping, aggregation or subqueries,
+  and a `WHERE` can't use an optional column, since SQL's `NULL` rules aren't
+  supported. Creating tables and inserting are RA-only.
 - **The on-disk format is not stable.** It's tied to the OCaml runtime and has
   no migration story, so treat a database as disposable: if the schema or a
   Dovetail version changes, start fresh.

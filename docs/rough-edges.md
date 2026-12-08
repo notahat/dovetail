@@ -50,7 +50,8 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## Error wording
 
-- An unknown table reports `scan:`, which isn't anything the user typed.
+- In RA, an unknown table reports `scan:`, which isn't anything the user
+  typed.
 - The indexed nested loop join's `join:` errors can come from a query with
   no `join` in it. Typecheck likely stops those cases first, which would
   make them preconditions rather than user errors.
@@ -67,6 +68,16 @@ it says otherwise. Remove an entry when it's fixed.
 - An alias on `users.*`, as in `SELECT users.* AS x`, reports "expected
   FROM" rather than saying `.*` can't be renamed.
 - RA's `project` can't take `users.*`, though the plan can carry it.
+- `Where_check` runs before typecheck and stops at its first error, so it
+  can hide a more basic one: `SELECT * FROM users, users WHERE phone < 'x'`
+  reports the optional `phone` under `where:` rather than the clashing
+  `users.id` under `from:`, and typecheck's other errors don't appear.
+- A `*` after a comma, as in `SELECT name, *` or `SELECT users.*, *`,
+  reports angstrom's own "satisfy: '*'".
+- `OUTER JOIN` reports "unexpected 'O'", where `LEFT JOIN` says it isn't
+  supported.
+- A doubled quote inside a string, as in `'it''s'`, is rejected by the
+  parser, though the prompt's line reader accepts it and waits for the `;`.
 - A `WHERE` that uses an optional column is refused, since SQL's `NULL`,
   `IS NULL` and three-valued logic aren't lowered onto `none` yet. Larger
   than the rest.
