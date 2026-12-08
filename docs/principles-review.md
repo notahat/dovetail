@@ -1,0 +1,327 @@
+# Review against the codebase principles
+
+A review of the code and docs against
+[`codebase-principles.md`](codebase-principles.md), run on 2026-12-08 by six
+fresh agents: the newcomer test from that doc's "Checking" section, plus
+audits of the prose docs, the `.mli` files (core, storage, plan; then the
+surfaces, execution, frontend and `bin/`), naming, and layering. The
+principle numbers below refer to that doc. Tick items off as they're fixed,
+and delete this file when the list is done.
+
+## What came back clean
+
+- The library dependencies in the dune files match `layering.md` exactly,
+  with no exceptions needed.
+- Every symbol the navigation docs name exists.
+- Every `lib/` module has an `.mli`; no `.ml` has doc comments.
+- No CamelCase constructors, no `env` or `txn`, no "no such" in errors.
+- Every `_` arm and `assert false` fits the `CLAUDE.md` rules.
+- Every TODO has a topic tag. No exported value is unused.
+- The newcomer answered all five sample questions correctly; `flow-spine.md`,
+  `layering.md` and the glossary routed them well.
+
+## Findings
+
+Ranked by cost to a newcomer.
+
+### 1. `~catalog` means two types (P8, P9)
+
+Flagged by four of the six reviewers.
+
+- [ ] `Typecheck`, `Simplify`, `Plan_kind`, `Prepare`, `Insert_check` and
+  `Optional_column_check` take `~catalog:Catalog.schema`. `Translate`,
+  `Physical.kind_of`, `Physical.inner_row_kind` and `Outer_references.find`
+  take `~catalog:(string -> Relation.kind option)`. Only a comment in
+  `prepare.ml` says why the function form exists.
+- [ ] `List.assoc_opt table_name catalog.relation_kinds` is repeated five
+  times (`typecheck.ml` three times, `plan_kind.ml`, `insert_check.ml`,
+  `prepare.ml`) because `Catalog` has no lookup.
+- Suggested fix: add `Catalog.find_kind`; label the two forms `~schema` and
+  `~find_table_kind`; rename the test helper `noop_catalog`.
+
+### 2. User-visible text missing from `.mli` files (P4)
+
+- [ ] The key-collision error, `<prefix>: row with key K already exists`, is
+  built in `row_writer.ml`, with prefixes from `eval_insert.ml` and
+  `eval_create_table.ml`. `row_writer.mli`, `eval_insert.mli` and
+  `eval.mli` say only "raises Failure on a key collision".
+- [ ] `row.mli`: the attribute-resolution errors (`unknown attribute "x"`,
+  `ambiguous: ...`, `no attribute "x"; qualify it ...`) are not stated, and
+  `Typecheck_error.render` passes them straight through.
+- [ ] `typecheck_error.mli`: about half the constructors don't give their
+  rendered text (`Insert_*`, `Compare_present_with_none`,
+  `None_needs_a_type`, `Default_*`, `Predicate_not_boolean`,
+  `Drop_table_unknown`, most `Create_table_*`), nor the `?? first` hint.
+- [ ] `cli.mli`: the default path `./dovetail-data` and the flag errors
+  (`duplicate --sql flag`, `unknown flag --x`, `multiple environment paths`).
+- [ ] `bin/main.ml`: exit codes, `~/.dovetail_history`, and the
+  incompatible-version message appear in no header or README.
+- [ ] `sql_table.mli`: `none` renders as an empty cell; `Int64?` columns are
+  right-aligned.
+- [ ] `surface_ra/lower.mli`: lists the failure categories but not the
+  prefix rule or fixed messages (`join: expected join(left, right, on:
+  predicate)`, `X: unknown function`, `X: expected N argument(s), got M`).
+  The list of RA operators can only be learned from `lower.ml` or the
+  tutorial.
+- [ ] `format_version.mli`: doesn't say `check_or_record` opens its own write
+  transaction, or where the version is stored and that the encoding can't
+  change.
+- [ ] `engine.mli`: how `open_environment` fails; what `close_environment`
+  does to live transactions.
+- [ ] `table.mli` `insert`: a row of the wrong length raises
+  `Invalid_argument`; values are not checked against the table's kind.
+- [ ] `physical.mli` and `logical.mli` `format`: the `subquery:` and
+  `subquery (same for every row):` lines aren't described.
+- [ ] `demo_data.mli`: doesn't name the tables it seeds or its failure
+  message; refers to the test module `Fixture`; speculates about a future
+  feature.
+
+### 3. Interfaces that contradict their code (P14)
+
+- [ ] `repl.mli` `run`: says only RA parse errors get a caret line (SQL ones
+  do too); says an error is one line (a query can print several typecheck
+  errors); says a bad query can't end the session (only `Failure` and
+  `Typecheck_failed` are caught). The `parse error: ` and `error: `
+  prefixes, which `Demo_data` matches on, are only in `.ml` comments.
+- [ ] `typecheck_error.mli:197`: the example `[() | create table foo]` isn't
+  RA, and `()` would hit a different error. `flow-spine.md` also says
+  `create table` and `drop table` for RA.
+- [ ] `eval_indexed_nested_loop_join.mli`: says the outer key must be
+  `Int64`; the code accepts `Int64?` and drops rows whose key is none.
+- [ ] `surface_sql/parser.mli` and `ast.mli`: say WHERE uses the same
+  expression language as RA; SQL has no `??`, `in`, `exists`, `only` or
+  none literal. Strings can't contain `'`, stated only in `parser.ml`.
+- [ ] `multi_line.mli` `is_unfinished_sql`: implies `''` escapes a quote; the
+  parser rejects it.
+- [ ] `simplify.mli`: "relations are sets", but projection keeps duplicates.
+- [ ] `term.mli` `Scalar_value`: lists the payloads without `None`.
+- [ ] `expression.mli` `comparison_operator` and `Compare`: say only `Bool`
+  is rejected by ordering operators, and that kinds must "agree"; optional
+  kinds are also rejected, and `Scalar.comparable` allows `T` against `T?`.
+- [ ] `typecheck.mli`: calls itself the single home for checks, then lists
+  checks elsewhere; says the catalog comes from "the read transaction".
+
+### 4. Docs that are false today (P11, P14)
+
+- [x] `lib/core/README.md:31`: "Used by all of them"; `surface_parsing`
+  doesn't use core.
+- [x] `docs/claude/atlas.md:19`: "the catalog's kind"; it's
+  `Catalog.schema` now.
+- [x] `atlas.md:61-62`: lists `Expression` as handled inline in `eval.ml`;
+  it goes to `Eval_expression.evaluate`.
+- [x] `atlas.md:64`: `table_access.ml` only counts key lookups, not rows
+  read.
+- [x] `docs/rough-edges.md:55-57`: the `join:` errors entry is fixed
+  (commit 10f4a66).
+- [x] `rough-edges.md:66-67`: quotes the old text of "expected a column name
+  after `.`".
+- [x] `README.md:111-113`, `docs/tutorial.md:337-338`,
+  `rough-edges.md:82-84`: say an optional column is refused only in SQL
+  `WHERE`; it's `WHERE` or `ON`.
+- [x] `flow-spine.md:109-110`: "nothing is materialized except join inner
+  inputs"; `Row_writer.read_every_row`, `Subquery_values` and `Once`
+  subqueries also hold rows.
+- [x] `flow-spine.md:42-44`: "Stages 5–7" run inside the transaction;
+  rendering (stage 8) does too.
+- [x] `docs/claude/README.md:24-27`, `flow-spine.md:25-27` and
+  `lib/frontend/README.md:11-12` disagree on how many functions wire the
+  pipeline. Let `flow-spine.md` own it.
+- [x] `logical.mli`: "leaving room for a SQL front end"; there is one.
+  Also says `Translate` "lowers", which the glossary keeps for `Lower`.
+- [x] `docs/index-roadmap.md`: "draft, not yet reviewed", "its own plan" and
+  other plan wording; "principle 9" doesn't say which doc.
+- [x] `test/integration/test_documentation.ml` header mentions "RA design and
+  plan docs" that no longer exist.
+
+### 5. Half-finished `Index_lookup` to `Key_lookup` rename (P8, P10, P11)
+
+- [x] `translate.mli:24` and `translate.ml:22,117,168`: "an [Key_lookup]".
+- [x] `logical.mli:27` `Scan`: "full-scan, index-scan, and so on"; the
+  choice is `Full_scan` or `Key_lookup`.
+- [x] `physical.mli` overview: "index lookups".
+- [x] `lib/execution/README.md:22-23` and `atlas.md:152`: "used an index",
+  "only indexes that case".
+- [ ] `Indexed_nested_loop_join` is named for indexes that don't exist; the
+  glossary note explaining it is what P10 says to replace with a rename.
+  See decisions.
+
+### 6. Error strings that break the `CLAUDE.md` rules (P9)
+
+- [ ] Parser tokens not in backticks: RA `expected true, false or none`,
+  `"expected %s"`, and `%S is a reserved word` (both parsers); SQL
+  `expected FROM`, `expected * or a column name`, `expected an alias after
+  AS`, `LEFT JOIN isn't supported`. Update the examples in both
+  `parser.mli` files to match.
+- [ ] `typecheck_error.ml`: `restrict: id is int64, which is never none ...`
+  doesn't quote the attribute or backtick `none`; `ordering operator < ...`
+  doesn't backtick `<`; the `?? first` hint and `the left side of ?? is
+  none` don't backtick `??`. The tutorial and tests lock these in.
+- [ ] `engine.ml:22,24`: `Storage.Engine:` should be `Engine.<function>:`.
+  These reach users ("the database is full"), so also soften the storage
+  README's "No user-facing errors".
+- [ ] `demo_data.ml:71`: `Demo_data:` has no function name.
+- [ ] `Table.drop: %S does not exist` and `Engine.drop_map: subDB %S does
+  not exist`: use "unknown".
+- [ ] `row.ml:135`: `no attribute %S; qualify it ...` should be `unknown
+  attribute %S; ...`.
+- [ ] `cli.ml`: flag errors have no prefix.
+- [ ] A repeated attribute is worded five ways: `duplicate attribute %S`,
+  `two attributes named %S`, `attribute %S appears twice`, `key attribute
+  %S appears twice`, `collision on %S`. An undeclared key attribute is
+  worded two ways (`is not in the type`, `not in attribute list`); both
+  should be `unknown key attribute %S`.
+
+### 7. Names (P7, P8, P10)
+
+- [ ] "heading" means a relation literal's heading and `Frontend.Heading`'s
+  section titles (`== Result ==`).
+- [ ] "key" covers relation keys, hash-join attributes
+  (`Hash_join.left_key_reference`, `Eval_hash_join.resolve_key_position`)
+  and LMDB keys (`Engine.put ~key`).
+- [ ] The user-facing operator label has five names: `written_as`,
+  `operator`, `function_name`, `context`, `error_prefix`.
+- [ ] About 16 `Typecheck_error` fields are `attribute : string` or
+  `attributes : string list`; they hold names, so `attribute_name`.
+- [ ] `Expression.Attribute`, `Expression.attributes` and
+  `map_attributes` hold attribute references. The constructor's doc also
+  misstates when the qualifier is set.
+- [ ] "subDB", "sub-database" and "map" for one LMDB thing; "sub-database"
+  reaches a user error in `Table.find`.
+- [ ] "environment", "database" and "directory" for the user's data store
+  (`cli.ml`, `bin/main.ml`, `Engine`, README).
+- [ ] "pipeline" means the RA `|` chain, the query stages, and eval's
+  streaming. `logical.mli` says "a pipeline's root" where `physical.mli`
+  says "a plan's root".
+- [ ] "refinement" and "constraint" for one concept in `relation.mli`.
+- [ ] "IR" in `surface_sql/lower.mli`, `repl.mli`, `eval.mli`; elsewhere
+  "logical plan".
+- [ ] `Ast.table_reference` (SQL: a FROM entry) vs RA `Lower`'s "table
+  reference" (a bare name for `insert`, `create`, `drop`).
+- [ ] Smaller: `Drop_table_unknown` vs `Scan_unknown_table`; joins use
+  `left`/`right` except `Indexed_nested_loop_join`'s `outer`/`inner_*`;
+  `Project`'s `attributes` field holds entries or items; write results are
+  `insert_count`, `created`, `dropped`; `Row.format_attribute_*` return
+  strings while every other `format` is a printer; `env` in two test
+  labels; "catalog cursor order" vs "byte-sorted by table name".
+- [ ] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
+  join attribute vs key, `written_as`, environment vs database.
+
+### 8. Placement and modules (P3, P7)
+
+- [ ] `eval_type_op.ml` `row_kind_of` and `expression_kind` work out static
+  kinds in execution, parallel to `Physical.kind_of` and
+  `Plan_kind.expression_kind`. `TODO(kind-of-uniform)` admits it; the
+  `.mli` doesn't say why.
+- [ ] `Eval_requalify` exports `requalify_row_kind` and
+  `requalify_relation_kind` for its siblings, so an operator module doubles
+  as a kind helper.
+- [ ] `Physical.kind_of` uses `failwith` for cases typecheck rules out;
+  `assert false` elsewhere.
+- [ ] `multi_line.ml` redefines `is_whitespace`; use `Lexical.is_whitespace`.
+- [ ] `lib/execution/README.md`: "one module per physical operator" isn't
+  true (`Relation_type_literal`, `Row_type_literal` inline;
+  `Cross_product` shares `Eval_nested_loop_join`), and `Sub_plan_evaluator`
+  and `Continuation_syntax` aren't mentioned.
+- [ ] `Frontend.Sql_table` prints SQL results, while RA's printer lives in
+  `surface_ra`. Move it, or say why in `layering.md`.
+- [ ] `Plan_kind.has_same_attribute` is a row-kind predicate; it belongs in
+  `Row`.
+- [ ] `Relation_kind_check.check_relation_literal` also checks cell values
+  and repeated keys, more than the module's overview says.
+- [ ] `Plan.Typecheck.render` and `error` only forward to `Typecheck_error`;
+  the atlas names one, `repl.ml` uses the other.
+- [ ] `Projection.entries_of_references` is used only by tests.
+- [ ] `lib/plan/README.md` doesn't mention `Outer_references`,
+  `Projection` or `Result_kind`.
+- [ ] `Repl.run ?show_physical` also turns on work counts.
+
+### 9. Routing and docs that restate (P12, P13)
+
+- [ ] `README.md` links only the tutorial, `rough-edges.md` and
+  `dev/README.md`. Nothing routes a human to `docs/claude/`, the library
+  READMEs or the principles docs.
+- [ ] `docs/claude/README.md`'s table has no row for "why is it like this?"
+  (`data-model.md`, `language-principles.md`, `codebase-principles.md`).
+- [ ] No atlas row for key-collision enforcement (`Table.insert`,
+  `Row_writer`).
+- [ ] `layering.md:98-105` copies the alias rules from `CLAUDE.md`,
+  incompletely. Replace with a pointer.
+- [ ] `flow-spine.md` stages 3 and 6 and `atlas.md:71-75` restate the
+  lowering and Simplify's rewrites. Route to the `.mli` files.
+- [ ] `atlas.md:64-69` copies the execution directory listing; point at the
+  execution README.
+- [ ] `lib/surface_sql/README.md:21-25` restates the parser overview.
+- [ ] `lib/surface_parsing/README.md:11-13` lists each `Lexical` value.
+- [ ] `atlas.md` and `glossary.md:13` cite `.ml` paths; cite the `.mli`.
+- [ ] `atlas.md:157`, `layering.md:80,93` name
+  `Format_version.current_version`, which the `.mli` doesn't export.
+- [ ] Untested examples: `language-principles.md:14,26-28,46-48` (including
+  a claim that a query "is an error"), and inline queries in
+  `tutorial.md:133,136,229-230,305-308`.
+
+### 10. Tests
+
+- [ ] `test/storage/test_storage.ml` only tests `Engine`; rename to
+  `test_engine.ml`.
+- [ ] `test_storage.ml`, `test_encoding.ml`, `test_row_codec.ml` alias
+  `Dovetail_storage` instead of opening it.
+- [ ] `test/surface_ra/test_lower.ml` (9 places) and
+  `test/storage/test_format_version.ml:70` spell out `Dovetail_core.`
+  instead of opening it; `test_translate.ml`, `test_physical_kind_of.ml`
+  and `test_logical.ml` prefix it redundantly. `sql_table.mli:15` and
+  `printer.mli:39` do the same in lib.
+- [ ] `fun dir ->` in 14 places across 10 test files;
+  `with_literal_relation f` in `test_eval_relation_literal.ml:26`.
+- [ ] `test/plan/test_typecheck.ml:36` mentions "this slice".
+- [ ] `with_environment_and_transaction` is copied in
+  `test_eval_requalify.ml`, `test_eval_row_literal.ml` and
+  `test_eval_type_literal.ml`; move it to `test/helpers`.
+- [ ] `Alcotest.run` suite names are inconsistent
+  (`"Optional_column_check"`, `"eval create_table"`, `"eval_insert"`).
+
+## Decisions
+
+- **Unwritten rules (P6).** The code follows these, and `CLAUDE.md` doesn't
+  say them. Recommendation: add the first five.
+  - Tests also `open Test_helpers`.
+  - Within a library, open a sibling only for its constructors or binding
+    operators (`open Typecheck_error`, `open Continuation_syntax`).
+  - Each test file opens with `(** Tests for [M]. *)`; test files are named
+    for the module, operator or rewrite they exercise, and helper modules
+    are tested through their callers.
+  - An `eval_<x>` module evaluates plan node `<x>` via `val evaluate`.
+    (`Eval_context` would then need a new name.)
+  - A precondition the upstream layer guarantees is a `Pre:` paragraph in
+    the `.mli`, enforced with `assert false`.
+  - `open Dovetail_core` comes before library aliases.
+- **`Catalog.schema` instead of `Catalog.t`.** Either state the exception in
+  `CLAUDE.md` and the `.mli`, or rename to `t`. Recommendation: state it;
+  "schema" is the word a database person knows.
+- **`failwith` vs `invalid_arg` for database state.** `Table.create`,
+  `Table.drop`, `Engine.delete` and `Engine.drop_map` raise `invalid_arg`
+  for "already exists" and "does not exist". Either switch them, or widen
+  the rule to cover caller-checked state. Recommendation: widen the rule.
+- **`type` in code identifiers that name user syntax.**
+  `Relation_type_literal`, `Row_type_literal`, `Ast.Row_type`,
+  `attribute_type`, `None_needs_a_type`. Either rename to `kind` or add the
+  exception to `CLAUDE.md`. Recommendation: add the exception; these name
+  syntax the user writes.
+- **Renames.** Each is optional.
+  - `Indexed_nested_loop_join` to `Key_lookup_join`.
+  - `Type_op` and `Eval_type_op` to `Type_of` (`op` abbreviates).
+  - `Result_kind` to `Command_result_kind` (it only covers writes).
+  - `Repl.translate_in` to `prepare_in` (it prepares).
+  - `Frontend.Heading` to `Section_title`.
+  - `Hash_join` key fields to `left_join_reference` and
+    `right_join_reference`.
+- **One name for the user-facing operator label** (section 7). Choose
+  among `written_as`, `operator`, `function_name`, `context` and
+  `error_prefix`. Recommendation: `written_as`.
+
+## Suggested order
+
+1. Stale docs and comments: sections 4 and 5. Mechanical.
+2. `Catalog.find_kind` and the two `~catalog` labels: section 1.
+3. `.mli` completeness and contradictions: sections 2 and 3.
+4. Error strings: section 6. Needs test and tutorial updates.
+5. The rest after the decisions above.
