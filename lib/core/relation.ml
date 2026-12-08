@@ -85,22 +85,23 @@ let assemble_row (kind : kind) ~primary_key_values ~non_primary_key_values =
          "Relation.assemble_row: expected %d non-primary-key value(s), got %d"
          expected_non_primary_key_count
          (List.length non_primary_key_values));
-  let non_primary_key_remaining = ref non_primary_key_values in
-  let take_non_primary_key () =
-    match !non_primary_key_remaining with
-    (* The length check above guarantees one value per non-PK field, so the
-       list cannot be exhausted before [value_at] stops asking. *)
-    | [] -> assert false
-    | head :: rest ->
-        non_primary_key_remaining := rest;
-        head
-  in
   let primary_key_values_by_position =
     List.combine primary_key_positions primary_key_values
   in
-  let value_at position =
-    match List.assoc_opt position primary_key_values_by_position with
-    | Some value -> value
-    | None -> take_non_primary_key ()
+  let field_count = List.length kind.row_kind in
+  (* The values from [position] on, taking each non-key one in turn from
+     [non_primary_key_values]. *)
+  let rec values_from position non_primary_key_values =
+    if position = field_count then []
+    else
+      match
+        ( List.assoc_opt position primary_key_values_by_position,
+          non_primary_key_values )
+      with
+      | Some value, _ ->
+          value :: values_from (position + 1) non_primary_key_values
+      | None, value :: rest -> value :: values_from (position + 1) rest
+      (* The length check above gives one value per non-key field. *)
+      | None, [] -> assert false
   in
-  Array.init (List.length kind.row_kind) value_at
+  Array.of_list (values_from 0 non_primary_key_values)

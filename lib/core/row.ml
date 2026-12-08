@@ -76,26 +76,22 @@ let find_field (row_kind : kind) reference =
             field.qualifier = Some required_qualifier)
           name_matches
   in
-  match matching with
-  | [ result ] -> Ok result
-  | [] -> Error (unknown_attribute_message reference)
-  | _ :: _ :: _ -> (
-      match reference.qualifier with
-      | Some _ ->
-          (* A qualifier+name combination is unique within any row kind we
-             construct: scans tag every field with the table's qualifier,
-             cross-product/join preserve the input qualifiers, and typecheck
-             rejects a cross product whose sides share a column. Hitting this
-             arm means an upstream operator produced a row kind that breaks
-             that invariant. *)
-          assert false
-      | None ->
-          let qualified_names =
-            List.map
-              (fun (_position, field) -> format_field_name field)
-              matching
-          in
-          Error ("ambiguous: " ^ String.concat " or " qualified_names))
+  match (matching, reference.qualifier) with
+  | [ result ], _ -> Ok result
+  | [], _ -> Error (unknown_attribute_message reference)
+  | _ :: _ :: _, Some _ ->
+      (* A qualifier+name combination is unique within any row kind we
+         construct: scans tag every field with the table's qualifier,
+         cross-product/join preserve the input qualifiers, and typecheck
+         rejects a cross product whose sides share a column. Hitting this
+         arm means an upstream operator produced a row kind that breaks
+         that invariant. *)
+      assert false
+  | _ :: _ :: _, None ->
+      let qualified_names =
+        List.map (fun (_position, field) -> format_field_name field) matching
+      in
+      Error ("ambiguous: " ^ String.concat " or " qualified_names)
 
 type scoped_field = { depth : int; position : int; field : field }
 

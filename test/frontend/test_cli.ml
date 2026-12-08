@@ -195,6 +195,13 @@ let test_help_is_not_asked_for_without_the_flag () =
     "no help" false
     (Cli.asks_for_help [ "--sql"; "/tmp/example" ])
 
+let test_usage_names_every_flag_and_the_path () =
+  Alcotest.(check string)
+    "usage"
+    "usage: dovetail [--help] [--show-logical] [--show-physical] [--demo-data] \
+     [--sql] [environment-path]"
+    (Cli.usage ~program_name:"dovetail")
+
 let () =
   Alcotest.run "cli"
     [
@@ -246,5 +253,10 @@ let () =
             test_help_is_asked_for_anywhere_in_the_arguments;
           Alcotest.test_case "no --help doesn't ask for help" `Quick
             test_help_is_not_asked_for_without_the_flag;
+        ] );
+      ( "usage",
+        [
+          Alcotest.test_case "names every flag and the path" `Quick
+            test_usage_names_every_flag_and_the_path;
         ] );
     ]

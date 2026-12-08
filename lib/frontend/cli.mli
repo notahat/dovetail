@@ -28,25 +28,11 @@ val default_environment_path : string
 (** Path used when no positional argument is supplied: a subdirectory of the
     working directory, lazily created by [Storage]. *)
 
-val show_logical_flag : string
-(** The literal flag string [--show-logical], exposed so callers and tests don't
-    have to restate it. *)
-
-val show_physical_flag : string
-(** The literal flag string [--show-physical], exposed so callers and tests
-    don't have to restate it. *)
-
-val demo_data_flag : string
-(** The literal flag string [--demo-data], exposed so the binary's usage line
-    can render it without restating the spelling. *)
-
-val sql_flag : string
-(** The literal flag string [--sql], exposed so the binary's usage line can
-    render it without restating the spelling. *)
-
-val help_flag : string
-(** The literal flag string [--help], exposed so the binary's usage line can
-    render it without restating the spelling. *)
+val usage : program_name:string -> string
+(** [usage ~program_name] is the one-line usage message naming every flag, as in
+    [usage: dovetail [--help] [--show-logical] ... [environment-path]].
+    [program_name] is how the binary was invoked, [argv.(0)]. No trailing
+    newline. *)
 
 val asks_for_help : string list -> bool
 (** [asks_for_help arguments] is whether [--help] appears anywhere in
