@@ -26,7 +26,11 @@
     of expected output is the marker, the comparator only checks that actual
     output begins with the lines preceding the marker -- anything that follows
     in actual is accepted. This lets the doc show the first few rows of a long
-    table without committing to verify the whole thing. *)
+    table without committing to verify the whole thing.
+
+    Inline code in prose that is a whole pipeline, such as [`users | type`], is
+    an inline query. It has no expected output, and may name tables a session
+    never creates, so it is only checked for its syntax, by its caller. *)
 
 module Frontend = Dovetail_frontend
 
@@ -376,3 +380,114 @@ let format_error ~markdown_path error =
      %s"
     markdown_path error.block_starts_at_line error.query.source
     error.query.expected_output error.actual_output
+
+(* === Inline queries === *)
+
+type inline_query = { starts_at_line : int; source : string }
+(** An RA pipeline written as inline code in prose, such as [`users | type`],
+    with the line its span starts on. *)
+
+(** [markdown]'s paragraphs outside fenced blocks, each as the line it starts on
+    and its lines joined by line breaks. A blank line ends a paragraph, and
+    inline code never runs past one. *)
+let paragraphs markdown =
+  let finish current paragraphs =
+    match current with
+    | None -> paragraphs
+    | Some (starts_at_line, lines_reversed) ->
+        (starts_at_line, String.concat "\n" (List.rev lines_reversed))
+        :: paragraphs
+  in
+  let process_line (is_in_fence, current, paragraphs) (line_index, line) =
+    if is_fence line then (not is_in_fence, None, finish current paragraphs)
+    else if is_in_fence then (true, None, paragraphs)
+    else if String.trim line = "" then (false, None, finish current paragraphs)
+    else
+      match current with
+      | None -> (false, Some (line_index + 1, [ line ]), paragraphs)
+      | Some (starts_at_line, lines_reversed) ->
+          (false, Some (starts_at_line, line :: lines_reversed), paragraphs)
+  in
+  let numbered_lines =
+    List.mapi (fun index line -> (index, line)) (split_lines markdown)
+  in
+  let _is_in_fence, current, paragraphs =
+    List.fold_left process_line (false, None, []) numbered_lines
+  in
+  List.rev (finish current paragraphs)
+
+(** How many backticks in a row start at [position] in [text]. *)
+let backtick_run_length text position =
+  let rec count length =
+    if position + length < String.length text && text.[position + length] = '`'
+    then count (length + 1)
+    else length
+  in
+  count 0
+
+(** Where the next run of exactly [length] backticks starts in [text], at or
+    after [from], or [None]. A longer or shorter run doesn't close a span. *)
+let find_closing_run text ~from ~length =
+  let rec scan position =
+    if position >= String.length text then None
+    else if text.[position] <> '`' then scan (position + 1)
+    else
+      let run_length = backtick_run_length text position in
+      if run_length = length then Some position else scan (position + run_length)
+  in
+  scan from
+
+(** [text]'s inline code spans, each as the offset it starts at and its
+    contents. As in CommonMark, a span opened by a run of backticks ends at the
+    next run of the same length, and a run with no match is plain text. *)
+let code_spans text =
+  let rec scan position =
+    if position >= String.length text then []
+    else if text.[position] <> '`' then scan (position + 1)
+    else
+      let length = backtick_run_length text position in
+      let contents_start = position + length in
+      match find_closing_run text ~from:contents_start ~length with
+      | None -> scan contents_start
+      | Some closing ->
+          (position, String.sub text contents_start (closing - contents_start))
+          :: scan (closing + length)
+  in
+  scan 0
+
+(** [contents] of a code span as one line, read as CommonMark renders it: a line
+    break becomes a space, and surrounding spaces are dropped. *)
+let span_source contents =
+  String.trim
+    (String.map (fun char -> if char = '\n' then ' ' else char) contents)
+
+(** Whether [source] is a whole pipeline: it has a [|] with spaces around it,
+    and no [...] or […] standing for a part left out. *)
+let is_whole_pipeline source =
+  let contains needle = find_substring needle source ~from:0 <> None in
+  contains " | " && (not (contains "...")) && not (contains "\u{2026}")
+
+(** The number of line breaks in [text] before [offset]. *)
+let line_breaks_before text offset =
+  String.fold_left
+    (fun count char -> if char = '\n' then count + 1 else count)
+    0 (String.sub text 0 offset)
+
+(** [markdown]'s inline queries, in order: every inline code span outside a
+    fenced block that is a whole pipeline. Inline code is otherwise mostly
+    names, such as [`project`], which this leaves out. *)
+let extract_inline_queries markdown =
+  List.concat_map
+    (fun (starts_at_line, text) ->
+      List.filter_map
+        (fun (offset, contents) ->
+          let source = span_source contents in
+          if is_whole_pipeline source then
+            Some
+              {
+                starts_at_line = starts_at_line + line_breaks_before text offset;
+                source;
+              }
+          else None)
+        (code_spans text))
+    (paragraphs markdown)

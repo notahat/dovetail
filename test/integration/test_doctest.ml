@@ -290,6 +290,47 @@ this is deliberately wrong
            %s"
           error.actual_output
 
+(** Assert [markdown]'s inline queries are [expected], as
+    [(starts_at_line, source)] pairs. *)
+let check_inline_queries ~expected markdown =
+  Alcotest.(check (list (pair int string)))
+    "inline queries" expected
+    (List.map
+       (fun (inline_query : Doctest.inline_query) ->
+         (inline_query.starts_at_line, inline_query.source))
+       (Doctest.extract_inline_queries markdown))
+
+let test_inline_pipeline_in_prose_is_extracted () =
+  check_inline_queries
+    ~expected:[ (3, "users | type") ]
+    "Intro.\n\nA query such as `users | type` gives a type.\n"
+
+let test_inline_code_without_a_pipeline_is_ignored () =
+  check_inline_queries ~expected:[]
+    "Use `project`, or `Int64|String|Bool` in code.\n"
+
+let test_inline_pipeline_wrapping_across_lines_is_joined () =
+  check_inline_queries
+    ~expected:[ (1, "users | where id = 1") ]
+    "Try `users |\nwhere id = 1` now.\n"
+
+let test_inline_code_in_a_fenced_block_is_ignored () =
+  check_inline_queries ~expected:[]
+    "```\nthe `users | type` here is in a block\n```\n"
+
+let test_inline_fragment_with_an_ellipsis_is_skipped () =
+  check_inline_queries ~expected:[]
+    "Write `(users as u) | ...` or `x | …` for the rest.\n"
+
+let test_span_opened_by_two_backticks_ends_at_the_next_two () =
+  check_inline_queries
+    ~expected:[ (1, "a | `b`") ]
+    "A span ``a | `b` `` holds a backtick.\n"
+
+let test_inline_code_never_spans_a_paragraph_break () =
+  check_inline_queries ~expected:[]
+    "An odd ` backtick.\n\nThen | a pipe ` later.\n"
+
 let () =
   Alcotest.run "doctest"
     [
@@ -312,6 +353,25 @@ let () =
             test_each_block_carries_its_own_surface;
           Alcotest.test_case "lines starting with .. join the query" `Quick
             test_continuation_lines_join_the_query;
+        ] );
+      ( "inline queries",
+        [
+          Alcotest.test_case "an inline pipeline in prose is extracted" `Quick
+            test_inline_pipeline_in_prose_is_extracted;
+          Alcotest.test_case "inline code without a pipeline is ignored" `Quick
+            test_inline_code_without_a_pipeline_is_ignored;
+          Alcotest.test_case
+            "an inline pipeline wrapping across lines is joined" `Quick
+            test_inline_pipeline_wrapping_across_lines_is_joined;
+          Alcotest.test_case "inline code in a fenced block is ignored" `Quick
+            test_inline_code_in_a_fenced_block_is_ignored;
+          Alcotest.test_case "an inline fragment with an ellipsis is skipped"
+            `Quick test_inline_fragment_with_an_ellipsis_is_skipped;
+          Alcotest.test_case
+            "a span opened by two backticks ends at the next two" `Quick
+            test_span_opened_by_two_backticks_ends_at_the_next_two;
+          Alcotest.test_case "inline code never spans a paragraph break" `Quick
+            test_inline_code_never_spans_a_paragraph_break;
         ] );
       ( "verifier",
         [
