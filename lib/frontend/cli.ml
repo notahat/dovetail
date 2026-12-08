@@ -41,13 +41,14 @@ let parse arguments =
     | argument :: rest -> (
         match List.assoc_opt argument option_flags with
         | Some _ when List.mem argument seen_flags ->
-            Error (Printf.sprintf "duplicate flag `%s`" argument)
+            Error (Printf.sprintf "dovetail: duplicate flag `%s`" argument)
         | Some set_option ->
             walk (set_option options) ~seen_flags:(argument :: seen_flags)
               ~is_path_given rest
         | None when String.starts_with ~prefix:"-" argument ->
-            Error (Printf.sprintf "unknown flag `%s`" argument)
-        | None when is_path_given -> Error "multiple environment paths"
+            Error (Printf.sprintf "dovetail: unknown flag `%s`" argument)
+        | None when is_path_given ->
+            Error "dovetail: multiple environment paths"
         | None ->
             walk
               { options with environment_path = argument }

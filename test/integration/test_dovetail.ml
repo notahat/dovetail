@@ -717,7 +717,7 @@ let test_unknown_flag_exits_without_creating_a_database () =
   Alcotest.(check bool) "exit code 2" true (status = Unix.WEXITED 2);
   Alcotest.(check bool)
     "names the flag" true
-    (contains_substring stderr_text "unknown flag `--sqll`");
+    (contains_substring stderr_text "dovetail: unknown flag `--sqll`");
   Alcotest.(check bool)
     "no database created" false
     (Sys.file_exists environment_path)

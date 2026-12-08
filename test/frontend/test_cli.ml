@@ -84,11 +84,12 @@ let test_path_then_flag_sets_both () =
     [ "/tmp/example"; "--show-physical" ]
 
 let test_duplicate_flag_is_rejected () =
-  check_parse_error ~label:"duplicate flag" "duplicate flag `--show-physical`"
+  check_parse_error ~label:"duplicate flag"
+    "dovetail: duplicate flag `--show-physical`"
     [ "--show-physical"; "--show-physical" ]
 
 let test_multiple_paths_are_rejected () =
-  check_parse_error ~label:"two paths" "multiple environment paths"
+  check_parse_error ~label:"two paths" "dovetail: multiple environment paths"
     [ "/tmp/one"; "/tmp/two" ]
 
 let test_demo_data_alone_sets_the_flag () =
@@ -114,7 +115,8 @@ let test_demo_data_combines_with_show_physical_and_path () =
     [ "--demo-data"; "--show-physical"; "/tmp/example" ]
 
 let test_duplicate_demo_data_is_rejected () =
-  check_parse_error ~label:"duplicate demo-data" "duplicate flag `--demo-data`"
+  check_parse_error ~label:"duplicate demo-data"
+    "dovetail: duplicate flag `--demo-data`"
     [ "--demo-data"; "--demo-data" ]
 
 let test_show_logical_alone_sets_the_flag () =
@@ -141,7 +143,7 @@ let test_show_logical_combines_with_path () =
 
 let test_duplicate_show_logical_is_rejected () =
   check_parse_error ~label:"duplicate show-logical"
-    "duplicate flag `--show-logical`"
+    "dovetail: duplicate flag `--show-logical`"
     [ "--show-logical"; "--show-logical" ]
 
 let test_show_logical_and_show_physical_compose () =
@@ -178,11 +180,11 @@ let test_sql_combines_with_other_flags_and_path () =
     [ "--sql"; "--show-logical"; "--demo-data"; "/tmp/example" ]
 
 let test_duplicate_sql_is_rejected () =
-  check_parse_error ~label:"duplicate sql" "duplicate flag `--sql`"
+  check_parse_error ~label:"duplicate sql" "dovetail: duplicate flag `--sql`"
     [ "--sql"; "--sql" ]
 
 let test_unknown_flag_is_rejected () =
-  check_parse_error ~label:"unknown flag" "unknown flag `--sqll`"
+  check_parse_error ~label:"unknown flag" "dovetail: unknown flag `--sqll`"
     [ "--sqll"; "/tmp/example" ]
 
 let test_help_is_asked_for_anywhere_in_the_arguments () =

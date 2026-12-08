@@ -164,7 +164,7 @@ Flagged by four of the six reviewers.
   not exist`: use "unknown".
 - [x] `row.ml:135`: `no attribute %S; qualify it ...` should be `unknown
   attribute %S; ...`.
-- [ ] `cli.ml`: flag errors have no prefix. (Flags are now in backticks;
+- [x] `cli.ml`: flag errors have no prefix. (Flags are now in backticks;
   the prefix is a decision below.)
 - [x] A repeated attribute is worded five ways: `duplicate attribute %S`,
   `two attributes named %S`, `attribute %S appears twice`, `key attribute
@@ -284,7 +284,7 @@ Flagged by four of the six reviewers.
 
 Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 
-- [ ] **Unwritten rules (P6).** Add to `CLAUDE.md`:
+- [x] **Unwritten rules (P6).** Add to `CLAUDE.md`:
   - Tests also `open Test_helpers`; each test file opens with
     `(** Tests for [M]. *)`; test files are named for the module, operator
     or rewrite they exercise, and helper modules are tested through their
@@ -299,13 +299,13 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 - [x] **`Catalog.schema` instead of `Catalog.t`.** The module is now
   `Schema`, its type `Schema.t`, and the label `~schema`. "Catalog" means
   only storage's subDB.
-- [ ] **`failwith` vs `invalid_arg` for database state.** Widen the rule in
+- [x] **`failwith` vs `invalid_arg` for database state.** Widen the rule in
   `CLAUDE.md`: `invalid_arg` also covers a state precondition the caller
   should have checked first, as typecheck does before `create` and `drop`.
   The code stays.
-- [ ] **A prefix for command-line errors.** Use `dovetail:`, as in
+- [x] **A prefix for command-line errors.** Use `dovetail:`, as in
   ``dovetail: unknown flag `--x` ``, and say so in `CLAUDE.md`.
-- [ ] **`type` in code identifiers that name user syntax.** Allowed:
+- [x] **`type` in code identifiers that name user syntax.** Allowed:
   `CLAUDE.md` gains the exception (`Relation_type_literal`,
   `Row_type_literal`, `Ast.Row_type`, `attribute_type`,
   `None_needs_a_type`). No code changes.
@@ -330,7 +330,7 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 2. [x] `Catalog.find_kind` and the two `~catalog` labels: section 1.
 3. [x] `.mli` completeness and contradictions: sections 2 and 3.
 4. [x] Error strings: section 6. Needs test and tutorial updates.
-5. `CLAUDE.md` rules from the decisions, with the `dovetail:` prefix for
+5. [x] `CLAUDE.md` rules from the decisions, with the `dovetail:` prefix for
    command-line errors.
 6. The six renames, one commit each.
 7. `written_as` for the operator label.

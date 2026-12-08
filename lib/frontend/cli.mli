@@ -43,7 +43,7 @@ val asks_for_help : string list -> bool
 val parse : string list -> (options, string) result
 (** [parse arguments] walks [arguments] -- the argv list with the program name
     already stripped -- and returns either the parsed {!options} or a short
-    error string naming the offending input: [duplicate flag `--sql`],
-    [unknown flag `--x`] or [multiple environment paths]. The caller is
-    responsible for rendering the usage message and choosing the exit code; this
-    module only decides what the arguments mean. *)
+    error string naming the offending input: [dovetail: duplicate flag `--sql`],
+    [dovetail: unknown flag `--x`] or [dovetail: multiple environment paths].
+    The caller is responsible for rendering the usage message and choosing the
+    exit code; this module only decides what the arguments mean. *)

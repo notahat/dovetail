@@ -100,6 +100,11 @@ Apply the split deliberately:
   pointing at OCaml identifiers and use `type` for user-facing concepts —
   the glossary's "kind vs type" entry is the canonical example.
 
+One exception: an identifier that names syntax the user writes may
+say `type`, because the syntax does. A row type literal is
+`Row_type_literal`, and the AST's `Ast.Row_type` and `attribute_type`,
+and `Typecheck_error.None_needs_a_type`, keep the user's word.
+
 When introducing a new module or value at this rung, follow the
 existing code convention (`kind` / `value` / `t`). When writing a new
 user-facing string, pick `type`. If a piece of prose lives in both
@@ -161,13 +166,23 @@ attribute value" entry has the details.
   Give the module and function without the library (`Table.find:`, not
   `Storage.Table.find:`): module names are unique across libraries, so
   that is enough to find the code.
+- Command-line errors, from parsing the binary's arguments, start
+  `dovetail:`, as most command-line tools' do
+  (`` dovetail: unknown flag `--x` ``): what the user wrote is the
+  command line itself.
 - Prefer `failwith` for user-reachable failures; reserve
-  `invalid_arg` for argument-shape precondition violations that callers
-  could and should have prevented (e.g. `assemble_row`'s length checks).
+  `invalid_arg` for preconditions that callers could and should have
+  prevented. That covers an argument's shape (e.g. `assemble_row`'s
+  length checks) and the database's state when the caller checks it
+  first, as typecheck does before `Table.create` and `Table.drop`.
 - `assert false` (with a one-line comment naming the invariant) is the
   right form for arms the layering upstream is supposed to guarantee.
   These are not the same as user-reachable failures; treating them as
-  `failwith` makes them masquerade as recoverable errors.
+  `failwith` makes them masquerade as recoverable errors. State such a
+  precondition in the `.mli` as a `Pre:` paragraph on the function, so
+  callers see what they must guarantee. In a function of a few lines,
+  its header comment can name the invariant instead of a comment on
+  the arm.
 - Mark a known limitation with a topic tag, such as
   `(* TODO(composite-key) *)`, rather than prose alone. A searchable tag
   shortens the lift when the limitation is addressed. Name the topic,
@@ -214,7 +229,12 @@ noise without signal. The localised sublibraries (`storage`, `plan`,
 visible at the call site: `Storage.Engine.X`, `Plan.Logical.X`,
 `Execution.Eval.X`, `Frontend.Cli.X`. Put the `open` in each file that
 uses core, not in the dune `flags`, so a reader can see where the
-names come from.
+names come from, and put it before the library aliases.
+
+Within a library, open a sibling module only to use its constructors
+or binding operators, as `open Typecheck_error` and
+`open Continuation_syntax` do. Otherwise qualify the name, so a
+reader can see which module it comes from.
 
 When a file leans heavily on one module of an aliased library, a
 second alias for that module is fine: `module Lexical =
@@ -238,6 +258,19 @@ noise-vs-signal reason lib code does. Integration tests in
 `test/helpers/` is library-shaped (a helpers library), so it
 follows lib code's convention straight through: `open Dovetail_core`,
 library aliases for the rest, and no opens of other libraries.
+Tests themselves also `open Test_helpers`: it is the one module
+besides the library under test and core that a test opens.
+
+## Tests
+
+- Each test file starts with a `(** Tests for [M]. *)` header naming
+  what it tests.
+- Name a test file for the module, physical operator or rewrite it
+  exercises: `test_<module>`, or `test_<module>_<concern>` when one
+  module's tests split by concern (`test_translate_key_lookup`).
+- Test a helper module, such as `Row_writer` or `Plan_kind`, through
+  the module that uses it, unless its own interface is worth pinning
+  down.
 
 ## Tooling
 
