@@ -282,52 +282,57 @@ Flagged by four of the six reviewers.
 
 ## Decisions
 
-- **Unwritten rules (P6).** The code follows these, and `CLAUDE.md` doesn't
-  say them. Recommendation: add the first five.
-  - Tests also `open Test_helpers`.
-  - Within a library, open a sibling only for its constructors or binding
-    operators (`open Typecheck_error`, `open Continuation_syntax`).
-  - Each test file opens with `(** Tests for [M]. *)`; test files are named
-    for the module, operator or rewrite they exercise, and helper modules
-    are tested through their callers.
-  - An `eval_<x>` module evaluates plan node `<x>` via `val evaluate`.
-    (`Eval_context` would then need a new name.)
+Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
+
+- [ ] **Unwritten rules (P6).** Add to `CLAUDE.md`:
+  - Tests also `open Test_helpers`; each test file opens with
+    `(** Tests for [M]. *)`; test files are named for the module, operator
+    or rewrite they exercise, and helper modules are tested through their
+    callers.
   - A precondition the upstream layer guarantees is a `Pre:` paragraph in
     the `.mli`, enforced with `assert false`.
-  - `open Dovetail_core` comes before library aliases.
-- [x] **`Catalog.schema` instead of `Catalog.t`.** Decided: the module is
-  now `Schema`, its type `Schema.t`, and the label `~schema`. "Catalog"
-  means only storage's subDB.
-- **`failwith` vs `invalid_arg` for database state.** `Table.create`,
-  `Table.drop`, `Engine.delete` and `Engine.drop_map` raise `invalid_arg`
-  for "already exists" and "does not exist". Either switch them, or widen
-  the rule to cover caller-checked state. Recommendation: widen the rule.
-- **A prefix for command-line errors.** ``unknown flag `--x` ``, ``duplicate flag
-  `--sql` `` and `multiple environment paths` print before the usage line with
-  no prefix. Options: `dovetail:` (the program, as most command-line tools
-  do), or leave them bare since the usage line follows. Recommendation:
-  `dovetail:`.
-- **`type` in code identifiers that name user syntax.**
-  `Relation_type_literal`, `Row_type_literal`, `Ast.Row_type`,
-  `attribute_type`, `None_needs_a_type`. Either rename to `kind` or add the
-  exception to `CLAUDE.md`. Recommendation: add the exception; these name
-  syntax the user writes.
-- **Renames.** Each is optional.
-  - `Indexed_nested_loop_join` to `Key_lookup_join`.
-  - `Type_op` and `Eval_type_op` to `Type_of` (`op` abbreviates).
-  - `Result_kind` to `Command_result_kind` (it only covers writes).
-  - `Repl.translate_in` to `prepare_in` (it prepares).
+  - Within a library, open a sibling only for its constructors or binding
+    operators (`open Typecheck_error`, `open Continuation_syntax`), and put
+    `open Dovetail_core` before library aliases.
+  - Not adopted: "an `eval_<x>` module is an operator"; `Eval_context`
+    keeps its name.
+- [x] **`Catalog.schema` instead of `Catalog.t`.** The module is now
+  `Schema`, its type `Schema.t`, and the label `~schema`. "Catalog" means
+  only storage's subDB.
+- [ ] **`failwith` vs `invalid_arg` for database state.** Widen the rule in
+  `CLAUDE.md`: `invalid_arg` also covers a state precondition the caller
+  should have checked first, as typecheck does before `create` and `drop`.
+  The code stays.
+- [ ] **A prefix for command-line errors.** Use `dovetail:`, as in
+  ``dovetail: unknown flag `--x` ``, and say so in `CLAUDE.md`.
+- [ ] **`type` in code identifiers that name user syntax.** Allowed:
+  `CLAUDE.md` gains the exception (`Relation_type_literal`,
+  `Row_type_literal`, `Ast.Row_type`, `attribute_type`,
+  `None_needs_a_type`). No code changes.
+- [ ] **Renames.** All six:
+  - `Indexed_nested_loop_join` to `Key_lookup_join`, dropping the
+    glossary's note about the old name.
+  - `Type_op` and `Eval_type_op` to `Type_of` and `Eval_type_of`.
+  - `Result_kind` to `Command_result_kind`.
+  - `Repl.translate_in` to `prepare_in`.
   - `Frontend.Heading` to `Section_title`.
-  - `Hash_join` key fields to `left_join_reference` and
+  - `Hash_join`'s key fields to `left_join_reference` and
     `right_join_reference`.
-- **One name for the user-facing operator label** (section 7). Choose
-  among `written_as`, `operator`, `function_name`, `context` and
-  `error_prefix`. Recommendation: `written_as`.
+- [ ] **One name for the user-facing operator label:** `written_as`,
+  replacing `operator`, `function_name`, `context` and `error_prefix`.
+- [ ] **Placement.** Move `Eval_type_op`'s kind derivation into `Physical`
+  (`TODO(kind-of-uniform)`). `Sql_table` stays in `frontend`;
+  `layering.md` says why.
 
 ## Suggested order
 
-1. Stale docs and comments: sections 4 and 5. Mechanical.
-2. `Catalog.find_kind` and the two `~catalog` labels: section 1.
-3. `.mli` completeness and contradictions: sections 2 and 3.
-4. Error strings: section 6. Needs test and tutorial updates.
-5. The rest after the decisions above.
+1. [x] Stale docs and comments: sections 4 and 5. Mechanical.
+2. [x] `Catalog.find_kind` and the two `~catalog` labels: section 1.
+3. [x] `.mli` completeness and contradictions: sections 2 and 3.
+4. [x] Error strings: section 6. Needs test and tutorial updates.
+5. `CLAUDE.md` rules from the decisions, with the `dovetail:` prefix for
+   command-line errors.
+6. The six renames, one commit each.
+7. `written_as` for the operator label.
+8. Kind derivation from `Eval_type_op` into `Physical`.
+9. The rest of sections 7–10.
