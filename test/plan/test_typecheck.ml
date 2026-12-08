@@ -195,7 +195,9 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Insert_repeated_attribute { table_name = "orders"; attribute = "id" } ]
+    [
+      Insert_repeated_attribute { table_name = "orders"; attribute_name = "id" };
+    ]
   in
   match Typecheck.typecheck ~schema:insert_schema plan with
   | Ok _ -> Alcotest.fail "expected an Insert_repeated_attribute error"
@@ -205,7 +207,7 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
 
 let test_insert_repeated_attribute_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Insert_repeated_attribute { table_name = "orders"; attribute = "id" }
+    Insert_repeated_attribute { table_name = "orders"; attribute_name = "id" }
   in
   Alcotest.(check string)
     "rendered repeated-attribute error"
@@ -328,7 +330,7 @@ let test_insert_with_kind_mismatch_reports_structured_error () =
       Insert_kind_mismatch
         {
           table_name = "orders";
-          attribute = "amount";
+          attribute_name = "amount";
           expected = Int64;
           actual = String;
         };
@@ -345,7 +347,7 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
     Insert_kind_mismatch
       {
         table_name = "orders";
-        attribute = "amount";
+        attribute_name = "amount";
         expected = Int64;
         actual = String;
       }
@@ -796,8 +798,7 @@ let test_restrict_comparing_none_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "none = none"
     [ None_needs_a_type { written_as = "restrict" } ]
-    (typecheck_errors
-       (restrict_phones ~left:none ~operator:Equal ~right:none))
+    (typecheck_errors (restrict_phones ~left:none ~operator:Equal ~right:none))
 
 let test_none_needs_a_type_renders_a_hint () =
   Alcotest.(check string)
@@ -817,8 +818,7 @@ let test_restrict_ordering_an_optional_attribute_with_none_reports_it () =
           kind = Optional String;
         };
     ]
-    (typecheck_errors
-       (restrict_phones ~left:phone ~operator:Less ~right:none))
+    (typecheck_errors (restrict_phones ~left:phone ~operator:Less ~right:none))
 
 let test_restrict_on_none_alone_reports_it () =
   Alcotest.(check error_list_testable)
@@ -1021,7 +1021,7 @@ let phone_row_literal : Logical.t =
 let test_the_type_of_a_row_literal_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "{phone: none} | type"
-    [ Row_literal_none_needs_a_type { attribute = "phone" } ]
+    [ Row_literal_none_needs_a_type { attribute_name = "phone" } ]
     (typecheck_errors (Type_of { input = phone_row_literal }))
 
 let test_row_literal_none_needs_a_type_renders_a_hint () =
@@ -1029,7 +1029,8 @@ let test_row_literal_none_needs_a_type_renders_a_hint () =
     "rendered"
     "row literal: \"phone\" is `none`, which has no type here; a row literal \
      gives `none` a type only when it's inserted into a table"
-    (Typecheck.render (Row_literal_none_needs_a_type { attribute = "phone" }))
+    (Typecheck.render
+       (Row_literal_none_needs_a_type { attribute_name = "phone" }))
 
 let people_kind : Relation.kind =
   {
@@ -1074,7 +1075,7 @@ let test_insert_of_none_into_a_present_attribute_reports_it () =
     "name: none"
     [
       Insert_unexpected_none
-        { table_name = "people"; attribute = "name"; expected = String };
+        { table_name = "people"; attribute_name = "name"; expected = String };
     ]
     (typecheck_errors ~schema:people_schema
        (insert_person
@@ -1090,7 +1091,7 @@ let test_insert_unexpected_none_renders_the_type () =
     "insert: into \"people\": attribute \"name\" expects string, got `none`"
     (Typecheck.render
        (Insert_unexpected_none
-          { table_name = "people"; attribute = "name"; expected = String }))
+          { table_name = "people"; attribute_name = "name"; expected = String }))
 
 let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
   Alcotest.(check error_list_testable)
@@ -1099,7 +1100,7 @@ let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
       Insert_kind_mismatch
         {
           table_name = "people";
-          attribute = "name";
+          attribute_name = "name";
           expected = String;
           actual = Int64;
         };
@@ -1133,7 +1134,7 @@ let test_relation_literal_with_none_under_a_present_type_reports_it () =
     "string"
     [
       Relation_literal_unexpected_none
-        { row_index = 0; attribute = "phone"; expected = String };
+        { row_index = 0; attribute_name = "phone"; expected = String };
     ]
     (typecheck_errors (one_attribute_literal String Scalar.None))
 
@@ -1143,7 +1144,7 @@ let test_relation_literal_unexpected_none_renders_the_type () =
     "relation literal: row 0: attribute \"phone\" expects string, got `none`"
     (Typecheck.render
        (Relation_literal_unexpected_none
-          { row_index = 0; attribute = "phone"; expected = String }))
+          { row_index = 0; attribute_name = "phone"; expected = String }))
 
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
   (* A bare [Attribute "id"] predicate evaluates to Int64; the predicate
@@ -1541,7 +1542,7 @@ let test_relation_literal_with_kind_mismatch_reports_structured_error () =
       Relation_literal_kind_mismatch
         {
           row_index = 0;
-          attribute = "id";
+          attribute_name = "id";
           expected = Scalar.Int64;
           actual = Scalar.String;
         };
@@ -1559,7 +1560,7 @@ let test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix ()
     Relation_literal_kind_mismatch
       {
         row_index = 0;
-        attribute = "id";
+        attribute_name = "id";
         expected = Scalar.Int64;
         actual = Scalar.String;
       }
@@ -1677,7 +1678,7 @@ let test_relation_literal_with_an_unknown_key_attribute_reports_structured_error
       }
   in
   let expected : Typecheck.error list =
-    [ Relation_literal_unknown_key_attribute { attribute = "bogus" } ]
+    [ Relation_literal_unknown_key_attribute { attribute_name = "bogus" } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ ->
@@ -1688,7 +1689,7 @@ let test_relation_literal_with_an_unknown_key_attribute_reports_structured_error
 
 let test_relation_literal_unknown_key_attribute_renders_the_attribute () =
   let error : Typecheck.error =
-    Relation_literal_unknown_key_attribute { attribute = "bogus" }
+    Relation_literal_unknown_key_attribute { attribute_name = "bogus" }
   in
   Alcotest.(check string)
     "rendered unknown key attribute"
@@ -1741,7 +1742,7 @@ let test_requalify_reports_a_repeated_bare_name () =
     Requalify { input = two_ids_literal; qualifier = "t" }
   in
   let expected : Typecheck.error list =
-    [ Requalify_repeated_attribute { qualifier = "t"; attribute = "id" } ]
+    [ Requalify_repeated_attribute { qualifier = "t"; attribute_name = "id" } ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Requalify_repeated_attribute error"
@@ -1754,7 +1755,7 @@ let test_requalify_repeated_attribute_renders () =
     "rendered repeated attribute"
     "as: \"t\": two attributes named \"id\"; project or rename one"
     (Typecheck.render
-       (Requalify_repeated_attribute { qualifier = "t"; attribute = "id" }))
+       (Requalify_repeated_attribute { qualifier = "t"; attribute_name = "id" }))
 
 let test_attributes_resolve_under_the_new_qualifier () =
   let plan : Logical.t =
@@ -1967,7 +1968,8 @@ let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
       Cross_product_shared_attributes
         {
           written_as = "cross";
-          attributes = [ "orders.id"; "orders.description"; "orders.amount" ];
+          attribute_names =
+            [ "orders.id"; "orders.description"; "orders.amount" ];
         };
     ]
   in
@@ -1980,7 +1982,10 @@ let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
 let test_cross_product_shared_attributes_renders_each_attribute () =
   let error : Typecheck.error =
     Cross_product_shared_attributes
-      { written_as = "cross"; attributes = [ "orders.id"; "orders.amount" ] }
+      {
+        written_as = "cross";
+        attribute_names = [ "orders.id"; "orders.amount" ];
+      }
   in
   Alcotest.(check string)
     "rendered shared attributes error"
@@ -2121,7 +2126,7 @@ let test_create_table_from_a_qualified_source_matches_bare_names () =
   let expected : Typecheck.error list =
     [
       Create_table_repeated_attribute
-        { table_name = "widgets"; attribute = "id" };
+        { table_name = "widgets"; attribute_name = "id" };
     ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
@@ -2425,7 +2430,7 @@ let test_in_reports_a_value_of_another_type () =
         {
           value;
           value_kind = String;
-          attribute = "user_id";
+          attribute_name = "user_id";
           attribute_kind = Int64;
         };
     ]
@@ -2441,7 +2446,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
       {
         value = Attribute { qualifier = None; name = "name" };
         value_kind = String;
-        attribute = "user_id";
+        attribute_name = "user_id";
         attribute_kind = Int64;
       }
   in
@@ -2687,7 +2692,7 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
   let expected : Typecheck.error list =
     [
       Create_table_repeated_attribute
-        { table_name = "widgets"; attribute = "id" };
+        { table_name = "widgets"; attribute_name = "id" };
     ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
@@ -2699,7 +2704,8 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
 let test_create_table_empty_duplicate_attribute_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_repeated_attribute { table_name = "widgets"; attribute = "id" }
+    Create_table_repeated_attribute
+      { table_name = "widgets"; attribute_name = "id" }
   in
   Alcotest.(check string)
     "rendered duplicate attribute"
@@ -2748,7 +2754,7 @@ let test_create_table_empty_with_unknown_key_attribute_reports_structured_error
   let expected : Typecheck.error list =
     [
       Create_table_unknown_key_attribute
-        { table_name = "widgets"; attribute = "missing" };
+        { table_name = "widgets"; attribute_name = "missing" };
     ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
@@ -2761,7 +2767,7 @@ let test_create_table_empty_key_unknown_attribute_renders_with_create_table_pref
     () =
   let error : Typecheck.error =
     Create_table_unknown_key_attribute
-      { table_name = "widgets"; attribute = "missing" }
+      { table_name = "widgets"; attribute_name = "missing" }
   in
   Alcotest.(check string)
     "rendered unknown key attribute"
@@ -2787,7 +2793,7 @@ let test_create_table_empty_with_duplicate_key_attribute_reports_structured_erro
   let expected : Typecheck.error list =
     [
       Create_table_repeated_key_attribute
-        { table_name = "widgets"; attribute = "id" };
+        { table_name = "widgets"; attribute_name = "id" };
     ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
@@ -2800,7 +2806,7 @@ let test_create_table_empty_key_duplicate_attribute_renders_with_create_table_pr
     () =
   let error : Typecheck.error =
     Create_table_repeated_key_attribute
-      { table_name = "widgets"; attribute = "id" }
+      { table_name = "widgets"; attribute_name = "id" }
   in
   Alcotest.(check string)
     "rendered duplicate key attribute"
@@ -2827,14 +2833,14 @@ let test_create_table_with_a_composite_key_reports_it () =
     "structured composite key"
     [
       Create_table_composite_key
-        { table_name = "widgets"; attributes = [ "id"; "name" ] };
+        { table_name = "widgets"; attribute_names = [ "id"; "name" ] };
     ]
     (typecheck_create_errors kind)
 
 let test_create_table_composite_key_renders_its_attributes () =
   let error : Typecheck.error =
     Create_table_composite_key
-      { table_name = "widgets"; attributes = [ "id"; "name" ] }
+      { table_name = "widgets"; attribute_names = [ "id"; "name" ] }
   in
   Alcotest.(check string)
     "rendered composite key"
@@ -2853,14 +2859,14 @@ let test_create_table_with_a_string_key_reports_its_type () =
     "structured key type"
     [
       Create_table_unsupported_key_kind
-        { table_name = "widgets"; attribute = "name"; kind = String };
+        { table_name = "widgets"; attribute_name = "name"; kind = String };
     ]
     (typecheck_create_errors kind)
 
 let test_create_table_unsupported_key_kind_renders_the_type () =
   let error : Typecheck.error =
     Create_table_unsupported_key_kind
-      { table_name = "widgets"; attribute = "name"; kind = String }
+      { table_name = "widgets"; attribute_name = "name"; kind = String }
   in
   Alcotest.(check string)
     "rendered key type"
@@ -2883,14 +2889,14 @@ let test_create_table_with_an_optional_key_reports_it () =
     "structured optional key"
     [
       Create_table_optional_key
-        { table_name = "widgets"; attribute = "id"; kind = Optional Int64 };
+        { table_name = "widgets"; attribute_name = "id"; kind = Optional Int64 };
     ]
     (typecheck_create_errors kind)
 
 let test_create_table_optional_key_renders_the_type () =
   let error : Typecheck.error =
     Create_table_optional_key
-      { table_name = "widgets"; attribute = "id"; kind = Optional Int64 }
+      { table_name = "widgets"; attribute_name = "id"; kind = Optional Int64 }
   in
   Alcotest.(check string)
     "rendered optional key"
@@ -3359,8 +3365,8 @@ let () =
         [
           Alcotest.test_case "kind mismatch produces a structured error" `Quick
             test_restrict_with_compare_kind_mismatch_reports_structured_error;
-          Alcotest.test_case "kind mismatch renders with operator prefix"
-            `Quick test_compare_kind_mismatch_renders_with_operator_prefix;
+          Alcotest.test_case "kind mismatch renders with operator prefix" `Quick
+            test_compare_kind_mismatch_renders_with_operator_prefix;
           Alcotest.test_case "ordering on Bool produces a structured error"
             `Quick test_restrict_with_ordering_on_bool_reports_structured_error;
           Alcotest.test_case "ordering error renders with operator prefix"
@@ -3389,9 +3395,8 @@ let () =
           Alcotest.test_case "non-Bool predicate produces a structured error"
             `Quick
             test_restrict_with_non_bool_predicate_reports_structured_error;
-          Alcotest.test_case
-            "predicate-kind error renders with operator prefix" `Quick
-            test_predicate_not_boolean_renders_with_operator_prefix;
+          Alcotest.test_case "predicate-kind error renders with operator prefix"
+            `Quick test_predicate_not_boolean_renders_with_operator_prefix;
         ] );
       ( "boolean operand kind",
         [

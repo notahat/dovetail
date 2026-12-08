@@ -8,16 +8,16 @@ type t =
     }
   | Insert_kind_mismatch of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
   | Insert_unexpected_none of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
       expected : Scalar.kind;
     }
-  | Insert_repeated_attribute of { table_name : string; attribute : string }
+  | Insert_repeated_attribute of { table_name : string; attribute_name : string }
   | Unresolved_attribute of {
       attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
@@ -42,7 +42,7 @@ type t =
       default : Logical.t Expression.t;
       default_kind : Scalar.kind;
     }
-  | Row_literal_none_needs_a_type of { attribute : string }
+  | Row_literal_none_needs_a_type of { attribute_name : string }
   | Compare_kind_mismatch of {
       written_as : string;
       left : Logical.t Expression.t;
@@ -75,53 +75,53 @@ type t =
     }
   | Relation_literal_unexpected_none of {
       row_index : int;
-      attribute : string;
+      attribute_name : string;
       expected : Scalar.kind;
     }
   | Relation_literal_kind_mismatch of {
       row_index : int;
-      attribute : string;
+      attribute_name : string;
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
-  | Relation_literal_unknown_key_attribute of { attribute : string }
+  | Relation_literal_unknown_key_attribute of { attribute_name : string }
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
   | Create_table_no_attributes of { table_name : string }
   | Create_table_repeated_attribute of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
     }
   | Create_table_no_key of { table_name : string }
   | Create_table_row_type_source of { table_name : string }
   | Create_table_composite_key of {
       table_name : string;
-      attributes : string list;
+      attribute_names : string list;
     }
   | Create_table_unsupported_key_kind of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
       kind : Scalar.kind;
     }
   | Create_table_optional_key of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
       kind : Scalar.kind;
     }
   | Create_table_unknown_key_attribute of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
     }
   | Create_table_repeated_key_attribute of {
       table_name : string;
-      attribute : string;
+      attribute_name : string;
     }
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;
     }
-  | Requalify_repeated_attribute of { qualifier : string; attribute : string }
+  | Requalify_repeated_attribute of { qualifier : string; attribute_name : string }
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
   | Operator_input_wrong_rung of {
       written_as : string;
@@ -133,12 +133,12 @@ type t =
   | In_kind_mismatch of {
       value : Logical.t Expression.t;
       value_kind : Scalar.kind;
-      attribute : string;
+      attribute_name : string;
       attribute_kind : Scalar.kind;
     }
   | Cross_product_shared_attributes of {
       written_as : string;
-      attributes : string list;
+      attribute_names : string list;
     }
   | Create_table_source_wrong_rung of {
       table_name : string;
@@ -221,19 +221,19 @@ let render = function
       let halves = describe "missing" missing @ describe "unknown" extra in
       Printf.sprintf "insert: into %S: %s" table_name
         (String.concat "; " halves)
-  | Insert_kind_mismatch { table_name; attribute; expected; actual } ->
+  | Insert_kind_mismatch { table_name; attribute_name; expected; actual } ->
       Printf.sprintf "insert: into %S: attribute %S expects %s, got %s"
-        table_name attribute
+        table_name attribute_name
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
-  | Insert_unexpected_none { table_name; attribute; expected } ->
+  | Insert_unexpected_none { table_name; attribute_name; expected } ->
       Printf.sprintf "insert: into %S: attribute %S expects %s, got `none`"
-        table_name attribute
+        table_name attribute_name
         (Scalar.kind_to_string expected)
-  | Insert_repeated_attribute { table_name; attribute } ->
+  | Insert_repeated_attribute { table_name; attribute_name } ->
       Printf.sprintf
         "insert: into %S: two attributes named %S; project or rename one"
-        table_name attribute
+        table_name attribute_name
   | Unresolved_attribute { attribute_reference; scope; written_as } ->
       let detail =
         match Row.find_in_scope scope attribute_reference with
@@ -271,11 +271,11 @@ let render = function
         (Scalar.kind_to_string default_kind)
         Expression.format value
         (Scalar.kind_to_string value_kind)
-  | Row_literal_none_needs_a_type { attribute } ->
+  | Row_literal_none_needs_a_type { attribute_name } ->
       Printf.sprintf
         "row literal: %S is `none`, which has no type here; a row literal \
          gives `none` a type only when it's inserted into a table"
-        attribute
+        attribute_name
   | Compare_kind_mismatch { written_as; left; left_kind; right; right_kind } ->
       Format.asprintf "%s: can't compare `%a` (%s) with `%a` (%s)" written_as
         Expression.format left
@@ -309,18 +309,18 @@ let render = function
         (Row.format_attribute_reference attribute_reference)
   | Projection_unmatched_qualifier { written_as; qualifier } ->
       Printf.sprintf "%s: `%s.*` matches no attribute" written_as qualifier
-  | Relation_literal_unexpected_none { row_index; attribute; expected } ->
+  | Relation_literal_unexpected_none { row_index; attribute_name; expected } ->
       Printf.sprintf
         "relation literal: row %d: attribute %S expects %s, got `none`"
-        row_index attribute
+        row_index attribute_name
         (Scalar.kind_to_string expected)
-  | Relation_literal_kind_mismatch { row_index; attribute; expected; actual } ->
+  | Relation_literal_kind_mismatch { row_index; attribute_name; expected; actual } ->
       Printf.sprintf "relation literal: row %d: attribute %S expects %s, got %s"
-        row_index attribute
+        row_index attribute_name
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
-  | Relation_literal_unknown_key_attribute { attribute } ->
-      Printf.sprintf "relation literal: unknown key attribute %S" attribute
+  | Relation_literal_unknown_key_attribute { attribute_name } ->
+      Printf.sprintf "relation literal: unknown key attribute %S" attribute_name
   | Relation_literal_repeated_key { key } ->
       let describe_key_reference (reference, value) =
         Row.format_attribute_reference reference
@@ -330,10 +330,10 @@ let render = function
         (String.concat ", " (List.map describe_key_reference key))
   | Create_table_no_attributes { table_name } ->
       Printf.sprintf "create: %S: attribute list is empty" table_name
-  | Create_table_repeated_attribute { table_name; attribute } ->
+  | Create_table_repeated_attribute { table_name; attribute_name } ->
       Printf.sprintf
         "create: %S: two attributes named %S; project or rename one" table_name
-        attribute
+        attribute_name
   | Create_table_no_key { table_name } ->
       Printf.sprintf "create: %S: the type has no key; mark one attribute `key`"
         table_name
@@ -341,32 +341,32 @@ let render = function
       Printf.sprintf
         "create: %S: expected a relation type, got a row type; wrap it in `[ ]`"
         table_name
-  | Create_table_composite_key { table_name; attributes } ->
+  | Create_table_composite_key { table_name; attribute_names } ->
       Printf.sprintf
         "create: %S: the key is %s; only a key of one attribute is supported"
         table_name
-        (String.concat ", " (List.map (Printf.sprintf "%S") attributes))
-  | Create_table_unsupported_key_kind { table_name; attribute; kind } ->
+        (String.concat ", " (List.map (Printf.sprintf "%S") attribute_names))
+  | Create_table_unsupported_key_kind { table_name; attribute_name; kind } ->
       Printf.sprintf "create: %S: key %S is %s; only an int64 key is supported"
-        table_name attribute
+        table_name attribute_name
         (Scalar.kind_to_string kind)
-  | Create_table_optional_key { table_name; attribute; kind } ->
+  | Create_table_optional_key { table_name; attribute_name; kind } ->
       Printf.sprintf "create: %S: key %S is %s; a stored key can't be optional"
-        table_name attribute
+        table_name attribute_name
         (Scalar.kind_to_string kind)
-  | Create_table_unknown_key_attribute { table_name; attribute } ->
-      Printf.sprintf "create: %S: unknown key attribute %S" table_name attribute
-  | Create_table_repeated_key_attribute { table_name; attribute } ->
+  | Create_table_unknown_key_attribute { table_name; attribute_name } ->
+      Printf.sprintf "create: %S: unknown key attribute %S" table_name attribute_name
+  | Create_table_repeated_key_attribute { table_name; attribute_name } ->
       Printf.sprintf "create: %S: key attribute %S appears twice" table_name
-        attribute
+        attribute_name
   | Requalify_input_wrong_rung { qualifier; actual } ->
       Printf.sprintf "%s: expected a relation or row, got %s"
         (requalify_prefix qualifier)
         (render_rung actual)
-  | Requalify_repeated_attribute { qualifier; attribute } ->
+  | Requalify_repeated_attribute { qualifier; attribute_name } ->
       Printf.sprintf "%s: two attributes named %S; project or rename one"
         (requalify_prefix qualifier)
-        attribute
+        attribute_name
   | Insert_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "insert: into %S: expected a relation or row, got %s"
         table_name (render_rung actual)
@@ -379,17 +379,17 @@ let render = function
   | Subquery_attribute_count { written_as; count } ->
       Printf.sprintf "%s: expected a subquery with one attribute, got %d"
         written_as count
-  | In_kind_mismatch { value; value_kind; attribute; attribute_kind } ->
+  | In_kind_mismatch { value; value_kind; attribute_name; attribute_kind } ->
       Format.asprintf "in: can't look for `%a` (%s) among %S (%s)"
         Expression.format value
         (Scalar.kind_to_string value_kind)
-        attribute
+        attribute_name
         (Scalar.kind_to_string attribute_kind)
-  | Cross_product_shared_attributes { written_as; attributes } ->
+  | Cross_product_shared_attributes { written_as; attribute_names } ->
       Printf.sprintf
         "%s: both sides have %s; use `as` to give one side another qualifier"
         written_as
-        (String.concat ", " (List.map (Printf.sprintf "%S") attributes))
+        (String.concat ", " (List.map (Printf.sprintf "%S") attribute_names))
   | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: %s" table_name
         (render_relation_expected actual)

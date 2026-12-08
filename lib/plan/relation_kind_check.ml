@@ -22,7 +22,7 @@ let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
           (Relation_literal_unexpected_none
              {
                row_index;
-               attribute = attribute.name;
+               attribute_name = attribute.name;
                expected = attribute.kind;
              })
       else
@@ -31,7 +31,7 @@ let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
           (Relation_literal_kind_mismatch
              {
                row_index;
-               attribute = attribute.name;
+               attribute_name = attribute.name;
                expected = attribute.kind;
                actual = actual_kind;
              }))
@@ -78,7 +78,7 @@ let check_relation_literal_key ~(kind : Relation.kind)
       List.map
         (fun reference ->
           Relation_literal_unknown_key_attribute
-            { attribute = Row.format_attribute_reference reference })
+            { attribute_name = Row.format_attribute_reference reference })
         unknown
 
 let check_relation_literal ~kind ~rows =
@@ -107,7 +107,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_optional_key
               {
                 table_name;
-                attribute = Row.format_attribute_reference reference;
+                attribute_name = Row.format_attribute_reference reference;
                 kind = attribute.kind;
               };
           ]
@@ -116,7 +116,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_unsupported_key_kind
               {
                 table_name;
-                attribute = Row.format_attribute_reference reference;
+                attribute_name = Row.format_attribute_reference reference;
                 kind = attribute.kind;
               };
           ])
@@ -127,7 +127,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
         Create_table_composite_key
           {
             table_name;
-            attributes = List.map Row.format_attribute_reference references;
+            attribute_names = List.map Row.format_attribute_reference references;
           };
       ]
 
@@ -140,8 +140,8 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
   in
   let repeated_attribute_errors =
     List.map
-      (fun attribute ->
-        Create_table_repeated_attribute { table_name; attribute })
+      (fun attribute_name ->
+        Create_table_repeated_attribute { table_name; attribute_name })
       (Row.repeated_bare_names kind.row_kind)
   in
   let key_references = Relation.key_references kind in
@@ -162,7 +162,7 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
               (Create_table_unknown_key_attribute
                  {
                    table_name;
-                   attribute = Row.format_attribute_reference reference;
+                   attribute_name = Row.format_attribute_reference reference;
                  }))
         key_references
   in
@@ -170,7 +170,10 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
     List.map
       (fun reference ->
         Create_table_repeated_key_attribute
-          { table_name; attribute = Row.format_attribute_reference reference })
+          {
+            table_name;
+            attribute_name = Row.format_attribute_reference reference;
+          })
       (Repeats.find key_references)
   in
   no_attributes_errors @ repeated_attribute_errors @ no_key_errors

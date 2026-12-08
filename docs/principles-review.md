@@ -184,7 +184,7 @@ Flagged by four of the six reviewers.
   `operator`, `function_name`, `context`, `error_prefix`. Now `written_as`,
   except `error_prefix`, which holds a whole composed prefix such as
   `insert: into "orders"`, not the operator's spelling.
-- [ ] About 16 `Typecheck_error` fields are `attribute : string` or
+- [x] About 16 `Typecheck_error` fields are `attribute : string` or
   `attributes : string list`; they hold names, so `attribute_name`.
 - [ ] `Expression.Attribute`, `Expression.attributes` and
   `map_attributes` hold attribute references. The constructor's doc also

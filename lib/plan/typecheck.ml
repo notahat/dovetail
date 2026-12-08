@@ -30,7 +30,8 @@ let check_shared_attributes ~written_as ~left_row_kind ~right_row_kind =
         Cross_product_shared_attributes
           {
             written_as;
-            attributes = List.map Row.format_attribute_name shared_attributes;
+            attribute_names =
+              List.map Row.format_attribute_name shared_attributes;
           };
       ]
 
@@ -223,7 +224,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
           | None ->
               Some
                 (Row_literal_none_needs_a_type
-                   { attribute = Row.format_attribute_reference reference })
+                   { attribute_name = Row.format_attribute_reference reference })
           | Int64 _ | String _ | Bool _ -> None)
         attribute_values
   | Relation_type_literal _ | Row_type_literal _ | Tables -> []
@@ -267,8 +268,8 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
          exactly when they share a bare name. *)
       let repeated_attribute_errors row_kind =
         List.map
-          (fun attribute ->
-            Requalify_repeated_attribute { qualifier; attribute })
+          (fun attribute_name ->
+            Requalify_repeated_attribute { qualifier; attribute_name })
           (Row.repeated_bare_names row_kind)
       in
       let requalify_errors =
@@ -448,7 +449,7 @@ and check_in_attribute ~schema ~scope ~value subquery : error list =
               {
                 value;
                 value_kind;
-                attribute = attribute.name;
+                attribute_name = attribute.name;
                 attribute_kind = attribute.kind;
               };
           ]
