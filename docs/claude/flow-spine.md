@@ -18,8 +18,9 @@ contents for the whole journey:
 - then `evaluate_and_print`, which opens the read or write transaction
   (stage 4) and calls `print_result` **inside** it;
 - `print_result` wires the in-transaction stages: `translate_in` (SQL's
-  `Where_check`, then `Plan.Prepare.prepare` for stages 5–6) then
-  `Execution.Eval.eval_read` (stage 7) then render.
+  `Where_check`, then `Plan.Prepare.prepare` for stages 5–6) then the
+  evaluator it's given, `Execution.Eval.eval_read` or `eval_write` (stage 7),
+  then render.
 
 Read `process_query` and `print_result` and you've seen the whole spine
 wired together in two functions, instead of grepping it out of six
@@ -29,13 +30,13 @@ libraries.
 
 | # | Stage | Entry point | In → Out |
 |---|---|---|---|
-| 1 | Read input | `Repl.run` loop, `read_rest_of_query` | terminal lines → one query (RA queries may span lines) |
+| 1 | Read input | `Repl.run` loop, `read_rest_of_query` | terminal lines → one query |
 | 2 | Parse | `Surface_{ra,sql}.Parser.parse` | `string` → surface `Ast.t` |
 | 3 | Lower | `Surface_{ra,sql}.Lower.lower` | `Ast.t` → `Plan.Logical.t` |
 | 4 | Pick transaction | `Plan.Logical.required_access` | `Logical.t` → `` `Read``/`` `Write`` |
 | 5 | Typecheck | `Plan.Typecheck.typecheck` | `Logical.t` → `Logical.t` \| error list |
 | 6 | Simplify, then translate | `Plan.Simplify.simplify`, `Plan.Translate.translate` | `Logical.t` → `Logical.t` → `Plan.Physical.t` |
-| 7 | Evaluate | `Execution.Eval.eval_read` | `Physical.t` → `Term.t` (CPS) |
+| 7 | Evaluate | `Execution.Eval.eval_read` / `eval_write` | `Physical.t` → `Term.t` (CPS) |
 | 8 | Render | `Repl.format_term` | `Term.t` → text |
 
 `Plan.Prepare.prepare` runs stages 5 and 6 together. Stages 5–7 all run
@@ -45,6 +46,10 @@ always a `Term.t` (`lib/core/term.ml`), in practice the `Relation_value` arm
 wrapping a `Relation.t`.
 
 ## Stage notes — where to jump for X
+
+**1. Read input.** A query can span lines. `Multi_line` decides when it's
+finished: an RA query when its brackets are closed and it doesn't end in `|`
+or `,`, and a SQL query when it ends in `;`.
 
 **2. Parse.** Two surfaces, one shared IR. Both use angstrom (`open
 Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
@@ -70,7 +75,7 @@ uses this to open the right LMDB transaction *before* translating, so the
 access kind is fixed before any catalog read, and to pick the evaluator
 for stage 7: `Eval.eval_read` for read plans, `Eval.eval_write` for write plans.
 Only `eval_write` hands the write operators a write-typed transaction; a
-write operator reached through `eval` is an `assert false`.
+write operator reached through `eval_read` is an `assert false`.
 
 **5. Typecheck.** A SQL plan first goes through `Surface_sql.Where_check`,
 which refuses an optional column in `WHERE` (SQL's `NULL` rules aren't
@@ -85,25 +90,20 @@ into user text.
 the shapes `Translate` recognises. It merges adjacent restricts and moves
 conjuncts into the sides of cross products and below projects and `as` (except
 directly over a table), using the same catalog snapshot as typecheck to find
-the columns there. `--show-logical` prints the plan from before typecheck, so it doesn't show
-this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses *how*.
-Structural operators pass through, except that a `Project` expands any
-`users.*` entry into single attributes, so a physical plan never holds one.
-The interesting work is the PK-aware rewrites:
-- `Restrict(Scan, pk = K)` → `IndexLookup`, under a `Requalify` if the table
-  is renamed
-- `Restrict(CrossProduct, pred)` → `IndexedNestedLoopJoin` when the join key
-  is a PK (the inner table can be renamed, filtered or both), else `HashJoin`
-  when `pred` has an equality between a column of each side, else
-  `NestedLoopJoin`
+the columns there. `--show-logical` prints the plan from before typecheck, so
+it doesn't show this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses
+*how*: most operators map one-for-one, and a few rewrites turn a restrict on a
+table's key into a key lookup and a restrict over a cross product into a join.
+The two `.mli` overviews list the rewrites and their conditions.
 
-It needs the catalog handle for these rewrites. If you're looking for "query planning" or "optimization," it is
-all in these two modules — if a rewrite's guard doesn't match the plan shape, you fall
-through to the unoptimized operator (e.g. `FullScan`).
+If you're looking for "query planning" or "optimization," it is all in these
+two modules. If a rewrite's condition doesn't match the plan's shape, the plan
+falls through to the unoptimized operator (e.g. `FullScan`).
 
-**7. Evaluate.** `Execution.Eval.eval_read` is a CPS streaming tree-walker: it
-pattern-matches each `Physical.t` constructor and dispatches to a
-one-operator-per-file `Eval_<op>.evaluate` in `lib/execution/`. Each
+**7. Evaluate.** `Execution.Eval` is a CPS streaming tree-walker: it
+pattern-matches each `Physical.t` constructor and dispatches it, mostly to a
+one-operator-per-file `Eval_<op>.evaluate` in `lib/execution/` (the atlas
+lists the exceptions). Each
 operator builds a `Relation.t` whose rows are a lazy `Row.value Seq.t`
 pulled from live LMDB cursors — **rows are only valid inside the
 continuation**; nothing is materialized except join inner inputs. The result
@@ -115,9 +115,9 @@ for the first row that needs it, and `Eval_expression` keeps the answer for
 the rest.
 
 - **Operator inventory:** the authoritative list is the `Physical.t`
-  constructors (`lib/plan/physical.ml`); `eval.ml` dispatches one arm per
-  operator, each to an `eval_<op>.ml`. To learn whether an operator exists,
-  read that constructor list — don't grep blind.
+  constructors (`lib/plan/physical.mli`), and `eval.ml` has one arm for each.
+  To learn whether an operator exists, read that constructor list rather than
+  grepping blind.
 - **Notable absence:** there is no sort/order operator. Row order is
   *implicit* — whatever LMDB cursor order yields, modified by join nesting.
   "Which stage owns ordering?" has no answer; adding `ORDER BY` is a full
@@ -128,8 +128,8 @@ the rest.
   stream) or `lookup` (by primary key) to read, and `create` and `insert` to
   write. `Table_access.find_table` and `lookup_row` wrap the reads for the
   operators, and `lookup_row` and `Eval_full_scan` add to the query's
-  `Work_counts.t`. Writes go through `Row_writer.write_one_row`, which
-  reorders a source row into the table's field order and calls
+  `Work_counts.t`. Writes go through `Row_writer.write_source_rows_into_table`,
+  which reorders each source row into the table's field order and calls
   `Table.insert`. A PK **collision is detected by a read-before-write probe**
   inside `Table.insert`, which returns `Error `Duplicate_key`;
   `Row_writer` turns that into the user-facing error.

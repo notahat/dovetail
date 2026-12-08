@@ -16,7 +16,7 @@ need.
 | Find which file/symbol owns a concept, or check if a feature exists | [`atlas.md`](atlas.md) |
 | Know what a sub-library may depend on, or where new code belongs | [`layering.md`](layering.md) |
 | Know what a sub-library is for and what it leaves out | the `README.md` in its `lib/` directory |
-| Disambiguate a confusing term (`kind` vs `type`, two `Catalog`s, `Restrict`/`Filter`) | [`glossary.md`](glossary.md) |
+| Disambiguate a confusing term (`kind` vs `type`, the catalog type vs the catalog on disk, `Restrict`/`Filter`, RA `select`) | [`glossary.md`](glossary.md) |
 
 ## The two highest-value jumps
 
@@ -33,7 +33,9 @@ need.
   numbers are omitted because they rot.
 - **They carry what code is slow to give:** cross-file flow, where concepts
   live, dependency rules, and *stated absences* (what doesn't exist). They
-  don't re-describe what a module does — read the `.mli` for that.
+  don't re-describe what a module does (read the `.mli` for that), and they
+  don't copy what the code already lists, such as constructors or their
+  counts, so a code change doesn't silently make them wrong.
 - **`dune` files and the code are the source of truth.** If a doc and the
   code disagree, the code wins and the doc is stale — fix it.
 
@@ -46,7 +48,7 @@ touches the code below, refresh the matching doc in the same slice:
 | When you… | Update |
 |---|---|
 | Change the query pipeline — stage order, transaction scoping, the `Repl` orchestration | `flow-spine.md` |
-| Add, rename, remove, or move a module, type, or operator (incl. a new `eval_<op>.ml`) | `atlas.md` (+ `glossary.md` if it renames a concept or adds a homonym) |
+| Add, rename, remove, or move a module or type, or add an operator whose evaluator isn't its own `eval_<op>.ml` | `atlas.md` (+ `glossary.md` if it renames a concept or adds a homonym) |
 | Add or change a `dune` dependency, or add a sub-library | `layering.md`, and the `README.md` in each affected `lib/` directory |
 | Change what a sub-library is for or covers, or add or rename a module its `README.md` names | that library's `lib/<library>/README.md` |
 | Introduce a term that's easily confused with an existing one | `glossary.md` |

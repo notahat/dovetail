@@ -13,9 +13,13 @@ the wrong stage's name finds nothing.
 | Concept | Surface (SQL/RA) | Logical (`plan/logical.ml`) | Physical (`plan/physical.ml`) |
 |---|---|---|---|
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
+| Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
 | Base-table read | a table name | `Scan` | `FullScan` *or* `IndexLookup` |
 | Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(CrossProduct …)`)* | `NestedLoopJoin` / `IndexedNestedLoopJoin` / `HashJoin` |
 
+- **RA `select` is projection, not selection.** Textbook relational algebra
+  calls σ "selection", but RA's `select` is an alias for `project`, borrowed
+  from SQL. Selection is `restrict`, or its alias `where`.
 - **There is no logical `Join`.** A join exists only after `Translate` turns
   `Restrict(CrossProduct …)` into a physical join operator. Grepping
   `logical.ml` for `Join` finds nothing — that's correct, not a bug.
@@ -38,7 +42,7 @@ the wrong stage's name finds nothing.
   value" (what `Type_op` produces). Context: a `Relation.kind` is a shape; a
   `rung` of `Kind` is "operates one level up, on shapes."
 - **`environment`** — the LMDB handle / the on-disk database directory
-  (`Engine.environment = Lmdb.Env.t`), *and* the CLI positional argument that
+  (`Engine.environment`), *and* the CLI positional argument that
   names that directory (`Cli.default_environment_path`). Not an OCaml
   variable environment, not a shell env.
 
@@ -100,13 +104,15 @@ the wrong stage's name finds nothing.
   row of the operator holding it, and that row, with any rows around it, are
   its **enclosing rows** (`~enclosing`, innermost first). It runs once per
   row, or only once while the operator runs if it doesn't use that row
-  (`Physical.runs`). Typecheck calls the
+  (`Physical.subquery`'s `runs`). Typecheck calls the
   same stack the `scope`, as row kinds. Only a qualified name reaches an
   enclosing row; a bare name looks in the innermost row only.
 
 ## Stage verbs
 
-The pipeline has two distinct "lowering" steps — don't conflate them:
+Each stage has its own verb. Don't conflate `lower`, which removes surface
+syntax, with the optimizer (`simplify` and `translate`), which chooses how to
+run the plan:
 
 - **parse** — text → surface `Ast.t` (in `surface_*`).
 - **lower** (`Lower.lower`) — surface `Ast.t` → `Logical.t`. Dissolves

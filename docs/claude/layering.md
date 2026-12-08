@@ -12,17 +12,19 @@ doc is the reading of it, but `dune` is the source of truth.
 Eight libraries under `lib/` plus the `bin/` executable, in dependency
 order (each depends only on rows above it):
 
-| Library | Depends on (Dovetail libs) | External |
-|---|---|---|
-| `core` | — *(nothing)* | — |
-| `storage` | `core` | lmdb, unix |
-| `plan` | `core` | — |
-| `surface_parsing` | — *(nothing)* | angstrom |
-| `surface_ra` | `core`, `plan`, `surface_parsing` | angstrom |
-| `surface_sql` | `core`, `plan`, `surface_parsing` | angstrom |
-| `execution` | `core`, `storage`, `plan` | — |
-| `frontend` | `core`, `storage`, `plan`, `surface_parsing`, `surface_ra`, `surface_sql`, `execution` | — |
-| `bin` | `frontend`, `storage` | — |
+| Library | Depends on |
+|---|---|
+| `core` | *(nothing)* |
+| `storage` | `core` |
+| `plan` | `core` |
+| `surface_parsing` | *(nothing)* |
+| `surface_ra` | `core`, `plan`, `surface_parsing` |
+| `surface_sql` | `core`, `plan`, `surface_parsing` |
+| `execution` | `core`, `storage`, `plan` |
+| `frontend` | `core`, `storage`, `plan`, `surface_parsing`, `surface_ra`, `surface_sql`, `execution` |
+| `bin` | `frontend`, `storage` |
+
+External packages are listed in each `dune` file.
 
 `core` is the foundation everyone shares; `frontend` is the apex that wires
 everything together. Nothing forms a cycle — it's a strict DAG.
@@ -33,11 +35,9 @@ The interesting content is the deliberate non-dependencies — they encode
 design decisions you must not violate:
 
 - **`plan` can't see `storage`.** The typechecker and optimizer never read
-  the database. The catalog is **passed in** as a `~catalog` parameter — in
-  two shapes: `Typecheck.typecheck` and `Simplify.simplify` take a whole
-  snapshot (`catalog:Catalog.kind`), `Translate.translate` takes a lookup function
-  (`catalog:(string -> Relation.kind option)`). The frontend fetches from
-  storage and supplies both. Consequence: planning is pure and testable with
+  the database. The catalog is **passed in** as a `~catalog` parameter: the
+  frontend takes a snapshot from storage (`Table.catalog_kind`) and hands it
+  to `Prepare.prepare`. Consequence: planning is pure and testable with
   no environment open — *don't* reach for `Storage` from inside `plan`;
   thread the data through `~catalog` instead.
 - **`storage` can't see `plan`.** It speaks only `core` types (it stores a
@@ -72,18 +72,29 @@ thin orchestration.
 
 ## Where new code goes
 
-| Change | Library / files |
+| Change | Starts in |
 |---|---|
 | New scalar kind, or row/relation/expression concept | `core` |
-| New relational operator | `plan` (`logical.ml` + `physical.ml` + `translate.ml` + `typecheck.ml`), then `execution` (`eval_<op>.ml`), then `surface_*` if it has syntax |
+| New relational operator | `plan` (`Logical.t` and `Physical.t`), then `execution` (`eval_<op>.ml`), then `surface_*` if it has syntax |
 | New SQL or RA syntax (no new operator) | the relevant `surface_sql` / `surface_ra` (parser + ast + lower) |
 | New on-disk encoding, index, or catalog change | `storage`, with a new `Format_version.current_version` |
 | New way to read or write a table's rows | `storage/table.ml`; operators in `execution` go through `Storage.Table`, not `Engine` maps |
 | New CLI flag, prompt, or output format | `frontend` |
 
-A new operator is the cross-cutting case — it touches the most libraries,
-top to bottom. The atlas's operator tables are the checklist for "did I wire
-every stage?"
+A new operator or scalar kind cuts across every library. Rather than follow a
+file list, add the constructor and let the compiler's non-exhaustive match
+warnings lead you through the code; our own variants are matched without `_`
+so that this works. The compiler won't find:
+
+- the RA operator names, matched as strings in `Surface_ra.Lower`;
+- the RA type names, matched as strings in `Surface_ra.Parser`, which also
+  lists them as reserved words;
+- the `_` arms in `Eval_type_op`, which work out a physical plan's kind at run
+  time;
+- whether a new scalar kind needs a new `Format_version.current_version`
+  (`scalar.mli` says when);
+- the docs: the README, the tutorial, and the atlas's "Operators that do NOT
+  exist" and "Limits & absences".
 
 ## Cross-library aliasing
 
