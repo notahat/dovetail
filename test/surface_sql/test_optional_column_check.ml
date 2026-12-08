@@ -121,7 +121,7 @@ let test_allows_selecting_an_optional_column () =
        })
 
 let () =
-  Alcotest.run "Optional_column_check"
+  Alcotest.run "optional_column_check"
     [
       ( "check",
         [

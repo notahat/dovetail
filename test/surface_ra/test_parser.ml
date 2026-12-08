@@ -893,7 +893,7 @@ let test_rejects_a_second_row_after_a_relation_type () =
   check_rejects_with "two types" "expected `]`" "[{id: int64}, {id: int64}]"
 
 let () =
-  Alcotest.run "parser"
+  Alcotest.run "ra_parser"
     [
       ( "names",
         [

@@ -284,13 +284,13 @@ Flagged by four of the six reviewers.
   instead of opening it; `test_translate.ml`, `test_physical_kind_of.ml`
   and `test_logical.ml` prefix it redundantly. `sql_table.mli:15` and
   `printer.mli:39` do the same in lib.
-- [ ] `fun dir ->` in 14 places across 10 test files;
+- [x] `fun dir ->` in 14 places across 10 test files;
   `with_literal_relation f` in `test_eval_relation_literal.ml:26`.
-- [ ] `test/plan/test_typecheck.ml:36` mentions "this slice".
-- [ ] `with_environment_and_transaction` is copied in
+- [x] `test/plan/test_typecheck.ml:36` mentions "this slice".
+- [x] `with_environment_and_transaction` is copied in
   `test_eval_requalify.ml`, `test_eval_row_literal.ml` and
   `test_eval_type_literal.ml`; move it to `test/helpers`.
-- [ ] `Alcotest.run` suite names are inconsistent
+- [x] `Alcotest.run` suite names are inconsistent
   (`"Optional_column_check"`, `"eval create_table"`, `"eval_insert"`).
 
 ## Decisions
@@ -349,4 +349,4 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 6. [x] The six renames, one commit each.
 7. [x] `written_as` for the operator label.
 8. [x] Kind derivation from `Eval_type_op` into `Physical`.
-9. The rest of sections 7–10. Sections 7, 8 and 9 done.
+9. [x] The rest of sections 7–10.

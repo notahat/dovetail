@@ -915,7 +915,7 @@ let test_rejects_as_on_a_table_name () =
        [ positional users; named "into" (As { value = orders; name = "o" }) ])
 
 let () =
-  Alcotest.run "lower"
+  Alcotest.run "ra_lower"
     [
       ( "none",
         [

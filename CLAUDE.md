@@ -268,6 +268,9 @@ besides the library under test and core that a test opens.
 - Name a test file for the module, physical operator or rewrite it
   exercises: `test_<module>`, or `test_<module>_<concern>` when one
   module's tests split by concern (`test_translate_key_lookup`).
+- Name the suite in `Alcotest.run` for the file without `test_`
+  (`"translate_key_lookup"`). Where both surfaces have a file of the
+  same name, prefix the surface (`"ra_lower"`, `"sql_lower"`).
 - Test a helper module, such as `Row_writer` or `Plan_kind`, through
   the module that uses it, unless its own interface is worth pinning
   down.

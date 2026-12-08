@@ -163,7 +163,7 @@ let test_reads_its_source_before_creating_the_table () =
     (stored_rows environment ~table_name:"snapshot")
 
 let () =
-  Alcotest.run "eval create_table"
+  Alcotest.run "eval_create_table"
     [
       ( "create_table",
         [

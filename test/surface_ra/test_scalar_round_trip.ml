@@ -47,7 +47,7 @@ let test_round_trip_bool_true () = check_round_trip (Scalar.Bool true)
 let test_round_trip_bool_false () = check_round_trip (Scalar.Bool false)
 
 let () =
-  Alcotest.run "scalar round trip"
+  Alcotest.run "scalar_round_trip"
     [
       ( "int64",
         [

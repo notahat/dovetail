@@ -36,7 +36,7 @@ let test_drop_table_removes_table_and_reports_dropped () =
         (Storage.Table.find environment transaction ~table_name:"orders"))
 
 let () =
-  Alcotest.run "eval drop_table"
+  Alcotest.run "eval_drop_table"
     [
       ( "drop_table",
         [

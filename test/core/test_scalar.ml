@@ -153,7 +153,7 @@ let test_fits_rejects_a_value_of_another_kind () =
     (Scalar.fits ~expected:(Scalar.Optional Scalar.String) (Scalar.Int64 1L))
 
 let () =
-  Alcotest.run "value"
+  Alcotest.run "scalar"
     [
       ( "format",
         [
