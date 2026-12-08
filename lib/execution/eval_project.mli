@@ -5,8 +5,8 @@
     {!Eval}. Out of scope: resolving the projection or detecting duplicate
     attributes — those run in [Plan.Typecheck] before this. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->

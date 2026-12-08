@@ -4,9 +4,9 @@
 
 open Dovetail_plan
 open Test_helpers
+open Dovetail_core
 module Execution = Dovetail_execution
 module Storage = Dovetail_storage
-open Dovetail_core
 
 let test_scan_lowers_to_full_scan () =
   let logical = Logical.Scan { table_name = "users"; written_as = "scan" } in

@@ -8,8 +8,8 @@
     the insert has written. Out of scope: choosing the transaction kind, which
     {!Eval.eval_write} has done. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval:([ `Read | `Write ], 'a) Sub_plan_evaluator.eval ->

@@ -1,6 +1,6 @@
+open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-open Dovetail_core
 
 let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input
     continue =

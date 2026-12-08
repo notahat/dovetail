@@ -1,5 +1,5 @@
-module Storage = Dovetail_storage
 open Dovetail_core
+module Storage = Dovetail_storage
 
 let evaluate context ~table_name ~key continue =
   let stored_table = Table_access.find_table context table_name in

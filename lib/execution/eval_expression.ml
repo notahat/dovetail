@@ -1,5 +1,5 @@
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 
 (* A closure reading the value of the attribute [reference] names. An
    attribute of the row being evaluated, of kind [row_kind], is read from

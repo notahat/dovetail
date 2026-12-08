@@ -13,8 +13,8 @@
     to have run it. The expression type and its printing stay in [core]; this
     module lives in [execution] because evaluating a subquery runs a plan. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val resolve :
   eval_subquery:Sub_plan_evaluator.eval_subquery ->

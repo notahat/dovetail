@@ -8,8 +8,8 @@
     [eval_subquery]. Out of scope: joins not keyed on the inner's key — those
     are [Nested_loop_join]. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->

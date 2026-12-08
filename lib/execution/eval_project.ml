@@ -1,5 +1,5 @@
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 open Continuation_syntax
 
 let evaluate ~eval_relation context ~input ~items continue =

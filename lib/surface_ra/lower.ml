@@ -1,5 +1,5 @@
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 
 (* The values of [arguments], which must all be positional. Fails, naming
    [written_as], on a named argument. *)

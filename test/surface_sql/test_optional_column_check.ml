@@ -1,8 +1,8 @@
 (** Tests for [Optional_column_check]. *)
 
 open Dovetail_surface_sql
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 
 let reference name : Row.attribute_reference = { qualifier = None; name }
 

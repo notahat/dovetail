@@ -4,8 +4,8 @@
     pulling any rows. Out of scope: evaluating the input for its rows — this
     operator only ever inspects shape. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   [> `Read ] Eval_context.t ->

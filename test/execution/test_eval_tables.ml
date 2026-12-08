@@ -2,9 +2,9 @@
 
 open Dovetail_execution
 open Test_helpers
+open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-open Dovetail_core
 
 let test_tables_streams_table_names () =
   with_fixture_environment @@ fun environment ->

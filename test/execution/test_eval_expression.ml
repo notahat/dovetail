@@ -7,8 +7,8 @@
 
 open Dovetail_execution
 open Test_helpers
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 
 (* A subquery runner for expressions that hold no subqueries. *)
 let no_subqueries : Sub_plan_evaluator.eval_subquery =

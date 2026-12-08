@@ -1,5 +1,5 @@
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 
 type ('perm, 'a) eval =
   'perm Eval_context.t ->

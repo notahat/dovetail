@@ -10,8 +10,8 @@
     An operator passes {!eval} or {!eval_relation} the context it was given, so
     that its sub-plans run with the same state as it does. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 type ('perm, 'a) eval =
   'perm Eval_context.t ->

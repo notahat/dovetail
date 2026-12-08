@@ -1,5 +1,5 @@
-module Storage = Dovetail_storage
 open Dovetail_core
+module Storage = Dovetail_storage
 
 let read_every_row (source_relation : _ Relation.t) =
   {

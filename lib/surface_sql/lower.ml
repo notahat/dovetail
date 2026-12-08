@@ -1,5 +1,5 @@
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 
 let rec lower_expression (expression : Ast.expression) :
     Plan.Logical.t Expression.t =

@@ -8,8 +8,8 @@
     provisioning the target table, and building the operators' result relations.
 *)
 
-module Storage := Dovetail_storage
 open Dovetail_core
+module Storage := Dovetail_storage
 
 val read_every_row : 'multiplicity Relation.t -> 'multiplicity Relation.t
 (** [read_every_row source_relation] reads all of [source_relation]'s rows into

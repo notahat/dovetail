@@ -7,8 +7,8 @@
     Out of scope: resolving or type-checking the predicate — that is
     [Plan.Typecheck]'s job, done before this runs. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->

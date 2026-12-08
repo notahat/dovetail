@@ -7,8 +7,8 @@
     handed in by {!Eval}. Out of scope: index-assisted joins — that is
     [Key_lookup_join]. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->

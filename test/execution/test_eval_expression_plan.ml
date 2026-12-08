@@ -7,9 +7,9 @@
 
 open Dovetail_execution
 open Test_helpers
+open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-open Dovetail_core
 
 (* Extract a scalar value or fail the running test with a description of the
    wrong arm. *)

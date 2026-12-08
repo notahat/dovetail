@@ -1,6 +1,6 @@
+open Dovetail_core
 module Storage = Dovetail_storage
 module Plan = Dovetail_plan
-open Dovetail_core
 open Continuation_syntax
 
 (* The zero-based position of [outer_key_reference] in an outer row.

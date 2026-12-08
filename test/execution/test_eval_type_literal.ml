@@ -6,9 +6,9 @@
 
 open Dovetail_execution
 open Test_helpers
+open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
-open Dovetail_core
 
 let id_row_kind : Row.kind = [ { name = "id"; kind = Int64; qualifier = None } ]
 

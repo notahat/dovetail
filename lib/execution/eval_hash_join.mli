@@ -10,8 +10,8 @@
     Out of scope: any condition other than the join equality, which
     {!Plan.Translate} leaves in a [Filter] above the join. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->

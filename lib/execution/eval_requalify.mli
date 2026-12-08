@@ -6,8 +6,8 @@
     it must handle both the relation and row arms. Out of scope: deciding when
     qualifiers are needed; this operator only applies the one it is given. *)
 
-module Plan := Dovetail_plan
 open Dovetail_core
+module Plan := Dovetail_plan
 
 val evaluate :
   eval:('perm, 'a) Sub_plan_evaluator.eval ->

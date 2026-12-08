@@ -1,5 +1,5 @@
-module Storage = Dovetail_storage
 open Dovetail_core
+module Storage = Dovetail_storage
 open Continuation_syntax
 
 let evaluate (context : _ Eval_context.t) ~table_name continue =

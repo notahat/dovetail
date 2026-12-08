@@ -15,8 +15,8 @@
 
 open Dovetail_plan
 open Test_helpers
-module Execution = Dovetail_execution
 open Dovetail_core
+module Execution = Dovetail_execution
 module Storage = Dovetail_storage
 
 (* A users kind with a single int64 key. Matches what
