@@ -18,6 +18,12 @@ the database and through each operator.
   `Continuation_syntax`'s `let*` keeps that continuation-passing code flat.
   `Requalified_kind` works out a kind with new qualifiers, for the operators
   that need one without evaluating anything.
+
+  Every operator's `evaluate` takes its parameters in the same order: the
+  sub-plan callbacks it needs (`~eval`, `~eval_relation`, `~eval_subquery`),
+  then the `Eval_context.t`, then the plan node's fields, labelled with their
+  names in `Physical`, then the continuation. The literals need no context or
+  callbacks, so they take only their contents and the continuation.
 - **`Eval_expression`**: evaluates expressions against a row, including
   subqueries. A subquery whose result can't change between rows runs once
   rather than once per row, and `Subquery_values` keeps an `in` subquery's

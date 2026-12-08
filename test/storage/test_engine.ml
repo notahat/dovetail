@@ -1,7 +1,7 @@
 (** Tests for [Engine]. *)
 
-open Test_helpers
 open Dovetail_storage
+open Test_helpers
 
 let test_round_trip () =
   with_temp_directory @@ fun directory ->

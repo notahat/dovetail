@@ -259,7 +259,11 @@ noise-vs-signal reason lib code does. Integration tests in
 follows lib code's convention straight through: `open Dovetail_core`,
 library aliases for the rest, and no opens of other libraries.
 Tests themselves also `open Test_helpers`: it is the one module
-besides the library under test and core that a test opens.
+besides the library under test and core that a test opens. The order is
+the library under test, then `Test_helpers`, then `Dovetail_core`, then
+the library aliases. A core test opens `Dovetail_core` first, as its
+library under test, and an integration test starts with
+`Test_helpers`.
 
 ## Tests
 

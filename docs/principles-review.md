@@ -132,8 +132,5 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 Each needs a choice before any code changes.
 
-- [ ] **Unwritten rules for CLAUDE.md.** Each `Eval_<operator>` exports one
-  `evaluate` taking the context, then labelled fields, then the continuation
-  last. Where `open Test_helpers` goes among a test's opens.
 - [ ] **Fields kept for tools.** `Typecheck_error` keeps detail "an LSP needs"
   that nothing reads. Say so, or drop it.
