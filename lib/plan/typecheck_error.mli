@@ -8,7 +8,14 @@
 
     A constructor's [written_as] is how the user wrote the operator or function
     the error is about, such as [where] for a restrict, as {!Logical}'s nodes
-    carry it. The renderer puts it first, as the error's prefix. *)
+    carry it. The renderer puts it first, as the error's prefix.
+
+    Repeated attributes are worded two ways on purpose.
+    [attribute "x" appears twice] means one attribute, qualifier and name alike,
+    came up twice, as when a project lists it twice.
+    [two attributes named "x"; project or rename one] means two different
+    attributes share a bare name, as after a join, where an insert, a create or
+    an [as] would make them collide. *)
 
 open Dovetail_core
 
@@ -37,7 +44,7 @@ type t =
           attribute; emitted in source row-order. Only fires once
           [Insert_attribute_mismatch] has not, so [attribute_name] is guaranteed
           to name an attribute present in both source and target. Renders as
-          [insert: into "<table_name>": attribute "<attribute>" expects
+          [insert: into "<table_name>": attribute "<attribute_name>" expects
            <expected>, got <actual>]. *)
   | Insert_unexpected_none of {
       table_name : string;
@@ -46,7 +53,7 @@ type t =
     }
       (** A row literal inserted into [table_name] gives [none] for
           [attribute_name], whose kind [expected] isn't optional. Renders as
-          [insert: into "<table_name>": attribute "<attribute>" expects
+          [insert: into "<table_name>": attribute "<attribute_name>" expects
            <expected>, got `none`]. *)
   | Insert_repeated_attribute of {
       table_name : string;
@@ -57,7 +64,7 @@ type t =
           Insert matches attributes by bare name, so it can't tell which one to
           write. One error per repeated name. The attribute-set and kind checks
           don't run when this fires. Renders as
-          [insert: into "<table_name>": two attributes named "<attribute>";
+          [insert: into "<table_name>": two attributes named "<attribute_name>";
            project or rename one]. *)
   | Unresolved_attribute of {
       attribute_reference : Row.attribute_reference;
@@ -72,8 +79,9 @@ type t =
           names found only in an enclosing row; the renderer distinguishes them
           by resolving [attribute_reference] against [scope] again. [written_as]
           names the user-facing operator the reference appears in (for example
-          ["restrict"], ["project"]); the renderer uses it as the error prefix.
-      *)
+          ["restrict"], ["project"]). Renders as [<written_as>: <detail>], with
+          {!Row.find_in_scope}'s message as the detail, such as
+          [unknown attribute "x"]. *)
   | Compare_present_with_none of {
       written_as : string;
       expression : Logical.t Expression.t;
@@ -121,8 +129,9 @@ type t =
       (** A row literal gives [none] for [attribute_name] somewhere other than
           the source of an insert, the only place that gives it a kind. Renders
           as
-          [row literal: "<attribute>" is `none`, which has no type here; a row
-           literal gives `none` a type only when it's inserted into a table]. *)
+          [row literal: "<attribute_name>" is `none`, which has no type here; a
+           row literal gives `none` a type only when it's inserted into a table].
+      *)
   | Compare_kind_mismatch of {
       written_as : string;
       left : Logical.t Expression.t;
@@ -189,7 +198,8 @@ type t =
           comes from the project and becomes the renderer's prefix;
           [attribute_reference] is the repeated result attribute, with its
           qualifier. Emitted once per duplicate beyond the first, so an
-          attribute listed three times produces two errors. *)
+          attribute listed three times produces two errors. Renders as
+          [<written_as>: attribute "<attribute_reference>" appears twice]. *)
   | Projection_unmatched_qualifier of {
       written_as : string;
       qualifier : string;
@@ -206,8 +216,8 @@ type t =
       (** A cell in a [Relation_literal] row is [none], but its attribute's kind
           [expected] isn't optional. [row_index] is zero-based, as for
           [Relation_literal_kind_mismatch]. Renders as
-          [relation literal: row <row_index>: attribute "<attribute>" expects
-           <expected>, got `none`]. *)
+          [relation literal: row <row_index>: attribute "<attribute_name>"
+           expects <expected>, got `none`]. *)
   | Relation_literal_kind_mismatch of {
       row_index : int;
       attribute_name : string;
@@ -221,12 +231,12 @@ type t =
           cell. Lower still raises on name-mismatch and missing-/extra-attribute
           structural problems before this check fires, so [attribute_name]
           always names a real declared attribute. Renders as
-          [relation literal: row <row_index>: attribute "<attribute>" expects
-           <expected>, got <actual>]. *)
+          [relation literal: row <row_index>: attribute "<attribute_name>"
+           expects <expected>, got <actual>]. *)
   | Relation_literal_unknown_key_attribute of { attribute_name : string }
       (** A [Relation_literal]'s declared key names [attribute_name], which
           isn't one of its declared attributes. Renders as
-          [relation literal: unknown key attribute "<attribute>"]. *)
+          [relation literal: unknown key attribute "<attribute_name>"]. *)
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
@@ -249,8 +259,8 @@ type t =
           tables that both have an [id]. The new table qualifies every attribute
           with its own name, so they would collide. One error per repeated name.
           Renders as
-          [create: "<table_name>": two attributes named "<attribute>"; project
-           or rename one]. *)
+          [create: "<table_name>": two attributes named "<attribute_name>";
+           project or rename one]. *)
   | Create_table_no_key of { table_name : string }
       (** The new table's kind has no key. Either no [Key] refinement is
           present, or one is present but carries an empty attribute list.
@@ -258,8 +268,10 @@ type t =
           [create: "<table_name>": the type has no key; mark one attribute
            `key`]. *)
   | Create_table_row_type_source of { table_name : string }
-      (** A [Create_table]'s source is a row type, which can't carry a key. The
-          renderer suggests wrapping it in [[ ]] to make a relation type. *)
+      (** A [Create_table]'s source is a row type, which can't carry a key.
+          Renders as
+          [create: "<table_name>": expected a relation type, got a row type;
+           wrap it in `[ ]`]. *)
   | Create_table_composite_key of {
       table_name : string;
       attribute_names : string list;
@@ -276,8 +288,8 @@ type t =
       (** The new table's single key attribute [attribute_name] has a kind other
           than [Int64], the only kind storage can key a table by. An optional
           kind is reported as {!Create_table_optional_key} instead. Renders as
-          [create: "<table_name>": key "<attribute>" is <kind>; only an int64
-           key is supported]. *)
+          [create: "<table_name>": key "<attribute_name>" is <kind>; only an
+           int64 key is supported]. *)
   | Create_table_optional_key of {
       table_name : string;
       attribute_name : string;
@@ -286,8 +298,8 @@ type t =
       (** The new table's key attribute [attribute_name] has the optional kind
           [kind]. Storage can't key a row by a value that may be missing.
           Renders as
-          [create: "<table_name>": key "<attribute>" is <kind>; a stored key
-           can't be optional]. *)
+          [create: "<table_name>": key "<attribute_name>" is <kind>; a stored
+           key can't be optional]. *)
   | Create_table_unknown_key_attribute of {
       table_name : string;
       attribute_name : string;
@@ -295,7 +307,7 @@ type t =
       (** The new table's key refinement names an attribute that does not appear
           in its attribute list. [attribute_name] is the offending name. One
           error per unknown attribute, in key order. Renders as
-          [create: "<table_name>": unknown key attribute "<attribute>"]. *)
+          [create: "<table_name>": unknown key attribute "<attribute_name>"]. *)
   | Create_table_repeated_key_attribute of {
       table_name : string;
       attribute_name : string;
@@ -303,8 +315,8 @@ type t =
       (** The new table's key refinement names the same attribute twice.
           [attribute_name] is the duplicated name. One error per duplicate
           occurrence beyond the first. Renders as
-          [create: "<table_name>": key attribute "<attribute>" appears twice].
-      *)
+          [create: "<table_name>": key attribute "<attribute_name>" appears
+           twice]. *)
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;
@@ -368,7 +380,7 @@ type t =
     }
       (** An [in]'s [value] has a different kind from the subquery's single
           attribute, named [attribute_name]. The renderer turns it into
-          [in: can't look for `<value>` (<value_kind>) among <attribute>
+          [in: can't look for `<value>` (<value_kind>) among "<attribute_name>"
            (<attribute_kind>)]. *)
   | Cross_product_shared_attributes of {
       written_as : string;
@@ -401,7 +413,10 @@ type t =
           name it, and for an optional kind suggest a default with [??]. Emitted
           only when the operands' kinds already agree, so
           [Compare_kind_mismatch] never overlaps with this error on the same
-          node. *)
+          node. Renders as
+          [<written_as>: ordering operator `<operator>` is not defined for
+           <kind>], followed by [; give a default with `??` first] for an
+          optional kind. *)
 
 val render : t -> string
 (** [render error] formats [error] for a human reader, with a lowercase prefix
