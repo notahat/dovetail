@@ -115,12 +115,20 @@ let comparison_operator =
       | _ -> return Expression.Greater)
   | _ -> fail "expected a comparison operator"
 
+(* One or more [operand]s joined by the keyword [operator_word], combined
+   left to right with [combine], as [a AND b AND c] is [(a AND b) AND c]. *)
+let chain operand ~operator_word ~combine =
+  operand >>= fun first ->
+  many
+    (Lexical.whitespace *> keyword operator_word *> commit *> Lexical.whitespace
+   *> operand)
+  >>| fun rest -> List.fold_left combine first rest
+
 (* The predicate grammar, built bottom-up inside [fix] so an atom can recurse
    into the full expression via parens. From loosest to tightest precedence:
-   [or], [and], [not], comparison, then the atomic [term]. The five tiers live
-   as nested [let]s inside one [fix] so the precedence chain reads top-to-bottom
-   in one place, matching the relational-algebra surface's expression parser.
-   That makes the function long, deliberately. *)
+   [or], [and], [not], comparison, then the atomic [term]. The tiers are
+   nested [let]s inside one [fix], so the precedence chain reads top-to-bottom
+   in one place. *)
 let expression =
   fix (fun expression ->
       (* A single atom: a literal, a column reference, or a parenthesised
@@ -163,28 +171,13 @@ let expression =
             >>| (fun operand -> Ast.Not operand)
             <|> comparison_expression)
       in
-      (* An [AND]-chain: one or more [NOT]-expressions joined by [AND],
-         left-associative. *)
       let and_expression =
-        not_expression >>= fun first ->
-        many
-          (Lexical.whitespace *> keyword "and" *> commit *> Lexical.whitespace
-         *> not_expression)
-        >>| fun rest ->
-        List.fold_left
-          (fun accumulator next -> Ast.And (accumulator, next))
-          first rest
+        chain not_expression ~operator_word:"and" ~combine:(fun left right ->
+            Ast.And (left, right))
       in
-      (* The top of the predicate grammar: one or more [AND]-chains joined by
-         [OR], left-associative. *)
-      and_expression >>= fun first ->
-      many
-        (Lexical.whitespace *> keyword "or" *> commit *> Lexical.whitespace
-       *> and_expression)
-      >>| fun rest ->
-      List.fold_left
-        (fun accumulator next -> Ast.Or (accumulator, next))
-        first rest)
+      (* The top of the predicate grammar: [AND]-chains joined by [OR]. *)
+      chain and_expression ~operator_word:"or" ~combine:(fun left right ->
+          Ast.Or (left, right)))
 
 (* An optional [WHERE <predicate>] clause. Returns [Some predicate] when
    present, [None] otherwise; the leading whitespace and [where] keyword are
@@ -230,11 +223,7 @@ let select_item =
    rejected. *)
 let select_list =
   char '*' *> return Ast.All
-  <|> ( select_item >>= fun first_item ->
-        many
-          (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
-         *> select_item)
-        >>| fun more_items -> Ast.Columns (first_item :: more_items) )
+  <|> (Lexical.comma_separated select_item >>| fun items -> Ast.Columns items)
   <|> fail "expected * or a column name"
 
 (* A table in the [FROM] list, with an optional alias, as in [users u]. *)
@@ -278,12 +267,7 @@ let table_reference =
 (* The [FROM] list: one or more comma-separated entries, in the order
    written. An entry must follow every comma. A comma binds more loosely than
    a join, so [a, b JOIN c ON p] joins [b] and [c]. *)
-let from_list =
-  table_reference >>= fun first_entry ->
-  many
-    (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
-   *> table_reference)
-  >>| fun more_entries -> first_entry :: more_entries
+let from_list = Lexical.comma_separated table_reference
 
 (* A [SELECT <select-list> FROM <tables> [WHERE <predicate>]] statement. *)
 let select_statement =

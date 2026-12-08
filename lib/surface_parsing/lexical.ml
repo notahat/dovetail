@@ -15,6 +15,11 @@ let whitespace = skip_while is_whitespace
 let expect character =
   char character <|> fail (Printf.sprintf "expected %C" character)
 
+let comma_separated item =
+  item >>= fun first ->
+  many (whitespace *> char ',' *> commit *> whitespace *> item) >>| fun rest ->
+  first :: rest
+
 let integer =
   option "" (string "-") >>= fun sign ->
   take_while1 is_digit <|> fail "expected a digit" >>= fun digits ->

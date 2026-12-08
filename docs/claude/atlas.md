@@ -155,7 +155,8 @@ these is a full cross-stage feature, not a parse-and-lower change.
 Both parsers use **angstrom** (`open Angstrom`), and run through
 `Surface_parsing.Parse.run`, which gives both the same error,
 `Surface_parsing.Parse.error` (a message and an offset). They read
-characters, whitespace and signed integers with `Surface_parsing.Lexical`.
+characters, whitespace, signed integers and comma-separated lists with
+`Surface_parsing.Lexical`.
 Both ASTs reference
 only core `Scalar`; all other meaning appears after lowering.
 

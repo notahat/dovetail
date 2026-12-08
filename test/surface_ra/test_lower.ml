@@ -631,7 +631,7 @@ let test_rejects_rows_with_different_attributes () =
        ])
 
 let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
-  check_lowering_fails "repeated" "row literal: attribute id appears twice"
+  check_lowering_fails "repeated" "relation literal: attribute id appears twice"
     (Relation [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ])
 
 let test_rejects_a_relation_where_an_expression_is_expected () =

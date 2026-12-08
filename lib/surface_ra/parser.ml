@@ -188,13 +188,6 @@ let argument expression =
   expression >>= optionally_named >>| fun value : Ast.argument ->
   { label; value }
 
-(* One or more [item]s separated by commas. An item must follow each comma,
-   so a trailing comma is an error. *)
-let comma_separated item =
-  item >>= fun first ->
-  many (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace *> item)
-  >>| fun rest -> first :: rest
-
 (* The parenthesised, comma-separated argument list of a call. The opening
    parenthesis must follow the function's name with no space between. The
    list is empty only when the closing parenthesis comes straight away, so a
@@ -203,13 +196,13 @@ let argument_list expression =
   char '(' *> commit *> Lexical.whitespace *> peek_char
   >>= ( function
   | Some ')' -> return []
-  | _ -> comma_separated (argument expression) )
+  | _ -> Lexical.comma_separated (argument expression) )
   <* Lexical.whitespace <* Lexical.expect ')'
 
 (* One or more comma-separated brace entries, in braces. *)
 let braces =
   Lexical.expect '{' *> commit *> Lexical.whitespace
-  *> comma_separated brace_entry
+  *> Lexical.comma_separated brace_entry
   <* Lexical.whitespace <* Lexical.expect '}'
 
 (* The value of each of [results], or a failure with the first error among
@@ -289,14 +282,17 @@ let relation_type entries =
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
 let positional_row =
-  Lexical.expect '(' *> commit *> Lexical.whitespace *> comma_separated scalar
+  Lexical.expect '(' *> commit *> Lexical.whitespace
+  *> Lexical.comma_separated scalar
   <* Lexical.whitespace <* Lexical.expect ')'
 
 (* The rows of a positional relation literal: comma-separated, in brackets.
    There may be none, as in [[]]. *)
 let positional_rows =
   char '[' *> Lexical.whitespace *> peek_char
-  >>= ( function Some ']' -> return [] | _ -> comma_separated positional_row )
+  >>= ( function
+  | Some ']' -> return []
+  | _ -> Lexical.comma_separated positional_row )
   <* Lexical.whitespace <* Lexical.expect ']'
 
 (* Something starting with braces: a row literal, as in [{id: 1}], a row
@@ -437,7 +433,7 @@ let disjunction value =
    another way. *)
 let arguments_without_parentheses boolean_expression =
   take_while1 Lexical.is_whitespace
-  *> comma_separated (argument boolean_expression)
+  *> Lexical.comma_separated (argument boolean_expression)
 
 (* A call without parentheses at the start of a whole expression, as in
    [restrict users, active]. Fails without committing when no value follows

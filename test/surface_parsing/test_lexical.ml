@@ -45,6 +45,19 @@ let test_a_word_continues_with_letters_digits_and_underscores () =
     [ true; true; true; false; false ]
     (List.map Lexical.is_word_continuation [ 'a'; '7'; '_'; '-'; ' ' ])
 
+let digit = Angstrom.(satisfy Lexical.is_digit)
+
+let test_reads_items_separated_by_commas () =
+  parses "commas"
+    (Lexical.comma_separated digit)
+    "1 , 2,3" [ '1'; '2'; '3' ]
+    Alcotest.(list char)
+
+let test_reports_a_comma_with_no_item_after_it () =
+  rejects "trailing comma"
+    Angstrom.(Lexical.comma_separated (digit <|> fail "expected a digit"))
+    "1, x" ~message:"expected a digit" ~offset:3
+
 let () =
   Alcotest.run "lexical"
     [
@@ -68,5 +81,12 @@ let () =
           Alcotest.test_case
             "a word continues with letters, digits and underscores" `Quick
             test_a_word_continues_with_letters_digits_and_underscores;
+        ] );
+      ( "comma_separated",
+        [
+          Alcotest.test_case "reads items separated by commas" `Quick
+            test_reads_items_separated_by_commas;
+          Alcotest.test_case "reports a comma with no item after it" `Quick
+            test_reports_a_comma_with_no_item_after_it;
         ] );
     ]

@@ -104,12 +104,13 @@ let rec check_for_repeated_attributes ~context
              (Row.format_column_reference attribute));
       check_for_repeated_attributes ~context rest
 
-(* Fails on an attribute that appears twice in a row literal's [fields]. *)
-let check_row_for_repeated_attributes (fields : Ast.field list) =
-  check_for_repeated_attributes ~context:"row literal" (List.map fst fields)
+(* Fails, naming [context], on an attribute that appears twice in a row's
+   [fields]. *)
+let check_row_for_repeated_attributes ~context (fields : Ast.field list) =
+  check_for_repeated_attributes ~context (List.map fst fields)
 
 let lower_row fields : Plan.Logical.t =
-  check_row_for_repeated_attributes fields;
+  check_row_for_repeated_attributes ~context:"row literal" fields;
   Row_literal { fields }
 
 (* [fields]' attributes in braces, as in [{id, users.name}]. *)
@@ -165,7 +166,7 @@ let column_values rows index = List.map (fun row -> List.nth row index) rows
    with different attributes, a repeated attribute within a row, or an
    attribute whose every value is [none]. *)
 let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
-  List.iter check_row_for_repeated_attributes rows;
+  List.iter (check_row_for_repeated_attributes ~context:"relation literal") rows;
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
@@ -203,7 +204,7 @@ let key_refinements (key_attributes : Row.column_reference list) :
    whose every value is [none]. *)
 let positional_heading_field ~rows index
     (heading_attribute : Ast.heading_attribute) =
-  let describe_attribute () =
+  let attribute_name =
     Row.format_column_reference heading_attribute.attribute
   in
   let kind =
@@ -213,7 +214,7 @@ let positional_heading_field ~rows index
         failwith
           (Printf.sprintf
              "relation literal: an empty relation needs a type for %s"
-             (describe_attribute ()))
+             attribute_name)
     | None, _ :: _ -> (
         match column_kind_of_values (column_values rows index) with
         | Some kind -> kind
@@ -222,7 +223,7 @@ let positional_heading_field ~rows index
               (Printf.sprintf
                  "relation literal: %s needs a type in the heading, since \
                   every value is none"
-                 (describe_attribute ())))
+                 attribute_name))
   in
   heading_field heading_attribute.attribute kind
 

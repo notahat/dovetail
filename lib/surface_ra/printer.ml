@@ -22,12 +22,8 @@ let scalar_literal : Scalar.value -> string = function
 (* [field]'s name as it prints in a heading of [row_kind]: bare, unless
    another field shares its bare name. *)
 let attribute_name row_kind (field : Row.field) =
-  let fields_with_the_name =
-    List.filter
-      (fun (other : Row.field) -> String.equal other.name field.name)
-      row_kind
-  in
-  if List.length fields_with_the_name > 1 then Row.format_field_name field
+  if List.mem field.name (Row.repeated_bare_names row_kind) then
+    Row.format_field_name field
   else field.name
 
 let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
