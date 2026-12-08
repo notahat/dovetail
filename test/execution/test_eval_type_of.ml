@@ -51,7 +51,7 @@ let test_type_of_over_missing_table_raises () =
         Type_of { input = Full_scan { table_name = "ghost" } }
       in
       Alcotest.check_raises "missing table inside Type_of"
-        (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
+        (Invalid_argument "Physical.kind_of: unknown table \"ghost\"") (fun () ->
           Eval.eval_read environment transaction plan (fun _term -> ())))
 
 (* Dispatch on the [Term.Row_kind] arm or fail with a description of the

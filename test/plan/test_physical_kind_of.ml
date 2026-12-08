@@ -43,7 +43,7 @@ let test_full_scan_returns_table_kind () =
 let test_full_scan_unknown_table_raises () =
   let plan : Physical.t = Full_scan { table_name = "ghost" } in
   Alcotest.check_raises "missing table"
-    (Failure "Physical.kind_of: unknown table \"ghost\"") (fun () ->
+    (Invalid_argument "Physical.kind_of: unknown table \"ghost\"") (fun () ->
       ignore (Physical.kind_of ~find_table_kind:fixture_catalog plan))
 
 let test_key_lookup_returns_table_kind () =
@@ -341,7 +341,7 @@ let test_requalify_rejects_collision_on_bare_name () =
       }
   in
   Alcotest.check_raises "Requalify collision on bare \"id\""
-    (Failure "Physical.kind_of: requalify: collision on \"id\"") (fun () ->
+    (Invalid_argument "Physical.kind_of: requalify: collision on \"id\"") (fun () ->
       ignore (Physical.kind_of ~find_table_kind:fixture_catalog plan))
 
 (* A [Type_of] yields a kind, so it has no relation kind. [Lower] and

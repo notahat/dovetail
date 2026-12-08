@@ -19,5 +19,5 @@ val evaluate :
 
     Pre: [input] has passed {!Plan.Typecheck}, so every table it names exists
     and no [Requalify] in it makes two attributes collide, and it isn't itself a
-    type. A violation fails with [assert false] or with [Failure] from
+    type. A violation fails with [assert false] or with [Invalid_argument] from
     {!Plan.Physical.term_kind_of}. *)

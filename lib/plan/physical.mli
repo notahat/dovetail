@@ -188,7 +188,7 @@ type t =
           it. Accepts either a relation ({!Term.Relation_value}) or a row
           ({!Term.Row_value}) on the input. Two attributes that share a bare
           name would collide; {!Typecheck} rejects that, {!kind_of} raises
-          [Failure] on it, and evaluation assumes it never happens. *)
+          [Invalid_argument] on it, and evaluation assumes it never happens. *)
 
 and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)
@@ -218,7 +218,7 @@ val kind_of :
     [Key_lookup_join] cases that reference a stored table; the other operators
     compute their kind from their inputs alone. It's a function rather than a
     {!Schema.t} because execution calls [kind_of] inside a transaction, where it
-    looks each table up in storage as needed. Raises [Failure] when
+    looks each table up in storage as needed. Raises [Invalid_argument] when
     [find_table_kind] has no kind for a referenced table, or when a [Requalify]
     or an [inner_qualifier] would give two attributes the same name.
 
@@ -235,8 +235,8 @@ val term_kind_of :
     [Requalify]s, [Kind] for a [Type_of] or a type literal, and {!kind_of}'s
     relation kind for anything else. This is what the [type] operator reports.
 
-    Raises [Failure] as {!kind_of} does, and also when a [Requalify] would give
-    two of a row's attributes the same name.
+    Raises [Invalid_argument] as {!kind_of} does, and also when a [Requalify]
+    would give two of a row's attributes the same name.
 
     Pre: [plan] has passed {!Typecheck}. An [Only] whose subquery doesn't have
     exactly one attribute, or an expression that refers to an attribute, fails
@@ -250,8 +250,8 @@ val inner_row_kind :
 (** [inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier] is the
     row kind of a [Key_lookup_join]'s inner rows: [inner_table_name]'s, with its
     qualifier replaced by [inner_qualifier] if there is one. It's the row an
-    [inner_predicate] is evaluated against. Raises [Failure] as {!kind_of} does.
-*)
+    [inner_predicate] is evaluated against. Raises [Invalid_argument] as
+    {!kind_of} does. *)
 
 val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,

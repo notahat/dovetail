@@ -221,10 +221,10 @@ Flagged by four of the six reviewers.
   kinds in execution, parallel to `Physical.kind_of` and
   `Plan_kind.expression_kind`. `TODO(kind-of-uniform)` admits it; the
   `.mli` doesn't say why.
-- [ ] `Eval_requalify` exports `requalify_row_kind` and
+- [x] `Eval_requalify` exports `requalify_row_kind` and
   `requalify_relation_kind` for its siblings, so an operator module doubles
   as a kind helper.
-- [ ] `Physical.kind_of` uses `failwith` for cases typecheck rules out;
+- [x] `Physical.kind_of` uses `failwith` for cases typecheck rules out;
   `assert false` elsewhere.
 - [ ] `multi_line.ml` redefines `is_whitespace`; use `Lexical.is_whitespace`.
 - [ ] `lib/execution/README.md`: "one module per physical operator" isn't

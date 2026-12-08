@@ -179,20 +179,21 @@ and format_subqueries formatter indent expression =
 
 let format formatter plan = format_at formatter 0 plan
 
-(* Look up [table_name] in [find_table_kind] or raise a user-readable [Failure]. *)
+(* Look up [table_name] in [find_table_kind] or raise [Invalid_argument]. *)
 let lookup_table_kind ~find_table_kind table_name =
   match find_table_kind table_name with
   | Some kind -> kind
   | None ->
-      failwith (Printf.sprintf "Physical.kind_of: unknown table %S" table_name)
+      invalid_arg
+        (Printf.sprintf "Physical.kind_of: unknown table %S" table_name)
 
-(* [kind] with every qualifier replaced by [qualifier], raising [Failure] if
+(* [kind] with every qualifier replaced by [qualifier], raising [Invalid_argument] if
    that would give two attributes the same name. *)
 let requalify_kind ~qualifier kind =
   match Relation.requalify_kind ~qualifier kind with
   | Ok kind -> kind
   | Error detail ->
-      failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
+      invalid_arg (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
 
 let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
   let table_kind = lookup_table_kind ~find_table_kind inner_table_name in
@@ -261,7 +262,7 @@ let rec row_kind_of (plan : t) : Row.kind option =
           match Row.requalify_kind ~qualifier row_kind with
           | Ok row_kind -> row_kind
           | Error detail ->
-              failwith
+              invalid_arg
                 (Printf.sprintf "Physical.term_kind_of: requalify: %s" detail))
         (row_kind_of input)
   | Create_table _ | Cross_product _ | Drop_table _ | Expression _ | Filter _

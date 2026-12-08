@@ -47,7 +47,7 @@ val translate :
     just stops the key-lookup rewrites firing. But a subquery with outer
     references, or a join whose condition has an equality between two
     attributes, needs the kinds of the tables involved, so [translate] then
-    raises [Failure] as {!Physical.kind_of} does.
+    raises [Invalid_argument] as {!Physical.kind_of} does.
 
     A join is a [Key_lookup_join] if a conjunct of [pred] equates one side's
     single-attribute [Int64] key with an attribute of the other side. Otherwise
