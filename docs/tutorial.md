@@ -59,7 +59,7 @@ several rows at once:
 
 ```
 > {id, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler")] | insert into: authors
-{insert_count}[
+{inserted}[
   (3)
 ]
 ```
@@ -108,7 +108,7 @@ still open, or a line ends with `|` or `,`, Dovetail keeps reading, showing a
 ..   (4, 2, "Going Postal",         2004),
 ..   (5, 3, "Kindred",              1979)
 .. ] | insert into: books
-{insert_count}[
+{inserted}[
   (5)
 ]
 ```

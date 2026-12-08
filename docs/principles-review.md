@@ -211,8 +211,8 @@ Flagged by four of the six reviewers.
   labels and "byte order of their names". Left as they are:
   `Key_lookup_join`'s `outer`/`inner` say which side is probed, which
   `left`/`right` wouldn't. `Project`'s `attributes` field is now
-  `entries` (logical) and `items` (physical). Open: the user-visible
-  write-result names (`insert_count`, `created`, `dropped`).
+  `entries` (logical) and `items` (physical). `insert`'s result
+  attribute is now `inserted`, matching `created` and `dropped`.
 - [x] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
   environment vs database, join attribute vs key, `written_as`.
 

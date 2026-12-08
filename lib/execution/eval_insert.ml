@@ -1,7 +1,7 @@
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* Wrap a row count as the one-row [insert_count : int64] relation. *)
+(* Wrap a row count as the one-row [inserted : int64] relation. *)
 let insert_result_relation count : [ `Set | `Bag ] Relation.t =
   {
     kind = Plan.Command_result_kind.insert;

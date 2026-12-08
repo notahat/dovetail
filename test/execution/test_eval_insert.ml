@@ -84,12 +84,12 @@ let test_insert_writes_row_and_reports_one_affected () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
-               "result kind has one insert_count attribute" [ "insert_count" ]
+               "result kind has one inserted attribute" [ "inserted" ]
                (List.map
                   (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
              Alcotest.(check row_list_testable)
-               "result has a single (insert_count = 1) row"
+               "result has a single (inserted = 1) row"
                [ [| Scalar.Int64 1L |] ]
                (List.of_seq relation.value))));
   (* The row should now be present in a fresh read transaction, so we know
@@ -156,7 +156,7 @@ let test_insert_three_rows_reports_count_of_three () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "three rows inserted yields insert_count = 3"
+               "three rows inserted yields inserted = 3"
                [ [| Scalar.Int64 3L |] ]
                (List.of_seq relation.value))))
 
@@ -204,8 +204,7 @@ let test_insert_writes_a_qualified_source_by_bare_name () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "qualified source yields insert_count = 1"
-               [ [| Scalar.Int64 1L |] ]
+               "qualified source yields inserted = 1" [ [| Scalar.Int64 1L |] ]
                (List.of_seq relation.value))))
 
 let test_insert_writes_a_row_source () =
@@ -234,7 +233,7 @@ let test_insert_writes_a_row_source () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "a row source yields insert_count = 1" [ [| Scalar.Int64 1L |] ]
+               "a row source yields inserted = 1" [ [| Scalar.Int64 1L |] ]
                (List.of_seq relation.value))));
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
@@ -321,8 +320,8 @@ let () =
           Alcotest.test_case
             "writes the row and reports one affected row on success" `Quick
             test_insert_writes_row_and_reports_one_affected;
-          Alcotest.test_case "three rows inserted yields insert_count = 3"
-            `Quick test_insert_three_rows_reports_count_of_three;
+          Alcotest.test_case "three rows inserted yields inserted = 3" `Quick
+            test_insert_three_rows_reports_count_of_three;
           Alcotest.test_case
             "raises and leaves storage untouched on a key collision" `Quick
             test_insert_with_existing_key_raises;

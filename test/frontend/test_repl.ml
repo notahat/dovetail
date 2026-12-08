@@ -840,7 +840,7 @@ let test_insert_into_writes_the_rows () =
         "orders | restrict id = 9";
       ]
   in
-  check_contains "insert count" output "{insert_count}[\n  (1)\n]";
+  check_contains "insert count" output "{inserted}[\n  (1)\n]";
   check_contains "inserted row" output "\"Pretzel\""
 
 let test_insert_into_writes_a_row () =
@@ -852,7 +852,7 @@ let test_insert_into_writes_a_row () =
         "orders | restrict id = 9";
       ]
   in
-  check_contains "insert count" output "{insert_count}[\n  (1)\n]";
+  check_contains "insert count" output "{inserted}[\n  (1)\n]";
   check_contains "inserted row" output "\"Pretzel\""
 
 let test_insert_into_an_expression_reports_error () =
@@ -870,7 +870,7 @@ let test_insert_does_not_see_its_own_writes () =
         "users | restrict not exists(archive) | insert into: archive";
       ]
   in
-  check_contains "every user inserted" output "{insert_count}[\n  (5)\n]"
+  check_contains "every user inserted" output "{inserted}[\n  (5)\n]"
 
 let test_insert_with_a_correlated_subquery_does_not_see_its_own_writes () =
   let output =
@@ -881,7 +881,7 @@ let test_insert_with_a_correlated_subquery_does_not_see_its_own_writes () =
          users.active) | insert into: archive";
       ]
   in
-  check_contains "every user inserted" output "{insert_count}[\n  (5)\n]"
+  check_contains "every user inserted" output "{inserted}[\n  (5)\n]"
 
 let test_create_does_not_see_its_own_table () =
   let output =
@@ -992,7 +992,7 @@ let test_create_from_a_type_makes_an_empty_table () =
       ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
-  check_contains "insert count" output "{insert_count}[\n  (1)\n]";
+  check_contains "insert count" output "{inserted}[\n  (1)\n]";
   if contains_substring output "\"Coffee\"" then
     Alcotest.fail "no rows copied from orders: output contains \"Coffee\"";
   check_contains "inserted row" output "\"Pretzel\""

@@ -11,7 +11,7 @@
 open Dovetail_core
 
 val insert : Relation.kind
-(** One [insert_count : int64] attribute: how many rows the insert wrote. *)
+(** One [inserted : int64] attribute: how many rows the insert wrote. *)
 
 val create_table : Relation.kind
 (** One [created : string] attribute: the name of the table just created. *)

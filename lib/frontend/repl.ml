@@ -97,7 +97,7 @@ let format_term ~surface output term =
 (* Translate [logical_plan] inside [transaction], run the resulting
    physical plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]),
    and pretty-print the result to the session's output. Insert plans
-   produce a one-row [(insert_count : int64)] relation; query plans produce
+   produce a one-row [(inserted : int64)] relation; query plans produce
    their result relation; rendering is delegated to [format_term], which
    picks the surface's result style. When either [show_*] flag is true, the
    result gets a section title to set it apart from the plans. When

@@ -347,7 +347,7 @@ let test_a_literal_with_some_none_inserts_into_an_optional_attribute () =
       ()
   in
   expect_stdout_contains stdout_text
-    [ "{insert_count}[\n  (2)"; "(2, \"Bob\", none)"; "(3, \"Cy\",  \"555\")" ]
+    [ "{inserted}[\n  (2)"; "(2, \"Bob\", none)"; "(3, \"Cy\",  \"555\")" ]
 
 let test_a_literal_with_only_none_reports_an_error () =
   with_temp_directory @@ fun environment_path ->

@@ -158,7 +158,7 @@ plans, result and counts each get a section title (`Section_title.print`).
   surface-independent — don't look in `surface_*` for it.
 - **DDL/DML** (RA's `create`, `drop` and `insert`) ride the same eight
   stages; they differ only in being `` `Write`` (stage 4) and producing a
-  small status relation (e.g. `insert_count : int64`) through the same
+  small status relation (e.g. `inserted : int64`) through the same
   render path as queried rows.
 
 ## Boundary
