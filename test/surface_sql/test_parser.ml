@@ -281,6 +281,9 @@ let test_rejects_comparison_with_no_right_side () =
   rejects "SELECT * FROM users WHERE id ="
     ~message:"expected a column reference, literal, or '('"
 
+let test_rejects_a_minus_with_no_digits () =
+  rejects "SELECT * FROM users WHERE id = -x" ~message:"expected a digit"
+
 let test_rejects_and_with_no_right_side () =
   rejects "SELECT * FROM users WHERE active AND"
     ~message:"expected a column reference, literal, or '('"
@@ -591,6 +594,8 @@ let () =
             test_rejects_double_quoted_string_literal;
           Alcotest.test_case "rejects a comparison with no right side" `Quick
             test_rejects_comparison_with_no_right_side;
+          Alcotest.test_case "rejects a minus with no digits after it" `Quick
+            test_rejects_a_minus_with_no_digits;
           Alcotest.test_case "rejects AND with no right side" `Quick
             test_rejects_and_with_no_right_side;
           Alcotest.test_case "rejects an unclosed parenthesis" `Quick

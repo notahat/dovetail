@@ -100,7 +100,7 @@ let keyword name =
    since [Int64.of_string_opt] handles range checking. *)
 let int64_literal =
   option "" (string "-") >>= fun sign ->
-  take_while1 is_digit >>= fun digits ->
+  take_while1 is_digit <|> fail "expected a digit" >>= fun digits ->
   match Int64.of_string_opt (sign ^ digits) with
   | Some number -> return (Scalar.Int64 number)
   | None -> fail "int64 literal out of range"
