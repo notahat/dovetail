@@ -54,7 +54,7 @@ let rec restrict ~schema ~predicate ~written_as (input : Logical.t) : Logical.t
         predicate;
         written_as;
       } ->
-      let input_kind = Plan_kind.derive_relation ~schema input in
+      let input_kind = Plan_kind.relation_kind_of ~schema input in
       restrict_renaming ~schema ~predicate ~written_as
         ~references_below:
           (Projection.references
@@ -68,7 +68,7 @@ let rec restrict ~schema ~predicate ~written_as (input : Logical.t) : Logical.t
       restricted
   | Restrict { input = Requalify { input; qualifier }; predicate; written_as }
     ->
-      let input_kind = Plan_kind.derive_relation ~schema input in
+      let input_kind = Plan_kind.relation_kind_of ~schema input in
       restrict_renaming ~schema ~predicate ~written_as
         ~references_below:
           (List.map Row.reference_of_attribute input_kind.row_kind)
@@ -87,7 +87,7 @@ and move_into ~schema ~written_as conjuncts input =
    simplified, by [predicate]. The cross product is [cross_written_as]. *)
 and restrict_cross_product ~schema ~predicate ~written_as ~cross_written_as
     ~left ~right : Logical.t =
-  let row_kind side = (Plan_kind.derive_relation ~schema side).row_kind in
+  let row_kind side = (Plan_kind.relation_kind_of ~schema side).row_kind in
   let left_conjuncts, other_conjuncts =
     partition_movable (row_kind left) (Expression.flatten_conjunction predicate)
   in
@@ -111,7 +111,7 @@ and restrict_cross_product ~schema ~predicate ~written_as ~cross_written_as
 and restrict_renaming ~schema ~predicate ~written_as ~references_below ~rebuild
     input : Logical.t =
   let { row_kind; _ } : Relation.kind =
-    Plan_kind.derive_relation ~schema (rebuild input)
+    Plan_kind.relation_kind_of ~schema (rebuild input)
   in
   let moved_conjuncts, remaining_conjuncts =
     partition_movable row_kind (Expression.flatten_conjunction predicate)

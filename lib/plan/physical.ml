@@ -184,7 +184,7 @@ let lookup_table_kind ~find_table_kind table_name =
   | Some kind -> kind
   | None ->
       invalid_arg
-        (Printf.sprintf "Physical.kind_of: unknown table %S" table_name)
+        (Printf.sprintf "Physical.relation_kind_of: unknown table %S" table_name)
 
 (* [kind] with every qualifier replaced by [qualifier], raising [Invalid_argument] if
    that would give two attributes the same name. *)
@@ -192,7 +192,8 @@ let requalify_kind ~qualifier kind =
   match Relation.requalify_kind ~qualifier kind with
   | Ok kind -> kind
   | Error detail ->
-      invalid_arg (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
+      invalid_arg
+        (Printf.sprintf "Physical.relation_kind_of: requalify: %s" detail)
 
 let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
   let table_kind = lookup_table_kind ~find_table_kind inner_table_name in
@@ -203,21 +204,22 @@ let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
   in
   inner_kind.row_kind
 
-let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
+let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Command_result_kind.create_table
   | Cross_product { left; right }
   | Nested_loop_join { left; right; _ }
   | Hash_join { left; right; _ } ->
-      Relation.concatenated_kind (kind_of ~find_table_kind left).row_kind
-        (kind_of ~find_table_kind right).row_kind
+      Relation.concatenated_kind
+        (relation_kind_of ~find_table_kind left).row_kind
+        (relation_kind_of ~find_table_kind right).row_kind
   | Drop_table _ -> Command_result_kind.drop_table
-  | Filter { input; _ } -> kind_of ~find_table_kind input
+  | Filter { input; _ } -> relation_kind_of ~find_table_kind input
   | Full_scan { table_name } | Key_lookup { table_name; _ } ->
       lookup_table_kind ~find_table_kind table_name
   | Key_lookup_join
       { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
-      let outer_row_kind = (kind_of ~find_table_kind outer).row_kind in
+      let outer_row_kind = (relation_kind_of ~find_table_kind outer).row_kind in
       let inner_row_kind =
         inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier
       in
@@ -226,7 +228,7 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
   | Insert _ -> Command_result_kind.insert
   | Project { input; items } ->
-      Projection.result_kind (kind_of ~find_table_kind input) items
+      Projection.result_kind (relation_kind_of ~find_table_kind input) items
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. [term_kind_of] handles a row itself,
@@ -247,7 +249,7 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
          plan reaches this arm. *)
       assert false
   | Requalify { input; qualifier } ->
-      requalify_kind ~qualifier (kind_of ~find_table_kind input)
+      requalify_kind ~qualifier (relation_kind_of ~find_table_kind input)
 
 (* The row kind [plan] yields when it is a row literal, possibly wrapped in
    [Requalify]s, or [None] when [plan] yields something other than a row. *)
@@ -282,7 +284,7 @@ let rec expression_kind ~find_table_kind (expression : expression) : Scalar.kind
       expression_kind ~find_table_kind value
   | Default { default; _ } -> expression_kind ~find_table_kind default
   | Only { plan; runs = _ } -> (
-      match (kind_of ~find_table_kind plan).row_kind with
+      match (relation_kind_of ~find_table_kind plan).row_kind with
       | [ attribute ] -> attribute.kind
       (* Typecheck rejects an [only] whose subquery doesn't have exactly one
          attribute. *)
@@ -304,4 +306,4 @@ let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
   | Requalify _ -> (
       match row_kind_of plan with
       | Some row_kind -> Row row_kind
-      | None -> Relation (kind_of ~find_table_kind plan))
+      | None -> Relation (relation_kind_of ~find_table_kind plan))

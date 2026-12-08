@@ -2,8 +2,8 @@
 
     A row literal at the pipeline source flows through evaluation as a
     [Term.Row_value]; [Type_of] over a row literal short-circuits before
-    [Physical.kind_of] is consulted and yields a [Term.Row_kind] derived from
-    the literal's attribute values. *)
+    [Physical.relation_kind_of] is consulted and yields a [Term.Row_kind]
+    derived from the literal's attribute values. *)
 
 open Dovetail_execution
 open Test_helpers

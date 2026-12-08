@@ -16,19 +16,19 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    empty relation, after reporting its own rung error. A [Cross_product] whose
    sides share attributes degrades by dropping the right side's copies, so later
    attribute lookups still find each attribute exactly once. *)
-let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
+let rec term_kind_of ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
   match plan with
   | Scan { table_name } ->
       Relation
         (Option.value
            (Schema.find_kind schema table_name)
            ~default:empty_relation_kind)
-  | Restrict { input; _ } -> Relation (derive_relation ~schema input)
+  | Restrict { input; _ } -> Relation (relation_kind_of ~schema input)
   | Project { input; entries } ->
       Relation (derive_projection ~schema ~input ~entries)
   | Cross_product { left; right } ->
-      let left_row_kind = (derive_relation ~schema left).row_kind in
-      let right_row_kind = (derive_relation ~schema right).row_kind in
+      let left_row_kind = (relation_kind_of ~schema left).row_kind in
+      let right_row_kind = (relation_kind_of ~schema right).row_kind in
       let right_only_attributes =
         List.filter
           (fun attribute ->
@@ -39,7 +39,7 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
   | Relation_literal { kind; rows = _ } -> Relation kind
   | Insert _ -> Relation Command_result_kind.insert
   | Requalify { input; qualifier } -> (
-      match derive ~schema input with
+      match term_kind_of ~schema input with
       | Relation input_kind ->
           Relation
             (Result.value
@@ -64,13 +64,13 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
       Row (Row.kind_of_attribute_values attribute_values)
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
-  | Type_of { input } -> Kind (derive ~schema input)
+  | Type_of { input } -> Kind (term_kind_of ~schema input)
 
 (* A [join] over a row derives its [Restrict]'s input kind through the
    [Cross_product] whose left side is the row, which is why a non-relation
    gives the empty kind rather than failing. *)
-and derive_relation ~schema plan : Relation.kind =
-  match derive ~schema plan with
+and relation_kind_of ~schema plan : Relation.kind =
+  match term_kind_of ~schema plan with
   | Relation kind -> kind
   | Scalar _ | Row _ | Kind _ -> empty_relation_kind
 
@@ -80,7 +80,7 @@ and derive_relation ~schema plan : Relation.kind =
    A result attribute that repeats an earlier one's qualifier and name is
    dropped, so later lookups find each attribute exactly once. *)
 and derive_projection ~schema ~input ~entries : Relation.kind =
-  let input_kind = derive_relation ~schema input in
+  let input_kind = relation_kind_of ~schema input in
   let items = Projection.expand input_kind.row_kind entries in
   let resolves reference =
     Result.is_ok (Row.find_attribute input_kind.row_kind reference)
@@ -109,7 +109,7 @@ and expression_kind ~schema ~scope (expression : Logical.t Expression.t) :
   | Only subquery -> (
       match
         ( Logical.required_access subquery,
-          (derive_relation ~schema subquery).row_kind )
+          (relation_kind_of ~schema subquery).row_kind )
       with
       | `Read, [ attribute ] -> Of_kind attribute.kind
       | `Read, _ | `Write, _ -> Unknown)

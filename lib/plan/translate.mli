@@ -42,12 +42,12 @@ val translate :
 
     [find_table_kind] gives the rewrites a table's key, so they can recognise
     their patterns, and gives the row kinds that marking a subquery and choosing
-    a join's attributes need. It has the same form {!Physical.kind_of} takes,
-    since translate passes it on. A callback returning [None] for every name
-    just stops the key-lookup rewrites firing. But a subquery with outer
+    a join's attributes need. It has the same form {!Physical.relation_kind_of}
+    takes, since translate passes it on. A callback returning [None] for every
+    name just stops the key-lookup rewrites firing. But a subquery with outer
     references, or a join whose condition has an equality between two
     attributes, needs the kinds of the tables involved, so [translate] then
-    raises [Invalid_argument] as {!Physical.kind_of} does.
+    raises [Invalid_argument] as {!Physical.relation_kind_of} does.
 
     A join is a [Key_lookup_join] if a conjunct of [pred] equates one side's
     single-attribute [Int64] key with an attribute of the other side. Otherwise

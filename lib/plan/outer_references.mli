@@ -29,5 +29,5 @@ val find :
     they first appear, without repeats. [find_table_kind] supplies stored
     tables' kinds. An operator's row kind is only worked out when its expression
     has a qualified name to check. Raises [Invalid_argument] as
-    {!Physical.kind_of} does, if [find_table_kind] lacks a table the plan needs.
-*)
+    {!Physical.relation_kind_of} does, if [find_table_kind] lacks a table the
+    plan needs. *)

@@ -7,7 +7,7 @@
     out, so the evaluators that requalify ({!Eval_requalify},
     {!Eval_key_lookup_join} and {!Eval_create_table}) use these instead, which
     treat a collision as a broken precondition and raise [Invalid_argument], as
-    {!Plan.Physical.kind_of} does. *)
+    {!Plan.Physical.relation_kind_of} does. *)
 
 open Dovetail_core
 

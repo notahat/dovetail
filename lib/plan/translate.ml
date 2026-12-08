@@ -77,7 +77,7 @@ let scanned_table (plan : Physical.t) =
 (* The row kind of [plan]'s rows, worked out only when forced. A predicate
    over [plan] is translated with it, to mark its subqueries. *)
 let lazy_row_kind ~find_table_kind plan =
-  lazy (Physical.kind_of ~find_table_kind plan).row_kind
+  lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind
 
 (* A full scan of a table with a single-attribute [Int64] key, which a
    rewrite can look rows up in by key: the table, its new qualifier if it's
@@ -153,7 +153,7 @@ let rewrite_point_lookup ~translate_predicate ~find_table_kind ~input ~predicate
 
 (* True if [reference] names one of the attributes of a join side whose rows
    have [row_kind]. A qualified name for an enclosing row isn't one, and
-   neither is an attribute of the join's other side. Forcing [row_kind] raises [Invalid_argument] as [Physical.kind_of] does if [find_table_kind] doesn't know a table
+   neither is an attribute of the join's other side. Forcing [row_kind] raises [Invalid_argument] as [Physical.relation_kind_of] does if [find_table_kind] doesn't know a table
    the side reads. *)
 let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)

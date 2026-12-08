@@ -14,9 +14,9 @@ type t =
           the catalog and provisions its storage subDB. [source] yields a
           relation type, giving an empty table of that type, or a relation,
           giving a table of its type seeded with its rows. Typecheck has already
-          checked the type's shape, key included. {!kind_of} on the node reports
-          a one-row [(created : string)] result -- the source's kind is not the
-          node's result kind. *)
+          checked the type's shape, key included. {!relation_kind_of} on the
+          node reports a one-row [(created : string)] result -- the source's
+          kind is not the node's result kind. *)
   | Cross_product of { left : t; right : t }
       (** [Cross_product { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The
@@ -28,16 +28,16 @@ type t =
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           deletes its storage subDB, all in the active write transaction.
-          {!kind_of} reports a one-row [(dropped : string)] result. *)
+          {!relation_kind_of} reports a one-row [(dropped : string)] result. *)
   | Expression of expression
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)]. {!Eval} reads it once, outside any row,
           and hands its value down the pipe as a {!Term.Scalar_value}. Typecheck
           has checked it with no rows in scope, so it holds no attribute. Sits
-          at a plan's root only; {!kind_of} must not be called on it, since the
-          operator's result is a scalar value, not a relation. The [Type_of]
-          evaluator handles an [Expression] input specially, working out its
-          {!Scalar.kind} without reading it. *)
+          at a plan's root only; {!relation_kind_of} must not be called on it,
+          since the operator's result is a scalar value, not a relation. The
+          [Type_of] evaluator handles an [Expression] input specially, working
+          out its {!Scalar.kind} without reading it. *)
   | Filter of { input : t; predicate : expression }
       (** [Filter { input; predicate }] yields the rows from [input] for which
           [predicate] holds. Kind and multiplicity tag are passed through from
@@ -149,8 +149,8 @@ type t =
   | Relation_type_literal of Relation.kind
       (** [Relation_type_literal kind] yields [kind] itself, as a
           {!Term.Relation_kind}, with no storage or cursors. Sits at a plan's
-          root only; {!kind_of} has no relation kind to give for it, since its
-          result is a type. *)
+          root only; {!relation_kind_of} has no relation kind to give for it,
+          since its result is a type. *)
   | Row_literal of {
       attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
@@ -160,35 +160,36 @@ type t =
           assembles a {!Row.t} from [attribute_values] and hands it down the
           pipe as a {!Term.Row_value}; the row's attribute kinds come from the
           values' scalar kinds, and the qualifiers come from the references.
-          Sits at a plan's root only; {!kind_of} must not be called on it, since
-          the operator's result is a row value, not a relation. The [Type_of]
-          evaluator handles a [Row_literal] input specially, computing the
-          corresponding {!Row.kind} directly. *)
+          Sits at a plan's root only; {!relation_kind_of} must not be called on
+          it, since the operator's result is a row value, not a relation. The
+          [Type_of] evaluator handles a [Row_literal] input specially, computing
+          the corresponding {!Row.kind} directly. *)
   | Row_type_literal of Row.kind
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
           root only. *)
   | Tables
       (** [Tables] yields a one-attribute [(name: string)] relation listing
-          every table in the database, in byte order of their names. {!kind_of}
-          reports the static result kind, so [tables | type] falls out of the
-          default dispatch in [Eval_type_of.evaluate]. *)
+          every table in the database, in byte order of their names.
+          {!relation_kind_of} reports the static result kind, so [tables | type]
+          falls out of the default dispatch in [Eval_type_of.evaluate]. *)
   | Type_of of { input : t }
       (** [Type_of { input }] yields [input]'s kind rather than its value: a
           scalar kind for an [Expression], a row kind for a row literal
-          (possibly requalified), and otherwise the relation kind {!kind_of}
-          gives. {!Eval} works the kind out without opening any cursors. The
-          node sits at the root of a plan only; {!kind_of} must not be called on
-          a [Type_of] directly, since the operator's evaluation result is a
-          kind, not a relation. *)
+          (possibly requalified), and otherwise the relation kind
+          {!relation_kind_of} gives. {!Eval} works the kind out without opening
+          any cursors. The node sits at the root of a plan only;
+          {!relation_kind_of} must not be called on a [Type_of] directly, since
+          the operator's evaluation result is a kind, not a relation. *)
   | Requalify of { input : t; qualifier : string }
       (** [Requalify { input; qualifier }] replaces the qualifier of every
           attribute of [input]'s row kind with [qualifier]. {!Eval} runs the
           input, builds the new kind, and emits the input's rows unchanged under
           it. Accepts either a relation ({!Term.Relation_value}) or a row
           ({!Term.Row_value}) on the input. Two attributes that share a bare
-          name would collide; {!Typecheck} rejects that, {!kind_of} raises
-          [Invalid_argument] on it, and evaluation assumes it never happens. *)
+          name would collide; {!Typecheck} rejects that, {!relation_kind_of}
+          raises [Invalid_argument] on it, and evaluation assumes it never
+          happens. *)
 
 and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)
@@ -208,19 +209,19 @@ and runs =
       (** The subquery may use the row its expression is evaluated against, so
           it runs again for each row. *)
 
-val kind_of :
+val relation_kind_of :
   find_table_kind:(string -> Relation.kind option) -> t -> Relation.kind
-(** [kind_of ~find_table_kind plan] returns [plan]'s result kind — the
+(** [relation_kind_of ~find_table_kind plan] returns [plan]'s result kind — the
     {!Relation.kind} {!Eval} would hand its continuation, without opening any
     cursors or pulling any rows.
 
     [find_table_kind] supplies the kind for the [Full_scan] / [Key_lookup] /
     [Key_lookup_join] cases that reference a stored table; the other operators
     compute their kind from their inputs alone. It's a function rather than a
-    {!Schema.t} because execution calls [kind_of] inside a transaction, where it
-    looks each table up in storage as needed. Raises [Invalid_argument] when
-    [find_table_kind] has no kind for a referenced table, or when a [Requalify]
-    or an [inner_qualifier] would give two attributes the same name.
+    {!Schema.t} because execution calls [relation_kind_of] inside a transaction,
+    where it looks each table up in storage as needed. Raises [Invalid_argument]
+    when [find_table_kind] has no kind for a referenced table, or when a
+    [Requalify] or an [inner_qualifier] would give two attributes the same name.
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
@@ -232,11 +233,12 @@ val term_kind_of :
 (** [term_kind_of ~find_table_kind plan] is the kind of the term [plan] hands
     its continuation, worked out without opening any cursors: a scalar kind for
     an [Expression], a row kind for a row literal, possibly wrapped in
-    [Requalify]s, [Kind] for a [Type_of] or a type literal, and {!kind_of}'s
-    relation kind for anything else. This is what the [type] operator reports.
+    [Requalify]s, [Kind] for a [Type_of] or a type literal, and
+    {!relation_kind_of}'s relation kind for anything else. This is what the
+    [type] operator reports.
 
-    Raises [Invalid_argument] as {!kind_of} does, and also when a [Requalify]
-    would give two of a row's attributes the same name.
+    Raises [Invalid_argument] as {!relation_kind_of} does, and also when a
+    [Requalify] would give two of a row's attributes the same name.
 
     Pre: [plan] has passed {!Typecheck}. An [Only] whose subquery doesn't have
     exactly one attribute, or an expression that refers to an attribute, fails
@@ -251,7 +253,7 @@ val inner_row_kind :
     row kind of a [Key_lookup_join]'s inner rows: [inner_table_name]'s, with its
     qualifier replaced by [inner_qualifier] if there is one. It's the row an
     [inner_predicate] is evaluated against. Raises [Invalid_argument] as
-    {!kind_of} does. *)
+    {!relation_kind_of} does. *)
 
 val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,

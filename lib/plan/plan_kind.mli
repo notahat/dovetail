@@ -15,8 +15,8 @@
     Reporting the sub-plan's own errors is {!Typecheck}'s job, not this
     module's.
 
-    This is not {!Physical.kind_of}, which computes the exact kind of a physical
-    plan that has already passed typecheck. *)
+    This is not {!Physical.relation_kind_of}, which computes the exact kind of a
+    physical plan that has already passed typecheck. *)
 
 open Dovetail_core
 
@@ -25,16 +25,16 @@ open Dovetail_core
     kind of value an operator's input actually has when it has the wrong one. *)
 type rung = Scalar | Row | Relation | Kind
 
-val derive : schema:Schema.t -> Logical.t -> Term.kind
-(** [derive ~schema plan] is the static kind of the term [plan] hands its
+val term_kind_of : schema:Schema.t -> Logical.t -> Term.kind
+(** [term_kind_of ~schema plan] is the static kind of the term [plan] hands its
     continuation, degraded as the module overview describes when [plan] has
     errors. A scan of a table missing from [schema] yields an empty relation
     kind, and a whole query that is an expression of unknown kind (see
     {!expression_kind}), or a bare [none], yields [Bool]. A row literal's [none]
     attribute has a stand-in kind, as {!Row.kind_of_attribute_values} says. *)
 
-val derive_relation : schema:Schema.t -> Logical.t -> Relation.kind
-(** [derive_relation ~schema plan] is [plan]'s relation kind, or the empty
+val relation_kind_of : schema:Schema.t -> Logical.t -> Relation.kind
+(** [relation_kind_of ~schema plan] is [plan]'s relation kind, or the empty
     relation kind when [plan] yields something other than a relation. The empty
     kind keeps an enclosing operator's checks from crashing after the wrong rung
     has been reported. *)

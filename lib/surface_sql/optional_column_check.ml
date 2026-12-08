@@ -45,7 +45,7 @@ let rec check ~schema (plan : Plan.Logical.t) =
       check ~schema right
   | Restrict { input; predicate; written_as } ->
       check ~schema input;
-      let input_kind = Plan.Plan_kind.derive_relation ~schema input in
+      let input_kind = Plan.Plan_kind.relation_kind_of ~schema input in
       check_predicate ~schema ~written_as input_kind.row_kind predicate
   | Relation_literal _ | Insert _ | Type_of _ | Expression _ | Drop_table _
   | Create_table _ | Row_literal _ | Relation_type_literal _

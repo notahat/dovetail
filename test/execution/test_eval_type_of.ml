@@ -51,7 +51,7 @@ let test_type_of_over_missing_table_raises () =
         Type_of { input = Full_scan { table_name = "ghost" } }
       in
       Alcotest.check_raises "missing table inside Type_of"
-        (Invalid_argument "Physical.kind_of: unknown table \"ghost\"")
+        (Invalid_argument "Physical.relation_kind_of: unknown table \"ghost\"")
         (fun () ->
           Eval.eval_read environment transaction plan (fun _term -> ())))
 

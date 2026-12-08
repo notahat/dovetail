@@ -104,8 +104,8 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Insert shape checks | `Insert_check.check` (`plan/insert_check.mli`) |
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check` (`plan/relation_kind_check.mli`) |
 | SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.mli`) |
-| Static kind of a logical plan | `Plan_kind.derive`, `Plan_kind.rung_of` (`plan/plan_kind.mli`) |
-| Static kind of a physical plan | `Plan.Physical.kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |
+| Static kind of a logical plan | `Plan_kind.term_kind_of`, `Plan_kind.relation_kind_of`, `Plan_kind.rung_of` (`plan/plan_kind.mli`) |
+| Static kind of a physical plan | `Plan.Physical.relation_kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |
 | Read vs write transaction a plan needs | `Plan.Logical.required_access` |
 | A subquery's outer references, and how often it runs | `Plan.Outer_references.find`; `Physical.subquery`'s `runs` |
 | Fixed result kinds of insert/create/drop/tables | `Plan.Command_result_kind` (`plan/command_result_kind.mli`) |

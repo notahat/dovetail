@@ -125,7 +125,7 @@ let check ~(schema : Schema.t) ~table_name ~(source : Logical.t)
         check_source_attributes ~table_name ~target_kind ~source_row_kind
           ~supplied
       in
-      match Plan_kind.derive ~schema source with
+      match Plan_kind.term_kind_of ~schema source with
       | Relation source_kind -> check_source_row_kind source_kind.row_kind
       | Row source_row_kind -> check_source_row_kind source_row_kind
       | Scalar _ | Kind _ -> [])

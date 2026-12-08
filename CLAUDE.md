@@ -162,7 +162,7 @@ attribute value" entry has the details.
   too (`` expected `)` ``, `` unexpected `;` ``).
 - Errors the user can't trace to anything they wrote, such as a broken
   precondition reported by a library function, keep the module name as
-  the prefix (`Physical.kind_of: ...`, `Relation.assemble_row: ...`).
+  the prefix (`Physical.relation_kind_of: ...`, `Relation.assemble_row: ...`).
   Give the module and function without the library (`Table.find:`, not
   `Storage.Table.find:`): module names are unique across libraries, so
   that is enough to find the code.

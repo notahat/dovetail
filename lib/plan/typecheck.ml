@@ -249,7 +249,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
          relation type source stands for. A source with errors of its own
          has a degraded kind, so checking it would report false errors. *)
       let create_errors =
-        match Plan_kind.derive ~schema source with
+        match Plan_kind.term_kind_of ~schema source with
         | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
               Relation_kind_check.check_new_table_kind ~table_name
@@ -274,7 +274,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
           (Row.repeated_bare_names row_kind)
       in
       let requalify_errors =
-        match Plan_kind.derive ~schema input with
+        match Plan_kind.term_kind_of ~schema input with
         | Relation input_kind -> repeated_attribute_errors input_kind.row_kind
         | Row row_kind -> repeated_attribute_errors row_kind
         | (Scalar _ | Kind _) as input_kind ->
@@ -294,8 +294,8 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
           check_expression ~schema ~written_as ~scope predicate
           @ check_predicate_kind ~schema ~written_as ~scope predicate)
   | Cross_product { left; right; written_as } ->
-      let left_kind = Plan_kind.derive ~schema left in
-      let right_kind = Plan_kind.derive ~schema right in
+      let left_kind = Plan_kind.term_kind_of ~schema left in
+      let right_kind = Plan_kind.term_kind_of ~schema right in
       let rung_errors : Term.kind -> error list = function
         | Relation _ -> []
         | side_kind ->
@@ -322,7 +322,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
         | _ -> collect_errors ~schema ~enclosing source
       in
       let rung_errors =
-        match Plan_kind.derive ~schema source with
+        match Plan_kind.term_kind_of ~schema source with
         | Relation _ | Row _ -> []
         | source_kind ->
             [
@@ -344,7 +344,7 @@ and check_relation_input ~schema ~enclosing ~written_as input check_input =
   match collect_errors ~schema ~enclosing input with
   | _ :: _ as input_errors -> input_errors
   | [] -> (
-      match Plan_kind.derive ~schema input with
+      match Plan_kind.term_kind_of ~schema input with
       | Relation input_kind -> check_input input_kind
       | input_kind ->
           [
@@ -419,7 +419,7 @@ and check_expression ~schema ~written_as ~scope
 and check_subquery ~schema ~enclosing ~written_as subquery : error list =
   let subquery_errors = collect_errors ~schema ~enclosing subquery in
   let rung_errors =
-    match Plan_kind.derive ~schema subquery with
+    match Plan_kind.term_kind_of ~schema subquery with
     | Relation _ -> []
     | subquery_kind ->
         [
@@ -440,7 +440,7 @@ and check_subquery ~schema ~enclosing ~written_as subquery : error list =
    be free of errors, so its kind is the real one. A [value] of unknown kind
    has been reported already, so only the attribute count is checked then. *)
 and check_in_attribute ~schema ~scope ~value subquery : error list =
-  match (Plan_kind.derive_relation ~schema subquery).row_kind with
+  match (Plan_kind.relation_kind_of ~schema subquery).row_kind with
   | [ attribute ] -> (
       match Plan_kind.expression_kind ~schema ~scope value with
       | Of_kind value_kind
@@ -470,7 +470,7 @@ and check_in_attribute ~schema ~scope ~value subquery : error list =
    exactly one attribute. The subquery must already be free of errors, so
    its kind is the real one. *)
 and check_only_attribute ~schema subquery : error list =
-  match (Plan_kind.derive_relation ~schema subquery).row_kind with
+  match (Plan_kind.relation_kind_of ~schema subquery).row_kind with
   | [ _ ] -> []
   | attributes ->
       [

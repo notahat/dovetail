@@ -12,13 +12,15 @@ let rec references_in_plan ~find_table_kind (plan : Physical.t) =
   | Filter { input; predicate } ->
       references_in_plan ~find_table_kind input
       @ references_in_expression ~find_table_kind
-          ~row_kind:(lazy (Physical.kind_of ~find_table_kind input).row_kind)
+          ~row_kind:
+            (lazy (Physical.relation_kind_of ~find_table_kind input).row_kind)
           predicate
   | Nested_loop_join { left; right; predicate } ->
       references_in_plan ~find_table_kind left
       @ references_in_plan ~find_table_kind right
       @ references_in_expression ~find_table_kind
-          ~row_kind:(lazy (Physical.kind_of ~find_table_kind plan).row_kind)
+          ~row_kind:
+            (lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind)
           predicate
   | Key_lookup_join
       { outer; inner_table_name; inner_qualifier; inner_predicate; _ } ->

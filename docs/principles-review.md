@@ -132,10 +132,6 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 Each needs a choice before any code changes.
 
-- [ ] **Renames.** `Sub_plan_evaluator` holds only callback types;
-  `Eval_expression.resolve` builds a predicate; `Plan_kind.derive` and
-  `Physical.kind_of` name the same job differently; `Outer_references` uses
-  "outer", which `Key_lookup_join` also uses for its streamed side.
 - [ ] **Small modules.** Fold `Encoding` into `Row_codec`? Keep
   `Projection.of_references` public for tests? Keep `Typecheck.error` and
   `render` forwarding to `Typecheck_error`? Reuse `Physical.inner_row_kind` in
