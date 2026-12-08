@@ -5,12 +5,11 @@ open Continuation_syntax
 
 (* The zero-based position of [outer_key_column] in an outer row.
    [Plan.Translate] emits this join only when the column resolves in the
-   outer row kind, and [Plan.Typecheck] has made it comparable with the
-   inner's [Int64] primary key, so both are invariants here. *)
-let resolve_int64_outer_key_position outer_row_kind outer_key_column =
+   outer row kind, so it is always found. *)
+let resolve_outer_key_position outer_row_kind outer_key_column =
   match Row.find_field outer_row_kind outer_key_column with
-  | Ok (position, { kind = Int64 | Optional Int64; _ }) -> position
-  | Ok (_, { kind = String | Bool | Optional _; _ }) | Error _ -> assert false
+  | Ok (position, _field) -> position
+  | Error _ -> assert false
 
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)
@@ -36,8 +35,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     eval_relation context outer
   in
   let outer_key_position =
-    resolve_int64_outer_key_position outer_relation.kind.row_kind
-      outer_key_column
+    resolve_outer_key_position outer_relation.kind.row_kind outer_key_column
   in
   let combined_kind =
     match inner_position with
@@ -61,7 +59,8 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     (* A key is never missing, so a missing value matches no inner row. *)
     | Scalar.None -> None
     | Scalar.String _ | Scalar.Bool _ ->
-        (* The column's static kind is [Int64] or [Int64?]. *)
+        (* [Plan.Typecheck] has made the column comparable with the inner's
+           [Int64] primary key, so its kind is [Int64] or [Int64?]. *)
         assert false
   in
   let combined_value = Seq.filter_map probe_outer_row outer_relation.value in

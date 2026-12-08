@@ -26,7 +26,7 @@ let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
   in
   eval context source (function
     | Term.Relation_kind source_kind ->
-        let _target_table = create_new_table context ~table_name source_kind in
+        ignore (create_new_table context ~table_name source_kind);
         created ()
     | Term.Relation_value source_relation ->
         let error_prefix = Printf.sprintf "create: %S" table_name in
@@ -34,10 +34,9 @@ let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
         let target_table =
           create_new_table context ~table_name source_relation.kind
         in
-        let _written =
-          Row_writer.write_source_rows_into_table ~error_prefix ~target_table
-            ~write_transaction:context.transaction ~source_relation
-        in
+        ignore
+          (Row_writer.write_source_rows_into_table ~error_prefix ~target_table
+             ~write_transaction:context.transaction ~source_relation);
         created ()
     | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
     | Term.Row_kind _ ->

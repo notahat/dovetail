@@ -1,4 +1,3 @@
-module Plan = Dovetail_plan
 open Dovetail_core
 open Continuation_syntax
 

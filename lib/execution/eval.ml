@@ -37,6 +37,9 @@ let rec eval_in :
        write operator, and the caller routes such plans to [eval_write]. *)
     | None -> assert false
   in
+  (* [~eval:(eval_in ~write_transaction)] is written out at each use rather
+     than bound once: a let-bound partial application isn't polymorphic, and
+     the uses need contexts with different permissions. *)
   match (plan : Plan.Physical.t) with
   | Create_table { table_name; source } ->
       Eval_create_table.evaluate

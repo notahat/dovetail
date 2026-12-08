@@ -42,8 +42,8 @@ let primary_key_value_text (target_kind : Relation.kind) target_row =
   match Relation.primary_key_fields target_kind with
   | [ (position, _field) ] -> Scalar.to_string target_row.(position)
   (* TODO(composite-pk): render multi-column PKs once they are supported.
-     For now no kind in the codebase has one. *)
-  | _ -> "?"
+     [Row_codec] refuses to create a table without a single-column key. *)
+  | _ -> assert false
 
 (* Put one source row into target order and insert it, failing on a
    primary-key collision. *)
