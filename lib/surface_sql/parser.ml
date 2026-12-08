@@ -8,28 +8,8 @@
 
 open Angstrom
 open Dovetail_core
-
 module Surface_parsing = Dovetail_surface_parsing
-
-let is_letter character =
-  (character >= 'a' && character <= 'z')
-  || (character >= 'A' && character <= 'Z')
-
-let is_digit character = character >= '0' && character <= '9'
-
-let is_identifier_continuation character =
-  is_letter character || is_digit character || character = '_'
-
-let is_whitespace = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
-
-(* Consume zero or more whitespace characters. Succeeds even when no
-   whitespace is present, so it can sit between tokens as an optional
-   separator. *)
-let whitespace = skip_while is_whitespace
-
-(* Exactly [character], failing with a message that names it. *)
-let expect character =
-  char character <|> fail (Printf.sprintf "expected %C" character)
+module Lexical = Surface_parsing.Lexical
 
 (* The keywords, in lowercase. They can't be used as identifiers, so a
    misplaced keyword is reported as one rather than read as a column. The
@@ -62,8 +42,8 @@ let keywords =
    identifiers are case-sensitive, matched byte-for-byte against the
    catalog. *)
 let identifier =
-  satisfy is_letter >>= fun first_character ->
-  take_while is_identifier_continuation >>= fun continuation ->
+  satisfy Lexical.is_letter >>= fun first_character ->
+  take_while Lexical.is_word_continuation >>= fun continuation ->
   let word = String.make 1 first_character ^ continuation in
   if List.mem (String.lowercase_ascii word) keywords then
     fail (Printf.sprintf "%S is a reserved word" word)
@@ -78,21 +58,13 @@ let identifier =
 let keyword name =
   let word_break =
     peek_char >>= function
-    | Some character when is_identifier_continuation character -> fail ""
+    | Some character when Lexical.is_word_continuation character -> fail ""
     | Some _ | None -> return ()
   in
   string_ci name *> word_break
   <|> fail (Printf.sprintf "expected %s" (String.uppercase_ascii name))
 
-(* A signed int64 literal: optional leading minus, then one or more digits.
-   Fails (rather than producing a wrong value) on inputs that overflow int64,
-   since [Int64.of_string_opt] handles range checking. *)
-let int64_literal =
-  option "" (string "-") >>= fun sign ->
-  take_while1 is_digit <|> fail "expected a digit" >>= fun digits ->
-  match Int64.of_string_opt (sign ^ digits) with
-  | Some number -> return (Scalar.Int64 number)
-  | None -> fail "int64 literal out of range"
+let int64_literal = Lexical.integer >>| fun number -> Scalar.Int64 number
 
 (* A bool literal. [TRUE] and [FALSE] are keywords, so they are matched
    case-insensitively and require a word break afterwards -- [trueish] is a
@@ -116,7 +88,7 @@ let string_literal =
 let column_reference =
   let name_after_dot =
     peek_char >>= function
-    | Some character when is_letter character -> identifier
+    | Some character when Lexical.is_letter character -> identifier
     | _ -> fail "expected a column name after '.'"
   in
   identifier >>= fun first_name ->
@@ -131,7 +103,7 @@ let column_reference =
 let comparison_operator =
   peek_char >>= function
   | Some '=' -> char '=' *> return Expression.Equal
-  | Some '!' -> char '!' *> expect '=' *> return Expression.NotEqual
+  | Some '!' -> char '!' *> Lexical.expect '=' *> return Expression.NotEqual
   | Some '<' -> (
       char '<' *> peek_char >>= function
       | Some '>' -> char '>' *> return Expression.NotEqual
@@ -159,15 +131,15 @@ let expression =
         peek_char >>= function
         | Some '\'' ->
             string_literal >>| fun literal_value -> Ast.Literal literal_value
-        | Some character when character = '-' || is_digit character ->
+        | Some character when character = '-' || Lexical.is_digit character ->
             int64_literal >>| fun literal_value -> Ast.Literal literal_value
-        | Some character when is_letter character ->
+        | Some character when Lexical.is_letter character ->
             bool_literal
             >>| (fun literal_value -> Ast.Literal literal_value)
             <|> (column_reference >>| fun reference -> Ast.Column reference)
         | Some '(' ->
-            char '(' *> commit *> whitespace *> expression
-            <* whitespace <* expect ')'
+            char '(' *> commit *> Lexical.whitespace *> expression
+            <* Lexical.whitespace <* Lexical.expect ')'
         | _ -> fail "expected a column reference, literal, or '('"
       in
       (* A comparison: a term, optionally followed by a comparison operator and
@@ -176,8 +148,8 @@ let expression =
       let comparison_expression =
         term >>= fun left ->
         let with_comparison =
-          whitespace *> comparison_operator >>= fun operator ->
-          commit *> whitespace *> term >>| fun right ->
+          Lexical.whitespace *> comparison_operator >>= fun operator ->
+          commit *> Lexical.whitespace *> term >>| fun right ->
           Ast.Compare { left; operator; right }
         in
         with_comparison <|> return left
@@ -187,7 +159,7 @@ let expression =
          [NOT (a = 5)]). *)
       let not_expression =
         fix (fun not_expression ->
-            keyword "not" *> commit *> whitespace *> not_expression
+            keyword "not" *> commit *> Lexical.whitespace *> not_expression
             >>| (fun operand -> Ast.Not operand)
             <|> comparison_expression)
       in
@@ -196,7 +168,8 @@ let expression =
       let and_expression =
         not_expression >>= fun first ->
         many
-          (whitespace *> keyword "and" *> commit *> whitespace *> not_expression)
+          (Lexical.whitespace *> keyword "and" *> commit *> Lexical.whitespace
+         *> not_expression)
         >>| fun rest ->
         List.fold_left
           (fun accumulator next -> Ast.And (accumulator, next))
@@ -205,7 +178,9 @@ let expression =
       (* The top of the predicate grammar: one or more [AND]-chains joined by
          [OR], left-associative. *)
       and_expression >>= fun first ->
-      many (whitespace *> keyword "or" *> commit *> whitespace *> and_expression)
+      many
+        (Lexical.whitespace *> keyword "or" *> commit *> Lexical.whitespace
+       *> and_expression)
       >>| fun rest ->
       List.fold_left
         (fun accumulator next -> Ast.Or (accumulator, next))
@@ -217,7 +192,8 @@ let expression =
    follows. *)
 let where_clause =
   option None
-    ( whitespace *> keyword "where" *> commit *> whitespace *> expression
+    ( Lexical.whitespace *> keyword "where" *> commit *> Lexical.whitespace
+      *> expression
     >>| fun predicate -> Some predicate )
 
 (* An optional alias after a column or a table: written straight after it, as
@@ -226,10 +202,11 @@ let where_clause =
    read as an alias. *)
 let optional_alias =
   let alias_after_as =
-    keyword "as" *> commit *> whitespace
+    keyword "as" *> commit *> Lexical.whitespace
     *> (identifier <|> fail "expected an alias after AS")
   in
-  option None (whitespace *> (alias_after_as <|> identifier) >>| Option.some)
+  option None
+    (Lexical.whitespace *> (alias_after_as <|> identifier) >>| Option.some)
 
 (* An item in the select list: every column of a table, as in [users.*], or
    a column with an optional alias, as in [name AS customer]. [users.*] is
@@ -254,7 +231,9 @@ let select_item =
 let select_list =
   char '*' *> return Ast.All
   <|> ( select_item >>= fun first_item ->
-        many (whitespace *> char ',' *> commit *> whitespace *> select_item)
+        many
+          (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
+         *> select_item)
         >>| fun more_items -> Ast.Columns (first_item :: more_items) )
   <|> fail "expected * or a column name"
 
@@ -276,18 +255,19 @@ let outer_join =
    [[INNER] JOIN <table> ON <condition>]. *)
 let join_clause left =
   let cross_join =
-    keyword "cross" *> commit *> whitespace *> keyword "join" *> whitespace
-    *> from_item
+    keyword "cross" *> commit *> Lexical.whitespace *> keyword "join"
+    *> Lexical.whitespace *> from_item
     >>| fun right -> Ast.Cross_join { left; right }
   in
   let inner_join =
-    option () (keyword "inner" *> commit *> whitespace)
-    *> keyword "join" *> commit *> whitespace *> from_item
+    option () (keyword "inner" *> commit *> Lexical.whitespace)
+    *> keyword "join" *> commit *> Lexical.whitespace *> from_item
     >>= fun right ->
-    whitespace *> keyword "on" *> commit *> whitespace *> expression
+    Lexical.whitespace *> keyword "on" *> commit *> Lexical.whitespace
+    *> expression
     >>| fun condition -> Ast.Join { left; right; condition }
   in
-  whitespace *> (cross_join <|> inner_join <|> outer_join)
+  Lexical.whitespace *> (cross_join <|> inner_join <|> outer_join)
 
 (* One entry in the [FROM] list: a table, then any number of joins, each
    joining everything before it with one more table. *)
@@ -300,13 +280,16 @@ let table_reference =
    a join, so [a, b JOIN c ON p] joins [b] and [c]. *)
 let from_list =
   table_reference >>= fun first_entry ->
-  many (whitespace *> char ',' *> commit *> whitespace *> table_reference)
+  many
+    (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
+   *> table_reference)
   >>| fun more_entries -> first_entry :: more_entries
 
 (* A [SELECT <select-list> FROM <tables> [WHERE <predicate>]] statement. *)
 let select_statement =
-  keyword "select" *> whitespace *> select_list >>= fun select_list ->
-  whitespace *> keyword "from" *> whitespace *> from_list >>= fun from ->
+  keyword "select" *> Lexical.whitespace *> select_list >>= fun select_list ->
+  Lexical.whitespace *> keyword "from" *> Lexical.whitespace *> from_list
+  >>= fun from ->
   where_clause >>| fun where -> Ast.Select { select_list; from; where }
 
 (* The end of the input, or a failure naming the first character left over. *)
@@ -319,9 +302,9 @@ let end_of_statement =
    optional trailing semicolon, then end of input. Trailing junk, including a
    second statement after the semicolon, is rejected. *)
 let statement =
-  whitespace *> select_statement
-  <* whitespace
+  Lexical.whitespace *> select_statement
+  <* Lexical.whitespace
   <* option () (char ';' *> return ())
-  <* whitespace <* end_of_statement
+  <* Lexical.whitespace <* end_of_statement
 
 let parse input = Surface_parsing.Parse.run statement input

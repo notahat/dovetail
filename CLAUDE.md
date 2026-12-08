@@ -166,6 +166,12 @@ visible at the call site: `Storage.Engine.X`, `Plan.Logical.X`,
 uses core, not in the dune `flags`, so a reader can see where the
 names come from.
 
+When a file leans heavily on one module of an aliased library, a
+second alias for that module is fine: `module Lexical =
+Surface_parsing.Lexical` under the library alias, so call sites read
+`Lexical.whitespace` rather than `Surface_parsing.Lexical.whitespace`.
+The prefix still names where each value comes from.
+
 **Tests open the library under test; everything else gets the
 normal aliases.** A test that exercises `Logical.classify` opens
 `Dovetail_plan` and refers to `Logical.classify` unqualified. Other

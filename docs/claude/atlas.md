@@ -154,7 +154,9 @@ these is a full cross-stage feature, not a parse-and-lower change.
 
 Both parsers use **angstrom** (`open Angstrom`), and run through
 `Surface_parsing.Parse.run`, which gives both the same error,
-`Surface_parsing.Parse.error` (a message and an offset). Both ASTs reference
+`Surface_parsing.Parse.error` (a message and an offset). They read
+characters, whitespace and signed integers with `Surface_parsing.Lexical`.
+Both ASTs reference
 only core `Scalar`; all other meaning appears after lowering.
 
 ## Planning
@@ -214,7 +216,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | Work counts after the result (`--show-physical`) | `Repl.print_result`, `Execution.Work_counts.format` |
 | Headings with the `--show-*` flags; bold and colour on a terminal | `Heading.print`, `Heading.enable_styling` (`frontend/heading.ml`); `bin/main.ml` checks whether stdout is a terminal |
 | RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
-| Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.ml`); offset from `Surface_ra.Parser.error` or `Surface_sql.Parser.error` |
+| Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.ml`); offset from `Surface_parsing.Parse.error` |
 | Whether an RA query needs another line (lexical bracket count, trailing `\|` or `,`) | `Multi_line.is_unfinished_ra` (`frontend/multi_line.ml`) |
 | Whether a SQL statement needs another line (no `;` at the end, outside a string) | `Multi_line.is_unfinished_sql` (`frontend/multi_line.ml`) |
 | psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |

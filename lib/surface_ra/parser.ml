@@ -8,33 +8,16 @@
 
 open Angstrom
 open Dovetail_core
-
 module Surface_parsing = Dovetail_surface_parsing
-
-let is_letter character =
-  (character >= 'a' && character <= 'z')
-  || (character >= 'A' && character <= 'Z')
-
-let is_digit character = character >= '0' && character <= '9'
-
-let is_name_continuation character =
-  is_letter character || is_digit character || character = '_'
-
-let is_whitespace = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
-
-(* Zero or more whitespace characters. *)
-let whitespace = skip_while is_whitespace
-
-(* Exactly [character], failing with a message that names it. *)
-let expect character =
-  char character <|> fail (Printf.sprintf "expected %C" character)
+module Lexical = Surface_parsing.Lexical
 
 (* A word: one letter, then any number of letters, digits or underscores.
    Reading the whole word before looking at it means [android] is never
    mistaken for [and]. *)
 let word =
-  satisfy is_letter <|> fail "expected a name" >>= fun first_character ->
-  take_while is_name_continuation >>| fun continuation ->
+  satisfy Lexical.is_letter <|> fail "expected a name"
+  >>= fun first_character ->
+  take_while Lexical.is_word_continuation >>| fun continuation ->
   String.make 1 first_character ^ continuation
 
 (* Words that join two values, as [and] does in [a and b]. *)
@@ -75,14 +58,8 @@ let word_literal : Scalar.value t =
   | "none" -> return Scalar.None
   | _ -> fail "expected true, false or none"
 
-(* A signed integer: an optional minus sign, then digits. Fails on a value
-   that doesn't fit in an int64, rather than wrapping. *)
 let integer : Scalar.value t =
-  option "" (string "-") >>= fun sign ->
-  take_while1 is_digit <|> fail "expected a digit" >>= fun digits ->
-  match Int64.of_string_opt (sign ^ digits) with
-  | Some number -> return (Scalar.Int64 number)
-  | None -> fail "integer out of range"
+  Lexical.integer >>| fun number -> Scalar.Int64 number
 
 (* One character of a string: an escaped quote or backslash, or any other
    character except those two. Any other escape is an error. *)
@@ -137,7 +114,7 @@ let value_or_type =
   let expected = "expected a literal or a type name" in
   peek_char >>= function
   | Some ('"' | '-' | '0' .. '9') -> scalar >>| fun value -> Value value
-  | Some character when is_letter character ->
+  | Some character when Lexical.is_letter character ->
       type_name
       >>| (fun kind -> Type kind)
       <|> (word_literal >>| fun value -> Value value)
@@ -160,14 +137,16 @@ type brace_entry = {
    missing colon. *)
 let brace_entry =
   attribute_name >>= fun attribute ->
-  option No_annotation (char ':' *> commit *> whitespace *> value_or_type)
+  option No_annotation
+    (char ':' *> commit *> Lexical.whitespace *> value_or_type)
   >>= fun annotation ->
-  option false (take_while1 is_whitespace *> keyword "key" *> return true)
+  option false
+    (take_while1 Lexical.is_whitespace *> keyword "key" *> return true)
   >>= fun is_key ->
   let check_what_follows =
     match (annotation, is_key) with
     | No_annotation, false -> (
-        whitespace *> peek_char >>= function
+        Lexical.whitespace *> peek_char >>= function
         | Some (',' | '}') -> return ()
         | _ -> fail "expected ':'")
     | _ -> return ()
@@ -197,14 +176,15 @@ let label = name <* char ':' <* commit
    whole expression, so it binds more loosely than any operator in it. *)
 let optionally_named value =
   option value
-    ( take_while1 is_whitespace *> keyword "as" *> commit *> whitespace *> name
+    ( take_while1 Lexical.is_whitespace
+    *> keyword "as" *> commit *> Lexical.whitespace *> name
     >>| fun name -> Ast.As { value; name } )
 
 (* One argument of a call: an optional label, then an expression, optionally
    named with [as]. [expression] parses the argument's expression, and is
    passed in because expressions contain calls. *)
 let argument expression =
-  option None (label <* whitespace >>| Option.some) >>= fun label ->
+  option None (label <* Lexical.whitespace >>| Option.some) >>= fun label ->
   expression >>= optionally_named >>| fun value : Ast.argument ->
   { label; value }
 
@@ -212,24 +192,25 @@ let argument expression =
    so a trailing comma is an error. *)
 let comma_separated item =
   item >>= fun first ->
-  many (whitespace *> char ',' *> commit *> whitespace *> item) >>| fun rest ->
-  first :: rest
+  many (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace *> item)
+  >>| fun rest -> first :: rest
 
 (* The parenthesised, comma-separated argument list of a call. The opening
    parenthesis must follow the function's name with no space between. The
    list is empty only when the closing parenthesis comes straight away, so a
    bad first argument is reported rather than skipped. *)
 let argument_list expression =
-  char '(' *> commit *> whitespace *> peek_char
+  char '(' *> commit *> Lexical.whitespace *> peek_char
   >>= ( function
   | Some ')' -> return []
   | _ -> comma_separated (argument expression) )
-  <* whitespace <* expect ')'
+  <* Lexical.whitespace <* Lexical.expect ')'
 
 (* One or more comma-separated brace entries, in braces. *)
 let braces =
-  expect '{' *> commit *> whitespace *> comma_separated brace_entry
-  <* whitespace <* expect '}'
+  Lexical.expect '{' *> commit *> Lexical.whitespace
+  *> comma_separated brace_entry
+  <* Lexical.whitespace <* Lexical.expect '}'
 
 (* The value of each of [results], or a failure with the first error among
    them. *)
@@ -307,15 +288,15 @@ let relation_type entries =
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
 let positional_row =
-  expect '(' *> commit *> whitespace *> comma_separated scalar
-  <* whitespace <* expect ')'
+  Lexical.expect '(' *> commit *> Lexical.whitespace *> comma_separated scalar
+  <* Lexical.whitespace <* Lexical.expect ')'
 
 (* The rows of a positional relation literal: comma-separated, in brackets.
    There may be none, as in [[]]. *)
 let positional_rows =
-  char '[' *> whitespace *> peek_char
+  char '[' *> Lexical.whitespace *> peek_char
   >>= ( function Some ']' -> return [] | _ -> comma_separated positional_row )
-  <* whitespace <* expect ']'
+  <* Lexical.whitespace <* Lexical.expect ']'
 
 (* Something starting with braces: a row literal, as in [{id: 1}], a row
    type, as in [{id: int64}], or a positional relation literal, whose
@@ -334,15 +315,15 @@ let braced_value =
    [[{id: int64 key}]], or a relation literal with one or more
    comma-separated named rows, as in [[{id: 1}, {id: 2}]]. *)
 let bracketed_value =
-  char '[' *> commit *> whitespace *> braces >>= fun first_entries ->
+  char '[' *> commit *> Lexical.whitespace *> braces >>= fun first_entries ->
   (if starts_with_a_type first_entries then relation_type first_entries
    else
      row_fields first_entries >>= fun first_row ->
      many
-       (whitespace *> char ',' *> commit *> whitespace *> (braces >>= row_fields)
-       )
+       (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
+      *> (braces >>= row_fields))
      >>| fun rest -> Ast.Relation (first_row :: rest))
-  <* whitespace <* expect ']'
+  <* Lexical.whitespace <* Lexical.expect ']'
 
 (* Succeeds when the input starts a value, rather than an operator, a comma,
    a closing parenthesis or the end of the input. Consumes input when it
@@ -350,7 +331,7 @@ let bracketed_value =
 let starts_value =
   peek_char >>= function
   | Some ('"' | '-' | '(' | '{' | '[' | '0' .. '9') -> return ()
-  | Some character when is_letter character ->
+  | Some character when Lexical.is_letter character ->
       word >>= fun word ->
       if List.mem word words_after_a_value then fail "expected a value"
       else return ()
@@ -365,9 +346,10 @@ let named_value argument_expression =
   name >>= fun first ->
   char '.' *> commit *> name
   >>| (fun name -> Ast.Qualified_name { qualifier = first; name })
-  <|> ( whitespace *> argument_list argument_expression >>| fun arguments ->
-        Ast.Call { name = first; arguments } )
-  <|> take_while1 is_whitespace *> starts_value *> commit
+  <|> ( Lexical.whitespace *> argument_list argument_expression
+      >>| fun arguments -> Ast.Call { name = first; arguments } )
+  <|> take_while1 Lexical.is_whitespace
+      *> starts_value *> commit
       *> fail "a call inside an argument needs parentheses"
   <|> return (Ast.Name first)
 
@@ -383,9 +365,9 @@ let value ~expression ~argument_expression =
   | Some '{' -> braced_value
   | Some '[' -> bracketed_value
   | Some '(' ->
-      char '(' *> commit *> whitespace *> expression
-      >>= optionally_named <* whitespace <* expect ')'
-  | Some character when is_letter character ->
+      char '(' *> commit *> Lexical.whitespace *> expression
+      >>= optionally_named <* Lexical.whitespace <* Lexical.expect ')'
+  | Some character when Lexical.is_letter character ->
       literal <|> named_value argument_expression
   | _ -> fail "expected a value"
 
@@ -395,7 +377,8 @@ let defaulted value =
   fix (fun defaulted ->
       value >>= fun first ->
       option first
-        ( whitespace *> string "??" *> commit *> whitespace *> defaulted
+        ( Lexical.whitespace *> string "??" *> commit *> Lexical.whitespace
+          *> defaulted
         >>| fun default -> Ast.Default { value = first; default } ))
 
 (* A defaulted [value], optionally compared with a second one, or looked for
@@ -406,12 +389,13 @@ let comparison value =
   let operand = defaulted value in
   operand >>= fun left ->
   let compare =
-    whitespace *> comparison_operator >>= fun operator ->
-    commit *> whitespace *> operand >>| fun right ->
+    Lexical.whitespace *> comparison_operator >>= fun operator ->
+    commit *> Lexical.whitespace *> operand >>| fun right ->
     Ast.Compare { left; operator; right }
   in
   let look_up =
-    take_while1 is_whitespace *> keyword "in" *> commit *> whitespace *> value
+    take_while1 Lexical.is_whitespace
+    *> keyword "in" *> commit *> Lexical.whitespace *> value
     >>| fun subquery -> Ast.In { value = left; subquery }
   in
   option left (compare <|> look_up)
@@ -420,7 +404,7 @@ let comparison value =
    than a comparison, so [not id = 1] means [not (id = 1)]. *)
 let negation value =
   fix (fun negation ->
-      keyword "not" *> commit *> whitespace *> negation
+      keyword "not" *> commit *> Lexical.whitespace *> negation
       >>| (fun operand -> Ast.Not operand)
       <|> comparison value)
 
@@ -428,7 +412,9 @@ let negation value =
    grouped from the left, so [a and b and c] is [(a and b) and c]. *)
 let chain operand ~operator_word ~combine =
   operand >>= fun first ->
-  many (whitespace *> keyword operator_word *> commit *> whitespace *> operand)
+  many
+    (Lexical.whitespace *> keyword operator_word *> commit *> Lexical.whitespace
+   *> operand)
   >>| fun rest -> List.fold_left combine first rest
 
 (* A boolean expression over [value]s. [and] binds more tightly than [or], so
@@ -448,7 +434,8 @@ let disjunction value =
    committing when no value follows the name, so the name can be read
    another way. *)
 let arguments_without_parentheses boolean_expression =
-  take_while1 is_whitespace *> comma_separated (argument boolean_expression)
+  take_while1 Lexical.is_whitespace
+  *> comma_separated (argument boolean_expression)
 
 (* A call without parentheses at the start of a whole expression, as in
    [restrict users, active]. Fails without committing when no value follows
@@ -469,7 +456,7 @@ let reject_operator_after_stage_call function_name =
     else fail "expected an operator"
   in
   let operator = binary_operator_word <|> comparison_operator *> return () in
-  whitespace *> operator *> commit
+  Lexical.whitespace *> operator *> commit
   *> fail
        (Printf.sprintf
           "`%s(` with no space opens an argument list; add a space to group \
@@ -493,7 +480,7 @@ let stage ~boolean_expression ~argument_expression =
   >>| fun arguments piped : Ast.t ->
   Call { name; arguments = { label = None; value = piped } :: arguments }
 
-let pipe = whitespace *> char '|' *> commit *> whitespace
+let pipe = Lexical.whitespace *> char '|' *> commit *> Lexical.whitespace
 
 (* [head] followed by any number of piped stages. The pipe binds most loosely
    of all, and is removed here, so [a | f(b) | g(c)] becomes
@@ -536,5 +523,7 @@ let end_of_query =
   | None -> return ()
   | Some character -> fail (Printf.sprintf "unexpected %C" character)
 
-let program = whitespace *> expression <* whitespace <* end_of_query
+let program =
+  Lexical.whitespace *> expression <* Lexical.whitespace <* end_of_query
+
 let parse input = Surface_parsing.Parse.run program input
