@@ -17,12 +17,14 @@ need.
 | Know what a sub-library may depend on, or where new code belongs | [`layering.md`](layering.md) |
 | Know what a sub-library is for and what it leaves out | the `README.md` in its `lib/` directory |
 | Disambiguate a confusing term (`kind` vs `type`, the catalog type vs the catalog on disk, `Restrict`/`Filter`, RA `select`) | [`glossary.md`](glossary.md) |
+| Check whether a limitation or oddity is already known | [`../rough-edges.md`](../rough-edges.md) |
 
 ## The two highest-value jumps
 
-- **The whole query pipeline is wired in two functions:**
-  `Frontend.Repl.process_query` → `print_result` (`lib/frontend/repl.ml`).
-  Read those before grepping for "where does X happen."
+- **The whole query pipeline is wired in three functions:**
+  `Frontend.Repl.process_query` → `evaluate_and_print` (which opens the
+  transaction) → `print_result` (`lib/frontend/repl.ml`). Read those before
+  grepping for "where does X happen."
 - **Before assuming a relational feature exists** (sort, group by, union,
   outer join…), check the atlas's "Operators that do NOT exist" — several
   common ones aren't built, and proving that by grep is slow.

@@ -2,21 +2,29 @@
 
     A relation is the runtime representation of intermediate and final query
     results: a {!kind} describing the row shape and refinements, paired with a
-    lazy [Seq.t] of {!Row.value} in that shape. The phantom [`Set] / [`Bag] tag
-    declares whether the relation has duplicate-elimination semantics, allowing
-    the type system to reject combinations that would silently change those
-    semantics. Each operator's evaluator picks the tag for the relations it
-    produces.
+    lazy [Seq.t] of {!Row.value} in that shape.
+
+    The phantom [`Set] / [`Bag] tag is there to record whether a relation
+    eliminates duplicates, so that the type system can reject combinations that
+    would silently change that. Nothing narrows it yet: the evaluator types
+    every relation as [[ `Set | `Bag ]]. It is kept for when set and bag
+    semantics diverge, so that the operators already carry it.
 
     Relations are tied to the transaction that produced their [value] sequence.
     The sequence must be consumed before the transaction's callback returns;
     using a relation outside its originating transaction's scope is undefined
-    behaviour and not statically prevented. *)
+    behaviour and not statically prevented.
+
+    The sequence may be readable only once. A relation read from storage streams
+    from a live cursor, so a second pass yields no rows. An operator that needs
+    its input more than once materialises it first, as the nested-loop join does
+    with its right side. *)
 
 (** A constraint that a relation's contents must satisfy, beyond its row shape.
     The list of refinements on a {!kind} grows as new kinds of constraint arrive
-    (uniqueness, check expressions, cardinality bounds, …); for now only the key
-    is represented.
+    (check expressions, cardinality bounds, …); for now only the key is
+    represented. A uniqueness constraint is another key, not a new kind of
+    refinement (see [docs/data-model.md]).
 
     Each reference in a [Key] has exactly the qualifier and name of one of the
     relation's attributes. A bare reference names an attribute with no
@@ -64,7 +72,7 @@ val concatenated_kind : Row.kind -> Row.kind -> kind
 (** [concatenated_kind left right] is the kind of a relation whose rows are a
     [left] row followed by a [right] row, as a join or cross product produces.
     The result has no refinements: a key of either input doesn't identify the
-    combined rows, so a derived relation keeps none. *)
+    combined rows, so the combined relation keeps none. *)
 
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(key_values, non_key_values)], where

@@ -265,11 +265,12 @@ Dovetail also has a SQL surface, but it's **experimental and very incomplete**:
 read-only, with no ordering, grouping, or outer joins. For real work, stay
 with RA.
 
-Every Dovetail session comes with two demo tables already loaded, `users` and
+The container comes with two demo tables already loaded, `users` and
 `orders`, so there's always something to query, and unlike the `authors` and
-`books` you just built, they're there in every fresh container. (To reach your
-own tables from a separate SQL session, you'd need a persistent volume,
-`-v dovetail-data:/data`.) Let's read the demo `users` table with SQL.
+`books` you just built, they're there in every fresh container. From a source
+build, pass `--demo-data` to get them. To reach your own tables from a
+separate SQL session, you'd need a persistent volume,
+`-v dovetail-data:/data`. Let's read the demo `users` table with SQL.
 
 Start the SQL REPL with `container run -it --rm dovetail --sql`. Its prompt is
 `sql> `, string literals use single quotes, and as in psql a statement runs

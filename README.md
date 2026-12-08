@@ -114,3 +114,5 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
 - **The on-disk format is not stable.** It's tied to the OCaml runtime and has
   no migration story, so treat a database as disposable: if the schema or a
   Dovetail version changes, start fresh.
+
+Smaller known quirks are listed in [`docs/rough-edges.md`](docs/rough-edges.md).

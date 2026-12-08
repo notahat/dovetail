@@ -48,9 +48,10 @@ from the codebase.
 
 7. **Few concepts.** Every noun a reader must learn has a cost. Domain
    concepts a database person already knows are cheap. Implementation-only
-   concepts must earn their place. One that doesn't, such as a type
-   parameter nothing ever narrows, is pure cost, because readers go looking
-   for where it matters.
+   concepts must earn their place. One that doesn't, such as a module that
+   only forwards to another, is pure cost, because readers go looking for
+   where it matters. A concept kept for a future need says so where it's
+   defined, so readers know not to look.
 8. **One name per concept, one concept per name.** When two words appear,
    readers assume two things. Pick one word, use it in code, docs and
    errors, and record it in the glossary. Where Dovetail's word differs from

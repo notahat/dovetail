@@ -84,7 +84,8 @@ the wrong stage's name finds nothing.
 - **`Set` vs `Bag`.** Multiplicity tags (`[`Set|`Bag]` phantom on
   `Relation.t`/`Term.t`): `Set` = duplicate-free, `Bag` = duplicates allowed.
   It's a *type-level tag*, not a runtime operator — there is no `Distinct`
-  operator that flips it.
+  operator that flips it. Nothing narrows it yet: it's kept for when set and
+  bag semantics diverge (`relation.mli` says more).
 - **Attribute vs attribute reference vs attribute value.** An *attribute*
   (`Row.attribute`) is a declaration in a row kind: a name, a kind and a
   qualifier. An *attribute reference* (`Row.attribute_reference`) is a name

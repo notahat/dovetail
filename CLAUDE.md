@@ -54,7 +54,7 @@ still settling — refine this file as cases come up.
 - Single-letter names are out, per the global rules — no `f`, `x`, `xs`,
   `i`. Pick a real name even in short closures.
 - Use the OCaml `.t` convention: a module's primary type is named `t`
-  (so callers write `Relation.t`, `Catalog.t`, etc.). This is the one place
+  (so callers write `Relation.t`, `Physical.t`, etc.). This is the one place
   where extreme brevity is the right call — the module name carries the
   meaning.
 - Use submodules when a module owns multiple peer concepts that each
@@ -211,8 +211,9 @@ Surface_parsing.Lexical` under the library alias, so call sites read
 The prefix still names where each value comes from.
 
 **Tests open the library under test; everything else gets the
-normal aliases.** A test that exercises `Logical.classify` opens
-`Dovetail_plan` and refers to `Logical.classify` unqualified. Other
+normal aliases.** A test that exercises `Logical.required_access`
+opens `Dovetail_plan` and refers to `Logical.required_access`
+unqualified. Other
 libraries the test happens to mention (say `Execution.Eval` for a
 pipeline subtest inside a translate test, or `Plan.Physical.t` from
 a `surface_ra` test) get the same `module X = Dovetail_X` library
