@@ -206,31 +206,35 @@ and runs =
       (** The subquery may use the row its expression is evaluated against, so
           it runs again for each row. *)
 
-val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
-(** [kind_of ~catalog plan] returns [plan]'s result kind — the {!Relation.kind}
-    {!Eval} would hand its continuation, without opening any cursors or pulling
-    any rows.
+val kind_of :
+  find_table_kind:(string -> Relation.kind option) -> t -> Relation.kind
+(** [kind_of ~find_table_kind plan] returns [plan]'s result kind — the
+    {!Relation.kind} {!Eval} would hand its continuation, without opening any
+    cursors or pulling any rows.
 
-    [catalog] supplies the kind for the [Full_scan] / [Key_lookup] /
+    [find_table_kind] supplies the kind for the [Full_scan] / [Key_lookup] /
     [Indexed_nested_loop_join] cases that reference a stored table; the other
-    operators compute their kind from their inputs alone. Raises [Failure] when
-    [catalog] has no kind for a referenced table, or when a [Requalify] or an
-    [inner_qualifier] would give two attributes the same name.
+    operators compute their kind from their inputs alone. It's a function rather
+    than a {!Catalog.schema} because execution calls [kind_of] inside a
+    transaction, where it looks each table up in storage as needed. Raises
+    [Failure] when [find_table_kind] has no kind for a referenced table, or when
+    a [Requalify] or an [inner_qualifier] would give two attributes the same
+    name.
 
     [plan] must yield a relation: a [Type_op], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
     invariant ([assert false]), not a recoverable error. *)
 
 val inner_row_kind :
-  catalog:(string -> Relation.kind option) ->
+  find_table_kind:(string -> Relation.kind option) ->
   inner_table_name:string ->
   inner_qualifier:string option ->
   Row.kind
-(** [inner_row_kind ~catalog ~inner_table_name ~inner_qualifier] is the row kind
-    of an [Indexed_nested_loop_join]'s inner rows: [inner_table_name]'s, with
-    its qualifier replaced by [inner_qualifier] if there is one. It's the row an
-    [inner_predicate] is evaluated against. Raises [Failure] as {!kind_of} does.
-*)
+(** [inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier] is the
+    row kind of an [Indexed_nested_loop_join]'s inner rows:
+    [inner_table_name]'s, with its qualifier replaced by [inner_qualifier] if
+    there is one. It's the row an [inner_predicate] is evaluated against. Raises
+    [Failure] as {!kind_of} does. *)
 
 val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,

@@ -59,7 +59,7 @@ let top_subquery_marks (plan : Physical.t) =
 let check_marks label expected logical =
   Alcotest.(check (list runs_testable))
     label expected
-    (top_subquery_marks (Translate.translate ~catalog logical))
+    (top_subquery_marks (Translate.translate ~find_table_kind:catalog logical))
 
 let test_a_subquery_with_no_outer_references_runs_once () =
   check_marks "once" [ Once ] (restrict (scan "users") (Exists (scan "orders")))
@@ -105,7 +105,7 @@ let test_a_key_lookups_leftover_subquery_sees_the_looked_up_row () =
 
 let test_an_indexed_joins_leftover_subquery_sees_the_joined_row () =
   let plan =
-    Translate.translate ~catalog
+    Translate.translate ~find_table_kind:catalog
       (restrict
          (Cross_product
             { left = scan "orders"; right = scan "users"; written_as = "cross" })

@@ -777,8 +777,8 @@ let render_query_against_fixture query =
         | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
       in
       let logical = Surface_ra.Lower.lower ast in
-      let catalog = make_catalog environment transaction in
-      let physical = Plan.Translate.translate ~catalog logical in
+      let find_table_kind = find_stored_table_kind environment transaction in
+      let physical = Plan.Translate.translate ~find_table_kind logical in
       with_captured_formatter @@ fun formatter ->
       Execution.Eval.eval_read environment transaction physical (fun term ->
           format_term formatter term))

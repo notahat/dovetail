@@ -14,3 +14,7 @@
 type schema = { relation_kinds : (string * Relation.kind) list }
 (** The schema of a database: an ordered association list mapping each base
     table's name to its {!Relation.kind}. Sorted byte-wise by table name. *)
+
+val find_kind : schema -> string -> Relation.kind option
+(** [find_kind schema table_name] gives the kind of the table named
+    [table_name], or [None] if [schema] has no such table. *)

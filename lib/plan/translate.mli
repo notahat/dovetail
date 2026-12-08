@@ -16,8 +16,9 @@
 open Dovetail_core
 
 val translate :
-  catalog:(string -> Relation.kind option) -> Logical.t -> Physical.t
-(** [translate ~catalog plan] rewrites [plan] into an equivalent physical plan.
+  find_table_kind:(string -> Relation.kind option) -> Logical.t -> Physical.t
+(** [translate ~find_table_kind plan] rewrites [plan] into an equivalent
+    physical plan.
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
@@ -39,12 +40,13 @@ val translate :
     a whole query that is an expression is evaluated outside any row, so it's
     always [Once].
 
-    [catalog] gives the rewrites a table's key, so they can recognise their
-    patterns, and gives the row kinds that marking a subquery and choosing a
-    join's key need. A callback returning [None] for every name just stops the
-    key-lookup rewrites firing. But a subquery with outer references, or a join
-    whose condition has an equality between two attributes, needs the kinds of
-    the tables involved, so [translate] then raises [Failure] as
+    [find_table_kind] gives the rewrites a table's key, so they can recognise
+    their patterns, and gives the row kinds that marking a subquery and choosing
+    a join's key need. It has the same form {!Physical.kind_of} takes, since
+    translate passes it on. A callback returning [None] for every name just
+    stops the key-lookup rewrites firing. But a subquery with outer references,
+    or a join whose condition has an equality between two attributes, needs the
+    kinds of the tables involved, so [translate] then raises [Failure] as
     {!Physical.kind_of} does.
 
     A join is an [Indexed_nested_loop_join] if a conjunct of [pred] equates one

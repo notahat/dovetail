@@ -28,12 +28,12 @@ Ranked by cost to a newcomer.
 
 Flagged by four of the six reviewers.
 
-- [ ] `Typecheck`, `Simplify`, `Plan_kind`, `Prepare`, `Insert_check` and
+- [x] `Typecheck`, `Simplify`, `Plan_kind`, `Prepare`, `Insert_check` and
   `Optional_column_check` take `~catalog:Catalog.schema`. `Translate`,
   `Physical.kind_of`, `Physical.inner_row_kind` and `Outer_references.find`
   take `~catalog:(string -> Relation.kind option)`. Only a comment in
   `prepare.ml` says why the function form exists.
-- [ ] `List.assoc_opt table_name catalog.relation_kinds` is repeated five
+- [x] `List.assoc_opt table_name catalog.relation_kinds` is repeated five
   times (`typecheck.ml` three times, `plan_kind.ml`, `insert_check.ml`,
   `prepare.ml`) because `Catalog` has no lookup.
 - Suggested fix: add `Catalog.find_kind`; label the two forms `~schema` and

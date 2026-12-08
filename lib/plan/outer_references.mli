@@ -22,11 +22,11 @@
 open Dovetail_core
 
 val find :
-  catalog:(string -> Relation.kind option) ->
+  find_table_kind:(string -> Relation.kind option) ->
   Physical.t ->
   Row.attribute_reference list
-(** [find ~catalog plan] lists [plan]'s outer references, in the order they
-    first appear, without repeats. [catalog] supplies stored tables' kinds. An
-    operator's row kind is only worked out when its expression has a qualified
-    name to check. Raises [Failure] as {!Physical.kind_of} does, if [catalog]
-    lacks a table the plan needs. *)
+(** [find ~find_table_kind plan] lists [plan]'s outer references, in the order
+    they first appear, without repeats. [find_table_kind] supplies stored
+    tables' kinds. An operator's row kind is only worked out when its expression
+    has a qualified name to check. Raises [Failure] as {!Physical.kind_of} does,
+    if [find_table_kind] lacks a table the plan needs. *)

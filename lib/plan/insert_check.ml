@@ -97,7 +97,7 @@ let check_source_attributes ~table_name ~target_kind ~source_row_kind ~supplied
 
 let check ~(catalog : Catalog.schema) ~table_name ~(source : Logical.t)
     ~is_source_clean : Typecheck_error.t list =
-  match List.assoc_opt table_name catalog.relation_kinds with
+  match Catalog.find_kind catalog table_name with
   | None -> [ Insert_unknown_table { table_name } ]
   | Some _ when not is_source_clean -> []
   | Some target_kind -> (

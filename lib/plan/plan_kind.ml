@@ -29,7 +29,7 @@ let rec derive ~(catalog : Catalog.schema) (plan : Logical.t) : Term.kind =
   | Scan { table_name } ->
       Relation
         (Option.value
-           (List.assoc_opt table_name catalog.relation_kinds)
+           (Catalog.find_kind catalog table_name)
            ~default:empty_relation_kind)
   | Restrict { input; _ } -> Relation (derive_relation ~catalog input)
   | Project { input; attributes } ->

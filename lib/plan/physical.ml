@@ -180,9 +180,9 @@ and format_subqueries formatter indent expression =
 
 let format formatter plan = format_at formatter 0 plan
 
-(* Look up [table_name] in [catalog] or raise a user-readable [Failure]. *)
-let lookup_table_kind ~catalog table_name =
-  match catalog table_name with
+(* Look up [table_name] in [find_table_kind] or raise a user-readable [Failure]. *)
+let lookup_table_kind ~find_table_kind table_name =
+  match find_table_kind table_name with
   | Some kind -> kind
   | None ->
       failwith (Printf.sprintf "Physical.kind_of: unknown table %S" table_name)
@@ -195,8 +195,8 @@ let requalify_kind ~qualifier kind =
   | Error detail ->
       failwith (Printf.sprintf "Physical.kind_of: requalify: %s" detail)
 
-let inner_row_kind ~catalog ~inner_table_name ~inner_qualifier =
-  let table_kind = lookup_table_kind ~catalog inner_table_name in
+let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
+  let table_kind = lookup_table_kind ~find_table_kind inner_table_name in
   let inner_kind =
     match inner_qualifier with
     | None -> table_kind
@@ -204,30 +204,30 @@ let inner_row_kind ~catalog ~inner_table_name ~inner_qualifier =
   in
   inner_kind.row_kind
 
-let rec kind_of ~catalog (plan : t) : Relation.kind =
+let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Result_kind.create_table
   | Cross_product { left; right }
   | Nested_loop_join { left; right; _ }
   | Hash_join { left; right; _ } ->
-      Relation.concatenated_kind (kind_of ~catalog left).row_kind
-        (kind_of ~catalog right).row_kind
+      Relation.concatenated_kind (kind_of ~find_table_kind left).row_kind
+        (kind_of ~find_table_kind right).row_kind
   | Drop_table _ -> Result_kind.drop_table
-  | Filter { input; _ } -> kind_of ~catalog input
+  | Filter { input; _ } -> kind_of ~find_table_kind input
   | Full_scan { table_name } | Key_lookup { table_name; _ } ->
-      lookup_table_kind ~catalog table_name
+      lookup_table_kind ~find_table_kind table_name
   | Indexed_nested_loop_join
       { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
-      let outer_row_kind = (kind_of ~catalog outer).row_kind in
+      let outer_row_kind = (kind_of ~find_table_kind outer).row_kind in
       let inner_row_kind =
-        inner_row_kind ~catalog ~inner_table_name ~inner_qualifier
+        inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier
       in
       match inner_position with
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
   | Insert _ -> Result_kind.insert
   | Project { input; attributes } ->
-      Projection.result_kind (kind_of ~catalog input) attributes
+      Projection.result_kind (kind_of ~find_table_kind input) attributes
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. The [Type_op] evaluator handles a row
@@ -248,4 +248,4 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
          plan reaches this arm. *)
       assert false
   | Requalify { input; qualifier } ->
-      requalify_kind ~qualifier (kind_of ~catalog input)
+      requalify_kind ~qualifier (kind_of ~find_table_kind input)

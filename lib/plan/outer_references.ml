@@ -7,18 +7,18 @@ let is_outside (row_kind : Row.kind) (reference : Row.attribute_reference) =
   | None -> false
 
 (* The outer references of [plan], possibly with repeats. *)
-let rec references_in_plan ~catalog (plan : Physical.t) =
+let rec references_in_plan ~find_table_kind (plan : Physical.t) =
   match plan with
   | Filter { input; predicate } ->
-      references_in_plan ~catalog input
-      @ references_in_expression ~catalog
-          ~row_kind:(lazy (Physical.kind_of ~catalog input).row_kind)
+      references_in_plan ~find_table_kind input
+      @ references_in_expression ~find_table_kind
+          ~row_kind:(lazy (Physical.kind_of ~find_table_kind input).row_kind)
           predicate
   | Nested_loop_join { left; right; predicate } ->
-      references_in_plan ~catalog left
-      @ references_in_plan ~catalog right
-      @ references_in_expression ~catalog
-          ~row_kind:(lazy (Physical.kind_of ~catalog plan).row_kind)
+      references_in_plan ~find_table_kind left
+      @ references_in_plan ~find_table_kind right
+      @ references_in_expression ~find_table_kind
+          ~row_kind:(lazy (Physical.kind_of ~find_table_kind plan).row_kind)
           predicate
   | Indexed_nested_loop_join
       { outer; inner_table_name; inner_qualifier; inner_predicate; _ } ->
@@ -26,25 +26,26 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
         match inner_predicate with
         | None -> []
         | Some predicate ->
-            references_in_expression ~catalog
+            references_in_expression ~find_table_kind
               ~row_kind:
                 (lazy
-                  (Physical.inner_row_kind ~catalog ~inner_table_name
+                  (Physical.inner_row_kind ~find_table_kind ~inner_table_name
                      ~inner_qualifier))
               predicate
       in
-      references_in_plan ~catalog outer @ inner_references
+      references_in_plan ~find_table_kind outer @ inner_references
   (* A hash join's key attributes are always its sides' own, so only its sides
      can hold outer references. *)
   | Cross_product { left; right } | Hash_join { left; right; _ } ->
-      references_in_plan ~catalog left @ references_in_plan ~catalog right
+      references_in_plan ~find_table_kind left
+      @ references_in_plan ~find_table_kind right
   | Project { input; _ } | Requalify { input; _ } | Type_op { input } ->
-      references_in_plan ~catalog input
+      references_in_plan ~find_table_kind input
   | Create_table { source; _ } | Insert { source; _ } ->
-      references_in_plan ~catalog source
+      references_in_plan ~find_table_kind source
   | Expression expression ->
       (* A whole-query expression is evaluated with no row in scope. *)
-      references_in_expression ~catalog ~row_kind:(lazy []) expression
+      references_in_expression ~find_table_kind ~row_kind:(lazy []) expression
   | Drop_table _ | Full_scan _ | Key_lookup _ | Relation_literal _
   | Relation_type_literal _ | Row_literal _ | Row_type_literal _ | Tables ->
       []
@@ -53,7 +54,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
    that don't refer to [row_kind], the row the expression is evaluated
    against. [row_kind] is only forced when there's a qualified name to
    check. *)
-and references_in_expression ~catalog ~row_kind expression =
+and references_in_expression ~find_table_kind ~row_kind expression =
   let qualified_attributes =
     List.filter
       (fun (reference : Row.attribute_reference) ->
@@ -63,11 +64,12 @@ and references_in_expression ~catalog ~row_kind expression =
   let subquery_references =
     List.concat_map
       (fun ({ plan; runs = _ } : Physical.subquery) ->
-        references_in_plan ~catalog plan)
+        references_in_plan ~find_table_kind plan)
       (Expression.subqueries expression)
   in
   match qualified_attributes @ subquery_references with
   | [] -> []
   | candidates -> List.filter (is_outside (Lazy.force row_kind)) candidates
 
-let find ~catalog plan = Repeats.remove (references_in_plan ~catalog plan)
+let find ~find_table_kind plan =
+  Repeats.remove (references_in_plan ~find_table_kind plan)

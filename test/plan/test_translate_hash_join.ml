@@ -81,7 +81,7 @@ let join_on predicate left right : Logical.t =
 
 (* [projected_users] joined with [orders] on [predicate], translated. *)
 let translate_users_join_orders predicate =
-  Translate.translate ~catalog
+  Translate.translate ~find_table_kind:catalog
     (join_on predicate projected_users
        (Scan { table_name = "orders"; written_as = "scan" }))
 
@@ -147,7 +147,7 @@ let test_a_self_join_on_an_attribute_that_is_not_a_key_is_a_hash_join () =
          left_key_reference = a_user_id;
          right_key_reference = b_user_id;
        })
-    (Translate.translate ~catalog
+    (Translate.translate ~find_table_kind:catalog
        (join_on
           (equal (attribute a_user_id) (attribute b_user_id))
           (orders_as "a") (orders_as "b")))
@@ -245,7 +245,7 @@ let test_an_indexed_join_is_still_preferred () =
     (indexed_join ~inner_table_name:"users" ~outer_key_reference:orders_user_id
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
-    (Translate.translate ~catalog
+    (Translate.translate ~find_table_kind:catalog
        (join_on users_id_equals_orders_user_id
           (Scan { table_name = "users"; written_as = "scan" })
           (Scan { table_name = "orders"; written_as = "scan" })))

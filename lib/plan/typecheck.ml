@@ -204,7 +204,7 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
     : error list =
   match plan with
   | Scan { table_name; written_as = operator } -> (
-      match List.assoc_opt table_name catalog.relation_kinds with
+      match Catalog.find_kind catalog table_name with
       | Some _ -> []
       | None -> [ Scan_unknown_table { operator; table_name } ])
   | Relation_literal { kind; rows } ->
@@ -229,13 +229,13 @@ let rec collect_errors ~(catalog : Catalog.schema) ~enclosing (plan : Logical.t)
       check_expression ~catalog ~operator:"expression" ~scope:[] expression
       @ check_whole_query_kind ~catalog expression
   | Drop_table { table_name } ->
-      if List.mem_assoc table_name catalog.relation_kinds then []
+      if Option.is_some (Catalog.find_kind catalog table_name) then []
       else [ Drop_table_unknown { table_name } ]
   | Type_op { input } -> collect_errors ~catalog ~enclosing input
   | Create_table { table_name; source } ->
       let source_errors = collect_errors ~catalog ~enclosing source in
       let existing_table_errors =
-        if List.mem_assoc table_name catalog.relation_kinds then
+        if Option.is_some (Catalog.find_kind catalog table_name) then
           [ Create_table_already_exists { table_name } ]
         else []
       in

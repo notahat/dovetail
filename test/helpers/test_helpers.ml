@@ -153,9 +153,10 @@ let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Row_value _ | Term.Row_kind _ ->
       Alcotest.fail "expected a relation value but got a different term arm"
 
-let noop_catalog : string -> Relation.kind option = fun _table_name -> None
+let find_no_table_kind : string -> Relation.kind option =
+ fun _table_name -> None
 
-let make_catalog environment transaction table_name =
+let find_stored_table_kind environment transaction table_name =
   Storage.Table.find_kind environment transaction ~table_name
 
 (* Parse and lower [query] with the RA surface, failing the running

@@ -187,20 +187,20 @@ val expect_relation :
     arm. Wraps an existing relation-shaped callback for use against
     [Eval.eval_read], which hands its continuation a [Term.t]. *)
 
-val noop_catalog : string -> Relation.kind option
-(** A catalog callback that knows about no tables. Use in [Translate]-level unit
-    tests whose plans need no table's kind: with it the key-lookup rewrites
+val find_no_table_kind : string -> Relation.kind option
+(** A table-kind lookup that knows about no tables. Use in [Translate]-level
+    unit tests whose plans need no table's kind: with it the key-lookup rewrites
     never fire, and [Translate.translate] raises [Failure] on a subquery with
     outer references or a join whose condition equates two attributes. *)
 
-val make_catalog :
+val find_stored_table_kind :
   Storage.Engine.environment ->
   [> `Read ] Storage.Engine.transaction ->
   string ->
   Relation.kind option
-(** [make_catalog environment transaction] returns a catalog callback bound to
-    [environment] and [transaction], so that [Translate] sees the real fixture
-    tables' kinds. *)
+(** [find_stored_table_kind environment transaction] returns a table-kind lookup
+    bound to [environment] and [transaction], so that [Translate] sees the real
+    fixture tables' kinds. *)
 
 val with_query_result : string -> (Row.value list -> 'a) -> 'a
 (** [with_query_result query check_rows] runs [query] through the full parse /
