@@ -85,14 +85,14 @@ let translate_users_join_orders predicate =
     (join_on predicate projected_users
        (Scan { table_name = "orders"; written_as = "scan" }))
 
-let users_hash_join_orders ~left_key_reference ~right_key_reference : Physical.t
-    =
+let users_hash_join_orders ~left_join_reference ~right_join_reference :
+    Physical.t =
   Hash_join
     {
       left = projected_users_translated;
       right = Full_scan { table_name = "orders" };
-      left_key_reference;
-      right_key_reference;
+      left_join_reference;
+      right_join_reference;
     }
 
 let users_nested_loop_join_orders predicate : Physical.t =
@@ -106,15 +106,15 @@ let users_nested_loop_join_orders predicate : Physical.t =
 let test_an_equality_between_the_sides_becomes_the_key () =
   Alcotest.(check physical_testable)
     "a hash join on users.id and orders.user_id"
-    (users_hash_join_orders ~left_key_reference:users_id
-       ~right_key_reference:orders_user_id)
+    (users_hash_join_orders ~left_join_reference:users_id
+       ~right_join_reference:orders_user_id)
     (translate_users_join_orders users_id_equals_orders_user_id)
 
 let test_a_key_written_the_other_way_round_gives_the_same_join () =
   Alcotest.(check physical_testable)
     "the left key is still users.id"
-    (users_hash_join_orders ~left_key_reference:users_id
-       ~right_key_reference:orders_user_id)
+    (users_hash_join_orders ~left_join_reference:users_id
+       ~right_join_reference:orders_user_id)
     (translate_users_join_orders
        (equal (attribute orders_user_id) (attribute users_id)))
 
@@ -123,8 +123,8 @@ let test_bare_names_can_be_the_key () =
   let description = row_attribute_reference "description" in
   Alcotest.(check physical_testable)
     "a hash join on name and description"
-    (users_hash_join_orders ~left_key_reference:name
-       ~right_key_reference:description)
+    (users_hash_join_orders ~left_join_reference:name
+       ~right_join_reference:description)
     (translate_users_join_orders
        (equal (attribute name) (attribute description)))
 
@@ -144,8 +144,8 @@ let test_a_self_join_on_an_attribute_that_is_not_a_key_is_a_hash_join () =
        {
          left = orders_as_translated "a";
          right = orders_as_translated "b";
-         left_key_reference = a_user_id;
-         right_key_reference = b_user_id;
+         left_join_reference = a_user_id;
+         right_join_reference = b_user_id;
        })
     (Translate.translate ~find_table_kind:catalog
        (join_on
@@ -195,8 +195,8 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
     (Filter
        {
          input =
-           users_hash_join_orders ~left_key_reference:users_id
-             ~right_key_reference:orders_user_id;
+           users_hash_join_orders ~left_join_reference:users_id
+             ~right_join_reference:orders_user_id;
          predicate =
            expression_and ~left:description_is_cake ~right:subquery_translated;
        })

@@ -309,14 +309,14 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
   `CLAUDE.md` gains the exception (`Relation_type_literal`,
   `Row_type_literal`, `Ast.Row_type`, `attribute_type`,
   `None_needs_a_type`). No code changes.
-- [ ] **Renames.** All six:
+- [x] **Renames.** All six:
   - [x] `Indexed_nested_loop_join` to `Key_lookup_join`, dropping the
     glossary's note about the old name.
   - [x] `Type_op` and `Eval_type_op` to `Type_of` and `Eval_type_of`.
   - [x] `Result_kind` to `Command_result_kind`.
   - [x] `Repl.translate_in` to `prepare_in`.
   - [x] `Frontend.Heading` to `Section_title`.
-  - `Hash_join`'s key fields to `left_join_reference` and
+  - [x] `Hash_join`'s key fields to `left_join_reference` and
     `right_join_reference`.
 - [ ] **One name for the user-facing operator label:** `written_as`,
   replacing `operator`, `function_name`, `context` and `error_prefix`.
@@ -332,7 +332,7 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 4. [x] Error strings: section 6. Needs test and tutorial updates.
 5. [x] `CLAUDE.md` rules from the decisions, with the `dovetail:` prefix for
    command-line errors.
-6. The six renames, one commit each.
+6. [x] The six renames, one commit each.
 7. `written_as` for the operator label.
 8. Kind derivation from `Eval_type_op` into `Physical`.
 9. The rest of sections 7–10.

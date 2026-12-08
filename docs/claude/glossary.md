@@ -114,6 +114,10 @@ the wrong stage's name finds nothing.
   key, and `Key_lookup_join` probes its inner table by key once per outer
   row. Neither uses an index: there are no user indexes yet
   (`docs/index-roadmap.md`).
+- **Join attribute vs key.** A `Hash_join` matches rows on one attribute from
+  each side, its join attributes (`left_join_reference`,
+  `right_join_reference`), which need not be either side's key. A
+  `Key_lookup_join` does use a key: the inner table's.
 - **Qualified vs unqualified.** An `attribute_reference` is qualified
   (`users.id`) or bare (`id`); the `qualifier : string option` lives on
   `Row.attribute` and `Row.attribute_reference`. `Requalify` (operator) /

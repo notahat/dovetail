@@ -48,13 +48,13 @@ type t =
   | Hash_join of {
       left : t;
       right : t;
-      left_key_reference : Row.attribute_reference;
-      right_key_reference : Row.attribute_reference;
+      left_join_reference : Row.attribute_reference;
+      right_join_reference : Row.attribute_reference;
     }
-      (** [Hash_join { left; right; left_key_reference; right_key_reference }]
-          yields every (left, right) row pair whose values at the two key
-          attributes are equal. [left_key_reference] names an attribute of
-          [left]'s own attributes, and [right_key_reference] one of [right]'s,
+      (** [Hash_join { left; right; left_join_reference; right_join_reference }]
+          yields every (left, right) row pair whose values at the two join
+          attributes are equal. [left_join_reference] names an attribute of
+          [left]'s own attributes, and [right_join_reference] one of [right]'s,
           never an attribute of an enclosing row. {!Typecheck} has made the two
           attributes the same kind. Kind construction matches
           [Nested_loop_join]: [left]'s attributes followed by [right]'s,
@@ -62,8 +62,9 @@ type t =
           order: each left row's matches, in [right]'s order.
 
           {!Eval} reads [right] into a hash table keyed on
-          [right_key_reference], then streams [left] and looks up each left
-          row's key, so it considers only the pairs whose keys are equal. *)
+          [right_join_reference], then streams [left] and looks up each left
+          row's join value, so it considers only the pairs whose join values are
+          equal. *)
   | Key_lookup_join of {
       outer : t;
       inner_table_name : string;
@@ -243,7 +244,7 @@ val format : Format.formatter -> t -> unit
     by its distinguishing parameters inside parentheses
     ([Full_scan(table_name)], [Filter(predicate)], [Project(attributes)],
     [Key_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
-    [Hash_join(left_key=..., right_key=...)],
+    [Hash_join(left_join=..., right_join=...)],
     [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators

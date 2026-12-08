@@ -1,39 +1,40 @@
 open Dovetail_core
 open Continuation_syntax
 
-(* The zero-based position of [key_reference] in [row_kind]. [Plan.Translate]
-   emits a hash join only when each key attribute is one of its own side's, so
+(* The zero-based position of [join_reference] in [row_kind]. [Plan.Translate]
+   emits a hash join only when each join attribute is one of its own side's, so
    the attribute is always found. *)
-let resolve_key_position row_kind key_reference =
-  match Row.find_attribute row_kind key_reference with
+let resolve_join_position row_kind join_reference =
+  match Row.find_attribute row_kind join_reference with
   | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
-(* A table from each key value to the rows holding it, in [rows]' order.
-   [Hashtbl.find_all] returns the rows bound to a key newest first, so the
+(* A table from each join value to the rows holding it, in [rows]' order.
+   [Hashtbl.find_all] returns the rows bound to a join value newest first, so the
    rows are added last to first. *)
-let build_rows_by_key ~key_position rows =
-  let rows_by_key = Hashtbl.create 16 in
+let build_rows_by_join_value ~join_position rows =
+  let rows_by_join_value = Hashtbl.create 16 in
   List.iter
-    (fun (row : Row.value) -> Hashtbl.add rows_by_key row.(key_position) row)
+    (fun (row : Row.value) ->
+      Hashtbl.add rows_by_join_value row.(join_position) row)
     (List.rev rows);
-  rows_by_key
+  rows_by_join_value
 
 let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
-    ~left_key_reference ~right_key_reference continue =
+    ~left_join_reference ~right_join_reference continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context left
   in
   let* (right_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context right
   in
-  let left_key_position =
-    resolve_key_position left_relation.kind.row_kind left_key_reference
+  let left_join_position =
+    resolve_join_position left_relation.kind.row_kind left_join_reference
   in
-  let right_rows_by_key =
-    build_rows_by_key
-      ~key_position:
-        (resolve_key_position right_relation.kind.row_kind right_key_reference)
+  let right_rows_by_join_value =
+    build_rows_by_join_value
+      ~join_position:
+        (resolve_join_position right_relation.kind.row_kind right_join_reference)
       (List.of_seq right_relation.value)
   in
   let combined_kind =
@@ -41,7 +42,7 @@ let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
       right_relation.kind.row_kind
   in
   let pair_with_matches (left_row : Row.value) =
-    Hashtbl.find_all right_rows_by_key left_row.(left_key_position)
+    Hashtbl.find_all right_rows_by_join_value left_row.(left_join_position)
     |> List.to_seq
     |> Seq.map (fun right_row ->
         Work_counts.record_row_pair context.work_counts;

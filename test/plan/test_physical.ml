@@ -89,15 +89,15 @@ let test_hash_join_renders_its_keys_and_both_inputs () =
       {
         left = users_full_scan;
         right = orders_full_scan;
-        left_key_reference =
+        left_join_reference =
           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
-        right_key_reference =
+        right_join_reference =
           qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       }
   in
   Alcotest.(check string)
     "Hash_join renders its keys then both inputs"
-    "Hash_join(left_key=users.id, right_key=orders.user_id)\n\
+    "Hash_join(left_join=users.id, right_join=orders.user_id)\n\
     \  Full_scan(users)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)

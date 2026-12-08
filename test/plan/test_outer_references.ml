@@ -102,9 +102,9 @@ let test_a_hash_join_includes_its_sides_outer_references () =
        {
          left = filter (scan "orders") (equal (qualified "c" "id") one);
          right = scan "users";
-         left_key_reference =
+         left_join_reference =
            qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
-         right_key_reference =
+         right_join_reference =
            qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
        })
 

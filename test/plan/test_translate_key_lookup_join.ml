@@ -262,8 +262,8 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                  Projection.of_references [ row_attribute_reference "id" ];
              };
          right = Physical.Full_scan { table_name = "orders" };
-         left_key_reference = users_id_attribute;
-         right_key_reference = orders_user_id_attribute;
+         left_join_reference = users_id_attribute;
+         right_join_reference = orders_user_id_attribute;
        })
     physical
 
@@ -303,8 +303,8 @@ let test_equality_on_non_key_attributes_falls_back () =
        {
          left = Physical.Full_scan { table_name = "users" };
          right = Physical.Full_scan { table_name = "orders" };
-         left_key_reference = users_name;
-         right_key_reference = orders_description;
+         left_join_reference = users_name;
+         right_join_reference = orders_description;
        })
     physical
 
@@ -375,8 +375,8 @@ let test_both_sides_reference_the_same_scan_falls_back () =
        {
          left = Physical.Full_scan { table_name = "users" };
          right = Physical.Full_scan { table_name = "users" };
-         left_key_reference = users_id_attribute;
-         right_key_reference = users_id_attribute;
+         left_join_reference = users_id_attribute;
+         right_join_reference = users_id_attribute;
        })
     physical
 
@@ -665,8 +665,8 @@ let test_conjunction_with_no_key_equality_falls_back () =
              {
                left = Physical.Full_scan { table_name = "users" };
                right = Physical.Full_scan { table_name = "orders" };
-               left_key_reference = users_name;
-               right_key_reference = orders_description;
+               left_join_reference = users_name;
+               right_join_reference = orders_description;
              };
          predicate = conjunct_b;
        })
@@ -885,8 +885,8 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
        {
          left = Key_lookup { table_name = "users"; key = 1L };
          right = Full_scan { table_name = "orders" };
-         left_key_reference = users_id_attribute;
-         right_key_reference = orders_user_id_attribute;
+         left_join_reference = users_id_attribute;
+         right_join_reference = orders_user_id_attribute;
        })
     physical
 
@@ -908,8 +908,8 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
                predicate = active;
              };
          right = Full_scan { table_name = "orders" };
-         left_key_reference = users_id_attribute;
-         right_key_reference = orders_user_id_attribute;
+         left_join_reference = users_id_attribute;
+         right_join_reference = orders_user_id_attribute;
        })
     physical
 
@@ -959,8 +959,8 @@ let hash_join_with_filtered_users predicate : Physical.t =
     {
       left = Filter { input = Full_scan { table_name = "users" }; predicate };
       right = Full_scan { table_name = "orders" };
-      left_key_reference = users_id_attribute;
-      right_key_reference = orders_user_id_attribute;
+      left_join_reference = users_id_attribute;
+      right_join_reference = orders_user_id_attribute;
     }
 
 let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
@@ -1086,8 +1086,8 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
                qualifier = "u";
              };
          right = Full_scan { table_name = "orders" };
-         left_key_reference = u_id_attribute;
-         right_key_reference = orders_user_id_attribute;
+         left_join_reference = u_id_attribute;
+         right_join_reference = orders_user_id_attribute;
        })
     physical
 

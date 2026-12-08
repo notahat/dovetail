@@ -344,7 +344,7 @@ let rewrite_key_lookup_join ~translate_predicate ~find_table_kind ~left ~right
    whose rows have [left_row_kind], and an attribute of the right side, whose
    rows have [right_row_kind], written either way round. Returns the left
    side's attribute, then the right side's. *)
-let try_hash_join_key ~left_row_kind ~right_row_kind
+let try_hash_join_attributes ~left_row_kind ~right_row_kind
     (conjunct : Logical.t Expression.t) =
   match conjunct with
   | Compare
@@ -368,16 +368,16 @@ let rewrite_hash_join ~translate_predicate ~find_table_kind ~left ~right
     ~predicate =
   match
     find_first_conjunct
-      (try_hash_join_key
+      (try_hash_join_attributes
          ~left_row_kind:(lazy_row_kind ~find_table_kind left)
          ~right_row_kind:(lazy_row_kind ~find_table_kind right))
       (Expression.flatten_conjunction predicate)
   with
   | None -> None
-  | Some ((left_key_reference, right_key_reference), residual_conjuncts) ->
+  | Some ((left_join_reference, right_join_reference), residual_conjuncts) ->
       let join =
         Physical.Hash_join
-          { left; right; left_key_reference; right_key_reference }
+          { left; right; left_join_reference; right_join_reference }
       in
       Some
         (filter_by ~translate_predicate ~find_table_kind residual_conjuncts join)

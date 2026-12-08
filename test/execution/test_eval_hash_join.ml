@@ -9,9 +9,9 @@ let users_join_orders_on_id : Plan.Physical.t =
     {
       left = Full_scan { table_name = "users" };
       right = Full_scan { table_name = "orders" };
-      left_key_reference =
+      left_join_reference =
         qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
-      right_key_reference =
+      right_join_reference =
         qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
     }
 
@@ -25,9 +25,9 @@ let orders_join_orders_on_user_id : Plan.Physical.t =
       right =
         Requalify
           { input = Full_scan { table_name = "orders" }; qualifier = "b" };
-      left_key_reference =
+      left_join_reference =
         qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
-      right_key_reference =
+      right_join_reference =
         qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
     }
 
@@ -88,9 +88,9 @@ let test_none_pairs_with_none () =
       {
         left = optional_ids ~qualifier:"a" [ Scalar.None; Scalar.Int64 1L ];
         right = optional_ids ~qualifier:"b" [ Scalar.Int64 2L; Scalar.None ];
-        left_key_reference =
+        left_join_reference =
           qualified_row_attribute_reference ~qualifier:"a" ~name:"id";
-        right_key_reference =
+        right_join_reference =
           qualified_row_attribute_reference ~qualifier:"b" ~name:"id";
       }
   in

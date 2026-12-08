@@ -10,8 +10,8 @@ type t =
   | Hash_join of {
       left : t;
       right : t;
-      left_key_reference : Row.attribute_reference;
-      right_key_reference : Row.attribute_reference;
+      left_join_reference : Row.attribute_reference;
+      right_join_reference : Row.attribute_reference;
     }
   | Key_lookup_join of {
       outer : t;
@@ -72,11 +72,11 @@ let rec format_at formatter indent plan =
       format_subqueries formatter (indent + 1) predicate
   | Full_scan { table_name } ->
       Format.fprintf formatter "%sFull_scan(%s)@\n" prefix table_name
-  | Hash_join { left; right; left_key_reference; right_key_reference } ->
-      Format.fprintf formatter "%sHash_join(left_key=%s, right_key=%s)@\n"
+  | Hash_join { left; right; left_join_reference; right_join_reference } ->
+      Format.fprintf formatter "%sHash_join(left_join=%s, right_join=%s)@\n"
         prefix
-        (Row.format_attribute_reference left_key_reference)
-        (Row.format_attribute_reference right_key_reference);
+        (Row.format_attribute_reference left_join_reference)
+        (Row.format_attribute_reference right_join_reference);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Key_lookup_join

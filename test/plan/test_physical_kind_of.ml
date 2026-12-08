@@ -125,9 +125,9 @@ let test_hash_join_concatenates_row_kinds () =
       {
         left = Full_scan { table_name = "users" };
         right = Full_scan { table_name = "orders" };
-        left_key_reference =
+        left_join_reference =
           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
-        right_key_reference =
+        right_join_reference =
           qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       }
   in

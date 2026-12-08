@@ -110,9 +110,9 @@ let test_hash_join_counts_only_pairs_with_equal_keys () =
          {
            left = orders_as "a";
            right = orders_as "b";
-           left_key_reference =
+           left_join_reference =
              qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
-           right_key_reference =
+           right_join_reference =
              qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
          })
   in

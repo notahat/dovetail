@@ -1,13 +1,13 @@
 (** The physical [Hash_join] operator.
 
-    Joins two relations on one key attribute from each side. The right side is
-    read once into a hash table keyed on its key attribute's values, then the
+    Joins two relations on one join attribute from each side. The right side is
+    read once into a hash table keyed on its join attribute's values, then the
     left side streams through, and each left row is paired only with the right
-    rows whose key equals its own. A nested loop would pair it with every right
-    row. Both sub-plans are evaluated through the [eval_relation] sub-plan
+    rows whose join value equals its own. A nested loop would pair it with every
+    right row. Both sub-plans are evaluated through the [eval_relation] sub-plan
     evaluator handed in by {!Eval}.
 
-    Out of scope: any condition other than the key equality, which
+    Out of scope: any condition other than the join equality, which
     {!Plan.Translate} leaves in a [Filter] above the join. *)
 
 module Plan := Dovetail_plan
@@ -18,17 +18,18 @@ val evaluate :
   'perm Eval_context.t ->
   left:Plan.Physical.t ->
   right:Plan.Physical.t ->
-  left_key_reference:Row.attribute_reference ->
-  right_key_reference:Row.attribute_reference ->
+  left_join_reference:Row.attribute_reference ->
+  right_join_reference:Row.attribute_reference ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval_relation context ~left ~right ~left_key_reference
-     ~right_key_reference continue] emits each [left] row combined with every
-    [right] row whose value at [right_key_reference] equals the left row's value
-    at [left_key_reference]. Rows come out in the nested loop's order: left rows
-    in [left]'s order, and each one's matches in [right]'s order. Attributes are
-    ordered left then right, with qualifiers preserved.
+(** [evaluate ~eval_relation context ~left ~right ~left_join_reference
+     ~right_join_reference continue] emits each [left] row combined with every
+    [right] row whose value at [right_join_reference] equals the left row's
+    value at [left_join_reference]. Rows come out in the nested loop's order:
+    left rows in [left]'s order, and each one's matches in [right]'s order.
+    Attributes are ordered left then right, with qualifiers preserved.
 
     [right] is read in full before the first row is emitted, and [left] is
-    streamed. Each pair with equal keys is added to the context's row pairs;
-    pairs with different keys are never considered, so they aren't counted. *)
+    streamed. Each pair with equal join values is added to the context's row
+    pairs; pairs with different join values are never considered, so they aren't
+    counted. *)
