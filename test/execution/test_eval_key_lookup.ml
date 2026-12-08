@@ -9,8 +9,8 @@ module Storage = Dovetail_storage
 (* Build an [Key_lookup] over [table] with [key], evaluate it against the
    populated fixture, and return the resulting rows. *)
 let evaluate_key_lookup ~table_name ~key =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan = Plan.Physical.Key_lookup { table_name; key } in

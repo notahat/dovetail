@@ -23,18 +23,8 @@ let expect_row_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value _ | Term.Relation_kind _ ->
       Alcotest.fail "expected a row kind but got a different term arm"
 
-(* The row arms don't open cursors, but [Eval.eval_read] still needs a
-   transaction. Run inside an empty environment so the harness stays
-   honest: the test would notice if the implementation started touching
-   storage on a row source. *)
-let with_environment_and_transaction body =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      body environment transaction)
-
 let test_row_literal_evaluates_to_row_value () =
-  with_environment_and_transaction @@ fun environment transaction ->
+  with_empty_read_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t =
     Row_literal
       {
@@ -61,7 +51,7 @@ let test_row_literal_evaluates_to_row_value () =
            "row literal yields a row with matching kind and values" expected row))
 
 let test_empty_row_literal_evaluates_to_empty_row_value () =
-  with_environment_and_transaction @@ fun environment transaction ->
+  with_empty_read_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t = Row_literal { attribute_values = [] } in
   let expected : Row.t = { kind = []; value = [||] } in
   Eval.eval_read environment transaction plan
@@ -70,7 +60,7 @@ let test_empty_row_literal_evaluates_to_empty_row_value () =
            "empty row literal yields empty row" expected row))
 
 let test_type_of_over_row_literal_yields_row_kind () =
-  with_environment_and_transaction @@ fun environment transaction ->
+  with_empty_read_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t =
     Type_of
       {
@@ -97,7 +87,7 @@ let test_type_of_over_row_literal_yields_row_kind () =
            "type of a row literal is the matching row kind" expected kind))
 
 let test_type_of_over_empty_row_literal_yields_empty_row_kind () =
-  with_environment_and_transaction @@ fun environment transaction ->
+  with_empty_read_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t =
     Type_of { input = Row_literal { attribute_values = [] } }
   in

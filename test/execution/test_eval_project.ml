@@ -23,8 +23,8 @@ let evaluate_users_project ~input_plan attribute_names =
          (fun name : Row.attribute_reference -> { qualifier = None; name })
          attribute_names)
   in
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan = Plan.Physical.Project { input = input_plan; items } in
@@ -79,8 +79,8 @@ let test_project_reorders_attributes () =
 let test_project_then_filter () =
   (* Build Filter(Project(scan, [name; active]), active = true) by hand.
      Tests that a Filter can read attributes from a projected row kind. *)
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan =

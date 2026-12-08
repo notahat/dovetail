@@ -34,6 +34,12 @@ let with_environment path body =
     ~finally:(fun () -> Storage.Engine.close_environment environment)
     (fun () -> body environment)
 
+let with_empty_read_transaction body =
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Storage.Engine.with_read_transaction environment (fun transaction ->
+      body environment transaction)
+
 let with_fixture_environment body =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->

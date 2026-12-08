@@ -470,8 +470,8 @@ let test_renamed_table's_old_name_does_not_fold () =
     physical
 
 let test_key_lookup_pipeline_yields_one_row () =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let logical = scan_users_restricted_by (id_equals_int64_literal 1L) in

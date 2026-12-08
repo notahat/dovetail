@@ -23,7 +23,7 @@ let literal_kind : Relation.kind =
    materialised relation into [f]. Each per-attribute test below uses this so
    the eval scaffolding stays in one place and the test bodies do one
    assertion each. *)
-let with_literal_relation f =
+let with_literal_relation check_relation =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -35,7 +35,8 @@ let with_literal_relation f =
               [ [ Scalar.Int64 7L; Scalar.String "Pretzel"; Scalar.Bool true ] ];
           }
       in
-      Eval.eval_read environment transaction plan (expect_relation f))
+      Eval.eval_read environment transaction plan
+        (expect_relation check_relation))
 
 let test_kind_is_the_declared_kind () =
   with_literal_relation @@ fun relation ->

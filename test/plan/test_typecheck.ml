@@ -33,8 +33,8 @@ let orders_kind : Relation.kind =
   }
 
 (* Build an [Insert] of a [Relation_literal] whose [kind] is derived from the
-   supplied [pairs] (one per attribute). Values are placeholders -- this slice
-   only cares about attribute-name agreement. *)
+   supplied [pairs] (one per attribute). Values are placeholders: these tests
+   only check that attribute names agree. *)
 let insert_literal ~table_name ~pairs : Logical.t =
   let row_kind =
     List.map

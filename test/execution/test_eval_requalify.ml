@@ -17,12 +17,6 @@ let expect_row_value callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Relation_value _ | Term.Relation_kind _ ->
       Alcotest.fail "expected a row value but got a different term arm"
 
-let with_environment_and_transaction body =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      body environment transaction)
-
 let test_requalify_sets_the_qualifier_of_a_relation () =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
@@ -47,7 +41,7 @@ let test_requalify_sets_the_qualifier_of_a_relation () =
                (List.of_seq relation.value))))
 
 let test_requalify_sets_the_qualifier_of_a_row () =
-  with_environment_and_transaction @@ fun environment transaction ->
+  with_empty_read_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t =
     Requalify
       {

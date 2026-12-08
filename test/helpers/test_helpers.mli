@@ -50,6 +50,14 @@ val with_environment : string -> (Storage.Engine.environment -> 'a) -> 'a
 (** [with_environment path body] opens an LMDB environment at [path], runs
     [body environment], and closes the environment on exit. *)
 
+val with_empty_read_transaction :
+  (Storage.Engine.environment -> [ `Read ] Storage.Engine.transaction -> 'a) ->
+  'a
+(** [with_empty_read_transaction body] runs [body environment transaction] in a
+    read transaction on a new, empty environment, and tears both down on exit.
+    For plans that don't read storage but still need a transaction to run in; a
+    test notices if such a plan starts touching tables. *)
+
 val with_fixture_environment : (Storage.Engine.environment -> 'a) -> 'a
 (** [with_fixture_environment body] creates a temp directory, opens an LMDB
     environment in it, populates the standard fixture, runs [body environment],

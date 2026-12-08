@@ -22,8 +22,8 @@ let expect_relation_kind callback : [ `Set | `Bag ] Term.t -> 'a = function
       Alcotest.fail "expected a relation kind but got a different term arm"
 
 let test_type_of_over_full_scan_yields_users_catalog_kind () =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let expected_kind =
@@ -43,15 +43,16 @@ let test_type_of_over_full_scan_yields_users_catalog_kind () =
                expected_kind kind)))
 
 let test_type_of_over_missing_table_raises () =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let plan : Plan.Physical.t =
         Type_of { input = Full_scan { table_name = "ghost" } }
       in
       Alcotest.check_raises "missing table inside Type_of"
-        (Invalid_argument "Physical.kind_of: unknown table \"ghost\"") (fun () ->
+        (Invalid_argument "Physical.kind_of: unknown table \"ghost\"")
+        (fun () ->
           Eval.eval_read environment transaction plan (fun _term -> ())))
 
 (* Dispatch on the [Term.Row_kind] arm or fail with a description of the

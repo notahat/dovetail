@@ -19,8 +19,8 @@ let test_scan_lowers_to_full_scan () =
     physical
 
 let test_pipeline_yields_fixture_rows () =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let logical =
@@ -69,8 +69,8 @@ let test_restrict_translates_to_filter () =
     physical
 
 let test_restrict_pipeline_yields_filtered_rows () =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let logical =
@@ -113,8 +113,8 @@ let test_project_translates_to_physical_project () =
     physical
 
 let test_project_pipeline_yields_projected_rows () =
-  with_temp_directory @@ fun dir ->
-  with_environment dir @@ fun environment ->
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let logical =
