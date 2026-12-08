@@ -135,9 +135,9 @@ let expression_not operand : _ Expression.t = Not operand
 let physical_subquery plan : Plan.Physical.subquery =
   { plan; runs = Once_per_row }
 
-let indexed_join ?inner_qualifier ?inner_predicate ~inner_table_name
+let key_lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name
     ~outer_key_reference ~inner_position outer : Plan.Physical.t =
-  Indexed_nested_loop_join
+  Key_lookup_join
     {
       outer;
       inner_table_name;

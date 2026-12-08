@@ -108,9 +108,9 @@ let test_a_hash_join_includes_its_sides_outer_references () =
            qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
        })
 
-(* An indexed join over [orders] whose inner is [users]. *)
-let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
-  Indexed_nested_loop_join
+(* A key lookup join over [orders] whose inner is [users]. *)
+let key_lookup_join_into_users ?inner_qualifier inner_predicate : Physical.t =
+  Key_lookup_join
     {
       outer = scan "orders";
       inner_table_name = "users";
@@ -123,14 +123,14 @@ let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
 
 let test_an_inner_predicate_sees_only_the_inner_row () =
   check_outer_references "orders.id" [ "orders.id" ]
-    (indexed_join_into_users
+    (key_lookup_join_into_users
        (expression_and
           ~left:(equal (qualified "users" "active") one)
           ~right:(equal (qualified "orders" "id") one)))
 
 let test_an_inner_predicate_sees_the_inner_qualifier () =
   check_outer_references "users.id" [ "users.id" ]
-    (indexed_join_into_users ~inner_qualifier:"u"
+    (key_lookup_join_into_users ~inner_qualifier:"u"
        (expression_and
           ~left:(equal (qualified "u" "active") one)
           ~right:(equal (qualified "users" "id") one)))

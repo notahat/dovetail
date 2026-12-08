@@ -13,7 +13,7 @@ type t =
       left_key_reference : Row.attribute_reference;
       right_key_reference : Row.attribute_reference;
     }
-  | Indexed_nested_loop_join of {
+  | Key_lookup_join of {
       outer : t;
       inner_table_name : string;
       inner_qualifier : string option;
@@ -79,7 +79,7 @@ let rec format_at formatter indent plan =
         (Row.format_attribute_reference right_key_reference);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
-  | Indexed_nested_loop_join
+  | Key_lookup_join
       {
         outer;
         inner_table_name;
@@ -99,8 +99,7 @@ let rec format_at formatter indent plan =
           predicate
       in
       Format.fprintf formatter
-        "%sIndexed_nested_loop_join(inner=%s, outer_key=%s, \
-         inner_position=%s%a%a)@\n"
+        "%sKey_lookup_join(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
         prefix inner_table_name
         (Row.format_attribute_reference outer_key_reference)
         inner_position_label
@@ -216,7 +215,7 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
   | Filter { input; _ } -> kind_of ~find_table_kind input
   | Full_scan { table_name } | Key_lookup { table_name; _ } ->
       lookup_table_kind ~find_table_kind table_name
-  | Indexed_nested_loop_join
+  | Key_lookup_join
       { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
       let outer_row_kind = (kind_of ~find_table_kind outer).row_kind in
       let inner_row_kind =

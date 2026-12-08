@@ -161,51 +161,50 @@ let test_key_lookup_renders_with_table_and_key () =
     "Key_lookup renders table and key on a single line"
     "Key_lookup(users, key=3)\n" (format_to_string plan)
 
-let test_indexed_nested_loop_join_renders_with_inner_position_left () =
+let test_key_lookup_join_renders_with_inner_position_left () =
   let plan : Physical.t =
-    indexed_join ~inner_table_name:"users"
+    key_lookup_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
-    "Indexed_nested_loop_join renders header attributes and indents outer"
-    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
-     inner_position=Left)\n\
+    "Key_lookup_join renders header attributes and indents outer"
+    "Key_lookup_join(inner=users, outer_key=orders.user_id, inner_position=Left)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_indexed_nested_loop_join_renders_with_inner_position_right () =
+let test_key_lookup_join_renders_with_inner_position_right () =
   let plan : Physical.t =
-    indexed_join ~inner_table_name:"users"
+    key_lookup_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right orders_full_scan
   in
   Alcotest.(check string)
-    "Indexed_nested_loop_join renders inner_position=Right"
-    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
+    "Key_lookup_join renders inner_position=Right"
+    "Key_lookup_join(inner=users, outer_key=orders.user_id, \
      inner_position=Right)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_indexed_nested_loop_join_renders_its_inner_predicate () =
+let test_key_lookup_join_renders_its_inner_predicate () =
   let plan : Physical.t =
-    indexed_join ~inner_predicate:id_equals_three ~inner_table_name:"users"
+    key_lookup_join ~inner_predicate:id_equals_three ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
     "inner_predicate follows the other attributes"
-    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
+    "Key_lookup_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left, inner_predicate=id = 3)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
+let test_key_lookup_join_renders_its_inner_qualifier () =
   let plan : Physical.t =
-    indexed_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
+    key_lookup_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
       ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
@@ -213,14 +212,14 @@ let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
   in
   Alcotest.(check string)
     "inner_qualifier comes before inner_predicate"
-    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
+    "Key_lookup_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left, inner_qualifier=u, inner_predicate=id = 3)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
+let test_key_lookup_join_renders_each_subquery_after_its_outer () =
   let plan : Physical.t =
-    indexed_join ~inner_predicate:(Exists orders_for_the_user)
+    key_lookup_join ~inner_predicate:(Exists orders_for_the_user)
       ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
@@ -228,7 +227,7 @@ let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
   in
   Alcotest.(check string)
     "subquery after the outer"
-    "Indexed_nested_loop_join(inner=users, outer_key=orders.user_id, \
+    "Key_lookup_join(inner=users, outer_key=orders.user_id, \
      inner_position=Left, inner_predicate=exists(...))\n\
     \  Full_scan(orders)\n\
     \  subquery:\n\
@@ -369,22 +368,17 @@ let () =
             test_nested_loop_join_renders_each_subquery_after_its_inputs;
           Alcotest.test_case "Key_lookup renders table and key" `Quick
             test_key_lookup_renders_with_table_and_key;
+          Alcotest.test_case "Key_lookup_join renders with inner_position=Left"
+            `Quick test_key_lookup_join_renders_with_inner_position_left;
+          Alcotest.test_case "Key_lookup_join renders with inner_position=Right"
+            `Quick test_key_lookup_join_renders_with_inner_position_right;
+          Alcotest.test_case "Key_lookup_join renders its inner predicate"
+            `Quick test_key_lookup_join_renders_its_inner_predicate;
+          Alcotest.test_case "Key_lookup_join renders its inner qualifier"
+            `Quick test_key_lookup_join_renders_its_inner_qualifier;
           Alcotest.test_case
-            "Indexed_nested_loop_join renders with inner_position=Left" `Quick
-            test_indexed_nested_loop_join_renders_with_inner_position_left;
-          Alcotest.test_case
-            "Indexed_nested_loop_join renders with inner_position=Right" `Quick
-            test_indexed_nested_loop_join_renders_with_inner_position_right;
-          Alcotest.test_case
-            "Indexed_nested_loop_join renders its inner predicate" `Quick
-            test_indexed_nested_loop_join_renders_its_inner_predicate;
-          Alcotest.test_case
-            "Indexed_nested_loop_join renders its inner qualifier" `Quick
-            test_indexed_nested_loop_join_renders_its_inner_qualifier;
-          Alcotest.test_case
-            "Indexed_nested_loop_join renders each subquery after its outer"
-            `Quick
-            test_indexed_nested_loop_join_renders_each_subquery_after_its_outer;
+            "Key_lookup_join renders each subquery after its outer" `Quick
+            test_key_lookup_join_renders_each_subquery_after_its_outer;
           Alcotest.test_case "Type_op renders header with indented input" `Quick
             test_type_op_renders_header_with_indented_input;
           Alcotest.test_case "Expression renders inline" `Quick

@@ -1,19 +1,19 @@
-(** Tests for [Translate]'s [Indexed_nested_loop_join] rewrite.
+(** Tests for [Translate]'s [Key_lookup_join] rewrite.
 
     The rewrite widens the existing
     [Restrict (Cross_product (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
     kind has a single-attribute [Int64] key, and the predicate contains a
     cross-side equality naming that key attribute on exactly one side, translate
-    emits an [Indexed_nested_loop_join] streaming the other side. A renamed
-    side's key has its new qualifier. The side's own [Restrict] becomes the
-    inner predicate, unless it holds a subquery that runs once per row or can
-    become an [Key_lookup], which rule the side out. The join's predicate is
-    flattened into a conjunct list; the first key-equality conjunct is folded
-    into the indexed join, and any remaining conjuncts become a wrapping
-    [Filter]. Every other shape (no matching key, any other side, no
-    key-equality conjunct) falls through to {!Physical.Hash_join} when there's
-    an equality between the sides, as [test_translate_hash_join] covers, and to
+    emits a [Key_lookup_join] streaming the other side. A renamed side's key has
+    its new qualifier. The side's own [Restrict] becomes the inner predicate,
+    unless it holds a subquery that runs once per row or can become an
+    [Key_lookup], which rule the side out. The join's predicate is flattened
+    into a conjunct list; the first key-equality conjunct is folded into the key
+    lookup join, and any remaining conjuncts become a wrapping [Filter]. Every
+    other shape (no matching key, any other side, no key-equality conjunct)
+    falls through to {!Physical.Hash_join} when there's an equality between the
+    sides, as [test_translate_hash_join] covers, and to
     {!Physical.Nested_loop_join} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
@@ -120,14 +120,14 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
       users_join_orders_on_key_equality
   in
   Alcotest.(check physical_testable)
-    "Restrict(Cross_product, users.id = orders.user_id) -> \
-     Indexed_nested_loop_join streaming orders, probing users"
-    (indexed_join ~inner_table_name:"users"
+    "Restrict(Cross_product, users.id = orders.user_id) -> Key_lookup_join \
+     streaming orders, probing users"
+    (key_lookup_join ~inner_table_name:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
 
-let test_mirrored_equality_folds_to_the_same_indexed_join () =
+let test_mirrored_equality_folds_to_the_same_key_lookup_join () =
   (* [orders.user_id = users.id] is the same equality with sides
      swapped; the rewrite must recognise both orientations. *)
   let predicate =
@@ -152,8 +152,8 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
     Translate.translate ~find_table_kind:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "mirrored key equality produces the same indexed join"
-    (indexed_join ~inner_table_name:"users"
+    "mirrored key equality produces the same key lookup join"
+    (key_lookup_join ~inner_table_name:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
@@ -182,7 +182,7 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   in
   Alcotest.(check physical_testable)
     "users on the right -> inner_position = Right"
-    (indexed_join ~inner_table_name:"users"
+    (key_lookup_join ~inner_table_name:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
        (Full_scan { table_name = "orders" }))
     physical
@@ -216,7 +216,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
   in
   Alcotest.(check physical_testable)
     "both qualify -> right (admins) is the inner"
-    (indexed_join ~inner_table_name:"admins"
+    (key_lookup_join ~inner_table_name:"admins"
        ~outer_key_reference:users_id_attribute ~inner_position:`Right
        (Full_scan { table_name = "users" }))
     physical
@@ -224,7 +224,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
 let test_inner_candidate_wrapped_in_project_falls_back () =
   (* The inner has to be a table the join can look rows up in, with at
      most a restrict over it. If a side is wrapped in [Project], the
-     indexed rewrite doesn't apply, and the equality makes a hash join. *)
+     key-lookup-join rewrite doesn't apply, and the equality makes a hash join. *)
   let logical : Logical.t =
     Restrict
       {
@@ -269,7 +269,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
 
 let test_equality_on_non_key_attributes_falls_back () =
   (* [users.name = orders.description]: neither attribute is a key, so the
-     indexed rewrite doesn't apply. The equality makes a hash join. *)
+     key-lookup-join rewrite doesn't apply. The equality makes a hash join. *)
   let users_name =
     qualified_row_attribute_reference ~qualifier:"users" ~name:"name"
   in
@@ -346,7 +346,7 @@ let test_both_sides_reference_the_same_scan_falls_back () =
   (* [users.id = users.id] over [Scan users x Scan users]: the
      "exactly one of a/b is the inner's key" check fails because both
      sides match the same candidate. Neither candidate qualifies, so the
-     indexed rewrite doesn't apply. Each side has a [users.id], so the
+     key-lookup-join rewrite doesn't apply. Each side has a [users.id], so the
      equality makes a hash join. *)
   let predicate =
     expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
@@ -421,7 +421,7 @@ let test_multiple_key_equalities_pick_the_first_conjunct () =
     (Physical.Filter
        {
          input =
-           indexed_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"users"
              ~outer_key_reference:
                (qualified_row_attribute_reference ~qualifier:"admins"
                   ~name:"level")
@@ -471,7 +471,7 @@ let test_nested_and_tree_flattens_before_partitioning () =
     (Physical.Filter
        {
          input =
-           indexed_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = expression_and ~left:r1 ~right:r2;
@@ -510,7 +510,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
     (Physical.Filter
        {
          input =
-           indexed_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = residual;
@@ -519,7 +519,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
 
 let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
   (* [users.id = orders.user_id and active]: the key-equality conjunct
-     folds into the Indexed_nested_loop_join; the [active] conjunct stays
+     folds into the Key_lookup_join; the [active] conjunct stays
      in a wrapping Filter. (The bare [active] reference is resolved
      against the join's combined row kind at eval time, the same way the
      pre-fold Nested_loop_join would have resolved it.) *)
@@ -545,11 +545,11 @@ let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
     Translate.translate ~find_table_kind:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "key-eq + residual -> Filter(residual, Indexed_nested_loop_join(...))"
+    "key-eq + residual -> Filter(residual, Key_lookup_join(...))"
     (Physical.Filter
        {
          input =
-           indexed_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = residual;
@@ -745,7 +745,7 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
     (Physical.Filter
        {
          input =
-           indexed_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"users"
              ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = orders_id_equals_orders_user_id;
@@ -793,7 +793,7 @@ let test_a_filtered_table_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the restrict becomes the inner predicate"
-    (indexed_join ~inner_predicate:active ~inner_table_name:"users"
+    (key_lookup_join ~inner_predicate:active ~inner_table_name:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
@@ -807,7 +807,7 @@ let test_both_sides_can_be_filtered () =
   in
   Alcotest.(check physical_testable)
     "the outer's restrict stays a Filter"
-    (indexed_join ~inner_predicate:active ~inner_table_name:"users"
+    (key_lookup_join ~inner_predicate:active ~inner_table_name:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
        (Filter
           {
@@ -826,7 +826,7 @@ let test_an_unfiltered_inner_is_preferred () =
   in
   Alcotest.(check physical_testable)
     "users is the inner, though admins is on the right"
-    (indexed_join ~inner_table_name:"users"
+    (key_lookup_join ~inner_table_name:"users"
        ~outer_key_reference:admins_id_attribute ~inner_position:`Left
        (Filter
           {
@@ -861,7 +861,7 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
     (Filter
        {
          input =
-           indexed_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"users"
              ~outer_key_reference:admins_level_attribute ~inner_position:`Left
              (Filter
                 {
@@ -922,7 +922,7 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the subquery becomes part of the inner predicate"
-    (indexed_join
+    (key_lookup_join
        ~inner_predicate:
          (Exists { plan = Full_scan { table_name = "orders" }; runs = Once })
        ~inner_table_name:"users" ~outer_key_reference:orders_user_id_attribute
@@ -1012,7 +1012,7 @@ let test_a_renamed_table_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the new name becomes the inner qualifier"
-    (indexed_join ~inner_qualifier:"u" ~inner_table_name:"users"
+    (key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
@@ -1027,7 +1027,7 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the join has both a qualifier and a predicate"
-    (indexed_join ~inner_qualifier:"u" ~inner_predicate:u_active
+    (key_lookup_join ~inner_qualifier:"u" ~inner_predicate:u_active
        ~inner_table_name:"users" ~outer_key_reference:orders_user_id_attribute
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
@@ -1044,7 +1044,7 @@ let test_a_self_join_uses_the_renamed_side () =
   in
   Alcotest.(check physical_testable)
     "users streams, and u is looked up"
-    (indexed_join ~inner_qualifier:"u" ~inner_table_name:"users"
+    (key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
        ~outer_key_reference:users_id_attribute ~inner_position:`Right
        (Full_scan { table_name = "users" }))
     physical
@@ -1092,7 +1092,7 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
     physical
 
 let () =
-  Alcotest.run "translate_indexed_nested_loop_join"
+  Alcotest.run "translate_key_lookup_join"
     [
       ( "renamed inner",
         [
@@ -1146,7 +1146,7 @@ let () =
           Alcotest.test_case
             "mirrored equality (orders.user_id = users.id) folds to the same \
              plan"
-            `Quick test_mirrored_equality_folds_to_the_same_indexed_join;
+            `Quick test_mirrored_equality_folds_to_the_same_key_lookup_join;
           Alcotest.test_case
             "syntactic flip (orders on left, users on right) yields \
              inner_position = Right"
@@ -1156,7 +1156,7 @@ let () =
             test_both_sides_qualify_tiebreaker_picks_right_as_inner;
           Alcotest.test_case
             "key-eq + residual conjunct folds into Filter(residual, \
-             Indexed_nested_loop_join)"
+             Key_lookup_join)"
             `Quick
             test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter;
           Alcotest.test_case

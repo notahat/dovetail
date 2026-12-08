@@ -138,9 +138,9 @@ let test_hash_join_concatenates_row_kinds () =
     "Hash_join matches Nested_loop_join's combined row_kind" expected
     (Physical.kind_of ~find_table_kind:fixture_catalog plan)
 
-let test_indexed_nested_loop_join_left_puts_inner_first () =
+let test_key_lookup_join_left_puts_inner_first () =
   let plan : Physical.t =
-    indexed_join ~inner_table_name:"users"
+    key_lookup_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
@@ -154,9 +154,9 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
     expected
     (Physical.kind_of ~find_table_kind:fixture_catalog plan)
 
-let test_indexed_nested_loop_join_right_puts_outer_first () =
+let test_key_lookup_join_right_puts_outer_first () =
   let plan : Physical.t =
-    indexed_join ~inner_table_name:"users"
+    key_lookup_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
@@ -170,9 +170,9 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
     expected
     (Physical.kind_of ~find_table_kind:fixture_catalog plan)
 
-let test_indexed_nested_loop_join_renames_only_the_inner () =
+let test_key_lookup_join_renames_only_the_inner () =
   let plan : Physical.t =
-    indexed_join ~inner_qualifier:"u" ~inner_table_name:"users"
+    key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
@@ -415,15 +415,13 @@ let () =
             test_nested_loop_join_concatenates_row_kinds;
           Alcotest.test_case "Hash_join concatenates row kinds" `Quick
             test_hash_join_concatenates_row_kinds;
+          Alcotest.test_case "Key_lookup_join with `Left places inner first"
+            `Quick test_key_lookup_join_left_puts_inner_first;
+          Alcotest.test_case "Key_lookup_join with `Right places outer first"
+            `Quick test_key_lookup_join_right_puts_outer_first;
           Alcotest.test_case
-            "Indexed_nested_loop_join with `Left places inner first" `Quick
-            test_indexed_nested_loop_join_left_puts_inner_first;
-          Alcotest.test_case
-            "Indexed_nested_loop_join with `Right places outer first" `Quick
-            test_indexed_nested_loop_join_right_puts_outer_first;
-          Alcotest.test_case
-            "Indexed_nested_loop_join with a qualifier renames only the inner"
-            `Quick test_indexed_nested_loop_join_renames_only_the_inner;
+            "Key_lookup_join with a qualifier renames only the inner" `Quick
+            test_key_lookup_join_renames_only_the_inner;
           Alcotest.test_case
             "Relation_literal returns the kind it was built with" `Quick
             test_relation_literal_returns_declared_kind;

@@ -46,10 +46,10 @@ let test_lookup_that_misses_counts_once () =
   in
   check_counts ~rows_scanned:0 ~key_lookups:1 work_counts
 
-let test_indexed_join_counts_a_lookup_per_outer_row () =
+let test_key_lookup_join_counts_a_lookup_per_outer_row () =
   let work_counts =
     count_work
-      (indexed_join ~inner_table_name:"users"
+      (key_lookup_join ~inner_table_name:"users"
          ~outer_key_reference:
            (qualified_row_attribute_reference ~qualifier:"orders"
               ~name:"user_id")
@@ -166,8 +166,9 @@ let () =
             test_lookup_that_finds_a_row_counts_once;
           Alcotest.test_case "counts a lookup that misses" `Quick
             test_lookup_that_misses_counts_once;
-          Alcotest.test_case "counts a lookup per outer row of an indexed join"
-            `Quick test_indexed_join_counts_a_lookup_per_outer_row;
+          Alcotest.test_case
+            "counts a lookup per outer row of a key lookup join" `Quick
+            test_key_lookup_join_counts_a_lookup_per_outer_row;
         ] );
       ( "row pairs",
         [

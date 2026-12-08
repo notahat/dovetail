@@ -1,4 +1,4 @@
-(** The physical [Indexed_nested_loop_join] operator.
+(** The physical [Key_lookup_join] operator.
 
     Streams the outer sub-plan and probes the inner table's storage once per
     outer row, joining on the inner's key. An optional qualifier renames the

@@ -19,8 +19,8 @@ let attribute_is_key ~table_qualifier ~key_name
 
 (* If [kind] has a single-attribute [Int64] key, return the key attribute's
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
-   only a key like that can be looked up, by a [Key_lookup] or an indexed
-   join. *)
+   only a key like that can be looked up, by a [Key_lookup] or a
+   [Key_lookup_join]. *)
 let single_int64_key (kind : Relation.kind) =
   match Relation.key_attributes kind with
   | [ (_position, { kind = Int64; name; _ }) ] -> Some name
@@ -159,7 +159,7 @@ let rewrite_point_lookup ~translate_predicate ~find_table_kind ~input ~predicate
 let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
-(* A side of a join that an indexed join could use as its inner: a table with
+(* A side of a join that a key lookup join could use as its inner: a table with
    a single-attribute [Int64] key, the qualifier that renames it, if
    there is one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
@@ -237,11 +237,11 @@ let try_join_key_attribute_equality candidate
       else None
   | _ -> None
 
-(* What the indexed-join rewrite needs from the conjunct it folds in to emit
+(* What the key-lookup-join rewrite needs from the conjunct it folds in to emit
    the operator: the chosen outer's physical sub-plan, the chosen inner, the
    outer's probe attribute, and the inner's position in the original
    [Cross_product]. *)
-type indexed_join_match = {
+type key_lookup_join_match = {
   outer : Physical.t;
   inner : inner_candidate;
   outer_key_reference : Row.attribute_reference;
@@ -277,7 +277,7 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
           { outer = right; inner; outer_key_reference; inner_position = `Left })
 
 (* Rewrite rule: collapse [Restrict (Cross_product(left, right), predicate)]
-   into an [Indexed_nested_loop_join] (optionally wrapped in a [Filter] for
+   into a [Key_lookup_join] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is an [inner_candidate] and
    [predicate] contains an attribute-on-attribute equality naming its key and
    one of the other side's attributes. Returns [None] when no such match is
@@ -294,8 +294,8 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
    [left] and [right] are the sides already translated, so each is
    translated only once however the match goes. [translate_predicate] is as
    for [filter]. *)
-let rewrite_indexed_nested_loop_join ~translate_predicate ~find_table_kind ~left
-    ~right ~predicate =
+let rewrite_key_lookup_join ~translate_predicate ~find_table_kind ~left ~right
+    ~predicate =
   let left_candidate = inner_candidate ~find_table_kind left in
   let right_candidate = inner_candidate ~find_table_kind right in
   let left_row_kind = lazy_row_kind ~find_table_kind left in
@@ -327,7 +327,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~find_table_kind ~left
         },
         residual_conjuncts ) ->
       let join =
-        Physical.Indexed_nested_loop_join
+        Physical.Key_lookup_join
           {
             outer;
             inner_table_name = table_name;
@@ -383,8 +383,8 @@ let rewrite_hash_join ~translate_predicate ~find_table_kind ~left ~right
         (filter_by ~translate_predicate ~find_table_kind residual_conjuncts join)
 
 (* Join [left] and [right], the sides already translated, keeping the pairs
-   [predicate] holds for. Uses an indexed join if it can, then a hash join,
-   and falls back to a nested loop. An indexed join comes first because it
+   [predicate] holds for. Uses a key lookup join if it can, then a hash join,
+   and falls back to a nested loop. A key lookup join comes first because it
    doesn't read its inner table at all, and without table sizes there's no
    telling when a hash join would do less work. *)
 let translate_join ~translate_predicate ~find_table_kind ~left ~right ~predicate
@@ -392,7 +392,7 @@ let translate_join ~translate_predicate ~find_table_kind ~left ~right ~predicate
   let try_rewrite rewrite =
     rewrite ~translate_predicate ~find_table_kind ~left ~right ~predicate
   in
-  match try_rewrite rewrite_indexed_nested_loop_join with
+  match try_rewrite rewrite_key_lookup_join with
   | Some plan -> plan
   | None -> (
       match try_rewrite rewrite_hash_join with

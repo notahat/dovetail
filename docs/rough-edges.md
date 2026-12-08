@@ -83,7 +83,7 @@ it says otherwise. Remove an entry when it's fixed.
 ## Planning and types
 
 - A table with a restrict below its `as`, such as `(users | restrict
-  active) as u`, can't be an indexed join's inner, because the restrict
+  active) as u`, can't be a key lookup join's inner, because the restrict
   uses the old names and the join would need to check it before applying
   the new qualifier. With the restrict above the `as`, it can.
 - A join can't feed `create`: the bare names repeat, which a `rename` or

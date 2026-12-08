@@ -1,7 +1,7 @@
 (** End-to-end tests of how much work queries do.
 
     [test_pipeline] checks that queries give the right rows. These tests check
-    that they use key lookups and indexed joins to get them. *)
+    that they use key lookups and key lookup joins to get them. *)
 
 open Test_helpers
 module Execution = Dovetail_execution
@@ -27,7 +27,7 @@ let test_join_on_key_does_a_lookup_per_outer_row () =
   check_query_work ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0 "users | join orders, on: users.id = orders.user_id"
 
-(* A SQL join written with [WHERE] gets the same indexed join as the RA [join]
+(* A SQL join written with [WHERE] gets the same key lookup join as the RA [join]
    above, since both lower to a restrict over a cross product. *)
 let test_sql_join_in_where_on_key_does_a_lookup_per_outer_row () =
   check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
@@ -36,7 +36,7 @@ let test_sql_join_in_where_on_key_does_a_lookup_per_outer_row () =
        "SELECT * FROM users, orders WHERE users.id = orders.user_id")
 
 (* [JOIN ... ON] lowers to the same plan as the join in [WHERE] above, so it
-   gets the same indexed join. *)
+   gets the same key lookup join. *)
 let test_sql_join_on_key_does_a_lookup_per_outer_row () =
   check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0
@@ -52,7 +52,7 @@ let test_key_restrict_after_another_does_one_lookup () =
   check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
     "users | restrict active | restrict id = 1"
 
-let test_join_condition_after_another_restrict_uses_an_indexed_join () =
+let test_join_condition_after_another_restrict_uses_an_key_lookup_join () =
   check_query_work ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0
     "users | cross orders | restrict users.active | restrict users.id = \
@@ -103,7 +103,7 @@ let test_join_with_a_side_filtered_by_a_correlated_subquery_pairs_only_matches
     "join (users | restrict exists(orders | restrict user_id = users.id)), \
      orders, on: users.id = orders.user_id"
 
-(* The restrict below the [as] stops users being an indexed join's inner, so
+(* The restrict below the [as] stops users being a key lookup join's inner, so
    the hash join reads both tables. Alice, Carol and Dave are active, with
    two, two and no orders. *)
 let test_join_with_a_restrict_below_the_as_pairs_only_matches () =
@@ -226,7 +226,7 @@ let test_restrict_on_a_key_renamed_by_a_project_does_one_lookup () =
   check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
     "users | project id as user_id, name | restrict user_id = 1"
 
-let test_join_condition_above_a_project_uses_an_indexed_join () =
+let test_join_condition_above_a_project_uses_an_key_lookup_join () =
   check_does_a_lookup_per_order
     "users | cross orders | project users.id as buyer, name, user_id | \
      restrict buyer = user_id"
@@ -239,7 +239,7 @@ let test_key_restrict_above_a_renamed_project_does_one_lookup () =
   check_query_work ~rows_scanned:0 ~key_lookups:1 ~row_pairs:0
     "((users | project id, name) as u) | restrict u.id = 1"
 
-let test_join_condition_above_a_renamed_project_uses_an_indexed_join () =
+let test_join_condition_above_a_renamed_project_uses_an_key_lookup_join () =
   check_does_a_lookup_per_order
     "((users | cross orders | project users.id as buyer, name, user_id) as p) \
      | restrict p.buyer = p.user_id"
@@ -260,9 +260,9 @@ let () =
             "a key restrict above a renamed project does one lookup" `Quick
             test_key_restrict_above_a_renamed_project_does_one_lookup;
           Alcotest.test_case
-            "a join condition above a renamed project uses an indexed join"
+            "a join condition above a renamed project uses a key lookup join"
             `Quick
-            test_join_condition_above_a_renamed_project_uses_an_indexed_join;
+            test_join_condition_above_a_renamed_project_uses_an_key_lookup_join;
           Alcotest.test_case
             "a restrict above a join still allows a renamed inner" `Quick
             test_restrict_above_a_join_still_allows_a_renamed_inner;
@@ -275,8 +275,8 @@ let () =
             "a restrict on a key renamed by a project does one lookup" `Quick
             test_restrict_on_a_key_renamed_by_a_project_does_one_lookup;
           Alcotest.test_case
-            "a join condition above a project uses an indexed join" `Quick
-            test_join_condition_above_a_project_uses_an_indexed_join;
+            "a join condition above a project uses a key lookup join" `Quick
+            test_join_condition_above_a_project_uses_an_key_lookup_join;
         ] );
       ( "key lookups on renamed tables",
         [
@@ -378,9 +378,9 @@ let () =
             "a restrict on the key after another restrict does one lookup"
             `Quick test_key_restrict_after_another_does_one_lookup;
           Alcotest.test_case
-            "a join condition after another restrict uses an indexed join"
+            "a join condition after another restrict uses a key lookup join"
             `Quick
-            test_join_condition_after_another_restrict_uses_an_indexed_join;
+            test_join_condition_after_another_restrict_uses_an_key_lookup_join;
         ] );
       ( "existing rewrites",
         [

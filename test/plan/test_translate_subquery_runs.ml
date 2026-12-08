@@ -103,7 +103,7 @@ let test_a_key_lookups_leftover_subquery_sees_the_looked_up_row () =
           ~left:(equal (qualified "users" "id") one)
           ~right:(orders_of "users")))
 
-let test_an_indexed_joins_leftover_subquery_sees_the_joined_row () =
+let test_an_key_lookup_joins_leftover_subquery_sees_the_joined_row () =
   let plan =
     Translate.translate ~find_table_kind:catalog
       (restrict
@@ -115,8 +115,8 @@ let test_an_indexed_joins_leftover_subquery_sees_the_joined_row () =
             ~right:(orders_of "users")))
   in
   (match plan with
-  | Filter { input = Indexed_nested_loop_join _; _ } -> ()
-  | _ -> Alcotest.fail "expected a filter over an indexed join");
+  | Filter { input = Key_lookup_join _; _ } -> ()
+  | _ -> Alcotest.fail "expected a filter over a key lookup join");
   Alcotest.(check (list runs_testable))
     "once per row" [ Once_per_row ] (top_subquery_marks plan)
 
@@ -150,8 +150,8 @@ let () =
             "a key lookup's leftover subquery sees the looked-up row" `Quick
             test_a_key_lookups_leftover_subquery_sees_the_looked_up_row;
           Alcotest.test_case
-            "an indexed join's leftover subquery sees the joined row" `Quick
-            test_an_indexed_joins_leftover_subquery_sees_the_joined_row;
+            "a key lookup join's leftover subquery sees the joined row" `Quick
+            test_an_key_lookup_joins_leftover_subquery_sees_the_joined_row;
           Alcotest.test_case "a whole-query expression's subquery runs once"
             `Quick test_a_whole_query_expressions_subquery_runs_once;
         ] );

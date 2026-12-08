@@ -22,7 +22,7 @@ Today it covers read-only `SELECT` with a select list whose columns can be
 renamed, and which can take every column of a table with `users.*`, a `FROM`
 list of tables, optionally aliased, and a `WHERE` clause. A join is written
 with `JOIN ... ON` or `CROSS JOIN`, or the old way, with its condition in
-`WHERE`, and gets the same indexed or hash join as RA's `join`.
+`WHERE`, and gets the same key lookup or hash join as RA's `join`.
 
 ## What's not here
 

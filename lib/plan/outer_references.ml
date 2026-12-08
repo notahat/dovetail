@@ -20,7 +20,7 @@ let rec references_in_plan ~find_table_kind (plan : Physical.t) =
       @ references_in_expression ~find_table_kind
           ~row_kind:(lazy (Physical.kind_of ~find_table_kind plan).row_kind)
           predicate
-  | Indexed_nested_loop_join
+  | Key_lookup_join
       { outer; inner_table_name; inner_qualifier; inner_predicate; _ } ->
       let inner_references =
         match inner_predicate with

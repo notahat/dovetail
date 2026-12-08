@@ -1,7 +1,7 @@
 (** Rearranges a logical plan so that {!Translate} can run it with less work.
 
     {!Translate} looks for particular shapes of plan, such as a restrict
-    directly over a scan, to decide when it can use a key lookup or an indexed
+    directly over a scan, to decide when it can use a key lookup or a key lookup
     join. The same query can be written in many ways, and most don't have those
     shapes. This module turns a plan into an equivalent one that is more likely
     to have them. It says nothing about how the plan runs: choosing that is
@@ -31,8 +31,8 @@
       has a subquery. Its attributes take the names they have below the
       operator. A restrict directly over a renamed table stays put, as in
       [(users as u) | restrict u.active]. {!Translate} can use a key lookup
-      there, or use the table as an indexed join's inner. It couldn't use it as
-      the inner with the restrict below the [as].
+      there, or use the table as a key lookup join's inner. It couldn't use it
+      as the inner with the restrict below the [as].
 
     Moved conjuncts keep moving down through any more of these operators they
     reach. The ones that can't move stay where they are, in their original

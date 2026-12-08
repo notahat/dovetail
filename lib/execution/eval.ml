@@ -61,7 +61,7 @@ let rec eval_in :
   | Hash_join { left; right; left_key_reference; right_key_reference } ->
       Eval_hash_join.evaluate ~eval_relation context ~left ~right
         ~left_key_reference ~right_key_reference continue
-  | Indexed_nested_loop_join
+  | Key_lookup_join
       {
         outer;
         inner_table_name;
@@ -70,9 +70,9 @@ let rec eval_in :
         outer_key_reference;
         inner_position;
       } ->
-      Eval_indexed_nested_loop_join.evaluate ~eval_relation ~eval_subquery
-        context ~outer ~inner_table_name ~inner_qualifier ~inner_predicate
-        ~outer_key_reference ~inner_position continue
+      Eval_key_lookup_join.evaluate ~eval_relation ~eval_subquery context ~outer
+        ~inner_table_name ~inner_qualifier ~inner_predicate ~outer_key_reference
+        ~inner_position continue
   | Key_lookup { table_name; key } ->
       Eval_key_lookup.evaluate context ~table_name ~key continue
   | Insert { table_name; source } ->

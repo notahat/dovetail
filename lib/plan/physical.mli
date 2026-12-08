@@ -64,7 +64,7 @@ type t =
           {!Eval} reads [right] into a hash table keyed on
           [right_key_reference], then streams [left] and looks up each left
           row's key, so it considers only the pairs whose keys are equal. *)
-  | Indexed_nested_loop_join of {
+  | Key_lookup_join of {
       outer : t;
       inner_table_name : string;
       inner_qualifier : string option;
@@ -72,7 +72,7 @@ type t =
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-      (** [Indexed_nested_loop_join { outer; inner_table_name; inner_qualifier;
+      (** [Key_lookup_join { outer; inner_table_name; inner_qualifier;
            inner_predicate; outer_key_reference; inner_position }] streams
           [outer] and probes [inner_table_name]'s storage subDB once per outer
           row by the value at [outer_key_reference], joining on the inner's key.
@@ -100,10 +100,11 @@ type t =
           [inner_position] records where the inner sat in the original logical
           [Cross_product]: [`Left] produces
           [inner.attributes @ outer.attributes], [`Right] produces
-          [outer.attributes @ inner.attributes]. The tag exists so the indexed
-          rewrite doesn't silently reorder a query's output attributes when the
-          optimisation flips outer and inner -- optimisations are observable in
-          the plan and in performance, not in the result shape.
+          [outer.attributes @ inner.attributes]. The tag exists so the
+          key-lookup-join rewrite doesn't silently reorder a query's output
+          attributes when the optimisation flips outer and inner --
+          optimisations are observable in the plan and in performance, not in
+          the result shape.
 
           The output has no key, matching [Nested_loop_join] and
           [Cross_product]. *)
@@ -132,7 +133,7 @@ type t =
 
           Per-pair work is the same as [Filter (Cross_product ...)].
           {!Translate} emits it for a join that can be neither an
-          [Indexed_nested_loop_join] nor a [Hash_join]. *)
+          [Key_lookup_join] nor a [Hash_join]. *)
   | Project of { input : t; attributes : Projection.t }
       (** [Project { input; attributes }] yields the rows from [input] narrowed
           to the named [attributes], in the order given. The output keeps the
@@ -213,10 +214,10 @@ val kind_of :
     cursors or pulling any rows.
 
     [find_table_kind] supplies the kind for the [Full_scan] / [Key_lookup] /
-    [Indexed_nested_loop_join] cases that reference a stored table; the other
-    operators compute their kind from their inputs alone. It's a function rather
-    than a {!Schema.t} because execution calls [kind_of] inside a transaction,
-    where it looks each table up in storage as needed. Raises [Failure] when
+    [Key_lookup_join] cases that reference a stored table; the other operators
+    compute their kind from their inputs alone. It's a function rather than a
+    {!Schema.t} because execution calls [kind_of] inside a transaction, where it
+    looks each table up in storage as needed. Raises [Failure] when
     [find_table_kind] has no kind for a referenced table, or when a [Requalify]
     or an [inner_qualifier] would give two attributes the same name.
 
@@ -230,10 +231,10 @@ val inner_row_kind :
   inner_qualifier:string option ->
   Row.kind
 (** [inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier] is the
-    row kind of an [Indexed_nested_loop_join]'s inner rows:
-    [inner_table_name]'s, with its qualifier replaced by [inner_qualifier] if
-    there is one. It's the row an [inner_predicate] is evaluated against. Raises
-    [Failure] as {!kind_of} does. *)
+    row kind of a [Key_lookup_join]'s inner rows: [inner_table_name]'s, with its
+    qualifier replaced by [inner_qualifier] if there is one. It's the row an
+    [inner_predicate] is evaluated against. Raises [Failure] as {!kind_of} does.
+*)
 
 val format : Format.formatter -> t -> unit
 (** [format formatter plan] writes [plan] to [formatter] as an indented tree,
@@ -243,8 +244,8 @@ val format : Format.formatter -> t -> unit
     ([Full_scan(table_name)], [Filter(predicate)], [Project(attributes)],
     [Key_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
     [Hash_join(left_key=..., right_key=...)],
-    [Indexed_nested_loop_join(inner=..., outer_key=..., inner_position=...)],
-    with [inner_qualifier=...] and [inner_predicate=...] added when they're set,
+    [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with
+    [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
     with no parameters, such as [Cross_product], [Tables] and [Type_op], render
     bare. Each subquery in an operator's expressions follows the operator's

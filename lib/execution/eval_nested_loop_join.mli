@@ -5,7 +5,7 @@
     [Cross_product] is the same loop with no predicate, keeping every pair. Both
     sub-plans are evaluated through the [eval_relation] sub-plan evaluator
     handed in by {!Eval}. Out of scope: index-assisted joins — that is
-    [Indexed_nested_loop_join]. *)
+    [Key_lookup_join]. *)
 
 module Plan := Dovetail_plan
 open Dovetail_core

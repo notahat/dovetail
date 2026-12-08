@@ -9,7 +9,7 @@ Candidates for making keys and indexes more capable, following the model in
 - Storage keeps rows in an LMDB sub-database keyed by that attribute, encoded so
   that byte order matches value order. Rows are stored with `Marshal`.
 - Translate uses the key for `Key_lookup` (key equals a literal) and for
-  `Indexed_nested_loop_join` (a join equality on one side's key). Other
+  `Key_lookup_join` (a join equality on one side's key). Other
   equi-joins become `Hash_join`.
 - No range scans, composite keys, indexes or generated attributes.
 - Insert is the only write, so keeping an index current means insert and drop
@@ -23,7 +23,7 @@ Candidates for making keys and indexes more capable, following the model in
    and indexes both need it. A new `Format_version`, so possibly the moment to
    replace `Marshal` for rows too.
 2. **Keys of any type.** `string` and `bool` keys. `Key_lookup` and
-   `Table.lookup` take a `Scalar.value`. Indexed joins work on any key type.
+   `Table.lookup` take a `Scalar.value`. Key lookup joins work on any key type.
 3. **Keys as a set: `key {...}`.** Replace the `key` marker on attributes with a
    clause on the relation type, as in `[{id: int64, name: string}] key {id}`,
    and print types that way. Several attributes make a composite key, stored in
@@ -40,7 +40,7 @@ Candidates for making keys and indexes more capable, following the model in
    sub-database whose entries are the indexed attributes followed by the row's
    key. Insert maintains them; creating an index fills it; dropping a table
    drops its indexes. An `IndexScan` operator (equality or range) followed by
-   key lookups; indexed joins learn to probe an index. Shown in
+   key lookups; joins learn to probe an index. Shown in
    `--show-physical`, counted in `Work_counts`. Large.
 7. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.

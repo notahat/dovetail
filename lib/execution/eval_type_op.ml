@@ -14,8 +14,8 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
         (Eval_requalify.requalify_row_kind ~qualifier)
         (row_kind_of input)
   | Create_table _ | Cross_product _ | Drop_table _ | Expression _ | Filter _
-  | Full_scan _ | Hash_join _ | Indexed_nested_loop_join _ | Key_lookup _
-  | Insert _ | Nested_loop_join _ | Project _ | Relation_literal _
+  | Full_scan _ | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
+  | Nested_loop_join _ | Project _ | Relation_literal _
   | Relation_type_literal _ | Row_type_literal _ | Tables | Type_op _ ->
       None
 
@@ -55,7 +55,7 @@ let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input
   | Plan.Physical.Expression expression ->
       continue (Term.Scalar_kind (expression_kind ~find_table_kind expression))
   | Create_table _ | Cross_product _ | Drop_table _ | Filter _ | Full_scan _
-  | Hash_join _ | Indexed_nested_loop_join _ | Key_lookup _ | Insert _
+  | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
   | Nested_loop_join _ | Project _ | Relation_literal _
   | Relation_type_literal _ | Row_literal _ | Row_type_literal _ | Tables
   | Type_op _ | Requalify _ -> (

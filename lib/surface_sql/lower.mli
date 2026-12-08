@@ -13,9 +13,9 @@
     [Cross_product] of [a] and [b], and [CROSS JOIN] to a bare [Cross_product].
     So a join, whether written with [JOIN ... ON] or the old way, with its
     condition in [WHERE], is the same plan the relational-algebra [join] lowers
-    to, and later stages turn it into an indexed or hash join where they can. An
-    [ON] condition sees only the tables joined so far, since its [Restrict] sits
-    over just those.
+    to, and later stages turn it into an key lookup or hash join where they can.
+    An [ON] condition sees only the tables joined so far, since its [Restrict]
+    sits over just those.
 
     [SELECT *] is the identity over its FROM/WHERE sub-plan -- it lowers with no
     [Project] node, preserving the input's key and set/bag tag, exactly as a

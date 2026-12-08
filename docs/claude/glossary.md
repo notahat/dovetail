@@ -15,7 +15,7 @@ the wrong stage's name finds nothing.
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
 | Base-table read | a table name | `Scan` | `Full_scan` *or* `Key_lookup` |
-| Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Indexed_nested_loop_join` / `Hash_join` |
+| Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Key_lookup_join` / `Hash_join` |
 
 - **RA `select` is projection, not selection.** Textbook relational algebra
   calls σ "selection", but RA's `select` is an alias for `project`, borrowed
@@ -109,10 +109,10 @@ the wrong stage's name finds nothing.
   `Relation.key_references`) is what users mark with `key`. No key is
   primary (see `docs/data-model.md`); if tables gain several keys, the one
   storage orders rows by is a storage detail with its own name.
-- **Key lookup vs indexed join.** A key is a rule (no two rows share it); an
-  index is a structure for finding rows. `Key_lookup` reads the one row with
-  a given key. `Indexed_nested_loop_join` probes its inner table by key
-  today, and is named for what it will probe once user indexes exist
+- **Key vs index.** A key is a rule (no two rows share it); an index is a
+  structure for finding rows. `Key_lookup` reads the one row with a given
+  key, and `Key_lookup_join` probes its inner table by key once per outer
+  row. Neither uses an index: there are no user indexes yet
   (`docs/index-roadmap.md`).
 - **Qualified vs unqualified.** An `attribute_reference` is qualified
   (`users.id`) or bare (`id`); the `qualifier : string option` lives on

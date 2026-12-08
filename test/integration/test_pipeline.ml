@@ -178,8 +178,8 @@ let test_join_yields_matched_pairs () =
 
 (* The six matched (user, order) rows the canonical key-equality join
    produces, with users' attributes first and orders' attributes second.
-   Used by the indexed-join pipeline tests below to pin both row and
-   attribute order: the indexed rewrite picks orders as the outer (so
+   Used by the key-lookup-join pipeline tests below to pin both row and
+   attribute order: the key-lookup-join rewrite picks orders as the outer (so
    rows arrive in orders' key order) and tags users as the
    inner with inner_position = Left (so attribute order matches what the
    pre-rewrite plan produced). *)
@@ -204,8 +204,8 @@ let expected_join_rows : Row.value list =
     (* Eve + Cookie *)
   ]
 
-let test_indexed_join_yields_expected_rows_and_attribute_order () =
-  (* Translate now folds this query into an Indexed_nested_loop_join
+let test_key_lookup_join_yields_expected_rows_and_attribute_order () =
+  (* Translate now folds this query into an Key_lookup_join
      (orders streamed, users probed). The inner_position = Left tag
      keeps the output attributes in users.* / orders.* order -- the same
      order the pre-rewrite Nested_loop_join produced -- so existing
@@ -217,7 +217,7 @@ let test_indexed_join_yields_expected_rows_and_attribute_order () =
          order"
         expected_join_rows rows)
 
-let test_indexed_join_then_project_matches_readme_example () =
+let test_key_lookup_join_then_project_matches_readme_example () =
   (* The README example query. Pins the project's row order against the
      rendered table in the README's example. *)
   with_query_result
@@ -238,7 +238,7 @@ let test_indexed_join_then_project_matches_readme_example () =
         expected rows)
 
 (* The three matched (user, order) rows that survive an
-   [orders.amount >= 5] filter on top of the indexed join. Carved out
+   [orders.amount >= 5] filter on top of the key lookup join. Carved out
    of [expected_join_rows] so both forms of the residual-filter query
    (on-clause [and], trailing [| restrict]) can assert against it. *)
 let expected_join_rows_with_amount_at_least_five : Row.value list =
@@ -251,8 +251,8 @@ let expected_join_rows_with_amount_at_least_five : Row.value list =
     (* Carol + Cake, amount 6 *)
   ]
 
-let test_indexed_join_with_on_clause_residual_yields_filtered_rows () =
-  (* The [on]-clause [and] form: the key-eq folds into the indexed join,
+let test_key_lookup_join_with_on_clause_residual_yields_filtered_rows () =
+  (* The [on]-clause [and] form: the key-eq folds into the key lookup join,
      [orders.amount >= 5] becomes a wrapping Filter. *)
   with_query_result
     "users | join orders, on: users.id = orders.user_id and orders.amount >= 5"
@@ -261,7 +261,7 @@ let test_indexed_join_with_on_clause_residual_yields_filtered_rows () =
         "key-eq folded; amount >= 5 applied by wrapping Filter"
         expected_join_rows_with_amount_at_least_five rows)
 
-let test_indexed_join_with_trailing_restrict_yields_same_rows () =
+let test_key_lookup_join_with_trailing_restrict_yields_same_rows () =
   (* The trailing [| restrict] form. The syntactic-equivalence invariant
      says this must produce the same physical plan -- and so the same
      rows -- as the on-clause [and] form above. *)
@@ -510,7 +510,7 @@ let test_a_nested_subquery_follows_the_outermost_row () =
         (List.map (List.nth expected_users_rows) [ 1; 4 ])
         rows)
 
-(* Users is the indexed join's inner, so the subquery is checked once per
+(* Users is the key lookup join's inner, so the subquery is checked once per
    probe. Its answer still has to change with the user: only Alice and Carol
    have orders costing more than 3. *)
 let test_a_join's_inner_filtered_by_in_keeps_the_right_pairs () =
@@ -523,11 +523,11 @@ let test_a_join's_inner_filtered_by_in_keeps_the_right_pairs () =
         rows)
 
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
-  (* Regression: the indexed rewrite only fires for attribute-on-attribute
+  (* Regression: the key-lookup-join rewrite only fires for attribute-on-attribute
      equalities that name an inner's key. An ordering predicate like
      [users.id < orders.user_id] doesn't match, so this query keeps
      running through the Nested_loop_join path. We don't assert
-     the plan shape directly here (test_translate_indexed_nested_loop_join
+     the plan shape directly here (test_translate_key_lookup_join
      does), only that the end-to-end behaviour is unchanged. *)
   with_query_result "users | cross orders | restrict users.id < orders.user_id"
     (fun rows ->
@@ -538,7 +538,7 @@ let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
 
 (* Evaluate [plan] against the populated fixture and render the result
    the way Repl does, returning the rendered string for substring
-   assertions. Used by the Indexed_nested_loop_join pipeline test, which
+   assertions. Used by the Key_lookup_join pipeline test, which
    builds its plan by hand. *)
 let render_plan_against_fixture plan =
   with_fixture_environment @@ fun environment ->
@@ -547,14 +547,14 @@ let render_plan_against_fixture plan =
       Execution.Eval.eval_read environment transaction plan (fun term ->
           format_term formatter term))
 
-let test_indexed_nested_loop_join_renders_matched_pairs () =
+let test_key_lookup_join_renders_matched_pairs () =
   (* Hand-built plan: stream [orders], probe [users] by
      [orders.user_id], so this test exercises Eval and the printer without
      going through the parser. The assertions cover the rendered heading,
      where only the colliding [id]s keep their qualifiers, and every
      (user, order) pair the join should produce. *)
   let plan : Plan.Physical.t =
-    indexed_join ~inner_table_name:"users"
+    key_lookup_join ~inner_table_name:"users"
       ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
@@ -874,23 +874,22 @@ let () =
         [
           Alcotest.test_case "yields matched (user, order) pairs" `Quick
             test_join_yields_matched_pairs;
+          Alcotest.test_case "hand-built Key_lookup_join renders matched pairs"
+            `Quick test_key_lookup_join_renders_matched_pairs;
           Alcotest.test_case
-            "hand-built Indexed_nested_loop_join renders matched pairs" `Quick
-            test_indexed_nested_loop_join_renders_matched_pairs;
-          Alcotest.test_case
-            "parsed join folds to Indexed_nested_loop_join and keeps row and \
-             attribute order"
-            `Quick test_indexed_join_yields_expected_rows_and_attribute_order;
+            "parsed join folds to Key_lookup_join and keeps row and attribute \
+             order"
+            `Quick test_key_lookup_join_yields_expected_rows_and_attribute_order;
           Alcotest.test_case
             "parsed join then project matches the README example rows" `Quick
-            test_indexed_join_then_project_matches_readme_example;
+            test_key_lookup_join_then_project_matches_readme_example;
           Alcotest.test_case
             "parsed join with on-clause [and] residual returns filtered rows"
             `Quick
-            test_indexed_join_with_on_clause_residual_yields_filtered_rows;
+            test_key_lookup_join_with_on_clause_residual_yields_filtered_rows;
           Alcotest.test_case
             "parsed join with trailing | restrict yields the same rows" `Quick
-            test_indexed_join_with_trailing_restrict_yields_same_rows;
+            test_key_lookup_join_with_trailing_restrict_yields_same_rows;
           Alcotest.test_case
             "cross with an ordering predicate keeps the Nested_loop_join path"
             `Quick
