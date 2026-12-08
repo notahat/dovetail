@@ -1,6 +1,6 @@
 (tests
  (names
-  test_storage
+  test_engine
   test_encoding
   test_row_codec
   test_table

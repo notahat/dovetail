@@ -312,10 +312,10 @@ let test_drop_table_translates_through () =
     physical
 
 let test_type_literals_translate_through () =
-  let row_kind : Dovetail_core.Row.kind =
+  let row_kind : Row.kind =
     [ { name = "id"; kind = Int64; qualifier = None } ]
   in
-  let relation_kind : Dovetail_core.Relation.kind =
+  let relation_kind : Relation.kind =
     { row_kind; refinements = [ Key [ { qualifier = None; name = "id" } ] ] }
   in
   Alcotest.(check physical_testable)

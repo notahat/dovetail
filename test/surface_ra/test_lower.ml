@@ -1,6 +1,7 @@
 (** Tests for [Lower]. *)
 
 open Dovetail_surface_ra
+open Dovetail_core
 module Plan = Dovetail_plan
 open Test_helpers
 
@@ -548,9 +549,7 @@ let test_rejects_drop_with_two_arguments () =
     (call "drop" [ positional users; positional orders ])
 
 let test_lowers_a_row_to_a_row_literal () =
-  let attribute_values :
-      (Dovetail_core.Row.attribute_reference * Dovetail_core.Scalar.value) list
-      =
+  let attribute_values : (Row.attribute_reference * Scalar.value) list =
     [
       ({ qualifier = None; name = "id" }, Int64 1L);
       ({ qualifier = Some "users"; name = "name" }, String "Alice");
@@ -579,11 +578,8 @@ let test_rejects_a_row_where_an_expression_is_expected () =
          positional (Row [ ({ qualifier = None; name = "id" }, Int64 1L) ]);
        ])
 
-let id : Dovetail_core.Row.attribute_reference =
-  { qualifier = None; name = "id" }
-
-let name : Dovetail_core.Row.attribute_reference =
-  { qualifier = None; name = "name" }
+let id : Row.attribute_reference = { qualifier = None; name = "id" }
+let name : Row.attribute_reference = { qualifier = None; name = "name" }
 
 let test_lowers_a_relation_inferring_its_type_from_the_first_row () =
   Alcotest.check logical_testable "[{id: 1, name: \"Alice\"}, ...]"
@@ -730,8 +726,8 @@ let test_uses_declared_types_and_infers_the_rest () =
       Alcotest.(check (list string))
         "attribute types" [ "string"; "string" ]
         (List.map
-           (fun (attribute : Dovetail_core.Row.attribute) ->
-             Dovetail_core.Scalar.kind_to_string attribute.kind)
+           (fun (attribute : Row.attribute) ->
+             Scalar.kind_to_string attribute.kind)
            kind.row_kind)
   | _ -> Alcotest.fail "expected a relation literal"
 
@@ -773,8 +769,8 @@ let lowered_types (ast : Ast.t) =
   match Lower.lower ast with
   | Relation_literal { kind; _ } ->
       List.map
-        (fun (attribute : Dovetail_core.Row.attribute) ->
-          Dovetail_core.Scalar.kind_to_string attribute.kind)
+        (fun (attribute : Row.attribute) ->
+          Scalar.kind_to_string attribute.kind)
         kind.row_kind
   | _ -> Alcotest.fail "expected a relation literal"
 
@@ -828,10 +824,10 @@ let test_rejects_a_row_type_with_a_repeated_attribute () =
     (Row_type [ (id, Int64); (id, String) ])
 
 let test_keeps_the_qualifier_of_a_key () =
-  let users_id : Dovetail_core.Row.attribute_reference =
+  let users_id : Row.attribute_reference =
     { qualifier = Some "users"; name = "id" }
   in
-  let orders_id : Dovetail_core.Row.attribute_reference =
+  let orders_id : Row.attribute_reference =
     { qualifier = Some "orders"; name = "id" }
   in
   Alcotest.check logical_testable "[{users.id: int64, orders.id: int64 key}]"

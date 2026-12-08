@@ -36,6 +36,8 @@
     - a row with each value named: [{id: 1, name: "Alice"}];
     - a scalar as its literal, and a scalar type by name, as in [int64]. *)
 
-val format : Format.formatter -> _ Dovetail_core.Term.t -> unit
+open Dovetail_core
+
+val format : Format.formatter -> _ Term.t -> unit
 (** [format formatter term] writes [term] to [formatter] as described above,
     with no trailing newline. Materialises a relation's rows. *)

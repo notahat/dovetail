@@ -1,6 +1,7 @@
 (** Tests for [Format_version]. *)
 
 open Dovetail_storage
+open Dovetail_core
 open Test_helpers
 
 let check_is_compatible label environment =
@@ -67,7 +68,7 @@ let stored_kind_bytes kind =
 (* Environments already on disk hold these bytes for this kind, so a change
    to them needs a new format version. *)
 let test_a_keyed_kind_is_stored_as_this_version_stores_it () =
-  let kind : Dovetail_core.Relation.kind =
+  let kind : Relation.kind =
     {
       row_kind =
         [

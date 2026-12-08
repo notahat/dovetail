@@ -1,8 +1,8 @@
 (** Tests for [Lower]. *)
 
 open Dovetail_surface_sql
-module Plan = Dovetail_plan
 open Dovetail_core
+module Plan = Dovetail_plan
 open Test_helpers
 
 let logical_testable : Plan.Logical.t Alcotest.testable =

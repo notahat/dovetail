@@ -1,7 +1,7 @@
 (** Tests for [Row_codec]: kind-driven encoding and decoding of stored rows. *)
 
 open Dovetail_core
-module Storage = Dovetail_storage
+open Dovetail_storage
 
 (* A kind with an int64 key attribute [id] and three non-key attributes,
    matching the [users] fixture's shape. *)
@@ -18,16 +18,16 @@ let users_kind : Relation.kind =
   }
 
 let test_decode_row_round_trips_a_users_row () =
-  let key_bytes = Storage.Encoding.encode_int64_key 7L in
+  let key_bytes = Encoding.encode_int64_key 7L in
   let value_bytes =
-    Storage.Encoding.encode_row_value
+    Encoding.encode_row_value
       [
         Scalar.String "Alice";
         Scalar.String "alice@example.com";
         Scalar.Bool true;
       ]
   in
-  let row = Storage.Row_codec.decode_row users_kind (key_bytes, value_bytes) in
+  let row = Row_codec.decode_row users_kind (key_bytes, value_bytes) in
   let expected : Row.value =
     [|
       Scalar.Int64 7L;
@@ -56,13 +56,13 @@ let composite_kind : Relation.kind =
   }
 
 let test_check_key_shape_accepts_a_single_int64_key () =
-  Storage.Row_codec.check_key_shape users_kind
+  Row_codec.check_key_shape users_kind
 
 let test_check_key_shape_rejects_a_composite_key () =
   Alcotest.check_raises "composite key"
     (Invalid_argument
        "Row_codec.check_key_shape: only single-attribute keys are supported")
-    (fun () -> Storage.Row_codec.check_key_shape composite_kind)
+    (fun () -> Row_codec.check_key_shape composite_kind)
 
 let test_check_key_shape_rejects_a_non_int64_key () =
   let string_key_kind : Relation.kind =
@@ -74,7 +74,7 @@ let test_check_key_shape_rejects_a_non_int64_key () =
   Alcotest.check_raises "string key"
     (Invalid_argument
        "Row_codec.check_key_shape: only int64 key attributes are supported")
-    (fun () -> Storage.Row_codec.check_key_shape string_key_kind)
+    (fun () -> Row_codec.check_key_shape string_key_kind)
 
 let test_check_key_shape_rejects_an_optional_int64_key () =
   let optional_key_kind : Relation.kind =
@@ -86,7 +86,7 @@ let test_check_key_shape_rejects_an_optional_int64_key () =
   Alcotest.check_raises "optional key"
     (Invalid_argument
        "Row_codec.check_key_shape: only int64 key attributes are supported")
-    (fun () -> Storage.Row_codec.check_key_shape optional_key_kind)
+    (fun () -> Row_codec.check_key_shape optional_key_kind)
 
 let test_encode_key_matches_the_key_encode_row_writes () =
   let row : Row.value =
@@ -97,10 +97,10 @@ let test_encode_key_matches_the_key_encode_row_writes () =
       Scalar.Bool true;
     |]
   in
-  let key_bytes, _value_bytes = Storage.Row_codec.encode_row users_kind row in
+  let key_bytes, _value_bytes = Row_codec.encode_row users_kind row in
   Alcotest.(check string)
     "same key bytes" key_bytes
-    (Storage.Row_codec.encode_key [ Scalar.Int64 42L ])
+    (Row_codec.encode_key [ Scalar.Int64 42L ])
 
 let test_encode_row_round_trips_through_decode_row () =
   let row : Row.value =
@@ -111,10 +111,8 @@ let test_encode_row_round_trips_through_decode_row () =
       Scalar.Bool true;
     |]
   in
-  let key_bytes, value_bytes = Storage.Row_codec.encode_row users_kind row in
-  let decoded =
-    Storage.Row_codec.decode_row users_kind (key_bytes, value_bytes)
-  in
+  let key_bytes, value_bytes = Row_codec.encode_row users_kind row in
+  let decoded = Row_codec.decode_row users_kind (key_bytes, value_bytes) in
   Alcotest.(check bool) "round-trip matches original" true (decoded = row)
 
 let test_encode_row_raises_for_composite_key () =
@@ -122,7 +120,7 @@ let test_encode_row_raises_for_composite_key () =
     (Invalid_argument "Row_codec.encode_key: expected a single int64 key value")
     (fun () ->
       ignore
-        (Storage.Row_codec.encode_row composite_kind
+        (Row_codec.encode_row composite_kind
            [| Scalar.Int64 1L; Scalar.Int64 2L |]))
 
 let test_encode_row_raises_for_wrong_arity_row () =
@@ -131,7 +129,7 @@ let test_encode_row_raises_for_wrong_arity_row () =
        "Relation.split_row: row has 2 value(s) but kind declares 4 attribute(s)")
     (fun () ->
       ignore
-        (Storage.Row_codec.encode_row users_kind
+        (Row_codec.encode_row users_kind
            [| Scalar.Int64 7L; Scalar.String "Alice" |]))
 
 let () =

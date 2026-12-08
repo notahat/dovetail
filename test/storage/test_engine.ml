@@ -1,66 +1,59 @@
-(** Tests for [Storage]. *)
+(** Tests for [Engine]. *)
 
 open Test_helpers
-module Storage = Dovetail_storage
+open Dovetail_storage
 
 let test_round_trip () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_write_transaction environment (fun transaction ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let map = Engine.create_map environment transaction ~name:"test" in
+      Engine.put map transaction ~key:"hello" ~value:"world";
+      Engine.put map transaction ~key:"foo" ~value:"bar");
+  Engine.with_read_transaction environment (fun transaction ->
       let map =
-        Storage.Engine.create_map environment transaction ~name:"test"
-      in
-      Storage.Engine.put map transaction ~key:"hello" ~value:"world";
-      Storage.Engine.put map transaction ~key:"foo" ~value:"bar");
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let map =
-        match Storage.Engine.open_map environment transaction ~name:"test" with
+        match Engine.open_map environment transaction ~name:"test" with
         | Some m -> m
         | None -> Alcotest.fail "expected map to exist"
       in
       Alcotest.(check (option string))
         "hello" (Some "world")
-        (Storage.Engine.get map transaction ~key:"hello");
+        (Engine.get map transaction ~key:"hello");
       Alcotest.(check (option string))
         "foo" (Some "bar")
-        (Storage.Engine.get map transaction ~key:"foo");
+        (Engine.get map transaction ~key:"foo");
       Alcotest.(check (option string))
         "missing key" None
-        (Storage.Engine.get map transaction ~key:"nope"))
+        (Engine.get map transaction ~key:"nope"))
 
 let test_open_map_returns_none_when_missing () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
+  Engine.with_read_transaction environment (fun transaction ->
       Alcotest.(check bool)
         "absent map" true
-        (Storage.Engine.open_map environment transaction ~name:"never-created"
-        = None))
+        (Engine.open_map environment transaction ~name:"never-created" = None))
 
 (* Populate a fresh map with the three pairs used across the [with_iter_seq]
    tests, then run [body] with a read transaction and the map. *)
 let with_streaming_fixture body =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      let map =
-        Storage.Engine.create_map environment transaction ~name:"test"
-      in
+  Engine.with_write_transaction environment (fun transaction ->
+      let map = Engine.create_map environment transaction ~name:"test" in
       List.iter
-        (fun (key, value) -> Storage.Engine.put map transaction ~key ~value)
+        (fun (key, value) -> Engine.put map transaction ~key ~value)
         [ ("c", "3"); ("a", "1"); ("b", "2") ]);
-  Storage.Engine.with_read_transaction environment (fun transaction ->
+  Engine.with_read_transaction environment (fun transaction ->
       let map =
-        Option.get
-          (Storage.Engine.open_map environment transaction ~name:"test")
+        Option.get (Engine.open_map environment transaction ~name:"test")
       in
       body transaction map)
 
 let test_with_iter_seq_streams_in_key_order () =
   with_streaming_fixture @@ fun transaction map ->
   let pairs =
-    Storage.Engine.with_iter_seq map transaction (fun sequence ->
-        List.of_seq sequence)
+    Engine.with_iter_seq map transaction (fun sequence -> List.of_seq sequence)
   in
   Alcotest.(check (list (pair string string)))
     "pairs in ascending key order"
@@ -69,7 +62,7 @@ let test_with_iter_seq_streams_in_key_order () =
 
 let test_with_iter_seq_is_one_shot () =
   with_streaming_fixture @@ fun transaction map ->
-  Storage.Engine.with_iter_seq map transaction (fun sequence ->
+  Engine.with_iter_seq map transaction (fun sequence ->
       let first_pass = List.of_seq sequence in
       let second_pass = List.of_seq sequence in
       Alcotest.(check (list (pair string string)))
@@ -82,7 +75,7 @@ let test_with_iter_seq_is_one_shot () =
 let test_with_iter_seq_partial_consumption_is_safe () =
   with_streaming_fixture @@ fun transaction map ->
   let first_pair =
-    Storage.Engine.with_iter_seq map transaction (fun sequence ->
+    Engine.with_iter_seq map transaction (fun sequence ->
         match sequence () with
         | Seq.Nil -> Alcotest.fail "expected at least one pair"
         | Seq.Cons (pair, _rest) -> pair)
@@ -92,8 +85,7 @@ let test_with_iter_seq_partial_consumption_is_safe () =
   (* Subsequent reads against the same transaction must still succeed --
      leaving the cursor partly consumed should not poison the transaction. *)
   let pairs_after =
-    Storage.Engine.with_iter_seq map transaction (fun sequence ->
-        List.of_seq sequence)
+    Engine.with_iter_seq map transaction (fun sequence -> List.of_seq sequence)
   in
   Alcotest.(check (list (pair string string)))
     "fresh cursor still streams every pair"
@@ -103,16 +95,15 @@ let test_with_iter_seq_partial_consumption_is_safe () =
 let test_with_iter_seq_yields_empty_for_empty_map () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      let _ = Storage.Engine.create_map environment transaction ~name:"empty" in
+  Engine.with_write_transaction environment (fun transaction ->
+      let _ = Engine.create_map environment transaction ~name:"empty" in
       ());
-  Storage.Engine.with_read_transaction environment (fun transaction ->
+  Engine.with_read_transaction environment (fun transaction ->
       let map =
-        Option.get
-          (Storage.Engine.open_map environment transaction ~name:"empty")
+        Option.get (Engine.open_map environment transaction ~name:"empty")
       in
       let pairs =
-        Storage.Engine.with_iter_seq map transaction (fun sequence ->
+        Engine.with_iter_seq map transaction (fun sequence ->
             List.of_seq sequence)
       in
       Alcotest.(check (list (pair string string)))
@@ -121,20 +112,17 @@ let test_with_iter_seq_yields_empty_for_empty_map () =
 let test_delete_removes_key () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_write_transaction environment (fun transaction ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let map = Engine.create_map environment transaction ~name:"test" in
+      Engine.put map transaction ~key:"hello" ~value:"world";
+      Engine.delete map transaction ~key:"hello");
+  Engine.with_read_transaction environment (fun transaction ->
       let map =
-        Storage.Engine.create_map environment transaction ~name:"test"
-      in
-      Storage.Engine.put map transaction ~key:"hello" ~value:"world";
-      Storage.Engine.delete map transaction ~key:"hello");
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let map =
-        Option.get
-          (Storage.Engine.open_map environment transaction ~name:"test")
+        Option.get (Engine.open_map environment transaction ~name:"test")
       in
       Alcotest.(check (option string))
         "deleted key returns None" None
-        (Storage.Engine.get map transaction ~key:"hello"))
+        (Engine.get map transaction ~key:"hello"))
 
 let test_delete_raises_on_an_absent_key () =
   with_temp_directory @@ fun directory ->
@@ -142,25 +130,21 @@ let test_delete_raises_on_an_absent_key () =
   Alcotest.check_raises "absent key raises Invalid_argument"
     (Invalid_argument "Engine.delete: key \"never-there\" is not bound")
     (fun () ->
-      Storage.Engine.with_write_transaction environment (fun transaction ->
-          let map =
-            Storage.Engine.create_map environment transaction ~name:"test"
-          in
-          Storage.Engine.delete map transaction ~key:"never-there"))
+      Engine.with_write_transaction environment (fun transaction ->
+          let map = Engine.create_map environment transaction ~name:"test" in
+          Engine.delete map transaction ~key:"never-there"))
 
 let test_drop_map_removes_subdb_and_contents () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  Storage.Engine.with_write_transaction environment (fun transaction ->
-      let map =
-        Storage.Engine.create_map environment transaction ~name:"doomed"
-      in
-      Storage.Engine.put map transaction ~key:"a" ~value:"1";
-      Storage.Engine.drop_map environment transaction ~name:"doomed");
-  Storage.Engine.with_read_transaction environment (fun transaction ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let map = Engine.create_map environment transaction ~name:"doomed" in
+      Engine.put map transaction ~key:"a" ~value:"1";
+      Engine.drop_map environment transaction ~name:"doomed");
+  Engine.with_read_transaction environment (fun transaction ->
       Alcotest.(check bool)
         "subDB no longer exists" true
-        (Storage.Engine.open_map environment transaction ~name:"doomed" = None))
+        (Engine.open_map environment transaction ~name:"doomed" = None))
 
 let test_drop_map_raises_on_missing_subdb () =
   with_temp_directory @@ fun directory ->
@@ -168,40 +152,36 @@ let test_drop_map_raises_on_missing_subdb () =
   Alcotest.check_raises "missing subDB raises Invalid_argument"
     (Invalid_argument "Engine.drop_map: unknown subDB \"never-there\"")
     (fun () ->
-      Storage.Engine.with_write_transaction environment (fun transaction ->
-          Storage.Engine.drop_map environment transaction ~name:"never-there"))
+      Engine.with_write_transaction environment (fun transaction ->
+          Engine.drop_map environment transaction ~name:"never-there"))
 
 let test_exception_aborts_write_transaction () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   (* Write transaction body raises after a put -- the put must not persist. *)
   (try
-     Storage.Engine.with_write_transaction environment (fun transaction ->
-         let map =
-           Storage.Engine.create_map environment transaction ~name:"test"
-         in
-         Storage.Engine.put map transaction ~key:"hello" ~value:"world";
+     Engine.with_write_transaction environment (fun transaction ->
+         let map = Engine.create_map environment transaction ~name:"test" in
+         Engine.put map transaction ~key:"hello" ~value:"world";
          failwith "boom")
    with Failure _ -> ());
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      match Storage.Engine.open_map environment transaction ~name:"test" with
+  Engine.with_read_transaction environment (fun transaction ->
+      match Engine.open_map environment transaction ~name:"test" with
       | None ->
           (* The map was never committed -- the abort rolled it back. *)
           ()
       | Some map ->
           Alcotest.(check (option string))
             "no hello" None
-            (Storage.Engine.get map transaction ~key:"hello"))
+            (Engine.get map transaction ~key:"hello"))
 
 (* Run [body] against a fresh environment opened with [open_environment]'s
    size limits, so a test can run storage out of room. *)
 let with_limited_environment ?map_size ?max_maps body =
   with_temp_directory @@ fun directory ->
-  let environment =
-    Storage.Engine.open_environment ?map_size ?max_maps directory
-  in
+  let environment = Engine.open_environment ?map_size ?max_maps directory in
   Fun.protect
-    ~finally:(fun () -> Storage.Engine.close_environment environment)
+    ~finally:(fun () -> Engine.close_environment environment)
     (fun () -> body environment)
 
 let test_a_full_database_raises_failure () =
@@ -209,20 +189,18 @@ let test_a_full_database_raises_failure () =
   let value = String.make 1024 'x' in
   Alcotest.check_raises "map full"
     (Failure "Engine.with_transaction: the database is full") (fun () ->
-      Storage.Engine.with_write_transaction environment (fun transaction ->
-          let map =
-            Storage.Engine.create_map environment transaction ~name:"test"
-          in
+      Engine.with_write_transaction environment (fun transaction ->
+          let map = Engine.create_map environment transaction ~name:"test" in
           for index = 1 to 1000 do
-            Storage.Engine.put map transaction ~key:(string_of_int index) ~value
+            Engine.put map transaction ~key:(string_of_int index) ~value
           done))
 
 let test_too_many_sub_databases_raises_failure () =
   with_limited_environment ~max_maps:1 @@ fun environment ->
   match
-    Storage.Engine.with_write_transaction environment (fun transaction ->
-        ignore (Storage.Engine.create_map environment transaction ~name:"a");
-        ignore (Storage.Engine.create_map environment transaction ~name:"b"))
+    Engine.with_write_transaction environment (fun transaction ->
+        ignore (Engine.create_map environment transaction ~name:"a");
+        ignore (Engine.create_map environment transaction ~name:"b"))
   with
   | () -> Alcotest.fail "expected the second subDB to fail"
   | exception Failure message ->
@@ -231,7 +209,7 @@ let test_too_many_sub_databases_raises_failure () =
         (String.starts_with ~prefix:"Engine.with_transaction: " message)
 
 let () =
-  Alcotest.run "storage"
+  Alcotest.run "engine"
     [
       ( "storage errors",
         [

@@ -301,7 +301,7 @@ let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   let plan : Physical.t =
     Requalify { input = Full_scan { table_name = "users" }; qualifier = "u" }
   in
-  let requalify (attribute : Dovetail_core.Row.attribute) =
+  let requalify (attribute : Row.attribute) =
     { attribute with qualifier = Some "u" }
   in
   let expected : Relation.kind =
@@ -359,9 +359,7 @@ let test_type_of_invariant_violation_raises () =
    keep it out of every caller, so reaching this arm is an invariant
    violation, surfaced as an [Assert_failure]. *)
 let test_expression_invariant_violation_raises () =
-  let plan : Physical.t =
-    Expression (Literal (Dovetail_core.Scalar.Int64 42L))
-  in
+  let plan : Physical.t = Expression (Literal (Scalar.Int64 42L)) in
   match Physical.kind_of ~find_table_kind:fixture_catalog plan with
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
@@ -372,10 +370,7 @@ let test_expression_invariant_violation_raises () =
 let test_row_literal_invariant_violation_raises () =
   let plan : Physical.t =
     Row_literal
-      {
-        attribute_values =
-          [ (row_attribute_reference "id", Dovetail_core.Scalar.Int64 1L) ];
-      }
+      { attribute_values = [ (row_attribute_reference "id", Scalar.Int64 1L) ] }
   in
   match Physical.kind_of ~find_table_kind:fixture_catalog plan with
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"

@@ -292,7 +292,7 @@ let test_requalify_renders_header_with_indented_input () =
     "Requalify prints its qualifier with its input indented one level"
     "Requalify(u)\n  Scan(users)\n" (format_to_string plan)
 
-let users_kind : Dovetail_core.Relation.kind =
+let users_kind : Relation.kind =
   {
     row_kind =
       [
@@ -398,7 +398,7 @@ let test_insert_renders_header_with_indented_source () =
     "Insert(orders)\n  Relation_literal(attributes=id, rows=1)\n"
     (format_to_string plan)
 
-let id_and_name : Dovetail_core.Row.kind =
+let id_and_name : Row.kind =
   [
     { name = "id"; kind = Int64; qualifier = None };
     { name = "name"; kind = String; qualifier = None };

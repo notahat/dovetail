@@ -275,11 +275,11 @@ Flagged by four of the six reviewers.
 
 ### 10. Tests
 
-- [ ] `test/storage/test_storage.ml` only tests `Engine`; rename to
+- [x] `test/storage/test_storage.ml` only tests `Engine`; rename to
   `test_engine.ml`.
-- [ ] `test_storage.ml`, `test_encoding.ml`, `test_row_codec.ml` alias
+- [x] `test_storage.ml`, `test_encoding.ml`, `test_row_codec.ml` alias
   `Dovetail_storage` instead of opening it.
-- [ ] `test/surface_ra/test_lower.ml` (9 places) and
+- [x] `test/surface_ra/test_lower.ml` (9 places) and
   `test/storage/test_format_version.ml:70` spell out `Dovetail_core.`
   instead of opening it; `test_translate.ml`, `test_physical_kind_of.ml`
   and `test_logical.ml` prefix it redundantly. `sql_table.mli:15` and
