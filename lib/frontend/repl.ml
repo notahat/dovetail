@@ -55,11 +55,11 @@ let parse_and_lower surface line =
   | `Sql ->
       parse_then_lower Surface_sql.Parser.parse Surface_sql.Lower.lower line
 
-(* Print [plan] to [output] under [heading]. [format_plan] ends the plan's last
+(* Print [plan] to [output] under the section title [title]. [format_plan] ends the plan's last
    line, so the line break after it leaves a blank line before whatever comes
    next, even if that's an error. *)
-let print_plan output ~heading format_plan plan =
-  Heading.print output heading;
+let print_plan output ~title format_plan plan =
+  Section_title.print output title;
   Format.fprintf output "%a@\n" format_plan plan
 
 (* Prepare [logical_plan] inside [transaction] and, when the session's
@@ -73,7 +73,7 @@ let print_plan output ~heading format_plan plan =
 let prepare_in session transaction logical_plan =
   let { environment; output; show_logical; show_physical; surface } = session in
   if show_logical then
-    print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
+    print_plan output ~title:"Logical plan" Plan.Logical.format logical_plan;
   let schema = Storage.Table.catalog_schema environment transaction in
   if surface = `Sql then
     Surface_sql.Optional_column_check.check ~schema logical_plan;
@@ -83,8 +83,7 @@ let prepare_in session transaction logical_plan =
     | Error errors -> raise (Typecheck_failed errors)
   in
   if show_physical then
-    print_plan output ~heading:"Physical plan" Plan.Physical.format
-      physical_plan;
+    print_plan output ~title:"Physical plan" Plan.Physical.format physical_plan;
   physical_plan
 
 (* Render an evaluated [term] to [output] in the surface's result style. The
@@ -102,7 +101,7 @@ let format_term ~surface output term =
    produce a one-row [(insert_count : int64)] relation; query plans produce
    their result relation; rendering is delegated to [format_term], which
    picks the surface's result style. When either [show_*] flag is true, the
-   result gets a heading to set it apart from the plans. When
+   result gets a section title to set it apart from the plans. When
    [show_physical] is true, the work counts follow the result. Printing the
    result is what reads its rows, so the counts aren't complete any
    earlier. *)
@@ -114,11 +113,11 @@ let print_result session transaction ~evaluate logical_plan =
      doesn't match the evaluators' optional one. *)
   evaluate ?work_counts:(Some work_counts) environment transaction physical_plan
     (fun term ->
-      if show_logical || show_physical then Heading.print output "Result";
+      if show_logical || show_physical then Section_title.print output "Result";
       Format.fprintf output "%a@\n" (format_term ~surface) term);
   if show_physical then (
     Format.fprintf output "@\n";
-    Heading.print output "Work counts";
+    Section_title.print output "Work counts";
     Format.fprintf output "%a@\n" Execution.Work_counts.format work_counts)
 
 (* Run a single parsed query against the session's database and pretty-print

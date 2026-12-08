@@ -315,7 +315,7 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
   - [x] `Type_op` and `Eval_type_op` to `Type_of` and `Eval_type_of`.
   - [x] `Result_kind` to `Command_result_kind`.
   - [x] `Repl.translate_in` to `prepare_in`.
-  - `Frontend.Heading` to `Section_title`.
+  - [x] `Frontend.Heading` to `Section_title`.
   - `Hash_join`'s key fields to `left_join_reference` and
     `right_join_reference`.
 - [ ] **One name for the user-facing operator label:** `written_as`,

@@ -16,8 +16,8 @@ sees all the others, because its job is to wire them together.
 - **Reading input**: `Multi_line` decides when an RA query or a SQL
   statement continues onto the next line.
 - **Printing output**: `Sql_table` prints SQL results as a psql-style table,
-  `Heading` styles headings on a terminal, and `Error_pointer` puts a caret
-  under where a parse failed.
+  `Section_title` styles section titles on a terminal, and `Error_pointer`
+  puts a caret under where a parse failed.
 - **`Demo_data`**: seeds the example `users` and `orders` tables, using RA
   queries.
 

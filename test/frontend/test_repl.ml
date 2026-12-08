@@ -153,7 +153,7 @@ let test_show_physical_prints_work_counts_after_results () =
      rows scanned: 5, key lookups: 0, row pairs: 0\n\n\
      > "
 
-let test_show_flags_put_each_part_under_a_heading () =
+let test_show_flags_put_each_part_under_a_section_title () =
   let check_output label ~show_logical ~show_physical expected =
     Alcotest.(check string)
       label expected
@@ -174,17 +174,17 @@ let test_show_flags_put_each_part_under_a_heading () =
   check_output "neither flag" ~show_logical:false ~show_physical:false
     "> 1\n\n> "
 
-let test_only_headings_are_styled () =
+let test_only_section_titles_are_styled () =
   let output =
     with_fixture_environment @@ fun environment ->
     with_captured_formatter @@ fun formatter ->
-    Heading.enable_styling formatter;
+    Section_title.enable_styling formatter;
     Repl.run ~show_logical:true environment
       ~read_line:(read_line_from_list ~output:formatter [ "1" ])
       ~output:formatter
   in
   Alcotest.(check string)
-    "styled headings, plain plan and result"
+    "styled section titles, plain plan and result"
     "> \027[1;36m== Logical plan ==\027[0m\n\
      Expression(1)\n\n\
      \027[1;36m== Result ==\027[0m\n\
@@ -194,7 +194,7 @@ let test_only_headings_are_styled () =
 
 let test_blank_line_separates_the_logical_plan_from_an_error () =
   Alcotest.(check string)
-    "no result heading"
+    "no result section title"
     "> == Logical plan ==\n\
      Restrict(nope)\n\
     \  Scan(users)\n\n\
@@ -1041,10 +1041,11 @@ let () =
           Alcotest.test_case
             "show-physical prints the work counts after the result" `Quick
             test_show_physical_prints_work_counts_after_results;
-          Alcotest.test_case "the show flags put each part under a heading"
-            `Quick test_show_flags_put_each_part_under_a_heading;
-          Alcotest.test_case "only headings are styled" `Quick
-            test_only_headings_are_styled;
+          Alcotest.test_case
+            "the show flags put each part under a section title" `Quick
+            test_show_flags_put_each_part_under_a_section_title;
+          Alcotest.test_case "only section titles are styled" `Quick
+            test_only_section_titles_are_styled;
           Alcotest.test_case
             "a blank line separates the logical plan from an error" `Quick
             test_blank_line_separates_the_logical_plan_from_an_error;

@@ -101,12 +101,12 @@ let choose_reader () =
   else (read_line_from_stdin, ignore)
 
 (* Seed [environment] if [options] ask for it, then run the REPL over it until
-   the input ends. Headings are only styled when [stdout] is a terminal, so
+   the input ends. Section titles are only styled when [stdout] is a terminal, so
    piped output has no escape codes in it. That's separate from whether
    [stdin] is a terminal, which [choose_reader] checks. *)
 let run_session (options : Frontend.Cli.options) environment =
   if Unix.isatty Unix.stdout then
-    Frontend.Heading.enable_styling Format.std_formatter;
+    Frontend.Section_title.enable_styling Format.std_formatter;
   if options.demo_data then Frontend.Demo_data.run environment;
   let read_line, record_query = choose_reader () in
   Frontend.Repl.run ~show_logical:options.show_logical

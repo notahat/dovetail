@@ -1,10 +1,10 @@
-(* The semantic tag around each heading, which [Format] ignores unless
+(* The semantic tag around each section title, which [Format] ignores unless
    [enable_styling] has told it how to show one. Matches the tag in [print]'s
    format string. *)
-let heading_tag = Format.String_tag "heading"
+let title_tag = Format.String_tag "section_title"
 
-let print output heading =
-  Format.fprintf output "@{<heading>== %s ==@}@\n" heading
+let print output title =
+  Format.fprintf output "@{<section_title>== %s ==@}@\n" title
 
 (* ANSI escape codes. *)
 let bold_cyan = "\027[1;36m"
@@ -20,9 +20,9 @@ let enable_styling output =
       original with
       mark_open_stag =
         (fun tag ->
-          if tag = heading_tag then bold_cyan else original.mark_open_stag tag);
+          if tag = title_tag then bold_cyan else original.mark_open_stag tag);
       mark_close_stag =
         (fun tag ->
-          if tag = heading_tag then reset else original.mark_close_stag tag);
+          if tag = title_tag then reset else original.mark_close_stag tag);
     };
   Format.pp_set_mark_tags output true

@@ -79,11 +79,11 @@ val run :
     query did after its result, as [Execution.Work_counts.format] does. A query
     that fails has no counts.
 
-    With either flag set, each part of the response goes under its own heading,
-    with a blank line between parts. The headings are [== Logical plan ==],
+    With either flag set, each part of the response goes under its own section
+    title, with a blank line between parts. The titles are [== Logical plan ==],
     [== Physical plan ==], [== Result ==] and [== Work counts ==]. They're
-    styled if {!Heading.enable_styling} has been called on [output]. An error
-    has no heading of its own, but comes under [== Result ==] if reading the
-    result's rows is what fails. With neither flag set, there are no headings.
-    Intended for the binary's [--show-logical] and [--show-physical] flags and
-    for tests that want to assert on plan shape. *)
+    styled if {!Section_title.enable_styling} has been called on [output]. An
+    error has no title of its own, but comes under [== Result ==] if reading the
+    result's rows is what fails. With neither flag set, there are no section
+    titles. Intended for the binary's [--show-logical] and [--show-physical]
+    flags and for tests that want to assert on plan shape. *)

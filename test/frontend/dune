@@ -6,7 +6,7 @@
   test_sql_table
   test_error_pointer
   test_multi_line
-  test_heading)
+  test_section_title)
  (libraries
   alcotest
   dovetail.core

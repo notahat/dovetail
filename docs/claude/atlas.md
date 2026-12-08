@@ -137,7 +137,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | RA result printer (output that pastes back as input) | `Surface_ra.Printer.format` |
 | SQL result table (does not round-trip) | `Sql_table.format` (`frontend/sql_table.ml`) |
 | Scalar text in plans and debug output | `Scalar.format` (does not escape quotes) |
-| Headings with the `--show-*` flags | `Heading.print` (`frontend/heading.ml`) |
+| Section titles with the `--show-*` flags | `Section_title.print` (`frontend/section_title.mli`) |
 | Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.ml`) |
 | `--demo-data` seed script | `Demo_data` (`frontend/demo_data.ml`) |
 
