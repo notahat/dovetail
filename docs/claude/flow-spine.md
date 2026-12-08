@@ -156,7 +156,7 @@ plans, result and counts each get a heading (`Heading.print`).
   SQL's `Optional_column_check` before typecheck; otherwise from `Logical.t`
   onward the path is identical. A bug "below" lowering is
   surface-independent — don't look in `surface_*` for it.
-- **DDL/DML** (`create table`, `drop table`, `insert`) ride the same eight
+- **DDL/DML** (RA's `create`, `drop` and `insert`) ride the same eight
   stages; they differ only in being `` `Write`` (stage 4) and producing a
   small status relation (e.g. `insert_count : int64`) through the same
   render path as queried rows.

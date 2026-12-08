@@ -13,8 +13,8 @@
 
 type 'tag t =
   | Scalar_value of Scalar.value
-      (** A single value: an [Int64], [String], or [Bool] payload produced by a
-          scalar-source pipeline. *)
+      (** A single {!Scalar.value}, such as a whole query that is an expression
+          produces. *)
   | Scalar_kind of Scalar.kind
       (** A scalar kind: the static type that classifies a scalar value. *)
   | Row_value of Row.t

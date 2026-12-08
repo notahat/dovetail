@@ -14,13 +14,12 @@
 
 open Dovetail_core
 
-(** A WHERE predicate. The grammar mirrors the relational-algebra surface's
-    expression sublanguage: a comparison between two operands, the boolean
-    connectives [AND] / [OR] / [NOT], and atoms that are literals or column
-    references. A column reference is bare, as in [id], or qualified, as in
-    [users.id]. A boolean column or [TRUE] / [FALSE] stands alone as a
-    predicate; the kind check (predicate position must be boolean) happens at
-    the logical layer, not here. *)
+(** A WHERE predicate, a subset of the relational-algebra surface's expressions:
+    a comparison between two operands, the boolean connectives [AND] / [OR] /
+    [NOT], and atoms that are literals or column references. A column reference
+    is bare, as in [id], or qualified, as in [users.id]. A boolean column or
+    [TRUE] / [FALSE] stands alone as a predicate; the kind check (predicate
+    position must be boolean) happens at the logical layer, not here. *)
 type expression =
   | Literal of Scalar.value
   | Column of Row.attribute_reference

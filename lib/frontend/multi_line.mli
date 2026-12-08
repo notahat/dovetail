@@ -37,6 +37,7 @@ val is_unfinished_ra : string -> bool
 val is_unfinished_sql : string -> bool
 (** [is_unfinished_sql query] is [true] when [query], all the lines read so far
     joined with line breaks, needs another line. That is unless the last
-    character other than whitespace is a [;] outside a single-quoted string.
-    SQL's [''] for a quote inside a string needs no special handling. Empty
-    input is unfinished. *)
+    character other than whitespace is a [;] outside a single-quoted string. A
+    doubled [''] inside a string reads as leaving the string and re-entering it,
+    so it is treated as quoted text, though the parser rejects it. Empty input
+    is unfinished. *)

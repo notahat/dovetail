@@ -5,9 +5,8 @@
     SQL plan), simplifies and translates the resulting plan, evaluates it inside
     a read transaction (or a write transaction when the plan writes), and
     pretty-prints the result to a caller-supplied formatter in the surface's
-    style. Each query is independent; the loop continues across both parse
-    errors and evaluation failures, so a bad query doesn't take the whole
-    session down.
+    style. Each query is independent: one that fails to parse, lower, typecheck
+    or evaluate reports its errors and the loop continues.
 
     A query may span lines: while it is unfinished, as {!Multi_line} decides for
     the session's surface, [run] keeps reading with the [.. ] prompt. A SQL
@@ -52,11 +51,15 @@ val run :
     partway through a query, the lines read so far are processed as the query,
     so its parse error is reported, and then the loop ends.
 
-    Queries that fail to parse, or that fail during evaluation, produce an error
-    to [output] and the loop continues. An error is one line, except that an RA
-    parse error is followed by the line of the query holding it, with a caret
-    under where parsing failed. Every response to a query, result or error, is
-    followed by a blank line to set it apart from the next prompt.
+    A query that fails writes its errors to [output] and the loop continues. A
+    parse error prints as [parse error: <detail>], followed by the line of the
+    query holding it with a caret under where parsing stopped, in either
+    surface. Any other error prints as one [error: <detail>] line. Typecheck
+    reports every error it finds, so one query can print several such lines.
+    Only [Failure] and typecheck errors are reported this way: any other
+    exception means a broken invariant, and propagates out of [run]. Every
+    response to a query, result or error, is followed by a blank line to set it
+    apart from the next prompt.
 
     [?surface] selects which parser/lower pair processes each query; it defaults
     to [`Ra], matching the binary's no-flag default.

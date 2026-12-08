@@ -78,27 +78,27 @@ Flagged by four of the six reviewers.
 
 ### 3. Interfaces that contradict their code (P14)
 
-- [ ] `repl.mli` `run`: says only RA parse errors get a caret line (SQL ones
+- [x] `repl.mli` `run`: says only RA parse errors get a caret line (SQL ones
   do too); says an error is one line (a query can print several typecheck
   errors); says a bad query can't end the session (only `Failure` and
   `Typecheck_failed` are caught). The `parse error: ` and `error: `
   prefixes, which `Demo_data` matches on, are only in `.ml` comments.
-- [ ] `typecheck_error.mli:197`: the example `[() | create table foo]` isn't
+- [x] `typecheck_error.mli:197`: the example `[() | create table foo]` isn't
   RA, and `()` would hit a different error. `flow-spine.md` also says
   `create table` and `drop table` for RA.
-- [ ] `eval_indexed_nested_loop_join.mli`: says the outer key must be
+- [x] `eval_indexed_nested_loop_join.mli`: says the outer key must be
   `Int64`; the code accepts `Int64?` and drops rows whose key is none.
-- [ ] `surface_sql/parser.mli` and `ast.mli`: say WHERE uses the same
+- [x] `surface_sql/parser.mli` and `ast.mli`: say WHERE uses the same
   expression language as RA; SQL has no `??`, `in`, `exists`, `only` or
   none literal. Strings can't contain `'`, stated only in `parser.ml`.
-- [ ] `multi_line.mli` `is_unfinished_sql`: implies `''` escapes a quote; the
+- [x] `multi_line.mli` `is_unfinished_sql`: implies `''` escapes a quote; the
   parser rejects it.
-- [ ] `simplify.mli`: "relations are sets", but projection keeps duplicates.
-- [ ] `term.mli` `Scalar_value`: lists the payloads without `None`.
-- [ ] `expression.mli` `comparison_operator` and `Compare`: say only `Bool`
+- [x] `simplify.mli`: "relations are sets", but projection keeps duplicates.
+- [x] `term.mli` `Scalar_value`: lists the payloads without `None`.
+- [x] `expression.mli` `comparison_operator` and `Compare`: say only `Bool`
   is rejected by ordering operators, and that kinds must "agree"; optional
   kinds are also rejected, and `Scalar.comparable` allows `T` against `T?`.
-- [ ] `typecheck.mli`: calls itself the single home for checks, then lists
+- [x] `typecheck.mli`: calls itself the single home for checks, then lists
   checks elsewhere; says the catalog comes from "the read transaction".
 
 ### 4. Docs that are false today (P11, P14)

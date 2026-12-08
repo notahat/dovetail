@@ -23,10 +23,11 @@
 
 (** Comparison operator.
 
-    {!Equal} and {!Not_equal} apply to any pair of operands whose kinds agree;
-    the four ordering operators are defined only for kinds with a meaningful
-    order -- {!Scalar.Int64} (numeric) and {!Scalar.String} (lexicographic by
-    byte). Typecheck rejects an ordering operator on {!Scalar.Bool} operands. *)
+    {!Equal} and {!Not_equal} apply to any pair of operands whose kinds are
+    {!Scalar.comparable}, so [T] against [T?] is allowed. The four ordering
+    operators are defined only for {!Scalar.Int64} (numeric) and
+    {!Scalar.String} (lexicographic by byte): typecheck rejects them on
+    {!Scalar.Bool} or any optional kind. *)
 type comparison_operator =
   | Equal
   | Not_equal
@@ -49,8 +50,9 @@ type 'plan t =
       operator : comparison_operator;
       right : 'plan t;
     }
-      (** A comparison of two sub-expressions. The two sides' kinds must agree;
-          the comparison's own kind is {!Scalar.Bool}. *)
+      (** A comparison of two sub-expressions, whose kinds must be as
+          {!comparison_operator} says. The comparison's own kind is
+          {!Scalar.Bool}. *)
   | And of 'plan t * 'plan t
       (** Boolean conjunction of two sub-expressions. Both operands must be of
           kind {!Scalar.Bool}. Evaluation goes left to right and short-circuits:

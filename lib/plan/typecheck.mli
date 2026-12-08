@@ -1,5 +1,5 @@
-(** Single home for the kind-discipline and attribute-resolution checks a query
-    must pass before {!Translate} and {!Eval} run.
+(** The kind-discipline and attribute-resolution checks a query must pass before
+    {!Translate} and {!Eval} run.
 
     {!typecheck} walks a {!Logical.t} against a snapshotted {!Schema.t} and
     accumulates every error it finds, so one walk reports every problem rather
@@ -34,6 +34,6 @@ val render : error -> string
 val typecheck : schema:Schema.t -> Logical.t -> (Logical.t, error list) result
 (** [typecheck ~schema plan] checks [plan] against [schema] and returns it
     unchanged on success, or an accumulated list of every error found. [schema]
-    is a snapshot taken inside the read transaction the caller will later use
-    for execution, so the table kinds the pass validates against can't shift
-    before evaluation. *)
+    is a snapshot taken inside the transaction the caller will later use for
+    execution, so the table kinds the pass validates against can't shift before
+    evaluation. *)

@@ -11,7 +11,8 @@
     {!Typecheck}, which is what guarantees that predicates are boolean and that
     their names resolve. The simplified plan gives the same rows and has the
     same type as the original, including the order of its attributes and its
-    key. The rows may come in a different order, because relations are sets.
+    key. The rows may come in a different order: row order is never part of a
+    result.
 
     It does three things:
 

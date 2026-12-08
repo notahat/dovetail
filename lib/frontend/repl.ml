@@ -151,7 +151,7 @@ let evaluate_and_print session logical_plan =
    session's surface, then evaluate and print. Parse, lowering, and eval
    errors all land in the session's output as a [parse error: ...] or
    [error: ...] line, and a parse error is followed by the line it's on,
-   pointing at it. Nothing is raised, so the read loop
+   pointing at it. A user's error raises nothing, so the read loop
    survives any single bad query. *)
 let process_query session query =
   let { output; surface; _ } = session in

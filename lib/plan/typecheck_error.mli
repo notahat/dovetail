@@ -191,8 +191,8 @@ type t =
           unknown attribute. *)
   | Create_table_no_attributes of { table_name : string }
       (** The kind a create gives its new table, declared or taken from a seed
-          source, has no attributes. The user typed a type expression like
-          [() | create table foo]; the renderer turns this into
+          source, has no attributes. RA's syntax can't write an empty heading,
+          so only a plan built directly reaches this today. Renders as
           [create: "foo": attribute list is empty]. *)
   | Create_table_repeated_attribute of {
       table_name : string;
