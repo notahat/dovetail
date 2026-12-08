@@ -9,7 +9,7 @@ same thing, its type lives here.
 - **The type ladder.** Scalars, rows and relations, each as a pair: a `kind`
   (the static shape, which users call a type) and a `value` (the runtime
   data). A scalar type may be optional, with `none` as its missing value.
-  `Scalar`, `Row` and `Relation` hold them, and `Row` also resolves column
+  `Scalar`, `Row` and `Relation` hold them, and `Row` also resolves attribute
   names, qualified or bare, against a row or its enclosing rows.
 - **`Catalog`**: the whole database's schema as one value, a relation kind
   per table.

@@ -56,7 +56,7 @@ Angstrom` at the top of each `parser.ml`). SQL: `lib/surface_sql/parser.ml`,
 grammar root `statement`, one `Select` node. RA:
 `lib/surface_ra/parser.ml`, which the REPL uses for `` `Ra ``. The two
 ASTs are separate (`surface_sql/ast.ml`, `surface_ra/ast.ml`) and
-reference only core types (`Scalar`, `Row.column_reference`,
+reference only core types (`Scalar`, `Row.attribute_reference`,
 `Expression.comparison_operator`); all other meaning appears after lowering.
 
 **3. Lower.** `Ast.t` → `Plan.Logical.t`. This is where surface sugar
@@ -80,8 +80,8 @@ write operator reached through `eval_read` is an `assert false`.
 **5. Typecheck.** A SQL plan first goes through `Surface_sql.Where_check`,
 which refuses an optional column in `WHERE` (SQL's `NULL` rules aren't
 lowered yet). Then `Plan.Typecheck` accumulates *all* errors (not
-first-fail), resolving predicate kinds (must be `Bool`) and column existence
-against a catalog snapshot. On failure the REPL raises `Typecheck_failed` to
+first-fail), resolving predicate kinds (must be `Bool`) and attribute
+existence against a catalog snapshot. On failure the REPL raises `Typecheck_failed` to
 abort the transaction without committing. `Typecheck.render` turns each error
 into user text.
 
@@ -90,8 +90,8 @@ into user text.
 the shapes `Translate` recognises. It merges adjacent restricts and moves
 conjuncts into the sides of cross products and below projects and `as` (except
 directly over a table), using the same catalog snapshot as typecheck to find
-the columns there. `--show-logical` prints the plan from before typecheck, so
-it doesn't show this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses
+the attributes there. `--show-logical` prints the plan from before typecheck,
+so it doesn't show this. Then `Plan.Translate` (`lib/plan/translate.ml`) chooses
 *how*: most operators map one-for-one, and a few rewrites turn a restrict on a
 table's key into a key lookup and a restrict over a cross product into a join.
 The two `.mli` overviews list the rewrites and their conditions.
@@ -129,7 +129,7 @@ the rest.
   write. `Table_access.find_table` and `lookup_row` wrap the reads for the
   operators, and `lookup_row` and `Eval_full_scan` add to the query's
   `Work_counts.t`. Writes go through `Row_writer.write_source_rows_into_table`,
-  which reorders each source row into the table's field order and calls
+  which reorders each source row into the table's attribute order and calls
   `Table.insert`. A PK **collision is detected by a read-before-write probe**
   inside `Table.insert`, which returns `Error `Duplicate_key`;
   `Row_writer` turns that into the user-facing error.

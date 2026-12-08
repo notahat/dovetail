@@ -35,9 +35,9 @@ it says otherwise. Remove an entry when it's fixed.
 - A row literal's `none` gets a type only when the literal is an insert's
   source directly. Renamed first, as in `({id: 9, phone: none} as p) |
   insert into: people`, it reports that `none` has no type.
-- There's no way to turn a `T?` column into a `T` one. `restrict phone <>
+- There's no way to turn a `T?` attribute into a `T` one. `restrict phone <>
   none` leaves `phone` a `string?`, and `project` takes attributes, not
-  expressions, so it can't compute `phone ?? ""` as a column. Larger than
+  expressions, so it can't compute `phone ?? ""` as an attribute. Larger than
   the rest.
 - `only` over no rows is an error, where giving `none` would pair naturally
   with `??`.

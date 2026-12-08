@@ -14,8 +14,8 @@ to the same internal form:
 
 - **RA**: a pipeline-style language built on relational algebra, and the
   default. Relational algebra is a small set of operations (filter rows, pick
-  columns, join tables) that each take a table and hand back a table, which is
-  why a query reads as a chain of `|` pipes:
+  attributes, join tables) that each take a table and hand back a table, which
+  is why a query reads as a chain of `|` pipes:
   `users | restrict active | project name`. This is the full surface: it
   creates tables, inserts data, and queries it back.
 - **SQL**: a `SELECT ... FROM ... WHERE ...` surface. It is **experimental and
@@ -59,9 +59,10 @@ they're active:
 ]
 ```
 
-`users` reads the table, and `project` keeps just the columns you name. A
-result is itself printed as a *relation* (Dovetail's word for a table of
-rows), in the same syntax you'd use to write one.
+`users` reads the table, and `project` keeps just the *attributes* you name
+(Dovetail's word for columns). A result is itself printed as a *relation*
+(Dovetail's word for a table of rows), in the same syntax you'd use to write
+one.
 
 ## Learn more
 
@@ -82,11 +83,11 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   in is unspecified and may change.
 - **No `DISTINCT`, `UPDATE`, or `DELETE`.** Subqueries are limited to
   `exists`, `in`, and `only`, and only in RA.
-- **Three column types only:** `int64`, `string`, and `bool`, each of which
+- **Three attribute types only:** `int64`, `string`, and `bool`, each of which
   can be optional (`string?`), with `none` for a missing value. No floats,
   dates, or text search. `none` equals itself, unlike SQL's `NULL`, and there
   are no outer joins.
-- **Primary keys are a single `int64` column.** Every table needs one.
+- **Primary keys are a single `int64` attribute.** Every table needs one.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

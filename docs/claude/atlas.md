@@ -35,9 +35,9 @@ database's schema, and `Expression` and `Term` crosscut.
 |---|---|
 | Scalar kinds and values, including optional kinds and the missing value `None` | `Scalar.kind`, `Scalar.value` (`core/scalar.ml`) |
 | Which kind fits where another is expected, or compares with it | `Scalar.accepts`, `Scalar.comparable`, `Scalar.fits` |
-| Column declaration (name, kind, qualifier) | `Row.field` (`core/row.ml`) |
+| Attribute declaration (name, kind, qualifier) | `Row.attribute` (`core/row.ml`) |
 | Row shape / row cells / paired | `Row.kind` / `Row.value` / `Row.t` |
-| Column reference (`q.name` vs bare) and resolving one | `Row.column_reference`, `Row.find_field`; against enclosing rows, `Row.find_in_scope` |
+| Attribute reference (`q.name` vs bare) and resolving one | `Row.attribute_reference`, `Row.find_attribute`; against enclosing rows, `Row.find_in_scope` |
 | Replace qualifiers | `Row.requalify_kind`; `Relation.requalify_kind` for a relation's kind |
 | Predicate expression tree, including subqueries | `'plan Expression.t` (`core/expression.ml`) |
 | Relation shape, and its key | `Relation.kind`, `Relation.Primary_key`, `Relation.primary_key_fields` (`core/relation.ml`) |
@@ -146,8 +146,8 @@ a full cross-stage feature, not a parse-and-lower change.
 The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
-- **Keys.** The core type allows a multi-column key of any kind, but
-  **storage encodes a single-column `Int64` key only**
+- **Keys.** The core type allows a multi-attribute key of any kind, but
+  **storage encodes a single-attribute `Int64` key only**
   (`Row_codec.check_key_shape`, `TODO(composite-pk)`), and the optimizer only
   indexes that case.
 - **No secondary indexes.** The key is the only index.

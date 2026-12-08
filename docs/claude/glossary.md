@@ -96,9 +96,9 @@ the wrong stage's name finds nothing.
   AST, parser and messages. Outside SQL, "column" means a position in text
   (`Error_pointer`, `Text`) or a column of printed output (`Sql_table`, the
   RA printer's aligned rows).
-- **Qualified vs unqualified.** A `column_reference` is qualified (`users.id`)
-  or bare (`id`); the `qualifier : string option` lives on `Row.field` and
-  `Row.column_reference`. `Requalify` (operator) / `Row.requalify_kind`
+- **Qualified vs unqualified.** An `attribute_reference` is qualified (`users.id`)
+  or bare (`id`); the `qualifier : string option` lives on `Row.attribute` and
+  `Row.attribute_reference`. `Requalify` (operator) / `Row.requalify_kind`
   (logic) replaces every qualifier with its `qualifier : string`; it is what
   `as` on a relation (`users as other`) lowers to. `as` means
   either, depending on where it is written. Renaming an attribute

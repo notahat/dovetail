@@ -104,6 +104,17 @@ invokes — write for the user (`type`) and add a parenthetical
 (`internally: kind`) only if the OCaml-side name needs to be visible
 from that paragraph.
 
+### Attribute, not column or field
+
+A relation's named, typed parts are *attributes*, the relational model's
+word, in code, user-facing strings and prose alike. Keep three concepts
+apart in names: an attribute (`Row.attribute`), an attribute reference
+(`Row.attribute_reference`, held in variables called `reference`), and a
+row literal's attribute value (`Ast.attribute_value`). The SQL surface
+says *column*, SQL's word, in its own code, tests and messages, and its
+lowering maps that onto attributes. The glossary's "Attribute vs
+attribute reference vs attribute value" entry has the details.
+
 ## Comments
 
 - Don't reference slices or steps in code or comments — when something

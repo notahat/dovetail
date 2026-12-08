@@ -28,26 +28,26 @@ optimisation.
 
 ### Keys
 
-A key is a set of columns whose values never repeat across a relation's rows.
+A key is a set of attributes whose values never repeat across a relation's rows.
 It's a fact about the data, so it belongs to the relation's type and `type`
 shows it. On a derived relation it's something known: a query's result keeps a
 key when it's provably still a key. On a table it's a rule the table enforces:
 an insert that would break it fails.
 
-A key's columns are a set, so their order means nothing.
+A key's attributes are a set, so their order means nothing.
 
 No key is "primary". A table may have several keys, all equal to the user.
 Which one the implementation stores rows by is its own business.
 
 Every relation has at least one key. Relations are sets, so no two rows are
-identical, which makes all of a relation's columns together a key. A table
+identical, which makes all of a relation's attributes together a key. A table
 that declares no key has that one.
 
 "Unique" isn't a separate idea: a unique constraint is another key.
 
 ### Indexes
 
-An index asks for searches on some columns to be fast. Adding or dropping one
+An index asks for searches on some attributes to be fast. Adding or dropping one
 never changes a result or an error, only how long things take.
 
 Indexes belong to tables, not relations. They're structures over stored rows,
@@ -59,7 +59,7 @@ how a constraint is carried out, not a user's index.
 
 ### Generated values
 
-A generated column gets its value from the table when a row is inserted, such
+A generated attribute gets its value from the table when a row is inserted, such
 as the next number in a sequence. It belongs to the table, since a relation is
 a value and is never inserted into. It isn't part of the relation's type, so a
 query over the table, such as a projection, carries nothing about it.
@@ -69,14 +69,14 @@ identity, but it doesn't have to.
 
 ## Missing values
 
-A column whose value may be missing says so in its type, as in `phone:
-string?`. A column without the `?` always has a value. That's part of the
+An attribute whose value may be missing says so in its type, as in `phone:
+string?`. An attribute without the `?` always has a value. That's part of the
 relation's type, like a key.
 
 A missing value is `none`, an ordinary value equal to itself. There's no
 third truth value: `none = none` is true, so every predicate is true or false,
 removing duplicates uses the same equality as everything else, and a key over
-all of a relation's columns still holds when some are optional.
+all of a relation's attributes still holds when some are optional.
 
 SQL's `NULL` works differently, with three-valued logic. The SQL surface
 should lower its rules onto `none`, rather than `none` taking on `NULL`'s
@@ -85,7 +85,7 @@ rules.
 ## What follows
 
 - A table's declaration is more than its type: the type, with its keys, plus
-  what only a table has, its indexes and generated columns. `type` describes
+  what only a table has, its indexes and generated attributes. `type` describes
   the first part, so seeing all of a table needs something more.
 - Row order is never promised. A scan happens to return rows in the order
   they're stored, but that's a side effect of the implementation, not
@@ -93,13 +93,13 @@ rules.
 
 ## Where Dovetail differs today
 
-- Every table must declare exactly one key, of one `int64` column, marked on
-  the field (`{id: int64 key, ...}`) rather than written as a set.
+- Every table must declare exactly one key, of one `int64` attribute, marked
+  with `key` (`{id: int64 key, ...}`) rather than written as a set.
 - There are no indexes, other than the one storage keeps for the key, and no
-  generated columns.
-- A stored key can't include an optional column, since storage keys are a
+  generated attributes.
+- A stored key can't include an optional attribute, since storage keys are a
   single `int64`. A derived relation's key can.
-- There are no outer joins, which would make the unmatched side's columns
+- There are no outer joins, which would make the unmatched side's attributes
   optional.
 - The SQL surface doesn't lower `NULL`'s rules onto `none` yet. It refuses a
   `WHERE` or `ON` condition that uses an optional column instead.
