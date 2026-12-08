@@ -93,3 +93,12 @@ it says otherwise. Remove an entry when it's fixed.
 - Composite keys are deferred (`TODO(composite-key)`): the parser and
   printer treat several `key` markers as one composite key, but the design
   has no syntax for one, and storage supports only a single `int64` key.
+
+## Code and docs
+
+- Some preconditions are stated in prose or not at all, rather than as a
+  `Pre:` paragraph: `Optional_column_check.check`, `Table_access.find_table`,
+  `Eval`, `Eval_insert`, `Eval_create_table` and `Eval_requalify`. Some
+  private helpers in `table.ml`, `format_version.ml`, `surface_ra/lower.ml`,
+  `expression.ml` and `projection.ml` have no header comment. Fix each when
+  the file is next touched.
