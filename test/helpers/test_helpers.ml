@@ -209,57 +209,43 @@ let count_logical_work logical =
 let count_query_work query = count_logical_work (lower_query query)
 let count_sql_query_work query = count_logical_work (lower_sql_query query)
 
+(* Run [query] and hand [check] what [extract] finds in the term it yields,
+   failing the test, naming [expected], when [extract] finds nothing. *)
+let with_query_arm query ~expected extract check =
+  with_query_term query (fun term ->
+      match extract term with
+      | Some arm -> check arm
+      | None ->
+          Alcotest.failf "expected %S to yield %s but got a different term arm"
+            query expected)
+
 let with_query_kind query check_kind =
-  with_query_term query (function
-    | Term.Relation_kind kind -> check_kind kind
-    | Term.Relation_value _ | Term.Scalar_value _ | Term.Scalar_kind _
-    | Term.Row_value _ | Term.Row_kind _ ->
-        Alcotest.failf
-          "expected %S to yield a relation kind but got a different term arm"
-          query)
+  with_query_arm query ~expected:"a relation kind"
+    (function Term.Relation_kind kind -> Some kind | _ -> None)
+    check_kind
 
 let with_query_scalar_value query check_value =
-  with_query_term query (function
-    | Term.Scalar_value value -> check_value value
-    | Term.Scalar_kind _ | Term.Row_value _ | Term.Row_kind _
-    | Term.Relation_value _ | Term.Relation_kind _ ->
-        Alcotest.failf
-          "expected %S to yield a scalar value but got a different term arm"
-          query)
+  with_query_arm query ~expected:"a scalar value"
+    (function Term.Scalar_value value -> Some value | _ -> None)
+    check_value
 
 let with_query_scalar_kind query check_kind =
-  with_query_term query (function
-    | Term.Scalar_kind kind -> check_kind kind
-    | Term.Scalar_value _ | Term.Row_value _ | Term.Row_kind _
-    | Term.Relation_value _ | Term.Relation_kind _ ->
-        Alcotest.failf
-          "expected %S to yield a scalar kind but got a different term arm"
-          query)
+  with_query_arm query ~expected:"a scalar kind"
+    (function Term.Scalar_kind kind -> Some kind | _ -> None)
+    check_kind
 
 let with_query_row_value query check_row =
-  with_query_term query (function
-    | Term.Row_value row -> check_row row
-    | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_kind _
-    | Term.Relation_value _ | Term.Relation_kind _ ->
-        Alcotest.failf
-          "expected %S to yield a row value but got a different term arm" query)
+  with_query_arm query ~expected:"a row value"
+    (function Term.Row_value row -> Some row | _ -> None)
+    check_row
 
 let with_query_row_kind query check_kind =
-  with_query_term query (function
-    | Term.Row_kind kind -> check_kind kind
-    | Term.Scalar_value _ | Term.Scalar_kind _ | Term.Row_value _
-    | Term.Relation_value _ | Term.Relation_kind _ ->
-        Alcotest.failf
-          "expected %S to yield a row kind but got a different term arm" query)
+  with_query_arm query ~expected:"a row kind"
+    (function Term.Row_kind kind -> Some kind | _ -> None)
+    check_kind
 
 let with_query_failure ~label ~expected query =
-  with_fixture_environment @@ fun environment ->
-  Storage.Engine.with_read_transaction environment (fun transaction ->
-      let logical = lower_query query in
-      Alcotest.check_raises label expected (fun () ->
-          let physical = prepare_or_fail environment transaction logical in
-          Execution.Eval.eval_read environment transaction physical
-            (fun _term -> ())))
+  Alcotest.check_raises label expected (fun () -> with_query_term query ignore)
 
 let evaluate_against_fixture plan =
   with_fixture_environment @@ fun environment ->
@@ -271,14 +257,10 @@ let evaluate_against_fixture plan =
 (* A hand-rolled scan avoids pulling in [Str] for one-off checks. *)
 let contains_substring haystack needle =
   let needle_length = String.length needle in
-  let haystack_length = String.length haystack in
-  if needle_length = 0 then true
-  else if needle_length > haystack_length then false
-  else
-    let limit = haystack_length - needle_length in
-    let rec scan position =
-      if position > limit then false
-      else if String.sub haystack position needle_length = needle then true
-      else scan (position + 1)
-    in
-    scan 0
+  let limit = String.length haystack - needle_length in
+  let rec scan position =
+    if position > limit then false
+    else if String.sub haystack position needle_length = needle then true
+    else scan (position + 1)
+  in
+  scan 0
