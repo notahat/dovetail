@@ -619,7 +619,8 @@ let test_type_over_type_raises_at_lower () =
 
 let test_restrict_with_ordering_on_bool_raises () =
   with_query_failure ~label:"ordering operator on Bool operands"
-    ~expected:(Failure "restrict: ordering operator > is not defined for bool")
+    ~expected:
+      (Failure "restrict: ordering operator `>` is not defined for bool")
     "users | restrict active > false"
 
 let scalar_value_testable : Scalar.value Alcotest.testable =

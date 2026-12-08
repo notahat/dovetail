@@ -166,7 +166,7 @@ let test_drop_map_raises_on_missing_subdb () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Alcotest.check_raises "missing subDB raises Invalid_argument"
-    (Invalid_argument "Engine.drop_map: subDB \"never-there\" does not exist")
+    (Invalid_argument "Engine.drop_map: unknown subDB \"never-there\"")
     (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
           Storage.Engine.drop_map environment transaction ~name:"never-there"))
@@ -208,7 +208,7 @@ let test_a_full_database_raises_failure () =
   with_limited_environment ~map_size:(64 * 4096) @@ fun environment ->
   let value = String.make 1024 'x' in
   Alcotest.check_raises "map full"
-    (Failure "Storage.Engine: the database is full") (fun () ->
+    (Failure "Engine.with_transaction: the database is full") (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
           let map =
             Storage.Engine.create_map environment transaction ~name:"test"
@@ -228,7 +228,7 @@ let test_too_many_sub_databases_raises_failure () =
   | exception Failure message ->
       Alcotest.(check bool)
         "message names the engine" true
-        (String.starts_with ~prefix:"Storage.Engine: " message)
+        (String.starts_with ~prefix:"Engine.with_transaction: " message)
 
 let () =
   Alcotest.run "storage"

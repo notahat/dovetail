@@ -195,8 +195,8 @@ let test_a_default_for_a_present_value_reports_an_error () =
   in
   expect_stdout_contains stdout_text
     [
-      "error: restrict: id is int64, which is never none, so its default is \
-       never used";
+      "error: restrict: `id` is int64, which is never `none`, so its default \
+       is never used";
     ]
 
 let test_ordering_an_optional_attribute_suggests_a_default () =
@@ -205,7 +205,7 @@ let test_ordering_an_optional_attribute_suggests_a_default () =
     run_binary ~environment_path ~stdin_text:"users | restrict phone < \"6\"\n"
       ()
   in
-  expect_stdout_contains stdout_text [ "give a default with ?? first" ]
+  expect_stdout_contains stdout_text [ "give a default with `??` first" ]
 
 let test_the_type_of_a_default_is_the_default's_type () =
   with_temp_directory @@ fun environment_path ->
@@ -258,7 +258,7 @@ let test_ordering_an_optional_attribute_reports_an_error () =
       ()
   in
   expect_stdout_contains stdout_text
-    [ "restrict: ordering operator < is not defined for string?" ]
+    [ "restrict: ordering operator `<` is not defined for string?" ]
 
 let test_optional_key_reports_an_error () =
   with_temp_directory @@ fun environment_path ->
@@ -314,8 +314,8 @@ let test_comparing_a_present_attribute_with_none_reports_an_error () =
   in
   expect_stdout_contains stdout_text
     [
-      "restrict: id is int64, which is never none, so comparing it with none \
-       is always false";
+      "restrict: `id` is int64, which is never `none`, so comparing it with \
+       `none` is always false";
     ]
 
 let test_the_type_of_none_alone_reports_an_error () =
@@ -324,7 +324,7 @@ let test_the_type_of_none_alone_reports_an_error () =
     run_binary ~environment_path ~stdin_text:"{phone: none} | type\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "row literal: \"phone\" is none, which has no type here" ]
+    [ "row literal: \"phone\" is `none`, which has no type here" ]
 
 let test_a_literal_with_some_none_has_an_optional_type () =
   with_temp_directory @@ fun environment_path ->
@@ -563,7 +563,7 @@ let test_sql_column_alias_onto_another_column_is_rejected () =
       ~stdin_text:"SELECT name AS id, id FROM users;\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "error: select: duplicate attribute \"users.id\"" ]
+    [ "error: select: attribute \"users.id\" appears twice" ]
 
 (* Qualified names work in the select list and in [WHERE]: user 2 is Bob. *)
 let test_sql_qualified_columns_select_and_filter () =
@@ -717,7 +717,7 @@ let test_unknown_flag_exits_without_creating_a_database () =
   Alcotest.(check bool) "exit code 2" true (status = Unix.WEXITED 2);
   Alcotest.(check bool)
     "names the flag" true
-    (contains_substring stderr_text "unknown flag --sqll");
+    (contains_substring stderr_text "unknown flag `--sqll`");
   Alcotest.(check bool)
     "no database created" false
     (Sys.file_exists environment_path)
@@ -782,7 +782,7 @@ let test_sql_left_join_is_a_parse_error () =
       ()
   in
   expect_stdout_contains stdout_text
-    [ "parse error: LEFT JOIN isn't supported" ]
+    [ "parse error: `LEFT JOIN` isn't supported" ]
 
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->

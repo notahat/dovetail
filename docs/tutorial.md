@@ -235,7 +235,7 @@ an optional value is an error. `??` gives a default to use in place of
 
 ```
 > book_series | restrict series < "F"
-error: restrict: ordering operator < is not defined for string?; give a default with ?? first
+error: restrict: ordering operator `<` is not defined for string?; give a default with `??` first
 ```
 
 ```
@@ -256,7 +256,7 @@ data:
 
 ```
 > book_series | restrict id = none
-error: restrict: id is int64, which is never none, so comparing it with none is always false
+error: restrict: `id` is int64, which is never `none`, so comparing it with `none` is always false
 ```
 
 ## Read it back as SQL

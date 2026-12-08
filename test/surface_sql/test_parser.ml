@@ -97,16 +97,16 @@ let test_accepts_optional_trailing_semicolon () =
 let test_tolerates_whitespace_before_semicolon () =
   parses "SELECT * FROM users ;" (select_all_from "users")
 
-let test_rejects_empty_input () = rejects "" ~message:"expected SELECT"
+let test_rejects_empty_input () = rejects "" ~message:"expected `SELECT`"
 
 let test_rejects_whitespace_only_input () =
-  rejects "   " ~message:"expected SELECT"
+  rejects "   " ~message:"expected `SELECT`"
 
 let test_rejects_missing_from () =
-  rejects "SELECT * users" ~message:"expected FROM"
+  rejects "SELECT * users" ~message:"expected `FROM`"
 
 let test_rejects_missing_star () =
-  rejects "SELECT FROM users" ~message:"expected * or a column name"
+  rejects "SELECT FROM users" ~message:"expected `*` or a column name"
 
 let test_rejects_missing_table () =
   rejects "SELECT * FROM" ~message:"expected a table name"
@@ -150,13 +150,13 @@ let test_parses_where_after_an_alias () =
        })
 
 let test_rejects_as_with_no_alias () =
-  rejects "SELECT * FROM users AS" ~message:"expected an alias after AS"
+  rejects "SELECT * FROM users AS" ~message:"expected an alias after `AS`"
 
 let test_rejects_trailing_junk_after_alias () =
   rejects "SELECT * FROM users u orders" ~message:"unexpected `o`"
 
 let test_rejects_as_as_a_column_name () =
-  rejects "SELECT * FROM users WHERE as" ~message:"\"as\" is a reserved word"
+  rejects "SELECT * FROM users WHERE as" ~message:"`as` is a reserved word"
 
 let test_rejects_trailing_junk_after_semicolon () =
   rejects "SELECT * FROM users; SELECT * FROM orders" ~message:"unexpected `S`"
@@ -296,8 +296,7 @@ let test_rejects_unterminated_string () =
   rejects "SELECT * FROM users WHERE name = 'Al" ~message:"unterminated string"
 
 let test_rejects_keyword_as_column_name () =
-  rejects "SELECT * FROM users WHERE from"
-    ~message:"\"from\" is a reserved word"
+  rejects "SELECT * FROM users WHERE from" ~message:"`from` is a reserved word"
 
 let test_parses_single_column_select () =
   parses "SELECT id FROM users" (select_columns "users" [ "id" ])
@@ -324,7 +323,7 @@ let test_parses_column_list_with_where () =
        })
 
 let test_rejects_trailing_comma_in_select_list () =
-  rejects "SELECT id, FROM users" ~message:"\"FROM\" is a reserved word"
+  rejects "SELECT id, FROM users" ~message:"`FROM` is a reserved word"
 
 let test_parses_qualified_column_in_select_list () =
   parses "SELECT users.id, name FROM users"
@@ -345,7 +344,7 @@ let test_parses_qualified_column_in_select_list () =
        })
 
 let test_rejects_leading_comma_in_select_list () =
-  rejects "SELECT , id FROM users" ~message:"expected * or a column name"
+  rejects "SELECT , id FROM users" ~message:"expected `*` or a column name"
 
 let test_parses_a_column_alias_after_as () =
   parses "SELECT name AS customer, email FROM users"
@@ -382,10 +381,10 @@ let test_parses_an_alias_on_a_qualified_column () =
        ])
 
 let test_rejects_as_with_no_column_alias () =
-  rejects "SELECT name AS FROM users" ~message:"expected an alias after AS"
+  rejects "SELECT name AS FROM users" ~message:"expected an alias after `AS`"
 
 let test_rejects_a_dotted_column_alias () =
-  rejects "SELECT name AS a.b FROM users" ~message:"expected FROM"
+  rejects "SELECT name AS a.b FROM users" ~message:"expected `FROM`"
 
 let test_parses_every_column_of_a_qualifier () =
   parses "SELECT users.* FROM users"
@@ -397,10 +396,10 @@ let test_parses_every_column_of_a_qualifier_among_columns () =
        [ select_column "name"; Every_column_of "orders"; select_column "email" ])
 
 let test_rejects_an_alias_on_every_column_of_a_qualifier () =
-  rejects "SELECT users.* AS everything FROM users" ~message:"expected FROM"
+  rejects "SELECT users.* AS everything FROM users" ~message:"expected `FROM`"
 
 let test_rejects_a_bare_star_among_columns () =
-  rejects "SELECT *, name FROM users" ~message:"expected FROM"
+  rejects "SELECT *, name FROM users" ~message:"expected `FROM`"
 
 (* A [FROM] table with no alias, for a join's right side. *)
 let table table_name : Ast.from_item = { table_name; alias = None }
@@ -481,7 +480,7 @@ let test_parses_aliases_in_a_join () =
        })
 
 let test_rejects_a_join_without_on () =
-  rejects "SELECT * FROM users JOIN orders" ~message:"expected ON"
+  rejects "SELECT * FROM users JOIN orders" ~message:"expected `ON`"
 
 let test_rejects_on_with_no_condition () =
   rejects "SELECT * FROM users JOIN orders ON"
@@ -492,16 +491,15 @@ let test_rejects_a_join_with_no_table () =
 
 let test_rejects_outer_joins () =
   rejects "SELECT * FROM users LEFT JOIN orders ON x"
-    ~message:"LEFT JOIN isn't supported";
+    ~message:"`LEFT JOIN` isn't supported";
   rejects "SELECT * FROM users right outer join orders ON x"
-    ~message:"RIGHT JOIN isn't supported";
+    ~message:"`RIGHT JOIN` isn't supported";
   rejects "SELECT * FROM users FULL JOIN orders ON x"
-    ~message:"FULL JOIN isn't supported"
+    ~message:"`FULL JOIN` isn't supported"
 
 let test_join_words_are_reserved () =
-  rejects "SELECT * FROM users WHERE on" ~message:"\"on\" is a reserved word";
-  rejects "SELECT * FROM users WHERE left"
-    ~message:"\"left\" is a reserved word"
+  rejects "SELECT * FROM users WHERE on" ~message:"`on` is a reserved word";
+  rejects "SELECT * FROM users WHERE left" ~message:"`left` is a reserved word"
 
 let () =
   Alcotest.run "sql_parser"

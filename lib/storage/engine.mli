@@ -50,8 +50,10 @@ val with_write_transaction :
 
     An LMDB failure inside the transaction, such as the database reaching
     {!open_environment}'s [map_size] or holding [max_maps] subDBs already,
-    aborts the transaction and raises [Failure] with a [Storage.Engine:] prefix,
-    so a caller handles it like any other failed query. *)
+    aborts the transaction and raises [Failure] with an
+    [Engine.with_transaction:] prefix, as in
+    [Engine.with_transaction: the database is full], so a caller handles it like
+    any other failed query. *)
 
 val open_map :
   environment -> [> `Read ] transaction -> name:string -> map option

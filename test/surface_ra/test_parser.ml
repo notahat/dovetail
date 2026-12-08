@@ -309,7 +309,7 @@ let test_rejects_a_default_with_nothing_after_it () =
   check_rejects "missing default" "phone ?? "
 
 let test_rejects_none_as_a_name () =
-  check_rejects_with "attribute" "\"none\" is a reserved word" "{none: 1}"
+  check_rejects_with "attribute" "`none` is a reserved word" "{none: 1}"
 
 let test_parses_a_name_that_starts_with_a_reserved_word () =
   check_parses_to "android" (Name "android") "android";
@@ -463,24 +463,24 @@ let test_rejects_and_with_nothing_after_it () =
 let test_rejects_an_unclosed_parenthesis () = check_rejects "unclosed" "(a or b"
 
 let test_reports_a_reserved_word_inside_a_call () =
-  check_rejects_with "argument" "\"and\" is a reserved word" "cross(users, and)"
+  check_rejects_with "argument" "`and` is a reserved word" "cross(users, and)"
 
 let test_reports_a_reserved_word_as_a_first_argument () =
-  check_rejects_with "first argument" "\"or\" is a reserved word" "cross(or)"
+  check_rejects_with "first argument" "`or` is a reserved word" "cross(or)"
 
 let test_reports_a_reserved_word_after_a_pipe () =
-  check_rejects_with "stage" "\"not\" is a reserved word"
+  check_rejects_with "stage" "`not` is a reserved word"
     "users | cross(orders) | not(active)"
 
 let test_reports_a_reserved_word_after_and () =
-  check_rejects_with "operand" "\"or\" is a reserved word" "a and or"
+  check_rejects_with "operand" "`or` is a reserved word" "a and or"
 
 let test_reports_a_reserved_word_after_a_comparison () =
-  check_rejects_with "right side" "\"not\" is a reserved word"
+  check_rejects_with "right side" "`not` is a reserved word"
     "users | restrict(id = not)"
 
 let test_reports_a_reserved_word_in_a_qualified_name () =
-  check_rejects_with "attribute" "\"not\" is a reserved word"
+  check_rejects_with "attribute" "`not` is a reserved word"
     "users | restrict(users.not)"
 
 let test_reports_an_unknown_escape_inside_a_call () =
@@ -577,7 +577,7 @@ let test_reports_a_missing_name_after_as () =
   check_rejects_with "as" "expected a name" "project(users, name as)"
 
 let test_rejects_as_as_a_name () =
-  check_rejects_with "as" "\"as\" is a reserved word" "project(users, as)"
+  check_rejects_with "as" "`as` is a reserved word" "project(users, as)"
 
 let test_reads_a_bare_name_after_a_pipe_as_a_call () =
   check_parses_to "bare stage" (call "type" [ Name "users" ]) "users | type"

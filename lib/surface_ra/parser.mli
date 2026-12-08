@@ -87,5 +87,5 @@ val parse : string -> (Ast.t, Surface_parsing.Parse.error) result
 (** [parse input] parses [input] as a complete query. The whole input must be
     consumed, so trailing text is an error, as is empty input. An error's
     message names the first thing that went wrong, such as ["expected `)`"] or
-    ["\"and\" is a reserved word"]. A failure found only after reading a whole
+    ["`and` is a reserved word"]. A failure found only after reading a whole
     word, such as a reserved word, is placed just after the word. *)

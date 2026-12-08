@@ -25,8 +25,8 @@
     anything else (extra tokens after the statement, a malformed identifier,
     empty input) is rejected.
 
-    An error names what the parser expected or found, such as [expected FROM] or
-    [unexpected `;`], and where in the input that was. *)
+    An error names what the parser expected or found, such as [expected `FROM`]
+    or [unexpected `;`], and where in the input that was. *)
 
 module Surface_parsing := Dovetail_surface_parsing
 

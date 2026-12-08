@@ -190,7 +190,7 @@ let test_drop_rejects_an_unknown_table () =
   with_fixture_environment @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "unknown table"
-        (Invalid_argument "Table.drop: \"never-created\" does not exist")
+        (Invalid_argument "Table.drop: unknown table \"never-created\"")
         (fun () ->
           Table.drop environment transaction ~table_name:"never-created"))
 

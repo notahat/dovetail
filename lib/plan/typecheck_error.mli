@@ -43,7 +43,7 @@ type t =
       (** A row literal inserted into [table_name] gives [none] for [attribute],
           whose kind [expected] isn't optional. Renders as
           [insert: into "<table_name>": attribute "<attribute>" expects
-           <expected>, got none]. *)
+           <expected>, got `none`]. *)
   | Insert_repeated_attribute of { table_name : string; attribute : string }
       (** The source of an [Insert] has two attributes with the bare name
           [attribute], such as [users.id] and [orders.id] from a join. Insert
@@ -75,14 +75,14 @@ type t =
       (** [expression], of a kind [kind] that isn't optional, is compared with
           [none], or looked for with [none] by [in]. The answer would always be
           false, so it's a mistake. Renders as
-          [<operator>: <expression> is <kind>, which is never none, so comparing
-           it with none is always false]. *)
+          [<operator>: `<expression>` is <kind>, which is never `none`, so
+           comparing it with `none` is always false]. *)
   | None_needs_a_type of { operator : string }
       (** A [none] appears where nothing gives it a kind: compared with another
           [none], used as a predicate or a [not], [and] or [or] operand, or as a
           whole query. [operator] names where, as for other expression errors.
           Renders as
-          [<operator>: none has no type here; compare it with an optional
+          [<operator>: `none` has no type here; compare it with an optional
            attribute, or insert it into one]. *)
   | Default_for_present_value of {
       operator : string;
@@ -91,12 +91,12 @@ type t =
     }
       (** [value ?? default], where [value]'s kind [kind] isn't optional, so the
           default would never be used. Renders as
-          [<operator>: <value> is <kind>, which is never none, so its default is
-           never used]. *)
+          [<operator>: `<value>` is <kind>, which is never `none`, so its
+           default is never used]. *)
   | Default_for_none of { operator : string }
       (** [none ?? default]: the default would always be used, so the [??] is a
           mistake. Renders as
-          [<operator>: the left side of ?? is none, so the default is always
+          [<operator>: the left side of `??` is `none`, so the default is always
            used; write the default on its own]. *)
   | Default_kind_mismatch of {
       operator : string;
@@ -108,13 +108,13 @@ type t =
       (** [value ?? default], where [default]'s kind doesn't fit [value]'s
           optional kind: it must be the same kind, or that kind made optional.
           Renders as
-          [<operator>: can't use <default> (<default_kind>) as a default for
-           <value> (<value_kind>)]. *)
+          [<operator>: can't use `<default>` (<default_kind>) as a default for
+           `<value>` (<value_kind>)]. *)
   | Row_literal_none_needs_a_type of { attribute : string }
       (** A row literal gives [none] for [attribute] somewhere other than the
           source of an insert, the only place that gives it a kind. Renders as
-          [row literal: "<attribute>" is none, which has no type here; a row
-           literal gives none a type only when it's inserted into a table]. *)
+          [row literal: "<attribute>" is `none`, which has no type here; a row
+           literal gives `none` a type only when it's inserted into a table]. *)
   | Compare_kind_mismatch of {
       operator : string;
       left : Logical.t Expression.t;
@@ -127,7 +127,7 @@ type t =
           appears in (for example ["restrict"]); [left] / [right] are the
           operand sub-expressions, included so the renderer can show them as
           source text, as in
-          [restrict: can't compare name (string) with 1 (int64)]. *)
+          [restrict: can't compare `name` (string) with `1` (int64)]. *)
   | Boolean_operand_required of {
       operator : string;
       logical_operator : string;
@@ -141,9 +141,9 @@ type t =
           (["and"], ["or"], or ["not"]) so the renderer can echo it back.
           [operand] is the offending sub-expression, included so the renderer
           can describe it in terms of what the user wrote. Renders as
-          [<operator>: and requires bool operands: <operand> is <kind>] ([not]
-          says [a bool operand]), with [; give a default with ?? first] after an
-          optional kind. *)
+          [<operator>: `and` requires bool operands: <operand> is <kind>] ([not]
+          says [a bool operand]), with [; give a default with `??` first] after
+          an optional kind. *)
   | Predicate_not_boolean of {
       operator : string;
       expression : Logical.t Expression.t;
@@ -156,7 +156,7 @@ type t =
           predicate, kept for tools that want the detail even though the
           renderer does not name it. Renders as
           [<operator>: predicate position requires bool, got <kind>], with
-          [; give a default with ?? first] after an optional kind. *)
+          [; give a default with `??` first] after an optional kind. *)
   | Scan_unknown_table of { operator : string; table_name : string }
       (** A query reads from a table that does not exist in the schema.
           [operator] is the scan's [written_as] and becomes the renderer's
@@ -196,7 +196,7 @@ type t =
           [expected] isn't optional. [row_index] is zero-based, as for
           [Relation_literal_kind_mismatch]. Renders as
           [relation literal: row <row_index>: attribute "<attribute>" expects
-           <expected>, got none]. *)
+           <expected>, got `none`]. *)
   | Relation_literal_kind_mismatch of {
       row_index : int;
       attribute : string;
@@ -215,7 +215,7 @@ type t =
   | Relation_literal_unknown_key_attribute of { attribute : string }
       (** A [Relation_literal]'s declared key names [attribute], which isn't one
           of its declared attributes. Renders as
-          [relation literal: key attribute "<attribute>" is not in the type]. *)
+          [relation literal: unknown key attribute "<attribute>"]. *)
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
@@ -283,8 +283,7 @@ type t =
       (** The new table's key refinement names an attribute that does not appear
           in its attribute list. [attribute] is the offending name. One error
           per unknown attribute, in key order. Renders as
-          [create: "<table_name>": key attribute "<attribute>" not in attribute
-           list]. *)
+          [create: "<table_name>": unknown key attribute "<attribute>"]. *)
   | Create_table_repeated_key_attribute of {
       table_name : string;
       attribute : string;
@@ -351,7 +350,7 @@ type t =
     }
       (** An [in]'s [value] has a different kind from the subquery's single
           attribute, named [attribute]. The renderer turns it into
-          [in: can't look for <value> (<value_kind>) among <attribute>
+          [in: can't look for `<value>` (<value_kind>) among <attribute>
            (<attribute_kind>)]. *)
   | Cross_product_shared_attributes of {
       operator : string;

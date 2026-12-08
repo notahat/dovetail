@@ -102,4 +102,4 @@ let drop environment transaction ~table_name =
       Engine.drop_map environment transaction ~name:(rows_map_name table_name);
       Engine.delete catalog transaction ~key:table_name
   | Some _ | None ->
-      invalid_arg (Printf.sprintf "Table.drop: %S does not exist" table_name)
+      invalid_arg (Printf.sprintf "Table.drop: unknown table %S" table_name)

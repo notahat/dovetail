@@ -63,7 +63,7 @@ it says otherwise. Remove an entry when it's fixed.
 - `SELECT users.` reports "expected a column name after `.`", though `*`
   would do too.
 - An alias on `users.*`, as in `SELECT users.* AS x`, reports "expected
-  FROM" rather than saying `.*` can't be renamed.
+  `FROM`" rather than saying `.*` can't be renamed.
 - RA's `project` can't take `users.*`, though the plan can carry it.
 - `Optional_column_check` runs before typecheck and stops at its first error,
   so it can hide a more basic one:

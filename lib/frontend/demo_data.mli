@@ -12,6 +12,6 @@ val run : Storage.Engine.environment -> unit
     script through {!Repl.run}, capturing its output. Idempotent at the table
     level: if every table the script creates is already in the catalog, [run]
     returns without writes. Otherwise it runs the whole script and raises
-    [Failure "Demo_data: <line>"], with the first error line, if the captured
-    output has one, so a script bug surfaces loudly instead of being absorbed by
-    the REPL's per-line error guard. *)
+    [Failure "Demo_data.run: <line>"], with the first error line, if the
+    captured output has one, so a script bug surfaces loudly instead of being
+    absorbed by the REPL's per-line error guard. *)

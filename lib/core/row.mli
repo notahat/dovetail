@@ -111,8 +111,8 @@ val find_in_scope :
     A bare name resolves only against the innermost row and never reaches an
     enclosing one, so it can't silently mean an outer attribute. When the
     innermost row lacks it but an enclosing row has it, the error is
-    [no attribute "x"; qualify it to refer to an enclosing row]. A qualified
-    name resolves against the innermost row that has any attribute with that
-    qualifier, which is how a reference reaches outward; an inner row with the
-    same qualifier hides outer ones. Other errors are worded as
+    [unknown attribute "x"; qualify it to refer to an enclosing row]. A
+    qualified name resolves against the innermost row that has any attribute
+    with that qualifier, which is how a reference reaches outward; an inner row
+    with the same qualifier hides outer ones. Other errors are worded as
     {!find_attribute}'s, also without a prefix. *)

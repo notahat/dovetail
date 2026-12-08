@@ -46,7 +46,7 @@ let identifier =
   take_while Lexical.is_word_continuation >>= fun continuation ->
   let word = String.make 1 first_character ^ continuation in
   if List.mem (String.lowercase_ascii word) keywords then
-    fail (Printf.sprintf "%S is a reserved word" word)
+    fail (Printf.sprintf "`%s` is a reserved word" word)
   else return word
 
 (* Match a keyword case-insensitively, as SQL keywords are
@@ -62,7 +62,7 @@ let keyword name =
     | Some _ | None -> return ()
   in
   string_ci name *> word_break
-  <|> fail (Printf.sprintf "expected %s" (String.uppercase_ascii name))
+  <|> fail (Printf.sprintf "expected `%s`" (String.uppercase_ascii name))
 
 let int64_literal = Lexical.integer >>| fun number -> Scalar.Int64 number
 
@@ -196,7 +196,7 @@ let where_clause =
 let optional_alias =
   let alias_after_as =
     keyword "as" *> commit *> Lexical.whitespace
-    *> (identifier <|> fail "expected an alias after AS")
+    *> (identifier <|> fail "expected an alias after `AS`")
   in
   option None
     (Lexical.whitespace *> (alias_after_as <|> identifier) >>| Option.some)
@@ -224,7 +224,7 @@ let select_item =
 let select_list =
   char '*' *> return Ast.All
   <|> (Lexical.comma_separated select_item >>| fun items -> Ast.Columns items)
-  <|> fail "expected * or a column name"
+  <|> fail "expected `*` or a column name"
 
 (* A table in the [FROM] list, with an optional alias, as in [users u]. *)
 let from_item =
@@ -236,7 +236,9 @@ let from_item =
 let outer_join =
   let unsupported name =
     keyword name *> commit
-    *> fail (String.uppercase_ascii name ^ " JOIN isn't supported")
+    *> fail
+         (Printf.sprintf "`%s JOIN` isn't supported"
+            (String.uppercase_ascii name))
   in
   unsupported "left" <|> unsupported "right" <|> unsupported "full"
 

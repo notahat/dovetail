@@ -39,7 +39,7 @@ let reserved_words =
 let name =
   word >>= fun word ->
   if List.mem word reserved_words then
-    fail (Printf.sprintf "%S is a reserved word" word)
+    fail (Printf.sprintf "`%s` is a reserved word" word)
   else return word
 
 (* The word [expected], as a whole word, such as the reserved word [and] or
@@ -47,7 +47,7 @@ let name =
 let keyword expected =
   word >>= fun found ->
   if String.equal found expected then return ()
-  else fail (Printf.sprintf "expected %s" expected)
+  else fail (Printf.sprintf "expected `%s`" expected)
 
 (* A literal written as a word: [true], [false], or [none] for a missing
    value. *)
@@ -56,7 +56,7 @@ let word_literal : Scalar.value t =
   | "true" -> return (Scalar.Bool true)
   | "false" -> return (Scalar.Bool false)
   | "none" -> return Scalar.None
-  | _ -> fail "expected true, false or none"
+  | _ -> fail "expected `true`, `false` or `none`"
 
 let integer : Scalar.value t =
   Lexical.integer >>| fun number -> Scalar.Int64 number

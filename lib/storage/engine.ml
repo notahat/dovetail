@@ -19,9 +19,11 @@ let with_transaction mode environment body =
   match Lmdb.Txn.go mode environment body with
   | Some result -> result
   | None -> assert false
-  | exception Lmdb.Map_full -> failwith "Storage.Engine: the database is full"
+  | exception Lmdb.Map_full ->
+      failwith "Engine.with_transaction: the database is full"
   | exception Lmdb.Error code ->
-      failwith (Format.asprintf "Storage.Engine: %a" Lmdb.pp_error code)
+      failwith
+        (Format.asprintf "Engine.with_transaction: %a" Lmdb.pp_error code)
 
 let with_read_transaction environment body =
   with_transaction Lmdb.Ro environment body
@@ -48,8 +50,7 @@ let drop_map environment transaction ~name =
   match open_map environment transaction ~name with
   | Some map -> Lmdb.Map.drop ~txn:transaction ~delete:true map
   | None ->
-      invalid_arg
-        (Printf.sprintf "Engine.drop_map: subDB %S does not exist" name)
+      invalid_arg (Printf.sprintf "Engine.drop_map: unknown subDB %S" name)
 
 let put map transaction ~key ~value =
   Lmdb.Map.set map ~txn:transaction key value

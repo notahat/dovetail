@@ -337,7 +337,7 @@ let test_sql_parse_error_continues_loop () =
 let test_sql_parse_error_points_at_the_failing_column () =
   let output = run_with_input ~surface:`Sql [ "SELECT * users;" ] in
   check_contains "pointer" output
-    "parse error: expected FROM\n  SELECT * users;\n           ^\n"
+    "parse error: expected `FROM`\n  SELECT * users;\n           ^\n"
 
 (* A SQL query against a missing table reaches eval and reports the same
    [error:] the RA surface would, then the loop continues. *)
@@ -384,7 +384,7 @@ let test_reports_typecheck_errors_that_used_to_crash () =
   check_contains "unknown projected attribute" output
     "error: project: unknown attribute \"nosuch\"";
   check_contains "duplicate projected attribute" output
-    "error: project: duplicate attribute \"users.id\"";
+    "error: project: attribute \"users.id\" appears twice";
   check_contains "row on the right of cross" output
     "error: cross: expected a relation, got a row; wrap it in `[ ]` to make a \
      one-row relation";
@@ -393,12 +393,12 @@ let test_reports_typecheck_errors_that_used_to_crash () =
 let test_parse_error_shows_the_message_after_the_prefix () =
   let output = run_with_input [ "cross(users, and)" ] in
   check_contains "parse error message" output
-    "parse error: \"and\" is a reserved word"
+    "parse error: `and` is a reserved word"
 
 let test_let_is_reserved () =
   let check_is_reserved query =
     check_contains query (run_with_input [ query ])
-      "parse error: \"let\" is a reserved word"
+      "parse error: `let` is a reserved word"
   in
   check_is_reserved "let recent = 1";
   check_is_reserved "{let: 1}";
@@ -554,7 +554,7 @@ let test_exists_asks_to_qualify_an_enclosing_attribute () =
       [ "users | restrict exists(orders | restrict email = \"x\")" ]
   in
   check_contains "qualify hint" output
-    "error: restrict: no attribute \"email\"; qualify it to refer to an \
+    "error: restrict: unknown attribute \"email\"; qualify it to refer to an \
      enclosing row"
 
 let test_exists_rejects_a_subquery_that_writes () =
@@ -665,7 +665,7 @@ let test_restrict_combines_conditions () =
 let test_restrict_reports_a_comparison_type_mismatch () =
   let output = run_with_input [ "users | restrict(name = 1)" ] in
   check_contains "comparison type mismatch" output
-    "error: restrict: can't compare name (string) with 1 (int64)"
+    "error: restrict: can't compare `name` (string) with `1` (int64)"
 
 let test_runs_stages_without_parentheses () =
   let output =
@@ -937,7 +937,7 @@ let test_create_named_tables_reports_error () =
 let test_project_of_one_attribute_spelled_two_ways_reports_error () =
   let output = run_with_input [ "users | project name, users.name" ] in
   check_contains "duplicate" output
-    "error: project: duplicate attribute \"users.name\""
+    "error: project: attribute \"users.name\" appears twice"
 
 let test_project_renames_with_as () =
   let output = run_with_input [ "users | project id, name as full_name" ] in
@@ -953,7 +953,7 @@ let test_renaming_the_key_attribute_renames_the_key () =
 let test_rename_onto_another_attribute_reports_error () =
   let output = run_with_input [ "users | project id, name as id" ] in
   check_contains "duplicate" output
-    "error: project: duplicate attribute \"users.id\""
+    "error: project: attribute \"users.id\" appears twice"
 
 let test_project_keeps_the_key () =
   let output = run_with_input [ "users | project id, name" ] in

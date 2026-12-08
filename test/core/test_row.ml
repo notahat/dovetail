@@ -120,7 +120,7 @@ let test_scope_prefers_the_innermost_row_for_a_bare_name () =
 
 let test_scope_rejects_a_bare_name_only_in_an_enclosing_row () =
   check_not_found_in_scope "email"
-    "no attribute \"email\"; qualify it to refer to an enclosing row"
+    "unknown attribute \"email\"; qualify it to refer to an enclosing row"
     orders_in_users_scope
     (row_attribute_reference "email")
 

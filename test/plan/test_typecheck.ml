@@ -543,7 +543,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered compare mismatch"
-    "restrict: can't compare description (string) with 1 (int64)"
+    "restrict: can't compare `description` (string) with `1` (int64)"
     (Typecheck.render error)
 
 let test_restrict_with_ordering_on_bool_reports_structured_error () =
@@ -595,7 +595,7 @@ let test_ordering_on_bool_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered ordering error"
-    "restrict: ordering operator > is not defined for bool"
+    "restrict: ordering operator `>` is not defined for bool"
     (Typecheck.render error)
 
 let test_restrict_skips_ordering_check_when_kinds_disagree () =
@@ -699,8 +699,8 @@ let test_ordering_on_an_optional_type_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered ordering error"
-    "restrict: ordering operator < is not defined for string?; give a default \
-     with ?? first"
+    "restrict: ordering operator `<` is not defined for string?; give a \
+     default with `??` first"
     (Typecheck.render error)
 
 let expect_no_errors ~schema plan =
@@ -788,8 +788,8 @@ let test_compare_present_with_none_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered"
-    "restrict: id is int64, which is never none, so comparing it with none is \
-     always false"
+    "restrict: `id` is int64, which is never `none`, so comparing it with \
+     `none` is always false"
     (Typecheck.render error)
 
 let test_restrict_comparing_none_with_none_reports_it () =
@@ -801,7 +801,7 @@ let test_restrict_comparing_none_with_none_reports_it () =
 let test_none_needs_a_type_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
-    "restrict: none has no type here; compare it with an optional attribute, \
+    "restrict: `none` has no type here; compare it with an optional attribute, \
      or insert it into one"
     (Typecheck.render (None_needs_a_type { operator = "restrict" }))
 
@@ -877,7 +877,7 @@ let test_predicate_on_an_optional_bool_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
     "restrict: predicate position requires bool, got bool?; give a default \
-     with ?? first"
+     with `??` first"
     (Typecheck.render
        (Predicate_not_boolean
           {
@@ -943,7 +943,8 @@ let test_a_default_for_a_present_value_reports_it () =
 let test_a_default_for_present_value_renders_the_type () =
   Alcotest.(check string)
     "rendered"
-    "restrict: id is int64, which is never none, so its default is never used"
+    "restrict: `id` is int64, which is never `none`, so its default is never \
+     used"
     (Typecheck.render
        (Default_for_present_value
           { operator = "restrict"; value = id_attribute; kind = Int64 }))
@@ -960,7 +961,7 @@ let test_a_default_for_none_reports_it () =
 let test_a_default_for_none_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
-    "restrict: the left side of ?? is none, so the default is always used; \
+    "restrict: the left side of `??` is `none`, so the default is always used; \
      write the default on its own"
     (Typecheck.render (Default_for_none { operator = "restrict" }))
 
@@ -982,7 +983,8 @@ let test_a_default_of_the_wrong_type_reports_it () =
 
 let test_a_default_kind_mismatch_renders_both_types () =
   Alcotest.(check string)
-    "rendered" "restrict: can't use 0 (int64) as a default for phone (string?)"
+    "rendered"
+    "restrict: can't use `0` (int64) as a default for `phone` (string?)"
     (Typecheck.render
        (Default_kind_mismatch
           {
@@ -1023,8 +1025,8 @@ let test_the_type_of_a_row_literal_with_none_reports_it () =
 let test_row_literal_none_needs_a_type_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
-    "row literal: \"phone\" is none, which has no type here; a row literal \
-     gives none a type only when it's inserted into a table"
+    "row literal: \"phone\" is `none`, which has no type here; a row literal \
+     gives `none` a type only when it's inserted into a table"
     (Typecheck.render (Row_literal_none_needs_a_type { attribute = "phone" }))
 
 let people_kind : Relation.kind =
@@ -1083,7 +1085,7 @@ let test_insert_of_none_into_a_present_attribute_reports_it () =
 let test_insert_unexpected_none_renders_the_type () =
   Alcotest.(check string)
     "rendered"
-    "insert: into \"people\": attribute \"name\" expects string, got none"
+    "insert: into \"people\": attribute \"name\" expects string, got `none`"
     (Typecheck.render
        (Insert_unexpected_none
           { table_name = "people"; attribute = "name"; expected = String }))
@@ -1136,7 +1138,7 @@ let test_relation_literal_with_none_under_a_present_type_reports_it () =
 let test_relation_literal_unexpected_none_renders_the_type () =
   Alcotest.(check string)
     "rendered"
-    "relation literal: row 0: attribute \"phone\" expects string, got none"
+    "relation literal: row 0: attribute \"phone\" expects string, got `none`"
     (Typecheck.render
        (Relation_literal_unexpected_none
           { row_index = 0; attribute = "phone"; expected = String }))
@@ -1219,7 +1221,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered and-operand error"
-    "restrict: and requires bool operands: attribute \"id\" is int64"
+    "restrict: `and` requires bool operands: attribute \"id\" is int64"
     (Typecheck.render error)
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
@@ -1260,7 +1262,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
   in
   Alcotest.(check string)
     "rendered not-operand error"
-    "restrict: not requires a bool operand: attribute \"id\" is int64"
+    "restrict: `not` requires a bool operand: attribute \"id\" is int64"
     (Typecheck.render error)
 
 let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
@@ -1277,10 +1279,10 @@ let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
   Alcotest.(check (list string))
     "rendered"
     [
-      "restrict: not requires a bool operand: attribute \"active\" is bool?; \
-       give a default with ?? first";
-      "restrict: and requires bool operands: attribute \"active\" is bool?; \
-       give a default with ?? first";
+      "restrict: `not` requires a bool operand: attribute \"active\" is bool?; \
+       give a default with `??` first";
+      "restrict: `and` requires bool operands: attribute \"active\" is bool?; \
+       give a default with `??` first";
     ]
     [ render "not"; render "and" ]
 
@@ -1503,7 +1505,7 @@ let test_projection_duplicate_renders_with_project_prefix () =
       }
   in
   Alcotest.(check string)
-    "rendered duplicate" "project: duplicate attribute \"id\""
+    "rendered duplicate" "project: attribute \"id\" appears twice"
     (Typecheck.render error)
 
 let test_project_unknown_attribute_renders_with_project_prefix () =
@@ -1687,8 +1689,7 @@ let test_relation_literal_unknown_key_attribute_renders_the_attribute () =
   in
   Alcotest.(check string)
     "rendered unknown key attribute"
-    "relation literal: key attribute \"bogus\" is not in the type"
-    (Typecheck.render error)
+    "relation literal: unknown key attribute \"bogus\"" (Typecheck.render error)
 
 let test_requalify_over_scalar_input_reports_structured_error () =
   (* An [Expression] sits at the scalar rung. [Requalify] only makes sense
@@ -2179,7 +2180,8 @@ let test_unresolved_attribute_in_an_enclosing_row_renders_the_qualify_hint () =
   in
   Alcotest.(check string)
     "rendered qualify hint"
-    "restrict: no attribute \"email\"; qualify it to refer to an enclosing row"
+    "restrict: unknown attribute \"email\"; qualify it to refer to an \
+     enclosing row"
     (Typecheck.render error)
 
 let users_row_kind : Row.kind =
@@ -2442,7 +2444,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
   in
   Alcotest.(check string)
     "rendered kind mismatch"
-    "in: can't look for name (string) among \"user_id\" (int64)"
+    "in: can't look for `name` (string) among \"user_id\" (int64)"
     (Typecheck.render error)
 
 let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
@@ -2760,7 +2762,7 @@ let test_create_table_empty_key_unknown_attribute_renders_with_create_table_pref
   in
   Alcotest.(check string)
     "rendered unknown key attribute"
-    "create: \"widgets\": key attribute \"missing\" not in attribute list"
+    "create: \"widgets\": unknown key attribute \"missing\""
     (Typecheck.render error)
 
 let test_create_table_empty_with_duplicate_key_attribute_reports_structured_error

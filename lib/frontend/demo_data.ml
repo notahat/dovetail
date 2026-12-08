@@ -62,13 +62,13 @@ let line_indicates_error line =
 
 (* Walk the captured REPL output and raise on the first error line.
    Naming the offending line in the failure means a broken script
-   element shows up in test output as "Demo_data: error: ..." with
+   element shows up in test output as "Demo_data.run: error: ..." with
    enough detail to find the bad statement. *)
 let raise_on_script_failure buffer =
   let lines = String.split_on_char '\n' (Buffer.contents buffer) in
   match List.find_opt line_indicates_error lines with
   | None -> ()
-  | Some offending_line -> failwith ("Demo_data: " ^ offending_line)
+  | Some offending_line -> failwith ("Demo_data.run: " ^ offending_line)
 
 let run environment =
   if already_seeded environment then ()

@@ -147,25 +147,26 @@ Flagged by four of the six reviewers.
 
 ### 6. Error strings that break the `CLAUDE.md` rules (P9)
 
-- [ ] Parser tokens not in backticks: RA `expected true, false or none`,
+- [x] Parser tokens not in backticks: RA `expected true, false or none`,
   `"expected %s"`, and `%S is a reserved word` (both parsers); SQL
   `expected FROM`, `expected * or a column name`, `expected an alias after
   AS`, `LEFT JOIN isn't supported`. Update the examples in both
   `parser.mli` files to match.
-- [ ] `typecheck_error.ml`: `restrict: id is int64, which is never none ...`
+- [x] `typecheck_error.ml`: `restrict: id is int64, which is never none ...`
   doesn't quote the attribute or backtick `none`; `ordering operator < ...`
   doesn't backtick `<`; the `?? first` hint and `the left side of ?? is
   none` don't backtick `??`. The tutorial and tests lock these in.
-- [ ] `engine.ml:22,24`: `Storage.Engine:` should be `Engine.<function>:`.
+- [x] `engine.ml:22,24`: `Storage.Engine:` should be `Engine.<function>:`.
   These reach users ("the database is full"), so also soften the storage
   README's "No user-facing errors".
-- [ ] `demo_data.ml:71`: `Demo_data:` has no function name.
-- [ ] `Table.drop: %S does not exist` and `Engine.drop_map: subDB %S does
+- [x] `demo_data.ml:71`: `Demo_data:` has no function name.
+- [x] `Table.drop: %S does not exist` and `Engine.drop_map: subDB %S does
   not exist`: use "unknown".
-- [ ] `row.ml:135`: `no attribute %S; qualify it ...` should be `unknown
+- [x] `row.ml:135`: `no attribute %S; qualify it ...` should be `unknown
   attribute %S; ...`.
-- [ ] `cli.ml`: flag errors have no prefix.
-- [ ] A repeated attribute is worded five ways: `duplicate attribute %S`,
+- [ ] `cli.ml`: flag errors have no prefix. (Flags are now in backticks;
+  the prefix is a decision below.)
+- [x] A repeated attribute is worded five ways: `duplicate attribute %S`,
   `two attributes named %S`, `attribute %S appears twice`, `key attribute
   %S appears twice`, `collision on %S`. An undeclared key attribute is
   worded two ways (`is not in the type`, `not in attribute list`); both
@@ -301,6 +302,11 @@ Flagged by four of the six reviewers.
   `Table.drop`, `Engine.delete` and `Engine.drop_map` raise `invalid_arg`
   for "already exists" and "does not exist". Either switch them, or widen
   the rule to cover caller-checked state. Recommendation: widen the rule.
+- **A prefix for command-line errors.** ``unknown flag `--x` ``, ``duplicate flag
+  `--sql` `` and `multiple environment paths` print before the usage line with
+  no prefix. Options: `dovetail:` (the program, as most command-line tools
+  do), or leave them bare since the usage line follows. Recommendation:
+  `dovetail:`.
 - **`type` in code identifiers that name user syntax.**
   `Relation_type_literal`, `Row_type_literal`, `Ast.Row_type`,
   `attribute_type`, `None_needs_a_type`. Either rename to `kind` or add the

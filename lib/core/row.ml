@@ -132,7 +132,8 @@ let find_bare_in_scope ~innermost ~enclosing reference =
     && List.exists (has_attribute_named reference.name) enclosing
   then
     Error
-      (Printf.sprintf "no attribute %S; qualify it to refer to an enclosing row"
+      (Printf.sprintf
+         "unknown attribute %S; qualify it to refer to an enclosing row"
          reference.name)
   else find_at_depth ~depth:0 innermost reference
 
