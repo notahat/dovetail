@@ -132,10 +132,6 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 Each needs a choice before any code changes.
 
-- [ ] **Small modules.** Fold `Encoding` into `Row_codec`? Keep
-  `Projection.of_references` public for tests? Keep `Typecheck.error` and
-  `render` forwarding to `Typecheck_error`? Reuse `Physical.inner_row_kind` in
-  `Eval_key_lookup_join` instead of recomputing it?
 - [ ] **Unwritten rules for CLAUDE.md.** Each `Eval_<operator>` exports one
   `evaluate` taking the context, then labelled fields, then the continuation
   last. Where `open Test_helpers` goes among a test's opens.
