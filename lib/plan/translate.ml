@@ -1,5 +1,9 @@
 open Dovetail_core
 
+(* Chains steps that may find nothing: a rewrite gives up at the first step
+   that returns [None]. *)
+let ( let* ) = Option.bind
+
 (* Match a column reference against the scanned table's primary-key column.
    [table_qualifier] is the qualifier the table's columns have: its new one if
    it's renamed, or its name if not. A bare reference matches if its name is
@@ -65,6 +69,23 @@ let scanned_table (plan : Physical.t) =
    over [plan] is translated with it, to mark its subqueries. *)
 let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
 
+(* A full scan of a table with a single-column [Int64] primary key, which a
+   rewrite can look rows up in by key: the table, its new qualifier if it's
+   renamed, and the key's name. *)
+type keyed_scan = {
+  table : string;
+  new_qualifier : string option;
+  primary_key_name : string;
+}
+
+(* [plan] as a keyed scan, if it's a full scan, renamed or not, of a table
+   whose primary key is a single [Int64] column. *)
+let keyed_scan ~catalog plan =
+  let* table, new_qualifier = scanned_table plan in
+  let* kind = catalog table in
+  let* primary_key_name = single_int64_primary_key kind in
+  Some { table; new_qualifier; primary_key_name }
+
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
    against: [input]'s. *)
@@ -98,40 +119,30 @@ let filter_by ~translate_predicate ~catalog conjuncts input =
    in the [Filter], which checks it against the row found. That's correct
    even when the two keys disagree. *)
 let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
-  match scanned_table input with
-  | None -> None
-  | Some (table, new_qualifier) -> (
-      match Option.bind (catalog table) single_int64_primary_key with
-      | None -> None
-      | Some primary_key_name -> (
-          let table_qualifier = Option.value new_qualifier ~default:table in
-          let conjuncts = Expression.flatten_conjunction predicate in
-          match
-            find_first_conjunct
-              (try_primary_key_equality_literal ~table_qualifier
-                 ~primary_key_name)
-              conjuncts
-          with
-          | None -> None
-          | Some (key, residual_conjuncts) ->
-              let table_lookup = Physical.IndexLookup { table; key } in
-              let lookup =
-                match new_qualifier with
-                | None -> table_lookup
-                | Some qualifier ->
-                    Physical.Requalify { input = table_lookup; qualifier }
-              in
-              Some
-                (filter_by ~translate_predicate ~catalog residual_conjuncts
-                   lookup)))
+  let* ({ table; new_qualifier; primary_key_name } : keyed_scan) =
+    keyed_scan ~catalog input
+  in
+  let table_qualifier = Option.value new_qualifier ~default:table in
+  let* key, residual_conjuncts =
+    find_first_conjunct
+      (try_primary_key_equality_literal ~table_qualifier ~primary_key_name)
+      (Expression.flatten_conjunction predicate)
+  in
+  let table_lookup = Physical.IndexLookup { table; key } in
+  let lookup =
+    match new_qualifier with
+    | None -> table_lookup
+    | Some qualifier -> Physical.Requalify { input = table_lookup; qualifier }
+  in
+  Some (filter_by ~translate_predicate ~catalog residual_conjuncts lookup)
 
-(* True if [reference] names one of [side]'s own columns. A qualified name for
-   an enclosing row isn't one, and neither is a column of the join's other
-   side. Raises [Failure] as [Physical.kind_of] does if the catalog doesn't
-   know a table [side] reads. *)
-let side_has_column ~catalog side reference =
-  let side_kind = Physical.kind_of ~catalog side in
-  Result.is_ok (Row.find_field side_kind.row_kind reference)
+(* True if [reference] names one of the columns of a join side whose rows
+   have [row_kind]. A qualified name for an enclosing row isn't one, and
+   neither is a column of the join's other side. Forcing [row_kind] raises
+   [Failure] as [Physical.kind_of] does if the catalog doesn't know a table
+   the side reads. *)
+let has_column row_kind reference =
+  Result.is_ok (Row.find_field (Lazy.force row_kind) reference)
 
 (* A side of a join that an indexed join could use as its inner: a table with
    a single-column [Int64] primary key, the qualifier that renames it, if
@@ -159,12 +170,16 @@ let inner_candidate ~catalog (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  match scanned_table unfiltered_side with
-  | None -> None
-  | Some (table, inner_qualifier) ->
-      Option.bind (catalog table) single_int64_primary_key
-      |> Option.map (fun primary_key_name ->
-          { table; primary_key_name; inner_qualifier; inner_predicate })
+  let* ({ table; new_qualifier; primary_key_name } : keyed_scan) =
+    keyed_scan ~catalog unfiltered_side
+  in
+  Some
+    {
+      table;
+      primary_key_name;
+      inner_qualifier = new_qualifier;
+      inner_predicate;
+    }
 
 (* [candidate], unless a predicate filters it. *)
 let only_unfiltered candidate =
@@ -229,26 +244,25 @@ type indexed_join_match = {
    already translated.
 
    A candidate matches only when the probe column is one of the other
-   side's own columns, as [has_column] reports. The column could instead
+   side's own columns, whose rows have [left_row_kind] or [right_row_kind].
+   The column could instead
    belong to the inner table itself ([orders.id = orders.user_id]) or, in
    a subquery, to an enclosing row; the outer side has no value for it
    either way. *)
-let try_match_conjunct ~left ~right ~left_candidate ~right_candidate ~has_column
-    conjunct =
-  let try_candidate candidate ~outer =
-    match candidate with
-    | None -> None
-    | Some inner -> (
-        match try_join_pk_column_equality inner conjunct with
-        | Some outer_key_column when has_column outer outer_key_column ->
-            Some (inner, outer_key_column)
-        | Some _ | None -> None)
+let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
+    ~left_candidate ~right_candidate conjunct =
+  let try_candidate candidate ~outer_row_kind =
+    let* inner = candidate in
+    let* outer_key_column = try_join_pk_column_equality inner conjunct in
+    if has_column outer_row_kind outer_key_column then
+      Some (inner, outer_key_column)
+    else None
   in
-  match try_candidate right_candidate ~outer:left with
+  match try_candidate right_candidate ~outer_row_kind:left_row_kind with
   | Some (inner, outer_key_column) ->
       Some { outer = left; inner; outer_key_column; inner_position = `Right }
   | None ->
-      try_candidate left_candidate ~outer:right
+      try_candidate left_candidate ~outer_row_kind:right_row_kind
       |> Option.map (fun (inner, outer_key_column) ->
           { outer = right; inner; outer_key_column; inner_position = `Left })
 
@@ -274,11 +288,12 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
     ~predicate =
   let left_candidate = inner_candidate ~catalog left in
   let right_candidate = inner_candidate ~catalog right in
-  let has_column = side_has_column ~catalog in
+  let left_row_kind = lazy_row_kind ~catalog left in
+  let right_row_kind = lazy_row_kind ~catalog right in
   let find_match ~left_candidate ~right_candidate =
     find_first_conjunct
-      (try_match_conjunct ~left ~right ~left_candidate ~right_candidate
-         ~has_column)
+      (try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
+         ~left_candidate ~right_candidate)
       (Expression.flatten_conjunction predicate)
   in
   let unfiltered_match =
@@ -314,18 +329,18 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
       in
       Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
 
-(* Recognise [conjunct] as an equality between a column of [left] and a
-   column of [right], written either way round. Returns the left side's
+(* Recognise [conjunct] as an equality between a column of the left side,
+   whose rows have [left_row_kind], and a column of the right side, whose rows
+   have [right_row_kind], written either way round. Returns the left side's
    column, then the right side's. *)
-let try_hash_join_key ~catalog ~left ~right (conjunct : Logical.t Expression.t)
-    =
+let try_hash_join_key ~left_row_kind ~right_row_kind
+    (conjunct : Logical.t Expression.t) =
   match conjunct with
   | Compare { left = Column first; operator = Equal; right = Column second } ->
-      let belongs_to side reference = side_has_column ~catalog side reference in
-      if belongs_to left first && belongs_to right second then
+      if has_column left_row_kind first && has_column right_row_kind second then
         Some (first, second)
-      else if belongs_to left second && belongs_to right first then
-        Some (second, first)
+      else if has_column left_row_kind second && has_column right_row_kind first
+      then Some (second, first)
       else None
   | _ -> None
 
@@ -338,7 +353,9 @@ let try_hash_join_key ~catalog ~left ~right (conjunct : Logical.t Expression.t)
 let rewrite_hash_join ~translate_predicate ~catalog ~left ~right ~predicate =
   match
     find_first_conjunct
-      (try_hash_join_key ~catalog ~left ~right)
+      (try_hash_join_key
+         ~left_row_kind:(lazy_row_kind ~catalog left)
+         ~right_row_kind:(lazy_row_kind ~catalog right))
       (Expression.flatten_conjunction predicate)
   with
   | None -> None
