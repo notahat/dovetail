@@ -462,13 +462,10 @@ let rec translate ~find_table_kind (plan : Logical.t) : Physical.t =
       with
       | Some plan -> plan
       | None -> filter ~translate_predicate ~find_table_kind predicate input)
-  | Project { input; attributes } ->
+  | Project { input; entries } ->
       let input = translate ~find_table_kind input in
       Project
-        {
-          input;
-          attributes = expand_projection ~find_table_kind input attributes;
-        }
+        { input; items = expand_projection ~find_table_kind input entries }
   | Cross_product { left; right } ->
       Cross_product
         {

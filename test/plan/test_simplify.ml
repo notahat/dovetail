@@ -245,8 +245,8 @@ let test_does_not_move_a_conjunct_that_uses_an_enclosing_row () =
   check_stays "a side and the enclosing row"
     (equals users_active enclosing_active)
 
-let project attributes input : Logical.t =
-  Project { input; attributes; written_as = "project" }
+let project entries input : Logical.t =
+  Project { input; entries; written_as = "project" }
 
 let entry ?new_name qualifier name : Projection.entry =
   Item
@@ -448,7 +448,7 @@ let test_simplifies_operator_inputs () =
       Project
         {
           input;
-          attributes = projection_entries [ row_attribute_reference "id" ];
+          entries = projection_entries [ row_attribute_reference "id" ];
           written_as = "project";
         });
   check_simplifies_inside "as" (fun input ->

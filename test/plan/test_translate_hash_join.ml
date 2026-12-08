@@ -59,16 +59,13 @@ let projected_users : Logical.t =
   Project
     {
       input = Scan { table_name = "users"; written_as = "scan" };
-      attributes = projection_entries users_projection_references;
+      entries = projection_entries users_projection_references;
       written_as = "project";
     }
 
 let projected_users_translated : Physical.t =
   Project
-    {
-      input = Full_scan { table_name = "users" };
-      attributes = users_projection;
-    }
+    { input = Full_scan { table_name = "users" }; items = users_projection }
 
 (* [left | join right, on: predicate], before translation. *)
 let join_on predicate left right : Logical.t =

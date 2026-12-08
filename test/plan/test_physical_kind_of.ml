@@ -69,7 +69,7 @@ let test_project_narrows_to_named_attributes () =
     Project
       {
         input = Full_scan { table_name = "users" };
-        attributes =
+        items =
           Projection.of_references
             [ row_attribute_reference "name"; row_attribute_reference "active" ];
       }
@@ -328,7 +328,7 @@ let test_requalify_rejects_collision_on_bare_name () =
                     left = Full_scan { table_name = "users" };
                     right = Full_scan { table_name = "orders" };
                   };
-              attributes =
+              items =
                 Projection.of_references
                   [
                     qualified_row_attribute_reference ~qualifier:"users"
@@ -341,8 +341,8 @@ let test_requalify_rejects_collision_on_bare_name () =
       }
   in
   Alcotest.check_raises "Requalify collision on bare \"id\""
-    (Invalid_argument "Physical.kind_of: requalify: collision on \"id\"") (fun () ->
-      ignore (Physical.kind_of ~find_table_kind:fixture_catalog plan))
+    (Invalid_argument "Physical.kind_of: requalify: collision on \"id\"")
+    (fun () -> ignore (Physical.kind_of ~find_table_kind:fixture_catalog plan))
 
 (* A [Type_of] yields a kind, so it has no relation kind. [Lower] and
    [Typecheck] keep it out of every caller, so reaching this arm is an

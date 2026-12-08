@@ -5,7 +5,7 @@ type t =
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
   | Project of {
       input : t;
-      attributes : Projection.entry list;
+      entries : Projection.entry list;
       written_as : string;
     }
   | Cross_product of { left : t; right : t; written_as : string }
@@ -67,9 +67,9 @@ let rec format_at formatter indent plan =
         predicate;
       format_at formatter (indent + 1) input;
       format_subqueries formatter (indent + 1) predicate
-  | Project { input; attributes } ->
+  | Project { input; entries } ->
       Format.fprintf formatter "%sProject(%a)@\n" prefix
-        Projection.format_entries attributes;
+        Projection.format_entries entries;
       format_at formatter (indent + 1) input
   | Cross_product { left; right } ->
       Format.fprintf formatter "%sCross_product@\n" prefix;

@@ -59,36 +59,36 @@ val format : Format.formatter -> t -> unit
     of attribute references in their source-like form (bare [name] or qualified
     [qualifier.name]), each followed by [as new_name] when renamed. The empty
     projection renders as the empty string. Intended for EXPLAIN-style debug
-    printing -- {!Physical.format} renders a [Project] operator's [attributes]
-    parameter through this function. *)
+    printing -- {!Physical.format} renders a [Project] operator's [items]
+    through this function. *)
 
 val format_entries : Format.formatter -> entry list -> unit
 (** [format_entries formatter entries] writes [entries] as {!format} does, with
     [Every_attribute_of qualifier] written [qualifier.*]. *)
 
 val result_kind : Relation.kind -> t -> Relation.kind
-(** [result_kind input_kind attributes] is the kind of projecting [attributes]
-    from a relation of kind [input_kind].
+(** [result_kind input_kind items] is the kind of projecting [items] from a
+    relation of kind [input_kind].
 
-    Its [row_kind] is in the order requested by [attributes], each attribute
-    carrying the kind and qualifier it had in [input_kind] and its new name, if
-    any. It keeps the input's key when every key attribute is among
-    [attributes], since the projected rows are then still unique on it, and has
-    no key otherwise. A kept key names each key attribute as the result does,
-    using the first occurrence when an attribute is projected more than once.
+    Its [row_kind] is in the order requested by [items], each attribute carrying
+    the kind and qualifier it had in [input_kind] and its new name, if any. It
+    keeps the input's key when every key attribute is among [items], since the
+    projected rows are then still unique on it, and has no key otherwise. A kept
+    key names each key attribute as the result does, using the first occurrence
+    when an attribute is projected more than once.
 
-    Pre: every reference in [attributes] resolves uniquely against [input_kind].
+    Pre: every reference in [items] resolves uniquely against [input_kind].
     {!Plan.Typecheck} checks this, and also rejects a result that repeats an
     attribute; [result_kind] fails with [assert false] if a reference doesn't
     resolve. *)
 
 val project_row : Row.kind -> t -> Row.value -> Row.value
-(** [project_row input_row_kind attributes row] is [row], a row of kind
-    [input_row_kind], cut down to [attributes] in their order.
+(** [project_row input_row_kind items row] is [row], a row of kind
+    [input_row_kind], cut down to [items] in their order.
 
     Apply the first two arguments once and reuse the result for every row: the
     partial application looks each attribute up, so each row then costs only
-    [List.length attributes] array indexes.
+    [List.length items] array indexes.
 
-    Pre: as for {!result_kind}, every reference in [attributes] resolves
-    uniquely against [input_row_kind]. *)
+    Pre: as for {!result_kind}, every reference in [items] resolves uniquely
+    against [input_row_kind]. *)

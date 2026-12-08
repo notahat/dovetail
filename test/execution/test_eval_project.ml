@@ -17,7 +17,7 @@ module Storage = Dovetail_storage
    names, wrapped into unqualified {!Row.attribute_reference}s -- the test
    bodies don't need qualifiers here. *)
 let evaluate_users_project ~input_plan attribute_names =
-  let attributes =
+  let items =
     Plan.Projection.of_references
       (List.map
          (fun name : Row.attribute_reference -> { qualifier = None; name })
@@ -27,7 +27,7 @@ let evaluate_users_project ~input_plan attribute_names =
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let plan = Plan.Physical.Project { input = input_plan; attributes } in
+      let plan = Plan.Physical.Project { input = input_plan; items } in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
 
@@ -90,7 +90,7 @@ let test_project_then_filter () =
               Plan.Physical.Project
                 {
                   input = users_full_scan;
-                  attributes =
+                  items =
                     Plan.Projection.of_references
                       [
                         { qualifier = None; name = "name" };

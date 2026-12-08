@@ -24,7 +24,7 @@ type t =
   | Key_lookup of { table_name : string; key : int64 }
   | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
-  | Project of { input : t; attributes : Projection.t }
+  | Project of { input : t; items : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind
   | Row_literal of {
@@ -121,9 +121,8 @@ let rec format_at formatter indent plan =
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right;
       format_subqueries formatter (indent + 1) predicate
-  | Project { input; attributes } ->
-      Format.fprintf formatter "%sProject(%a)@\n" prefix Projection.format
-        attributes;
+  | Project { input; items } ->
+      Format.fprintf formatter "%sProject(%a)@\n" prefix Projection.format items;
       format_at formatter (indent + 1) input
   | Relation_literal { kind; rows } ->
       Format.fprintf formatter "%sRelation_literal(attributes=%s, rows=%d)@\n"
@@ -226,8 +225,8 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
   | Insert _ -> Command_result_kind.insert
-  | Project { input; attributes } ->
-      Projection.result_kind (kind_of ~find_table_kind input) attributes
+  | Project { input; items } ->
+      Projection.result_kind (kind_of ~find_table_kind input) items
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. [term_kind_of] handles a row itself,

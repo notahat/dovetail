@@ -235,7 +235,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                 Project
                   {
                     input = Scan { table_name = "users"; written_as = "scan" };
-                    attributes =
+                    entries =
                       projection_entries [ row_attribute_reference "id" ];
                     written_as = "project";
                   };
@@ -257,8 +257,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
            Physical.Project
              {
                input = Physical.Full_scan { table_name = "users" };
-               attributes =
-                 Projection.of_references [ row_attribute_reference "id" ];
+               items = Projection.of_references [ row_attribute_reference "id" ];
              };
          right = Physical.Full_scan { table_name = "orders" };
          left_join_reference = users_id_attribute;

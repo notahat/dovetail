@@ -210,8 +210,9 @@ Flagged by four of the six reviewers.
   Done: `Drop_table_unknown_table`, `Row.attribute_*_to_string`, the test
   labels and "byte order of their names". Left as they are:
   `Key_lookup_join`'s `outer`/`inner` say which side is probed, which
-  `left`/`right` wouldn't. Open: `Project`'s `attributes` field, and the
-  user-visible write-result names (`insert_count`, `created`, `dropped`).
+  `left`/`right` wouldn't. `Project`'s `attributes` field is now
+  `entries` (logical) and `items` (physical). Open: the user-visible
+  write-result names (`insert_count`, `created`, `dropped`).
 - [x] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
   environment vs database, join attribute vs key, `written_as`.
 

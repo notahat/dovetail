@@ -1295,8 +1295,7 @@ let test_project_with_unresolved_attribute_reports_structured_error () =
     Project
       {
         input = two_attribute_literal;
-        attributes =
-          projection_entries [ { qualifier = None; name = "missing" } ];
+        entries = projection_entries [ { qualifier = None; name = "missing" } ];
         written_as = "project";
       }
   in
@@ -1321,7 +1320,7 @@ let test_project_emits_one_error_per_unresolved_attribute () =
     Project
       {
         input = two_attribute_literal;
-        attributes =
+        entries =
           projection_entries
             [
               { qualifier = None; name = "id" };
@@ -1358,7 +1357,7 @@ let test_project_with_duplicate_attribute_reports_structured_error () =
     Project
       {
         input = two_attribute_literal;
-        attributes =
+        entries =
           projection_entries
             [
               { qualifier = None; name = "id" };
@@ -1387,7 +1386,7 @@ let project_orders entries : Logical.t =
   Project
     {
       input = Scan { table_name = "orders"; written_as = "scan" };
-      attributes = entries;
+      entries;
       written_as = "project";
     }
 
@@ -1448,7 +1447,7 @@ let test_project_allows_one_attribute_under_two_names () =
     Project
       {
         input = two_attribute_literal;
-        attributes =
+        entries =
           [
             Item
               { reference = { qualifier = None; name = "id" }; new_name = None };
@@ -1472,7 +1471,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
     Project
       {
         input = two_attribute_literal;
-        attributes =
+        entries =
           [
             Item
               { reference = { qualifier = None; name = "id" }; new_name = None };
@@ -1762,8 +1761,7 @@ let test_attributes_resolve_under_the_new_qualifier () =
     Project
       {
         input = Requalify { input = two_attribute_literal; qualifier = "t" };
-        attributes =
-          projection_entries [ { qualifier = Some "t"; name = "id" } ];
+        entries = projection_entries [ { qualifier = Some "t"; name = "id" } ];
         written_as = "project";
       }
   in
@@ -1903,7 +1901,7 @@ let test_project_over_scalar_input_reports_structured_error () =
     Project
       {
         input = Expression (Literal (Scalar.Int64 42L));
-        attributes = projection_entries [ { qualifier = None; name = "id" } ];
+        entries = projection_entries [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in
@@ -2331,7 +2329,7 @@ let purchases_projected name : Logical.t =
   Project
     {
       input = Scan { table_name = "purchases"; written_as = "scan" };
-      attributes =
+      entries =
         [ Item { reference = { qualifier = None; name }; new_name = None } ];
       written_as = "project";
     }
@@ -2931,13 +2929,13 @@ let test_create_table_empty_with_well_formed_kind_passes () =
       Alcotest.failf "expected no errors, got: %s"
         (String.concat " | " (List.map Typecheck.render errors))
 
-(* [users | project <attributes>], against [insert_schema]'s one-attribute
+(* [users | project <entries>], against [insert_schema]'s one-attribute
    [users]. *)
-let users_projected attributes : Logical.t =
+let users_projected entries : Logical.t =
   Project
     {
       input = Scan { table_name = "users"; written_as = "scan" };
-      attributes;
+      entries;
       written_as = "project";
     }
 
@@ -3056,7 +3054,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
     Project
       {
         input = Scan { table_name = "ghost"; written_as = "scan" };
-        attributes = projection_entries [ { qualifier = None; name = "id" } ];
+        entries = projection_entries [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
   in

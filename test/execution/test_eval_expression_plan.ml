@@ -65,7 +65,7 @@ let only_bobs_name : Plan.Physical.t =
                          ~operator:Equal
                          ~right:(expression_literal (Int64 2L));
                    };
-               attributes =
+               items =
                  Plan.Projection.of_references
                    [ row_attribute_reference "name" ];
              })))

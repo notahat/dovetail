@@ -96,7 +96,7 @@ let test_project_translates_to_physical_project () =
     Logical.Project
       {
         input = Logical.Scan { table_name = "users"; written_as = "scan" };
-        attributes = name_then_email_entries;
+        entries = name_then_email_entries;
         written_as = "project";
       }
   in
@@ -108,7 +108,7 @@ let test_project_translates_to_physical_project () =
     (Physical.Project
        {
          input = Physical.Full_scan { table_name = "users" };
-         attributes = name_then_email;
+         items = name_then_email;
        })
     physical
 
@@ -121,7 +121,7 @@ let test_project_pipeline_yields_projected_rows () =
         Logical.Project
           {
             input = Logical.Scan { table_name = "users"; written_as = "scan" };
-            attributes = name_then_email_entries;
+            entries = name_then_email_entries;
             written_as = "project";
           }
       in
@@ -419,7 +419,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
     Logical.Project
       {
         input = Logical.Scan { table_name = "orders"; written_as = "scan" };
-        attributes = [ Every_attribute_of "orders" ];
+        entries = [ Every_attribute_of "orders" ];
         written_as = "project";
       }
   in
@@ -428,7 +428,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
     (Physical.Project
        {
          input = Physical.Full_scan { table_name = "orders" };
-         attributes =
+         items =
            Projection.of_references
              (List.map Row.reference_of_attribute orders_kind.row_kind);
        })

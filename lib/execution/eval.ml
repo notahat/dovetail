@@ -82,8 +82,8 @@ let rec eval_in :
   | Nested_loop_join { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate:(Some predicate) continue
-  | Project { input; attributes } ->
-      Eval_project.evaluate ~eval_relation context ~input ~attributes continue
+  | Project { input; items } ->
+      Eval_project.evaluate ~eval_relation context ~input ~items continue
   | Relation_literal { kind; rows } ->
       Eval_relation_literal.evaluate ~kind ~rows continue
   | Relation_type_literal kind -> continue (Term.Relation_kind kind)

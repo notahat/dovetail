@@ -156,7 +156,7 @@ let test_project_renders_attributes_in_order () =
     Project
       {
         input = users_scan;
-        attributes =
+        entries =
           projection_entries
             [ row_attribute_reference "name"; row_attribute_reference "email" ];
         written_as = "project";

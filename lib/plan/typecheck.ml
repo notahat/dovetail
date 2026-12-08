@@ -188,15 +188,15 @@ let check_project ~written_as ~(input_kind : Relation.kind) entries : error list
         Projection_unmatched_qualifier { written_as; qualifier })
       (Projection.unmatched_qualifiers input_kind.row_kind entries)
   in
-  let attributes = Projection.expand input_kind.row_kind entries in
+  let items = Projection.expand input_kind.row_kind entries in
   match
     qualifier_errors
     @ check_attribute_references ~written_as ~row_kind:input_kind.row_kind
-        (Projection.references attributes)
+        (Projection.references items)
   with
   | _ :: _ as errors -> errors
   | [] ->
-      let result_kind = Projection.result_kind input_kind attributes in
+      let result_kind = Projection.result_kind input_kind items in
       check_duplicate_attributes ~written_as result_kind.row_kind
 
 (* Post-order walk: gather errors from each subtree, then add any errors
@@ -284,9 +284,9 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
             ]
       in
       input_errors @ requalify_errors
-  | Project { input; attributes; written_as } ->
+  | Project { input; entries; written_as } ->
       check_relation_input ~schema ~enclosing ~written_as input
-        (fun input_kind -> check_project ~written_as ~input_kind attributes)
+        (fun input_kind -> check_project ~written_as ~input_kind entries)
   | Restrict { input; predicate; written_as } ->
       check_relation_input ~schema ~enclosing ~written_as input
         (fun input_kind ->

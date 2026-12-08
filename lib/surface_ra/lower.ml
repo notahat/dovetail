@@ -435,7 +435,7 @@ and lower_project ~written_as arguments : Plan.Logical.t =
       Project
         {
           input = lower_relation ~written_as input;
-          attributes =
+          entries =
             List.map
               (fun attribute : Plan.Projection.entry ->
                 Item (lower_projection_item ~written_as attribute))

@@ -49,7 +49,7 @@ let test_project_renders_attributes_in_order () =
     Project
       {
         input = users_full_scan;
-        attributes =
+        items =
           Projection.of_references
             [ row_attribute_reference "name"; row_attribute_reference "email" ];
       }

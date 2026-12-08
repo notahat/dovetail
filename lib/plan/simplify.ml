@@ -50,7 +50,7 @@ let rec restrict ~schema ~predicate ~written_as (input : Logical.t) : Logical.t
         ~left ~right
   | Restrict
       {
-        input = Project { input; attributes; written_as = project_written_as };
+        input = Project { input; entries; written_as = project_written_as };
         predicate;
         written_as;
       } ->
@@ -58,9 +58,9 @@ let rec restrict ~schema ~predicate ~written_as (input : Logical.t) : Logical.t
       restrict_renaming ~schema ~predicate ~written_as
         ~references_below:
           (Projection.references
-             (Projection.expand input_kind.row_kind attributes))
+             (Projection.expand input_kind.row_kind entries))
         ~rebuild:(fun input ->
-          Logical.Project { input; attributes; written_as = project_written_as })
+          Logical.Project { input; entries; written_as = project_written_as })
         input
   (* Below the [as], the restrict would stop [Translate] using the table as an
      key lookup join's inner. It can use a key lookup either way. *)
@@ -139,8 +139,8 @@ let rec simplify ~schema (plan : Logical.t) : Logical.t =
       restrict ~schema
         ~predicate:(simplify_subqueries predicate)
         ~written_as (simplify ~schema input)
-  | Project { input; attributes; written_as } ->
-      Project { input = simplify ~schema input; attributes; written_as }
+  | Project { input; entries; written_as } ->
+      Project { input = simplify ~schema input; entries; written_as }
   | Cross_product { left; right; written_as } ->
       Cross_product
         {

@@ -135,11 +135,11 @@ type t =
           Per-pair work is the same as [Filter (Cross_product ...)].
           {!Translate} emits it for a join that can be neither an
           [Key_lookup_join] nor a [Hash_join]. *)
-  | Project of { input : t; attributes : Projection.t }
-      (** [Project { input; attributes }] yields the rows from [input] narrowed
-          to the named [attributes], in the order given. The output keeps the
-          input's key when every key attribute is among [attributes], and has
-          none otherwise; see {!Projection.result_kind}. *)
+  | Project of { input : t; items : Projection.t }
+      (** [Project { input; items }] yields the rows from [input] narrowed to
+          the attributes [items] name, in the order given. The output keeps the
+          input's key when every key attribute is among them, and has none
+          otherwise; see {!Projection.result_kind}. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] yields a relation whose row kind is
           declared up front. Each row in [rows] is a list of values in the order
@@ -258,7 +258,7 @@ val format : Format.formatter -> t -> unit
     one operator per line, with each operator's inputs indented two spaces
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses
-    ([Full_scan(table_name)], [Filter(predicate)], [Project(attributes)],
+    ([Full_scan(table_name)], [Filter(predicate)], [Project(items)],
     [Key_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=...)],
     [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with

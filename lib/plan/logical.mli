@@ -32,16 +32,16 @@ type t =
           {!Translate} has run. *)
   | Project of {
       input : t;
-      attributes : Projection.entry list;
+      entries : Projection.entry list;
       written_as : string;
     }
-      (** [Project { input; attributes; _ }] narrows [input] to the named
-          [attributes], in the order given. Mirrors π in the relational algebra.
-          An entry can stand for every attribute with a qualifier, which
-          {!Projection.expand} turns into single attributes given [input]'s
-          kind. The output keeps the input's key when every key attribute is
-          among the expanded attributes, and has none otherwise; see
-          {!Projection.result_kind}. *)
+      (** [Project { input; entries; _ }] narrows [input] to the attributes
+          [entries] name, in the order given. Mirrors π in the relational
+          algebra. An entry can stand for every attribute with a qualifier,
+          which {!Projection.expand} turns into single attributes given
+          [input]'s kind. The output keeps the input's key when every key
+          attribute is among the expanded attributes, and has none otherwise;
+          see {!Projection.result_kind}. *)
   | Cross_product of { left : t; right : t; written_as : string }
       (** [Cross_product { left; right; _ }] is the cartesian product (×) of the
           two inputs: every (left, right) row pair. The result row kind is
@@ -137,7 +137,7 @@ val format : Format.formatter -> t -> unit
     one operator per line, with each operator's inputs indented two spaces
     further than the operator itself. Operators render their constructor name
     followed by their distinguishing parameters in parentheses
-    ([Scan(table_name)], [Restrict(predicate)], [Project(attributes)],
+    ([Scan(table_name)], [Restrict(predicate)], [Project(entries)],
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
     with no parameters, such as [Cross_product], render bare. Each subquery in
     an operator's expressions follows the operator's inputs, as a [subquery:]

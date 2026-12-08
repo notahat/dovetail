@@ -68,7 +68,7 @@ let test_an_in_value_can_be_an_outer_reference () =
                 (Project
                    {
                      input = scan "orders";
-                     attributes =
+                     items =
                        Projection.of_references
                          [
                            qualified_row_attribute_reference ~qualifier:"orders"
@@ -147,7 +147,7 @@ let test_a_name_a_project_dropped_is_an_outer_reference () =
        (Project
           {
             input = Cross_product { left = scan "orders"; right = scan "users" };
-            attributes =
+            items =
               Projection.of_references
                 [
                   qualified_row_attribute_reference ~qualifier:"orders"

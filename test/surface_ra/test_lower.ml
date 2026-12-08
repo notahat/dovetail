@@ -349,7 +349,7 @@ let test_lowers_project_to_a_projection () =
     (Project
        {
          input = Scan { table_name = "users"; written_as = "scan" };
-         attributes =
+         entries =
            projection_entries
              [
                { qualifier = None; name = "name" };
@@ -370,7 +370,7 @@ let test_lowers_as_in_project_to_a_rename () =
     (Project
        {
          input = Scan { table_name = "users"; written_as = "scan" };
-         attributes =
+         entries =
            [
              Item
                {
@@ -407,7 +407,7 @@ let test_lowers_select_to_a_projection () =
     (Project
        {
          input = Scan { table_name = "users"; written_as = "scan" };
-         attributes = projection_entries [ { qualifier = None; name = "name" } ];
+         entries = projection_entries [ { qualifier = None; name = "name" } ];
          written_as = "select";
        })
     (Lower.lower (call "select" [ positional users; positional (Name "name") ]))

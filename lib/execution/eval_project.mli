@@ -12,9 +12,9 @@ val evaluate :
   eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->
   'perm Eval_context.t ->
   input:Plan.Physical.t ->
-  attributes:Plan.Projection.t ->
+  items:Plan.Projection.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval_relation context ~input ~attributes continue] evaluates
-    [input], maps each row to [attributes], and hands [continue] a
+(** [evaluate ~eval_relation context ~input ~items continue] evaluates [input],
+    maps each row to the attributes [items] name, and hands [continue] a
     [Term.Relation_value] with the projected kind. The projection is lazy. *)

@@ -98,6 +98,6 @@ let lower (ast : Ast.t) : Plan.Logical.t =
           Project
             {
               input = filtered;
-              attributes = List.map lower_select_item items;
+              entries = List.map lower_select_item items;
               written_as = "select";
             })

@@ -24,8 +24,8 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
            (Schema.find_kind schema table_name)
            ~default:empty_relation_kind)
   | Restrict { input; _ } -> Relation (derive_relation ~schema input)
-  | Project { input; attributes } ->
-      Relation (derive_projection ~schema ~input ~attributes)
+  | Project { input; entries } ->
+      Relation (derive_projection ~schema ~input ~entries)
   | Cross_product { left; right } ->
       let left_row_kind = (derive_relation ~schema left).row_kind in
       let right_row_kind = (derive_relation ~schema right).row_kind in
@@ -79,16 +79,16 @@ and derive_relation ~schema plan : Relation.kind =
    with a qualifier expands to the attributes [input] has, which may be none.
    A result attribute that repeats an earlier one's qualifier and name is
    dropped, so later lookups find each attribute exactly once. *)
-and derive_projection ~schema ~input ~attributes : Relation.kind =
+and derive_projection ~schema ~input ~entries : Relation.kind =
   let input_kind = derive_relation ~schema input in
-  let attributes = Projection.expand input_kind.row_kind attributes in
+  let items = Projection.expand input_kind.row_kind entries in
   let resolves reference =
     Result.is_ok (Row.find_attribute input_kind.row_kind reference)
   in
-  if not (List.for_all resolves (Projection.references attributes)) then
+  if not (List.for_all resolves (Projection.references items)) then
     empty_relation_kind
   else
-    let projected_kind = Projection.result_kind input_kind attributes in
+    let projected_kind = Projection.result_kind input_kind items in
     {
       projected_kind with
       row_kind =

@@ -49,8 +49,8 @@ let format_item item =
   | None -> attribute
   | Some new_name -> Printf.sprintf "%s as %s" attribute new_name
 
-let format formatter attributes =
-  let rendered = attributes |> List.map format_item |> String.concat ", " in
+let format formatter items =
+  let rendered = items |> List.map format_item |> String.concat ", " in
   Format.pp_print_string formatter rendered
 
 let format_entry = function
@@ -100,8 +100,8 @@ let surviving_refinements (input_kind : Relation.kind) resolved =
       else Some (Relation.Key (List.filter_map Fun.id result_references)))
     input_kind.refinements
 
-let result_kind (input_kind : Relation.kind) attributes : Relation.kind =
-  let resolved = List.map (resolve_item input_kind.row_kind) attributes in
+let result_kind (input_kind : Relation.kind) items : Relation.kind =
+  let resolved = List.map (resolve_item input_kind.row_kind) items in
   {
     row_kind = List.map (fun item -> item.output_attribute) resolved;
     refinements = surviving_refinements input_kind resolved;
@@ -109,9 +109,9 @@ let result_kind (input_kind : Relation.kind) attributes : Relation.kind =
 
 (* The positions are worked out before taking [row], so a partial application
    resolves the attributes once and each row only indexes into an array. *)
-let project_row input_row_kind attributes =
+let project_row input_row_kind items =
   let positions =
-    attributes
+    items
     |> List.map (fun item -> (resolve_item input_row_kind item).position)
     |> Array.of_list
   in
