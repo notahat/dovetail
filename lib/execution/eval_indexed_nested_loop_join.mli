@@ -3,16 +3,17 @@
     Streams the outer sub-plan and probes the inner table's storage once per
     outer row, joining on the inner's key. An optional qualifier renames the
     inner, and an optional predicate filters the inner rows the probes find. The
-    outer sub-plan is evaluated through the [eval_relation] recursor handed in
-    by {!Eval}, and the predicate's subqueries through [eval_subquery]. Out of
-    scope: joins not keyed on the inner's key — those are [Nested_loop_join]. *)
+    outer sub-plan is evaluated through the [eval_relation] sub-plan evaluator
+    handed in by {!Eval}, and the predicate's subqueries through
+    [eval_subquery]. Out of scope: joins not keyed on the inner's key — those
+    are [Nested_loop_join]. *)
 
 module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :
-  eval_relation:('perm, 'a) Eval_recurse.eval_relation ->
-  eval_subquery:Eval_recurse.eval_subquery ->
+  eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->
+  eval_subquery:Sub_plan_evaluator.eval_subquery ->
   'perm Eval_context.t ->
   outer:Plan.Physical.t ->
   inner_table_name:string ->

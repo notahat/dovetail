@@ -9,14 +9,14 @@
     are torn down and the relation is no longer usable.
 
     Operators implement their part of the pipeline by nesting continuations:
-    each operator opens its inputs through the recursor this module hands it,
-    composes a transformed relation in the innermost callback, and hands the
-    result to its own [continue] wrapped as [Term.Relation_value]. Linear
-    pipelines (Full_scan / Filter / Project) stream end-to-end at O(1) memory
-    per cursor. Joins stream their left input. A nested loop join or cross
-    product holds all of its right input in memory, because it reads it once per
-    left row, and a hash join holds its right input in a hash table. An indexed
-    join holds nothing: it looks up each inner row as it needs it. *)
+    each operator opens its inputs through the sub-plan evaluator this module
+    hands it, composes a transformed relation in the innermost callback, and
+    hands the result to its own [continue] wrapped as [Term.Relation_value].
+    Linear pipelines (Full_scan / Filter / Project) stream end-to-end at O(1)
+    memory per cursor. Joins stream their left input. A nested loop join or
+    cross product holds all of its right input in memory, because it reads it
+    once per left row, and a hash join holds its right input in a hash table. An
+    indexed join holds nothing: it looks up each inner row as it needs it. *)
 
 open Dovetail_core
 module Storage := Dovetail_storage

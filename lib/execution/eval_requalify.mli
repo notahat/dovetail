@@ -2,8 +2,8 @@
 
     Replaces the table qualifier of every attribute of its input, whether that
     input is a relation or a single row. It evaluates its input through the
-    [eval] recursor handed in by {!Eval} — the full-term form, since it must
-    handle both the relation and row arms. Out of scope: deciding when
+    [eval] sub-plan evaluator handed in by {!Eval} — the full-term form, since
+    it must handle both the relation and row arms. Out of scope: deciding when
     qualifiers are needed; this operator only applies the one it is given. *)
 
 module Plan := Dovetail_plan
@@ -25,7 +25,7 @@ val requalify_relation_kind : qualifier:string -> Relation.kind -> Relation.kind
     table's name. Has the same precondition as {!requalify_row_kind}. *)
 
 val evaluate :
-  eval:('perm, 'a) Eval_recurse.eval ->
+  eval:('perm, 'a) Sub_plan_evaluator.eval ->
   'perm Eval_context.t ->
   input:Plan.Physical.t ->
   qualifier:string ->

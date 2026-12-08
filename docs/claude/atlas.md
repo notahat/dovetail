@@ -65,8 +65,8 @@ Execution modules that aren't operators: `table_access.ml` (reading tables,
 counting rows read and lookups), `eval_context.ml` (the state for one run of a
 plan), `work_counts.ml`, `row_writer.ml` (writing rows for insert and create),
 `subquery_values.ml`, `continuation_syntax.ml` (the `let*` that flattens CPS
-code) and `eval_recurse.ml` (**misnamed**: it holds the CPS recursor types
-only; there is no `Recurse` operator).
+code) and `sub_plan_evaluator.ml` (the callback types an operator uses to
+evaluate its sub-plans).
 
 **Optimizer:** `Plan.Simplify` rearranges the logical plan so that more of it
 has the shapes `Plan.Translate` rewrites, then `Translate` picks physical

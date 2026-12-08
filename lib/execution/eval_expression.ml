@@ -72,8 +72,9 @@ let resolve_in ~(runs : Plan.Physical.runs) ~read_value run_in_row =
    every [And] / [Or] / [Not] operand has kind [Bool]. The [assert
    false] arms below mark places where Typecheck's guarantees keep
    bad cases from reaching the closure. *)
-let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
-    row_kind : Plan.Physical.expression -> Row.value -> Scalar.value =
+let rec resolve_value ~(eval_subquery : Sub_plan_evaluator.eval_subquery)
+    ~enclosing row_kind : Plan.Physical.expression -> Row.value -> Scalar.value
+    =
  fun expression ->
   let resolve_value = resolve_value ~eval_subquery ~enclosing row_kind in
   (* Run the subquery [plan] with [row] as its innermost enclosing row, so

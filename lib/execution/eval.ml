@@ -18,10 +18,10 @@ module Plan = Dovetail_plan
 let rec eval_in :
     'perm 'a.
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
-    ('perm, 'a) Eval_recurse.eval =
+    ('perm, 'a) Sub_plan_evaluator.eval =
  fun ~write_transaction context plan continue ->
   let eval_relation = eval_relation_in ~write_transaction in
-  let eval_subquery : Eval_recurse.eval_subquery =
+  let eval_subquery : Sub_plan_evaluator.eval_subquery =
     {
       eval_subquery =
         (fun ~enclosing subquery continue ->
@@ -102,7 +102,7 @@ let rec eval_in :
 and eval_relation_in :
     'perm 'a.
     write_transaction:[ `Read | `Write ] Storage.Engine.transaction option ->
-    ('perm, 'a) Eval_recurse.eval_relation =
+    ('perm, 'a) Sub_plan_evaluator.eval_relation =
  fun ~write_transaction context plan continue ->
   eval_in ~write_transaction context plan (function
     | Term.Relation_value relation -> continue relation

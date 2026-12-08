@@ -4,8 +4,8 @@
     read once into a hash table keyed on its key attribute's values, then the
     left side streams through, and each left row is paired only with the right
     rows whose key equals its own. A nested loop would pair it with every right
-    row. Both sub-plans are evaluated through the [eval_relation] recursor
-    handed in by {!Eval}.
+    row. Both sub-plans are evaluated through the [eval_relation] sub-plan
+    evaluator handed in by {!Eval}.
 
     Out of scope: any condition other than the key equality, which
     {!Plan.Translate} leaves in a [Filter] above the join. *)
@@ -14,7 +14,7 @@ module Plan := Dovetail_plan
 open Dovetail_core
 
 val evaluate :
-  eval_relation:('perm, 'a) Eval_recurse.eval_relation ->
+  eval_relation:('perm, 'a) Sub_plan_evaluator.eval_relation ->
   'perm Eval_context.t ->
   left:Plan.Physical.t ->
   right:Plan.Physical.t ->

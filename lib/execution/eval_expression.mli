@@ -17,7 +17,7 @@ module Plan := Dovetail_plan
 open Dovetail_core
 
 val resolve :
-  eval_subquery:Eval_recurse.eval_subquery ->
+  eval_subquery:Sub_plan_evaluator.eval_subquery ->
   enclosing:Row.t list ->
   Row.kind ->
   Plan.Physical.expression ->
@@ -64,7 +64,7 @@ val resolve :
     reaches it. *)
 
 val evaluate :
-  eval_subquery:Eval_recurse.eval_subquery ->
+  eval_subquery:Sub_plan_evaluator.eval_subquery ->
   Plan.Physical.expression ->
   Scalar.value
 (** [evaluate ~eval_subquery expression] is the value of [expression] outside

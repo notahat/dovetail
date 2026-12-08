@@ -11,7 +11,7 @@ module Plan = Dovetail_plan
 open Dovetail_core
 
 (* A subquery runner for expressions that hold no subqueries. *)
-let no_subqueries : Eval_recurse.eval_subquery =
+let no_subqueries : Sub_plan_evaluator.eval_subquery =
   {
     eval_subquery =
       (fun ~enclosing:_ _plan _continue -> Alcotest.fail "unexpected subquery");
@@ -20,7 +20,7 @@ let no_subqueries : Eval_recurse.eval_subquery =
 (* A stand-in for [Eval] that runs a subquery by handing its continuation the
    rows [rows_for] gives for the enclosing rows, so a test can see which rows
    the subquery runs inside. *)
-let eval_subquery_returning rows_for : Eval_recurse.eval_subquery =
+let eval_subquery_returning rows_for : Sub_plan_evaluator.eval_subquery =
   {
     eval_subquery =
       (fun ~enclosing _plan continue ->
@@ -567,7 +567,7 @@ let test_only_fails_on_no_rows () =
 let counting_eval_subquery rows_for =
   let run_count = ref 0 in
   let returning = eval_subquery_returning rows_for in
-  let counting : Eval_recurse.eval_subquery =
+  let counting : Sub_plan_evaluator.eval_subquery =
     {
       eval_subquery =
         (fun ~enclosing plan continue ->

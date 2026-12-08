@@ -10,8 +10,8 @@
     subquery's work counts towards the whole query's.
 
     An operator's details don't belong here, and neither do the functions that
-    run other plans (see {!Eval_recurse}). Passing those separately keeps it
-    clear from an operator's signature whether it runs other plans. *)
+    run other plans (see {!Sub_plan_evaluator}). Passing those separately keeps
+    it clear from an operator's signature whether it runs other plans. *)
 
 open Dovetail_core
 module Storage := Dovetail_storage
