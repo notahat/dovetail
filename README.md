@@ -43,6 +43,23 @@ Press **Ctrl-D** to leave the REPL. Each run starts fresh: you get the demo
 tables again, and any tables you made are gone. Add `-v dovetail-data:/data`
 if you want your own data to persist between runs.
 
+## Build from source
+
+On Linux, Dovetail needs OCaml 5.5 with opam, and the LMDB C library
+(`liblmdb-dev` and `pkg-config` on Debian or Ubuntu). From a clone:
+
+```sh
+opam install . --deps-only --with-test
+dune build
+dune test
+./dovetail --demo-data
+```
+
+`./dovetail` runs the built binary without building it first, so run
+`dune build` after a change, or keep `dune build -w` running. It keeps its
+data in `dovetail-data/` unless you pass another directory. The container
+the author develops in is described in [`dev/README.md`](dev/README.md).
+
 ## A 30-second taste
 
 With the demo tables loaded, ask the RA REPL for each user's name and whether
