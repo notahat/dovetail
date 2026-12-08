@@ -178,7 +178,7 @@ let prepare_or_fail environment transaction logical =
 let lower_sql_query query =
   match Surface_sql.Parser.parse query with
   | Ok ast -> Surface_sql.Lower.lower ast
-  | Error message -> Alcotest.failf "parse failed: %s" message
+  | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
 
 (* Run the lowered plan [logical] through the rest of the read pipeline against
    the standard fixture, handing [continue] the term it evaluates to. The work
@@ -257,9 +257,7 @@ let with_query_failure ~label ~expected query =
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let logical = lower_query query in
       Alcotest.check_raises label expected (fun () ->
-          let physical =
-            prepare_or_fail environment transaction logical
-          in
+          let physical = prepare_or_fail environment transaction logical in
           Execution.Eval.eval_read environment transaction physical
             (fun _term -> ())))
 

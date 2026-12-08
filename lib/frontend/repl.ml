@@ -34,8 +34,7 @@ let prompt_for = function `Ra -> "> " | `Sql -> "sql> "
 
 (* Parse [line] with [parse], then lower the resulting AST with [lower].
    The two stages fail differently: [parse] returns an [Error] for a syntax
-   error, with the offset where it failed when the surface's parser knows
-   it, while [lower] raises [Failure] for a validation error the grammar
+   error, with the offset where it failed, while [lower] raises [Failure] for a validation error the grammar
    can't catch (e.g. a relation literal whose row arity doesn't match its
    declared type). Both are user-reachable, so the failed stage is tagged so
    the caller can label the two kinds distinctly. *)
@@ -47,22 +46,22 @@ let parse_then_lower parse lower line =
 
 (* Parse and lower [line] with the chosen surface's pair. The two surfaces
    have distinct ASTs but lower to the same {!Plan.Logical.t}, so the [Ok]
-   type unifies here even though the parse/lower pair differs by surface.
-   Only the RA parser reports where an error is. *)
+   type unifies here even though the parse/lower pair differs by surface. *)
 let parse_and_lower surface line =
   match surface with
   | `Ra ->
       let parse line =
         Result.map_error
           (fun ({ message; offset } : Surface_ra.Parser.error) ->
-            (message, Some offset))
+            (message, offset))
           (Surface_ra.Parser.parse line)
       in
       parse_then_lower parse Surface_ra.Lower.lower line
   | `Sql ->
       let parse line =
         Result.map_error
-          (fun message -> (message, None))
+          (fun ({ message; offset } : Surface_sql.Parser.error) ->
+            (message, offset))
           (Surface_sql.Parser.parse line)
       in
       parse_then_lower parse Surface_sql.Lower.lower line
@@ -162,17 +161,15 @@ let evaluate_and_print session logical_plan =
 (* Process one query, which may span lines: parse and lower with the
    session's surface, then evaluate and print. Parse, lowering, and eval
    errors all land in the session's output as a [parse error: ...] or
-   [error: ...] line, and a parse error with an offset is followed by the
-   line it's on, pointing at it. Nothing is raised, so the read loop
+   [error: ...] line, and a parse error is followed by the line it's on,
+   pointing at it. Nothing is raised, so the read loop
    survives any single bad query. *)
 let process_query session query =
   let { output; surface; _ } = session in
   match parse_and_lower surface query with
   | Error (`Parse (message, offset)) ->
       Format.fprintf output "parse error: %s@\n" message;
-      Option.iter
-        (fun offset -> Error_pointer.format output ~input:query ~offset)
-        offset;
+      Error_pointer.format output ~input:query ~offset;
       Format.pp_print_flush output ()
   | Error (`Lower message) -> Format.fprintf output "error: %s@." message
   | Ok logical_plan -> evaluate_and_print session logical_plan

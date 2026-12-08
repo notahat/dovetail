@@ -9,7 +9,7 @@
 open Angstrom
 open Dovetail_core
 
-type error = string
+type error = { message : string; offset : int }
 
 let is_letter character =
   (character >= 'a' && character <= 'z')
@@ -347,7 +347,7 @@ let parse input =
       in
       match continue buffer ~off:0 ~len:(String.length input) Complete with
       | Done (_, ast) -> Ok ast
-      | Fail (_, _, message) -> Error message
+      | Fail (offset, _, message) -> Error { message; offset }
       | Partial _ ->
           (* Marked [Complete], angstrom never asks for more input. *)
           assert false)

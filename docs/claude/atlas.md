@@ -212,7 +212,7 @@ catalog `Relation.kind` and row values (`Scalar.value list`).
 | Work counts after the result (`--show-physical`) | `Repl.print_result`, `Execution.Work_counts.format` |
 | Headings with the `--show-*` flags; bold and colour on a terminal | `Heading.print`, `Heading.enable_styling` (`frontend/heading.ml`); `bin/main.ml` checks whether stdout is a terminal |
 | RA result printer (relation literals) | `Surface_ra.Printer.format` (`surface_ra/printer.ml`) |
-| Parse error caret under the failing column (RA only) | `Error_pointer.format` (`frontend/error_pointer.ml`); offset from `Surface_ra.Parser.error` |
+| Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.ml`); offset from `Surface_ra.Parser.error` or `Surface_sql.Parser.error` |
 | Whether an RA query needs another line (lexical bracket count, trailing `\|` or `,`) | `Multi_line.is_unfinished_ra` (`frontend/multi_line.ml`) |
 | Whether a SQL statement needs another line (no `;` at the end, outside a string) | `Multi_line.is_unfinished_sql` (`frontend/multi_line.ml`) |
 | psql-style aligned table renderer | `Sql_table.format` (`frontend/sql_table.ml`) — does not round-trip |

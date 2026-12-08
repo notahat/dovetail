@@ -334,6 +334,11 @@ let test_sql_parse_error_continues_loop () =
   check_contains "sql parse error" output "parse error";
   check_contains "loop continues after sql parse error" output "Alice"
 
+let test_sql_parse_error_points_at_the_failing_column () =
+  let output = run_with_input ~surface:`Sql [ "SELECT * users;" ] in
+  check_contains "pointer" output
+    "parse error: expected FROM\n  SELECT * users;\n           ^\n"
+
 (* A SQL query against a missing table reaches eval and reports the same
    [error:] the RA surface would, then the loop continues. *)
 let test_sql_eval_error_continues_loop () =
@@ -1084,6 +1089,8 @@ let () =
             test_ra_session_keeps_the_default_prompt;
           Alcotest.test_case "loop continues after a SQL parse error" `Quick
             test_sql_parse_error_continues_loop;
+          Alcotest.test_case "a SQL parse error points at the failing column"
+            `Quick test_sql_parse_error_points_at_the_failing_column;
           Alcotest.test_case "loop continues after a SQL eval error" `Quick
             test_sql_eval_error_continues_loop;
           Alcotest.test_case "atable name prints all five rows" `Quick

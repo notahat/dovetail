@@ -12,14 +12,14 @@ let parses input expected_ast =
       Alcotest.(check ast_testable)
         (Printf.sprintf "%S parses" input)
         expected_ast actual_ast
-  | Error message ->
+  | Error { message; _ } ->
       Alcotest.failf "expected %S to parse but got error: %s" input message
 
 (* Check that the parser rejects [input] with [expected_message]. *)
 let rejects input ~message:expected_message =
   match Parser.parse input with
   | Ok _ -> Alcotest.failf "expected %S to be rejected, but it parsed" input
-  | Error actual_message ->
+  | Error { message = actual_message; _ } ->
       Alcotest.(check string)
         (Printf.sprintf "%S's error" input)
         expected_message actual_message

@@ -24,12 +24,13 @@
     anything else (extra tokens after the statement, a malformed identifier,
     empty input) is rejected.
 
-    An error is a message naming what the parser expected or found, such as
-    [expected FROM] or [unexpected ';']. Unlike the relational-algebra parser's
-    error, it doesn't say where in the input the problem is. *)
+    An error names what the parser expected or found, such as [expected FROM] or
+    [unexpected ';'], and where in the input that was. *)
 
-type error = string
-(** A message describing why the input didn't parse. *)
+type error = { message : string; offset : int }
+(** A parse error. [message] names the first thing that went wrong. [offset] is
+    the byte offset into the input where parsing failed, counting from 0. It is
+    the input's length when the input ended too soon. *)
 
 val parse : string -> (Ast.t, error) result
 (** [parse input] parses [input] as a complete SQL statement. A single trailing
