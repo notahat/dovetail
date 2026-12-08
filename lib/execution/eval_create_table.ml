@@ -8,7 +8,7 @@ open Dovetail_core
 let create_new_table ({ environment; transaction; _ } : _ Eval_context.t)
     ~table_name source_kind =
   let target_kind =
-    Eval_requalify.requalify_relation_kind ~qualifier:table_name source_kind
+    Requalified_kind.of_relation_kind ~qualifier:table_name source_kind
   in
   Storage.Table.create environment transaction ~table_name target_kind
 

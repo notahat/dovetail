@@ -21,8 +21,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
   let inner_row_kind =
     match inner_qualifier with
     | None -> table_row_kind
-    | Some qualifier ->
-        Eval_requalify.requalify_row_kind ~qualifier table_row_kind
+    | Some qualifier -> Requalified_kind.of_row_kind ~qualifier table_row_kind
   in
   let satisfies_inner_predicate =
     match inner_predicate with
