@@ -19,8 +19,9 @@
     Currently a table's primary key is a single [int64] column, the one key
     shape {!Row_codec} supports.
 
-    Kinds are stored with [Marshal], which is accepted for now and will be
-    revisited alongside composite-key encoding. Two consequences follow:
+    Kinds and row values are stored with [Marshal], which is accepted for now
+    and will be revisited alongside composite-key encoding. Two consequences
+    follow:
 
     - The on-disk bytes are tied to the OCaml version that wrote them. An
       environment written by one compiler is not guaranteed to read back under

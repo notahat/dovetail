@@ -20,7 +20,8 @@ surface's parser builds on it, so the two report errors the same way.
 
 ## Where it sits
 
-Uses only the `angstrom` parsing package. Used by `surface_ra` and
+Uses no other Dovetail library: only the `angstrom` parsing package, and
+`bigstringaf` to hand angstrom the query. Used by `surface_ra` and
 `surface_sql`, and by `frontend`, which reads their errors. For what each
 library may depend on, and why, see
 [`docs/claude/layering.md`](../../docs/claude/layering.md).

@@ -50,8 +50,8 @@ val format_field_name : field -> string
 val kind_of_fields : (column_reference * Scalar.value) list -> kind
 (** [kind_of_fields fields] is the kind of a row literal with [fields], each a
     reference paired with its value. Each field takes its reference's name and
-    qualifier and its value's scalar kind, so [(id = 1)] yields a field with
-    [qualifier = None] and [(users.id = 1)] one with [qualifier = Some "users"].
+    qualifier and its value's scalar kind, so [{id: 1}] yields a field with
+    [qualifier = None] and [{users.id: 1}] one with [qualifier = Some "users"].
 
     A [none] value has no kind of its own, and a row literal has nothing else to
     give it one, so its field gets [Optional Bool] as a stand-in. The stand-in

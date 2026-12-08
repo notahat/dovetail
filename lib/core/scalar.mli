@@ -10,13 +10,12 @@
     every realistic call site; the rare ambiguous position (a bare constructor
     in a list or tuple with no surrounding type) needs an annotation.
 
-    {!format} is the canonical source-like renderer: bare digits for [Int64],
-    double-quoted text (no escape) for [String], lowercase keywords for [Bool].
-    It is intended for output where the value's boundary needs to be visible --
-    pretty-printed expressions, error messages, test failure diffs. The SQL
-    surface's table renderer ([Frontend.Sql_table]) chooses bare strings (no
-    quotes) for cell display instead; that is a presentational decision specific
-    to the table view and deliberately diverges from this canonical form. *)
+    {!format} renders a value for diagnostic output where its boundary needs to
+    be visible: printed plans, error messages and test failure diffs. It does
+    not escape quotes, so its output is not always valid input. Query results
+    print elsewhere: the RA printer ([Surface_ra.Printer]) writes literals that
+    paste back as input, and the SQL table ([Frontend.Sql_table]) shows strings
+    without quotes. *)
 
 (** The static kind of a value, used in schemas to declare the type of a column.
     [Optional kind] is a [kind] whose value may be missing, written [T?] at the

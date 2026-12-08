@@ -46,8 +46,7 @@ type t =
       (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the
           two inputs: every (left, right) row pair. The result schema is
           [left]'s fields followed by [right]'s, with qualifiers preserved. The
-          output [primary_key] is empty: derived relations currently don't carry
-          PK information. *)
+          output has no key. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] is a relation given directly by its
           contents, with the row kind declared up front. Each row in [rows] is a
@@ -88,8 +87,8 @@ type t =
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           its storage. A leaf operator with no input. Reports [`Write] from
-          {!required_access}. Yields a one-row relation
-          [(dropped: string) { (dropped = table_name) }]. *)
+          {!required_access}. Yields a one-row relation whose one attribute,
+          [dropped], holds [table_name]. *)
   | Create_table of { table_name : string; source : t }
       (** [Create_table { table_name; source }] creates a table named
           [table_name]. [source] yields either a relation type, which creates an
@@ -97,8 +96,8 @@ type t =
           type seeded with its rows in the same write transaction. Either way
           typecheck works out and checks the new table's type before anything
           runs. Reports [`Write] from {!required_access} (and recurses into
-          [source]'s access). Yields a one-row relation
-          [(created: string) { (created = table_name) }]. *)
+          [source]'s access). Yields a one-row relation whose one attribute,
+          [created], holds [table_name]. *)
   | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
       (** [Row_literal { fields }] is a pipeline whose source is a literal row,
           with no scan or storage involved. [fields] carries the row's bindings
