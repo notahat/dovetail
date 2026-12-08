@@ -32,7 +32,7 @@ let option_flags =
 
 let usage ~program_name =
   let flags = help_flag :: List.map fst option_flags in
-  Printf.sprintf "usage: %s %s [environment-path]" program_name
+  Printf.sprintf "usage: %s %s [database-directory]" program_name
     (String.concat " " (List.map (Printf.sprintf "[%s]") flags))
 
 let parse arguments =
@@ -48,7 +48,7 @@ let parse arguments =
         | None when String.starts_with ~prefix:"-" argument ->
             Error (Printf.sprintf "dovetail: unknown flag `%s`" argument)
         | None when is_path_given ->
-            Error "dovetail: multiple environment paths"
+            Error "dovetail: multiple database directories"
         | None ->
             walk
               { options with environment_path = argument }

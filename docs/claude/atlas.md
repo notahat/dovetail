@@ -130,7 +130,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Concept | Symbol (file) |
 |---|---|
 | Executable entry point | `bin/main.ml` |
-| CLI options, `--help`, usage line, default environment path | `Cli` (`frontend/cli.ml`) |
+| CLI options, `--help`, usage line, default database directory | `Cli` (`frontend/cli.ml`) |
 | REPL loop and orchestration | `Repl.run`, `Repl.process_query` (`frontend/repl.ml`); see flow-spine |
 | Reading a query that spans lines | `Repl.read_rest_of_query`; `Multi_line.is_unfinished_ra` / `is_unfinished_sql` (`frontend/multi_line.ml`) |
 | Result rendering choice (SQL table vs RA literal) | `Repl.format_term` |

@@ -300,7 +300,7 @@ besides the library under test and core that a test opens.
   it from there; there is no project-local copy. The empirical
   findings behind the script are in the skill's
   `references/dune-watcher.md`.
-- **Running the binary.** `./dovetail [--demo-data] [<env-path>]` execs
+- **Running the binary.** `./dovetail [--demo-data] [<database-directory>]` execs
   the prebuilt artifact and is safe to run while the watcher is up
   (the wrapper does not invoke `dune exec`, so there is no lock
   collision; the watcher keeps the artifact fresh).

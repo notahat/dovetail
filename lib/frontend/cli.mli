@@ -2,7 +2,7 @@
 
     The grammar is small enough that a hand-rolled walker is clearer than a CLI
     library dependency: a handful of boolean flags that may appear in any
-    position, and an optional positional environment path. A repeated flag, an
+    position, and an optional positional database directory. A repeated flag, an
     unknown one, or a second positional path is a usage error. Any argument
     starting with [-] is taken as a flag, so a path that starts with one is
     written [./-name]. *)
@@ -14,8 +14,8 @@ type options = {
   surface : Repl.surface;
   environment_path : string;
 }
-(** Parsed argument set. [environment_path] is the directory the LMDB
-    environment lives in; it defaults to {!default_environment_path} when no
+(** Parsed argument set. [environment_path] is the database directory, where the
+    LMDB environment lives; it defaults to {!default_environment_path} when no
     positional argument is given. [show_logical] becomes [true] only when
     [--show-logical] appears in the argument list; [show_physical] mirrors that
     for [--show-physical]. [demo_data] becomes [true] only when [--demo-data]
@@ -30,7 +30,7 @@ val default_environment_path : string
 
 val usage : program_name:string -> string
 (** [usage ~program_name] is the one-line usage message naming every flag, as in
-    [usage: dovetail [--help] [--show-logical] ... [environment-path]].
+    [usage: dovetail [--help] [--show-logical] ... [database-directory]].
     [program_name] is how the binary was invoked, [argv.(0)]. No trailing
     newline. *)
 
@@ -44,6 +44,6 @@ val parse : string list -> (options, string) result
 (** [parse arguments] walks [arguments] -- the argv list with the program name
     already stripped -- and returns either the parsed {!options} or a short
     error string naming the offending input: [dovetail: duplicate flag `--sql`],
-    [dovetail: unknown flag `--x`] or [dovetail: multiple environment paths].
+    [dovetail: unknown flag `--x`] or [dovetail: multiple database directories].
     The caller is responsible for rendering the usage message and choosing the
     exit code; this module only decides what the arguments mean. *)

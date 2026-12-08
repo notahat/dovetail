@@ -47,10 +47,12 @@ the wrong stage's name finds nothing.
   schema, `Schema.t`, not a kind. Helpers named after the word
   (`Plan_kind`, `Command_result_kind`, `Physical.kind_of`,
   `Physical.term_kind_of`) work out one of these.
-- **`environment`** — the LMDB handle / the on-disk database directory
-  (`Engine.environment`), *and* the CLI positional argument that
-  names that directory (`Cli.default_environment_path`). Not an OCaml
-  variable environment, not a shell env.
+- **`environment` vs database** — the same thing on two sides of the wall,
+  like `kind` and `type`. In code it is the `environment`, LMDB's word: the
+  handle `Engine.environment`, and `Cli.options.environment_path`, the
+  directory it lives in. Anything a user reads calls it a *database*, and the
+  path its *database directory* (`[database-directory]` in the usage line).
+  Not an OCaml variable environment, not a shell env.
 
 - **`none` / `None`** — the missing value, `Scalar.None`, written `none` in
   RA, which fits any optional kind (`Scalar.Optional`, `T?` at the surface).

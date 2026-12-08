@@ -191,7 +191,7 @@ Flagged by four of the six reviewers.
   misstates when the qualifier is set.
 - [x] "subDB", "sub-database" and "map" for one LMDB thing; "sub-database"
   reaches a user error in `Table.find`.
-- [ ] "environment", "database" and "directory" for the user's data store
+- [x] "environment", "database" and "directory" for the user's data store
   (`cli.ml`, `bin/main.ml`, `Engine`, README).
 - [ ] "pipeline" means the RA `|` chain, the query stages, and eval's
   streaming. `logical.mli` says "a pipeline's root" where `physical.mli`
@@ -208,7 +208,8 @@ Flagged by four of the six reviewers.
   strings while every other `format` is a printer; `env` in two test
   labels; "catalog cursor order" vs "byte-sorted by table name".
 - [ ] Glossary gaps: heading, pipeline, refinement, sub-plan vs subquery,
-  environment vs database. (Join attribute vs key and `written_as` are done.)
+  environment vs database. (Join attribute vs key, `written_as` and
+  environment vs database are done.)
 
 ### 8. Placement and modules (P3, P7)
 

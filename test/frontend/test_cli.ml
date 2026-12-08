@@ -89,7 +89,7 @@ let test_duplicate_flag_is_rejected () =
     [ "--show-physical"; "--show-physical" ]
 
 let test_multiple_paths_are_rejected () =
-  check_parse_error ~label:"two paths" "dovetail: multiple environment paths"
+  check_parse_error ~label:"two paths" "dovetail: multiple database directories"
     [ "/tmp/one"; "/tmp/two" ]
 
 let test_demo_data_alone_sets_the_flag () =
@@ -201,7 +201,7 @@ let test_usage_names_every_flag_and_the_path () =
   Alcotest.(check string)
     "usage"
     "usage: dovetail [--help] [--show-logical] [--show-physical] [--demo-data] \
-     [--sql] [environment-path]"
+     [--sql] [database-directory]"
     (Cli.usage ~program_name:"dovetail")
 
 let () =
