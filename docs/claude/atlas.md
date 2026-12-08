@@ -81,7 +81,7 @@ listing the table names). **No `Join`** — a join is
 | `IndexLookup {table; key}` | `eval_index_lookup.ml` | single-row int64 PK point lookup |
 | `Filter` | `eval_filter.ml` | lowered `Restrict` |
 | `Project` | `eval_project.ml` | |
-| `CrossProduct` | `eval_cross_product.ml` | |
+| `CrossProduct` | `eval_nested_loop_join.ml`, with no predicate | |
 | `NestedLoopJoin` | `eval_nested_loop_join.ml` | predicate-carrying fallback join |
 | `HashJoin` | `eval_hash_join.ml` | hashes the right side on its key column, streams the left |
 | `IndexedNestedLoopJoin` | `eval_indexed_nested_loop_join.ml` | probes inner PK index per outer row; optional `inner_qualifier` renames the inner, and optional `inner_predicate` filters the inner rows found |

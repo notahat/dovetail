@@ -46,7 +46,8 @@ let rec eval_in :
         ~eval:(eval_in ~write_transaction)
         (require_write_context ()) ~table_name ~source continue
   | CrossProduct { left; right } ->
-      Eval_cross_product.evaluate ~eval_relation context ~left ~right continue
+      Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
+        ~right ~predicate:None continue
   | Drop_table { table_name } ->
       Eval_drop_table.evaluate (require_write_context ()) ~table_name continue
   | Expression expression ->
@@ -80,7 +81,7 @@ let rec eval_in :
         (require_write_context ()) ~table_name:table ~source continue
   | NestedLoopJoin { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
-        ~right ~predicate continue
+        ~right ~predicate:(Some predicate) continue
   | Project { input; columns } ->
       Eval_project.evaluate ~eval_relation context ~input ~columns continue
   | Relation_literal { kind; rows } ->

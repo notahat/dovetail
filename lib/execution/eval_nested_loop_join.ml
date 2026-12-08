@@ -1,10 +1,12 @@
 open Dovetail_core
 open Continuation_syntax
 
-(* Same shape as [Eval_cross_product] -- left and right sequenced via
-   [let*], right side materialised -- with the predicate resolved against
-   the combined row kind and evaluated per (left, right) pair before the
-   combined row is emitted. *)
+(* Sequence the left scope and then the right scope via [let*]; the body
+   below runs inside both. The right side is materialised via [List.of_seq]
+   because the outer loop over left rows re-iterates it, and a one-shot
+   streaming seq can't be replayed. The predicate, if there is one, is
+   resolved against the combined row kind and evaluated per (left, right)
+   pair before the combined row is emitted. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~left
     ~right ~predicate continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
@@ -19,8 +21,11 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~left
       right_relation.kind.row_kind
   in
   let evaluate_predicate =
-    Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
-      combined_kind.row_kind predicate
+    match predicate with
+    | None -> Fun.const true
+    | Some predicate ->
+        Eval_expression.resolve ~eval_subquery ~enclosing:context.enclosing
+          combined_kind.row_kind predicate
   in
   let combined_value =
     Seq.flat_map
