@@ -1024,8 +1024,8 @@ let test_the_type_of_a_row_literal_with_none_reports_it () =
 let test_row_literal_none_needs_a_type_renders_a_hint () =
   Alcotest.(check string)
     "rendered"
-    "row literal: phone is none, which has no type here; a row literal gives \
-     none a type only when it's inserted into a table"
+    "row literal: \"phone\" is none, which has no type here; a row literal \
+     gives none a type only when it's inserted into a table"
     (Typecheck.render (Row_literal_none_needs_a_type { attribute = "phone" }))
 
 let people_kind : Relation.kind =
@@ -2164,7 +2164,7 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
       }
   in
   Alcotest.(check string)
-    "rendered ambiguous" "restrict: ambiguous: left.id or right.id"
+    "rendered ambiguous" "restrict: ambiguous: \"left.id\" or \"right.id\""
     (Typecheck.render error)
 
 let test_unresolved_attribute_in_an_enclosing_row_renders_the_qualify_hint () =
@@ -2444,7 +2444,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
   in
   Alcotest.(check string)
     "rendered kind mismatch"
-    "in: can't look for name (string) among user_id (int64)"
+    "in: can't look for name (string) among \"user_id\" (int64)"
     (Typecheck.render error)
 
 let test_in_skips_its_own_checks_when_the_subquery_has_errors () =

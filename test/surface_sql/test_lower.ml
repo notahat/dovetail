@@ -12,11 +12,11 @@ let unaliased table_name : Ast.table_reference =
   Table { table_name; alias = None }
 
 (* A [SELECT * FROM <table> WHERE <predicate>] AST. *)
-let select_where table predicate =
+let select_where table_name predicate =
   Ast.Select
     {
       select_list = Ast.All;
-      from = [ unaliased table ];
+      from = [ unaliased table_name ];
       where = Some predicate;
     }
 
@@ -40,7 +40,7 @@ let unaliased_column reference : Ast.select_item =
   Named_column { column = reference; alias = None }
 
 (* A [SELECT <columns> FROM <table>] AST with a column-list select. *)
-let select_columns table names =
+let select_columns table_name names =
   Ast.Select
     {
       select_list =
@@ -48,7 +48,7 @@ let select_columns table names =
           (List.map
              (fun name -> unaliased_column (attribute_reference name))
              names);
-      from = [ unaliased table ];
+      from = [ unaliased table_name ];
       where = None;
     }
 

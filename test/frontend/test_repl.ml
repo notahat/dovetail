@@ -208,7 +208,7 @@ let test_show_physical_defaults_off_omits_work_counts () =
     "no counts in default output" false
     (contains_substring output "rows scanned")
 
-(* Insert matches columns by bare name, so a join whose sides both have an
+(* Insert matches attributes by bare name, so a join whose sides both have an
    [id] is ambiguous. The error names the repeated name. *)
 let test_insert_from_join_with_a_repeated_name_is_rejected () =
   let output =
@@ -252,7 +252,7 @@ let test_create_table_from_row_literal_reports_error_and_continues () =
   check_contains "loop continues after the error" output "Alice"
 
 (* The full join | project | insert into chain: the sink matches the
-   projected columns to the target's by bare name, so their qualifiers don't
+   projected attributes to the target's by bare name, so their qualifiers don't
    get in the way. The test creates an empty target table inside the same
    REPL session, runs the chain, and asserts the printed affected-row count
    matches the join's six matched pairs. *)
@@ -381,9 +381,9 @@ let test_reports_typecheck_errors_that_used_to_crash () =
         "users";
       ]
   in
-  check_contains "unknown projected column" output
+  check_contains "unknown projected attribute" output
     "error: project: unknown attribute \"nosuch\"";
-  check_contains "duplicate projected column" output
+  check_contains "duplicate projected attribute" output
     "error: project: duplicate attribute \"users.id\"";
   check_contains "row on the right of cross" output
     "error: cross: expected a relation, got a row; wrap it in `[ ]` to make a \

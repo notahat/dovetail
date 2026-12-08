@@ -36,7 +36,7 @@ let test_prints_types_for_an_empty_relation () =
   check_prints "empty" "{id: int64 key, name: string}[]"
     (relation ~key:[ { qualifier = None; name = "id" } ] id_and_name [])
 
-let test_types_an_optional_column_in_the_heading () =
+let test_types_an_optional_attribute_in_the_heading () =
   check_prints "optional" "{id key, phone: string?}[\n  (1, \"555\")\n]"
     (relation
        ~key:[ { qualifier = None; name = "id" } ]
@@ -152,8 +152,8 @@ let () =
           Alcotest.test_case "marks the key" `Quick test_marks_the_key;
           Alcotest.test_case "prints types for an empty relation" `Quick
             test_prints_types_for_an_empty_relation;
-          Alcotest.test_case "types an optional column in the heading" `Quick
-            test_types_an_optional_column_in_the_heading;
+          Alcotest.test_case "types an optional attribute in the heading" `Quick
+            test_types_an_optional_attribute_in_the_heading;
           Alcotest.test_case "prints none as the keyword" `Quick
             test_prints_none_as_the_keyword;
           Alcotest.test_case "qualifies only names that collide" `Quick

@@ -8,12 +8,12 @@ let logical_testable : Logical.t Alcotest.testable =
   Alcotest.testable Logical.format ( = )
 
 (* A table's kind, with an attribute for each of [attributes]. *)
-let table_kind table attributes : Relation.kind =
+let table_kind table_name attributes : Relation.kind =
   {
     row_kind =
       List.map
         (fun (name, kind) : Row.attribute ->
-          { name; kind; qualifier = Some table })
+          { name; kind; qualifier = Some table_name })
         attributes;
     refinements = [];
   }

@@ -74,7 +74,8 @@ let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
   | Ok _ -> Alcotest.fail "expected an ambiguity error"
   | Error message ->
       Alcotest.(check string)
-        "error names both qualifiers" "ambiguous: users.id or orders.id" message
+        "error names both qualifiers" "ambiguous: \"users.id\" or \"orders.id\""
+        message
 
 let test_qualified_lookup_disambiguates_in_cross_product_kind () =
   match
@@ -129,7 +130,7 @@ let test_scope_reports_an_unknown_bare_name () =
     (row_attribute_reference "missing")
 
 let test_scope_reports_an_ambiguous_bare_name_in_the_innermost_row () =
-  check_not_found_in_scope "id" "ambiguous: users.id or orders.id"
+  check_not_found_in_scope "id" "ambiguous: \"users.id\" or \"orders.id\""
     [ cross_product_row_kind; users_row_kind ]
     (row_attribute_reference "id")
 

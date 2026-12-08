@@ -100,7 +100,10 @@ let find_attribute (row_kind : kind) reference =
           (fun (_position, attribute) -> format_attribute_name attribute)
           matching
       in
-      Error ("ambiguous: " ^ String.concat " or " qualified_names)
+      Error
+        ("ambiguous: "
+        ^ String.concat " or " (List.map (Printf.sprintf "%S") qualified_names)
+        )
 
 type scoped_attribute = { depth : int; position : int; attribute : attribute }
 

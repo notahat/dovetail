@@ -586,7 +586,7 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
 
 let test_cross_then_ambiguous_restrict_raises () =
   with_query_failure ~label:"ambiguous unqualified attribute"
-    ~expected:(Failure "restrict: ambiguous: users.id or orders.id")
+    ~expected:(Failure "restrict: ambiguous: \"users.id\" or \"orders.id\"")
     "users | cross orders | restrict id = 3"
 
 let test_restrict_with_non_bool_expression_raises () =

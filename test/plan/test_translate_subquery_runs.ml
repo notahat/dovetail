@@ -5,16 +5,16 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-(* Attributes of [table], each qualified by the table's name, with [id] as the
+(* Attributes of [table_name], each qualified by the table's name, with [id] as the
    key. *)
-let table_kind table names : Relation.kind =
+let table_kind table_name names : Relation.kind =
   {
     row_kind =
       List.map
         (fun name : Row.attribute ->
-          { name; kind = Int64; qualifier = Some table })
+          { name; kind = Int64; qualifier = Some table_name })
         names;
-    refinements = [ Key [ { qualifier = Some table; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some table_name; name = "id" } ] ];
   }
 
 let catalog = function

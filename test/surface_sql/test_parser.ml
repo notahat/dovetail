@@ -28,15 +28,16 @@ let rejects input ~message:expected_message =
 let unaliased table_name : Ast.table_reference =
   Table { table_name; alias = None }
 
-let select_all_from table =
-  Ast.Select { select_list = Ast.All; from = [ unaliased table ]; where = None }
+let select_all_from table_name =
+  Ast.Select
+    { select_list = Ast.All; from = [ unaliased table_name ]; where = None }
 
-(* A [SELECT * FROM <table> WHERE <predicate>] expectation. *)
-let select_where table predicate =
+(* A [SELECT * FROM <table_name> WHERE <predicate>] expectation. *)
+let select_where table_name predicate =
   Ast.Select
     {
       select_list = Ast.All;
-      from = [ unaliased table ];
+      from = [ unaliased table_name ];
       where = Some predicate;
     }
 
@@ -52,20 +53,20 @@ let select_column name : Ast.select_item =
   Named_column { column = { qualifier = None; name }; alias = None }
 
 (* A [SELECT <items> FROM <table>] expectation. *)
-let select_items table items =
+let select_items table_name items =
   Ast.Select
     {
       select_list = Ast.Columns items;
-      from = [ unaliased table ];
+      from = [ unaliased table_name ];
       where = None;
     }
 
-(* A [SELECT <columns> FROM <table>] expectation with a column-list select. *)
-let select_columns table names =
+(* A [SELECT <columns> FROM <table_name>] expectation with a column-list select. *)
+let select_columns table_name names =
   Ast.Select
     {
       select_list = Ast.Columns (List.map select_column names);
-      from = [ unaliased table ];
+      from = [ unaliased table_name ];
       where = None;
     }
 

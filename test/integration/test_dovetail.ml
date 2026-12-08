@@ -267,7 +267,9 @@ let test_optional_key_reports_an_error () =
       ~stdin_text:"[{id: int64? key}] | create things\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "create: \"things\": key \"id\" is int64?; a stored key can't be optional" ]
+    [
+      "create: \"things\": key \"id\" is int64?; a stored key can't be optional";
+    ]
 
 (* [people] as {!create_people} makes it, plus Bob with no phone. *)
 let create_people_with_bob =
@@ -322,7 +324,7 @@ let test_the_type_of_none_alone_reports_an_error () =
     run_binary ~environment_path ~stdin_text:"{phone: none} | type\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "row literal: phone is none, which has no type here" ]
+    [ "row literal: \"phone\" is none, which has no type here" ]
 
 let test_a_literal_with_some_none_has_an_optional_type () =
   with_temp_directory @@ fun environment_path ->
@@ -353,8 +355,8 @@ let test_a_literal_with_only_none_reports_an_error () =
   in
   expect_stdout_contains stdout_text
     [
-      "error: relation literal: \"phone\" needs a type in the heading, since every \
-       value is none";
+      "error: relation literal: \"phone\" needs a type in the heading, since \
+       every value is none";
     ]
 
 (* Two tables with an optional [x], each with a row where it's missing. *)
@@ -441,8 +443,8 @@ let test_sql_where_on_an_optional_column_reports_an_error () =
 (* The message a WHERE that uses an optional column gets, with nothing about
    [??], which SQL can't write. *)
 let phone_may_be_missing =
-  "error: where: \"phone\" is string?, which may be missing, and SQL's handling of \
-   missing values isn't supported yet"
+  "error: where: \"phone\" is string?, which may be missing, and SQL's \
+   handling of missing values isn't supported yet"
 
 let test_sql_ordering_an_optional_column_gets_the_sql_error () =
   with_temp_directory @@ fun environment_path ->
@@ -605,7 +607,7 @@ let test_sql_bare_name_in_both_tables_is_ambiguous () =
       ~stdin_text:"SELECT id FROM users, orders\n" ()
   in
   expect_stdout_contains stdout_text
-    [ "error:"; "ambiguous: users.id or orders.id" ]
+    [ "error:"; "ambiguous: \"users.id\" or \"orders.id\"" ]
 
 (* Aliases let a table join itself. The active users are Alice, Carol and
    Dave, so there are three pairs. *)

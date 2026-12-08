@@ -267,7 +267,7 @@ let render = function
         (Scalar.kind_to_string value_kind)
   | Row_literal_none_needs_a_type { attribute } ->
       Printf.sprintf
-        "row literal: %s is none, which has no type here; a row literal gives \
+        "row literal: %S is none, which has no type here; a row literal gives \
          none a type only when it's inserted into a table"
         attribute
   | Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ->
@@ -376,7 +376,7 @@ let render = function
       Printf.sprintf "%s: expected a subquery with one attribute, got %d"
         function_name count
   | In_kind_mismatch { value; value_kind; attribute; attribute_kind } ->
-      Format.asprintf "in: can't look for %a (%s) among %s (%s)"
+      Format.asprintf "in: can't look for %a (%s) among %S (%s)"
         Expression.format value
         (Scalar.kind_to_string value_kind)
         attribute
