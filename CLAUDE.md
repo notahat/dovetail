@@ -263,8 +263,11 @@ besides the library under test and core that a test opens.
 
 ## Tests
 
-- Each test file starts with a `(** Tests for [M]. *)` header naming
-  what it tests.
+- Each test file starts with a header naming what it tests:
+  `(** Tests for [M]. *)` for a module,
+  `(** End-to-end tests for [Eval] on [Physical.X]. *)` for an operator's
+  evaluator, and the behaviour it covers for an integration test
+  (`(** End-to-end tests of how much work queries do. *)`).
 - Name a test file for the module, physical operator or rewrite it
   exercises: `test_<module>`, or `test_<module>_<concern>` when one
   module's tests split by concern (`test_translate_key_lookup`).
