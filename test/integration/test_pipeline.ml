@@ -37,7 +37,7 @@ let test_restrict_pk_equality_yields_alice () =
      in test_translate.ml; this test pins the user-visible behaviour. *)
   with_query_result "users | restrict id = 1" (fun rows ->
       Alcotest.(check row_list_testable)
-        "Alice's row from PK lookup"
+        "Alice's row from key lookup"
         [ List.nth expected_users_rows 0 ]
         rows)
 
@@ -50,7 +50,7 @@ let test_restrict_pk_equality_with_residual_keeps_matching_row () =
      the residual Filter. Alice is active, so the row survives. *)
   with_query_result "users | restrict id = 1 and active" (fun rows ->
       Alcotest.(check row_list_testable)
-        "Alice's row from PK lookup + residual Filter"
+        "Alice's row from key lookup + residual Filter"
         [ List.nth expected_users_rows 0 ]
         rows)
 
@@ -64,7 +64,7 @@ let test_restrict_pk_equality_with_residual_filters_out_inactive_row () =
 let test_restrict_pk_equality_with_missing_key_and_residual_yields_no_rows () =
   with_query_result "users | restrict id = 99 and active" (fun rows ->
       Alcotest.(check row_list_testable)
-        "no rows when the PK lookup misses, regardless of the residual" [] rows)
+        "no rows when the key lookup misses, regardless of the residual" [] rows)
 
 let test_restrict_bare_bool_attribute_yields_active_rows () =
   with_query_result "users | restrict active" (fun rows ->
@@ -176,11 +176,11 @@ let test_join_yields_matched_pairs () =
         "six matched (user, order) pairs from parsed join"
         six_matched_user_order_pairs (List.length rows))
 
-(* The six matched (user, order) rows the canonical PK-equality join
+(* The six matched (user, order) rows the canonical key-equality join
    produces, with users' attributes first and orders' attributes second.
    Used by the indexed-join pipeline tests below to pin both row and
    attribute order: the indexed rewrite picks orders as the outer (so
-   rows arrive in orders' primary-key order) and tags users as the
+   rows arrive in orders' key order) and tags users as the
    inner with inner_position = Left (so attribute order matches what the
    pre-rewrite plan produced). *)
 let expected_join_rows : Row.value list =
@@ -213,7 +213,7 @@ let test_indexed_join_yields_expected_rows_and_attribute_order () =
   with_query_result "users | join orders, on: users.id = orders.user_id"
     (fun rows ->
       Alcotest.(check row_list_testable)
-        "matched pairs in users.* / orders.* attribute order, orders PK row \
+        "matched pairs in users.* / orders.* attribute order, orders key row \
          order"
         expected_join_rows rows)
 
@@ -252,13 +252,13 @@ let expected_join_rows_with_amount_at_least_five : Row.value list =
   ]
 
 let test_indexed_join_with_on_clause_residual_yields_filtered_rows () =
-  (* The [on]-clause [and] form: the PK-eq folds into the indexed join,
+  (* The [on]-clause [and] form: the key-eq folds into the indexed join,
      [orders.amount >= 5] becomes a wrapping Filter. *)
   with_query_result
     "users | join orders, on: users.id = orders.user_id and orders.amount >= 5"
     (fun rows ->
       Alcotest.(check row_list_testable)
-        "PK-eq folded; amount >= 5 applied by wrapping Filter"
+        "key-eq folded; amount >= 5 applied by wrapping Filter"
         expected_join_rows_with_amount_at_least_five rows)
 
 let test_indexed_join_with_trailing_restrict_yields_same_rows () =
@@ -524,7 +524,7 @@ let test_a_join's_inner_filtered_by_in_keeps_the_right_pairs () =
 
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
   (* Regression: the indexed rewrite only fires for attribute-on-attribute
-     equalities that name an inner's PK. An ordering predicate like
+     equalities that name an inner's key. An ordering predicate like
      [users.id < orders.user_id] doesn't match, so this query keeps
      running through the NestedLoopJoin path. We don't assert
      the plan shape directly here (test_translate_indexed_nested_loop_join
@@ -571,7 +571,7 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
       (* Heading: inner (users) attributes then outer (orders) ones. *)
       "{users.id, name, email, active, orders.id, user_id, description, amount}";
       (* Matched pairs across the six fixture orders, in orders'
-         primary-key order. *)
+         key order. *)
       "Alice";
       "Coffee";
       "Bagel";
@@ -821,18 +821,19 @@ let () =
         [
           Alcotest.test_case "id = 3 yields Carol's row" `Quick
             test_restrict_equality_yields_one_row;
-          Alcotest.test_case "id = 1 yields Alice via PK lookup" `Quick
+          Alcotest.test_case "id = 1 yields Alice via key lookup" `Quick
             test_restrict_pk_equality_yields_alice;
-          Alcotest.test_case "id = 99 yields no rows via PK lookup" `Quick
+          Alcotest.test_case "id = 99 yields no rows via key lookup" `Quick
             test_restrict_pk_equality_with_missing_key_yields_no_rows;
           Alcotest.test_case
-            "id = 1 and active yields Alice via PK lookup and residual filter"
+            "id = 1 and active yields Alice via key lookup and residual filter"
             `Quick test_restrict_pk_equality_with_residual_keeps_matching_row;
           Alcotest.test_case
             "id = 2 and active yields no rows because Bob is inactive" `Quick
             test_restrict_pk_equality_with_residual_filters_out_inactive_row;
           Alcotest.test_case
-            "id = 99 and active yields no rows when the PK lookup misses" `Quick
+            "id = 99 and active yields no rows when the key lookup misses"
+            `Quick
             test_restrict_pk_equality_with_missing_key_and_residual_yields_no_rows;
           Alcotest.test_case "bare Bool attribute yields the active rows" `Quick
             test_restrict_bare_bool_attribute_yields_active_rows;

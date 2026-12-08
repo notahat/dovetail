@@ -14,15 +14,14 @@ let people_kind : Relation.kind =
         { name = "name"; kind = String; qualifier = Some "people" };
         { name = "phone"; kind = Optional String; qualifier = Some "people" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "people"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "people"; name = "id" } ] ];
   }
 
 let orders_kind : Relation.kind =
   {
     row_kind =
       [ { name = "order_id"; kind = Int64; qualifier = Some "orders" } ];
-    refinements =
-      [ Primary_key [ { qualifier = Some "orders"; name = "order_id" } ] ];
+    refinements = [ Key [ { qualifier = Some "orders"; name = "order_id" } ] ];
   }
 
 let catalog : Catalog.kind =

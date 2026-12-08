@@ -19,7 +19,7 @@ type t = private {
   mutable rows_scanned : int;
       (** Rows read from a table's cursor, counted as they are read. *)
   mutable key_lookups : int;
-      (** Lookups by primary key, whether or not they find a row. *)
+      (** Lookups by key, whether or not they find a row. *)
   mutable row_pairs : int;
       (** Pairs of rows a join or cross product considers, whether or not the
           join keeps them. A nested loop join considers every pair. A hash join

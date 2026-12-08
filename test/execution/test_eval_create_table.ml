@@ -13,7 +13,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Two attributes with a single-attribute primary key, no qualifier as written by
+(* Two attributes with a single-attribute key, no qualifier as written by
    the user. *)
 let widgets_kind : Relation.kind =
   {
@@ -22,7 +22,7 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
 
 (* A single-row relation literal of [widgets_kind]. *)
@@ -91,8 +91,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
     (List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind);
   Alcotest.(check (list string))
     "and users' key, qualified by the new table's name" [ "users_shape.id" ]
-    (List.map Row.format_attribute_reference
-       (Relation.primary_key_references kind))
+    (List.map Row.format_attribute_reference (Relation.key_references kind))
 
 let test_seeds_a_table_from_a_relation () =
   with_fixture_environment @@ fun environment ->

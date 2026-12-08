@@ -97,11 +97,10 @@ let surviving_refinements (input_kind : Relation.kind) resolved =
       resolved
   in
   List.filter_map
-    (fun (Relation.Primary_key references) ->
+    (fun (Relation.Key references) ->
       let result_references = List.map result_reference references in
       if List.mem None result_references then None
-      else
-        Some (Relation.Primary_key (List.filter_map Fun.id result_references)))
+      else Some (Relation.Key (List.filter_map Fun.id result_references)))
     input_kind.refinements
 
 let result_kind (input_kind : Relation.kind) attributes : Relation.kind =

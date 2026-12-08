@@ -7,7 +7,7 @@ module Plan = Dovetail_plan
 (* The matched (user, order) pairs that a join on
    [users.id = orders.user_id] should produce, built by concatenating the
    relevant fixture rows. The output order is left-outer-loop x right-inner,
-   so users are visited in primary-key order; orders likewise within each
+   so users are visited in key order; orders likewise within each
    user. The fixture has six matched pairs: Alice has two orders, Bob one,
    Carol two, Eve one (Dave has none). *)
 let expected_matched_user_order_rows : Row.value list =

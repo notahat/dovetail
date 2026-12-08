@@ -35,7 +35,7 @@ let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
    otherwise takes each type from its rows' values, which say a value may be
    missing only when one is, and give no type when every value is.
 
-   TODO(composite-pk): every attribute of a composite key is marked, which
+   TODO(composite-key): every attribute of a composite key is marked, which
    reads as several keys. The design has no syntax for a composite key. *)
 let heading ~is_typed ~key row_kind =
   let entry (attribute : Row.attribute) =
@@ -52,7 +52,7 @@ let heading ~is_typed ~key row_kind =
   in_braces (List.map entry row_kind)
 
 let relation_type_literal (kind : Relation.kind) =
-  let key = Relation.primary_key_references kind in
+  let key = Relation.key_references kind in
   "[" ^ heading ~is_typed:true ~key kind.row_kind ^ "]"
 
 let row_type_literal row_kind = heading ~is_typed:true ~key:[] row_kind
@@ -93,7 +93,7 @@ let positional_row_lines ~column_count rows =
 (* [relation] as a positional relation literal, one row per line. An empty
    relation has no rows to show its types, so its heading gives them. *)
 let relation_literal (relation : _ Relation.t) =
-  let key = Relation.primary_key_references relation.kind in
+  let key = Relation.key_references relation.kind in
   let row_kind = relation.kind.row_kind in
   match List.of_seq relation.value with
   | [] -> heading ~is_typed:true ~key row_kind ^ "[]"

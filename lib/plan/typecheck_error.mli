@@ -205,7 +205,7 @@ type t =
           an [id]. The new table qualifies every attribute with its own name, so
           they would collide. One error per repeated name. *)
   | Create_table_no_key of { table_name : string }
-      (** The new table's kind has no key. Either no [Primary_key] refinement is
+      (** The new table's kind has no key. Either no [Key] refinement is
           present, or one is present but carries an empty attribute list. *)
   | Create_table_row_type_source of { table_name : string }
       (** A [Create_table]'s source is a row type, which can't carry a key. The
@@ -235,14 +235,14 @@ type t =
       table_name : string;
       attribute : string;
     }
-      (** The new table's primary-key refinement names an attribute that does
-          not appear in its attribute list. [attribute] is the offending name.
-          One error per unknown attribute, in primary-key order. *)
+      (** The new table's key refinement names an attribute that does not appear
+          in its attribute list. [attribute] is the offending name. One error
+          per unknown attribute, in key order. *)
   | Create_table_repeated_key_attribute of {
       table_name : string;
       attribute : string;
     }
-      (** The new table's primary-key refinement names the same attribute twice.
+      (** The new table's key refinement names the same attribute twice.
           [attribute] is the duplicated name. One error per duplicate occurrence
           beyond the first. *)
   | Requalify_input_wrong_rung of {

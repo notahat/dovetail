@@ -35,18 +35,18 @@ let project_to_target_order ~position_map source_row =
        (fun source_position -> source_row.(source_position))
        position_map)
 
-(* Extract a human-readable string for the primary-key value of a row already
+(* Extract a human-readable string for the key value of a row already
    projected to [target_kind]'s attribute order. Used only to build the
-   PK-collision error message. *)
-let primary_key_value_text (target_kind : Relation.kind) target_row =
-  match Relation.primary_key_fields target_kind with
+   key-collision error message. *)
+let key_value_text (target_kind : Relation.kind) target_row =
+  match Relation.key_attributes target_kind with
   | [ (position, _attribute) ] -> Scalar.to_string target_row.(position)
-  (* TODO(composite-pk): render multi-attribute PKs once they are supported.
+  (* TODO(composite-key): render multi-attribute keys once they are supported.
      [Row_codec] refuses to create a table without a single-attribute key. *)
   | _ -> assert false
 
 (* Put one source row into target order and insert it, failing on a
-   primary-key collision. *)
+   key collision. *)
 let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
     source_row =
   let target_row = project_to_target_order ~position_map source_row in
@@ -54,9 +54,8 @@ let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
   | Ok () -> ()
   | Error `Duplicate_key ->
       failwith
-        (Printf.sprintf "%s: row with primary key %s already exists"
-           error_prefix
-           (primary_key_value_text (Storage.Table.kind target_table) target_row))
+        (Printf.sprintf "%s: row with key %s already exists" error_prefix
+           (key_value_text (Storage.Table.kind target_table) target_row))
 
 (* Stream [source_relation]'s rows into [target_table]. Builds the
    source-to-target position map once, matching attributes by bare name, then

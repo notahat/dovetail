@@ -60,7 +60,7 @@ let test_find_fails_when_the_rows_are_missing () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+      refinements = [ Key [ { qualifier = None; name = "id" } ] ];
     }
   in
   (* Storage offers no way to break a table, so this reaches past [Table] and
@@ -82,8 +82,7 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = Some "widgets" };
         { name = "label"; kind = String; qualifier = Some "widgets" };
       ];
-    refinements =
-      [ Primary_key [ { qualifier = Some "widgets"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "widgets"; name = "id" } ] ];
   }
 
 let first_widget : Row.value = [| Int64 1L; String "sprocket" |]
@@ -127,8 +126,8 @@ let test_create_rejects_an_unsupported_key_and_stores_nothing () =
   Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "keyless table"
         (Invalid_argument
-           "Row_codec.check_key_shape: only single-attribute primary keys are \
-            supported") (fun () ->
+           "Row_codec.check_key_shape: only single-attribute keys are supported")
+        (fun () ->
           ignore
             (Table.create environment transaction ~table_name:"widgets"
                keyless_kind));

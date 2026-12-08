@@ -10,7 +10,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let users_rows : Row.value list =
@@ -31,7 +31,7 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 let orders_rows : Row.value list =
@@ -45,7 +45,7 @@ let orders_rows : Row.value list =
   ]
 
 (* Store a table named [table_name] holding [rows], if the catalog doesn't
-   already have one. The fixture rows have distinct primary keys, so a
+   already have one. The fixture rows have distinct keys, so a
    duplicate means the fixture itself is broken. *)
 let populate_table environment transaction ~table_name ~kind ~rows =
   match Storage.Table.find environment transaction ~table_name with
@@ -60,8 +60,7 @@ let populate_table environment transaction ~table_name ~kind ~rows =
           | Ok () -> ()
           | Error `Duplicate_key ->
               failwith
-                (Printf.sprintf "Fixture: %S has a duplicate primary key"
-                   table_name))
+                (Printf.sprintf "Fixture: %S has a duplicate key" table_name))
         rows
 
 let populate_if_empty environment =

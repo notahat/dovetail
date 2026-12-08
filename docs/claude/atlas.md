@@ -40,7 +40,7 @@ database's schema, and `Expression` and `Term` crosscut.
 | Attribute reference (`q.name` vs bare) and resolving one | `Row.attribute_reference`, `Row.find_attribute`; against enclosing rows, `Row.find_in_scope` |
 | Replace qualifiers | `Row.requalify_kind`; `Relation.requalify_kind` for a relation's kind |
 | Predicate expression tree, including subqueries | `'plan Expression.t` (`core/expression.ml`) |
-| Relation shape, and its key | `Relation.kind`, `Relation.Primary_key`, `Relation.primary_key_fields` (`core/relation.ml`) |
+| Relation shape, and its key | `Relation.kind`, `Relation.Key`, `Relation.key_attributes` (`core/relation.ml`) |
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
 | Catalog: table name → relation kind | `Catalog.kind` (`core/catalog.ml`) |
@@ -148,7 +148,7 @@ matters:
 
 - **Keys.** The core type allows a multi-attribute key of any kind, but
   **storage encodes a single-attribute `Int64` key only**
-  (`Row_codec.check_key_shape`, `TODO(composite-pk)`), and the optimizer only
+  (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
   indexes that case.
 - **No secondary indexes.** The key is the only index.
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml

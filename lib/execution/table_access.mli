@@ -20,6 +20,6 @@ val find_table : [> `Read ] Eval_context.t -> string -> Storage.Table.t
 
 val lookup_row :
   [> `Read ] Eval_context.t -> Storage.Table.t -> int64 -> Row.value option
-(** [lookup_row context table key] returns the row of [table] whose primary key
-    is [key], or [None] when there is no such row. Either way it adds one key
+(** [lookup_row context table key] returns the row of [table] whose key is
+    [key], or [None] when there is no such row. Either way it adds one key
     lookup to the context's work counts. *)

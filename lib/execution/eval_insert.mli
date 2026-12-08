@@ -21,5 +21,5 @@ val evaluate :
 (** [evaluate ~eval context ~table_name ~source continue] evaluates [source] and
     writes its rows into [table_name], handing [continue] a one-row relation
     counting the writes. Multi-row inserts commit all-or-nothing: a raise (e.g.
-    a primary-key collision) aborts the in-flight write transaction, discarding
-    earlier writes. *)
+    a key collision) aborts the in-flight write transaction, discarding earlier
+    writes. *)

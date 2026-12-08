@@ -6,7 +6,7 @@ open Dovetail_core
 let attribute ?qualifier name kind : Row.attribute = { name; kind; qualifier }
 
 let relation ?(key = []) attributes rows : [ `Bag ] Term.t =
-  let refinements = if key = [] then [] else [ Relation.Primary_key key ] in
+  let refinements = if key = [] then [] else [ Relation.Key key ] in
   Relation_value
     {
       kind = { row_kind = attributes; refinements };
@@ -95,7 +95,7 @@ let test_counts_characters_rather_than_bytes () =
        [ [ String "Zoë"; Int64 1L ]; [ String "Zoe"; Int64 2L ] ])
 
 let relation_type ?(key = []) attributes : [ `Bag ] Term.t =
-  let refinements = if key = [] then [] else [ Relation.Primary_key key ] in
+  let refinements = if key = [] then [] else [ Relation.Key key ] in
   Relation_kind { row_kind = attributes; refinements }
 
 let test_prints_a_relation_type_in_brackets () =

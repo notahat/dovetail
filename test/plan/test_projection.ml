@@ -16,12 +16,12 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 (* [kind]'s key attributes as they're written in a query. *)
 let key_names kind =
-  List.map Row.format_attribute_reference (Relation.primary_key_references kind)
+  List.map Row.format_attribute_reference (Relation.key_references kind)
 
 let users_rows = expected_users_rows
 
@@ -209,8 +209,7 @@ let test_drops_the_key_when_only_its_namesake_is_projected () =
           { name = "id"; kind = Int64; qualifier = Some "users" };
           { name = "id"; kind = Int64; qualifier = Some "orders" };
         ];
-      refinements =
-        [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+      refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
     }
   in
   let projected_kind =

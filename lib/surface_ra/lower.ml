@@ -199,12 +199,12 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
 (* The refinements for a relation whose key is [key_references], the
    attributes marked [key]: none when no attribute is marked.
 
-   TODO(composite-pk): several marked attributes make one composite key, to
+   TODO(composite-key): several marked attributes make one composite key, to
    match how the printer marks one. The design has no syntax for a composite
    key. *)
 let key_refinements (key_references : Row.attribute_reference list) :
     Relation.refinement list =
-  match key_references with [] -> [] | _ -> [ Primary_key key_references ]
+  match key_references with [] -> [] | _ -> [ Key key_references ]
 
 (* The attribute of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type

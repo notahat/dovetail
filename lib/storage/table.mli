@@ -2,8 +2,8 @@
 
     A table lives in two places in storage: its kind in the catalog (one
     sub-database mapping every table name to its kind), and its rows in a
-    sub-database of their own, keyed by encoded primary key. This module is the
-    only code that reads or writes either, so every catalog entry has a rows
+    sub-database of their own, keyed by encoded key. This module is the only
+    code that reads or writes either, so every catalog entry has a rows
     sub-database and every rows sub-database has a catalog entry. Callers deal
     in tables and rows rather than in sub-database names, byte encodings and map
     handles. {!find_kind}, {!list_names} and {!catalog_kind} answer questions
@@ -16,8 +16,8 @@
     Out of scope: user-facing errors. A caller that needs "no such table" in its
     own words checks {!find} first.
 
-    Currently a table's primary key is a single [int64] attribute, the one key
-    shape {!Row_codec} supports.
+    Currently a table's key is a single [int64] attribute, the one key shape
+    {!Row_codec} supports.
 
     Kinds and row values are stored with [Marshal], which is accepted for now
     and will be revisited alongside composite-key encoding. Two consequences
@@ -77,13 +77,13 @@ val catalog_kind :
 val with_rows :
   t -> [> `Read ] Engine.transaction -> (Row.value Seq.t -> 'a) -> 'a
 (** [with_rows table transaction continue] opens a cursor over [table]'s rows
-    and hands [continue] a sequence of them in primary-key order, decoded as
-    they are pulled. The sequence is one-shot and valid only while [continue]
-    runs; the cursor closes when [continue] returns or raises. *)
+    and hands [continue] a sequence of them in key order, decoded as they are
+    pulled. The sequence is one-shot and valid only while [continue] runs; the
+    cursor closes when [continue] returns or raises. *)
 
 val lookup : t -> [> `Read ] Engine.transaction -> int64 -> Row.value option
-(** [lookup table transaction key] returns the row whose primary key is [key],
-    or [None] when there is no such row. *)
+(** [lookup table transaction key] returns the row whose key is [key], or [None]
+    when there is no such row. *)
 
 val create :
   Engine.environment ->
@@ -97,9 +97,8 @@ val create :
     aborts the enclosing write transaction with neither half written.
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
-    that wants its own error for that checks {!find} first), or if [kind]'s
-    primary key is not a single [int64] attribute. Either way nothing is
-    written. *)
+    that wants its own error for that checks {!find} first), or if [kind]'s key
+    is not a single [int64] attribute. Either way nothing is written. *)
 
 val insert :
   t ->
@@ -108,7 +107,7 @@ val insert :
   (unit, [ `Duplicate_key ]) result
 (** [insert table transaction row] stores [row], which must be in the table's
     attribute order. Returns [Error `Duplicate_key], and leaves the table
-    unchanged, when a row with the same primary key is already stored. *)
+    unchanged, when a row with the same key is already stored. *)
 
 val drop :
   Engine.environment ->

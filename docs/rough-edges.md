@@ -93,6 +93,6 @@ it says otherwise. Remove an entry when it's fixed.
   equality on one side's whole key could carry the other side's key over.
   Larger than the rest.
 - `Physical.kind_of` is relation-only (`TODO(kind-of-uniform)`).
-- Composite keys are deferred (`TODO(composite-pk)`): the parser and
+- Composite keys are deferred (`TODO(composite-key)`): the parser and
   printer treat several `key` markers as one composite key, but the design
   has no syntax for one, and storage supports only a single `int64` key.

@@ -55,7 +55,7 @@ let check_relation_literal_cells ~(kind : Relation.kind)
 let check_relation_literal_key ~(kind : Relation.kind)
     ~(rows : Scalar.value list list) : Typecheck_error.t list =
   let references = List.map Row.reference_of_attribute kind.row_kind in
-  let key_references = Relation.primary_key_references kind in
+  let key_references = Relation.key_references kind in
   let unknown_key_references =
     List.filter
       (fun reference -> not (List.mem reference references))
@@ -92,7 +92,7 @@ let check_relation_literal ~kind ~rows =
    checked here. *)
 let check_key_storable ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let references = Repeats.remove (Relation.primary_key_references kind) in
+  let references = Repeats.remove (Relation.key_references kind) in
   match references with
   | [] -> []
   | [ reference ] -> (
@@ -121,7 +121,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
               };
           ])
   | references ->
-      (* TODO(composite-pk): accept a composite key once storage can hold
+      (* TODO(composite-key): accept a composite key once storage can hold
          one. *)
       [
         Create_table_composite_key
@@ -144,14 +144,14 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
         Create_table_repeated_attribute { table_name; attribute })
       (Row.repeated_bare_names kind.row_kind)
   in
-  let primary_key = Relation.primary_key_references kind in
+  let key_references = Relation.key_references kind in
   let no_key_errors =
-    if primary_key = [] then [ Create_table_no_key { table_name } ] else []
+    if key_references = [] then [ Create_table_no_key { table_name } ] else []
   in
-  (* Skip the PK-membership check when the attribute list is empty: every PK
+  (* Skip the key-membership check when the attribute list is empty: every key
      attribute would trivially be "unknown", which is just noise atop the
      no-attributes error. *)
-  let primary_key_unknown_errors =
+  let key_unknown_errors =
     if references = [] then []
     else
       List.filter_map
@@ -164,15 +164,15 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
                    table_name;
                    attribute = Row.format_attribute_reference reference;
                  }))
-        primary_key
+        key_references
   in
-  let primary_key_duplicate_errors =
+  let key_duplicate_errors =
     List.map
       (fun reference ->
         Create_table_repeated_key_attribute
           { table_name; attribute = Row.format_attribute_reference reference })
-      (Repeats.find primary_key)
+      (Repeats.find key_references)
   in
   no_attributes_errors @ repeated_attribute_errors @ no_key_errors
-  @ primary_key_unknown_errors @ primary_key_duplicate_errors
+  @ key_unknown_errors @ key_duplicate_errors
   @ check_key_storable ~table_name kind

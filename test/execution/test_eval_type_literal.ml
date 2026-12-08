@@ -25,7 +25,7 @@ let test_relation_type_literal_yields_its_relation_type () =
   let kind : Relation.kind =
     {
       row_kind = id_row_kind;
-      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+      refinements = [ Key [ { qualifier = None; name = "id" } ] ];
     }
   in
   Eval.eval_read environment transaction (Relation_type_literal kind) (function

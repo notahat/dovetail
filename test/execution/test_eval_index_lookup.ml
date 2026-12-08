@@ -21,7 +21,7 @@ let evaluate_index_lookup ~table ~key =
 let test_index_lookup_returns_the_matching_row () =
   let _kind, rows = evaluate_index_lookup ~table:"users" ~key:1L in
   Alcotest.(check row_list_testable)
-    "Alice's row by primary key"
+    "Alice's row by key"
     [ List.nth expected_users_rows 0 ]
     rows
 
@@ -30,7 +30,7 @@ let test_index_lookup_returns_a_different_row_for_a_different_key () =
      first fixture row. *)
   let _kind, rows = evaluate_index_lookup ~table:"users" ~key:3L in
   Alcotest.(check row_list_testable)
-    "Carol's row by primary key"
+    "Carol's row by key"
     [ List.nth expected_users_rows 2 ]
     rows
 
@@ -40,13 +40,12 @@ let test_index_lookup_returns_no_rows_for_a_missing_key () =
 
 let test_index_lookup_preserves_table_kind () =
   (* The resulting relation should carry the table's full kind, including
-     its primary-key refinement, so downstream operators see the same shape
+     its key refinement, so downstream operators see the same shape
      they would from a [FullScan]. *)
   let kind, _rows = evaluate_index_lookup ~table:"users" ~key:1L in
   Alcotest.(check (list string))
-    "primary key carried through" [ "users.id" ]
-    (List.map Row.format_attribute_reference
-       (Relation.primary_key_references kind));
+    "key carried through" [ "users.id" ]
+    (List.map Row.format_attribute_reference (Relation.key_references kind));
   let attribute_names =
     List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind
   in
@@ -60,13 +59,13 @@ let () =
     [
       ( "index lookup",
         [
-          Alcotest.test_case "returns the matching row by primary key" `Quick
+          Alcotest.test_case "returns the matching row by key" `Quick
             test_index_lookup_returns_the_matching_row;
           Alcotest.test_case "returns a different row for a different key"
             `Quick test_index_lookup_returns_a_different_row_for_a_different_key;
           Alcotest.test_case "returns no rows when the key is not present"
             `Quick test_index_lookup_returns_no_rows_for_a_missing_key;
-          Alcotest.test_case "preserves the table's kind and primary key" `Quick
+          Alcotest.test_case "preserves the table's kind and key" `Quick
             test_index_lookup_preserves_table_kind;
         ] );
     ]

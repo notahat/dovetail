@@ -44,6 +44,44 @@ let test_rejects_a_different_version () =
       Engine.put map transaction ~key:"version" ~value:"another");
   check_is_incompatible "different version" environment
 
+(* [bytes] as lowercase hex, two digits per byte. *)
+let hex_of bytes =
+  String.concat ""
+    (List.map
+       (fun character -> Printf.sprintf "%02x" (Char.code character))
+       (List.of_seq (String.to_seq bytes)))
+
+(* The bytes a table of [kind] stores in the catalog, read straight from its
+   private sub-database, since [Table] doesn't expose them. *)
+let stored_kind_bytes kind =
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      ignore (Table.create environment transaction ~table_name:"widgets" kind));
+  Engine.with_read_transaction environment (fun transaction ->
+      let map =
+        Option.get (Engine.open_map environment transaction ~name:"catalog")
+      in
+      Option.get (Engine.get map transaction ~key:"widgets"))
+
+(* Environments already on disk hold these bytes for this kind, so a change
+   to them needs a new format version. *)
+let test_a_keyed_kind_is_stored_as_this_version_stores_it () =
+  let kind : Dovetail_core.Relation.kind =
+    {
+      row_kind =
+        [
+          { name = "id"; kind = Int64; qualifier = Some "widgets" };
+          { name = "label"; kind = Optional String; qualifier = Some "widgets" };
+        ];
+      refinements = [ Key [ { qualifier = Some "widgets"; name = "id" } ] ];
+    }
+  in
+  Alcotest.(check string)
+    "stored kind bytes"
+    "8495a6be000000270000000e0000002800000026a0a0b022696440902777696467657473a0b0256c6162656c9041040640a090a0a0040a040b4040"
+    (hex_of (stored_kind_bytes kind))
+
 let () =
   Alcotest.run "format_version"
     [
@@ -61,5 +99,10 @@ let () =
             test_rejecting_an_environment_does_not_record_the_version;
           Alcotest.test_case "rejects a different version" `Quick
             test_rejects_a_different_version;
+        ] );
+      ( "stored format",
+        [
+          Alcotest.test_case "a keyed kind is stored as this version stores it"
+            `Quick test_a_keyed_kind_is_stored_as_this_version_stores_it;
         ] );
     ]

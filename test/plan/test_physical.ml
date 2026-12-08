@@ -297,7 +297,7 @@ let users_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
 
 let test_drop_table_renders_with_table_name () =

@@ -15,15 +15,15 @@
 
 (** A constraint that a relation's contents must satisfy, beyond its row shape.
     The list of refinements on a {!kind} grows as new kinds of constraint arrive
-    (uniqueness, check expressions, cardinality bounds, …); for now only the
-    primary key is represented.
+    (uniqueness, check expressions, cardinality bounds, …); for now only the key
+    is represented.
 
-    Each reference in a [Primary_key] has exactly the qualifier and name of one
-    of the relation's attributes. A bare reference names an attribute with no
+    Each reference in a [Key] has exactly the qualifier and name of one of the
+    relation's attributes. A bare reference names an attribute with no
     qualifier, rather than any attribute with that name, so a key is never
     ambiguous when attributes share a bare name. Anything that changes an
     attribute's qualifier or name must change the key to match. *)
-type refinement = Primary_key of Row.attribute_reference list
+type refinement = Key of Row.attribute_reference list
 
 type kind = { row_kind : Row.kind; refinements : refinement list }
 (** The shape and refinements of a relation: a {!Row.kind} declaring the row
@@ -40,16 +40,16 @@ type 'tag t = {
 (** A relation tagged with its multiplicity semantics: a {!kind} describing the
     row shape and refinements, plus a lazy sequence of rows in that shape. *)
 
-val primary_key_references : kind -> Row.attribute_reference list
-(** [primary_key_references kind] returns references to the primary-key
-    attributes from [kind]'s refinements, in declared order, or the empty list
-    when no [Primary_key] refinement is present. Unlike {!primary_key_fields},
-    it doesn't need the attributes to exist. *)
+val key_references : kind -> Row.attribute_reference list
+(** [key_references kind] returns references to the key attributes from [kind]'s
+    refinements, in declared order, or the empty list when no [Key] refinement
+    is present. Unlike {!key_attributes}, it doesn't need the attributes to
+    exist. *)
 
-val primary_key_fields : kind -> (int * Row.attribute) list
-(** [primary_key_fields kind] returns the attributes that make up [kind]'s
-    primary key, in declared order, each with its zero-based position in the
-    row. Empty when [kind] has no key.
+val key_attributes : kind -> (int * Row.attribute) list
+(** [key_attributes kind] returns the attributes that make up [kind]'s key, in
+    declared order, each with its zero-based position in the row. Empty when
+    [kind] has no key.
 
     Pre: every key attribute is one of [kind]'s attributes, which typechecking a
     plan guarantees. A violation fails with [assert false]. *)
@@ -67,18 +67,18 @@ val concatenated_kind : Row.kind -> Row.kind -> kind
     combined rows, so a derived relation keeps none. *)
 
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
-(** [split_row kind row] returns [(primary_key_values, non_primary_key_values)],
-    where [primary_key_values] are the values at the primary-key attributes (in
-    primary-key order) and [non_primary_key_values] are the values at the
-    remaining attributes (in attribute order). Raises [Invalid_argument] if
-    [row] does not have the right length for [kind]. *)
+(** [split_row kind row] returns [(key_values, non_key_values)], where
+    [key_values] are the values at the key attributes (in key order) and
+    [non_key_values] are the values at the remaining attributes (in attribute
+    order). Raises [Invalid_argument] if [row] does not have the right length
+    for [kind]. *)
 
 val assemble_row :
   kind ->
-  primary_key_values:Scalar.value list ->
-  non_primary_key_values:Scalar.value list ->
+  key_values:Scalar.value list ->
+  non_key_values:Scalar.value list ->
   Row.value
-(** [assemble_row kind ~primary_key_values ~non_primary_key_values] is the
-    inverse of {!split_row}: it interleaves the two value lists according to the
-    kind's primary key to produce a row in attribute order. Raises
-    [Invalid_argument] if either list has the wrong length. *)
+(** [assemble_row kind ~key_values ~non_key_values] is the inverse of
+    {!split_row}: it interleaves the two value lists according to the kind's key
+    to produce a row in attribute order. Raises [Invalid_argument] if either
+    list has the wrong length. *)

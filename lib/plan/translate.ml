@@ -4,32 +4,32 @@ open Dovetail_core
    that returns [None]. *)
 let ( let* ) = Option.bind
 
-(* Match an attribute reference against the scanned table's primary-key attribute.
+(* Match an attribute reference against the scanned table's key attribute.
    [table_qualifier] is the qualifier the table's attributes have: its new one if
    it's renamed, or its name if not. A bare reference matches if its name is
-   the PK attribute's name; a qualified one must also have [table_qualifier]. *)
-let attribute_is_primary_key ~table_qualifier ~primary_key_name
+   the key attribute's name; a qualified one must also have [table_qualifier]. *)
+let attribute_is_key ~table_qualifier ~key_name
     (reference : Row.attribute_reference) =
-  reference.name = primary_key_name
+  reference.name = key_name
   &&
   match reference.qualifier with
   | None -> true
   | Some qualifier -> qualifier = table_qualifier
 
-(* If [kind] has a single-attribute [Int64] primary key, return the PK attribute's
+(* If [kind] has a single-attribute [Int64] key, return the key attribute's
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
    only a key like that can be looked up, by an [IndexLookup] or an indexed
    join. *)
-let single_int64_primary_key (kind : Relation.kind) =
-  match Relation.primary_key_fields kind with
+let single_int64_key (kind : Relation.kind) =
+  match Relation.key_attributes kind with
   | [ (_position, { kind = Int64; name; _ }) ] -> Some name
   | _ -> None
 
-(* Recognise [predicate] as a PK-equality with an [Int64] literal and pull
-   the literal out. Both [pk = K] and [K = pk] match. The attribute reference
+(* Recognise [predicate] as a key-equality with an [Int64] literal and pull
+   the literal out. Both [key = K] and [K = key] match. The attribute reference
    may be bare or qualified with [table_qualifier]; any other qualifier is a
    non-match. *)
-let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
+let try_key_equality_literal ~table_qualifier ~key_name
     (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
@@ -38,8 +38,7 @@ let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
         operator = Equal;
         right = Literal (Int64 key);
       }
-    when attribute_is_primary_key ~table_qualifier ~primary_key_name reference
-    ->
+    when attribute_is_key ~table_qualifier ~key_name reference ->
       Some key
   | Compare
       {
@@ -47,8 +46,7 @@ let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
         operator = Equal;
         right = Attribute reference;
       }
-    when attribute_is_primary_key ~table_qualifier ~primary_key_name reference
-    ->
+    when attribute_is_key ~table_qualifier ~key_name reference ->
       Some key
   | _ -> None
 
@@ -79,22 +77,22 @@ let scanned_table (plan : Physical.t) =
    over [plan] is translated with it, to mark its subqueries. *)
 let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
 
-(* A full scan of a table with a single-attribute [Int64] primary key, which a
+(* A full scan of a table with a single-attribute [Int64] key, which a
    rewrite can look rows up in by key: the table, its new qualifier if it's
    renamed, and the key's name. *)
 type keyed_scan = {
   table : string;
   new_qualifier : string option;
-  primary_key_name : string;
+  key_name : string;
 }
 
 (* [plan] as a keyed scan, if it's a full scan, renamed or not, of a table
-   whose primary key is a single [Int64] attribute. *)
+   whose key is a single [Int64] attribute. *)
 let keyed_scan ~catalog plan =
   let* table, new_qualifier = scanned_table plan in
   let* kind = catalog table in
-  let* primary_key_name = single_int64_primary_key kind in
-  Some { table; new_qualifier; primary_key_name }
+  let* key_name = single_int64_key kind in
+  Some { table; new_qualifier; key_name }
 
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
@@ -117,25 +115,25 @@ let filter_by ~translate_predicate ~catalog conjuncts input =
 
 (* Rewrite rule: restrict [input], already translated, with an [IndexLookup]
    when [input] is a full scan of a table, renamed or not, and [predicate]
-   contains an equality between the table's [Int64] primary key and a
+   contains an equality between the table's [Int64] key and a
    literal. A renamed table's lookup is wrapped in a [Requalify]. Any other
    conjuncts go in a [Filter] above that, because they use the new
    qualifier. Returns [None] when any precondition fails (not a full scan, no
-   catalog entry, composite or non-[Int64] PK, no PK-equality conjunct); the
+   catalog entry, composite or non-[Int64] key, no key-equality conjunct); the
    caller then filters [input] instead. [translate_predicate] is as for
    [filter].
 
-   With two PK-equalities, the first becomes the lookup and the other stays
+   With two key-equalities, the first becomes the lookup and the other stays
    in the [Filter], which checks it against the row found. That's correct
    even when the two keys disagree. *)
 let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
-  let* ({ table; new_qualifier; primary_key_name } : keyed_scan) =
+  let* ({ table; new_qualifier; key_name } : keyed_scan) =
     keyed_scan ~catalog input
   in
   let table_qualifier = Option.value new_qualifier ~default:table in
   let* key, residual_conjuncts =
     find_first_conjunct
-      (try_primary_key_equality_literal ~table_qualifier ~primary_key_name)
+      (try_key_equality_literal ~table_qualifier ~key_name)
       (Expression.flatten_conjunction predicate)
   in
   let table_lookup = Physical.IndexLookup { table; key } in
@@ -155,11 +153,11 @@ let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
 (* A side of a join that an indexed join could use as its inner: a table with
-   a single-attribute [Int64] primary key, the qualifier that renames it, if
+   a single-attribute [Int64] key, the qualifier that renames it, if
    there is one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
   table : string;
-  primary_key_name : string;
+  key_name : string;
   inner_qualifier : string option;
   inner_predicate : Physical.expression option;
 }
@@ -180,16 +178,10 @@ let inner_candidate ~catalog (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table; new_qualifier; primary_key_name } : keyed_scan) =
+  let* ({ table; new_qualifier; key_name } : keyed_scan) =
     keyed_scan ~catalog unfiltered_side
   in
-  Some
-    {
-      table;
-      primary_key_name;
-      inner_qualifier = new_qualifier;
-      inner_predicate;
-    }
+  Some { table; key_name; inner_qualifier = new_qualifier; inner_predicate }
 
 (* [candidate], unless a predicate filters it. *)
 let only_unfiltered candidate =
@@ -197,7 +189,7 @@ let only_unfiltered candidate =
   | Some { inner_predicate = None; _ } -> candidate
   | Some { inner_predicate = Some _; _ } | None -> None
 
-(* True if [reference] names the primary key of [candidate]. A renamed table's
+(* True if [reference] names the key of [candidate]. A renamed table's
    key has its new qualifier: in a subquery, the table's own name can mean an
    enclosing row instead.
 
@@ -205,16 +197,15 @@ let only_unfiltered candidate =
    reliably attributed to a side of the cross product without resolving
    against a combined schema, and the canonical join queries already
    produce qualified references from the parser. *)
-let attribute_references_candidate_primary_key candidate
+let attribute_references_candidate_key candidate
     (reference : Row.attribute_reference) =
   let qualifier =
     Option.value candidate.inner_qualifier ~default:candidate.table
   in
-  reference.qualifier = Some qualifier
-  && reference.name = candidate.primary_key_name
+  reference.qualifier = Some qualifier && reference.name = candidate.key_name
 
 (* Recognise [predicate] as an attribute-on-attribute equality where exactly one
-   side is the candidate inner's PK attribute. Returns the *other* attribute
+   side is the candidate inner's key attribute. Returns the *other* attribute
    reference, which becomes the outer's probe key. Returns [None] when
    neither or both sides match -- "both" rules out a self-join equality
    like [users.id = users.id]. [predicate] is a single conjunct. *)
@@ -227,14 +218,14 @@ let try_join_pk_attribute_equality candidate
         operator = Equal;
         right = Attribute right_reference;
       } ->
-      let left_is_pk =
-        attribute_references_candidate_primary_key candidate left_reference
+      let left_is_key =
+        attribute_references_candidate_key candidate left_reference
       in
-      let right_is_pk =
-        attribute_references_candidate_primary_key candidate right_reference
+      let right_is_key =
+        attribute_references_candidate_key candidate right_reference
       in
-      if left_is_pk && not right_is_pk then Some right_reference
-      else if right_is_pk && not left_is_pk then Some left_reference
+      if left_is_key && not right_is_key then Some right_reference
+      else if right_is_key && not left_is_key then Some left_reference
       else None
   | _ -> None
 
@@ -280,7 +271,7 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
 (* Rewrite rule: collapse [Restrict (CrossProduct(left, right), predicate)]
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is an [inner_candidate] and
-   [predicate] contains an attribute-on-attribute equality naming its PK and one of
+   [predicate] contains an attribute-on-attribute equality naming its key and one of
    the other side's attributes. Returns [None] when no such match is found, so
    the caller can try another kind of join.
 
@@ -289,7 +280,7 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
    the filtered side means probing only for the rows that pass its filter,
    where the other way round scans the whole unfiltered side. Then, across
    conjuncts, left-to-right order wins. Then, within a single conjunct that
-   names both candidates' PKs (e.g. [a.id = b.id] with both having PK
+   names both candidates' keys (e.g. [a.id = b.id] with both having key
    [id]), the tiebreaker prefers the right side as the inner so the
    outer side preserves the logical [CrossProduct]'s attribute order.
    [left] and [right] are the sides already translated, so each is

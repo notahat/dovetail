@@ -88,8 +88,8 @@ let create environment transaction ~table_name kind =
   write_catalog_entry environment transaction ~table_name kind;
   { kind; rows }
 
-(* A row's key bytes are its primary key, so a stored value at those bytes
-   means a row with the same primary key already exists. *)
+(* A row's key bytes are its key, so a stored value at those bytes
+   means a row with the same key already exists. *)
 let insert table transaction row =
   let key, value = Row_codec.encode_row table.kind row in
   match Engine.get table.rows transaction ~key with

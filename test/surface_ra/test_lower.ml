@@ -653,7 +653,7 @@ let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
                  { qualifier = None; name = "id"; kind = Int64 };
                  { qualifier = None; name = "name"; kind = String };
                ];
-             refinements = [ Primary_key [ id ] ];
+             refinements = [ Key [ id ] ];
            };
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
        })
@@ -736,7 +736,7 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
          kind =
            {
              row_kind = [ { qualifier = None; name = "id"; kind = Int64 } ];
-             refinements = [ Primary_key [ id ] ];
+             refinements = [ Key [ id ] ];
            };
          rows = [];
        })
@@ -836,7 +836,7 @@ let test_keeps_the_qualifier_of_a_key () =
              { qualifier = Some "users"; name = "id"; kind = Int64 };
              { qualifier = Some "orders"; name = "id"; kind = Int64 };
            ];
-         refinements = [ Primary_key [ orders_id ] ];
+         refinements = [ Key [ orders_id ] ];
        })
     (Lower.lower
        (Relation_type
@@ -854,7 +854,7 @@ let test_lowers_a_relation_type_to_a_relation_type_literal () =
              { qualifier = None; name = "id"; kind = Int64 };
              { qualifier = None; name = "name"; kind = String };
            ];
-         refinements = [ Primary_key [ id ] ];
+         refinements = [ Key [ id ] ];
        })
     (Lower.lower
        (Relation_type

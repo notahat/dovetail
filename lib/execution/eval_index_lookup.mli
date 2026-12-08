@@ -1,7 +1,7 @@
 (** The physical [IndexLookup] operator.
 
-    Probes a table's storage by a single primary-key value, yielding the one
-    matching row or none. Out of scope: range scans and multi-key lookups. *)
+    Probes a table's storage by a single key value, yielding the one matching
+    row or none. Out of scope: range scans and multi-key lookups. *)
 
 open Dovetail_core
 

@@ -147,7 +147,7 @@ attribute reference vs attribute value" entry has the details.
   These are not the same as user-reachable failures; treating them as
   `failwith` makes them masquerade as recoverable errors.
 - Mark a known limitation with a topic tag, such as
-  `(* TODO(composite-pk) *)`, rather than prose alone. A searchable tag
+  `(* TODO(composite-key) *)`, rather than prose alone. A searchable tag
   shortens the lift when the limitation is addressed. Name the topic,
   never a slice.
 

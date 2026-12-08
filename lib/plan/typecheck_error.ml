@@ -350,12 +350,11 @@ let render = function
         table_name attribute
         (Scalar.kind_to_string kind)
   | Create_table_unknown_key_attribute { table_name; attribute } ->
-      Printf.sprintf
-        "create: %S: primary key attribute %S not in attribute list" table_name
-        attribute
-  | Create_table_repeated_key_attribute { table_name; attribute } ->
-      Printf.sprintf "create: %S: primary key attribute %S appears twice"
+      Printf.sprintf "create: %S: key attribute %S not in attribute list"
         table_name attribute
+  | Create_table_repeated_key_attribute { table_name; attribute } ->
+      Printf.sprintf "create: %S: key attribute %S appears twice" table_name
+        attribute
   | Requalify_input_wrong_rung { qualifier; actual } ->
       Printf.sprintf "%s: expected a relation or row, got %s"
         (requalify_prefix qualifier)

@@ -20,7 +20,7 @@ Dovetail tables and rows rather than bytes.
 
 - No user-facing errors. A caller that needs "no such table" in its own words
   checks first.
-- Only single `int64` primary keys, and no secondary indexes or migrations.
+- Only single `int64` keys, and no secondary indexes or migrations.
   Kinds and row values are stored with OCaml's `Marshal` for now, so the
   format is tied to the OCaml version, and any change to a stored type needs a
   new `Format_version`.

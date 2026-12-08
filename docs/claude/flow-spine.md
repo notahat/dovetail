@@ -125,12 +125,12 @@ the rest.
   `eval_sort.ml`), not a parse-and-lower change.
 - **Storage access** goes through `Storage.Table`
   (`lib/storage/table.ml`): `find`, then `with_rows` (cursor → decoded row
-  stream) or `lookup` (by primary key) to read, and `create` and `insert` to
+  stream) or `lookup` (by key) to read, and `create` and `insert` to
   write. `Table_access.find_table` and `lookup_row` wrap the reads for the
   operators, and `lookup_row` and `Eval_full_scan` add to the query's
   `Work_counts.t`. Writes go through `Row_writer.write_source_rows_into_table`,
   which reorders each source row into the table's attribute order and calls
-  `Table.insert`. A PK **collision is detected by a read-before-write probe**
+  `Table.insert`. A key **collision is detected by a read-before-write probe**
   inside `Table.insert`, which returns `Error `Duplicate_key`;
   `Row_writer` turns that into the user-facing error.
 

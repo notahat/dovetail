@@ -21,7 +21,7 @@ let users_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = Some "users" };
         { name = "name"; kind = String; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let orders_kind : Relation.kind =
@@ -32,7 +32,7 @@ let orders_kind : Relation.kind =
         { name = "user_id"; kind = Int64; qualifier = Some "orders" };
         { name = "description"; kind = String; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 let catalog = function

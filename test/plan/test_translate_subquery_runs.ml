@@ -14,7 +14,7 @@ let table_kind table names : Relation.kind =
         (fun name : Row.attribute ->
           { name; kind = Int64; qualifier = Some table })
         names;
-    refinements = [ Primary_key [ { qualifier = Some table; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some table; name = "id" } ] ];
   }
 
 let catalog = function

@@ -3,17 +3,17 @@
     The rewrite widens the existing
     [Restrict (CrossProduct (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
-    schema has a single-attribute [Int64] primary key, and the predicate
-    contains a cross-side equality naming that PK attribute on exactly one side,
-    translate emits an [IndexedNestedLoopJoin] streaming the other side. A
-    renamed side's PK has its new qualifier. The side's own [Restrict] becomes
-    the inner predicate, unless it holds a subquery that runs once per row or
-    can become an [IndexLookup], which rule the side out. The join's predicate
-    is flattened into a conjunct list; the first PK-equality conjunct is folded
-    into the indexed join, and any remaining conjuncts become a wrapping
-    [Filter]. Every other shape (no matching PK, any other side, no PK-equality
-    conjunct) falls through to {!Physical.HashJoin} when there's an equality
-    between the sides, as [test_translate_hash_join] covers, and to
+    schema has a single-attribute [Int64] key, and the predicate contains a
+    cross-side equality naming that key attribute on exactly one side, translate
+    emits an [IndexedNestedLoopJoin] streaming the other side. A renamed side's
+    key has its new qualifier. The side's own [Restrict] becomes the inner
+    predicate, unless it holds a subquery that runs once per row or can become
+    an [IndexLookup], which rule the side out. The join's predicate is flattened
+    into a conjunct list; the first key-equality conjunct is folded into the
+    indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
+    other shape (no matching key, any other side, no key-equality conjunct)
+    falls through to {!Physical.HashJoin} when there's an equality between the
+    sides, as [test_translate_hash_join] covers, and to
     {!Physical.NestedLoopJoin} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
@@ -24,7 +24,7 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-(* A users kind with a single int64 primary key, identical to
+(* A users kind with a single int64 key, identical to
    [Fixture.users_kind] but rebuilt in-test so unit tests don't need
    the LMDB fixture. *)
 let users_kind : Relation.kind =
@@ -36,10 +36,10 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
-(* An orders kind with a single int64 primary key. Same shape as the
+(* An orders kind with a single int64 key. Same shape as the
    fixture's, but locally defined for unit-test independence. *)
 let orders_kind : Relation.kind =
   {
@@ -50,12 +50,12 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
-(* A second table whose primary key is also a single Int64 [id]. Used to
+(* A second table whose key is also a single Int64 [id]. Used to
    build the "both sides qualify" tiebreaker case: [users.id = admins.id]
-   has the PK attribute referenced on both sides of the equality. *)
+   has the key attribute referenced on both sides of the equality. *)
 let admins_kind : Relation.kind =
   {
     row_kind =
@@ -63,7 +63,7 @@ let admins_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = Some "admins" };
         { name = "level"; kind = Int64; qualifier = Some "admins" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "admins"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "admins"; name = "id" } ] ];
   }
 
 (* A catalog that knows about [users] and [orders]. The canonical test
@@ -74,7 +74,7 @@ let users_and_orders_catalog table_name =
   | "orders" -> Some orders_kind
   | _ -> None
 
-(* A catalog that knows about [users] and [admins] -- both with PK [id]
+(* A catalog that knows about [users] and [admins] -- both with key [id]
    in the same kind. Drives the both-sides-qualify tiebreaker test. *)
 let users_and_admins_catalog table_name =
   match table_name with
@@ -111,7 +111,7 @@ let users_join_orders_on_pk_equality : Logical.t =
 
 let test_canonical_users_id_equals_orders_user_id_folds () =
   (* [users | join orders on users.id = orders.user_id]: users.id is the
-     PK of [users], so users is the inner. Orders streams as outer; the
+     key of [users], so users is the inner. Orders streams as outer; the
      outer's [orders.user_id] is the probe key. Users sat on the left of
      the CrossProduct, so inner_position = Left -- output attributes are
      users.* then orders.* . *)
@@ -152,7 +152,7 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "mirrored PK equality produces the same indexed join"
+    "mirrored key equality produces the same indexed join"
     (indexed_join ~inner_table:"users"
        ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (FullScan { table = "orders" }))
@@ -160,7 +160,7 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
 
 let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   (* CrossProduct now has orders on the left and users on the right.
-     Users is still the only PK-equality candidate, so users is still
+     Users is still the only key-equality candidate, so users is still
      the inner -- but now its logical side is Right, so the output's
      attribute order is orders.* then users.* (outer-then-inner). *)
   let logical : Logical.t =
@@ -189,8 +189,8 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
 
 let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
   (* [users.id = admins.id] over [Scan users x Scan admins]: both
-     tables have an Int64 PK named [id], and each side of the equality
-     references one candidate's PK. The plan's tiebreaker says prefer
+     tables have an Int64 key named [id], and each side of the equality
+     references one candidate's key. The plan's tiebreaker says prefer
      left as outer, right as inner -- so admins (right) becomes the
      inner with inner_position = Right. *)
   let predicate =
@@ -268,7 +268,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
     physical
 
 let test_equality_on_non_pk_attributes_falls_back () =
-  (* [users.name = orders.description]: neither attribute is a PK, so the
+  (* [users.name = orders.description]: neither attribute is a key, so the
      indexed rewrite doesn't apply. The equality makes a hash join. *)
   let users_name =
     qualified_row_attribute_reference ~qualifier:"users" ~name:"name"
@@ -298,7 +298,7 @@ let test_equality_on_non_pk_attributes_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "non-PK equality -> HashJoin"
+    "non-key equality -> HashJoin"
     (Physical.HashJoin
        {
          left = Physical.FullScan { table = "users" };
@@ -344,7 +344,7 @@ let test_ordering_predicate_falls_back () =
 
 let test_both_sides_reference_the_same_scan_falls_back () =
   (* [users.id = users.id] over [Scan users x Scan users]: the
-     "exactly one of a/b is the inner's PK" check fails because both
+     "exactly one of a/b is the inner's key" check fails because both
      sides match the same candidate. Neither candidate qualifies, so the
      indexed rewrite doesn't apply. Each side has a [users.id], so the
      equality makes a hash join. *)
@@ -381,7 +381,7 @@ let test_both_sides_reference_the_same_scan_falls_back () =
     physical
 
 let test_multiple_pk_eqs_pick_the_first_conjunct () =
-  (* Two PK-equalities, each matching a *different* candidate:
+  (* Two key-equalities, each matching a *different* candidate:
      conjunct 0 (users.id = admins.level) matches the users candidate
      only; conjunct 1 (users.active = admins.id) matches the admins
      candidate only. The "first in conjunct order wins" rule means
@@ -417,7 +417,7 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
     Translate.translate ~catalog:users_and_admins_catalog logical
   in
   Alcotest.(check physical_testable)
-    "first PK-eq conjunct wins; later PK-eq goes to residual"
+    "first key-eq conjunct wins; later key-eq goes to residual"
     (Physical.Filter
        {
          input =
@@ -433,8 +433,8 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
 
 let test_nested_and_tree_flattens_before_partitioning () =
   (* [(users.id = orders.user_id and r1) and r2]: a left-nested [And]
-     tree. The partitioning step flattens it into [pk_eq; r1; r2] and
-     folds the PK-eq, leaving [r1 and r2] in the residual. The residual
+     tree. The partitioning step flattens it into [key_eq; r1; r2] and
+     folds the key-eq, leaving [r1 and r2] in the residual. The residual
      conjuncts rebuild left-associatively, mirroring the parser's
      and-chains. *)
   let r1 = expression_attribute "active" in
@@ -480,9 +480,9 @@ let test_nested_and_tree_flattens_before_partitioning () =
 
 let test_reversed_conjunct_order_folds_to_the_same_plan () =
   (* [orders.amount > 5 and users.id = orders.user_id]: same conjuncts
-     as the canonical residual case, but with the PK-eq conjunct in the
-     trailing position. The partition walk finds the PK-eq wherever it
-     sits, so the resulting plan is identical to the leading-PK-eq
+     as the canonical residual case, but with the key-eq conjunct in the
+     trailing position. The partition walk finds the key-eq wherever it
+     sits, so the resulting plan is identical to the leading-key-eq
      version (residual conjuncts otherwise preserve order). *)
   let residual = expression_attribute "active" in
   let predicate =
@@ -518,7 +518,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
     physical
 
 let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
-  (* [users.id = orders.user_id and active]: the PK-equality conjunct
+  (* [users.id = orders.user_id and active]: the key-equality conjunct
      folds into the IndexedNestedLoopJoin; the [active] conjunct stays
      in a wrapping Filter. (The bare [active] reference is resolved
      against the join's combined schema at eval time, the same way the
@@ -545,7 +545,7 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "PK-eq + residual -> Filter(residual, IndexedNestedLoopJoin(...))"
+    "key-eq + residual -> Filter(residual, IndexedNestedLoopJoin(...))"
     (Physical.Filter
        {
          input =
@@ -561,8 +561,8 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
      physical plan whether the user spells it on the [on]-clause or in
      a trailing [| restrict]. Building both as logical plans:
 
-       (a) Restrict(CrossProduct, pk_eq and amount_gt)
-       (b) Restrict(Restrict(CrossProduct, pk_eq), amount_gt)
+       (a) Restrict(CrossProduct, key_eq and amount_gt)
+       (b) Restrict(Restrict(CrossProduct, key_eq), amount_gt)
 
      ... and translating both should produce equal Physical.t values.
      Without partitioning (or with a pushdown rule that ran on (a)
@@ -618,7 +618,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
 
 let test_conjunction_with_no_pk_equality_falls_back () =
   (* [users.name = orders.description and orders.amount > 5]: every
-     conjunct involves non-PK attributes, so no candidate's PK is named
+     conjunct involves non-key attributes, so no candidate's key is named
      by any conjunct. The first conjunct makes a hash join, and the
      second filters its rows. *)
   let users_name =
@@ -656,7 +656,7 @@ let test_conjunction_with_no_pk_equality_falls_back () =
     Translate.translate ~catalog:users_and_orders_catalog logical
   in
   Alcotest.(check physical_testable)
-    "conjunction with no PK-eq -> Filter over a HashJoin"
+    "conjunction with no key-eq -> Filter over a HashJoin"
     (Physical.Filter
        {
          input =
@@ -1150,7 +1150,7 @@ let () =
             "both sides qualify -> tiebreaker picks right as inner" `Quick
             test_both_sides_qualify_tiebreaker_picks_right_as_inner;
           Alcotest.test_case
-            "PK-eq + residual conjunct folds into Filter(residual, \
+            "key-eq + residual conjunct folds into Filter(residual, \
              IndexedNestedLoopJoin)"
             `Quick
             test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter;
@@ -1160,7 +1160,7 @@ let () =
           Alcotest.test_case "nested And tree flattens before partitioning"
             `Quick test_nested_and_tree_flattens_before_partitioning;
           Alcotest.test_case
-            "multiple PK-eqs across different candidates: first conjunct wins"
+            "multiple key-eqs across different candidates: first conjunct wins"
             `Quick test_multiple_pk_eqs_pick_the_first_conjunct;
           Alcotest.test_case
             "on-clause [and] and trailing [| restrict] produce the same plan"
@@ -1175,7 +1175,7 @@ let () =
           Alcotest.test_case
             "non-bare-Scan side (Project wrapping a scan) falls back" `Quick
             test_inner_candidate_wrapped_in_project_falls_back;
-          Alcotest.test_case "equality on non-PK attributes falls back" `Quick
+          Alcotest.test_case "equality on non-key attributes falls back" `Quick
             test_equality_on_non_pk_attributes_falls_back;
           Alcotest.test_case "ordering predicate (id < user_id) falls back"
             `Quick test_ordering_predicate_falls_back;
@@ -1183,7 +1183,7 @@ let () =
             "both sides of the equality reference the same scan falls back"
             `Quick test_both_sides_reference_the_same_scan_falls_back;
           Alcotest.test_case
-            "conjunction with no PK-equality conjunct falls back" `Quick
+            "conjunction with no key-equality conjunct falls back" `Quick
             test_conjunction_with_no_pk_equality_falls_back;
           Alcotest.test_case "an equality within the inner side falls back"
             `Quick test_an_equality_within_the_inner_side_falls_back;

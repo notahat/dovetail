@@ -160,7 +160,7 @@ let test_insert_three_rows_reports_count_of_three () =
                [ [| Scalar.Int64 3L |] ]
                (List.of_seq relation.value))))
 
-let test_insert_with_existing_primary_key_raises () =
+let test_insert_with_existing_key_raises () =
   with_fixture_environment @@ fun environment ->
   let mutation =
     insert_mutation ~table:"orders"
@@ -173,8 +173,8 @@ let test_insert_with_existing_primary_key_raises () =
           ("amount", Scalar.Int64 1L);
         ]
   in
-  Alcotest.check_raises "primary-key collision"
-    (Failure "insert: into \"orders\": row with primary key 1 already exists")
+  Alcotest.check_raises "key collision"
+    (Failure "insert: into \"orders\": row with key 1 already exists")
     (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
           Eval.eval_write environment transaction mutation (fun _ -> ())));
@@ -324,8 +324,8 @@ let () =
           Alcotest.test_case "three rows inserted yields insert_count = 3"
             `Quick test_insert_three_rows_reports_count_of_three;
           Alcotest.test_case
-            "raises and leaves storage untouched on a primary-key collision"
-            `Quick test_insert_with_existing_primary_key_raises;
+            "raises and leaves storage untouched on a key collision" `Quick
+            test_insert_with_existing_key_raises;
           Alcotest.test_case "writes a qualified source by bare name" `Quick
             test_insert_writes_a_qualified_source_by_bare_name;
           Alcotest.test_case "writes a row source as one row" `Quick

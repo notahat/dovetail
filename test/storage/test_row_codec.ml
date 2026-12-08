@@ -3,7 +3,7 @@
 open Dovetail_core
 module Storage = Dovetail_storage
 
-(* A kind with an int64 primary key attribute [id] and three non-PK attributes,
+(* A kind with an int64 key attribute [id] and three non-key attributes,
    matching the [users] fixture's shape. *)
 let users_kind : Relation.kind =
   {
@@ -14,7 +14,7 @@ let users_kind : Relation.kind =
         { name = "email"; kind = String; qualifier = Some "users" };
         { name = "active"; kind = Bool; qualifier = Some "users" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let test_decode_row_round_trips_a_users_row () =
@@ -47,7 +47,7 @@ let composite_kind : Relation.kind =
       ];
     refinements =
       [
-        Primary_key
+        Key
           [
             { qualifier = None; name = "left_id" };
             { qualifier = None; name = "right_id" };
@@ -59,36 +59,34 @@ let test_check_key_shape_accepts_a_single_int64_key () =
   Storage.Row_codec.check_key_shape users_kind
 
 let test_check_key_shape_rejects_a_composite_key () =
-  Alcotest.check_raises "composite primary key"
+  Alcotest.check_raises "composite key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only single-attribute primary keys are \
-        supported") (fun () -> Storage.Row_codec.check_key_shape composite_kind)
+       "Row_codec.check_key_shape: only single-attribute keys are supported")
+    (fun () -> Storage.Row_codec.check_key_shape composite_kind)
 
 let test_check_key_shape_rejects_a_non_int64_key () =
   let string_key_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = None } ];
-      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+      refinements = [ Key [ { qualifier = None; name = "id" } ] ];
     }
   in
-  Alcotest.check_raises "string primary key"
+  Alcotest.check_raises "string key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 primary-key attributes are \
-        supported") (fun () ->
-      Storage.Row_codec.check_key_shape string_key_kind)
+       "Row_codec.check_key_shape: only int64 key attributes are supported")
+    (fun () -> Storage.Row_codec.check_key_shape string_key_kind)
 
 let test_check_key_shape_rejects_an_optional_int64_key () =
   let optional_key_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Optional Int64; qualifier = None } ];
-      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+      refinements = [ Key [ { qualifier = None; name = "id" } ] ];
     }
   in
-  Alcotest.check_raises "optional primary key"
+  Alcotest.check_raises "optional key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 primary-key attributes are \
-        supported") (fun () ->
-      Storage.Row_codec.check_key_shape optional_key_kind)
+       "Row_codec.check_key_shape: only int64 key attributes are supported")
+    (fun () -> Storage.Row_codec.check_key_shape optional_key_kind)
 
 let test_encode_key_matches_the_key_encode_row_writes () =
   let row : Row.value =
@@ -119,8 +117,8 @@ let test_encode_row_round_trips_through_decode_row () =
   in
   Alcotest.(check bool) "round-trip matches original" true (decoded = row)
 
-let test_encode_row_raises_for_composite_primary_key () =
-  Alcotest.check_raises "composite primary key"
+let test_encode_row_raises_for_composite_key () =
+  Alcotest.check_raises "composite key"
     (Invalid_argument "Row_codec.encode_key: expected a single int64 key value")
     (fun () ->
       ignore
@@ -164,8 +162,8 @@ let () =
         [
           Alcotest.test_case "round-trips a row through decode_row" `Quick
             test_encode_row_round_trips_through_decode_row;
-          Alcotest.test_case "raises for a composite primary key" `Quick
-            test_encode_row_raises_for_composite_primary_key;
+          Alcotest.test_case "raises for a composite key" `Quick
+            test_encode_row_raises_for_composite_key;
           Alcotest.test_case "raises when row length doesn't match kind" `Quick
             test_encode_row_raises_for_wrong_arity_row;
         ] );

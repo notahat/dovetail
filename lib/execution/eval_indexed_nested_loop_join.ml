@@ -60,7 +60,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     | Scalar.None -> None
     | Scalar.String _ | Scalar.Bool _ ->
         (* [Plan.Typecheck] has made the attribute comparable with the inner's
-           [Int64] primary key, so its kind is [Int64] or [Int64?]. *)
+           [Int64] key, so its kind is [Int64] or [Int64?]. *)
         assert false
   in
   let combined_value = Seq.filter_map probe_outer_row outer_relation.value in

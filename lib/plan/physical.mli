@@ -21,10 +21,10 @@ type t =
       (** [CrossProduct { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The
           result schema is [left]'s attributes followed by [right]'s, with
-          qualifiers preserved; the [primary_key] is empty. Cross product
-          preserves the multiplicity tag, since pairing two rows can only
-          duplicate values that the inputs already had. A cross product with a
-          condition becomes one of the join operators instead. *)
+          qualifiers preserved, and no key. Cross product preserves the
+          multiplicity tag, since pairing two rows can only duplicate values
+          that the inputs already had. A cross product with a condition becomes
+          one of the join operators instead. *)
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
           deletes its storage subDB, all in the active write transaction.
@@ -43,8 +43,8 @@ type t =
           [predicate] holds. Kind and multiplicity tag are passed through from
           [input] -- filtering preserves whether the input is a set or a bag. *)
   | FullScan of { table : string }
-      (** [FullScan { table }] reads every row of [table] in primary-key order
-          via a cursor over the table's storage subDB. *)
+      (** [FullScan { table }] reads every row of [table] in key order via a
+          cursor over the table's storage subDB. *)
   | HashJoin of {
       left : t;
       right : t;
@@ -57,9 +57,9 @@ type t =
           [left]'s own attributes, and [right_key_reference] one of [right]'s,
           never an attribute of an enclosing row. {!Typecheck} has made the two
           attributes the same kind. Kind construction matches [NestedLoopJoin]:
-          [left]'s attributes followed by [right]'s, qualifiers preserved,
-          [primary_key] empty. Rows come out in the nested loop's order: each
-          left row's matches, in [right]'s order.
+          [left]'s attributes followed by [right]'s, qualifiers preserved, and
+          no key. Rows come out in the nested loop's order: each left row's
+          matches, in [right]'s order.
 
           {!Eval} reads [right] into a hash table keyed on
           [right_key_reference], then streams [left] and looks up each left
@@ -75,9 +75,9 @@ type t =
       (** [IndexedNestedLoopJoin { outer; inner_table; inner_qualifier;
            inner_predicate; outer_key_reference; inner_position }] streams
           [outer] and probes [inner_table]'s storage subDB once per outer row by
-          the value at [outer_key_reference], joining on the inner's primary
-          key. Per-row cost is O(log |inner|) rather than the O(|inner|) of a
-          plain nested-loop join.
+          the value at [outer_key_reference], joining on the inner's key.
+          Per-row cost is O(log |inner|) rather than the O(|inner|) of a plain
+          nested-loop join.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
           inner's attributes, as [Requalify] does, both in the join's result and
@@ -93,8 +93,8 @@ type t =
 
           [outer_key_reference] names an attribute in [outer]'s schema; its
           per-row value is the key passed to [Storage.Table.lookup]. Its kind is
-          [Int64], the inner's PK kind, because {!Typecheck} makes the two sides
-          of the join's equality agree. An outer row whose probe misses is
+          [Int64], the inner's key kind, because {!Typecheck} makes the two
+          sides of the join's equality agree. An outer row whose probe misses is
           dropped.
 
           [inner_position] records where the inner sat in the original logical
@@ -105,18 +105,17 @@ type t =
           optimisation flips outer and inner -- optimisations are observable in
           the plan and in performance, not in the result shape.
 
-          The output [primary_key] is [], matching [NestedLoopJoin] and
-          [CrossProduct]. *)
+          The output has no key, matching [NestedLoopJoin] and [CrossProduct].
+      *)
   | IndexLookup of { table : string; key : int64 }
       (** [IndexLookup { table; key }] fetches the single row in [table] whose
-          primary key equals [key], via [Storage.Table.lookup]. The result is a
-          relation with the table's full schema and either zero or one rows.
-          Always cheaper than a [FullScan] when the predicate fixes the primary
-          key.
+          key equals [key], via [Storage.Table.lookup]. The result is a relation
+          with the table's full schema and either zero or one rows. Always
+          cheaper than a [FullScan] when the predicate fixes the key.
 
-          The [key] field is [int64] because only a single-attribute [Int64]
-          primary key can be looked up. TODO(composite-pk): widen it to
-          [Scalar.value] when other keys can be. *)
+          The [key] field is [int64] because only a single-attribute [Int64] key
+          can be looked up. TODO(composite-key): widen it to [Scalar.value] when
+          other keys can be. *)
   | Insert of { table : string; source : t }
       (** [Insert { table; source }] writes [source] to [table], every row of a
           relation or a single row, and yields a one-row relation reporting the
@@ -128,8 +127,7 @@ type t =
           row pair for which [predicate] holds, executed as a nested loop with
           the right side materialised once and the predicate fused into the
           inner loop. Kind construction matches [CrossProduct]: [left]'s
-          attributes followed by [right]'s, qualifiers preserved, [primary_key]
-          empty.
+          attributes followed by [right]'s, qualifiers preserved, and no key.
 
           Per-pair work is the same as [Filter (CrossProduct ...)]. {!Translate}
           emits it for a join that can be neither an [IndexedNestedLoopJoin] nor
@@ -137,8 +135,8 @@ type t =
   | Project of { input : t; attributes : Projection.t }
       (** [Project { input; attributes }] yields the rows from [input] narrowed
           to the named [attributes], in the order given. The output keeps the
-          input's primary key when every key attribute is among [attributes],
-          and has none otherwise; see {!Projection.result_kind}. *)
+          input's key when every key attribute is among [attributes], and has
+          none otherwise; see {!Projection.result_kind}. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] yields a relation whose row kind is
           declared up front. Each row in [rows] is a list of values in the order

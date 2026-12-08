@@ -39,9 +39,9 @@ type t =
           [attributes], in the order given. Mirrors π in the relational algebra.
           An entry can stand for every attribute with a qualifier, which
           {!Projection.expand} turns into single attributes given [input]'s
-          kind. The output keeps the input's primary key when every key
-          attribute is among the expanded attributes, and has none otherwise;
-          see {!Projection.result_kind}. *)
+          kind. The output keeps the input's key when every key attribute is
+          among the expanded attributes, and has none otherwise; see
+          {!Projection.result_kind}. *)
   | CrossProduct of { left : t; right : t; written_as : string }
       (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the
           two inputs: every (left, right) row pair. The result schema is

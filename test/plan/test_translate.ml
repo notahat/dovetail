@@ -272,7 +272,7 @@ let users_kind_no_qualifier : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
 
 let test_drop_table_translates_through () =
@@ -288,10 +288,7 @@ let test_type_literals_translate_through () =
     [ { name = "id"; kind = Int64; qualifier = None } ]
   in
   let relation_kind : Dovetail_core.Relation.kind =
-    {
-      row_kind;
-      refinements = [ Primary_key [ { qualifier = None; name = "id" } ] ];
-    }
+    { row_kind; refinements = [ Key [ { qualifier = None; name = "id" } ] ] }
   in
   Alcotest.(check physical_testable)
     "relation type" (Physical.Relation_type_literal relation_kind)
@@ -373,7 +370,7 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 (* A catalog that knows only about [orders] with the standard kind. *)

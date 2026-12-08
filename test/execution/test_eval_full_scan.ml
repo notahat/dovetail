@@ -15,19 +15,19 @@ let test_full_scan_yields_fixture_rows () =
         (Plan.Physical.FullScan { table = "users" })
         (expect_relation (fun relation ->
              Alcotest.(check (list string))
-               "kind primary key" [ "users.id" ]
+               "kind key" [ "users.id" ]
                (List.map Row.format_attribute_reference
-                  (Relation.primary_key_references relation.kind));
+                  (Relation.key_references relation.kind));
              let rows = List.of_seq relation.value in
              Alcotest.(check row_list_testable)
-               "five rows in primary-key order" expected_users_rows rows)))
+               "five rows in key order" expected_users_rows rows)))
 
 let () =
   Alcotest.run "eval_full_scan"
     [
       ( "full scan",
         [
-          Alcotest.test_case "yields the five fixture rows in primary-key order"
-            `Quick test_full_scan_yields_fixture_rows;
+          Alcotest.test_case "yields the five fixture rows in key order" `Quick
+            test_full_scan_yields_fixture_rows;
         ] );
     ]

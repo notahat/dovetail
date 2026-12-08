@@ -29,7 +29,7 @@ let orders_kind : Relation.kind =
         { name = "description"; kind = String; qualifier = Some "orders" };
         { name = "amount"; kind = Int64; qualifier = Some "orders" };
       ];
-    refinements = [ Primary_key [ { qualifier = Some "orders"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "orders"; name = "id" } ] ];
   }
 
 (* Build an [Insert] of a [Relation_literal] whose [kind] is derived from the
@@ -132,7 +132,7 @@ let orders_archive_kind : Relation.kind =
 let users_kind : Relation.kind =
   {
     row_kind = [ { name = "id"; kind = Int64; qualifier = Some "users" } ];
-    refinements = [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+    refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
   }
 
 let insert_catalog : Catalog.kind =
@@ -291,7 +291,7 @@ let test_create_of_existing_table_reports_structured_error () =
   let new_table_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
+      refinements = [ Key [ row_attribute_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -719,7 +719,7 @@ let test_insert_puts_a_present_value_into_an_optional_attribute () =
           { name = "id"; kind = Int64; qualifier = None };
           { name = "phone"; kind = Optional String; qualifier = None };
         ];
-      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
+      refinements = [ Key [ row_attribute_reference "id" ] ];
     }
   in
   let source : Logical.t =
@@ -1036,7 +1036,7 @@ let people_kind : Relation.kind =
         { name = "name"; kind = String; qualifier = None };
         { name = "phone"; kind = Optional String; qualifier = None };
       ];
-    refinements = [ Primary_key [ row_attribute_reference "id" ] ];
+    refinements = [ Key [ row_attribute_reference "id" ] ];
   }
 
 let people_catalog : Catalog.kind =
@@ -1572,7 +1572,7 @@ let keyed_on_id : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ row_attribute_reference "id" ] ];
+    refinements = [ Key [ row_attribute_reference "id" ] ];
   }
 
 let test_relation_literal_with_a_repeated_key_reports_structured_error () =
@@ -1667,7 +1667,7 @@ let test_relation_literal_with_an_unknown_key_attribute_reports_structured_error
         kind =
           {
             row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-            refinements = [ Primary_key [ row_attribute_reference "bogus" ] ];
+            refinements = [ Key [ row_attribute_reference "bogus" ] ];
           };
         rows = [ [ Scalar.Int64 1L ] ];
       }
@@ -2108,8 +2108,7 @@ let test_create_table_from_a_qualified_source_matches_bare_names () =
                 { name = "id"; kind = Int64; qualifier = Some "users" };
                 { name = "id"; kind = Int64; qualifier = Some "orders" };
               ];
-            refinements =
-              [ Primary_key [ { qualifier = Some "users"; name = "id" } ] ];
+            refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
           };
         rows = [];
       }
@@ -2629,7 +2628,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
       Alcotest.(check error_list_testable)
         "unknown x, then rung" expected errors
 
-(* A well-formed two-attribute kind with a single-attribute primary key. The
+(* A well-formed two-attribute kind with a single-attribute key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
   {
@@ -2638,15 +2637,12 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ row_attribute_reference "id" ] ];
+    refinements = [ Key [ row_attribute_reference "id" ] ];
   }
 
 let test_create_table_empty_with_no_attributes_reports_structured_error () =
   let kind : Relation.kind =
-    {
-      row_kind = [];
-      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
-    }
+    { row_kind = []; refinements = [ Key [ row_attribute_reference "id" ] ] }
   in
   let plan : Logical.t =
     Create_table { table_name = "widgets"; source = Relation_type_literal kind }
@@ -2677,7 +2673,7 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
           { name = "id"; kind = Int64; qualifier = None };
           { name = "id"; kind = String; qualifier = None };
         ];
-      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
+      refinements = [ Key [ row_attribute_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -2705,7 +2701,7 @@ let test_create_table_empty_duplicate_attribute_renders_with_create_table_prefix
     "create: \"widgets\": two attributes named \"id\"; project or rename one"
     (Typecheck.render error)
 
-let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
+let test_create_table_empty_with_empty_key_reports_structured_error () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
@@ -2722,10 +2718,9 @@ let test_create_table_empty_with_empty_primary_key_reports_structured_error () =
   | Ok _ -> Alcotest.fail "expected a Create_table_no_key error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured empty primary key" expected errors
+        "structured empty key" expected errors
 
-let test_create_table_empty_primary_key_empty_renders_with_create_table_prefix
-    () =
+let test_create_table_empty_key_empty_renders_with_create_table_prefix () =
   let error : Typecheck.error =
     Create_table_no_key { table_name = "widgets" }
   in
@@ -2734,12 +2729,12 @@ let test_create_table_empty_primary_key_empty_renders_with_create_table_prefix
     "create: \"widgets\": the type has no key; mark one attribute `key`"
     (Typecheck.render error)
 
-let test_create_table_empty_with_unknown_primary_key_attribute_reports_structured_error
+let test_create_table_empty_with_unknown_key_attribute_reports_structured_error
     () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ row_attribute_reference "missing" ] ];
+      refinements = [ Key [ row_attribute_reference "missing" ] ];
     }
   in
   let plan : Logical.t =
@@ -2755,21 +2750,20 @@ let test_create_table_empty_with_unknown_primary_key_attribute_reports_structure
   | Ok _ -> Alcotest.fail "expected a Create_table_unknown_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured unknown primary key attribute" expected errors
+        "structured unknown key attribute" expected errors
 
-let test_create_table_empty_primary_key_unknown_attribute_renders_with_create_table_prefix
+let test_create_table_empty_key_unknown_attribute_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
     Create_table_unknown_key_attribute
       { table_name = "widgets"; attribute = "missing" }
   in
   Alcotest.(check string)
-    "rendered unknown primary key attribute"
-    "create: \"widgets\": primary key attribute \"missing\" not in attribute \
-     list"
+    "rendered unknown key attribute"
+    "create: \"widgets\": key attribute \"missing\" not in attribute list"
     (Typecheck.render error)
 
-let test_create_table_empty_with_duplicate_primary_key_attribute_reports_structured_error
+let test_create_table_empty_with_duplicate_key_attribute_reports_structured_error
     () =
   let kind : Relation.kind =
     {
@@ -2779,10 +2773,7 @@ let test_create_table_empty_with_duplicate_primary_key_attribute_reports_structu
           { name = "name"; kind = String; qualifier = None };
         ];
       refinements =
-        [
-          Primary_key
-            [ row_attribute_reference "id"; row_attribute_reference "id" ];
-        ];
+        [ Key [ row_attribute_reference "id"; row_attribute_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -2798,17 +2789,17 @@ let test_create_table_empty_with_duplicate_primary_key_attribute_reports_structu
   | Ok _ -> Alcotest.fail "expected a Create_table_repeated_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured duplicate primary key attribute" expected errors
+        "structured duplicate key attribute" expected errors
 
-let test_create_table_empty_primary_key_duplicate_attribute_renders_with_create_table_prefix
+let test_create_table_empty_key_duplicate_attribute_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
     Create_table_repeated_key_attribute
       { table_name = "widgets"; attribute = "id" }
   in
   Alcotest.(check string)
-    "rendered duplicate primary key attribute"
-    "create: \"widgets\": primary key attribute \"id\" appears twice"
+    "rendered duplicate key attribute"
+    "create: \"widgets\": key attribute \"id\" appears twice"
     (Typecheck.render error)
 
 let typecheck_create_errors (kind : Relation.kind) =
@@ -2824,10 +2815,7 @@ let test_create_table_with_a_composite_key_reports_it () =
     {
       widgets_kind with
       refinements =
-        [
-          Primary_key
-            [ row_attribute_reference "id"; row_attribute_reference "name" ];
-        ];
+        [ Key [ row_attribute_reference "id"; row_attribute_reference "name" ] ];
     }
   in
   Alcotest.(check error_list_testable)
@@ -2853,7 +2841,7 @@ let test_create_table_with_a_string_key_reports_its_type () =
   let kind =
     {
       widgets_kind with
-      refinements = [ Primary_key [ row_attribute_reference "name" ] ];
+      refinements = [ Key [ row_attribute_reference "name" ] ];
     }
   in
   Alcotest.(check error_list_testable)
@@ -3529,26 +3517,22 @@ let () =
           Alcotest.test_case
             "duplicate attribute renders with Create table prefix" `Quick
             test_create_table_empty_duplicate_attribute_renders_with_create_table_prefix;
-          Alcotest.test_case "empty primary key produces a structured error"
+          Alcotest.test_case "empty key produces a structured error" `Quick
+            test_create_table_empty_with_empty_key_reports_structured_error;
+          Alcotest.test_case "empty key renders with Create table prefix" `Quick
+            test_create_table_empty_key_empty_renders_with_create_table_prefix;
+          Alcotest.test_case "unknown key attribute produces a structured error"
             `Quick
-            test_create_table_empty_with_empty_primary_key_reports_structured_error;
+            test_create_table_empty_with_unknown_key_attribute_reports_structured_error;
           Alcotest.test_case
-            "empty primary key renders with Create table prefix" `Quick
-            test_create_table_empty_primary_key_empty_renders_with_create_table_prefix;
+            "unknown key attribute renders with Create table prefix" `Quick
+            test_create_table_empty_key_unknown_attribute_renders_with_create_table_prefix;
           Alcotest.test_case
-            "unknown primary key attribute produces a structured error" `Quick
-            test_create_table_empty_with_unknown_primary_key_attribute_reports_structured_error;
+            "duplicate key attribute produces a structured error" `Quick
+            test_create_table_empty_with_duplicate_key_attribute_reports_structured_error;
           Alcotest.test_case
-            "unknown primary key attribute renders with Create table prefix"
-            `Quick
-            test_create_table_empty_primary_key_unknown_attribute_renders_with_create_table_prefix;
-          Alcotest.test_case
-            "duplicate primary key attribute produces a structured error" `Quick
-            test_create_table_empty_with_duplicate_primary_key_attribute_reports_structured_error;
-          Alcotest.test_case
-            "duplicate primary key attribute renders with Create table prefix"
-            `Quick
-            test_create_table_empty_primary_key_duplicate_attribute_renders_with_create_table_prefix;
+            "duplicate key attribute renders with Create table prefix" `Quick
+            test_create_table_empty_key_duplicate_attribute_renders_with_create_table_prefix;
           Alcotest.test_case "composite key produces a structured error" `Quick
             test_create_table_with_a_composite_key_reports_it;
           Alcotest.test_case "composite key renders its attributes" `Quick

@@ -87,7 +87,7 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   can be optional (`string?`), with `none` for a missing value. No floats,
   dates, or text search. `none` equals itself, unlike SQL's `NULL`, and there
   are no outer joins.
-- **Primary keys are a single `int64` attribute.** Every table needs one.
+- **Keys are a single `int64` attribute.** Every table needs one.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

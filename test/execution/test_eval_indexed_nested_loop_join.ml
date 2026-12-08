@@ -8,7 +8,7 @@ module Storage = Dovetail_storage
 
 (* The matched (user, order) pairs that the canonical indexed join --
    stream [orders], probe [users] by [orders.user_id] -- should produce.
-   Streaming [orders] means visiting orders in primary-key order; each
+   Streaming [orders] means visiting orders in key order; each
    probe is at most one row. Six orders, all with a matching user_id. *)
 let expected_user_then_order_rows : Row.value list =
   let user index = List.nth expected_users_rows index in

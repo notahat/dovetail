@@ -103,6 +103,5 @@ rules.
   optional.
 - The SQL surface doesn't lower `NULL`'s rules onto `none` yet. It refuses a
   `WHERE` or `ON` condition that uses an optional column instead.
-- The code, and some error messages, call the key the "primary key".
 - Projection and relation literals can produce duplicate rows, so derived
   relations aren't always sets.

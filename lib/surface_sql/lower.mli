@@ -18,15 +18,15 @@
     over just those.
 
     [SELECT *] is the identity over its FROM/WHERE sub-plan -- it lowers with no
-    [Project] node, preserving the input's primary key and set/bag tag, exactly
-    as a relational-algebra pipeline that omits its [project] step does. A
-    [WHERE] predicate lowers to a [Restrict] wrapping the tables; the predicate
-    maps onto the shared {!Dovetail_core.Expression.t} (both [<>] and [!=]
-    having already been collapsed to [NotEqual] by the parser). A column-list
-    select lowers to a [Project] over that FROM/WHERE sub-plan, keeping the
-    columns in the order written. [users.*] lowers to an entry for every
-    attribute with the qualifier [users], which the plan expands once it knows
-    the input's kind, since lowering doesn't see the catalog. *)
+    [Project] node, preserving the input's key and set/bag tag, exactly as a
+    relational-algebra pipeline that omits its [project] step does. A [WHERE]
+    predicate lowers to a [Restrict] wrapping the tables; the predicate maps
+    onto the shared {!Dovetail_core.Expression.t} (both [<>] and [!=] having
+    already been collapsed to [NotEqual] by the parser). A column-list select
+    lowers to a [Project] over that FROM/WHERE sub-plan, keeping the columns in
+    the order written. [users.*] lowers to an entry for every attribute with the
+    qualifier [users], which the plan expands once it knows the input's kind,
+    since lowering doesn't see the catalog. *)
 
 module Plan := Dovetail_plan
 
