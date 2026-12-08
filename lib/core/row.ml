@@ -15,6 +15,13 @@ let attribute_reference_to_string = function
   | { qualifier = Some qualifier; name } -> qualifier ^ "." ^ name
   | { qualifier = None; name } -> name
 
+let has_same_attribute (row_kind : kind) (attribute : attribute) =
+  List.exists
+    (fun (candidate : attribute) ->
+      candidate.qualifier = attribute.qualifier
+      && candidate.name = attribute.name)
+    row_kind
+
 let reference_of_attribute (attribute : attribute) : attribute_reference =
   { qualifier = attribute.qualifier; name = attribute.name }
 

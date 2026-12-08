@@ -216,6 +216,18 @@ let test_kind_of_attributes_gives_none_a_stand_in_kind () =
     "stand-in" "bool?"
     (Scalar.kind_to_string (List.hd kind).kind)
 
+let test_has_same_attribute_matches_qualifier_and_name () =
+  Alcotest.(check bool)
+    "users.id is in the users row" true
+    (Row.has_same_attribute users_row_kind
+       { name = "id"; kind = Int64; qualifier = Some "users" })
+
+let test_has_same_attribute_rejects_another_qualifier () =
+  Alcotest.(check bool)
+    "orders.id isn't in the users row" false
+    (Row.has_same_attribute users_row_kind
+       { name = "id"; kind = Int64; qualifier = Some "orders" })
+
 let () =
   Alcotest.run "row"
     [
@@ -296,5 +308,12 @@ let () =
             `Quick test_format_attribute_name_dotted_when_qualified;
           Alcotest.test_case "renders bare form when attribute is unqualified"
             `Quick test_format_attribute_name_bare_when_unqualified;
+        ] );
+      ( "has_same_attribute",
+        [
+          Alcotest.test_case "matches an attribute's qualifier and name" `Quick
+            test_has_same_attribute_matches_qualifier_and_name;
+          Alcotest.test_case "rejects the same name with another qualifier"
+            `Quick test_has_same_attribute_rejects_another_qualifier;
         ] );
     ]

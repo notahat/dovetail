@@ -21,9 +21,7 @@ let is_ordered_kind : Scalar.kind -> bool = function
    have two attributes with the same qualifier and name, which no reference
    could tell apart. [written_as] becomes the error's user-facing prefix. *)
 let check_shared_attributes ~written_as ~left_row_kind ~right_row_kind =
-  match
-    List.filter (Plan_kind.has_same_attribute left_row_kind) right_row_kind
-  with
+  match List.filter (Row.has_same_attribute left_row_kind) right_row_kind with
   | [] -> []
   | shared_attributes ->
       [

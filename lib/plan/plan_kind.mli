@@ -75,7 +75,3 @@ val expression_kind :
     expression's kind unknown. An [Only]'s kind is its subquery's single
     attribute's, with the subquery's kind derived against [schema]. A [??]'s
     kind is its default's, or its left side's when the default is [none]. *)
-
-val has_same_attribute : Row.kind -> Row.attribute -> bool
-(** [has_same_attribute row_kind attribute] is whether [row_kind] has an
-    attribute with [attribute]'s qualifier and name. *)

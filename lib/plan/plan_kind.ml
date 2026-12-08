@@ -1,14 +1,6 @@
 open Dovetail_core
 
 type rung = Scalar | Row | Relation | Kind
-
-let has_same_attribute (row_kind : Row.kind) (attribute : Row.attribute) =
-  List.exists
-    (fun (candidate : Row.attribute) ->
-      candidate.qualifier = attribute.qualifier
-      && candidate.name = attribute.name)
-    row_kind
-
 type expression_kind = Of_kind of Scalar.kind | Untyped_none | Unknown
 
 let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
@@ -39,7 +31,8 @@ let rec derive ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
       let right_row_kind = (derive_relation ~schema right).row_kind in
       let right_only_attributes =
         List.filter
-          (fun attribute -> not (has_same_attribute left_row_kind attribute))
+          (fun attribute ->
+            not (Row.has_same_attribute left_row_kind attribute))
           right_row_kind
       in
       Relation (Relation.concatenated_kind left_row_kind right_only_attributes)

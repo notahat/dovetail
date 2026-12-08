@@ -42,6 +42,11 @@ val attribute_reference_to_string : attribute_reference -> string
 (** Render an [attribute_reference] in its source form: dotted [qualifier.name]
     when qualified, bare [name] when unqualified. *)
 
+val has_same_attribute : kind -> attribute -> bool
+(** [has_same_attribute row_kind attribute] is whether [row_kind] has an
+    attribute with exactly [attribute]'s qualifier and name, whatever its kind.
+*)
+
 val reference_of_attribute : attribute -> attribute_reference
 (** [reference_of_attribute attribute] is the reference with exactly
     [attribute]'s qualifier and name. Comparing it with another reference tests

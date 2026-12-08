@@ -233,7 +233,7 @@ Flagged by four of the six reviewers.
   and `Continuation_syntax` aren't mentioned.
 - [x] `Frontend.Sql_table` prints SQL results, while RA's printer lives in
   `surface_ra`. Move it, or say why in `layering.md`.
-- [ ] `Plan_kind.has_same_attribute` is a row-kind predicate; it belongs in
+- [x] `Plan_kind.has_same_attribute` is a row-kind predicate; it belongs in
   `Row`.
 - [ ] `Relation_kind_check.check_relation_literal` also checks cell values
   and repeated keys, more than the module's overview says.
