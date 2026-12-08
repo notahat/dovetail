@@ -99,6 +99,11 @@ Tick items off as they're fixed, and delete this file when the list is done.
   call it `expression_attribute_reference`.
 - [ ] `index` and `position` both name an attribute's place in a row
   (`Sql_table`, RA `Lower`); use `position`.
+- [ ] `Encoding.encode_row_value` and `decode_row_value` handle only a row's
+  non-key cells, the part stored as LMDB's value; "row value" suggests the
+  whole row. Call them `encode_non_key_cells` and `decode_non_key_cells`, and
+  say "cells" rather than "non-key attributes" in `encoding.mli`.
+  *(checked)*
 
 ### Tests (P13)
 
@@ -110,7 +115,8 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 ### Glossary and vocabulary (P8)
 
-- [ ] Missing entries: rung, outer reference, probe.
+- [ ] Missing entries: rung, outer reference, probe, and cell (one scalar
+  in a row, the word `row.mli` uses for `Row.value`'s parts).
 - [ ] The stage-verbs entry says every `Eval_<op>.evaluate` is an operator's
   worker; `Eval_expression.evaluate` isn't.
 - [ ] Key vs index: `data-model.md`, the glossary and the atlas disagree on
@@ -124,10 +130,6 @@ Tick items off as they're fixed, and delete this file when the list is done.
 
 Each needs a choice before any code changes.
 
-- [ ] **"value" names five things.** `Scalar.value`, `Row.value`,
-  `Relation.t.value` (the rows), the `value` fields that hold expressions, and
-  `Encoding.encode_row_value` (the non-key cells). Rename at least
-  `Relation.t.value` to `rows`?
 - [ ] **The rung has three vocabularies.** `language-principles.md` says
   "kind" for a rung; errors say "a scalar" in typecheck and "an expression" in
   RA's lowering *(checked)*; `Lower.category` is a third spelling of
