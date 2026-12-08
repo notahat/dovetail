@@ -194,8 +194,8 @@ let test_drop_rejects_an_unknown_table () =
         (fun () ->
           Table.drop environment transaction ~table_name:"never-created"))
 
-let catalog_kind_testable =
-  Alcotest.testable (Fmt.of_to_string (fun _ -> "<catalog kind>")) ( = )
+let catalog_schema_testable =
+  Alcotest.testable (Fmt.of_to_string (fun _ -> "<catalog schema>")) ( = )
 
 let test_list_names_is_empty_for_a_fresh_environment () =
   with_temp_directory @@ fun directory ->
@@ -212,21 +212,21 @@ let test_list_names_returns_names_in_byte_order () =
         "names" [ "orders"; "users" ]
         (Table.list_names environment transaction))
 
-let test_catalog_kind_is_empty_for_a_fresh_environment () =
+let test_catalog_schema_is_empty_for_a_fresh_environment () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
-      Alcotest.check catalog_kind_testable "catalog kind"
+      Alcotest.check catalog_schema_testable "catalog schema"
         ({ relation_kinds = [] } : Catalog.schema)
         (Table.catalog_schema environment transaction))
 
-let test_catalog_kind_pairs_each_table_with_its_kind () =
+let test_catalog_schema_pairs_each_table_with_its_kind () =
   with_fixture_environment @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       let kind_of table_name =
         Table.kind (Option.get (Table.find environment transaction ~table_name))
       in
-      Alcotest.check catalog_kind_testable "catalog kind"
+      Alcotest.check catalog_schema_testable "catalog schema"
         ({
            relation_kinds =
              [ ("orders", kind_of "orders"); ("users", kind_of "users") ];
@@ -315,8 +315,8 @@ let () =
       ( "catalog_schema",
         [
           Alcotest.test_case "is empty for a fresh environment" `Quick
-            test_catalog_kind_is_empty_for_a_fresh_environment;
+            test_catalog_schema_is_empty_for_a_fresh_environment;
           Alcotest.test_case "pairs each table with its kind" `Quick
-            test_catalog_kind_pairs_each_table_with_its_kind;
+            test_catalog_schema_pairs_each_table_with_its_kind;
         ] );
     ]
