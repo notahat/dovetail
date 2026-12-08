@@ -127,7 +127,7 @@ let test_create_rejects_an_unsupported_key_and_stores_nothing () =
   Engine.with_write_transaction environment (fun transaction ->
       Alcotest.check_raises "keyless table"
         (Invalid_argument
-           "Row_codec.check_key_shape: only single-column primary keys are \
+           "Row_codec.check_key_shape: only single-attribute primary keys are \
             supported") (fun () ->
           ignore
             (Table.create environment transaction ~table_name:"widgets"

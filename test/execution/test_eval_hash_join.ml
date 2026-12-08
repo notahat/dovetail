@@ -9,9 +9,9 @@ let users_join_orders_on_id : Plan.Physical.t =
     {
       left = FullScan { table = "users" };
       right = FullScan { table = "orders" };
-      left_key_column =
+      left_key_reference =
         qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
-      right_key_column =
+      right_key_reference =
         qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
     }
 
@@ -23,9 +23,9 @@ let orders_join_orders_on_user_id : Plan.Physical.t =
         Requalify { input = FullScan { table = "orders" }; qualifier = "a" };
       right =
         Requalify { input = FullScan { table = "orders" }; qualifier = "b" };
-      left_key_column =
+      left_key_reference =
         qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
-      right_key_column =
+      right_key_reference =
         qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
     }
 
@@ -64,7 +64,7 @@ let test_a_left_row_with_no_match_gives_no_rows () =
     [ pair 1 1; pair 1 2; pair 2 3; pair 3 4; pair 3 5; pair 5 6 ]
     rows
 
-(* A one-column relation literal of optional int64s, qualified by
+(* A one-attribute relation literal of optional int64s, qualified by
    [qualifier]. *)
 let optional_ids ~qualifier values : Plan.Physical.t =
   Relation_literal
@@ -86,9 +86,9 @@ let test_none_pairs_with_none () =
       {
         left = optional_ids ~qualifier:"a" [ Scalar.None; Scalar.Int64 1L ];
         right = optional_ids ~qualifier:"b" [ Scalar.Int64 2L; Scalar.None ];
-        left_key_column =
+        left_key_reference =
           qualified_row_attribute_reference ~qualifier:"a" ~name:"id";
-        right_key_column =
+        right_key_reference =
           qualified_row_attribute_reference ~qualifier:"b" ~name:"id";
       }
   in

@@ -5,7 +5,7 @@ type t =
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
   | Project of {
       input : t;
-      columns : Projection.entry list;
+      attributes : Projection.entry list;
       written_as : string;
     }
   | CrossProduct of { left : t; right : t; written_as : string }
@@ -48,7 +48,7 @@ let rec required_access = function
   | Tables -> `Read
 
 (* [row_kind]'s attribute names, comma-separated, for a plan's one-line form. *)
-let column_names (row_kind : Row.kind) =
+let attribute_names (row_kind : Row.kind) =
   String.concat ", "
     (List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind)
 
@@ -66,18 +66,18 @@ let rec format_at formatter indent plan =
         predicate;
       format_at formatter (indent + 1) input;
       format_subqueries formatter (indent + 1) predicate
-  | Project { input; columns } ->
+  | Project { input; attributes } ->
       Format.fprintf formatter "%sProject(%a)@\n" prefix
-        Projection.format_entries columns;
+        Projection.format_entries attributes;
       format_at formatter (indent + 1) input
   | CrossProduct { left; right } ->
       Format.fprintf formatter "%sCrossProduct@\n" prefix;
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Relation_literal { kind; rows } ->
-      Format.fprintf formatter "%sRelationLiteral(columns=%s, rows=%d)@\n"
+      Format.fprintf formatter "%sRelationLiteral(attributes=%s, rows=%d)@\n"
         prefix
-        (column_names kind.row_kind)
+        (attribute_names kind.row_kind)
         (List.length rows)
   | Insert { table; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table;
@@ -103,11 +103,11 @@ let rec format_at formatter indent plan =
         (Format.pp_print_list ~pp_sep:separator format_attribute)
         attribute_values
   | Relation_type_literal kind ->
-      Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix
-        (column_names kind.row_kind)
+      Format.fprintf formatter "%sRelationTypeLiteral(attributes=%s)@\n" prefix
+        (attribute_names kind.row_kind)
   | Row_type_literal row_kind ->
-      Format.fprintf formatter "%sRowTypeLiteral(columns=%s)@\n" prefix
-        (column_names row_kind)
+      Format.fprintf formatter "%sRowTypeLiteral(attributes=%s)@\n" prefix
+        (attribute_names row_kind)
   | Drop_table { table_name } ->
       Format.fprintf formatter "%sDropTable(%s)@\n" prefix table_name
   | Create_table { table_name; source } ->

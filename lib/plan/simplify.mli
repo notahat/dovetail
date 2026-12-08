@@ -21,14 +21,14 @@
     - It moves a restrict over a cross product into the product's sides, so that
       each side is filtered before rows are paired. A join is a restrict over a
       cross product, so this covers joins too. Each conjunct, a part of the
-      predicate joined by [and], moves on its own. It moves when all its columns
-      come from one side, unless it has no columns or has a subquery. A moved
-      conjunct goes after any restrict the side already has.
+      predicate joined by [and], moves on its own. It moves when all its
+      attributes come from one side, unless it has no attributes or has a
+      subquery. A moved conjunct goes after any restrict the side already has.
     - It moves a restrict over a project or an [as] below it, closer to any
-      table or join there. Each conjunct moves on its own, when all its columns
-      are in the operator's result, unless it has no columns or has a subquery.
-      Its columns take the names they have below the operator. A restrict
-      directly over a renamed table stays put, as in
+      table or join there. Each conjunct moves on its own, when all its
+      attributes are in the operator's result, unless it has no attributes or
+      has a subquery. Its attributes take the names they have below the
+      operator. A restrict directly over a renamed table stays put, as in
       [(users as u) | restrict u.active]. {!Translate} can use a key lookup
       there, or use the table as an indexed join's inner. It couldn't use it as
       the inner with the restrict below the [as].
@@ -39,8 +39,8 @@
 
     A conjunct with a subquery stays put because the names inside the subquery
     could mean something else lower down, and an [only] in it could fail on rows
-    it would never have seen. A conjunct that uses an enclosing row's column
-    stays put too. That column isn't in either side of a product, or in the
+    it would never have seen. A conjunct that uses an enclosing row's attribute
+    stays put too. That attribute isn't in either side of a product, or in the
     result of a project or an [as]. But its name could still match an attribute
     below, one that the project drops or the [as] renames. *)
 
@@ -50,4 +50,4 @@ val simplify : catalog:Catalog.kind -> Logical.t -> Logical.t
 (** [simplify ~catalog plan] is [plan] rearranged as the module overview
     describes, throughout the plan: in every operator's input, in the sources of
     writes, and in subqueries. [catalog] must be the one [plan] passed
-    {!Typecheck} with. It gives the columns of the tables [plan] scans. *)
+    {!Typecheck} with. It gives the attributes of the tables [plan] scans. *)

@@ -53,8 +53,8 @@ let rec describe : Ast.t -> string = function
       Printf.sprintf "Default(%s, %s)" (describe value) (describe default)
 
 and describe_types attribute_types =
-  let describe_type (attribute, kind) =
-    Row.format_attribute_reference attribute ^ ": " ^ Scalar.kind_to_string kind
+  let describe_type (reference, kind) =
+    Row.format_attribute_reference reference ^ ": " ^ Scalar.kind_to_string kind
   in
   Printf.sprintf "{%s}"
     (String.concat ", " (List.map describe_type attribute_types))
@@ -75,8 +75,8 @@ and describe_attribute_values attribute_values =
   Printf.sprintf "{%s}"
     (String.concat ", " (List.map describe_attribute_value attribute_values))
 
-and describe_attribute_value (attribute, value) =
-  Row.format_attribute_reference attribute ^ ": " ^ describe (Literal value)
+and describe_attribute_value (reference, value) =
+  Row.format_attribute_reference reference ^ ": " ^ describe (Literal value)
 
 and describe_argument (argument : Ast.argument) =
   match argument.label with

@@ -24,7 +24,7 @@ val decode_int64_key : string -> int64
 
 val encode_row_value : Scalar.value list -> string
 (** Encode a list of values as bytes via [Marshal]. Used to serialise the non-PK
-    columns of a row. *)
+    attributes of a row. *)
 
 val decode_row_value : string -> Scalar.value list
 (** Inverse of {!encode_row_value}. Trusts that the input was produced by

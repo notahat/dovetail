@@ -1,9 +1,9 @@
 (** The physical [Project] operator.
 
-    Maps each row of a sub-plan to a chosen set of columns, evaluating the
+    Maps each row of a sub-plan to a chosen set of attributes, evaluating the
     sub-plan through the [eval_relation] recursor handed in by {!Eval}. Out of
-    scope: resolving the projection or detecting duplicate columns — those run
-    in [Plan.Typecheck] before this. *)
+    scope: resolving the projection or detecting duplicate attributes — those
+    run in [Plan.Typecheck] before this. *)
 
 module Plan := Dovetail_plan
 open Dovetail_core
@@ -12,9 +12,9 @@ val evaluate :
   eval_relation:('perm, 'a) Eval_recurse.eval_relation ->
   'perm Eval_context.t ->
   input:Plan.Physical.t ->
-  columns:Plan.Projection.t ->
+  attributes:Plan.Projection.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate ~eval_relation context ~input ~columns continue] evaluates
-    [input], maps each row to [columns], and hands [continue] a
+(** [evaluate ~eval_relation context ~input ~attributes continue] evaluates
+    [input], maps each row to [attributes], and hands [continue] a
     [Term.Relation_value] with the projected kind. The projection is lazy. *)

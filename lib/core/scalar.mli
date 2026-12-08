@@ -2,8 +2,8 @@
 
     [Scalar.value] is a runtime value: one of the supported types, carrying its
     payload. [Scalar.kind] is the static tag used in schemas to declare the type
-    of a column. The two are deliberately separated so schemas can be described
-    without committing to any particular value.
+    of an attribute. The two are deliberately separated so schemas can be
+    described without committing to any particular value.
 
     The constructor names ([Int64], [String], [Bool]) are shared between the two
     types. OCaml's type-directed disambiguation picks the right one in nearly
@@ -17,9 +17,10 @@
     paste back as input, and the SQL table ([Frontend.Sql_table]) shows strings
     without quotes. *)
 
-(** The static kind of a value, used in schemas to declare the type of a column.
-    [Optional kind] is a [kind] whose value may be missing, written [T?] at the
-    surface. Only one level is meant: an [Optional (Optional _)] is never built.
+(** The static kind of a value, used in schemas to declare the type of an
+    attribute. [Optional kind] is a [kind] whose value may be missing, written
+    [T?] at the surface. Only one level is meant: an [Optional (Optional _)] is
+    never built.
 
     Saved in table kinds, so changing this type needs a new version in storage's
     [Format_version], unless the change keeps existing data readable: [Marshal]
@@ -30,9 +31,9 @@ type kind = Int64 | String | Bool | Optional of kind
 
 (** A runtime value. [None] is a missing value, written [none] at the surface.
     It has no kind of its own: it fits any optional kind, and takes its kind
-    from where it's used, such as the column it's in. A present value in an
-    optional column is the plain value, with no wrapper, so [None = None] and a
-    [T] equals the same [T] in a [T?] column.
+    from where it's used, such as the attribute it's in. A present value in an
+    optional attribute is the plain value, with no wrapper, so [None = None] and
+    a [T] equals the same [T] in a [T?] attribute.
 
     Saved in rows, so changing this type needs a new version in storage's
     [Format_version], unless the change keeps existing data readable, as for
@@ -54,8 +55,8 @@ val fits : expected:kind -> value -> bool
 
 val accepts : expected:kind -> kind -> bool
 (** [accepts ~expected actual] is whether a value of kind [actual] may go where
-    a value of kind [expected] is required, as when inserting into a column or
-    writing a cell under a typed heading. The check is one-way: callers must
+    a value of kind [expected] is required, as when inserting into an attribute
+    or writing a cell under a typed heading. The check is one-way: callers must
     pass the required kind as [expected]. The same kind is accepted, and so is
     [T] where [Optional T] is expected, since a present value needs no
     conversion. [Optional T] is never accepted where [T] is expected. *)

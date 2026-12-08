@@ -66,7 +66,7 @@ let test_restrict_pk_equality_with_missing_key_and_residual_yields_no_rows () =
       Alcotest.(check row_list_testable)
         "no rows when the PK lookup misses, regardless of the residual" [] rows)
 
-let test_restrict_bare_bool_column_yields_active_rows () =
+let test_restrict_bare_bool_attribute_yields_active_rows () =
   with_query_result "users | restrict active" (fun rows ->
       Alcotest.(check int)
         "three active rows from restrict active" 3 (List.length rows))
@@ -177,11 +177,11 @@ let test_join_yields_matched_pairs () =
         six_matched_user_order_pairs (List.length rows))
 
 (* The six matched (user, order) rows the canonical PK-equality join
-   produces, with users' columns first and orders' columns second.
+   produces, with users' attributes first and orders' attributes second.
    Used by the indexed-join pipeline tests below to pin both row and
-   column order: the indexed rewrite picks orders as the outer (so
+   attribute order: the indexed rewrite picks orders as the outer (so
    rows arrive in orders' primary-key order) and tags users as the
-   inner with inner_position = Left (so column order matches what the
+   inner with inner_position = Left (so attribute order matches what the
    pre-rewrite plan produced). *)
 let expected_join_rows : Row.value list =
   let user index = List.nth expected_users_rows index in
@@ -204,16 +204,17 @@ let expected_join_rows : Row.value list =
     (* Eve + Cookie *)
   ]
 
-let test_indexed_join_yields_expected_rows_and_column_order () =
+let test_indexed_join_yields_expected_rows_and_attribute_order () =
   (* Translate now folds this query into an IndexedNestedLoopJoin
      (orders streamed, users probed). The inner_position = Left tag
-     keeps the output columns in users.* / orders.* order -- the same
+     keeps the output attributes in users.* / orders.* order -- the same
      order the pre-rewrite NestedLoopJoin produced -- so existing
      callers see no shape change. *)
   with_query_result "users | join orders, on: users.id = orders.user_id"
     (fun rows ->
       Alcotest.(check row_list_testable)
-        "matched pairs in users.* / orders.* column order, orders PK row order"
+        "matched pairs in users.* / orders.* attribute order, orders PK row \
+         order"
         expected_join_rows rows)
 
 let test_indexed_join_then_project_matches_readme_example () =
@@ -309,7 +310,7 @@ let test_join_with_a_renamed_and_filtered_inner_applies_its_restrict () =
         (List.map (List.nth expected_join_rows) [ 0; 1; 3; 4 ])
         rows)
 
-let test_self_join_pairs_each_row_with_the_row_its_column_names () =
+let test_self_join_pairs_each_row_with_the_row_its_attribute_names () =
   with_query_result "join orders, (orders as o), on: orders.user_id = o.id"
     (fun rows ->
       let pair order_index other_index =
@@ -328,7 +329,7 @@ let order_row order_id = List.nth expected_orders_rows (order_id - 1)
 let order_pair left_order_id right_order_id =
   Array.append (order_row left_order_id) (order_row right_order_id)
 
-let test_self_join_on_a_column_that_is_not_a_key_pairs_every_match () =
+let test_self_join_on_a_attribute_that_is_not_a_key_pairs_every_match () =
   with_query_result
     "(orders as a) | join (orders as b), on: a.user_id = b.user_id" (fun rows ->
       Alcotest.(check row_list_testable)
@@ -458,7 +459,7 @@ let test_restrict_above_a_project_that_swaps_names_uses_the_new_names () =
         [ [| Scalar.Int64 1L; Scalar.Int64 1L; Scalar.Int64 5L |] ]
         rows)
 
-(* The project drops the subquery's own [users] columns, so [users.id] is the
+(* The project drops the subquery's own [users] attributes, so [users.id] is the
    enclosing user's id. Below the project, it would be the subquery's, and
    every user would be kept. *)
 let test_restrict_above_a_project_can_use_the_enclosing_row () =
@@ -522,7 +523,7 @@ let test_a_join's_inner_filtered_by_in_keeps_the_right_pairs () =
         rows)
 
 let test_cross_with_ordering_predicate_still_uses_nested_loop_join () =
-  (* Regression: the indexed rewrite only fires for column-on-column
+  (* Regression: the indexed rewrite only fires for attribute-on-attribute
      equalities that name an inner's PK. An ordering predicate like
      [users.id < orders.user_id] doesn't match, so this query keeps
      running through the NestedLoopJoin path. We don't assert
@@ -554,7 +555,7 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
      (user, order) pair the join should produce. *)
   let plan : Plan.Physical.t =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
       (FullScan { table = "orders" })
@@ -584,12 +585,12 @@ let test_indexed_nested_loop_join_renders_matched_pairs () =
     ]
 
 let test_cross_then_ambiguous_restrict_raises () =
-  with_query_failure ~label:"ambiguous unqualified column"
+  with_query_failure ~label:"ambiguous unqualified attribute"
     ~expected:(Failure "restrict: ambiguous: users.id or orders.id")
     "users | cross orders | restrict id = 3"
 
 let test_restrict_with_non_bool_expression_raises () =
-  with_query_failure ~label:"non-Bool predicate from int64 column"
+  with_query_failure ~label:"non-Bool predicate from int64 attribute"
     ~expected:(Failure "restrict: predicate position requires bool, got int64")
     "users | restrict id"
 
@@ -746,12 +747,12 @@ let test_typed_relation_literal_restrict_filters_rows () =
         [ [| Scalar.Int64 2L; Scalar.String "bob" |] ]
         rows)
 
-let test_typed_relation_literal_project_narrows_columns () =
+let test_typed_relation_literal_project_narrows_attributes () =
   with_query_result
     "{id: int64, name: string}[(1, \"alice\"), (2, \"bob\")] | project name"
     (fun rows ->
       Alcotest.(check row_list_testable)
-        "project over a typed literal narrows to the named column"
+        "project over a typed literal narrows to the named attribute"
         [ [| Scalar.String "alice" |]; [| Scalar.String "bob" |] ]
         rows)
 
@@ -790,7 +791,7 @@ let test_tables_renders_fixture_table_names () =
     "tables renders one row per fixture table" expected
     (render_query_against_fixture "tables")
 
-let test_tables_pipe_type_renders_one_column_kind () =
+let test_tables_pipe_type_renders_one_attribute_kind () =
   Alcotest.(check string)
     "tables | type renders the {name: string} relation type" "[{name: string}]"
     (render_query_against_fixture "tables | type")
@@ -833,8 +834,8 @@ let () =
           Alcotest.test_case
             "id = 99 and active yields no rows when the PK lookup misses" `Quick
             test_restrict_pk_equality_with_missing_key_and_residual_yields_no_rows;
-          Alcotest.test_case "bare Bool column yields the active rows" `Quick
-            test_restrict_bare_bool_column_yields_active_rows;
+          Alcotest.test_case "bare Bool attribute yields the active rows" `Quick
+            test_restrict_bare_bool_attribute_yields_active_rows;
           Alcotest.test_case "constant-true comparison keeps every row" `Quick
             test_restrict_constant_true_yields_all_rows;
           Alcotest.test_case "id > 3 yields the rows above the bound" `Quick
@@ -876,8 +877,8 @@ let () =
             test_indexed_nested_loop_join_renders_matched_pairs;
           Alcotest.test_case
             "parsed join folds to IndexedNestedLoopJoin and keeps row and \
-             column order"
-            `Quick test_indexed_join_yields_expected_rows_and_column_order;
+             attribute order"
+            `Quick test_indexed_join_yields_expected_rows_and_attribute_order;
           Alcotest.test_case
             "parsed join then project matches the README example rows" `Quick
             test_indexed_join_then_project_matches_readme_example;
@@ -893,8 +894,9 @@ let () =
             `Quick
             test_cross_with_ordering_predicate_still_uses_nested_loop_join;
           Alcotest.test_case
-            "a self-join on a column that is not a key pairs every match" `Quick
-            test_self_join_on_a_column_that_is_not_a_key_pairs_every_match;
+            "a self-join on an attribute that is not a key pairs every match"
+            `Quick
+            test_self_join_on_a_attribute_that_is_not_a_key_pairs_every_match;
           Alcotest.test_case "a self-join with another condition applies it"
             `Quick test_self_join_with_another_condition_applies_it;
         ] );
@@ -919,8 +921,8 @@ let () =
             `Quick
             test_join_with_a_renamed_and_filtered_inner_applies_its_restrict;
           Alcotest.test_case
-            "a self-join pairs each row with the row its column names" `Quick
-            test_self_join_pairs_each_row_with_the_row_its_column_names;
+            "a self-join pairs each row with the row its attribute names" `Quick
+            test_self_join_pairs_each_row_with_the_row_its_attribute_names;
           Alcotest.test_case
             "a renamed table's old name means the enclosing row" `Quick
             test_renamed_table's_old_name_means_the_enclosing_row;
@@ -994,7 +996,7 @@ let () =
             test_tables_renders_fixture_table_names;
           Alcotest.test_case
             "[tables | type] renders the (name: string) relation kind" `Quick
-            test_tables_pipe_type_renders_one_column_kind;
+            test_tables_pipe_type_renders_one_attribute_kind;
         ] );
       ( "scalar literal source",
         [
@@ -1036,8 +1038,8 @@ let () =
             test_typed_relation_literal_empty_yields_no_rows;
           Alcotest.test_case "restrict over a typed literal filters rows" `Quick
             test_typed_relation_literal_restrict_filters_rows;
-          Alcotest.test_case "project over a typed literal narrows columns"
-            `Quick test_typed_relation_literal_project_narrows_columns;
+          Alcotest.test_case "project over a typed literal narrows attributes"
+            `Quick test_typed_relation_literal_project_narrows_attributes;
           Alcotest.test_case
             "value/kind mismatch in a row is rejected by Typecheck" `Quick
             test_typed_relation_literal_rejects_kind_mismatch;

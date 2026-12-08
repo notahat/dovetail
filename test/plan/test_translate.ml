@@ -31,7 +31,9 @@ let test_pipeline_yields_fixture_rows () =
                "five rows from logical scan" expected_users_rows rows)))
 
 let id_equals_three =
-  expression_compare ~left:(expression_column "id") ~operator:Equal
+  expression_compare
+    ~left:(expression_attribute "id")
+    ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let name_then_email : Projection.t =
@@ -88,7 +90,7 @@ let test_project_translates_to_physical_project () =
     Logical.Project
       {
         input = Logical.Scan { table = "users"; written_as = "scan" };
-        columns = name_then_email_entries;
+        attributes = name_then_email_entries;
         written_as = "project";
       }
   in
@@ -98,7 +100,7 @@ let test_project_translates_to_physical_project () =
     (Physical.Project
        {
          input = Physical.FullScan { table = "users" };
-         columns = name_then_email;
+         attributes = name_then_email;
        })
     physical
 
@@ -111,7 +113,7 @@ let test_project_pipeline_yields_projected_rows () =
         Logical.Project
           {
             input = Logical.Scan { table = "users"; written_as = "scan" };
-            columns = name_then_email_entries;
+            attributes = name_then_email_entries;
             written_as = "project";
           }
       in
@@ -154,9 +156,9 @@ let test_cross_product_translates_to_physical_cross_product () =
 (* With no equality, neither an indexed join nor a hash join applies. *)
 let users_id_less_than_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+    ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
     ~operator:Less
-    ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
+    ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
 
 let test_restrict_over_cross_product_translates_to_nested_loop_join () =
   let logical =
@@ -383,7 +385,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
     Logical.Project
       {
         input = Logical.Scan { table = "orders"; written_as = "scan" };
-        columns = [ Every_attribute_of "orders" ];
+        attributes = [ Every_attribute_of "orders" ];
         written_as = "project";
       }
   in
@@ -392,15 +394,15 @@ let test_project_expands_every_attribute_of_a_qualifier () =
     (Physical.Project
        {
          input = Physical.FullScan { table = "orders" };
-         columns =
+         attributes =
            Projection.of_references
              (List.map Row.reference_of_attribute orders_kind.row_kind);
        })
     (Translate.translate ~catalog:orders_catalog logical)
 
 (* Build a [Logical.t] that inserts a single-row literal into [table].
-   [pairs] gives the column/value pairs in the order the test wants written;
-   the literal's declared kind mirrors that order with per-column kinds
+   [pairs] gives the attribute/value pairs in the order the test wants written;
+   the literal's declared kind mirrors that order with per-attribute kinds
    inferred from each value's runtime constructor -- the same shape Lower
    produces for a typed relation literal. *)
 let insert_plan ~table ~pairs : Logical.t =
@@ -465,7 +467,7 @@ let test_mutation_in_target_order_translates_through () =
     translated
 
 let test_mutation_in_permuted_order_translates_through () =
-  (* Permutation is allowed; Translate validates the column set, not the
+  (* Permutation is allowed; Translate validates the attribute set, not the
      order. Eval-side reordering then happens at write time. *)
   let plan =
     insert_plan ~table:"orders"
@@ -484,7 +486,7 @@ let test_mutation_in_permuted_order_translates_through () =
         "the target table name reaches the Physical Insert" "orders" table
   | _ -> Alcotest.fail "expected a Physical.Insert wrapping a Relation_literal"
 
-(* Insert-literal column-set agreement, per-column kind agreement, and
+(* Insert-literal attribute-set agreement, per-attribute kind agreement, and
    target-table existence are no longer Translate's responsibility --
    those cases now live in [test/plan/test_typecheck.ml]. Translate
    trusts that [Typecheck] has validated the insert before it runs. *)
@@ -578,10 +580,10 @@ let () =
       ( "mutation arm",
         [
           Alcotest.test_case
-            "Insert with literal columns in target order translates through"
+            "Insert with literal attributes in target order translates through"
             `Quick test_mutation_in_target_order_translates_through;
           Alcotest.test_case
-            "Insert with literal columns in permuted order is accepted" `Quick
-            test_mutation_in_permuted_order_translates_through;
+            "Insert with literal attributes in permuted order is accepted"
+            `Quick test_mutation_in_permuted_order_translates_through;
         ] );
     ]

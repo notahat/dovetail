@@ -56,7 +56,7 @@ let with_captured_formatter write_to_formatter =
 let read_line_from_list ~output lines =
   let remaining = ref lines in
   fun ~prompt ->
-    (* Flushing resets the formatter's column, so the prompt doesn't indent
+    (* Flushing resets the formatter's attribute, so the prompt doesn't indent
        the boxes in the next result. *)
     Format.fprintf output "%s@?" prompt;
     match !remaining with
@@ -117,10 +117,10 @@ let qualified_row_attribute_reference ~qualifier ~name : Row.attribute_reference
     =
   { qualifier = Some qualifier; name }
 
-let expression_column name : _ Expression.t =
+let expression_attribute name : _ Expression.t =
   Attribute (row_attribute_reference name)
 
-let expression_qualified_column ~qualifier ~name : _ Expression.t =
+let expression_qualified_attribute ~qualifier ~name : _ Expression.t =
   Attribute (qualified_row_attribute_reference ~qualifier ~name)
 
 let expression_literal value : _ Expression.t = Literal value
@@ -136,14 +136,14 @@ let physical_subquery plan : Plan.Physical.subquery =
   { plan; runs = Once_per_row }
 
 let indexed_join ?inner_qualifier ?inner_predicate ~inner_table
-    ~outer_key_column ~inner_position outer : Plan.Physical.t =
+    ~outer_key_reference ~inner_position outer : Plan.Physical.t =
   IndexedNestedLoopJoin
     {
       outer;
       inner_table;
       inner_qualifier;
       inner_predicate;
-      outer_key_column;
+      outer_key_reference;
       inner_position;
     }
 

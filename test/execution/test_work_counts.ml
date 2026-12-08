@@ -46,7 +46,7 @@ let test_indexed_join_counts_a_lookup_per_outer_row () =
   let work_counts =
     count_work
       (indexed_join ~inner_table:"users"
-         ~outer_key_column:
+         ~outer_key_reference:
            (qualified_row_attribute_reference ~qualifier:"orders"
               ~name:"user_id")
          ~inner_position:`Left
@@ -106,9 +106,9 @@ let test_hash_join_counts_only_pairs_with_equal_keys () =
          {
            left = orders_as "a";
            right = orders_as "b";
-           left_key_column =
+           left_key_reference =
              qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
-           right_key_column =
+           right_key_reference =
              qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
          })
   in

@@ -60,11 +60,12 @@ let only_bobs_name : Plan.Physical.t =
                    {
                      input = FullScan { table = "users" };
                      predicate =
-                       expression_compare ~left:(expression_column "id")
+                       expression_compare
+                         ~left:(expression_attribute "id")
                          ~operator:Equal
                          ~right:(expression_literal (Int64 2L));
                    };
-               columns =
+               attributes =
                  Plan.Projection.of_references
                    [ row_attribute_reference "name" ];
              })))

@@ -231,7 +231,7 @@ let row_attribute_values entries =
   all_or_first_error (List.map attribute_value entries)
 
 (* The attributes of [entries] marked [key], in the order written. *)
-let key_attributes entries =
+let key_references entries =
   List.filter_map
     (fun entry -> if entry.is_key then Some entry.reference else None)
     entries
@@ -277,7 +277,7 @@ let row_type entries =
 let relation_type entries =
   all_or_first_error (List.map attribute_type entries)
   >>| fun attribute_types ->
-  Ast.Relation_type { attribute_types; key = key_attributes entries }
+  Ast.Relation_type { attribute_types; key = key_references entries }
 
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
@@ -305,7 +305,7 @@ let braced_value =
   | Some '[' ->
       heading entries >>= fun heading ->
       positional_rows >>| fun rows ->
-      Ast.Positional_relation { heading; key = key_attributes entries; rows }
+      Ast.Positional_relation { heading; key = key_references entries; rows }
   | _ when starts_with_a_type entries -> row_type entries
   | _ ->
       row_attribute_values entries >>| fun attribute_values ->

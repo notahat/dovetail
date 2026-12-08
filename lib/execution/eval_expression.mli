@@ -9,8 +9,8 @@
     once, outside any row.
 
     Out of scope: checking the expression. {!Dovetail_plan.Typecheck} is the
-    home for kind discipline and column resolution, and callers are expected to
-    have run it. The expression type and its printing stay in [core]; this
+    home for kind discipline and attribute resolution, and callers are expected
+    to have run it. The expression type and its printing stay in [core]; this
     module lives in [execution] because evaluating a subquery runs a plan. *)
 
 module Plan := Dovetail_plan
@@ -33,8 +33,8 @@ val resolve :
     [enclosing] holds the rows around the one being evaluated, innermost first,
     as for a predicate inside a subquery; it is empty at the top level. Names
     resolve by {!Row.find_in_scope}, so a qualified name can reach an enclosing
-    row. A column of an enclosing row is read once, when the closure is built,
-    so the closure must be rebuilt when the enclosing rows change.
+    row. An attribute of an enclosing row is read once, when the closure is
+    built, so the closure must be rebuilt when the enclosing rows change.
 
     An [Exists] runs its subquery through [eval_subquery], with the row pushed
     onto [enclosing], and is true when the subquery yields any row. Each run
@@ -56,10 +56,10 @@ val resolve :
     ["only: expected one row, got 3"].
 
     Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} against
-    [row_kind]. Every column resolves uniquely, every [Compare]'s operands agree
-    on kind (and ordering operators only see ordered kinds), every [And] / [Or]
-    / [Not] operand is [Bool], every [In]'s subquery has one attribute of its
-    value's kind, every [Only]'s subquery has one attribute, and the whole
+    [row_kind]. Every attribute resolves uniquely, every [Compare]'s operands
+    agree on kind (and ordering operators only see ordered kinds), every [And] /
+    [Or] / [Not] operand is [Bool], every [In]'s subquery has one attribute of
+    its value's kind, every [Only]'s subquery has one attribute, and the whole
     expression is [Bool]. The closure fails with [assert false] if a violation
     reaches it. *)
 

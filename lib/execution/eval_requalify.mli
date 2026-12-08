@@ -21,8 +21,8 @@ val requalify_row_kind : qualifier:string -> Row.kind -> Row.kind
 val requalify_relation_kind : qualifier:string -> Relation.kind -> Relation.kind
 (** [requalify_relation_kind ~qualifier kind] replaces every qualifier in
     [kind], in its attributes and its key alike, with [qualifier].
-    {!Eval_create_table} uses it to qualify a new table's columns by the table's
-    name. Has the same precondition as {!requalify_row_kind}. *)
+    {!Eval_create_table} uses it to qualify a new table's attributes by the
+    table's name. Has the same precondition as {!requalify_row_kind}. *)
 
 val evaluate :
   eval:('perm, 'a) Eval_recurse.eval ->

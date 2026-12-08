@@ -90,7 +90,7 @@ let find_attribute (row_kind : kind) reference =
       (* A qualifier+name combination is unique within any row kind we
          construct: scans tag every attribute with the table's qualifier,
          cross-product/join preserve the input qualifiers, and typecheck
-         rejects a cross product whose sides share a column. Hitting this
+         rejects a cross product whose sides share an attribute. Hitting this
          arm means an upstream operator produced a row kind that breaks
          that invariant. *)
       assert false

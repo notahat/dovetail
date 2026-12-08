@@ -19,7 +19,7 @@ let test_drop_table_removes_table_and_reports_dropped () =
       Eval.eval_write environment transaction plan
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
-               "result kind has one (dropped : string) column" [ "dropped" ]
+               "result kind has one (dropped : string) attribute" [ "dropped" ]
                (List.map
                   (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);

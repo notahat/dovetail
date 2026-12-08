@@ -15,28 +15,32 @@ let format_to_string expression =
   Format.pp_print_flush formatter ();
   Buffer.contents buffer
 
-let test_format_column_equals_int64_literal () =
+let test_format_attribute_equals_int64_literal () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~operator:Equal
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id = 3" "id = 3" rendered
 
-let test_format_column_equals_string_literal_quotes_string () =
+let test_format_attribute_equals_string_literal_quotes_string () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "name") ~operator:Equal
+      (expression_compare
+         ~left:(expression_attribute "name")
+         ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
   Alcotest.(check string)
     "string literal is double-quoted" "name = \"Alice\"" rendered
 
-let test_format_column_equals_bool_literal () =
+let test_format_attribute_equals_bool_literal () =
   let rendered =
     format_to_string
       (expression_compare
-         ~left:(expression_column "active")
+         ~left:(expression_attribute "active")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
@@ -45,14 +49,16 @@ let test_format_column_equals_bool_literal () =
 let test_format_inequality_uses_angle_brackets () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id <> 3" "id <> 3" rendered
 
-let test_format_bare_column_renders_as_column_name () =
-  let rendered = format_to_string (expression_column "active") in
-  Alcotest.(check string) "bare column renders as its name" "active" rendered
+let test_format_bare_attribute_renders_as_attribute_name () =
+  let rendered = format_to_string (expression_attribute "active") in
+  Alcotest.(check string) "bare attribute renders as its name" "active" rendered
 
 let test_format_bare_literal_renders_as_literal () =
   let rendered = format_to_string (expression_literal (Scalar.Bool true)) in
@@ -62,7 +68,9 @@ let test_format_bare_literal_renders_as_literal () =
 let test_format_less_than () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~operator:Less
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:Less
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id < 3" "id < 3" rendered
@@ -70,7 +78,9 @@ let test_format_less_than () =
 let test_format_less_equal () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~operator:LessEqual
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:LessEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id <= 3" "id <= 3" rendered
@@ -78,7 +88,9 @@ let test_format_less_equal () =
 let test_format_greater_than () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~operator:Greater
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:Greater
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id > 3" "id > 3" rendered
@@ -86,14 +98,16 @@ let test_format_greater_than () =
 let test_format_greater_equal () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "id") ~operator:GreaterEqual
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:GreaterEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check string) "id >= 3" "id >= 3" rendered
 
 let test_format_not_of_atom () =
   let rendered =
-    format_to_string (expression_not (expression_column "active"))
+    format_to_string (expression_not (expression_attribute "active"))
   in
   Alcotest.(check string) "not active" "not active" rendered
 
@@ -101,7 +115,9 @@ let test_format_not_of_comparison () =
   let rendered =
     format_to_string
       (expression_not
-         (expression_compare ~left:(expression_column "id") ~operator:Equal
+         (expression_compare
+            ~left:(expression_attribute "id")
+            ~operator:Equal
             ~right:(expression_literal (Scalar.Int64 5L))))
   in
   Alcotest.(check string) "not id = 5" "not id = 5" rendered
@@ -112,8 +128,8 @@ let test_format_not_of_and_uses_parens () =
   let rendered =
     format_to_string
       (expression_not
-         (expression_and ~left:(expression_column "a")
-            ~right:(expression_column "b")))
+         (expression_and ~left:(expression_attribute "a")
+            ~right:(expression_attribute "b")))
   in
   Alcotest.(check string) "not (a and b)" "not (a and b)" rendered
 
@@ -122,7 +138,7 @@ let test_format_stacked_not_omits_parens () =
      no parens needed. *)
   let rendered =
     format_to_string
-      (expression_not (expression_not (expression_column "active")))
+      (expression_not (expression_not (expression_attribute "active")))
   in
   Alcotest.(check string) "not not active" "not not active" rendered
 
@@ -130,9 +146,11 @@ let test_format_and_renders_with_keyword () =
   let rendered =
     format_to_string
       (expression_and
-         ~left:(expression_column "active")
+         ~left:(expression_attribute "active")
          ~right:
-           (expression_compare ~left:(expression_column "id") ~operator:Greater
+           (expression_compare
+              ~left:(expression_attribute "id")
+              ~operator:Greater
               ~right:(expression_literal (Scalar.Int64 3L))))
   in
   Alcotest.(check string)
@@ -143,8 +161,8 @@ let test_format_or_renders_with_keyword () =
   let rendered =
     format_to_string
       (expression_or
-         ~left:(expression_column "active")
-         ~right:(expression_column "inactive_flag"))
+         ~left:(expression_attribute "active")
+         ~right:(expression_attribute "inactive_flag"))
   in
   Alcotest.(check string)
     "active or inactive_flag" "active or inactive_flag" rendered
@@ -155,10 +173,10 @@ let test_format_and_inside_or_omits_parens () =
      because [and] binds tighter than [or]. *)
   let rendered =
     format_to_string
-      (expression_or ~left:(expression_column "a")
+      (expression_or ~left:(expression_attribute "a")
          ~right:
-           (expression_and ~left:(expression_column "b")
-              ~right:(expression_column "c")))
+           (expression_and ~left:(expression_attribute "b")
+              ~right:(expression_attribute "c")))
   in
   Alcotest.(check string) "a or b and c" "a or b and c" rendered
 
@@ -170,9 +188,9 @@ let test_format_or_inside_and_uses_parens () =
     format_to_string
       (expression_and
          ~left:
-           (expression_or ~left:(expression_column "a")
-              ~right:(expression_column "b"))
-         ~right:(expression_column "c"))
+           (expression_or ~left:(expression_attribute "a")
+              ~right:(expression_attribute "b"))
+         ~right:(expression_attribute "c"))
   in
   Alcotest.(check string) "(a or b) and c" "(a or b) and c" rendered
 
@@ -183,24 +201,24 @@ let test_format_and_right_associated_uses_parens () =
      handles it by parenthesising the right operand to preserve meaning. *)
   let rendered =
     format_to_string
-      (expression_and ~left:(expression_column "a")
+      (expression_and ~left:(expression_attribute "a")
          ~right:
-           (expression_and ~left:(expression_column "b")
-              ~right:(expression_column "c")))
+           (expression_and ~left:(expression_attribute "b")
+              ~right:(expression_attribute "c")))
   in
   Alcotest.(check string) "a and (b and c)" "a and (b and c)" rendered
 
-let test_format_qualified_columns_use_dot_form () =
+let test_format_qualified_attributes_use_dot_form () =
   let rendered =
     format_to_string
       (expression_compare
-         ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+         ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
          ~operator:Equal
          ~right:
-           (expression_qualified_column ~qualifier:"orders" ~name:"user_id"))
+           (expression_qualified_attribute ~qualifier:"orders" ~name:"user_id"))
   in
   Alcotest.(check string)
-    "qualified column references render in dotted form"
+    "qualified attribute references render in dotted form"
     "users.id = orders.user_id" rendered
 
 let test_format_exists_elides_the_subquery () =
@@ -209,7 +227,8 @@ let test_format_exists_elides_the_subquery () =
 
 let test_format_in_elides_the_subquery () =
   let rendered =
-    format_to_string (In { value = expression_column "id"; subquery = "users" })
+    format_to_string
+      (In { value = expression_attribute "id"; subquery = "users" })
   in
   Alcotest.(check string) "id in (...)" "id in (...)" rendered
 
@@ -217,15 +236,16 @@ let test_format_not_of_in_omits_parens () =
   let rendered =
     format_to_string
       (expression_not
-         (In { value = expression_column "id"; subquery = "users" }))
+         (In { value = expression_attribute "id"; subquery = "users" }))
   in
   Alcotest.(check string) "not id in (...)" "not id in (...)" rendered
 
 let test_format_only_elides_the_subquery () =
   let rendered =
     format_to_string
-      (expression_compare ~left:(expression_column "year") ~operator:Greater
-         ~right:(Only "books"))
+      (expression_compare
+         ~left:(expression_attribute "year")
+         ~operator:Greater ~right:(Only "books"))
   in
   Alcotest.(check string) "year > only(...)" "year > only(...)" rendered
 
@@ -234,18 +254,18 @@ let () =
     [
       ( "format",
         [
-          Alcotest.test_case "column = int64 literal" `Quick
-            test_format_column_equals_int64_literal;
-          Alcotest.test_case "column = string literal quotes the string" `Quick
-            test_format_column_equals_string_literal_quotes_string;
-          Alcotest.test_case "column = bool literal" `Quick
-            test_format_column_equals_bool_literal;
+          Alcotest.test_case "attribute = int64 literal" `Quick
+            test_format_attribute_equals_int64_literal;
+          Alcotest.test_case "attribute = string literal quotes the string"
+            `Quick test_format_attribute_equals_string_literal_quotes_string;
+          Alcotest.test_case "attribute = bool literal" `Quick
+            test_format_attribute_equals_bool_literal;
           Alcotest.test_case "inequality renders with <>" `Quick
             test_format_inequality_uses_angle_brackets;
-          Alcotest.test_case "qualified columns render in dotted form" `Quick
-            test_format_qualified_columns_use_dot_form;
-          Alcotest.test_case "bare column renders as the column name" `Quick
-            test_format_bare_column_renders_as_column_name;
+          Alcotest.test_case "qualified attributes render in dotted form" `Quick
+            test_format_qualified_attributes_use_dot_form;
+          Alcotest.test_case "bare attribute renders as the attribute name"
+            `Quick test_format_bare_attribute_renders_as_attribute_name;
           Alcotest.test_case "bare literal renders as the literal" `Quick
             test_format_bare_literal_renders_as_literal;
           Alcotest.test_case "less-than renders with <" `Quick

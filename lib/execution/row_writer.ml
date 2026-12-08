@@ -9,7 +9,7 @@ let read_every_row (source_relation : _ Relation.t) =
 
 (* For each target attribute, find the position in [source_row_kind] of the attribute
    with the same bare name, which supplies its value. [Plan.Typecheck]
-   rejects an insert whose source is missing a target column or repeats a
+   rejects an insert whose source is missing a target attribute or repeats a
    bare name, so the missing arm is an upstream-invariant violation by the
    time this helper runs. *)
 let build_source_to_target_position_map ~source_row_kind
@@ -22,7 +22,7 @@ let build_source_to_target_position_map ~source_row_kind
       with
       | Ok (position, _source_attribute) -> position
       (* Typecheck has rejected an Insert whose source is missing a target
-         column before Eval runs. *)
+         attribute before Eval runs. *)
       | Error _ -> assert false)
     target_kind.row_kind
 
@@ -41,8 +41,8 @@ let project_to_target_order ~position_map source_row =
 let primary_key_value_text (target_kind : Relation.kind) target_row =
   match Relation.primary_key_fields target_kind with
   | [ (position, _attribute) ] -> Scalar.to_string target_row.(position)
-  (* TODO(composite-pk): render multi-column PKs once they are supported.
-     [Row_codec] refuses to create a table without a single-column key. *)
+  (* TODO(composite-pk): render multi-attribute PKs once they are supported.
+     [Row_codec] refuses to create a table without a single-attribute key. *)
   | _ -> assert false
 
 (* Put one source row into target order and insert it, failing on a
@@ -59,7 +59,7 @@ let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
            (primary_key_value_text (Storage.Table.kind target_table) target_row))
 
 (* Stream [source_relation]'s rows into [target_table]. Builds the
-   source-to-target position map once, matching columns by bare name, then
+   source-to-target position map once, matching attributes by bare name, then
    iterates source rows through [write_one_row]. Returns the number of rows
    written. [error_prefix] is the already-formatted operator-named prefix
    (e.g. [insert: into "orders"]) the caller supplies; it appears in every

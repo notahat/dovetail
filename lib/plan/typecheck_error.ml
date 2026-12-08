@@ -1,24 +1,24 @@
 open Dovetail_core
 
 type t =
-  | Insert_column_mismatch of {
+  | Insert_attribute_mismatch of {
       table_name : string;
       missing : string list;
       extra : string list;
     }
   | Insert_kind_mismatch of {
       table_name : string;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
   | Insert_unexpected_none of {
       table_name : string;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
     }
-  | Insert_repeated_column of { table_name : string; column : string }
-  | Unresolved_column of {
+  | Insert_repeated_attribute of { table_name : string; attribute : string }
+  | Unresolved_attribute of {
       attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
       operator : string;
@@ -42,7 +42,7 @@ type t =
       default : Logical.t Expression.t;
       default_kind : Scalar.kind;
     }
-  | Row_literal_none_needs_a_type of { column : string }
+  | Row_literal_none_needs_a_type of { attribute : string }
   | Compare_kind_mismatch of {
       operator : string;
       left : Logical.t Expression.t;
@@ -65,48 +65,60 @@ type t =
   | Insert_unknown_table of { table_name : string }
   | Drop_table_unknown of { table_name : string }
   | Create_table_already_exists of { table_name : string }
-  | Projection_repeated_column of {
+  | Projection_repeated_attribute of {
       operator : string;
       attribute_reference : Row.attribute_reference;
     }
   | Projection_unmatched_qualifier of { operator : string; qualifier : string }
   | Relation_literal_unexpected_none of {
       row_index : int;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
     }
   | Relation_literal_kind_mismatch of {
       row_index : int;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
-  | Relation_literal_unknown_key_column of { column : string }
+  | Relation_literal_unknown_key_attribute of { attribute : string }
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
   | Create_table_no_attributes of { table_name : string }
-  | Create_table_repeated_column of { table_name : string; column : string }
+  | Create_table_repeated_attribute of {
+      table_name : string;
+      attribute : string;
+    }
   | Create_table_no_key of { table_name : string }
   | Create_table_row_type_source of { table_name : string }
-  | Create_table_composite_key of { table_name : string; columns : string list }
+  | Create_table_composite_key of {
+      table_name : string;
+      attributes : string list;
+    }
   | Create_table_unsupported_key_kind of {
       table_name : string;
-      column : string;
+      attribute : string;
       kind : Scalar.kind;
     }
   | Create_table_optional_key of {
       table_name : string;
-      column : string;
+      attribute : string;
       kind : Scalar.kind;
     }
-  | Create_table_unknown_key_column of { table_name : string; column : string }
-  | Create_table_repeated_key_column of { table_name : string; column : string }
+  | Create_table_unknown_key_attribute of {
+      table_name : string;
+      attribute : string;
+    }
+  | Create_table_repeated_key_attribute of {
+      table_name : string;
+      attribute : string;
+    }
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;
     }
-  | Requalify_repeated_column of { qualifier : string; column : string }
+  | Requalify_repeated_attribute of { qualifier : string; attribute : string }
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
   | Operator_input_wrong_rung of { operator : string; actual : Plan_kind.rung }
   | Subquery_wrong_rung of { function_name : string; actual : Plan_kind.rung }
@@ -118,7 +130,10 @@ type t =
       attribute : string;
       attribute_kind : Scalar.kind;
     }
-  | Cross_product_shared_columns of { operator : string; columns : string list }
+  | Cross_product_shared_attributes of {
+      operator : string;
+      attributes : string list;
+    }
   | Create_table_source_wrong_rung of {
       table_name : string;
       actual : Plan_kind.rung;
@@ -188,7 +203,7 @@ let default_hint : Scalar.kind -> string = function
   | Int64 | String | Bool -> ""
 
 let render = function
-  | Insert_column_mismatch { table_name; missing; extra } ->
+  | Insert_attribute_mismatch { table_name; missing; extra } ->
       let describe label names =
         if names = [] then []
         else
@@ -200,20 +215,20 @@ let render = function
       let halves = describe "missing" missing @ describe "unknown" extra in
       Printf.sprintf "insert: into %S: %s" table_name
         (String.concat "; " halves)
-  | Insert_kind_mismatch { table_name; column; expected; actual } ->
+  | Insert_kind_mismatch { table_name; attribute; expected; actual } ->
       Printf.sprintf "insert: into %S: attribute %S expects %s, got %s"
-        table_name column
+        table_name attribute
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
-  | Insert_unexpected_none { table_name; column; expected } ->
+  | Insert_unexpected_none { table_name; attribute; expected } ->
       Printf.sprintf "insert: into %S: attribute %S expects %s, got none"
-        table_name column
+        table_name attribute
         (Scalar.kind_to_string expected)
-  | Insert_repeated_column { table_name; column } ->
+  | Insert_repeated_attribute { table_name; attribute } ->
       Printf.sprintf
         "insert: into %S: two attributes named %S; project or rename one"
-        table_name column
-  | Unresolved_column { attribute_reference; scope; operator } ->
+        table_name attribute
+  | Unresolved_attribute { attribute_reference; scope; operator } ->
       let detail =
         match Row.find_in_scope scope attribute_reference with
         | Error message -> message
@@ -250,11 +265,11 @@ let render = function
         (Scalar.kind_to_string default_kind)
         Expression.format value
         (Scalar.kind_to_string value_kind)
-  | Row_literal_none_needs_a_type { column } ->
+  | Row_literal_none_needs_a_type { attribute } ->
       Printf.sprintf
         "row literal: %s is none, which has no type here; a row literal gives \
          none a type only when it's inserted into a table"
-        column
+        attribute
   | Compare_kind_mismatch { operator; left; left_kind; right; right_kind } ->
       Format.asprintf "%s: can't compare %a (%s) with %a (%s)" operator
         Expression.format left
@@ -283,36 +298,37 @@ let render = function
       Printf.sprintf "drop: %S: no such table" table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
-  | Projection_repeated_column { operator; attribute_reference } ->
+  | Projection_repeated_attribute { operator; attribute_reference } ->
       Printf.sprintf "%s: duplicate attribute %S" operator
         (Row.format_attribute_reference attribute_reference)
   | Projection_unmatched_qualifier { operator; qualifier } ->
       Printf.sprintf "%s: %s.* matches no attribute" operator qualifier
-  | Relation_literal_unexpected_none { row_index; column; expected } ->
+  | Relation_literal_unexpected_none { row_index; attribute; expected } ->
       Printf.sprintf
         "relation literal: row %d: attribute %S expects %s, got none" row_index
-        column
+        attribute
         (Scalar.kind_to_string expected)
-  | Relation_literal_kind_mismatch { row_index; column; expected; actual } ->
+  | Relation_literal_kind_mismatch { row_index; attribute; expected; actual } ->
       Printf.sprintf "relation literal: row %d: attribute %S expects %s, got %s"
-        row_index column
+        row_index attribute
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
-  | Relation_literal_unknown_key_column { column } ->
+  | Relation_literal_unknown_key_attribute { attribute } ->
       Printf.sprintf "relation literal: key attribute %S is not in the type"
-        column
+        attribute
   | Relation_literal_repeated_key { key } ->
-      let describe_key_column (column, value) =
-        Row.format_attribute_reference column ^ " = " ^ Scalar.to_string value
+      let describe_key_reference (reference, value) =
+        Row.format_attribute_reference reference
+        ^ " = " ^ Scalar.to_string value
       in
       Printf.sprintf "relation literal: more than one row has %s"
-        (String.concat ", " (List.map describe_key_column key))
+        (String.concat ", " (List.map describe_key_reference key))
   | Create_table_no_attributes { table_name } ->
       Printf.sprintf "create: %S: attribute list is empty" table_name
-  | Create_table_repeated_column { table_name; column } ->
+  | Create_table_repeated_attribute { table_name; attribute } ->
       Printf.sprintf
         "create: %S: two attributes named %S; project or rename one" table_name
-        column
+        attribute
   | Create_table_no_key { table_name } ->
       Printf.sprintf "create: %S: the type has no key; mark one attribute `key`"
         table_name
@@ -320,34 +336,34 @@ let render = function
       Printf.sprintf
         "create: %S: expected a relation type, got a row type; wrap it in `[ ]`"
         table_name
-  | Create_table_composite_key { table_name; columns } ->
+  | Create_table_composite_key { table_name; attributes } ->
       Printf.sprintf
         "create: %S: the key is %s; only a key of one attribute is supported"
         table_name
-        (String.concat ", " columns)
-  | Create_table_unsupported_key_kind { table_name; column; kind } ->
+        (String.concat ", " attributes)
+  | Create_table_unsupported_key_kind { table_name; attribute; kind } ->
       Printf.sprintf "create: %S: key %s is %s; only an int64 key is supported"
-        table_name column
+        table_name attribute
         (Scalar.kind_to_string kind)
-  | Create_table_optional_key { table_name; column; kind } ->
+  | Create_table_optional_key { table_name; attribute; kind } ->
       Printf.sprintf "create: %S: key %s is %s; a stored key can't be optional"
-        table_name column
+        table_name attribute
         (Scalar.kind_to_string kind)
-  | Create_table_unknown_key_column { table_name; column } ->
+  | Create_table_unknown_key_attribute { table_name; attribute } ->
       Printf.sprintf
         "create: %S: primary key attribute %S not in attribute list" table_name
-        column
-  | Create_table_repeated_key_column { table_name; column } ->
+        attribute
+  | Create_table_repeated_key_attribute { table_name; attribute } ->
       Printf.sprintf "create: %S: primary key attribute %S appears twice"
-        table_name column
+        table_name attribute
   | Requalify_input_wrong_rung { qualifier; actual } ->
       Printf.sprintf "%s: expected a relation or row, got %s"
         (requalify_prefix qualifier)
         (render_rung actual)
-  | Requalify_repeated_column { qualifier; column } ->
+  | Requalify_repeated_attribute { qualifier; attribute } ->
       Printf.sprintf "%s: two attributes named %S; project or rename one"
         (requalify_prefix qualifier)
-        column
+        attribute
   | Insert_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "insert: into %S: expected a relation or row, got %s"
         table_name (render_rung actual)
@@ -366,11 +382,11 @@ let render = function
         (Scalar.kind_to_string value_kind)
         attribute
         (Scalar.kind_to_string attribute_kind)
-  | Cross_product_shared_columns { operator; columns } ->
+  | Cross_product_shared_attributes { operator; attributes } ->
       Printf.sprintf
         "%s: both sides have %s; use `as` to give one side another qualifier"
         operator
-        (String.concat ", " (List.map (Printf.sprintf "%S") columns))
+        (String.concat ", " (List.map (Printf.sprintf "%S") attributes))
   | Create_table_source_wrong_rung { table_name; actual } ->
       Printf.sprintf "create: %S: %s" table_name
         (render_relation_expected actual)

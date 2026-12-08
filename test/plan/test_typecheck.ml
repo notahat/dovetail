@@ -19,7 +19,7 @@ let error_list_testable =
          String.concat " | " (List.map Typecheck.render errors)))
     ( = )
 
-(* Three columns, all qualified to "orders". Used as a stand-in target
+(* Three attributes, all qualified to "orders". Used as a stand-in target
    schema for the Insert tests below. *)
 let orders_kind : Relation.kind =
   {
@@ -33,8 +33,8 @@ let orders_kind : Relation.kind =
   }
 
 (* Build an [Insert] of a [Relation_literal] whose [kind] is derived from the
-   supplied [pairs] (one per column). Values are placeholders -- this slice
-   only cares about column-name agreement. *)
+   supplied [pairs] (one per attribute). Values are placeholders -- this slice
+   only cares about attribute-name agreement. *)
 let insert_literal ~table ~pairs : Logical.t =
   let row_kind =
     List.map
@@ -69,14 +69,14 @@ let test_no_op_pass_returns_input_unchanged () =
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
   | Error _ -> Alcotest.fail "expected Ok with no errors"
 
-let test_insert_with_missing_columns_reports_structured_error () =
+let test_insert_with_missing_attributes_reports_structured_error () =
   let plan =
     insert_literal ~table:"orders" ~pairs:[ ("id", Scalar.Int64 9L) ]
     (* description and amount missing. *)
   in
   let expected : Typecheck.error list =
     [
-      Insert_column_mismatch
+      Insert_attribute_mismatch
         {
           table_name = "orders";
           missing = [ "description"; "amount" ];
@@ -85,13 +85,13 @@ let test_insert_with_missing_columns_reports_structured_error () =
     ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Insert_column_mismatch error"
+  | Ok _ -> Alcotest.fail "expected an Insert_attribute_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
 
-let test_insert_with_missing_columns_renders_with_insert_prefix () =
+let test_insert_with_missing_attributes_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Insert_column_mismatch
+    Insert_attribute_mismatch
       {
         table_name = "orders";
         missing = [ "description"; "amount" ];
@@ -99,23 +99,23 @@ let test_insert_with_missing_columns_renders_with_insert_prefix () =
       }
   in
   Alcotest.(check string)
-    "rendered missing-columns error"
+    "rendered missing-attributes error"
     "insert: into \"orders\": missing attribute(s): description, amount"
     (Typecheck.render error)
 
-let test_insert_with_unknown_columns_renders_with_insert_prefix () =
+let test_insert_with_unknown_attributes_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Insert_column_mismatch
+    Insert_attribute_mismatch
       { table_name = "orders"; missing = []; extra = [ "colour" ] }
   in
   Alcotest.(check string)
-    "rendered unknown-columns error"
+    "rendered unknown-attributes error"
     "insert: into \"orders\": unknown attribute(s): colour"
     (Typecheck.render error)
 
 let test_insert_with_both_missing_and_unknown_renders_both_halves () =
   let error : Typecheck.error =
-    Insert_column_mismatch
+    Insert_attribute_mismatch
       { table_name = "orders"; missing = [ "amount" ]; extra = [ "colour" ] }
   in
   Alcotest.(check string)
@@ -124,11 +124,11 @@ let test_insert_with_both_missing_and_unknown_renders_both_halves () =
      attribute(s): colour"
     (Typecheck.render error)
 
-(* [orders_kind]'s columns, qualified to "orders_archive" instead. *)
+(* [orders_kind]'s attributes, qualified to "orders_archive" instead. *)
 let orders_archive_kind : Relation.kind =
   Result.get_ok (Relation.requalify_kind ~qualifier:"archive" orders_kind)
 
-(* A table whose only column shares a bare name with [orders]' [id]. *)
+(* A table whose only attribute shares a bare name with [orders]' [id]. *)
 let users_kind : Relation.kind =
   {
     row_kind = [ { name = "id"; kind = Int64; qualifier = Some "users" } ];
@@ -145,7 +145,7 @@ let insert_catalog : Catalog.kind =
       ];
   }
 
-let test_insert_from_a_scan_checks_the_columns () =
+let test_insert_from_a_scan_checks_the_attributes () =
   let plan : Logical.t =
     Insert
       {
@@ -155,7 +155,7 @@ let test_insert_from_a_scan_checks_the_columns () =
   in
   let expected : Typecheck.error list =
     [
-      Insert_column_mismatch
+      Insert_attribute_mismatch
         {
           table_name = "orders";
           missing = [ "description"; "amount" ];
@@ -164,11 +164,11 @@ let test_insert_from_a_scan_checks_the_columns () =
     ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Insert_column_mismatch error"
+  | Ok _ -> Alcotest.fail "expected an Insert_attribute_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
 
-let test_insert_matches_columns_by_bare_name () =
+let test_insert_matches_attributes_by_bare_name () =
   let plan : Logical.t =
     Insert
       {
@@ -196,25 +196,25 @@ let test_insert_with_a_repeated_bare_name_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Insert_repeated_column { table_name = "orders"; column = "id" } ]
+    [ Insert_repeated_attribute { table_name = "orders"; attribute = "id" } ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Insert_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected an Insert_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured repeated column" expected errors
+        "structured repeated attribute" expected errors
 
-let test_insert_repeated_column_renders_with_insert_prefix () =
+let test_insert_repeated_attribute_renders_with_insert_prefix () =
   let error : Typecheck.error =
-    Insert_repeated_column { table_name = "orders"; column = "id" }
+    Insert_repeated_attribute { table_name = "orders"; attribute = "id" }
   in
   Alcotest.(check string)
-    "rendered repeated-column error"
+    "rendered repeated-attribute error"
     "insert: into \"orders\": two attributes named \"id\"; project or rename \
      one"
     (Typecheck.render error)
 
-let test_insert_skips_column_checks_when_the_source_has_errors () =
+let test_insert_skips_attribute_checks_when_the_source_has_errors () =
   let plan : Logical.t =
     Insert
       {
@@ -329,7 +329,7 @@ let test_insert_with_kind_mismatch_reports_structured_error () =
       Insert_kind_mismatch
         {
           table_name = "orders";
-          column = "amount";
+          attribute = "amount";
           expected = Int64;
           actual = String;
         };
@@ -346,7 +346,7 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
     Insert_kind_mismatch
       {
         table_name = "orders";
-        column = "amount";
+        attribute = "amount";
         expected = Int64;
         actual = String;
       }
@@ -356,10 +356,10 @@ let test_insert_kind_mismatch_renders_with_insert_prefix () =
     "insert: into \"orders\": attribute \"amount\" expects int64, got string"
     (Typecheck.render error)
 
-(* A two-column literal used as the input of [Restrict] / [Project] tests
+(* A two-attribute literal used as the input of [Restrict] / [Project] tests
    below. Kind is declared inline so the typecheck walker can derive the
    input row kind without a catalog lookup. *)
-let two_column_literal : Logical.t =
+let two_attribute_literal : Logical.t =
   Relation_literal
     {
       kind =
@@ -374,13 +374,13 @@ let two_column_literal : Logical.t =
       rows = [];
     }
 
-let two_column_row_kind : Row.kind =
+let two_attribute_row_kind : Row.kind =
   [
     { name = "id"; kind = Int64; qualifier = None };
     { name = "description"; kind = String; qualifier = None };
   ]
 
-let test_restrict_with_unresolved_column_reports_structured_error () =
+let test_restrict_with_unresolved_attribute_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
@@ -390,43 +390,44 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
       }
   in
   let plan : Logical.t =
-    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+    Restrict
+      { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "missing" };
-          scope = [ two_column_row_kind ];
+          scope = [ two_attribute_row_kind ];
           operator = "restrict";
         };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unresolved" expected errors
 
-let test_restrict_unknown_column_renders_with_restrict_prefix () =
+let test_restrict_unknown_attribute_renders_with_restrict_prefix () =
   let error : Typecheck.error =
-    Unresolved_column
+    Unresolved_attribute
       {
         attribute_reference = { qualifier = None; name = "missing" };
-        scope = [ two_column_row_kind ];
+        scope = [ two_attribute_row_kind ];
         operator = "restrict";
       }
   in
   Alcotest.(check string)
-    "rendered unknown column" "restrict: unknown attribute \"missing\""
+    "rendered unknown attribute" "restrict: unknown attribute \"missing\""
     (Typecheck.render error)
 
 let test_restrict_qualified_unknown_renders_dotted () =
   let error : Typecheck.error =
-    Unresolved_column
+    Unresolved_attribute
       {
         attribute_reference = { qualifier = Some "users"; name = "id" };
-        scope = [ two_column_row_kind ];
+        scope = [ two_attribute_row_kind ];
         operator = "restrict";
       }
   in
@@ -479,7 +480,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "id" };
           scope =
@@ -494,7 +495,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured ambiguous" expected errors
@@ -509,7 +510,8 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
       }
   in
   let plan : Logical.t =
-    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+    Restrict
+      { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
   let expected : Typecheck.error list =
     [
@@ -546,7 +548,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
     (Typecheck.render error)
 
 let test_restrict_with_ordering_on_bool_reports_structured_error () =
-  (* Two-column literal with a Bool column so the ordering check fires
+  (* Two-attribute literal with a Bool attribute so the ordering check fires
      without a kind-mismatch error masking it. *)
   let input : Logical.t =
     Relation_literal
@@ -609,7 +611,8 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
       }
   in
   let plan : Logical.t =
-    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+    Restrict
+      { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
   | Ok _ -> Alcotest.fail "expected one Compare_kind_mismatch error"
@@ -617,7 +620,7 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
       let count = List.length errors in
       Alcotest.(check int) "exactly one error" 1 count
 
-(* A relation literal with an optional [phone] column, for comparisons that
+(* A relation literal with an optional [phone] attribute, for comparisons that
    mix [string?] and [string]. *)
 let phones_literal : Logical.t =
   Relation_literal
@@ -645,7 +648,7 @@ let restrict_phones ~left ~operator ~right : Logical.t =
 let phone : Logical.t Expression.t =
   Attribute { qualifier = None; name = "phone" }
 
-let test_restrict_compares_an_optional_column_with_a_value_either_way () =
+let test_restrict_compares_an_optional_attribute_with_a_value_either_way () =
   let value : Logical.t Expression.t = Literal (Scalar.String "555-1234") in
   List.iter
     (fun (description, plan) ->
@@ -661,7 +664,7 @@ let test_restrict_compares_an_optional_column_with_a_value_either_way () =
         restrict_phones ~left:value ~operator:NotEqual ~right:phone );
     ]
 
-let test_restrict_ordering_an_optional_column_reports_its_type () =
+let test_restrict_ordering_an_optional_attribute_reports_its_type () =
   let value : Logical.t Expression.t = Literal (Scalar.String "555") in
   let expected : Typecheck.error list =
     [
@@ -708,7 +711,7 @@ let expect_no_errors ~catalog plan =
       Alcotest.failf "expected no errors, got %s"
         (String.concat "; " (List.map Typecheck.render errors))
 
-let test_insert_puts_a_present_value_into_an_optional_column () =
+let test_insert_puts_a_present_value_into_an_optional_attribute () =
   let phones_kind : Relation.kind =
     {
       row_kind =
@@ -750,7 +753,7 @@ let test_relation_literal_takes_a_present_value_under_an_optional_type () =
 
 let none : Logical.t Expression.t = Literal Scalar.None
 
-let id_column : Logical.t Expression.t =
+let id_attribute : Logical.t Expression.t =
   Attribute { qualifier = None; name = "id" }
 
 let typecheck_errors ?(catalog = empty_catalog) plan =
@@ -758,7 +761,7 @@ let typecheck_errors ?(catalog = empty_catalog) plan =
   | Ok _ -> []
   | Error errors -> errors
 
-let test_restrict_compares_an_optional_column_with_none () =
+let test_restrict_compares_an_optional_attribute_with_none () =
   List.iter
     (fun (description, plan) ->
       Alcotest.(check error_list_testable)
@@ -769,20 +772,20 @@ let test_restrict_compares_an_optional_column_with_none () =
       ("<> none", restrict_phones ~left:phone ~operator:NotEqual ~right:none);
     ]
 
-let test_restrict_comparing_a_present_column_with_none_reports_it () =
+let test_restrict_comparing_a_present_attribute_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "id = none"
     [
       Compare_present_with_none
-        { operator = "restrict"; expression = id_column; kind = Int64 };
+        { operator = "restrict"; expression = id_attribute; kind = Int64 };
     ]
     (typecheck_errors
-       (restrict_phones ~left:id_column ~operator:Equal ~right:none))
+       (restrict_phones ~left:id_attribute ~operator:Equal ~right:none))
 
 let test_compare_present_with_none_renders_the_type () =
   let error : Typecheck.error =
     Compare_present_with_none
-      { operator = "restrict"; expression = id_column; kind = Int64 }
+      { operator = "restrict"; expression = id_attribute; kind = Int64 }
   in
   Alcotest.(check string)
     "rendered"
@@ -803,7 +806,7 @@ let test_none_needs_a_type_renders_a_hint () =
      or insert it into one"
     (Typecheck.render (None_needs_a_type { operator = "restrict" }))
 
-let test_restrict_ordering_an_optional_column_with_none_reports_it () =
+let test_restrict_ordering_an_optional_attribute_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "phone < none"
     [
@@ -888,7 +891,7 @@ let default value default : Logical.t Expression.t = Default { value; default }
 let empty_string : Logical.t Expression.t = Literal (Scalar.String "")
 let zero : Logical.t Expression.t = Literal (Scalar.Int64 0L)
 
-let test_restrict_compares_a_defaulted_optional_column () =
+let test_restrict_compares_a_defaulted_optional_attribute () =
   List.iter
     (fun (description, plan) ->
       Alcotest.(check error_list_testable)
@@ -931,11 +934,12 @@ let test_a_default_for_a_present_value_reports_it () =
     "id ?? 0 = 1"
     [
       Default_for_present_value
-        { operator = "restrict"; value = id_column; kind = Int64 };
+        { operator = "restrict"; value = id_attribute; kind = Int64 };
     ]
     (typecheck_errors
-       (restrict_phones ~left:(default id_column zero) ~operator:Equal
-          ~right:(Literal (Scalar.Int64 1L))))
+       (restrict_phones
+          ~left:(default id_attribute zero)
+          ~operator:Equal ~right:(Literal (Scalar.Int64 1L))))
 
 let test_a_default_for_present_value_renders_the_type () =
   Alcotest.(check string)
@@ -943,7 +947,7 @@ let test_a_default_for_present_value_renders_the_type () =
     "restrict: id is int64, which is never none, so its default is never used"
     (Typecheck.render
        (Default_for_present_value
-          { operator = "restrict"; value = id_column; kind = Int64 }))
+          { operator = "restrict"; value = id_attribute; kind = Int64 }))
 
 let test_a_default_for_none_reports_it () =
   Alcotest.(check error_list_testable)
@@ -990,7 +994,7 @@ let test_a_default_kind_mismatch_renders_both_types () =
             default_kind = Int64;
           }))
 
-let test_a_default_reports_an_unknown_column_inside_it () =
+let test_a_default_reports_an_unknown_attribute_inside_it () =
   let mobile : Logical.t Expression.t =
     Attribute { qualifier = None; name = "mobile" }
   in
@@ -999,12 +1003,12 @@ let test_a_default_reports_an_unknown_column_inside_it () =
       (restrict_phones ~left:(default phone mobile) ~operator:Equal
          ~right:empty_string)
   with
-  | [ Unresolved_column { attribute_reference; _ } ] ->
+  | [ Unresolved_attribute { attribute_reference; _ } ] ->
       Alcotest.(check string)
-        "column" "mobile"
+        "attribute" "mobile"
         (Row.format_attribute_reference attribute_reference)
   | errors ->
-      Alcotest.failf "expected one unresolved column, got %s"
+      Alcotest.failf "expected one unresolved attribute, got %s"
         (String.concat "; " (List.map Typecheck.render errors))
 
 let phone_row_literal : Logical.t =
@@ -1014,7 +1018,7 @@ let phone_row_literal : Logical.t =
 let test_the_type_of_a_row_literal_with_none_reports_it () =
   Alcotest.(check error_list_testable)
     "{phone: none} | type"
-    [ Row_literal_none_needs_a_type { column = "phone" } ]
+    [ Row_literal_none_needs_a_type { attribute = "phone" } ]
     (typecheck_errors (Type_op { input = phone_row_literal }))
 
 let test_row_literal_none_needs_a_type_renders_a_hint () =
@@ -1022,7 +1026,7 @@ let test_row_literal_none_needs_a_type_renders_a_hint () =
     "rendered"
     "row literal: phone is none, which has no type here; a row literal gives \
      none a type only when it's inserted into a table"
-    (Typecheck.render (Row_literal_none_needs_a_type { column = "phone" }))
+    (Typecheck.render (Row_literal_none_needs_a_type { attribute = "phone" }))
 
 let people_kind : Relation.kind =
   {
@@ -1052,7 +1056,7 @@ let insert_person attribute_values : Logical.t =
           };
     }
 
-let test_insert_puts_none_into_an_optional_column () =
+let test_insert_puts_none_into_an_optional_attribute () =
   Alcotest.(check error_list_testable)
     "phone: none" []
     (typecheck_errors ~catalog:people_catalog
@@ -1063,12 +1067,12 @@ let test_insert_puts_none_into_an_optional_column () =
             ("phone", Scalar.None);
           ]))
 
-let test_insert_of_none_into_a_present_column_reports_it () =
+let test_insert_of_none_into_a_present_attribute_reports_it () =
   Alcotest.(check error_list_testable)
     "name: none"
     [
       Insert_unexpected_none
-        { table_name = "people"; column = "name"; expected = String };
+        { table_name = "people"; attribute = "name"; expected = String };
     ]
     (typecheck_errors ~catalog:people_catalog
        (insert_person
@@ -1084,7 +1088,7 @@ let test_insert_unexpected_none_renders_the_type () =
     "insert: into \"people\": attribute \"name\" expects string, got none"
     (Typecheck.render
        (Insert_unexpected_none
-          { table_name = "people"; column = "name"; expected = String }))
+          { table_name = "people"; attribute = "name"; expected = String }))
 
 let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
   Alcotest.(check error_list_testable)
@@ -1093,7 +1097,7 @@ let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
       Insert_kind_mismatch
         {
           table_name = "people";
-          column = "name";
+          attribute = "name";
           expected = String;
           actual = Int64;
         };
@@ -1106,7 +1110,7 @@ let test_insert_of_a_wrong_value_from_a_row_literal_reports_its_type () =
             ("phone", Scalar.None);
           ]))
 
-let one_column_literal kind value : Logical.t =
+let one_attribute_literal kind value : Logical.t =
   Relation_literal
     {
       kind =
@@ -1120,16 +1124,16 @@ let one_column_literal kind value : Logical.t =
 let test_relation_literal_takes_none_under_an_optional_type () =
   Alcotest.(check error_list_testable)
     "string?" []
-    (typecheck_errors (one_column_literal (Optional String) Scalar.None))
+    (typecheck_errors (one_attribute_literal (Optional String) Scalar.None))
 
 let test_relation_literal_with_none_under_a_present_type_reports_it () =
   Alcotest.(check error_list_testable)
     "string"
     [
       Relation_literal_unexpected_none
-        { row_index = 0; column = "phone"; expected = String };
+        { row_index = 0; attribute = "phone"; expected = String };
     ]
-    (typecheck_errors (one_column_literal String Scalar.None))
+    (typecheck_errors (one_attribute_literal String Scalar.None))
 
 let test_relation_literal_unexpected_none_renders_the_type () =
   Alcotest.(check string)
@@ -1137,7 +1141,7 @@ let test_relation_literal_unexpected_none_renders_the_type () =
     "relation literal: row 0: attribute \"phone\" expects string, got none"
     (Typecheck.render
        (Relation_literal_unexpected_none
-          { row_index = 0; column = "phone"; expected = String }))
+          { row_index = 0; attribute = "phone"; expected = String }))
 
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
   (* A bare [Attribute "id"] predicate evaluates to Int64; the predicate
@@ -1146,7 +1150,8 @@ let test_restrict_with_non_bool_predicate_reports_structured_error () =
     Attribute { qualifier = None; name = "id" }
   in
   let plan : Logical.t =
-    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+    Restrict
+      { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
   let expected : Typecheck.error list =
     [
@@ -1184,7 +1189,8 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
     And (left_operand, Literal (Scalar.Bool true))
   in
   let plan : Logical.t =
-    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+    Restrict
+      { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
   let expected : Typecheck.error list =
     [
@@ -1224,7 +1230,8 @@ let test_restrict_with_non_bool_not_operand_reports_structured_error () =
   in
   let predicate : Logical.t Expression.t = Not operand in
   let plan : Logical.t =
-    Restrict { input = two_column_literal; predicate; written_as = "restrict" }
+    Restrict
+      { input = two_attribute_literal; predicate; written_as = "restrict" }
   in
   let expected : Typecheck.error list =
     [
@@ -1279,12 +1286,12 @@ let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
     ]
     [ render "not"; render "and" ]
 
-let test_project_with_unresolved_column_reports_structured_error () =
+let test_project_with_unresolved_attribute_reports_structured_error () =
   let plan : Logical.t =
     Project
       {
-        input = two_column_literal;
-        columns =
+        input = two_attribute_literal;
+        attributes =
           Projection.entries_of_references
             [ { qualifier = None; name = "missing" } ];
         written_as = "project";
@@ -1292,26 +1299,26 @@ let test_project_with_unresolved_column_reports_structured_error () =
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "missing" };
-          scope = [ two_column_row_kind ];
+          scope = [ two_attribute_row_kind ];
           operator = "project";
         };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured unresolved project" expected errors
 
-let test_project_emits_one_error_per_unresolved_column () =
+let test_project_emits_one_error_per_unresolved_attribute () =
   let plan : Logical.t =
     Project
       {
-        input = two_column_literal;
-        columns =
+        input = two_attribute_literal;
+        attributes =
           Projection.entries_of_references
             [
               { qualifier = None; name = "id" };
@@ -1323,32 +1330,32 @@ let test_project_emits_one_error_per_unresolved_column () =
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "missing_one" };
-          scope = [ two_column_row_kind ];
+          scope = [ two_attribute_row_kind ];
           operator = "project";
         };
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "missing_two" };
-          scope = [ two_column_row_kind ];
+          scope = [ two_attribute_row_kind ];
           operator = "project";
         };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected two Unresolved_column errors"
+  | Ok _ -> Alcotest.fail "expected two Unresolved_attribute errors"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "two structured errors" expected errors
 
-let test_project_with_duplicate_column_reports_structured_error () =
+let test_project_with_duplicate_attribute_reports_structured_error () =
   let plan : Logical.t =
     Project
       {
-        input = two_column_literal;
-        columns =
+        input = two_attribute_literal;
+        attributes =
           Projection.entries_of_references
             [
               { qualifier = None; name = "id" };
@@ -1359,7 +1366,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
   in
   let expected : Typecheck.error list =
     [
-      Projection_repeated_column
+      Projection_repeated_attribute
         {
           operator = "project";
           attribute_reference = { qualifier = None; name = "id" };
@@ -1367,7 +1374,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate" expected errors
@@ -1377,7 +1384,7 @@ let project_orders entries : Logical.t =
   Project
     {
       input = Scan { table = "orders"; written_as = "scan" };
-      columns = entries;
+      attributes = entries;
       written_as = "project";
     }
 
@@ -1419,7 +1426,7 @@ let test_project_reports_an_attribute_repeated_by_a_qualifier () =
   in
   let expected : Typecheck.error list =
     [
-      Projection_repeated_column
+      Projection_repeated_attribute
         {
           operator = "project";
           attribute_reference = { qualifier = Some "orders"; name = "id" };
@@ -1427,7 +1434,7 @@ let test_project_reports_an_attribute_repeated_by_a_qualifier () =
     ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured" expected errors
 
@@ -1435,8 +1442,8 @@ let test_project_allows_one_attribute_under_two_names () =
   let plan : Logical.t =
     Project
       {
-        input = two_column_literal;
-        columns =
+        input = two_attribute_literal;
+        attributes =
           [
             Item
               { reference = { qualifier = None; name = "id" }; new_name = None };
@@ -1459,8 +1466,8 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
   let plan : Logical.t =
     Project
       {
-        input = two_column_literal;
-        columns =
+        input = two_attribute_literal;
+        attributes =
           [
             Item
               { reference = { qualifier = None; name = "id" }; new_name = None };
@@ -1475,7 +1482,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
   in
   let expected : Typecheck.error list =
     [
-      Projection_repeated_column
+      Projection_repeated_attribute
         {
           operator = "project";
           attribute_reference = { qualifier = None; name = "id" };
@@ -1483,14 +1490,14 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate" expected errors
 
 let test_projection_duplicate_renders_with_project_prefix () =
   let error : Typecheck.error =
-    Projection_repeated_column
+    Projection_repeated_attribute
       {
         operator = "project";
         attribute_reference = { qualifier = None; name = "id" };
@@ -1500,12 +1507,12 @@ let test_projection_duplicate_renders_with_project_prefix () =
     "rendered duplicate" "project: duplicate attribute \"id\""
     (Typecheck.render error)
 
-let test_project_unknown_column_renders_with_project_prefix () =
+let test_project_unknown_attribute_renders_with_project_prefix () =
   let error : Typecheck.error =
-    Unresolved_column
+    Unresolved_attribute
       {
         attribute_reference = { qualifier = None; name = "missing" };
-        scope = [ two_column_row_kind ];
+        scope = [ two_attribute_row_kind ];
         operator = "project";
       }
   in
@@ -1530,7 +1537,7 @@ let test_relation_literal_with_kind_mismatch_reports_structured_error () =
       Relation_literal_kind_mismatch
         {
           row_index = 0;
-          column = "id";
+          attribute = "id";
           expected = Scalar.Int64;
           actual = Scalar.String;
         };
@@ -1548,7 +1555,7 @@ let test_relation_literal_kind_mismatch_renders_with_relation_literal_prefix ()
     Relation_literal_kind_mismatch
       {
         row_index = 0;
-        column = "id";
+        attribute = "id";
         expected = Scalar.Int64;
         actual = Scalar.String;
       }
@@ -1652,8 +1659,8 @@ let test_relation_literal_with_distinct_keys_passes () =
       Alcotest.failf "expected no errors, got %s"
         (String.concat "; " (List.map Typecheck.render errors))
 
-let test_relation_literal_with_an_unknown_key_column_reports_structured_error ()
-    =
+let test_relation_literal_with_an_unknown_key_attribute_reports_structured_error
+    () =
   let plan : Logical.t =
     Relation_literal
       {
@@ -1666,20 +1673,21 @@ let test_relation_literal_with_an_unknown_key_column_reports_structured_error ()
       }
   in
   let expected : Typecheck.error list =
-    [ Relation_literal_unknown_key_column { column = "bogus" } ]
+    [ Relation_literal_unknown_key_attribute { attribute = "bogus" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Relation_literal_unknown_key_column error"
+  | Ok _ ->
+      Alcotest.fail "expected a Relation_literal_unknown_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured unknown key column" expected errors
+        "structured unknown key attribute" expected errors
 
-let test_relation_literal_unknown_key_column_renders_the_column () =
+let test_relation_literal_unknown_key_attribute_renders_the_attribute () =
   let error : Typecheck.error =
-    Relation_literal_unknown_key_column { column = "bogus" }
+    Relation_literal_unknown_key_attribute { attribute = "bogus" }
   in
   Alcotest.(check string)
-    "rendered unknown key column"
+    "rendered unknown key attribute"
     "relation literal: key attribute \"bogus\" is not in the type"
     (Typecheck.render error)
 
@@ -1730,27 +1738,27 @@ let test_requalify_reports_a_repeated_bare_name () =
     Requalify { input = two_ids_literal; qualifier = "t" }
   in
   let expected : Typecheck.error list =
-    [ Requalify_repeated_column { qualifier = "t"; column = "id" } ]
+    [ Requalify_repeated_attribute { qualifier = "t"; attribute = "id" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Requalify_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Requalify_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured repeated column" expected errors
+        "structured repeated attribute" expected errors
 
-let test_requalify_repeated_column_renders () =
+let test_requalify_repeated_attribute_renders () =
   Alcotest.(check string)
-    "rendered repeated column"
+    "rendered repeated attribute"
     "as: \"t\": two attributes named \"id\"; project or rename one"
     (Typecheck.render
-       (Requalify_repeated_column { qualifier = "t"; column = "id" }))
+       (Requalify_repeated_attribute { qualifier = "t"; attribute = "id" }))
 
 let test_attributes_resolve_under_the_new_qualifier () =
   let plan : Logical.t =
     Project
       {
-        input = Requalify { input = two_column_literal; qualifier = "t" };
-        columns =
+        input = Requalify { input = two_attribute_literal; qualifier = "t" };
+        attributes =
           Projection.entries_of_references
             [ { qualifier = Some "t"; name = "id" } ];
         written_as = "project";
@@ -1788,7 +1796,7 @@ let insert_row attribute_values : Logical.t =
           { attribute_values = List.map attribute_value attribute_values };
     }
 
-let test_insert_accepts_a_row_with_the_target's_columns () =
+let test_insert_accepts_a_row_with_the_target's_attributes () =
   let plan =
     insert_row
       [
@@ -1802,11 +1810,11 @@ let test_insert_accepts_a_row_with_the_target's_columns () =
   | Error errors ->
       Alcotest.fail (String.concat " | " (List.map Typecheck.render errors))
 
-let test_insert_checks_a_row's_columns () =
+let test_insert_checks_a_row's_attributes () =
   let plan = insert_row [ ("id", Scalar.Int64 9L) ] in
   let expected : Typecheck.error list =
     [
-      Insert_column_mismatch
+      Insert_attribute_mismatch
         {
           table_name = "orders";
           missing = [ "description"; "amount" ];
@@ -1815,7 +1823,7 @@ let test_insert_checks_a_row's_columns () =
     ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Insert_column_mismatch error"
+  | Ok _ -> Alcotest.fail "expected an Insert_attribute_mismatch error"
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
 
@@ -1891,7 +1899,7 @@ let test_project_over_scalar_input_reports_structured_error () =
     Project
       {
         input = Expression (Literal (Scalar.Int64 42L));
-        columns =
+        attributes =
           Projection.entries_of_references [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
@@ -1941,7 +1949,7 @@ let test_cross_product_input_wrong_rung_renders_with_cross_product_prefix () =
      relation"
     (Typecheck.render error)
 
-let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
+let test_cross_product_of_a_table_with_itself_reports_shared_attributes () =
   let plan : Logical.t =
     CrossProduct
       {
@@ -1952,26 +1960,26 @@ let test_cross_product_of_a_table_with_itself_reports_shared_columns () =
   in
   let expected : Typecheck.error list =
     [
-      Cross_product_shared_columns
+      Cross_product_shared_attributes
         {
           operator = "cross";
-          columns = [ "orders.id"; "orders.description"; "orders.amount" ];
+          attributes = [ "orders.id"; "orders.description"; "orders.amount" ];
         };
     ]
   in
   match Typecheck.typecheck ~catalog:orders_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Cross_product_shared_columns error"
+  | Ok _ -> Alcotest.fail "expected a Cross_product_shared_attributes error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "shared columns error" expected errors
+        "shared attributes error" expected errors
 
-let test_cross_product_shared_columns_renders_each_column () =
+let test_cross_product_shared_attributes_renders_each_attribute () =
   let error : Typecheck.error =
-    Cross_product_shared_columns
-      { operator = "cross"; columns = [ "orders.id"; "orders.amount" ] }
+    Cross_product_shared_attributes
+      { operator = "cross"; attributes = [ "orders.id"; "orders.amount" ] }
   in
   Alcotest.(check string)
-    "rendered shared columns error"
+    "rendered shared attributes error"
     "cross: both sides have \"orders.id\", \"orders.amount\"; use `as` to give \
      one side another qualifier"
     (Typecheck.render error)
@@ -2108,13 +2116,16 @@ let test_create_table_from_a_qualified_source_matches_bare_names () =
   in
   let plan : Logical.t = Create_table { table_name = "widgets"; source } in
   let expected : Typecheck.error list =
-    [ Create_table_repeated_column { table_name = "widgets"; column = "id" } ]
+    [
+      Create_table_repeated_attribute
+        { table_name = "widgets"; attribute = "id" };
+    ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_column"
+  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_attribute"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured repeated column" expected errors
+        "structured repeated attribute" expected errors
 
 let test_create_table_seeded_source_wrong_rung_renders_with_create_table_prefix
     () =
@@ -2138,7 +2149,7 @@ let test_insert_source_wrong_rung_renders_with_insert_prefix () =
 
 let test_restrict_ambiguous_bare_renders_with_match_list () =
   let error : Typecheck.error =
-    Unresolved_column
+    Unresolved_attribute
       {
         attribute_reference = { qualifier = None; name = "id" };
         scope =
@@ -2155,15 +2166,15 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
     "rendered ambiguous" "restrict: ambiguous: left.id or right.id"
     (Typecheck.render error)
 
-let test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint () =
+let test_unresolved_attribute_in_an_enclosing_row_renders_the_qualify_hint () =
   let enclosing_row_kind : Row.kind =
     [ { name = "email"; kind = String; qualifier = Some "users" } ]
   in
   let error : Typecheck.error =
-    Unresolved_column
+    Unresolved_attribute
       {
         attribute_reference = { qualifier = None; name = "email" };
-        scope = [ two_column_row_kind; enclosing_row_kind ];
+        scope = [ two_attribute_row_kind; enclosing_row_kind ];
         operator = "restrict";
       }
   in
@@ -2202,15 +2213,15 @@ let users_where_exists subquery : Logical.t =
       written_as = "restrict";
     }
 
-(* [purchases | restrict <column> = users.id]. *)
-let purchases_matching_users_id column : Logical.t =
+(* [purchases | restrict <reference> = users.id]. *)
+let purchases_matching_users_id reference : Logical.t =
   Restrict
     {
       input = Scan { table = "purchases"; written_as = "scan" };
       predicate =
         Compare
           {
-            left = Attribute column;
+            left = Attribute reference;
             operator = Equal;
             right = Attribute { qualifier = Some "users"; name = "id" };
           };
@@ -2236,7 +2247,7 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "email" };
           scope = [ purchases_row_kind; users_row_kind ];
@@ -2245,7 +2256,7 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
     ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "whole scope" expected errors
 
@@ -2311,7 +2322,7 @@ let purchases_projected name : Logical.t =
   Project
     {
       input = Scan { table = "purchases"; written_as = "scan" };
-      columns =
+      attributes =
         [ Item { reference = { qualifier = None; name }; new_name = None } ];
       written_as = "project";
     }
@@ -2353,7 +2364,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "bogus" };
           scope = [ users_row_kind ];
@@ -2362,7 +2373,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
     ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "value error" expected errors
 
@@ -2558,7 +2569,7 @@ let test_expression_has_no_attributes_in_scope () =
   let plan : Logical.t = Expression unknown_x_equals_one in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "x" };
           scope = [];
@@ -2567,14 +2578,14 @@ let test_expression_has_no_attributes_in_scope () =
     ]
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable) "unknown x" expected errors
 
 let test_expression_unknown_attribute_renders_with_query_prefix () =
   let plan : Logical.t = Expression unknown_x_equals_one in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check (list string))
         "rendered unknown x"
@@ -2603,7 +2614,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
   in
   let expected : Typecheck.error list =
     [
-      Unresolved_column
+      Unresolved_attribute
         {
           attribute_reference = { qualifier = None; name = "x" };
           scope = [];
@@ -2618,7 +2629,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
       Alcotest.(check error_list_testable)
         "unknown x, then rung" expected errors
 
-(* A well-formed two-column kind with a single-column primary key. The
+(* A well-formed two-attribute kind with a single-attribute primary key. The
    [Create_table]-from-a-type tests below build degraded variants of this. *)
 let widgets_kind : Relation.kind =
   {
@@ -2673,10 +2684,13 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
     Create_table { table_name = "widgets"; source = Relation_type_literal kind }
   in
   let expected : Typecheck.error list =
-    [ Create_table_repeated_column { table_name = "widgets"; column = "id" } ]
+    [
+      Create_table_repeated_attribute
+        { table_name = "widgets"; attribute = "id" };
+    ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "structured duplicate attribute" expected errors
@@ -2684,7 +2698,7 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
 let test_create_table_empty_duplicate_attribute_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_repeated_column { table_name = "widgets"; column = "id" }
+    Create_table_repeated_attribute { table_name = "widgets"; attribute = "id" }
   in
   Alcotest.(check string)
     "rendered duplicate attribute"
@@ -2720,7 +2734,7 @@ let test_create_table_empty_primary_key_empty_renders_with_create_table_prefix
     "create: \"widgets\": the type has no key; mark one attribute `key`"
     (Typecheck.render error)
 
-let test_create_table_empty_with_unknown_primary_key_column_reports_structured_error
+let test_create_table_empty_with_unknown_primary_key_attribute_reports_structured_error
     () =
   let kind : Relation.kind =
     {
@@ -2733,29 +2747,29 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
   in
   let expected : Typecheck.error list =
     [
-      Create_table_unknown_key_column
-        { table_name = "widgets"; column = "missing" };
+      Create_table_unknown_key_attribute
+        { table_name = "widgets"; attribute = "missing" };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_unknown_key_column error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_unknown_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured unknown primary key column" expected errors
+        "structured unknown primary key attribute" expected errors
 
-let test_create_table_empty_primary_key_unknown_column_renders_with_create_table_prefix
+let test_create_table_empty_primary_key_unknown_attribute_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_unknown_key_column
-      { table_name = "widgets"; column = "missing" }
+    Create_table_unknown_key_attribute
+      { table_name = "widgets"; attribute = "missing" }
   in
   Alcotest.(check string)
-    "rendered unknown primary key column"
+    "rendered unknown primary key attribute"
     "create: \"widgets\": primary key attribute \"missing\" not in attribute \
      list"
     (Typecheck.render error)
 
-let test_create_table_empty_with_duplicate_primary_key_column_reports_structured_error
+let test_create_table_empty_with_duplicate_primary_key_attribute_reports_structured_error
     () =
   let kind : Relation.kind =
     {
@@ -2776,22 +2790,24 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
   in
   let expected : Typecheck.error list =
     [
-      Create_table_repeated_key_column { table_name = "widgets"; column = "id" };
+      Create_table_repeated_key_attribute
+        { table_name = "widgets"; attribute = "id" };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_key_column error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_key_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured duplicate primary key column" expected errors
+        "structured duplicate primary key attribute" expected errors
 
-let test_create_table_empty_primary_key_duplicate_column_renders_with_create_table_prefix
+let test_create_table_empty_primary_key_duplicate_attribute_renders_with_create_table_prefix
     () =
   let error : Typecheck.error =
-    Create_table_repeated_key_column { table_name = "widgets"; column = "id" }
+    Create_table_repeated_key_attribute
+      { table_name = "widgets"; attribute = "id" }
   in
   Alcotest.(check string)
-    "rendered duplicate primary key column"
+    "rendered duplicate primary key attribute"
     "create: \"widgets\": primary key attribute \"id\" appears twice"
     (Typecheck.render error)
 
@@ -2818,14 +2834,14 @@ let test_create_table_with_a_composite_key_reports_it () =
     "structured composite key"
     [
       Create_table_composite_key
-        { table_name = "widgets"; columns = [ "id"; "name" ] };
+        { table_name = "widgets"; attributes = [ "id"; "name" ] };
     ]
     (typecheck_create_errors kind)
 
-let test_create_table_composite_key_renders_its_columns () =
+let test_create_table_composite_key_renders_its_attributes () =
   let error : Typecheck.error =
     Create_table_composite_key
-      { table_name = "widgets"; columns = [ "id"; "name" ] }
+      { table_name = "widgets"; attributes = [ "id"; "name" ] }
   in
   Alcotest.(check string)
     "rendered composite key"
@@ -2844,14 +2860,14 @@ let test_create_table_with_a_string_key_reports_its_type () =
     "structured key type"
     [
       Create_table_unsupported_key_kind
-        { table_name = "widgets"; column = "name"; kind = String };
+        { table_name = "widgets"; attribute = "name"; kind = String };
     ]
     (typecheck_create_errors kind)
 
 let test_create_table_unsupported_key_kind_renders_the_type () =
   let error : Typecheck.error =
     Create_table_unsupported_key_kind
-      { table_name = "widgets"; column = "name"; kind = String }
+      { table_name = "widgets"; attribute = "name"; kind = String }
   in
   Alcotest.(check string)
     "rendered key type"
@@ -2873,21 +2889,21 @@ let test_create_table_with_an_optional_key_reports_it () =
     "structured optional key"
     [
       Create_table_optional_key
-        { table_name = "widgets"; column = "id"; kind = Optional Int64 };
+        { table_name = "widgets"; attribute = "id"; kind = Optional Int64 };
     ]
     (typecheck_create_errors kind)
 
 let test_create_table_optional_key_renders_the_type () =
   let error : Typecheck.error =
     Create_table_optional_key
-      { table_name = "widgets"; column = "id"; kind = Optional Int64 }
+      { table_name = "widgets"; attribute = "id"; kind = Optional Int64 }
   in
   Alcotest.(check string)
     "rendered optional key"
     "create: \"widgets\": key id is int64?; a stored key can't be optional"
     (Typecheck.render error)
 
-let test_create_table_accepts_an_optional_column_outside_the_key () =
+let test_create_table_accepts_an_optional_attribute_outside_the_key () =
   let kind =
     {
       widgets_kind with
@@ -2913,21 +2929,21 @@ let test_create_table_empty_with_well_formed_kind_passes () =
       Alcotest.failf "expected no errors, got: %s"
         (String.concat " | " (List.map Typecheck.render errors))
 
-(* [users | project <columns>], against [insert_catalog]'s one-column
+(* [users | project <attributes>], against [insert_catalog]'s one-attribute
    [users]. *)
-let users_projected columns : Logical.t =
+let users_projected attributes : Logical.t =
   Project
     {
       input = Scan { table = "users"; written_as = "scan" };
-      columns;
+      attributes;
       written_as = "project";
     }
 
-let unknown_column_projection =
+let unknown_attribute_projection =
   Projection.entries_of_references [ { qualifier = None; name = "nosuch" } ]
 
 (* [id, id as id]: both result attributes are [users.id]. *)
-let duplicate_column_projection : Projection.entry list =
+let duplicate_attribute_projection : Projection.entry list =
   [
     Item { reference = { qualifier = None; name = "id" }; new_name = None };
     Item { reference = { qualifier = None; name = "id" }; new_name = Some "id" };
@@ -2948,42 +2964,47 @@ let restrict_users_id_is_one input : Logical.t =
       written_as = "restrict";
     }
 
-let unknown_column_error : Typecheck.error =
-  Unresolved_column
+let unknown_attribute_error : Typecheck.error =
+  Unresolved_attribute
     {
       attribute_reference = { qualifier = None; name = "nosuch" };
       scope = [ users_kind.row_kind ];
       operator = "project";
     }
 
-let test_restrict_over_a_project_of_an_unknown_column_reports_only_that () =
+let test_restrict_over_a_project_of_an_unknown_attribute_reports_only_that () =
   let plan =
-    restrict_users_id_is_one (users_projected unknown_column_projection)
+    restrict_users_id_is_one (users_projected unknown_attribute_projection)
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "only the project's error" [ unknown_column_error ] errors
+        "only the project's error"
+        [ unknown_attribute_error ]
+        errors
 
-let test_insert_from_a_project_of_an_unknown_column_reports_only_that () =
+let test_insert_from_a_project_of_an_unknown_attribute_reports_only_that () =
   let plan : Logical.t =
     Insert
-      { table = "users"; source = users_projected unknown_column_projection }
+      { table = "users"; source = users_projected unknown_attribute_projection }
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected an Unresolved_column error"
+  | Ok _ -> Alcotest.fail "expected an Unresolved_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "only the project's error" [ unknown_column_error ] errors
+        "only the project's error"
+        [ unknown_attribute_error ]
+        errors
 
-let test_restrict_over_a_project_with_duplicate_columns_reports_only_that () =
+let test_restrict_over_a_project_with_duplicate_attributes_reports_only_that ()
+    =
   let plan =
-    restrict_users_id_is_one (users_projected duplicate_column_projection)
+    restrict_users_id_is_one (users_projected duplicate_attribute_projection)
   in
   let expected : Typecheck.error list =
     [
-      Projection_repeated_column
+      Projection_repeated_attribute
         {
           operator = "project";
           attribute_reference = { qualifier = Some "users"; name = "id" };
@@ -2991,23 +3012,23 @@ let test_restrict_over_a_project_with_duplicate_columns_reports_only_that () =
     ]
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check error_list_testable)
         "only the project's error" expected errors
 
-let test_cross_over_a_project_with_duplicate_columns_does_not_crash () =
+let test_cross_over_a_project_with_duplicate_attributes_does_not_crash () =
   let plan : Logical.t =
     restrict_users_id_is_one
       (CrossProduct
          {
            left = Scan { table = "orders"; written_as = "scan" };
-           right = users_projected duplicate_column_projection;
+           right = users_projected duplicate_attribute_projection;
            written_as = "cross";
          })
   in
   match Typecheck.typecheck ~catalog:insert_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Projection_repeated_column error"
+  | Ok _ -> Alcotest.fail "expected a Projection_repeated_attribute error"
   | Error errors ->
       Alcotest.(check int) "one error, from the project" 1 (List.length errors)
 
@@ -3029,7 +3050,7 @@ let test_project_over_an_unknown_table_reports_only_that () =
     Project
       {
         input = Scan { table = "ghost"; written_as = "scan" };
-        columns =
+        attributes =
           Projection.entries_of_references [ { qualifier = None; name = "id" } ];
         written_as = "project";
       }
@@ -3071,19 +3092,20 @@ let () =
     [
       ( "none",
         [
-          Alcotest.test_case "compares an optional column with none" `Quick
-            test_restrict_compares_an_optional_column_with_none;
-          Alcotest.test_case "reports comparing a present column with none"
-            `Quick test_restrict_comparing_a_present_column_with_none_reports_it;
+          Alcotest.test_case "compares an optional attribute with none" `Quick
+            test_restrict_compares_an_optional_attribute_with_none;
+          Alcotest.test_case "reports comparing a present attribute with none"
+            `Quick
+            test_restrict_comparing_a_present_attribute_with_none_reports_it;
           Alcotest.test_case "renders comparing a present value with none"
             `Quick test_compare_present_with_none_renders_the_type;
           Alcotest.test_case "reports comparing none with none" `Quick
             test_restrict_comparing_none_with_none_reports_it;
           Alcotest.test_case "renders none needing a type" `Quick
             test_none_needs_a_type_renders_a_hint;
-          Alcotest.test_case "reports ordering an optional column with none"
+          Alcotest.test_case "reports ordering an optional attribute with none"
             `Quick
-            test_restrict_ordering_an_optional_column_with_none_reports_it;
+            test_restrict_ordering_an_optional_attribute_with_none_reports_it;
           Alcotest.test_case "reports restrict on none alone" `Quick
             test_restrict_on_none_alone_reports_it;
           Alcotest.test_case "reports not none" `Quick test_not_none_reports_it;
@@ -3099,11 +3121,11 @@ let () =
             `Quick test_the_type_of_a_row_literal_with_none_reports_it;
           Alcotest.test_case "renders a row literal's none needing a type"
             `Quick test_row_literal_none_needs_a_type_renders_a_hint;
-          Alcotest.test_case "inserts none into an optional column" `Quick
-            test_insert_puts_none_into_an_optional_column;
-          Alcotest.test_case "reports inserting none into a present column"
-            `Quick test_insert_of_none_into_a_present_column_reports_it;
-          Alcotest.test_case "renders inserting none into a present column"
+          Alcotest.test_case "inserts none into an optional attribute" `Quick
+            test_insert_puts_none_into_an_optional_attribute;
+          Alcotest.test_case "reports inserting none into a present attribute"
+            `Quick test_insert_of_none_into_a_present_attribute_reports_it;
+          Alcotest.test_case "renders inserting none into a present attribute"
             `Quick test_insert_unexpected_none_renders_the_type;
           Alcotest.test_case "reports a wrong value in an inserted row literal"
             `Quick
@@ -3122,8 +3144,8 @@ let () =
         ] );
       ( "default",
         [
-          Alcotest.test_case "compares a defaulted optional column" `Quick
-            test_restrict_compares_a_defaulted_optional_column;
+          Alcotest.test_case "compares a defaulted optional attribute" `Quick
+            test_restrict_compares_a_defaulted_optional_attribute;
           Alcotest.test_case "a default of none keeps the optional type" `Quick
             test_a_default_of_none_keeps_the_optional_type;
           Alcotest.test_case "reports a default for a present value" `Quick
@@ -3138,26 +3160,28 @@ let () =
             test_a_default_of_the_wrong_type_reports_it;
           Alcotest.test_case "a default kind mismatch renders both types" `Quick
             test_a_default_kind_mismatch_renders_both_types;
-          Alcotest.test_case "reports an unknown column inside a default" `Quick
-            test_a_default_reports_an_unknown_column_inside_it;
+          Alcotest.test_case "reports an unknown attribute inside a default"
+            `Quick test_a_default_reports_an_unknown_attribute_inside_it;
         ] );
       ( "errors in an operator's input",
         [
           Alcotest.test_case
-            "restrict over a project of an unknown column reports only that"
+            "restrict over a project of an unknown attribute reports only that"
             `Quick
-            test_restrict_over_a_project_of_an_unknown_column_reports_only_that;
+            test_restrict_over_a_project_of_an_unknown_attribute_reports_only_that;
           Alcotest.test_case
-            "insert from a project of an unknown column reports only that"
+            "insert from a project of an unknown attribute reports only that"
             `Quick
-            test_insert_from_a_project_of_an_unknown_column_reports_only_that;
+            test_insert_from_a_project_of_an_unknown_attribute_reports_only_that;
           Alcotest.test_case
-            "restrict over a project with duplicate columns reports only that"
+            "restrict over a project with duplicate attributes reports only \
+             that"
             `Quick
-            test_restrict_over_a_project_with_duplicate_columns_reports_only_that;
+            test_restrict_over_a_project_with_duplicate_attributes_reports_only_that;
           Alcotest.test_case
-            "cross over a project with duplicate columns doesn't crash" `Quick
-            test_cross_over_a_project_with_duplicate_columns_does_not_crash;
+            "cross over a project with duplicate attributes doesn't crash"
+            `Quick
+            test_cross_over_a_project_with_duplicate_attributes_does_not_crash;
           Alcotest.test_case "restrict over an unknown table reports only that"
             `Quick test_restrict_over_an_unknown_table_reports_only_that;
           Alcotest.test_case "project over an unknown table reports only that"
@@ -3171,30 +3195,32 @@ let () =
           Alcotest.test_case "returns input unchanged" `Quick
             test_no_op_pass_returns_input_unchanged;
         ] );
-      ( "insert column mismatch",
+      ( "insert attribute mismatch",
         [
-          Alcotest.test_case "missing columns produce a structured error" `Quick
-            test_insert_with_missing_columns_reports_structured_error;
-          Alcotest.test_case "missing columns render with Insert prefix" `Quick
-            test_insert_with_missing_columns_renders_with_insert_prefix;
-          Alcotest.test_case "unknown columns render with Insert prefix" `Quick
-            test_insert_with_unknown_columns_renders_with_insert_prefix;
+          Alcotest.test_case "missing attributes produce a structured error"
+            `Quick test_insert_with_missing_attributes_reports_structured_error;
+          Alcotest.test_case "missing attributes render with Insert prefix"
+            `Quick
+            test_insert_with_missing_attributes_renders_with_insert_prefix;
+          Alcotest.test_case "unknown attributes render with Insert prefix"
+            `Quick
+            test_insert_with_unknown_attributes_renders_with_insert_prefix;
           Alcotest.test_case "missing and unknown render together" `Quick
             test_insert_with_both_missing_and_unknown_renders_both_halves;
         ] );
-      ( "insert column matching",
+      ( "insert attribute matching",
         [
-          Alcotest.test_case "checks a scan source's columns" `Quick
-            test_insert_from_a_scan_checks_the_columns;
-          Alcotest.test_case "matches columns by bare name" `Quick
-            test_insert_matches_columns_by_bare_name;
+          Alcotest.test_case "checks a scan source's attributes" `Quick
+            test_insert_from_a_scan_checks_the_attributes;
+          Alcotest.test_case "matches attributes by bare name" `Quick
+            test_insert_matches_attributes_by_bare_name;
           Alcotest.test_case "a repeated bare name produces a structured error"
             `Quick
             test_insert_with_a_repeated_bare_name_reports_structured_error;
-          Alcotest.test_case "repeated column renders with insert prefix" `Quick
-            test_insert_repeated_column_renders_with_insert_prefix;
-          Alcotest.test_case "skips column checks when the source has errors"
-            `Quick test_insert_skips_column_checks_when_the_source_has_errors;
+          Alcotest.test_case "repeated attribute renders with insert prefix"
+            `Quick test_insert_repeated_attribute_renders_with_insert_prefix;
+          Alcotest.test_case "skips attribute checks when the source has errors"
+            `Quick test_insert_skips_attribute_checks_when_the_source_has_errors;
         ] );
       ( "unknown table",
         [
@@ -3219,12 +3245,13 @@ let () =
           Alcotest.test_case "Create existing-table renders with create prefix"
             `Quick test_create_existing_table_renders_with_create_prefix;
         ] );
-      ( "restrict unresolved column",
+      ( "restrict unresolved attribute",
         [
-          Alcotest.test_case "unknown column produces a structured error" `Quick
-            test_restrict_with_unresolved_column_reports_structured_error;
-          Alcotest.test_case "unknown column renders with Restrict prefix"
-            `Quick test_restrict_unknown_column_renders_with_restrict_prefix;
+          Alcotest.test_case "unknown attribute produces a structured error"
+            `Quick
+            test_restrict_with_unresolved_attribute_reports_structured_error;
+          Alcotest.test_case "unknown attribute renders with Restrict prefix"
+            `Quick test_restrict_unknown_attribute_renders_with_restrict_prefix;
           Alcotest.test_case "qualified unknown renders dotted" `Quick
             test_restrict_qualified_unknown_renders_dotted;
           Alcotest.test_case
@@ -3233,9 +3260,9 @@ let () =
           Alcotest.test_case "ambiguous bare reference renders with match list"
             `Quick test_restrict_ambiguous_bare_renders_with_match_list;
           Alcotest.test_case
-            "unresolved column in an enclosing row renders the qualify hint"
+            "unresolved attribute in an enclosing row renders the qualify hint"
             `Quick
-            test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint;
+            test_unresolved_attribute_in_an_enclosing_row_renders_the_qualify_hint;
         ] );
       ( "exists",
         [
@@ -3302,16 +3329,18 @@ let () =
           Alcotest.test_case "of unknown type is still a scalar" `Quick
             test_expression_of_unknown_type_is_still_a_scalar;
         ] );
-      ( "project unresolved column",
+      ( "project unresolved attribute",
         [
-          Alcotest.test_case "unknown column produces a structured error" `Quick
-            test_project_with_unresolved_column_reports_structured_error;
-          Alcotest.test_case "every unresolved column produces its own error"
-            `Quick test_project_emits_one_error_per_unresolved_column;
-          Alcotest.test_case "unknown column renders with Project prefix" `Quick
-            test_project_unknown_column_renders_with_project_prefix;
-          Alcotest.test_case "duplicate column produces a structured error"
-            `Quick test_project_with_duplicate_column_reports_structured_error;
+          Alcotest.test_case "unknown attribute produces a structured error"
+            `Quick
+            test_project_with_unresolved_attribute_reports_structured_error;
+          Alcotest.test_case "every unresolved attribute produces its own error"
+            `Quick test_project_emits_one_error_per_unresolved_attribute;
+          Alcotest.test_case "unknown attribute renders with Project prefix"
+            `Quick test_project_unknown_attribute_renders_with_project_prefix;
+          Alcotest.test_case "duplicate attribute produces a structured error"
+            `Quick
+            test_project_with_duplicate_attribute_reports_structured_error;
           Alcotest.test_case "one attribute under two names is allowed" `Quick
             test_project_allows_one_attribute_under_two_names;
           Alcotest.test_case "project accepts every attribute of a qualifier"
@@ -3325,7 +3354,7 @@ let () =
             test_project_reports_an_attribute_repeated_by_a_qualifier;
           Alcotest.test_case "a rename onto another attribute is a duplicate"
             `Quick test_project_rename_onto_another_attribute_reports_duplicate;
-          Alcotest.test_case "duplicate column renders with Project prefix"
+          Alcotest.test_case "duplicate attribute renders with Project prefix"
             `Quick test_projection_duplicate_renders_with_project_prefix;
         ] );
       ( "restrict compare kind validation",
@@ -3341,15 +3370,17 @@ let () =
           Alcotest.test_case "kind mismatch alone suppresses the ordering check"
             `Quick test_restrict_skips_ordering_check_when_kinds_disagree;
           Alcotest.test_case
-            "compares an optional column with a value either way round" `Quick
-            test_restrict_compares_an_optional_column_with_a_value_either_way;
+            "compares an optional attribute with a value either way round"
+            `Quick
+            test_restrict_compares_an_optional_attribute_with_a_value_either_way;
           Alcotest.test_case
-            "reports ordering an optional column on either side" `Quick
-            test_restrict_ordering_an_optional_column_reports_its_type;
+            "reports ordering an optional attribute on either side" `Quick
+            test_restrict_ordering_an_optional_attribute_reports_its_type;
           Alcotest.test_case "renders ordering an optional type" `Quick
             test_ordering_on_an_optional_type_renders_the_type;
-          Alcotest.test_case "inserts a present value into an optional column"
-            `Quick test_insert_puts_a_present_value_into_an_optional_column;
+          Alcotest.test_case
+            "inserts a present value into an optional attribute" `Quick
+            test_insert_puts_a_present_value_into_an_optional_attribute;
           Alcotest.test_case
             "relation literal takes a present value under an optional type"
             `Quick
@@ -3398,11 +3429,12 @@ let () =
             test_relation_literal_repeated_key_renders_the_key;
           Alcotest.test_case "distinct key values pass" `Quick
             test_relation_literal_with_distinct_keys_passes;
-          Alcotest.test_case "an unknown key column produces a structured error"
-            `Quick
-            test_relation_literal_with_an_unknown_key_column_reports_structured_error;
-          Alcotest.test_case "an unknown key column error renders the column"
-            `Quick test_relation_literal_unknown_key_column_renders_the_column;
+          Alcotest.test_case
+            "an unknown key attribute produces a structured error" `Quick
+            test_relation_literal_with_an_unknown_key_attribute_reports_structured_error;
+          Alcotest.test_case
+            "an unknown key attribute error renders the attribute" `Quick
+            test_relation_literal_unknown_key_attribute_renders_the_attribute;
         ] );
       ( "operator-shape preconditions",
         [
@@ -3413,17 +3445,17 @@ let () =
             test_as_input_wrong_rung_renders_with_as_prefix;
           Alcotest.test_case "requalify reports a repeated bare name" `Quick
             test_requalify_reports_a_repeated_bare_name;
-          Alcotest.test_case "requalify repeated column renders" `Quick
-            test_requalify_repeated_column_renders;
+          Alcotest.test_case "requalify repeated attribute renders" `Quick
+            test_requalify_repeated_attribute_renders;
           Alcotest.test_case "attributes resolve under the new qualifier" `Quick
             test_attributes_resolve_under_the_new_qualifier;
           Alcotest.test_case
             "Insert from a scalar input produces a structured error" `Quick
             test_insert_from_scalar_input_reports_structured_error;
-          Alcotest.test_case "Insert accepts a row with the target's columns"
-            `Quick test_insert_accepts_a_row_with_the_target's_columns;
-          Alcotest.test_case "Insert checks a row's columns" `Quick
-            test_insert_checks_a_row's_columns;
+          Alcotest.test_case "Insert accepts a row with the target's attributes"
+            `Quick test_insert_accepts_a_row_with_the_target's_attributes;
+          Alcotest.test_case "Insert checks a row's attributes" `Quick
+            test_insert_checks_a_row's_attributes;
           Alcotest.test_case "Insert rung error renders with Insert prefix"
             `Quick test_insert_source_wrong_rung_renders_with_insert_prefix;
           Alcotest.test_case
@@ -3447,11 +3479,12 @@ let () =
             "Cross product rung error renders with cross prefix" `Quick
             test_cross_product_input_wrong_rung_renders_with_cross_product_prefix;
           Alcotest.test_case
-            "Cross product of a table with itself reports the shared columns"
+            "Cross product of a table with itself reports the shared attributes"
             `Quick
-            test_cross_product_of_a_table_with_itself_reports_shared_columns;
-          Alcotest.test_case "Cross product shared columns error lists each one"
-            `Quick test_cross_product_shared_columns_renders_each_column;
+            test_cross_product_of_a_table_with_itself_reports_shared_attributes;
+          Alcotest.test_case
+            "Cross product shared attributes error lists each one" `Quick
+            test_cross_product_shared_attributes_renders_each_attribute;
           Alcotest.test_case
             "Join over a row input reports only the cross product error" `Quick
             test_join_over_row_input_reports_only_the_cross_product_error;
@@ -3484,11 +3517,11 @@ let () =
         ] );
       ( "create table empty static-shape checks",
         [
-          Alcotest.test_case "empty column list produces a structured error"
+          Alcotest.test_case "empty attribute list produces a structured error"
             `Quick
             test_create_table_empty_with_no_attributes_reports_structured_error;
           Alcotest.test_case
-            "empty column list renders with Create table prefix" `Quick
+            "empty attribute list renders with Create table prefix" `Quick
             test_create_table_empty_no_attributes_renders_with_create_table_prefix;
           Alcotest.test_case "duplicate attribute produces a structured error"
             `Quick
@@ -3503,22 +3536,23 @@ let () =
             "empty primary key renders with Create table prefix" `Quick
             test_create_table_empty_primary_key_empty_renders_with_create_table_prefix;
           Alcotest.test_case
-            "unknown primary key column produces a structured error" `Quick
-            test_create_table_empty_with_unknown_primary_key_column_reports_structured_error;
+            "unknown primary key attribute produces a structured error" `Quick
+            test_create_table_empty_with_unknown_primary_key_attribute_reports_structured_error;
           Alcotest.test_case
-            "unknown primary key column renders with Create table prefix" `Quick
-            test_create_table_empty_primary_key_unknown_column_renders_with_create_table_prefix;
-          Alcotest.test_case
-            "duplicate primary key column produces a structured error" `Quick
-            test_create_table_empty_with_duplicate_primary_key_column_reports_structured_error;
-          Alcotest.test_case
-            "duplicate primary key column renders with Create table prefix"
+            "unknown primary key attribute renders with Create table prefix"
             `Quick
-            test_create_table_empty_primary_key_duplicate_column_renders_with_create_table_prefix;
+            test_create_table_empty_primary_key_unknown_attribute_renders_with_create_table_prefix;
+          Alcotest.test_case
+            "duplicate primary key attribute produces a structured error" `Quick
+            test_create_table_empty_with_duplicate_primary_key_attribute_reports_structured_error;
+          Alcotest.test_case
+            "duplicate primary key attribute renders with Create table prefix"
+            `Quick
+            test_create_table_empty_primary_key_duplicate_attribute_renders_with_create_table_prefix;
           Alcotest.test_case "composite key produces a structured error" `Quick
             test_create_table_with_a_composite_key_reports_it;
-          Alcotest.test_case "composite key renders its columns" `Quick
-            test_create_table_composite_key_renders_its_columns;
+          Alcotest.test_case "composite key renders its attributes" `Quick
+            test_create_table_composite_key_renders_its_attributes;
           Alcotest.test_case "string key produces a structured error" `Quick
             test_create_table_with_a_string_key_reports_its_type;
           Alcotest.test_case "unsupported key type renders the type" `Quick
@@ -3527,8 +3561,9 @@ let () =
             test_create_table_with_an_optional_key_reports_it;
           Alcotest.test_case "renders an optional key" `Quick
             test_create_table_optional_key_renders_the_type;
-          Alcotest.test_case "accepts an optional column outside the key" `Quick
-            test_create_table_accepts_an_optional_column_outside_the_key;
+          Alcotest.test_case "accepts an optional attribute outside the key"
+            `Quick
+            test_create_table_accepts_an_optional_attribute_outside_the_key;
           Alcotest.test_case "well-formed kind passes" `Quick
             test_create_table_empty_with_well_formed_kind_passes;
         ] );

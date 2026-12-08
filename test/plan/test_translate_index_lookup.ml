@@ -1,7 +1,7 @@
 (** Tests for [Translate]'s [IndexLookup] rewrite.
 
     The rewrite folds [Restrict (Scan t, pk = K)] into a single
-    {!Physical.IndexLookup} when the catalog says [t] has a single-column
+    {!Physical.IndexLookup} when the catalog says [t] has a single-attribute
     [Int64] primary key and one of the predicate's conjuncts is a PK-equality
     with an [Int64] literal. A [Requalify] over the [Scan] stays, above the
     lookup, and its qualifier replaces the table's name in the PK-equality. Any
@@ -46,7 +46,9 @@ let users_catalog_with kind table_name =
   if table_name = "users" then Some kind else None
 
 let id_equals_int64_literal value =
-  expression_compare ~left:(expression_column "id") ~operator:Equal
+  expression_compare
+    ~left:(expression_attribute "id")
+    ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 value))
 
 let scan_users_restricted_by predicate : Logical.t =
@@ -71,7 +73,8 @@ let test_mirrored_pk_equality_literal_folds () =
     scan_users_restricted_by
       (expression_compare
          ~left:(expression_literal (Scalar.Int64 5L))
-         ~operator:Equal ~right:(expression_column "id"))
+         ~operator:Equal
+         ~right:(expression_attribute "id"))
   in
   let physical = Translate.translate ~catalog:users_catalog logical in
   Alcotest.(check physical_testable)
@@ -79,11 +82,11 @@ let test_mirrored_pk_equality_literal_folds () =
     (Physical.IndexLookup { table = "users"; key = 5L })
     physical
 
-let test_qualified_pk_column_folds () =
+let test_qualified_pk_attribute_folds () =
   let logical =
     scan_users_restricted_by
       (expression_compare
-         ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+         ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 5L)))
   in
@@ -93,13 +96,13 @@ let test_qualified_pk_column_folds () =
     (Physical.IndexLookup { table = "users"; key = 5L })
     physical
 
-let test_mis_qualified_pk_column_does_not_fold () =
-  (* [orders.id = 5] over a [Scan "users"] mentions the right column name
-     but a wrong qualifier -- the column reference doesn't resolve to the
+let test_mis_qualified_pk_attribute_does_not_fold () =
+  (* [orders.id = 5] over a [Scan "users"] mentions the right attribute name
+     but a wrong qualifier -- the attribute reference doesn't resolve to the
      scanned table's PK, so the predicate stays as a Filter. *)
   let predicate =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
+      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
       ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -116,7 +119,9 @@ let test_non_int64_literal_on_pk_does_not_fold () =
      will fail at resolve time, same as today. Translation must not fold
      a non-int64 literal into IndexLookup's [int64 key] attribute. *)
   let predicate =
-    expression_compare ~left:(expression_column "id") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "id")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.String "five"))
   in
   let logical = scan_users_restricted_by predicate in
@@ -127,9 +132,11 @@ let test_non_int64_literal_on_pk_does_not_fold () =
        { input = Physical.FullScan { table = "users" }; predicate })
     physical
 
-let test_non_pk_column_equality_does_not_fold () =
+let test_non_pk_attribute_equality_does_not_fold () =
   let predicate =
-    expression_compare ~left:(expression_column "name") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "name")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let logical = scan_users_restricted_by predicate in
@@ -142,7 +149,9 @@ let test_non_pk_column_equality_does_not_fold () =
 
 let test_pk_inequality_does_not_fold () =
   let predicate =
-    expression_compare ~left:(expression_column "id") ~operator:NotEqual
+    expression_compare
+      ~left:(expression_attribute "id")
+      ~operator:NotEqual
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let logical = scan_users_restricted_by predicate in
@@ -155,7 +164,9 @@ let test_pk_inequality_does_not_fold () =
 
 let test_pk_ordering_comparison_does_not_fold () =
   let predicate =
-    expression_compare ~left:(expression_column "id") ~operator:Less
+    expression_compare
+      ~left:(expression_attribute "id")
+      ~operator:Less
       ~right:(expression_literal (Scalar.Int64 5L))
   in
   let logical = scan_users_restricted_by predicate in
@@ -172,7 +183,7 @@ let test_pk_equality_with_residual_conjunct_folds () =
   let predicate =
     expression_and
       ~left:(id_equals_int64_literal 5L)
-      ~right:(expression_column "active")
+      ~right:(expression_attribute "active")
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
@@ -181,7 +192,7 @@ let test_pk_equality_with_residual_conjunct_folds () =
     (Physical.Filter
        {
          input = Physical.IndexLookup { table = "users"; key = 5L };
-         predicate = expression_column "active";
+         predicate = expression_attribute "active";
        })
     physical
 
@@ -190,7 +201,7 @@ let test_residual_then_pk_equality_folds () =
      The partitioning has to find it regardless of position. *)
   let predicate =
     expression_and
-      ~left:(expression_column "active")
+      ~left:(expression_attribute "active")
       ~right:(id_equals_int64_literal 5L)
   in
   let logical = scan_users_restricted_by predicate in
@@ -200,7 +211,7 @@ let test_residual_then_pk_equality_folds () =
     (Physical.Filter
        {
          input = Physical.IndexLookup { table = "users"; key = 5L };
-         predicate = expression_column "active";
+         predicate = expression_attribute "active";
        })
     physical
 
@@ -230,7 +241,9 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
      conjuncts; [id = 5] folds; the residual rebuilds as
      [name = "Alice" and active] (left-associative). *)
   let name_equals_alice =
-    expression_compare ~left:(expression_column "name") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "name")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
@@ -239,12 +252,13 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
         (expression_and
            ~left:(id_equals_int64_literal 5L)
            ~right:name_equals_alice)
-      ~right:(expression_column "active")
+      ~right:(expression_attribute "active")
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   let expected_residual =
-    expression_and ~left:name_equals_alice ~right:(expression_column "active")
+    expression_and ~left:name_equals_alice
+      ~right:(expression_attribute "active")
   in
   Alcotest.(check physical_testable)
     "Filter(name = \"Alice\" and active, IndexLookup(users, 5))"
@@ -261,12 +275,14 @@ let test_right_associative_nesting_flattens () =
      sides of the [And] tree so the PK conjunct in the middle is still
      found. *)
   let name_equals_alice =
-    expression_compare ~left:(expression_column "name") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "name")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
     expression_and
-      ~left:(expression_column "active")
+      ~left:(expression_attribute "active")
       ~right:
         (expression_and
            ~left:(id_equals_int64_literal 5L)
@@ -275,7 +291,9 @@ let test_right_associative_nesting_flattens () =
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
   let expected_residual =
-    expression_and ~left:(expression_column "active") ~right:name_equals_alice
+    expression_and
+      ~left:(expression_attribute "active")
+      ~right:name_equals_alice
   in
   Alcotest.(check physical_testable)
     "Filter(active and name = \"Alice\", IndexLookup(users, 5))"
@@ -290,11 +308,14 @@ let test_conjunction_with_no_pk_equality_does_not_fold () =
   (* No conjunct names the PK; the rewrite must not invent one and must
      keep the original predicate intact for [Filter (FullScan ...)]. *)
   let name_equals_alice =
-    expression_compare ~left:(expression_column "name") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "name")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.String "Alice"))
   in
   let predicate =
-    expression_and ~left:name_equals_alice ~right:(expression_column "active")
+    expression_and ~left:name_equals_alice
+      ~right:(expression_attribute "active")
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~catalog:users_catalog logical in
@@ -397,7 +418,7 @@ let renamed_users_restricted_by predicate : Logical.t =
 
 let qualified_id_equals_five qualifier =
   expression_compare
-    ~left:(expression_qualified_column ~qualifier ~name:"id")
+    ~left:(expression_qualified_attribute ~qualifier ~name:"id")
     ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 5L))
 
@@ -419,7 +440,7 @@ let test_renamed_table's_bare_key_folds () =
 
 (* The other conjuncts use the new name, so they can't go below the rename. *)
 let test_renamed_table's_other_conjuncts_stay_above_the_rename () =
-  let u_active = expression_qualified_column ~qualifier:"u" ~name:"active" in
+  let u_active = expression_qualified_attribute ~qualifier:"u" ~name:"active" in
   let logical =
     renamed_users_restricted_by
       (expression_and ~left:u_active ~right:(qualified_id_equals_five "u"))
@@ -475,22 +496,22 @@ let () =
             test_pk_equality_literal_folds_to_index_lookup;
           Alcotest.test_case "literal = PK (mirrored) folds to IndexLookup"
             `Quick test_mirrored_pk_equality_literal_folds;
-          Alcotest.test_case "qualified PK column folds to IndexLookup" `Quick
-            test_qualified_pk_column_folds;
+          Alcotest.test_case "qualified PK attribute folds to IndexLookup"
+            `Quick test_qualified_pk_attribute_folds;
         ] );
       ( "no fold",
         [
           Alcotest.test_case
-            "PK column with the wrong table qualifier does not fold" `Quick
-            test_mis_qualified_pk_column_does_not_fold;
-          Alcotest.test_case "non-Int64 literal on a PK column does not fold"
+            "PK attribute with the wrong table qualifier does not fold" `Quick
+            test_mis_qualified_pk_attribute_does_not_fold;
+          Alcotest.test_case "non-Int64 literal on a PK attribute does not fold"
             `Quick test_non_int64_literal_on_pk_does_not_fold;
-          Alcotest.test_case "equality on a non-PK column does not fold" `Quick
-            test_non_pk_column_equality_does_not_fold;
-          Alcotest.test_case "inequality on the PK column does not fold" `Quick
-            test_pk_inequality_does_not_fold;
+          Alcotest.test_case "equality on a non-PK attribute does not fold"
+            `Quick test_non_pk_attribute_equality_does_not_fold;
+          Alcotest.test_case "inequality on the PK attribute does not fold"
+            `Quick test_pk_inequality_does_not_fold;
           Alcotest.test_case
-            "ordering comparison on the PK column does not fold" `Quick
+            "ordering comparison on the PK attribute does not fold" `Quick
             test_pk_ordering_comparison_does_not_fold;
           Alcotest.test_case "conjunction with no PK equality does not fold"
             `Quick test_conjunction_with_no_pk_equality_does_not_fold;

@@ -34,7 +34,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
               predicate
       in
       references_in_plan ~catalog outer @ inner_references
-  (* A hash join's key columns are always its sides' own, so only its sides
+  (* A hash join's key attributes are always its sides' own, so only its sides
      can hold outer references. *)
   | CrossProduct { left; right } | HashJoin { left; right; _ } ->
       references_in_plan ~catalog left @ references_in_plan ~catalog right
@@ -54,7 +54,7 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
    against. [row_kind] is only forced when there's a qualified name to
    check. *)
 and references_in_expression ~catalog ~row_kind expression =
-  let qualified_columns =
+  let qualified_attributes =
     List.filter
       (fun (reference : Row.attribute_reference) ->
         Option.is_some reference.qualifier)
@@ -66,7 +66,7 @@ and references_in_expression ~catalog ~row_kind expression =
         references_in_plan ~catalog plan)
       (Expression.subqueries expression)
   in
-  match qualified_columns @ subquery_references with
+  match qualified_attributes @ subquery_references with
   | [] -> []
   | candidates -> List.filter (is_outside (Lazy.force row_kind)) candidates
 

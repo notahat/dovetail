@@ -1,10 +1,10 @@
 (** Shared row-writing for the table-writing operators (insert, seeded create).
 
     Turns a source relation's rows into rows of a target table: maps source
-    columns onto target columns by bare name, ignoring qualifiers, inserts each
-    row, and words the error for a primary-key collision. Matching by bare name
-    relies on [Plan.Typecheck] having rejected a source that repeats a bare name
-    or doesn't match the target's columns. Out of scope: choosing or
+    attributes onto target attributes by bare name, ignoring qualifiers, inserts
+    each row, and words the error for a primary-key collision. Matching by bare
+    name relies on [Plan.Typecheck] having rejected a source that repeats a bare
+    name or doesn't match the target's attributes. Out of scope: choosing or
     provisioning the target table, and building the operators' result relations.
 *)
 

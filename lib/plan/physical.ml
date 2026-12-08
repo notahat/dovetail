@@ -10,21 +10,21 @@ type t =
   | HashJoin of {
       left : t;
       right : t;
-      left_key_column : Row.attribute_reference;
-      right_key_column : Row.attribute_reference;
+      left_key_reference : Row.attribute_reference;
+      right_key_reference : Row.attribute_reference;
     }
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      outer_key_column : Row.attribute_reference;
+      outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
   | IndexLookup of { table : string; key : int64 }
   | Insert of { table : string; source : t }
   | NestedLoopJoin of { left : t; right : t; predicate : expression }
-  | Project of { input : t; columns : Projection.t }
+  | Project of { input : t; attributes : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind
   | Row_literal of {
@@ -40,7 +40,7 @@ and subquery = { plan : t; runs : runs }
 and runs = Once | Once_per_row
 
 (* [row_kind]'s attribute names, comma-separated, for a plan's one-line form. *)
-let column_names (row_kind : Row.kind) =
+let attribute_names (row_kind : Row.kind) =
   String.concat ", "
     (List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind)
 
@@ -72,10 +72,10 @@ let rec format_at formatter indent plan =
       format_subqueries formatter (indent + 1) predicate
   | FullScan { table } ->
       Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
-  | HashJoin { left; right; left_key_column; right_key_column } ->
+  | HashJoin { left; right; left_key_reference; right_key_reference } ->
       Format.fprintf formatter "%sHashJoin(left_key=%s, right_key=%s)@\n" prefix
-        (Row.format_attribute_reference left_key_column)
-        (Row.format_attribute_reference right_key_column);
+        (Row.format_attribute_reference left_key_reference)
+        (Row.format_attribute_reference right_key_reference);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | IndexedNestedLoopJoin
@@ -84,7 +84,7 @@ let rec format_at formatter indent plan =
         inner_table;
         inner_qualifier;
         inner_predicate;
-        outer_key_column;
+        outer_key_reference;
         inner_position;
       } ->
       let inner_position_label =
@@ -100,7 +100,7 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter
         "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
         prefix inner_table
-        (Row.format_attribute_reference outer_key_column)
+        (Row.format_attribute_reference outer_key_reference)
         inner_position_label
         (Format.pp_print_option format_inner_qualifier)
         inner_qualifier
@@ -119,18 +119,18 @@ let rec format_at formatter indent plan =
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right;
       format_subqueries formatter (indent + 1) predicate
-  | Project { input; columns } ->
+  | Project { input; attributes } ->
       Format.fprintf formatter "%sProject(%a)@\n" prefix Projection.format
-        columns;
+        attributes;
       format_at formatter (indent + 1) input
   | Relation_literal { kind; rows } ->
-      Format.fprintf formatter "%sRelationLiteral(columns=%s, rows=%d)@\n"
+      Format.fprintf formatter "%sRelationLiteral(attributes=%s, rows=%d)@\n"
         prefix
-        (column_names kind.row_kind)
+        (attribute_names kind.row_kind)
         (List.length rows)
   | Relation_type_literal kind ->
-      Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix
-        (column_names kind.row_kind)
+      Format.fprintf formatter "%sRelationTypeLiteral(attributes=%s)@\n" prefix
+        (attribute_names kind.row_kind)
   | Row_literal { attribute_values } ->
       let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
@@ -142,8 +142,8 @@ let rec format_at formatter indent plan =
         (Format.pp_print_list ~pp_sep:separator format_attribute)
         attribute_values
   | Row_type_literal row_kind ->
-      Format.fprintf formatter "%sRowTypeLiteral(columns=%s)@\n" prefix
-        (column_names row_kind)
+      Format.fprintf formatter "%sRowTypeLiteral(attributes=%s)@\n" prefix
+        (attribute_names row_kind)
   | Expression expression ->
       Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
         expression;
@@ -221,8 +221,8 @@ let rec kind_of ~catalog (plan : t) : Relation.kind =
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
   | Insert _ -> Result_kind.insert
-  | Project { input; columns } ->
-      Projection.result_kind (kind_of ~catalog input) columns
+  | Project { input; attributes } ->
+      Projection.result_kind (kind_of ~catalog input) attributes
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. The [Type_op] evaluator handles a row

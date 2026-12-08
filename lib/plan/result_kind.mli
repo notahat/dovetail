@@ -11,13 +11,13 @@
 open Dovetail_core
 
 val insert : Relation.kind
-(** One [insert_count : int64] column: how many rows the insert wrote. *)
+(** One [insert_count : int64] attribute: how many rows the insert wrote. *)
 
 val create_table : Relation.kind
-(** One [created : string] column: the name of the table just created. *)
+(** One [created : string] attribute: the name of the table just created. *)
 
 val drop_table : Relation.kind
-(** One [dropped : string] column: the name of the table just dropped. *)
+(** One [dropped : string] attribute: the name of the table just dropped. *)
 
 val tables : Relation.kind
-(** One [name : string] column: one row per table in the catalog. *)
+(** One [name : string] attribute: one row per table in the catalog. *)

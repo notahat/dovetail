@@ -38,7 +38,7 @@ let project_users references =
   in
   List.map project_row users_rows
 
-let test_single_column_projection () =
+let test_single_attribute_projection () =
   let rows = project_users [ row_attribute_reference "name" ] in
   let expected =
     [
@@ -49,9 +49,9 @@ let test_single_column_projection () =
       [| Scalar.String "Eve" |];
     ]
   in
-  Alcotest.(check row_list_testable) "five single-column rows" expected rows
+  Alcotest.(check row_list_testable) "five single-attribute rows" expected rows
 
-let test_multi_column_projection_in_attribute_order () =
+let test_multi_attribute_projection_in_attribute_order () =
   let rows =
     project_users
       [ row_attribute_reference "name"; row_attribute_reference "email" ]
@@ -65,9 +65,9 @@ let test_multi_column_projection_in_attribute_order () =
       [| Scalar.String "Eve"; Scalar.String "eve@example.com" |];
     ]
   in
-  Alcotest.(check row_list_testable) "five two-column rows" expected rows
+  Alcotest.(check row_list_testable) "five two-attribute rows" expected rows
 
-let test_projection_reorders_columns () =
+let test_projection_reorders_attributes () =
   let rows =
     project_users
       [ row_attribute_reference "email"; row_attribute_reference "id" ]
@@ -83,7 +83,7 @@ let test_projection_reorders_columns () =
   in
   Alcotest.(check row_list_testable) "rows in requested order" expected rows
 
-let test_projection_of_non_leading_column () =
+let test_projection_of_non_leading_attribute () =
   (* "active" is at attribute index 3. A miscached position would pull the wrong
      row element. *)
   let rows = project_users [ row_attribute_reference "active" ] in
@@ -98,8 +98,8 @@ let test_projection_of_non_leading_column () =
   in
   Alcotest.(check row_list_testable) "rows in active order" expected rows
 
-let test_projection_accepts_qualified_column () =
-  (* The qualified form should resolve to the same column as the bare name
+let test_projection_accepts_qualified_attribute () =
+  (* The qualified form should resolve to the same attribute as the bare name
      when there is no ambiguity. *)
   let rows =
     project_users
@@ -257,20 +257,20 @@ let test_format_renders_a_rename_with_as () =
 let format_to_string references =
   format_projection_to_string (Projection.of_references references)
 
-let test_format_single_bare_column () =
+let test_format_single_bare_attribute () =
   Alcotest.(check string)
-    "bare column renders as its name" "name"
+    "bare attribute renders as its name" "name"
     (format_to_string [ row_attribute_reference "name" ])
 
-let test_format_single_qualified_column () =
+let test_format_single_qualified_attribute () =
   Alcotest.(check string)
-    "qualified column renders as qualifier.name" "users.email"
+    "qualified attribute renders as qualifier.name" "users.email"
     (format_to_string
        [ qualified_row_attribute_reference ~qualifier:"users" ~name:"email" ])
 
-let test_format_multiple_columns_joined_by_commas () =
+let test_format_multiple_attributes_joined_by_commas () =
   Alcotest.(check string)
-    "columns are comma-separated in input order" "id, name, active"
+    "attributes are comma-separated in input order" "id, name, active"
     (format_to_string
        [
          row_attribute_reference "id";
@@ -282,7 +282,7 @@ let test_format_empty_projection_renders_empty_string () =
   Alcotest.(check string)
     "empty list renders as the empty string" "" (format_to_string [])
 
-(* [users] crossed with a one-column [orders], so two qualifiers share a row. *)
+(* [users] crossed with a one-attribute [orders], so two qualifiers share a row. *)
 let users_and_orders_row_kind : Row.kind =
   users_kind.row_kind
   @ [ { name = "amount"; kind = Int64; qualifier = Some "orders" } ]
@@ -348,16 +348,17 @@ let () =
     [
       ( "result_kind and project_row",
         [
-          Alcotest.test_case "single column projection" `Quick
-            test_single_column_projection;
-          Alcotest.test_case "multi-column projection in attribute order" `Quick
-            test_multi_column_projection_in_attribute_order;
-          Alcotest.test_case "projection reorders columns" `Quick
-            test_projection_reorders_columns;
-          Alcotest.test_case "projection of non-leading column" `Quick
-            test_projection_of_non_leading_column;
-          Alcotest.test_case "qualified column projects the same as bare name"
-            `Quick test_projection_accepts_qualified_column;
+          Alcotest.test_case "single attribute projection" `Quick
+            test_single_attribute_projection;
+          Alcotest.test_case "multi-attribute projection in attribute order"
+            `Quick test_multi_attribute_projection_in_attribute_order;
+          Alcotest.test_case "projection reorders attributes" `Quick
+            test_projection_reorders_attributes;
+          Alcotest.test_case "projection of non-leading attribute" `Quick
+            test_projection_of_non_leading_attribute;
+          Alcotest.test_case
+            "qualified attribute projects the same as bare name" `Quick
+            test_projection_accepts_qualified_attribute;
           Alcotest.test_case "projected kind has requested attributes" `Quick
             test_projected_kind_has_requested_attributes;
           Alcotest.test_case "projected kind preserves qualifiers" `Quick
@@ -384,13 +385,14 @@ let () =
         ] );
       ( "format",
         [
-          Alcotest.test_case "single bare column renders as its name" `Quick
-            test_format_single_bare_column;
-          Alcotest.test_case "single qualified column renders as qualifier.name"
-            `Quick test_format_single_qualified_column;
+          Alcotest.test_case "single bare attribute renders as its name" `Quick
+            test_format_single_bare_attribute;
           Alcotest.test_case
-            "multiple columns are comma-separated in input order" `Quick
-            test_format_multiple_columns_joined_by_commas;
+            "single qualified attribute renders as qualifier.name" `Quick
+            test_format_single_qualified_attribute;
+          Alcotest.test_case
+            "multiple attributes are comma-separated in input order" `Quick
+            test_format_multiple_attributes_joined_by_commas;
           Alcotest.test_case "empty projection renders as the empty string"
             `Quick test_format_empty_projection_renders_empty_string;
           Alcotest.test_case "a rename renders with as" `Quick

@@ -12,14 +12,14 @@ let test_tables_streams_table_names () =
       let plan : Plan.Physical.t = Tables in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
-             let column_names =
+             let attribute_names =
                List.map
                  (fun (attribute : Row.attribute) -> attribute.name)
                  relation.kind.row_kind
              in
              Alcotest.(check (list string))
-               "result kind has one (name : string) column" [ "name" ]
-               column_names;
+               "result kind has one (name : string) attribute" [ "name" ]
+               attribute_names;
              let rows = List.of_seq relation.value in
              let expected_rows : Row.value list =
                [ [| Scalar.String "orders" |]; [| Scalar.String "users" |] ]

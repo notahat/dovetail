@@ -31,8 +31,8 @@ let expected_user_then_order_rows : Row.value list =
     (* Eve + Cookie *)
   ]
 
-(* The same matched pairs as above, but with [orders] columns first and
-   [users] columns second. Used for the [inner_position = Right] case. *)
+(* The same matched pairs as above, but with [orders] attributes first and
+   [users] attributes second. Used for the [inner_position = Right] case. *)
 let expected_order_then_user_rows : Row.value list =
   let user index = List.nth expected_users_rows index in
   let order index = List.nth expected_orders_rows index in
@@ -41,15 +41,15 @@ let expected_order_then_user_rows : Row.value list =
   in
   [ pair 0 0; pair 1 0; pair 2 1; pair 3 2; pair 4 2; pair 5 4 ]
 
-let orders_user_id_column =
+let orders_user_id_attribute =
   qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id"
 
-let orders_id_column =
+let orders_id_attribute =
   qualified_row_attribute_reference ~qualifier:"orders" ~name:"id"
 
 let canonical_indexed_join_plan inner_position : Plan.Physical.t =
-  indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
-    ~inner_position
+  indexed_join ~inner_table:"users"
+    ~outer_key_reference:orders_user_id_attribute ~inner_position
     (FullScan { table = "orders" })
 
 let test_indexed_join_left_yields_matched_pairs () =
@@ -121,7 +121,7 @@ let test_indexed_join_right_kind_has_outer_then_inner_attributes () =
    rows instead of six. *)
 let test_indexed_join_drops_outer_rows_whose_probe_misses () =
   let plan : Plan.Physical.t =
-    indexed_join ~inner_table:"users" ~outer_key_column:orders_id_column
+    indexed_join ~inner_table:"users" ~outer_key_reference:orders_id_attribute
       ~inner_position:`Left
       (FullScan { table = "orders" })
   in
@@ -133,14 +133,14 @@ let test_indexed_join_drops_outer_rows_whose_probe_misses () =
 let filtered_indexed_join_plan ~inner_position inner_predicate : Plan.Physical.t
     =
   indexed_join ~inner_predicate ~inner_table:"users"
-    ~outer_key_column:orders_user_id_column ~inner_position
+    ~outer_key_reference:orders_user_id_attribute ~inner_position
     (FullScan { table = "orders" })
 
 let test_indexed_join_drops_rows_the_inner_predicate_rejects () =
   let _kind, rows =
     evaluate_against_fixture
       (filtered_indexed_join_plan ~inner_position:`Left
-         (expression_column "active"))
+         (expression_attribute "active"))
   in
   let expected =
     List.filteri
@@ -156,7 +156,9 @@ let test_indexed_join_inner_predicate_bare_name_is_the_inner's () =
   let _kind, rows =
     evaluate_against_fixture
       (filtered_indexed_join_plan ~inner_position:`Right
-         (expression_compare ~left:(expression_column "id") ~operator:Greater
+         (expression_compare
+            ~left:(expression_attribute "id")
+            ~operator:Greater
             ~right:(expression_literal (Scalar.Int64 2L))))
   in
   let expected =
@@ -178,15 +180,15 @@ let user_ordered_cake : Plan.Physical.expression =
             predicate =
               expression_and
                 ~left:
-                  (expression_compare ~left:(Attribute orders_user_id_column)
+                  (expression_compare ~left:(Attribute orders_user_id_attribute)
                      ~operator:Equal
                      ~right:
-                       (expression_qualified_column ~qualifier:"users"
+                       (expression_qualified_attribute ~qualifier:"users"
                           ~name:"id"))
                 ~right:
                   (expression_compare
                      ~left:
-                       (expression_qualified_column ~qualifier:"orders"
+                       (expression_qualified_attribute ~qualifier:"orders"
                           ~name:"description")
                      ~operator:Equal
                      ~right:(expression_literal (Scalar.String "Cake")));
@@ -213,8 +215,8 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
   let join =
     filtered_indexed_join_plan ~inner_position:`Left
       (expression_compare
-         ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-         ~operator:Equal ~right:(Attribute orders_id_column))
+         ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
+         ~operator:Equal ~right:(Attribute orders_id_attribute))
   in
   let _kind, rows =
     evaluate_against_fixture
@@ -233,10 +235,10 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
 (* The canonical join, with the probed users renamed to [u]. *)
 let renamed_indexed_join_plan ?inner_predicate () : Plan.Physical.t =
   indexed_join ~inner_qualifier:"u" ?inner_predicate ~inner_table:"users"
-    ~outer_key_column:orders_user_id_column ~inner_position:`Left
+    ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
     (FullScan { table = "orders" })
 
-let u_id = expression_qualified_column ~qualifier:"u" ~name:"id"
+let u_id = expression_qualified_attribute ~qualifier:"u" ~name:"id"
 
 let test_indexed_join_inner_qualifier_renames_only_the_inner () =
   let kind, rows = evaluate_against_fixture (renamed_indexed_join_plan ()) in
@@ -278,7 +280,7 @@ let test_indexed_join_inner_predicate_uses_the_inner_qualifier () =
 let test_indexed_join_inner_qualifier_hides_the_table_name () =
   let inner_predicate =
     expression_compare ~left:u_id ~operator:Equal
-      ~right:(expression_qualified_column ~qualifier:"users" ~name:"id")
+      ~right:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
   in
   let join = renamed_indexed_join_plan ~inner_predicate () in
   let _kind, rows =
@@ -295,7 +297,7 @@ let test_indexed_join_inner_qualifier_hides_the_table_name () =
     [ user 0; user 1; user 2; user 4 ]
     rows
 
-let test_indexed_join_probes_with_an_optional_outer_column () =
+let test_indexed_join_probes_with_an_optional_outer_attribute () =
   let outer : Plan.Physical.t =
     Relation_literal
       {
@@ -310,7 +312,7 @@ let test_indexed_join_probes_with_an_optional_outer_column () =
   in
   let plan =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:(row_attribute_reference "buyer")
+      ~outer_key_reference:(row_attribute_reference "buyer")
       ~inner_position:`Right outer
   in
   let _kind, rows = evaluate_against_fixture plan in
@@ -334,7 +336,7 @@ let test_indexed_join_finds_nothing_for_a_none_probe () =
   in
   let plan =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:(row_attribute_reference "buyer")
+      ~outer_key_reference:(row_attribute_reference "buyer")
       ~inner_position:`Right outer
   in
   let _kind, rows = evaluate_against_fixture plan in
@@ -349,8 +351,8 @@ let () =
             "Left inner_position yields inner.attributes @ outer.attributes \
              rows"
             `Quick test_indexed_join_left_yields_matched_pairs;
-          Alcotest.test_case "probes with an optional outer column" `Quick
-            test_indexed_join_probes_with_an_optional_outer_column;
+          Alcotest.test_case "probes with an optional outer attribute" `Quick
+            test_indexed_join_probes_with_an_optional_outer_attribute;
           Alcotest.test_case "finds nothing for a none probe" `Quick
             test_indexed_join_finds_nothing_for_a_none_probe;
           Alcotest.test_case "Left inner_position kind is users.* then orders.*"

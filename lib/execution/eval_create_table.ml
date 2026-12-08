@@ -2,7 +2,7 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* Store a new table named [table_name] with [source_kind]'s columns and key,
+(* Store a new table named [table_name] with [source_kind]'s attributes and key,
    both qualified by the new table's name to match the rest of the catalog,
    and return it. *)
 let create_new_table ({ environment; transaction; _ } : _ Eval_context.t)

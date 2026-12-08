@@ -17,20 +17,20 @@ let is_ordered_kind : Scalar.kind -> bool = function
   | Int64 | String -> true
   | Bool | Optional _ -> false
 
-(* A cross product's two sides must not share a column: the result would
-   have two columns with the same qualifier and name, which no reference
+(* A cross product's two sides must not share an attribute: the result would
+   have two attributes with the same qualifier and name, which no reference
    could tell apart. [operator] becomes the error's user-facing prefix. *)
-let check_shared_columns ~operator ~left_row_kind ~right_row_kind =
+let check_shared_attributes ~operator ~left_row_kind ~right_row_kind =
   match
-    List.filter (Plan_kind.has_same_column left_row_kind) right_row_kind
+    List.filter (Plan_kind.has_same_attribute left_row_kind) right_row_kind
   with
   | [] -> []
   | shared_attributes ->
       [
-        Cross_product_shared_columns
+        Cross_product_shared_attributes
           {
             operator;
-            columns = List.map Row.format_attribute_name shared_attributes;
+            attributes = List.map Row.format_attribute_name shared_attributes;
           };
       ]
 
@@ -141,23 +141,23 @@ let check_whole_query_kind ~catalog expression : error list =
   | Of_kind _ | Unknown -> []
 
 (* Walk a projection's result attributes, [result_row_kind], left-to-right,
-   emitting one [Projection_repeated_column] for every attribute beyond the
+   emitting one [Projection_repeated_attribute] for every attribute beyond the
    first with the same qualifier and name. Checking the result rather than
    the references as written catches one attribute spelled two ways
    ([name, users.name]) and a rename onto another attribute
    ([id, name as id]), and allows one attribute under two names
    ([id, id as other]). *)
-let check_duplicate_columns ~operator (result_row_kind : Row.kind) : error list
-    =
+let check_duplicate_attributes ~operator (result_row_kind : Row.kind) :
+    error list =
   List.map
     (fun attribute_reference ->
-      Projection_repeated_column { operator; attribute_reference })
+      Projection_repeated_attribute { operator; attribute_reference })
     (Repeats.find (List.map Row.reference_of_attribute result_row_kind))
 
-(* For each column reference [references] holds, emit an [Unresolved_column]
+(* For each attribute reference [references] holds, emit an [Unresolved_attribute]
    error when it does not resolve to exactly one attribute of [row_kind].
    [operator] becomes the error's user-facing prefix. Used for the bare
-   column-reference lists projections carry. *)
+   attribute-reference lists projections carry. *)
 let check_attribute_references ~operator ~row_kind references : error list =
   List.filter_map
     (fun reference ->
@@ -165,7 +165,7 @@ let check_attribute_references ~operator ~row_kind references : error list =
       | Ok _ -> None
       | Error _ ->
           Some
-            (Unresolved_column
+            (Unresolved_attribute
                {
                  attribute_reference = reference;
                  scope = [ row_kind ];
@@ -174,7 +174,7 @@ let check_attribute_references ~operator ~row_kind references : error list =
     references
 
 (* Errors in projecting [entries] from a relation of kind [input_kind]: each
-   qualifier asked for in full must match an attribute, each column must
+   qualifier asked for in full must match an attribute, each attribute must
    resolve, and the result must not repeat an attribute. [operator] becomes
    the errors' user-facing prefix. [Projection.result_kind] needs every
    reference to resolve, so the result is only checked for repeats when they
@@ -185,16 +185,16 @@ let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
       (fun qualifier -> Projection_unmatched_qualifier { operator; qualifier })
       (Projection.unmatched_qualifiers input_kind.row_kind entries)
   in
-  let columns = Projection.expand input_kind.row_kind entries in
+  let attributes = Projection.expand input_kind.row_kind entries in
   match
     qualifier_errors
     @ check_attribute_references ~operator ~row_kind:input_kind.row_kind
-        (Projection.references columns)
+        (Projection.references attributes)
   with
   | _ :: _ as errors -> errors
   | [] ->
-      let result_kind = Projection.result_kind input_kind columns in
-      check_duplicate_columns ~operator result_kind.row_kind
+      let result_kind = Projection.result_kind input_kind attributes in
+      check_duplicate_attributes ~operator result_kind.row_kind
 
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. [enclosing] holds the row kinds around
@@ -219,7 +219,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
           | None ->
               Some
                 (Row_literal_none_needs_a_type
-                   { column = Row.format_attribute_reference reference })
+                   { attribute = Row.format_attribute_reference reference })
           | Int64 _ | String _ | Bool _ -> None)
         attribute_values
   | Relation_type_literal _ | Row_type_literal _ | Tables -> []
@@ -261,15 +261,16 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       let input_errors = collect_errors ~catalog ~enclosing input in
       (* Every attribute takes the same qualifier, so two attributes collide exactly
          when they share a bare name. *)
-      let repeated_column_errors row_kind =
+      let repeated_attribute_errors row_kind =
         List.map
-          (fun column -> Requalify_repeated_column { qualifier; column })
+          (fun attribute ->
+            Requalify_repeated_attribute { qualifier; attribute })
           (Row.repeated_bare_names row_kind)
       in
       let requalify_errors =
         match Plan_kind.derive ~catalog input with
-        | Relation input_kind -> repeated_column_errors input_kind.row_kind
-        | Row row_kind -> repeated_column_errors row_kind
+        | Relation input_kind -> repeated_attribute_errors input_kind.row_kind
+        | Row row_kind -> repeated_attribute_errors row_kind
         | (Scalar _ | Kind _) as input_kind ->
             [
               Requalify_input_wrong_rung
@@ -277,9 +278,9 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
             ]
       in
       input_errors @ requalify_errors
-  | Project { input; columns; written_as = operator } ->
+  | Project { input; attributes; written_as = operator } ->
       check_relation_input ~catalog ~enclosing ~operator input
-        (fun input_kind -> check_project ~operator ~input_kind columns)
+        (fun input_kind -> check_project ~operator ~input_kind attributes)
   | Restrict { input; predicate; written_as = operator } ->
       check_relation_input ~catalog ~enclosing ~operator input
         (fun input_kind ->
@@ -297,17 +298,17 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
                 { operator; actual = Plan_kind.rung_of side_kind };
             ]
       in
-      let shared_column_errors =
+      let shared_attribute_errors =
         match (left_kind, right_kind) with
         | Relation left_relation_kind, Relation right_relation_kind ->
-            check_shared_columns ~operator
+            check_shared_attributes ~operator
               ~left_row_kind:left_relation_kind.row_kind
               ~right_row_kind:right_relation_kind.row_kind
         | _ -> []
       in
       collect_errors ~catalog ~enclosing left
       @ collect_errors ~catalog ~enclosing right
-      @ rung_errors left_kind @ rung_errors right_kind @ shared_column_errors
+      @ rung_errors left_kind @ rung_errors right_kind @ shared_attribute_errors
   | Insert { table; source } ->
       let source_errors =
         match source with
@@ -346,7 +347,7 @@ and check_relation_input ~catalog ~enclosing ~operator input check_input =
           ])
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
-   Covers unresolved column references at every [Attribute] node, per-[Compare]
+   Covers unresolved attribute references at every [Attribute] node, per-[Compare]
    kind and ordering checks, [And] / [Or] / [Not] operand-kind checks, [??]
    checks, and
    each subquery, checked as a plan whose enclosing rows are [scope].
@@ -363,7 +364,7 @@ and check_expression ~catalog ~operator ~scope
       | Ok _ -> []
       | Error _ ->
           [
-            Unresolved_column
+            Unresolved_attribute
               { attribute_reference = reference; scope; operator };
           ])
   | Compare { left; operator = comparison_operator; right } ->

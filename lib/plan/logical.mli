@@ -2,7 +2,7 @@
 
     The logical IR is the layer between the surface AST and the physical
     operators that {!Eval} executes. Logical operators describe *what* a query
-    computes — read these rows, keep these columns, join on this predicate —
+    computes — read these rows, keep these attributes, join on this predicate —
     without committing to *how*. {!Translate} lowers logical operators into a
     physical plan that picks an execution strategy.
 
@@ -32,16 +32,16 @@ type t =
           {!Translate} has run. *)
   | Project of {
       input : t;
-      columns : Projection.entry list;
+      attributes : Projection.entry list;
       written_as : string;
     }
-      (** [Project { input; columns; _ }] narrows [input] to the named
-          [columns], in the order given. Mirrors π in the relational algebra. An
-          entry can stand for every attribute with a qualifier, which
+      (** [Project { input; attributes; _ }] narrows [input] to the named
+          [attributes], in the order given. Mirrors π in the relational algebra.
+          An entry can stand for every attribute with a qualifier, which
           {!Projection.expand} turns into single attributes given [input]'s
-          kind. The output keeps the input's primary key when every key column
-          is among the expanded columns, and has none otherwise; see
-          {!Projection.result_kind}. *)
+          kind. The output keeps the input's primary key when every key
+          attribute is among the expanded attributes, and has none otherwise;
+          see {!Projection.result_kind}. *)
   | CrossProduct of { left : t; right : t; written_as : string }
       (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the
           two inputs: every (left, right) row pair. The result schema is
@@ -104,12 +104,12 @@ type t =
     }
       (** [Row_literal { attribute_values }] is a pipeline whose source is a
           literal row, with no scan or storage involved. [attribute_values]
-          carries the row's bindings in source order; each entry pairs a column
-          reference (qualified [qualifier.name] or bare [name]) with its value.
-          The parser rejects duplicate qualified-name pairs, so the list is
-          unique. Sits at a pipeline's root only; the row's kind is derived
-          eagerly from the values' scalar kinds and the references' qualifiers.
-          Reports [`Read] from {!required_access}. *)
+          carries the row's bindings in source order; each entry pairs an
+          attribute reference (qualified [qualifier.name] or bare [name]) with
+          its value. The parser rejects duplicate qualified-name pairs, so the
+          list is unique. Sits at a pipeline's root only; the row's kind is
+          derived eagerly from the values' scalar kinds and the references'
+          qualifiers. Reports [`Read] from {!required_access}. *)
   | Relation_type_literal of Relation.kind
       (** [Relation_type_literal kind] is a pipeline whose source is the
           relation type [kind] itself, written as a literal, so it yields a type
@@ -120,7 +120,7 @@ type t =
           [row_kind] itself, written as a literal. Like [Relation_type_literal],
           a leaf that yields a type. *)
   | Tables
-      (** [Tables] yields a one-column [(name: string)] relation with one row
+      (** [Tables] yields a one-attribute [(name: string)] relation with one row
           per table in the database, in catalog cursor order. A leaf. Reports
           [`Read] from {!required_access}. *)
 
@@ -137,8 +137,8 @@ val format : Format.formatter -> t -> unit
     one operator per line, with each operator's inputs indented two spaces
     further than the operator itself. Operators render their name followed by
     their distinguishing parameters in parentheses ([Scan(table)],
-    [Restrict(predicate)], [Project(columns)],
-    [RelationLiteral(columns=..., rows=N)], [Insert(table)]). Operators with no
-    parameters, such as [CrossProduct], render bare. The output is for
+    [Restrict(predicate)], [Project(attributes)],
+    [RelationLiteral(attributes=..., rows=N)], [Insert(table)]). Operators with
+    no parameters, such as [CrossProduct], render bare. The output is for
     EXPLAIN-style debug printing -- the [--show-logical] flag on the binary is
     the primary consumer. *)

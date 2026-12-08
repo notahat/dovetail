@@ -93,7 +93,9 @@ the wrong stage's name finds nothing.
   (`Ast.attribute_value`, `Row_literal`'s `attribute_values`) is a row
   literal's reference paired with its value. "Attribute" is the relational
   model's word; SQL's word is *column*, which the SQL surface keeps in its own
-  AST, parser and messages.
+  AST, parser and messages. Outside SQL, "column" means a position in text
+  (`Error_pointer`, `Text`) or a column of printed output (`Sql_table`, the
+  RA printer's aligned rows).
 - **Qualified vs unqualified.** A `column_reference` is qualified (`users.id`)
   or bare (`id`); the `qualifier : string option` lives on `Row.field` and
   `Row.column_reference`. `Requalify` (operator) / `Row.requalify_kind`

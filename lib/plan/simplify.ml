@@ -12,7 +12,7 @@ let merge_restrict ~predicate ~written_as (input : Logical.t) : Logical.t =
   | input -> Restrict { input; predicate; written_as }
 
 (* Split [conjuncts], from a restrict over an operator, into those that can
-   move below the operator and those that can't. [row_kind] has the columns
+   move below the operator and those that can't. [row_kind] has the attributes
    that a conjunct can take with it: one side's for a cross product, or the
    result's for a project or an [as]. *)
 let partition_movable (row_kind : Row.kind) conjuncts =
@@ -20,10 +20,10 @@ let partition_movable (row_kind : Row.kind) conjuncts =
     Result.is_ok (Row.find_attribute row_kind reference)
   in
   let can_move conjunct =
-    let columns = Expression.attributes conjunct in
-    columns <> []
+    let attributes = Expression.attributes conjunct in
+    attributes <> []
     && Expression.subqueries conjunct = []
-    && List.for_all is_in_row columns
+    && List.for_all is_in_row attributes
   in
   List.partition can_move conjuncts
 
@@ -50,7 +50,7 @@ let rec restrict ~catalog ~predicate ~written_as (input : Logical.t) : Logical.t
         ~left ~right
   | Restrict
       {
-        input = Project { input; columns; written_as = project_written_as };
+        input = Project { input; attributes; written_as = project_written_as };
         predicate;
         written_as;
       } ->
@@ -58,9 +58,9 @@ let rec restrict ~catalog ~predicate ~written_as (input : Logical.t) : Logical.t
       restrict_renaming ~catalog ~predicate ~written_as
         ~references_below:
           (Projection.references
-             (Projection.expand input_kind.row_kind columns))
+             (Projection.expand input_kind.row_kind attributes))
         ~rebuild:(fun input ->
-          Logical.Project { input; columns; written_as = project_written_as })
+          Logical.Project { input; attributes; written_as = project_written_as })
         input
   (* Below the [as], the restrict would stop [Translate] using the table as an
      indexed join's inner. It can use a key lookup either way. *)
@@ -119,7 +119,7 @@ and restrict_renaming ~catalog ~predicate ~written_as ~references_below ~rebuild
   let reference_below reference =
     match Row.find_attribute row_kind reference with
     | Ok (position, _attribute) -> List.nth references_below position
-    (* [partition_movable] only moves conjuncts whose columns are all found. *)
+    (* [partition_movable] only moves conjuncts whose attributes are all found. *)
     | Error _ -> assert false
   in
   let conjuncts_below =
@@ -136,8 +136,8 @@ let rec simplify ~catalog (plan : Logical.t) : Logical.t =
       restrict ~catalog
         ~predicate:(simplify_subqueries predicate)
         ~written_as (simplify ~catalog input)
-  | Project { input; columns; written_as } ->
-      Project { input = simplify ~catalog input; columns; written_as }
+  | Project { input; attributes; written_as } ->
+      Project { input = simplify ~catalog input; attributes; written_as }
   | CrossProduct { left; right; written_as } ->
       CrossProduct
         {

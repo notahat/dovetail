@@ -1,10 +1,10 @@
 (** Projection sublanguage shared across the IRs.
 
     A projection is an ordered list of input attributes to keep, each with an
-    optional new name. {!Physical.Project} carries a [Projection.t]; columns are
-    referred to by name (and optional qualifier) so the IR stays human-readable
-    for debugging. Mapping references to row positions is an executor concern,
-    handled by {!project_row}.
+    optional new name. {!Physical.Project} carries a [Projection.t]; attributes
+    are referred to by name (and optional qualifier) so the IR stays
+    human-readable for debugging. Mapping references to row positions is an
+    executor concern, handled by {!project_row}.
 
     {!Logical.Project} carries a list of {!entry} instead, which can also ask
     for every attribute with a qualifier, as SQL's [users.*] does. Which
@@ -60,10 +60,10 @@ val references : t -> Row.attribute_reference list
 
 val format : Format.formatter -> t -> unit
 (** [format formatter projection] writes [projection] as a comma-separated list
-    of column references in their source-like form (bare [name] or qualified
+    of attribute references in their source-like form (bare [name] or qualified
     [qualifier.name]), each followed by [as new_name] when renamed. The empty
     projection renders as the empty string. Intended for EXPLAIN-style debug
-    printing -- {!Physical.format} renders a [Project] operator's [columns]
+    printing -- {!Physical.format} renders a [Project] operator's [attributes]
     parameter through this function. *)
 
 val format_entries : Format.formatter -> entry list -> unit
@@ -71,28 +71,28 @@ val format_entries : Format.formatter -> entry list -> unit
     [Every_attribute_of qualifier] written [qualifier.*]. *)
 
 val result_kind : Relation.kind -> t -> Relation.kind
-(** [result_kind input_kind columns] is the kind of projecting [columns] from a
-    relation of kind [input_kind].
+(** [result_kind input_kind attributes] is the kind of projecting [attributes]
+    from a relation of kind [input_kind].
 
-    Its [row_kind] is in the order requested by [columns], each attribute
+    Its [row_kind] is in the order requested by [attributes], each attribute
     carrying the kind and qualifier it had in [input_kind] and its new name, if
-    any. It keeps the input's key when every key attribute is among [columns],
-    since the projected rows are then still unique on it, and has no key
-    otherwise. A kept key names each key attribute as the result does, using the
-    first occurrence when an attribute is projected more than once.
+    any. It keeps the input's key when every key attribute is among
+    [attributes], since the projected rows are then still unique on it, and has
+    no key otherwise. A kept key names each key attribute as the result does,
+    using the first occurrence when an attribute is projected more than once.
 
-    Pre: every reference in [columns] resolves uniquely against [input_kind].
+    Pre: every reference in [attributes] resolves uniquely against [input_kind].
     {!Plan.Typecheck} checks this, and also rejects a result that repeats an
     attribute; [result_kind] fails with [assert false] if a reference doesn't
     resolve. *)
 
 val project_row : Row.kind -> t -> Row.value -> Row.value
-(** [project_row input_row_kind columns row] is [row], a row of kind
-    [input_row_kind], cut down to [columns] in their order.
+(** [project_row input_row_kind attributes row] is [row], a row of kind
+    [input_row_kind], cut down to [attributes] in their order.
 
     Apply the first two arguments once and reuse the result for every row: the
-    partial application looks each column up, so each row then costs only
-    [List.length columns] array indexes.
+    partial application looks each attribute up, so each row then costs only
+    [List.length attributes] array indexes.
 
-    Pre: as for {!result_kind}, every reference in [columns] resolves uniquely
-    against [input_row_kind]. *)
+    Pre: as for {!result_kind}, every reference in [attributes] resolves
+    uniquely against [input_row_kind]. *)

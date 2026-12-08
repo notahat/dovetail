@@ -5,7 +5,7 @@
     empty table of that type; one that yields a relation gives a table of the
     relation's type, seeded with its rows in the same write transaction. The
     rows are all read into memory before the table is made, so a subquery in the
-    source never sees the new table. The new table's columns are qualified by
+    source never sees the new table. The new table's attributes are qualified by
     its own name, like every stored table's. Out of scope: checking the type's
     shape and that the name is free, which [Plan.Typecheck] has done before any
     create runs, and choosing the transaction kind, which {!Eval.eval_write} has

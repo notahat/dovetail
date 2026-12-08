@@ -12,8 +12,8 @@ val check_relation_literal :
   kind:Relation.kind -> rows:Scalar.value list list -> Typecheck_error.t list
 (** [check_relation_literal ~kind ~rows] reports each cell whose scalar kind
     differs from [kind]'s attribute at that position, row by row in source
-    order, then the key's errors: each key column that isn't a declared column,
-    or else one error per key value that more than one row has.
+    order, then the key's errors: each key attribute that isn't a declared
+    attribute, or else one error per key value that more than one row has.
 
     Pre: every row has one value per declared attribute, as each surface's
     [Lower] guarantees. *)
@@ -22,6 +22,6 @@ val check_new_table_kind :
   table_name:string -> Relation.kind -> Typecheck_error.t list
 (** [check_new_table_kind ~table_name kind] reports every flaw in the [kind] a
     create gives its new table, whether declared or taken from a seed source: no
-    attributes, two attributes with the same bare name, no key, a key column not
-    among the attributes, a key column named twice, and a key storage can't hold
-    (more than one column, or a column other than [int64]). *)
+    attributes, two attributes with the same bare name, no key, a key attribute
+    not among the attributes, a key attribute named twice, and a key storage
+    can't hold (more than one attribute, or an attribute other than [int64]). *)

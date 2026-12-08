@@ -52,10 +52,11 @@ let test_cross_product_then_filter_yields_matched_pairs () =
         input = users_cross_orders_plan;
         predicate =
           expression_compare
-            ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+            ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
             ~operator:Equal
             ~right:
-              (expression_qualified_column ~qualifier:"orders" ~name:"user_id");
+              (expression_qualified_attribute ~qualifier:"orders"
+                 ~name:"user_id");
       }
   in
   let _kind, rows = evaluate_against_fixture plan in

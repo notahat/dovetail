@@ -3,18 +3,18 @@
     The rewrite widens the existing
     [Restrict (CrossProduct (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
-    schema has a single-column [Int64] primary key, and the predicate contains a
-    cross-side equality naming that PK column on exactly one side, translate
-    emits an [IndexedNestedLoopJoin] streaming the other side. A renamed side's
-    PK has its new qualifier. The side's own [Restrict] becomes the inner
-    predicate, unless it holds a subquery that runs once per row or can become
-    an [IndexLookup], which rule the side out. The join's predicate is flattened
-    into a conjunct list; the first PK-equality conjunct is folded into the
-    indexed join, and any remaining conjuncts become a wrapping [Filter]. Every
-    other shape (no matching PK, any other side, no PK-equality conjunct) falls
-    through to {!Physical.HashJoin} when there's an equality between the sides,
-    as [test_translate_hash_join] covers, and to {!Physical.NestedLoopJoin}
-    otherwise.
+    schema has a single-attribute [Int64] primary key, and the predicate
+    contains a cross-side equality naming that PK attribute on exactly one side,
+    translate emits an [IndexedNestedLoopJoin] streaming the other side. A
+    renamed side's PK has its new qualifier. The side's own [Restrict] becomes
+    the inner predicate, unless it holds a subquery that runs once per row or
+    can become an [IndexLookup], which rule the side out. The join's predicate
+    is flattened into a conjunct list; the first PK-equality conjunct is folded
+    into the indexed join, and any remaining conjuncts become a wrapping
+    [Filter]. Every other shape (no matching PK, any other side, no PK-equality
+    conjunct) falls through to {!Physical.HashJoin} when there's an equality
+    between the sides, as [test_translate_hash_join] covers, and to
+    {!Physical.NestedLoopJoin} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -55,7 +55,7 @@ let orders_kind : Relation.kind =
 
 (* A second table whose primary key is also a single Int64 [id]. Used to
    build the "both sides qualify" tiebreaker case: [users.id = admins.id]
-   has the PK column referenced on both sides of the equality. *)
+   has the PK attribute referenced on both sides of the equality. *)
 let admins_kind : Relation.kind =
   {
     row_kind =
@@ -82,18 +82,18 @@ let users_and_admins_catalog table_name =
   | "admins" -> Some admins_kind
   | _ -> None
 
-let users_id_column =
+let users_id_attribute =
   qualified_row_attribute_reference ~qualifier:"users" ~name:"id"
 
-let orders_user_id_column =
+let orders_user_id_attribute =
   qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id"
 
-let admins_id_column =
+let admins_id_attribute =
   qualified_row_attribute_reference ~qualifier:"admins" ~name:"id"
 
 let users_id_equals_orders_user_id =
-  expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-    ~right:(Attribute orders_user_id_column)
+  expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+    ~right:(Attribute orders_user_id_attribute)
 
 let users_join_orders_on_pk_equality : Logical.t =
   Restrict
@@ -113,7 +113,7 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
   (* [users | join orders on users.id = orders.user_id]: users.id is the
      PK of [users], so users is the inner. Orders streams as outer; the
      outer's [orders.user_id] is the probe key. Users sat on the left of
-     the CrossProduct, so inner_position = Left -- output columns are
+     the CrossProduct, so inner_position = Left -- output attributes are
      users.* then orders.* . *)
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
@@ -122,8 +122,8 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
   Alcotest.(check physical_testable)
     "Restrict(CrossProduct, users.id = orders.user_id) -> \
      IndexedNestedLoopJoin streaming orders, probing users"
-    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
-       ~inner_position:`Left
+    (indexed_join ~inner_table:"users"
+       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (FullScan { table = "orders" }))
     physical
 
@@ -131,8 +131,8 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
   (* [orders.user_id = users.id] is the same equality with sides
      swapped; the rewrite must recognise both orientations. *)
   let predicate =
-    expression_compare ~left:(Attribute orders_user_id_column) ~operator:Equal
-      ~right:(Attribute users_id_column)
+    expression_compare ~left:(Attribute orders_user_id_attribute)
+      ~operator:Equal ~right:(Attribute users_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -153,8 +153,8 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
   in
   Alcotest.(check physical_testable)
     "mirrored PK equality produces the same indexed join"
-    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
-       ~inner_position:`Left
+    (indexed_join ~inner_table:"users"
+       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (FullScan { table = "orders" }))
     physical
 
@@ -162,7 +162,7 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   (* CrossProduct now has orders on the left and users on the right.
      Users is still the only PK-equality candidate, so users is still
      the inner -- but now its logical side is Right, so the output's
-     column order is orders.* then users.* (outer-then-inner). *)
+     attribute order is orders.* then users.* (outer-then-inner). *)
   let logical : Logical.t =
     Restrict
       {
@@ -182,8 +182,8 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   in
   Alcotest.(check physical_testable)
     "users on the right -> inner_position = Right"
-    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
-       ~inner_position:`Right
+    (indexed_join ~inner_table:"users"
+       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
        (FullScan { table = "orders" }))
     physical
 
@@ -194,8 +194,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
      left as outer, right as inner -- so admins (right) becomes the
      inner with inner_position = Right. *)
   let predicate =
-    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-      ~right:(Attribute admins_id_column)
+    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+      ~right:(Attribute admins_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -216,7 +216,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
   in
   Alcotest.(check physical_testable)
     "both qualify -> right (admins) is the inner"
-    (indexed_join ~inner_table:"admins" ~outer_key_column:users_id_column
+    (indexed_join ~inner_table:"admins" ~outer_key_reference:users_id_attribute
        ~inner_position:`Right
        (FullScan { table = "users" }))
     physical
@@ -235,7 +235,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                 Project
                   {
                     input = Scan { table = "users"; written_as = "scan" };
-                    columns =
+                    attributes =
                       Projection.entries_of_references
                         [ row_attribute_reference "id" ];
                     written_as = "project";
@@ -258,17 +258,17 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
            Physical.Project
              {
                input = Physical.FullScan { table = "users" };
-               columns =
+               attributes =
                  Projection.of_references [ row_attribute_reference "id" ];
              };
          right = Physical.FullScan { table = "orders" };
-         left_key_column = users_id_column;
-         right_key_column = orders_user_id_column;
+         left_key_reference = users_id_attribute;
+         right_key_reference = orders_user_id_attribute;
        })
     physical
 
-let test_equality_on_non_pk_columns_falls_back () =
-  (* [users.name = orders.description]: neither column is a PK, so the
+let test_equality_on_non_pk_attributes_falls_back () =
+  (* [users.name = orders.description]: neither attribute is a PK, so the
      indexed rewrite doesn't apply. The equality makes a hash join. *)
   let users_name =
     qualified_row_attribute_reference ~qualifier:"users" ~name:"name"
@@ -303,17 +303,17 @@ let test_equality_on_non_pk_columns_falls_back () =
        {
          left = Physical.FullScan { table = "users" };
          right = Physical.FullScan { table = "orders" };
-         left_key_column = users_name;
-         right_key_column = orders_description;
+         left_key_reference = users_name;
+         right_key_reference = orders_description;
        })
     physical
 
 let test_ordering_predicate_falls_back () =
-  (* [users.id < orders.user_id]: the column references would qualify,
+  (* [users.id < orders.user_id]: the attribute references would qualify,
      but the operator isn't Equal. Falls through. *)
   let predicate =
-    expression_compare ~left:(Attribute users_id_column) ~operator:Less
-      ~right:(Attribute orders_user_id_column)
+    expression_compare ~left:(Attribute users_id_attribute) ~operator:Less
+      ~right:(Attribute orders_user_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -349,8 +349,8 @@ let test_both_sides_reference_the_same_scan_falls_back () =
      indexed rewrite doesn't apply. Each side has a [users.id], so the
      equality makes a hash join. *)
   let predicate =
-    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-      ~right:(Attribute users_id_column)
+    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+      ~right:(Attribute users_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -375,8 +375,8 @@ let test_both_sides_reference_the_same_scan_falls_back () =
        {
          left = Physical.FullScan { table = "users" };
          right = Physical.FullScan { table = "users" };
-         left_key_column = users_id_column;
-         right_key_column = users_id_column;
+         left_key_reference = users_id_attribute;
+         right_key_reference = users_id_attribute;
        })
     physical
 
@@ -387,13 +387,13 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
      candidate only. The "first in conjunct order wins" rule means
      users is folded as inner; conjunct 1 stays in the residual. *)
   let users_id_equals_admins_level =
-    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-      ~right:(expression_qualified_column ~qualifier:"admins" ~name:"level")
+    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+      ~right:(expression_qualified_attribute ~qualifier:"admins" ~name:"level")
   in
   let users_active_equals_admins_id =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"users" ~name:"active")
-      ~operator:Equal ~right:(Attribute admins_id_column)
+      ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"active")
+      ~operator:Equal ~right:(Attribute admins_id_attribute)
   in
   let predicate =
     expression_and ~left:users_id_equals_admins_level
@@ -422,7 +422,7 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
        {
          input =
            indexed_join ~inner_table:"users"
-             ~outer_key_column:
+             ~outer_key_reference:
                (qualified_row_attribute_reference ~qualifier:"admins"
                   ~name:"level")
              ~inner_position:`Left
@@ -437,10 +437,10 @@ let test_nested_and_tree_flattens_before_partitioning () =
      folds the PK-eq, leaving [r1 and r2] in the residual. The residual
      conjuncts rebuild left-associatively, mirroring the parser's
      and-chains. *)
-  let r1 = expression_column "active" in
+  let r1 = expression_attribute "active" in
   let r2 =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"orders" ~name:"amount")
+      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"amount")
       ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -472,7 +472,7 @@ let test_nested_and_tree_flattens_before_partitioning () =
        {
          input =
            indexed_join ~inner_table:"users"
-             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (FullScan { table = "orders" });
          predicate = expression_and ~left:r1 ~right:r2;
        })
@@ -484,7 +484,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
      trailing position. The partition walk finds the PK-eq wherever it
      sits, so the resulting plan is identical to the leading-PK-eq
      version (residual conjuncts otherwise preserve order). *)
-  let residual = expression_column "active" in
+  let residual = expression_attribute "active" in
   let predicate =
     expression_and ~left:residual ~right:users_id_equals_orders_user_id
   in
@@ -511,7 +511,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
        {
          input =
            indexed_join ~inner_table:"users"
-             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (FullScan { table = "orders" });
          predicate = residual;
        })
@@ -523,7 +523,7 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
      in a wrapping Filter. (The bare [active] reference is resolved
      against the join's combined schema at eval time, the same way the
      pre-fold NestedLoopJoin would have resolved it.) *)
-  let residual = expression_column "active" in
+  let residual = expression_attribute "active" in
   let predicate =
     expression_and ~left:users_id_equals_orders_user_id ~right:residual
   in
@@ -550,7 +550,7 @@ let test_pk_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
        {
          input =
            indexed_join ~inner_table:"users"
-             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (FullScan { table = "orders" });
          predicate = residual;
        })
@@ -570,7 +570,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
      would silently change performance. *)
   let amount_greater_than_five =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"orders" ~name:"amount")
+      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"amount")
       ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -618,7 +618,7 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
 
 let test_conjunction_with_no_pk_equality_falls_back () =
   (* [users.name = orders.description and orders.amount > 5]: every
-     conjunct involves non-PK columns, so no candidate's PK is named
+     conjunct involves non-PK attributes, so no candidate's PK is named
      by any conjunct. The first conjunct makes a hash join, and the
      second filters its rows. *)
   let users_name =
@@ -633,7 +633,7 @@ let test_conjunction_with_no_pk_equality_falls_back () =
   in
   let conjunct_b =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"orders" ~name:"amount")
+      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"amount")
       ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 5L))
   in
@@ -664,8 +664,8 @@ let test_conjunction_with_no_pk_equality_falls_back () =
              {
                left = Physical.FullScan { table = "users" };
                right = Physical.FullScan { table = "orders" };
-               left_key_column = users_name;
-               right_key_column = orders_description;
+               left_key_reference = users_name;
+               right_key_reference = orders_description;
              };
          predicate = conjunct_b;
        })
@@ -688,11 +688,11 @@ let users_cross_orders_where predicate : Logical.t =
 
 let orders_id_equals_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
-    ~operator:Equal ~right:(Attribute orders_user_id_column)
+    ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
+    ~operator:Equal ~right:(Attribute orders_user_id_attribute)
 
 let test_an_equality_within_the_inner_side_falls_back () =
-  (* [orders.id = orders.user_id] names orders' key, but the other column is
+  (* [orders.id = orders.user_id] names orders' key, but the other attribute is
      orders' too, so the outer side has nothing to probe with. *)
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
@@ -713,10 +713,10 @@ let test_an_equality_with_an_enclosing_row_falls_back () =
      row, which neither side of the cross product holds. *)
   let predicate =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
+      ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
       ~operator:Equal
       ~right:
-        (expression_qualified_column ~qualifier:"customers" ~name:"order_id")
+        (expression_qualified_attribute ~qualifier:"customers" ~name:"order_id")
   in
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
@@ -745,7 +745,7 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
        {
          input =
            indexed_join ~inner_table:"users"
-             ~outer_key_column:orders_user_id_column ~inner_position:`Left
+             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
              (FullScan { table = "orders" });
          predicate = orders_id_equals_orders_user_id;
        })
@@ -761,27 +761,29 @@ let join_on condition left right : Logical.t =
 let users : Logical.t = Scan { table = "users"; written_as = "scan" }
 let orders : Logical.t = Scan { table = "orders"; written_as = "scan" }
 let admins : Logical.t = Scan { table = "admins"; written_as = "scan" }
-let active = expression_column "active"
+let active = expression_attribute "active"
 
 let amount_over_five =
   expression_compare
-    ~left:(expression_column "amount")
+    ~left:(expression_attribute "amount")
     ~operator:Greater
     ~right:(expression_literal (Scalar.Int64 5L))
 
 let level_over_three =
   expression_compare
-    ~left:(expression_column "level")
+    ~left:(expression_attribute "level")
     ~operator:Greater
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let id_equals_one =
-  expression_compare ~left:(expression_column "id") ~operator:Equal
+  expression_compare
+    ~left:(expression_attribute "id")
+    ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 1L))
 
 let users_id_equals_admins_id =
-  expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-    ~right:(Attribute admins_id_column)
+  expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+    ~right:(Attribute admins_id_attribute)
 
 let test_a_filtered_table_can_be_the_inner () =
   let physical =
@@ -791,7 +793,7 @@ let test_a_filtered_table_can_be_the_inner () =
   Alcotest.(check physical_testable)
     "the restrict becomes the inner predicate"
     (indexed_join ~inner_predicate:active ~inner_table:"users"
-       ~outer_key_column:orders_user_id_column ~inner_position:`Left
+       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (FullScan { table = "orders" }))
     physical
 
@@ -805,7 +807,7 @@ let test_both_sides_can_be_filtered () =
   Alcotest.(check physical_testable)
     "the outer's restrict stays a Filter"
     (indexed_join ~inner_predicate:active ~inner_table:"users"
-       ~outer_key_column:orders_user_id_column ~inner_position:`Right
+       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
        (Filter
           {
             input = FullScan { table = "orders" };
@@ -823,7 +825,7 @@ let test_an_unfiltered_inner_is_preferred () =
   in
   Alcotest.(check physical_testable)
     "users is the inner, though admins is on the right"
-    (indexed_join ~inner_table:"users" ~outer_key_column:admins_id_column
+    (indexed_join ~inner_table:"users" ~outer_key_reference:admins_id_attribute
        ~inner_position:`Left
        (Filter
           {
@@ -835,15 +837,15 @@ let test_an_unfiltered_inner_is_preferred () =
 let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
   let users_name_equals_admins_id =
     expression_compare
-      ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
-      ~operator:Equal ~right:(Attribute admins_id_column)
+      ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"name")
+      ~operator:Equal ~right:(Attribute admins_id_attribute)
   in
-  let admins_level_column =
+  let admins_level_attribute =
     qualified_row_attribute_reference ~qualifier:"admins" ~name:"level"
   in
   let users_id_equals_admins_level =
-    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-      ~right:(Attribute admins_level_column)
+    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+      ~right:(Attribute admins_level_attribute)
   in
   let physical =
     Translate.translate ~catalog:users_and_admins_catalog
@@ -859,7 +861,7 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
        {
          input =
            indexed_join ~inner_table:"users"
-             ~outer_key_column:admins_level_column ~inner_position:`Left
+             ~outer_key_reference:admins_level_attribute ~inner_position:`Left
              (Filter
                 {
                   input = FullScan { table = "admins" };
@@ -882,8 +884,8 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
        {
          left = IndexLookup { table = "users"; key = 1L };
          right = FullScan { table = "orders" };
-         left_key_column = users_id_column;
-         right_key_column = orders_user_id_column;
+         left_key_reference = users_id_attribute;
+         right_key_reference = orders_user_id_attribute;
        })
     physical
 
@@ -905,8 +907,8 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
                predicate = active;
              };
          right = FullScan { table = "orders" };
-         left_key_column = users_id_column;
-         right_key_column = orders_user_id_column;
+         left_key_reference = users_id_attribute;
+         right_key_reference = orders_user_id_attribute;
        })
     physical
 
@@ -922,14 +924,14 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
     (indexed_join
        ~inner_predicate:
          (Exists { plan = FullScan { table = "orders" }; runs = Once })
-       ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_table:"users" ~outer_key_reference:orders_user_id_attribute
        ~inner_position:`Left
        (FullScan { table = "orders" }))
     physical
 
 let orders_user_id_equals_users_id =
-  expression_compare ~left:(Attribute orders_user_id_column) ~operator:Equal
-    ~right:(Attribute users_id_column)
+  expression_compare ~left:(Attribute orders_user_id_attribute) ~operator:Equal
+    ~right:(Attribute users_id_attribute)
 
 (* [exists(orders | restrict orders.user_id = users.id)], which uses the users
    row, so it runs once per row of users. As an inner predicate it would run
@@ -956,8 +958,8 @@ let hash_join_with_filtered_users predicate : Physical.t =
     {
       left = Filter { input = FullScan { table = "users" }; predicate };
       right = FullScan { table = "orders" };
-      left_key_column = users_id_column;
-      right_key_column = orders_user_id_column;
+      left_key_reference = users_id_attribute;
+      right_key_reference = orders_user_id_attribute;
     }
 
 let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
@@ -993,11 +995,11 @@ let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inne
     physical
 
 let rename qualifier input : Logical.t = Requalify { input; qualifier }
-let u_id_column = qualified_row_attribute_reference ~qualifier:"u" ~name:"id"
+let u_id_attribute = qualified_row_attribute_reference ~qualifier:"u" ~name:"id"
 
 let u_id_equals_orders_user_id =
-  expression_compare ~left:(Attribute u_id_column) ~operator:Equal
-    ~right:(Attribute orders_user_id_column)
+  expression_compare ~left:(Attribute u_id_attribute) ~operator:Equal
+    ~right:(Attribute orders_user_id_attribute)
 
 let test_a_renamed_table_can_be_the_inner () =
   let physical =
@@ -1007,12 +1009,12 @@ let test_a_renamed_table_can_be_the_inner () =
   Alcotest.(check physical_testable)
     "the new name becomes the inner qualifier"
     (indexed_join ~inner_qualifier:"u" ~inner_table:"users"
-       ~outer_key_column:orders_user_id_column ~inner_position:`Left
+       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
        (FullScan { table = "orders" }))
     physical
 
 let test_a_renamed_and_filtered_table_can_be_the_inner () =
-  let u_active = expression_qualified_column ~qualifier:"u" ~name:"active" in
+  let u_active = expression_qualified_attribute ~qualifier:"u" ~name:"active" in
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
       (join_on u_id_equals_orders_user_id
@@ -1022,7 +1024,7 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
   Alcotest.(check physical_testable)
     "the join has both a qualifier and a predicate"
     (indexed_join ~inner_qualifier:"u" ~inner_predicate:u_active
-       ~inner_table:"users" ~outer_key_column:orders_user_id_column
+       ~inner_table:"users" ~outer_key_reference:orders_user_id_attribute
        ~inner_position:`Left
        (FullScan { table = "orders" }))
     physical
@@ -1032,14 +1034,14 @@ let test_a_self_join_uses_the_renamed_side () =
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
       (join_on
-         (expression_compare ~left:(Attribute users_id_column) ~operator:Equal
-            ~right:(Attribute u_id_column))
+         (expression_compare ~left:(Attribute users_id_attribute)
+            ~operator:Equal ~right:(Attribute u_id_attribute))
          users (rename "u" users))
   in
   Alcotest.(check physical_testable)
     "users streams, and u is looked up"
     (indexed_join ~inner_qualifier:"u" ~inner_table:"users"
-       ~outer_key_column:users_id_column ~inner_position:`Right
+       ~outer_key_reference:users_id_attribute ~inner_position:`Right
        (FullScan { table = "users" }))
     physical
 
@@ -1079,8 +1081,8 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
                qualifier = "u";
              };
          right = FullScan { table = "orders" };
-         left_key_column = u_id_column;
-         right_key_column = orders_user_id_column;
+         left_key_reference = u_id_attribute;
+         right_key_reference = orders_user_id_attribute;
        })
     physical
 
@@ -1173,8 +1175,8 @@ let () =
           Alcotest.test_case
             "non-bare-Scan side (Project wrapping a scan) falls back" `Quick
             test_inner_candidate_wrapped_in_project_falls_back;
-          Alcotest.test_case "equality on non-PK columns falls back" `Quick
-            test_equality_on_non_pk_columns_falls_back;
+          Alcotest.test_case "equality on non-PK attributes falls back" `Quick
+            test_equality_on_non_pk_attributes_falls_back;
           Alcotest.test_case "ordering predicate (id < user_id) falls back"
             `Quick test_ordering_predicate_falls_back;
           Alcotest.test_case

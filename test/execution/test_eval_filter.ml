@@ -26,7 +26,9 @@ let evaluate_users_filter predicate =
 let test_filter_equality_on_int64_yields_one_row () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~operator:Equal
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check row_list_testable)
@@ -37,7 +39,9 @@ let test_filter_equality_on_int64_yields_one_row () =
 let test_filter_equality_on_string_yields_one_row () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "name") ~operator:Equal
+      (expression_compare
+         ~left:(expression_attribute "name")
+         ~operator:Equal
          ~right:(expression_literal (Scalar.String "Alice")))
   in
   Alcotest.(check row_list_testable)
@@ -49,7 +53,7 @@ let test_filter_equality_on_bool_yields_active_rows () =
   let rows =
     evaluate_users_filter
       (expression_compare
-         ~left:(expression_column "active")
+         ~left:(expression_attribute "active")
          ~operator:Equal
          ~right:(expression_literal (Scalar.Bool true)))
   in
@@ -58,7 +62,9 @@ let test_filter_equality_on_bool_yields_active_rows () =
 let test_filter_inequality_yields_complement () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 3L)))
   in
   Alcotest.(check int) "four rows with id <> 3" 4 (List.length rows)
@@ -66,7 +72,9 @@ let test_filter_inequality_yields_complement () =
 let test_filter_matches_all_rows () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~operator:NotEqual
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:NotEqual
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
   Alcotest.(check row_list_testable)
@@ -75,16 +83,20 @@ let test_filter_matches_all_rows () =
 let test_filter_matches_zero_rows () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "id") ~operator:Equal
+      (expression_compare
+         ~left:(expression_attribute "id")
+         ~operator:Equal
          ~right:(expression_literal (Scalar.Int64 999L)))
   in
   Alcotest.(check row_list_testable) "no rows" [] rows
 
-let test_filter_column_equals_column_yields_no_rows () =
+let test_filter_attribute_equals_attribute_yields_no_rows () =
   let rows =
     evaluate_users_filter
-      (expression_compare ~left:(expression_column "name") ~operator:Equal
-         ~right:(expression_column "email"))
+      (expression_compare
+         ~left:(expression_attribute "name")
+         ~operator:Equal
+         ~right:(expression_attribute "email"))
   in
   Alcotest.(check row_list_testable) "no rows where name = email" [] rows
 
@@ -99,11 +111,11 @@ let user_has_orders : Plan.Physical.expression =
             predicate =
               expression_compare
                 ~left:
-                  (expression_qualified_column ~qualifier:"orders"
+                  (expression_qualified_attribute ~qualifier:"orders"
                      ~name:"user_id")
                 ~operator:Equal
                 ~right:
-                  (expression_qualified_column ~qualifier:"users" ~name:"id");
+                  (expression_qualified_attribute ~qualifier:"users" ~name:"id");
           }))
 
 let test_filter_exists_keeps_rows_whose_subquery_has_rows () =
@@ -133,11 +145,13 @@ let () =
         ] );
       ( "filter",
         [
-          Alcotest.test_case "equality on int64 column yields the matching row"
-            `Quick test_filter_equality_on_int64_yields_one_row;
-          Alcotest.test_case "equality on string column yields the matching row"
-            `Quick test_filter_equality_on_string_yields_one_row;
-          Alcotest.test_case "equality on bool column yields all active rows"
+          Alcotest.test_case
+            "equality on int64 attribute yields the matching row" `Quick
+            test_filter_equality_on_int64_yields_one_row;
+          Alcotest.test_case
+            "equality on string attribute yields the matching row" `Quick
+            test_filter_equality_on_string_yields_one_row;
+          Alcotest.test_case "equality on bool attribute yields all active rows"
             `Quick test_filter_equality_on_bool_yields_active_rows;
           Alcotest.test_case "inequality yields the complement" `Quick
             test_filter_inequality_yields_complement;
@@ -145,7 +159,8 @@ let () =
             `Quick test_filter_matches_all_rows;
           Alcotest.test_case "predicate that matches no row yields empty" `Quick
             test_filter_matches_zero_rows;
-          Alcotest.test_case "column = column with no matches yields no rows"
-            `Quick test_filter_column_equals_column_yields_no_rows;
+          Alcotest.test_case
+            "attribute = attribute with no matches yields no rows" `Quick
+            test_filter_attribute_equals_attribute_yields_no_rows;
         ] );
     ]

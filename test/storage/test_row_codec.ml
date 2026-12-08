@@ -3,7 +3,7 @@
 open Dovetail_core
 module Storage = Dovetail_storage
 
-(* A kind with an int64 primary key column [id] and three non-PK columns,
+(* A kind with an int64 primary key attribute [id] and three non-PK attributes,
    matching the [users] fixture's shape. *)
 let users_kind : Relation.kind =
   {
@@ -61,7 +61,7 @@ let test_check_key_shape_accepts_a_single_int64_key () =
 let test_check_key_shape_rejects_a_composite_key () =
   Alcotest.check_raises "composite primary key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only single-column primary keys are \
+       "Row_codec.check_key_shape: only single-attribute primary keys are \
         supported") (fun () -> Storage.Row_codec.check_key_shape composite_kind)
 
 let test_check_key_shape_rejects_a_non_int64_key () =
@@ -73,8 +73,9 @@ let test_check_key_shape_rejects_a_non_int64_key () =
   in
   Alcotest.check_raises "string primary key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 primary-key columns are supported")
-    (fun () -> Storage.Row_codec.check_key_shape string_key_kind)
+       "Row_codec.check_key_shape: only int64 primary-key attributes are \
+        supported") (fun () ->
+      Storage.Row_codec.check_key_shape string_key_kind)
 
 let test_check_key_shape_rejects_an_optional_int64_key () =
   let optional_key_kind : Relation.kind =
@@ -85,8 +86,9 @@ let test_check_key_shape_rejects_an_optional_int64_key () =
   in
   Alcotest.check_raises "optional primary key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 primary-key columns are supported")
-    (fun () -> Storage.Row_codec.check_key_shape optional_key_kind)
+       "Row_codec.check_key_shape: only int64 primary-key attributes are \
+        supported") (fun () ->
+      Storage.Row_codec.check_key_shape optional_key_kind)
 
 let test_encode_key_matches_the_key_encode_row_writes () =
   let row : Row.value =

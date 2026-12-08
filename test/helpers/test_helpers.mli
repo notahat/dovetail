@@ -11,8 +11,9 @@
     - Fixture-row constants matching what {!Fixture.populate_if_empty} writes,
       for tests that need to compare query results against a single shared
       expectation.
-    - [Expression.t] constructors ({!expression_column}, {!expression_compare},
-      …) that read close to the expression's source form at the call site.
+    - [Expression.t] constructors ({!expression_attribute},
+      {!expression_compare}, …) that read close to the expression's source form
+      at the call site.
     - Pipeline-integration helpers ({!with_query_result}, {!with_query_failure})
       that run a query through parse / lower / typecheck / translate / eval, so
       end-to-end tests don't have to restate the boilerplate.
@@ -124,12 +125,12 @@ val qualified_row_attribute_reference :
   qualifier:string -> name:string -> Row.attribute_reference
 (** Build a qualified [Row.attribute_reference]. *)
 
-val expression_column : string -> _ Expression.t
-(** An [Expression.t] referring to a bare (unqualified) column. *)
+val expression_attribute : string -> _ Expression.t
+(** An [Expression.t] referring to a bare (unqualified) attribute. *)
 
-val expression_qualified_column :
+val expression_qualified_attribute :
   qualifier:string -> name:string -> _ Expression.t
-(** An [Expression.t] referring to a qualified column. *)
+(** An [Expression.t] referring to a qualified attribute. *)
 
 val expression_literal : Scalar.value -> _ Expression.t
 (** An [Expression.t] wrapping a literal value. *)
@@ -162,12 +163,12 @@ val indexed_join :
   ?inner_qualifier:string ->
   ?inner_predicate:Plan.Physical.expression ->
   inner_table:string ->
-  outer_key_column:Row.attribute_reference ->
+  outer_key_reference:Row.attribute_reference ->
   inner_position:[ `Left | `Right ] ->
   Plan.Physical.t ->
   Plan.Physical.t
 (** [indexed_join ?inner_qualifier ?inner_predicate ~inner_table
-     ~outer_key_column ~inner_position outer] is the
+     ~outer_key_reference ~inner_position outer] is the
     [Plan.Physical.IndexedNestedLoopJoin] with those attributes. Tests build the
     node through this function, so that adding a field to it doesn't mean
     editing all of them. *)
@@ -190,7 +191,7 @@ val noop_catalog : string -> Relation.kind option
 (** A catalog callback that knows about no tables. Use in [Translate]-level unit
     tests whose plans need no table's kind: with it the key-lookup rewrites
     never fire, and [Translate.translate] raises [Failure] on a subquery with
-    outer references or a join whose condition equates two columns. *)
+    outer references or a join whose condition equates two attributes. *)
 
 val make_catalog :
   Storage.Engine.environment ->

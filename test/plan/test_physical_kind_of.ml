@@ -64,12 +64,12 @@ let test_filter_passes_through_input_kind () =
     "Filter preserves the input kind" users_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
-let test_project_narrows_to_named_columns () =
+let test_project_narrows_to_named_attributes () =
   let plan : Physical.t =
     Project
       {
         input = FullScan { table = "users" };
-        columns =
+        attributes =
           Projection.of_references
             [ row_attribute_reference "name"; row_attribute_reference "active" ];
       }
@@ -85,7 +85,7 @@ let test_project_narrows_to_named_columns () =
     }
   in
   Alcotest.(check relation_kind_testable)
-    "Project narrows to the named columns and drops refinements" expected
+    "Project narrows to the named attributes and drops refinements" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_cross_product_concatenates_row_kinds () =
@@ -125,9 +125,9 @@ let test_hash_join_concatenates_row_kinds () =
       {
         left = FullScan { table = "users" };
         right = FullScan { table = "orders" };
-        left_key_column =
+        left_key_reference =
           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
-        right_key_column =
+        right_key_reference =
           qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       }
   in
@@ -141,7 +141,7 @@ let test_hash_join_concatenates_row_kinds () =
 let test_indexed_nested_loop_join_left_puts_inner_first () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
       (FullScan { table = "orders" })
@@ -157,7 +157,7 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
 let test_indexed_nested_loop_join_right_puts_outer_first () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
       (FullScan { table = "orders" })
@@ -173,7 +173,7 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
 let test_indexed_nested_loop_join_renames_only_the_inner () =
   let plan : Physical.t =
     indexed_join ~inner_qualifier:"u" ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
       (FullScan { table = "orders" })
@@ -240,7 +240,7 @@ let test_insert_returns_insert_count_kind () =
     }
   in
   Alcotest.(check relation_kind_testable)
-    "Insert reports a one-column (insert_count : int64) result" expected
+    "Insert reports a one-attribute (insert_count : int64) result" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let create_table_result_kind : Relation.kind =
@@ -258,7 +258,7 @@ let drop_table_result_kind : Relation.kind =
 let test_drop_table_returns_dropped_kind () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
   Alcotest.(check relation_kind_testable)
-    "Drop_table reports a one-column (dropped : string) result"
+    "Drop_table reports a one-attribute (dropped : string) result"
     drop_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -277,7 +277,7 @@ let test_create_table_from_a_type_returns_created_kind () =
       }
   in
   Alcotest.(check relation_kind_testable)
-    "Create_table from a type reports a one-column (created : string) result"
+    "Create_table from a type reports a one-attribute (created : string) result"
     create_table_result_kind
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -326,7 +326,7 @@ let test_requalify_rejects_collision_on_bare_name () =
                     left = FullScan { table = "users" };
                     right = FullScan { table = "orders" };
                   };
-              columns =
+              attributes =
                 Projection.of_references
                   [
                     qualified_row_attribute_reference ~qualifier:"users"
@@ -377,7 +377,7 @@ let test_row_literal_invariant_violation_raises () =
   | _ -> Alcotest.fail "expected Assert_failure but kind_of returned a kind"
   | exception Assert_failure _ -> ()
 
-let test_tables_returns_one_column_name_kind () =
+let test_tables_returns_one_attribute_name_kind () =
   let plan : Physical.t = Tables in
   let expected : Relation.kind =
     {
@@ -386,7 +386,7 @@ let test_tables_returns_one_column_name_kind () =
     }
   in
   Alcotest.(check relation_kind_testable)
-    "Tables reports a one-column (name: string) result kind" expected
+    "Tables reports a one-attribute (name: string) result kind" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let () =
@@ -402,8 +402,8 @@ let () =
             `Quick test_index_lookup_returns_table_kind;
           Alcotest.test_case "Filter preserves the input kind" `Quick
             test_filter_passes_through_input_kind;
-          Alcotest.test_case "Project narrows to the named columns" `Quick
-            test_project_narrows_to_named_columns;
+          Alcotest.test_case "Project narrows to the named attributes" `Quick
+            test_project_narrows_to_named_attributes;
           Alcotest.test_case "CrossProduct concatenates row kinds" `Quick
             test_cross_product_concatenates_row_kinds;
           Alcotest.test_case "NestedLoopJoin concatenates row kinds" `Quick
@@ -423,8 +423,8 @@ let () =
             "Relation_literal returns the kind it was built with" `Quick
             test_relation_literal_returns_declared_kind;
           Alcotest.test_case
-            "Insert reports a one-column (insert_count : int64) result" `Quick
-            test_insert_returns_insert_count_kind;
+            "Insert reports a one-attribute (insert_count : int64) result"
+            `Quick test_insert_returns_insert_count_kind;
           Alcotest.test_case "Type_op raises because its result is a kind"
             `Quick test_type_op_invariant_violation_raises;
           Alcotest.test_case "Expression raises because its result is a scalar"
@@ -437,17 +437,17 @@ let () =
           Alcotest.test_case "Requalify raises on a bare-name collision" `Quick
             test_requalify_rejects_collision_on_bare_name;
           Alcotest.test_case
-            "Drop_table reports a one-column (dropped : string) result" `Quick
-            test_drop_table_returns_dropped_kind;
+            "Drop_table reports a one-attribute (dropped : string) result"
+            `Quick test_drop_table_returns_dropped_kind;
           Alcotest.test_case
-            "Create_table from a type reports a one-column (created : string) \
-             result"
+            "Create_table from a type reports a one-attribute (created : \
+             string) result"
             `Quick test_create_table_from_a_type_returns_created_kind;
           Alcotest.test_case
             "Create_table reports (created : string), not source kind" `Quick
             test_create_table_returns_created_kind_not_source_kind;
           Alcotest.test_case
-            "Tables reports a one-column (name: string) result kind" `Quick
-            test_tables_returns_one_column_name_kind;
+            "Tables reports a one-attribute (name: string) result kind" `Quick
+            test_tables_returns_one_attribute_name_kind;
         ] );
     ]

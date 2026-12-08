@@ -34,7 +34,7 @@ let rec expression_kind ~catalog (expression : Plan.Physical.expression) :
          attribute. *)
       | _ -> assert false)
   (* Typecheck checks a whole query that is an expression with no rows in
-     scope, so no column resolves. *)
+     scope, so no attribute resolves. *)
   | Attribute _ -> assert false
 
 (* TODO(kind-of-uniform): working out a kind is split per rung: scalar via

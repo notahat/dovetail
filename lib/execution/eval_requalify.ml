@@ -6,7 +6,7 @@ let requalified_kind result =
   | Ok kind -> kind
   | Error _ ->
       (* Typecheck rejects a [Requalify] whose input, and a [Create_table]
-         whose columns, repeat a bare name. *)
+         whose attributes, repeat a bare name. *)
       assert false
 
 let requalify_row_kind ~qualifier input_row_kind =

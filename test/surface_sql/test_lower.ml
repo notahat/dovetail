@@ -223,7 +223,7 @@ let test_column_list_lowers_to_project_preserving_order () =
     (Project
        {
          input = Scan { table = "users"; written_as = "from" };
-         columns =
+         attributes =
            Plan.Projection.entries_of_references
              [ attribute_reference "name"; attribute_reference "id" ];
          written_as = "select";
@@ -251,7 +251,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
                predicate = ir_column "active";
                written_as = "where";
              };
-         columns =
+         attributes =
            Plan.Projection.entries_of_references [ attribute_reference "id" ];
          written_as = "select";
        })
@@ -289,7 +289,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
     (Project
        {
          input = Scan { table = "users"; written_as = "from" };
-         columns =
+         attributes =
            Plan.Projection.entries_of_references
              [ qualified_attribute_reference "users" "id" ];
          written_as = "select";
@@ -315,7 +315,7 @@ let test_every_column_of_a_qualifier_lowers_to_every_attribute_of_it () =
     (Project
        {
          input = Scan { table = "users"; written_as = "from" };
-         columns =
+         attributes =
            [
              Every_attribute_of "users";
              Item { reference = attribute_reference "id"; new_name = None };
@@ -344,7 +344,7 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
     (Project
        {
          input = Scan { table = "users"; written_as = "from" };
-         columns =
+         attributes =
            [
              Item
                {

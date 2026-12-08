@@ -22,7 +22,9 @@ let test_scan_requires_read_access () =
 
 let test_restrict_over_scan_requires_read_access () =
   let predicate =
-    expression_compare ~left:(expression_column "id") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "id")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   let plan : Logical.t =
@@ -92,14 +94,16 @@ let users_scan : Logical.t = Scan { table = "users"; written_as = "scan" }
 let orders_scan : Logical.t = Scan { table = "orders"; written_as = "scan" }
 
 let id_equals_three =
-  expression_compare ~left:(expression_column "id") ~operator:Equal
+  expression_compare
+    ~left:(expression_attribute "id")
+    ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let users_id_equals_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+    ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
     ~operator:Equal
-    ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
+    ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
 
 let test_scan_renders_with_table_name () =
   Alcotest.(check string)
@@ -145,19 +149,19 @@ let test_restrict_renders_each_subquery_after_its_input () =
     \      Scan(orders)\n"
     (format_to_string plan)
 
-let test_project_renders_columns_in_order () =
+let test_project_renders_attributes_in_order () =
   let plan : Logical.t =
     Project
       {
         input = users_scan;
-        columns =
+        attributes =
           Projection.entries_of_references
             [ row_attribute_reference "name"; row_attribute_reference "email" ];
         written_as = "project";
       }
   in
   Alcotest.(check string)
-    "Project lists columns comma-separated"
+    "Project lists attributes comma-separated"
     "Project(name, email)\n  Scan(users)\n" (format_to_string plan)
 
 let test_cross_product_renders_both_inputs_indented () =
@@ -169,7 +173,7 @@ let test_cross_product_renders_both_inputs_indented () =
     "CrossProduct lists left then right"
     "CrossProduct\n  Scan(users)\n  Scan(orders)\n" (format_to_string plan)
 
-let test_relation_literal_renders_columns_and_row_count () =
+let test_relation_literal_renders_attributes_and_row_count () =
   let plan : Logical.t =
     Relation_literal
       {
@@ -186,8 +190,8 @@ let test_relation_literal_renders_columns_and_row_count () =
       }
   in
   Alcotest.(check string)
-    "RelationLiteral renders columns and row count on a single line"
-    "RelationLiteral(columns=id, name, rows=1)\n" (format_to_string plan)
+    "RelationLiteral renders attributes and row count on a single line"
+    "RelationLiteral(attributes=id, name, rows=1)\n" (format_to_string plan)
 
 let test_nested_indentation_compounds () =
   (* A Restrict wrapping a CrossProduct: confirms that each level of nesting
@@ -342,7 +346,7 @@ let test_create_table_renders_a_type_source_indented () =
   in
   Alcotest.(check string)
     "CreateTable prints header with its type source indented one level"
-    "CreateTable(users)\n  RelationTypeLiteral(columns=id, name)\n"
+    "CreateTable(users)\n  RelationTypeLiteral(attributes=id, name)\n"
     (format_to_string plan)
 
 let test_create_table_renders_a_relation_source_indented () =
@@ -365,7 +369,7 @@ let test_create_table_renders_a_relation_source_indented () =
   in
   Alcotest.(check string)
     "CreateTable prints header with its relation source indented one level"
-    "CreateTable(users)\n  RelationLiteral(columns=id, rows=1)\n"
+    "CreateTable(users)\n  RelationLiteral(attributes=id, rows=1)\n"
     (format_to_string plan)
 
 let test_insert_renders_header_with_indented_source () =
@@ -387,7 +391,7 @@ let test_insert_renders_header_with_indented_source () =
   in
   Alcotest.(check string)
     "Insert prints Insert(table) with its source indented one level"
-    "Insert(orders)\n  RelationLiteral(columns=id, rows=1)\n"
+    "Insert(orders)\n  RelationLiteral(attributes=id, rows=1)\n"
     (format_to_string plan)
 
 let id_and_name : Dovetail_core.Row.kind =
@@ -409,12 +413,12 @@ let test_type_literals_require_read_access () =
     "row type" true
     (Logical.required_access row_type_literal = `Read)
 
-let test_type_literals_render_their_columns () =
+let test_type_literals_render_their_attributes () =
   Alcotest.(check string)
-    "relation type" "RelationTypeLiteral(columns=id, name)\n"
+    "relation type" "RelationTypeLiteral(attributes=id, name)\n"
     (format_to_string relation_type_literal);
   Alcotest.(check string)
-    "row type" "RowTypeLiteral(columns=id, name)\n"
+    "row type" "RowTypeLiteral(attributes=id, name)\n"
     (format_to_string row_type_literal)
 
 let () =
@@ -458,12 +462,12 @@ let () =
             `Quick test_restrict_renders_predicate_and_indents_input;
           Alcotest.test_case "Restrict renders each subquery after its input"
             `Quick test_restrict_renders_each_subquery_after_its_input;
-          Alcotest.test_case "Project renders columns in order" `Quick
-            test_project_renders_columns_in_order;
+          Alcotest.test_case "Project renders attributes in order" `Quick
+            test_project_renders_attributes_in_order;
           Alcotest.test_case "CrossProduct renders both inputs indented" `Quick
             test_cross_product_renders_both_inputs_indented;
-          Alcotest.test_case "RelationLiteral renders columns and row count"
-            `Quick test_relation_literal_renders_columns_and_row_count;
+          Alcotest.test_case "RelationLiteral renders attributes and row count"
+            `Quick test_relation_literal_renders_attributes_and_row_count;
           Alcotest.test_case "nested indentation compounds across levels" `Quick
             test_nested_indentation_compounds;
           Alcotest.test_case "Insert prints header with indented source" `Quick
@@ -486,7 +490,7 @@ let () =
             `Quick test_create_table_renders_a_relation_source_indented;
           Alcotest.test_case "Tables renders as the bare keyword" `Quick
             test_tables_renders_as_bare_keyword;
-          Alcotest.test_case "type literals render their columns" `Quick
-            test_type_literals_render_their_columns;
+          Alcotest.test_case "type literals render their attributes" `Quick
+            test_type_literals_render_their_attributes;
         ] );
     ]

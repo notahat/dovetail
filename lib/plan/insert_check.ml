@@ -10,86 +10,89 @@ let symmetric_difference ~expected ~actual =
   (missing, extra)
 
 (* Check that no two of [source_row_kind]'s attributes share a bare name, since
-   insert matches columns by bare name. Emits one [Insert_repeated_column]
+   insert matches attributes by bare name. Emits one [Insert_repeated_attribute]
    per repeated name. *)
-let check_repeated_columns ~table_name ~(source_row_kind : Row.kind) :
+let check_repeated_attributes ~table_name ~(source_row_kind : Row.kind) :
     Typecheck_error.t list =
   List.map
-    (fun column -> Insert_repeated_column { table_name; column })
+    (fun attribute -> Insert_repeated_attribute { table_name; attribute })
     (Row.repeated_bare_names source_row_kind)
 
 (* Check that [source_row_kind]'s bare names are a permutation of
-   [target_kind]'s. Emits a single [Insert_column_mismatch] carrying both
+   [target_kind]'s. Emits a single [Insert_attribute_mismatch] carrying both
    halves of the symmetric difference, so the renderer can produce one
    combined message rather than splitting the report into two passes. *)
-let check_columns ~table_name ~(target_kind : Relation.kind)
+let check_attributes ~table_name ~(target_kind : Relation.kind)
     ~(source_row_kind : Row.kind) : Typecheck_error.t list =
-  let target_column_names =
+  let target_attribute_names =
     List.map
       (fun (attribute : Row.attribute) -> attribute.name)
       target_kind.row_kind
   in
-  let source_column_names =
+  let source_attribute_names =
     List.map (fun (attribute : Row.attribute) -> attribute.name) source_row_kind
   in
   let missing, extra =
-    symmetric_difference ~expected:target_column_names
-      ~actual:source_column_names
+    symmetric_difference ~expected:target_attribute_names
+      ~actual:source_attribute_names
   in
   if missing = [] && extra = [] then []
-  else [ Insert_column_mismatch { table_name; missing; extra } ]
+  else [ Insert_attribute_mismatch { table_name; missing; extra } ]
 
-(* What a source supplies for one column: values of a kind, or, from a row
+(* What a source supplies for one attribute: values of a kind, or, from a row
    literal, one value. A row literal's [none] has no kind of its own, so its
-   value is checked against the column instead. *)
+   value is checked against the attribute instead. *)
 type supplied = Values_of_kind of Scalar.kind | Value of Scalar.value
 
-(* The error for supplying [supplied] to [column], of kind [expected], or
+(* The error for supplying [supplied] to [attribute], of kind [expected], or
    [None] when it fits. *)
-let check_supplied ~table_name ~column ~expected supplied =
+let check_supplied ~table_name ~attribute ~expected supplied =
   match supplied with
   | Values_of_kind actual when Scalar.accepts ~expected actual -> None
   | Value value when Scalar.fits ~expected value -> None
   | Value Scalar.None ->
-      Some (Insert_unexpected_none { table_name; column; expected })
+      Some (Insert_unexpected_none { table_name; attribute; expected })
   | Values_of_kind actual ->
-      Some (Insert_kind_mismatch { table_name; column; expected; actual })
+      Some (Insert_kind_mismatch { table_name; attribute; expected; actual })
   | Value value ->
       Some
         (Insert_kind_mismatch
-           { table_name; column; expected; actual = Scalar.kind_of value })
+           { table_name; attribute; expected; actual = Scalar.kind_of value })
 
-(* Check that what [supplied] gives each column, named by bare name, fits
-   the target column with the same bare name. Emits one error per
-   mismatching column, in source row-order.
+(* Check that what [supplied] gives each attribute, named by bare name, fits
+   the target attribute with the same bare name. Emits one error per
+   mismatching attribute, in source row-order.
 
-   Precondition: column names have already agreed via [check_columns], so
+   Precondition: attribute names have already agreed via [check_attributes], so
    every source attribute has a matching target attribute. *)
 let check_value_kinds ~table_name ~(target_kind : Relation.kind)
     (supplied : (string * supplied) list) : Typecheck_error.t list =
   List.filter_map
-    (fun (column, supplied) ->
+    (fun (attribute_name, supplied) ->
       let target_attribute =
         List.find
-          (fun (attribute : Row.attribute) -> attribute.name = column)
+          (fun (attribute : Row.attribute) -> attribute.name = attribute_name)
           target_kind.row_kind
       in
-      check_supplied ~table_name ~column ~expected:target_attribute.kind
-        supplied)
+      check_supplied ~table_name ~attribute:attribute_name
+        ~expected:target_attribute.kind supplied)
     supplied
 
 (* Errors from matching [source_row_kind] against [target_kind] by bare
-   name, qualifiers ignored: repeated bare names first, then the column set,
-   then per-column kinds. Each check runs only when the one before it
+   name, qualifiers ignored: repeated bare names first, then the attribute set,
+   then per-attribute kinds. Each check runs only when the one before it
    passed, since comparing mismatched names produces noise. *)
-let check_source_columns ~table_name ~target_kind ~source_row_kind ~supplied =
-  let repeated_errors = check_repeated_columns ~table_name ~source_row_kind in
+let check_source_attributes ~table_name ~target_kind ~source_row_kind ~supplied
+    =
+  let repeated_errors =
+    check_repeated_attributes ~table_name ~source_row_kind
+  in
   if repeated_errors <> [] then repeated_errors
   else
-    let column_errors =
-      check_columns ~table_name ~target_kind ~source_row_kind
+    let attribute_errors =
+      check_attributes ~table_name ~target_kind ~source_row_kind
     in
-    if column_errors <> [] then column_errors
+    if attribute_errors <> [] then attribute_errors
     else check_value_kinds ~table_name ~target_kind supplied
 
 let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
@@ -112,7 +115,7 @@ let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
                   (attribute.name, Values_of_kind attribute.kind))
                 source_row_kind
         in
-        check_source_columns ~table_name:table ~target_kind ~source_row_kind
+        check_source_attributes ~table_name:table ~target_kind ~source_row_kind
           ~supplied
       in
       match Plan_kind.derive ~catalog source with

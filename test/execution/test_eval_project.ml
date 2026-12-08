@@ -2,7 +2,7 @@
     project/filter combinations, since they exercise projection's interaction
     with filter resolution.
 
-    Attribute-resolution and duplicate-column validation live in
+    Attribute-resolution and duplicate-attribute validation live in
     [Plan.Typecheck]; these tests exercise the happy-path closure behaviour
     against fixture rows. *)
 
@@ -13,27 +13,27 @@ module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
 (* Build a Project wrapping [input_plan] over the users fixture, evaluate
-   it, and return the resulting rows. [column_names] is a list of bare
+   it, and return the resulting rows. [attribute_names] is a list of bare
    names, wrapped into unqualified {!Row.attribute_reference}s -- the test
    bodies don't need qualifiers here. *)
-let evaluate_users_project ~input_plan column_names =
-  let columns =
+let evaluate_users_project ~input_plan attribute_names =
+  let attributes =
     Plan.Projection.of_references
       (List.map
          (fun name : Row.attribute_reference -> { qualifier = None; name })
-         column_names)
+         attribute_names)
   in
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let plan = Plan.Physical.Project { input = input_plan; columns } in
+      let plan = Plan.Physical.Project { input = input_plan; attributes } in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation -> List.of_seq relation.value)))
 
 let users_full_scan = Plan.Physical.FullScan { table = "users" }
 
-let test_project_single_column () =
+let test_project_single_attribute () =
   let rows = evaluate_users_project ~input_plan:users_full_scan [ "name" ] in
   let expected =
     [
@@ -44,9 +44,9 @@ let test_project_single_column () =
       [| Scalar.String "Eve" |];
     ]
   in
-  Alcotest.(check row_list_testable) "five single-column rows" expected rows
+  Alcotest.(check row_list_testable) "five single-attribute rows" expected rows
 
-let test_project_multi_column () =
+let test_project_multi_attribute () =
   let rows =
     evaluate_users_project ~input_plan:users_full_scan [ "name"; "email" ]
   in
@@ -59,9 +59,9 @@ let test_project_multi_column () =
       [| Scalar.String "Eve"; Scalar.String "eve@example.com" |];
     ]
   in
-  Alcotest.(check row_list_testable) "five two-column rows" expected rows
+  Alcotest.(check row_list_testable) "five two-attribute rows" expected rows
 
-let test_project_reorders_columns () =
+let test_project_reorders_attributes () =
   let rows =
     evaluate_users_project ~input_plan:users_full_scan [ "email"; "id" ]
   in
@@ -78,7 +78,7 @@ let test_project_reorders_columns () =
 
 let test_project_then_filter () =
   (* Build Filter(Project(scan, [name; active]), active = true) by hand.
-     Tests that a Filter can read columns from a projected schema. *)
+     Tests that a Filter can read attributes from a projected schema. *)
   with_temp_directory @@ fun dir ->
   with_environment dir @@ fun environment ->
   Fixture.populate_if_empty environment;
@@ -90,7 +90,7 @@ let test_project_then_filter () =
               Plan.Physical.Project
                 {
                   input = users_full_scan;
-                  columns =
+                  attributes =
                     Plan.Projection.of_references
                       [
                         { qualifier = None; name = "name" };
@@ -99,7 +99,7 @@ let test_project_then_filter () =
                 };
             predicate =
               expression_compare
-                ~left:(expression_column "active")
+                ~left:(expression_attribute "active")
                 ~operator:Equal
                 ~right:(expression_literal (Scalar.Bool true));
           }
@@ -124,7 +124,7 @@ let test_filter_then_project () =
         input = users_full_scan;
         predicate =
           expression_compare
-            ~left:(expression_column "active")
+            ~left:(expression_attribute "active")
             ~operator:Equal
             ~right:(expression_literal (Scalar.Bool true));
       }
@@ -144,17 +144,18 @@ let () =
     [
       ( "project",
         [
-          Alcotest.test_case "single column projection yields that column"
-            `Quick test_project_single_column;
-          Alcotest.test_case "multi-column projection yields columns in order"
-            `Quick test_project_multi_column;
-          Alcotest.test_case "projection reorders columns" `Quick
-            test_project_reorders_columns;
+          Alcotest.test_case "single attribute projection yields that attribute"
+            `Quick test_project_single_attribute;
+          Alcotest.test_case
+            "multi-attribute projection yields attributes in order" `Quick
+            test_project_multi_attribute;
+          Alcotest.test_case "projection reorders attributes" `Quick
+            test_project_reorders_attributes;
           Alcotest.test_case
             "project then filter applies the filter to projected rows" `Quick
             test_project_then_filter;
           Alcotest.test_case
-            "filter then project narrows the survivors to the named columns"
+            "filter then project narrows the survivors to the named attributes"
             `Quick test_filter_then_project;
         ] );
     ]

@@ -44,7 +44,7 @@ val eval_read :
     violation ([assert false]).
 
     [plan] must have passed [Plan.Typecheck]. The operators trust it: an unknown
-    table, an unresolved column or a wrong-shaped input is a broken invariant
+    table, an unresolved attribute or a wrong-shaped input is a broken invariant
     ([assert false]), not a recoverable error. Raises [Failure] when an
     [only(...)] subquery doesn't give exactly one row, and when storage is found
     to be corrupt. *)

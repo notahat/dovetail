@@ -1,7 +1,7 @@
 open Dovetail_core
 
-(* TODO(composite-pk): lift the single-column restriction once the binary
-   key encoding handles multi-column keys. The [Relation.split_row] /
+(* TODO(composite-pk): lift the single-attribute restriction once the binary
+   key encoding handles multi-attribute keys. The [Relation.split_row] /
    [Relation.assemble_row] pair already supports composite keys; the
    blocker is here. *)
 
@@ -10,11 +10,11 @@ let check_key_shape (kind : Relation.kind) =
   | [ (_position, { kind = Int64; _ }) ] -> ()
   | [ (_position, { kind = String | Bool | Optional _; _ }) ] ->
       invalid_arg
-        "Row_codec.check_key_shape: only int64 primary-key columns are \
+        "Row_codec.check_key_shape: only int64 primary-key attributes are \
          supported"
   | _ ->
       invalid_arg
-        "Row_codec.check_key_shape: only single-column primary keys are \
+        "Row_codec.check_key_shape: only single-attribute primary keys are \
          supported"
 
 let encode_key = function

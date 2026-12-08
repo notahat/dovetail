@@ -23,7 +23,7 @@ let catalog = function
 
 let scan table : Physical.t = FullScan { table }
 let filter input predicate : Physical.t = Filter { input; predicate }
-let qualified qualifier name = expression_qualified_column ~qualifier ~name
+let qualified qualifier name = expression_qualified_attribute ~qualifier ~name
 
 (* [left = right], for predicates whose only interest is their names. *)
 let equal left right = expression_compare ~left ~operator:Equal ~right
@@ -38,7 +38,7 @@ let check_outer_references label expected plan =
 
 let test_a_bare_name_is_not_an_outer_reference () =
   check_outer_references "no outer references" []
-    (filter (scan "orders") (equal (expression_column "user_id") one))
+    (filter (scan "orders") (equal (expression_attribute "user_id") one))
 
 let test_a_name_for_the_operators_row_is_not_an_outer_reference () =
   check_outer_references "no outer references" []
@@ -67,7 +67,7 @@ let test_an_in_value_can_be_an_outer_reference () =
                 (Project
                    {
                      input = scan "orders";
-                     columns =
+                     attributes =
                        Projection.of_references
                          [
                            qualified_row_attribute_reference ~qualifier:"orders"
@@ -80,7 +80,7 @@ let test_an_in_value_can_be_an_outer_reference () =
    would raise. *)
 let test_a_row_kind_is_only_worked_out_for_a_qualified_name () =
   check_outer_references "no outer references" []
-    (filter (scan "ghost") (equal (expression_column "id") one))
+    (filter (scan "ghost") (equal (expression_attribute "id") one))
 
 let test_a_nested_loop_joins_predicate_sees_both_sides () =
   check_outer_references "only c.id" [ "c.id" ]
@@ -101,9 +101,9 @@ let test_a_hash_join_includes_its_sides_outer_references () =
        {
          left = filter (scan "orders") (equal (qualified "c" "id") one);
          right = scan "users";
-         left_key_column =
+         left_key_reference =
            qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
-         right_key_column =
+         right_key_reference =
            qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
        })
 
@@ -115,7 +115,7 @@ let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
       inner_table = "users";
       inner_qualifier;
       inner_predicate = Some inner_predicate;
-      outer_key_column =
+      outer_key_reference =
         qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       inner_position = `Right;
     }
@@ -146,7 +146,7 @@ let test_a_name_a_project_dropped_is_an_outer_reference () =
        (Project
           {
             input = CrossProduct { left = scan "orders"; right = scan "users" };
-            columns =
+            attributes =
               Projection.of_references
                 [
                   qualified_row_attribute_reference ~qualifier:"orders"

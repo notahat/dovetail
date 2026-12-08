@@ -145,24 +145,24 @@ let attribute_with_kind (reference : Row.attribute_reference) kind :
     Row.attribute =
   { qualifier = reference.qualifier; name = reference.name; kind }
 
-(* The type a relation literal's column gets from its [values], one from
+(* The type a relation literal's attribute gets from its [values], one from
    each row: the type of its first value other than [none], made optional
    when any value is [none]. [None] when every value is [none], so there's
    no type to give. Whether the other values have the same type is checked
    later, by typecheck. *)
-let column_kind_of_values (values : Scalar.value list) : Scalar.kind option =
+let attribute_kind_of_values (values : Scalar.value list) : Scalar.kind option =
   match List.find_opt (fun value -> value <> Scalar.None) values with
   | None -> None
   | Some present ->
       let kind = Scalar.kind_of present in
       if List.mem Scalar.None values then Some (Optional kind) else Some kind
 
-(* The values in the [index]th column of [rows]. *)
-let column_values rows index = List.map (fun row -> List.nth row index) rows
+(* The values in the [index]th attribute of [rows]. *)
+let attribute_values rows index = List.map (fun row -> List.nth row index) rows
 
 (* The relation literal with [rows]. Its attributes are the first row's, in
    that row's order, each with the type its values give, as
-   {!column_kind_of_values} says. Every other row must have the same
+   {!attribute_kind_of_values} says. Every other row must have the same
    attributes, in any order, and its values are put in the first row's
    order. The relation has no key, since nothing marks one. Fails on rows
    with different attributes, a repeated attribute within a row, or an
@@ -175,7 +175,9 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
   | first_row :: _ ->
       let ordered_rows = List.map (values_in_order_of ~first_row) rows in
       let attribute_of_entry index ((reference : Row.attribute_reference), _) =
-        match column_kind_of_values (column_values ordered_rows index) with
+        match
+          attribute_kind_of_values (attribute_values ordered_rows index)
+        with
         | Some kind -> attribute_with_kind reference kind
         | None ->
             failwith
@@ -194,19 +196,19 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
           rows = ordered_rows;
         }
 
-(* The refinements for a relation whose key is [key_attributes], the
+(* The refinements for a relation whose key is [key_references], the
    attributes marked [key]: none when no attribute is marked.
 
    TODO(composite-pk): several marked attributes make one composite key, to
    match how the printer marks one. The design has no syntax for a composite
    key. *)
-let key_refinements (key_attributes : Row.attribute_reference list) :
+let key_refinements (key_references : Row.attribute_reference list) :
     Relation.refinement list =
-  match key_attributes with [] -> [] | _ -> [ Primary_key key_attributes ]
+  match key_references with [] -> [] | _ -> [ Primary_key key_references ]
 
 (* The attribute of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type
-   its values in [rows] give, as {!column_kind_of_values} says. Fails when
+   its values in [rows] give, as {!attribute_kind_of_values} says. Fails when
    neither gives one: an empty relation with an untyped attribute, or one
    whose every value is [none]. *)
 let positional_attribute_with_kind ~rows index
@@ -223,7 +225,7 @@ let positional_attribute_with_kind ~rows index
              "relation literal: an empty relation needs a type for %s"
              attribute_name)
     | None, _ :: _ -> (
-        match column_kind_of_values (column_values rows index) with
+        match attribute_kind_of_values (attribute_values rows index) with
         | Some kind -> kind
         | None ->
             failwith
@@ -426,7 +428,7 @@ and lower_project ~function_name arguments : Plan.Logical.t =
       Project
         {
           input = lower_relation ~context:function_name input;
-          columns =
+          attributes =
             List.map
               (fun attribute : Plan.Projection.entry ->
                 Item (lower_projection_item ~function_name attribute))

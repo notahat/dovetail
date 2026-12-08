@@ -58,21 +58,21 @@ let rec eval_in :
         ~predicate continue
   | FullScan { table } ->
       Eval_full_scan.evaluate context ~table_name:table continue
-  | HashJoin { left; right; left_key_column; right_key_column } ->
+  | HashJoin { left; right; left_key_reference; right_key_reference } ->
       Eval_hash_join.evaluate ~eval_relation context ~left ~right
-        ~left_key_column ~right_key_column continue
+        ~left_key_reference ~right_key_reference continue
   | IndexedNestedLoopJoin
       {
         outer;
         inner_table;
         inner_qualifier;
         inner_predicate;
-        outer_key_column;
+        outer_key_reference;
         inner_position;
       } ->
       Eval_indexed_nested_loop_join.evaluate ~eval_relation ~eval_subquery
         context ~outer ~inner_table_name:inner_table ~inner_qualifier
-        ~inner_predicate ~outer_key_column ~inner_position continue
+        ~inner_predicate ~outer_key_reference ~inner_position continue
   | IndexLookup { table; key } ->
       Eval_index_lookup.evaluate context ~table_name:table ~key continue
   | Insert { table; source } ->
@@ -82,8 +82,8 @@ let rec eval_in :
   | NestedLoopJoin { left; right; predicate } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate:(Some predicate) continue
-  | Project { input; columns } ->
-      Eval_project.evaluate ~eval_relation context ~input ~columns continue
+  | Project { input; attributes } ->
+      Eval_project.evaluate ~eval_relation context ~input ~attributes continue
   | Relation_literal { kind; rows } ->
       Eval_relation_literal.evaluate ~kind ~rows continue
   | Relation_type_literal kind -> continue (Term.Relation_kind kind)

@@ -10,7 +10,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Build a [Relation.kind] mirroring the source row's columns: each attribute's
+(* Build a [Relation.kind] mirroring the source row's attributes: each attribute's
    scalar kind comes from the value's runtime constructor, matching what
    Lower produces for a typed relation literal. *)
 let kind_from_pairs pairs : Relation.kind =
@@ -26,7 +26,7 @@ let kind_from_pairs pairs : Relation.kind =
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
    with the same target schema as [insert_mutation], but with [qualifier]
    stamped onto each source attribute. Lets a test check that the sink matches
-   columns by bare name without going through a scan or a join. *)
+   attributes by bare name without going through a scan or a join. *)
 let insert_mutation_qualified ~table ~qualifier ~pairs : Plan.Physical.t =
   let kind : Relation.kind =
     {
@@ -43,24 +43,24 @@ let insert_mutation_qualified ~table ~qualifier ~pairs : Plan.Physical.t =
 
 (* Build a [Physical.Insert] sourced from a multi-row literal in target
    schema order, so the count-reporting tests can vary the source size.
-   [column_kinds] declares the literal's kind; every row in [rows] has the
+   [attribute_kinds] declares the literal's kind; every row in [rows] has the
    same arity and per-position kinds. *)
-let insert_mutation_multi ~table ~column_kinds ~rows : Plan.Physical.t =
+let insert_mutation_multi ~table ~attribute_kinds ~rows : Plan.Physical.t =
   let kind : Relation.kind =
     {
       row_kind =
         List.map
           (fun (name, scalar_kind) : Row.attribute ->
             { name; kind = scalar_kind; qualifier = None })
-          column_kinds;
+          attribute_kinds;
       refinements = [];
     }
   in
   Insert { table; source = Relation_literal { kind; rows } }
 
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
-   with the given column/value pairs. The pairs are in target schema order;
-   this keeps the tests focused on the sink itself and not on column
+   with the given attribute/value pairs. The pairs are in target schema order;
+   this keeps the tests focused on the sink itself and not on attribute
    reordering (Translate-level permutation validation lets the sink trust
    its input). *)
 let insert_mutation ~table ~pairs : Plan.Physical.t =
@@ -84,7 +84,7 @@ let test_insert_writes_row_and_reports_one_affected () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
-               "result kind has one insert_count column" [ "insert_count" ]
+               "result kind has one insert_count attribute" [ "insert_count" ]
                (List.map
                   (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
@@ -123,7 +123,7 @@ let test_insert_three_rows_reports_count_of_three () =
   with_fixture_environment @@ fun environment ->
   let mutation =
     insert_mutation_multi ~table:"orders"
-      ~column_kinds:
+      ~attribute_kinds:
         [
           ("id", Int64);
           ("user_id", Int64);
@@ -241,7 +241,7 @@ let test_insert_writes_a_row_source () =
         (Plan.Physical.IndexLookup { table = "orders"; key = 9L })
         (expect_relation (fun relation ->
              Alcotest.(check row_list_testable)
-               "the row is stored in the target's column order"
+               "the row is stored in the target's attribute order"
                [
                  [|
                    Scalar.Int64 9L;
@@ -265,7 +265,8 @@ let test_insert_reads_its_source_before_writing () =
               predicate =
                 expression_compare
                   ~left:
-                    (expression_qualified_column ~qualifier:"orders" ~name:"id")
+                    (expression_qualified_attribute ~qualifier:"orders"
+                       ~name:"id")
                   ~operator:Equal
                   ~right:(expression_literal (Scalar.Int64 100L));
             }))

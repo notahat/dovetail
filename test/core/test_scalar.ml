@@ -134,22 +134,22 @@ let test_comparable_rejects_optional_of_another_kind () =
 
 let test_fits_takes_none_where_optional_is_expected () =
   Alcotest.(check bool)
-    "none in a string? column" true
+    "none in a string? attribute" true
     (Scalar.fits ~expected:(Scalar.Optional Scalar.String) Scalar.None)
 
 let test_fits_rejects_none_where_present_is_expected () =
   Alcotest.(check bool)
-    "none in a string column" false
+    "none in a string attribute" false
     (Scalar.fits ~expected:Scalar.String Scalar.None)
 
 let test_fits_takes_a_present_value_where_optional_is_expected () =
   Alcotest.(check bool)
-    "a string in a string? column" true
+    "a string in a string? attribute" true
     (Scalar.fits ~expected:(Scalar.Optional Scalar.String) (Scalar.String "x"))
 
 let test_fits_rejects_a_value_of_another_kind () =
   Alcotest.(check bool)
-    "an int64 in a string? column" false
+    "an int64 in a string? attribute" false
     (Scalar.fits ~expected:(Scalar.Optional Scalar.String) (Scalar.Int64 1L))
 
 let () =

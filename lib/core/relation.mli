@@ -41,17 +41,17 @@ type 'tag t = {
     row shape and refinements, plus a lazy sequence of rows in that shape. *)
 
 val primary_key_references : kind -> Row.attribute_reference list
-(** [primary_key_references kind] returns references to the primary-key columns
-    from [kind]'s refinements, in declared order, or the empty list when no
-    [Primary_key] refinement is present. Unlike {!primary_key_fields}, it
-    doesn't need the columns to exist. *)
+(** [primary_key_references kind] returns references to the primary-key
+    attributes from [kind]'s refinements, in declared order, or the empty list
+    when no [Primary_key] refinement is present. Unlike {!primary_key_fields},
+    it doesn't need the attributes to exist. *)
 
 val primary_key_fields : kind -> (int * Row.attribute) list
 (** [primary_key_fields kind] returns the attributes that make up [kind]'s
     primary key, in declared order, each with its zero-based position in the
     row. Empty when [kind] has no key.
 
-    Pre: every key column is one of [kind]'s attributes, which typechecking a
+    Pre: every key attribute is one of [kind]'s attributes, which typechecking a
     plan guarantees. A violation fails with [assert false]. *)
 
 val requalify_kind : qualifier:string -> kind -> (kind, string) result
@@ -68,10 +68,10 @@ val concatenated_kind : Row.kind -> Row.kind -> kind
 
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(primary_key_values, non_primary_key_values)],
-    where [primary_key_values] are the values at the primary-key columns (in
+    where [primary_key_values] are the values at the primary-key attributes (in
     primary-key order) and [non_primary_key_values] are the values at the
-    remaining columns (in attribute order). Raises [Invalid_argument] if [row]
-    does not have the right length for [kind]. *)
+    remaining attributes (in attribute order). Raises [Invalid_argument] if
+    [row] does not have the right length for [kind]. *)
 
 val assemble_row :
   kind ->

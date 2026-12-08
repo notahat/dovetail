@@ -33,8 +33,8 @@ type t =
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)]. {!Eval} reads it once, outside any row,
           and hands its value down the pipe as a {!Term.Scalar_value}. Typecheck
-          has checked it with no rows in scope, so it holds no column. Sits at a
-          plan's root only; {!kind_of} must not be called on it, since the
+          has checked it with no rows in scope, so it holds no attribute. Sits
+          at a plan's root only; {!kind_of} must not be called on it, since the
           operator's result is a scalar value, not a relation. The [Type_op]
           evaluator handles an [Expression] input specially, working out its
           {!Scalar.kind} without reading it. *)
@@ -48,36 +48,36 @@ type t =
   | HashJoin of {
       left : t;
       right : t;
-      left_key_column : Row.attribute_reference;
-      right_key_column : Row.attribute_reference;
+      left_key_reference : Row.attribute_reference;
+      right_key_reference : Row.attribute_reference;
     }
-      (** [HashJoin { left; right; left_key_column; right_key_column }] yields
-          every (left, right) row pair whose values at the two key columns are
-          equal. [left_key_column] names a column of [left]'s own attributes,
-          and [right_key_column] one of [right]'s, never a column of an
-          enclosing row. {!Typecheck} has made the two columns the same kind.
-          Kind construction matches [NestedLoopJoin]: [left]'s attributes
-          followed by [right]'s, qualifiers preserved, [primary_key] empty. Rows
-          come out in the nested loop's order: each left row's matches, in
-          [right]'s order.
+      (** [HashJoin { left; right; left_key_reference; right_key_reference }]
+          yields every (left, right) row pair whose values at the two key
+          attributes are equal. [left_key_reference] names an attribute of
+          [left]'s own attributes, and [right_key_reference] one of [right]'s,
+          never an attribute of an enclosing row. {!Typecheck} has made the two
+          attributes the same kind. Kind construction matches [NestedLoopJoin]:
+          [left]'s attributes followed by [right]'s, qualifiers preserved,
+          [primary_key] empty. Rows come out in the nested loop's order: each
+          left row's matches, in [right]'s order.
 
-          {!Eval} reads [right] into a hash table keyed on [right_key_column],
-          then streams [left] and looks up each left row's key, so it considers
-          only the pairs whose keys are equal. *)
+          {!Eval} reads [right] into a hash table keyed on
+          [right_key_reference], then streams [left] and looks up each left
+          row's key, so it considers only the pairs whose keys are equal. *)
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      outer_key_column : Row.attribute_reference;
+      outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
       (** [IndexedNestedLoopJoin { outer; inner_table; inner_qualifier;
-           inner_predicate; outer_key_column; inner_position }] streams [outer]
-          and probes [inner_table]'s storage subDB once per outer row by the
-          value at [outer_key_column], joining on the inner's primary key.
-          Per-row cost is O(log |inner|) rather than the O(|inner|) of a plain
-          nested-loop join.
+           inner_predicate; outer_key_reference; inner_position }] streams
+          [outer] and probes [inner_table]'s storage subDB once per outer row by
+          the value at [outer_key_reference], joining on the inner's primary
+          key. Per-row cost is O(log |inner|) rather than the O(|inner|) of a
+          plain nested-loop join.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
           inner's attributes, as [Requalify] does, both in the join's result and
@@ -89,10 +89,10 @@ type t =
           names resolve in the inner row alone, then in any enclosing rows,
           never in the outer row. That's why it can't be a [Filter] above the
           join: there, a bare name could be ambiguous, and a name meant for an
-          enclosing row could match a column of [outer].
+          enclosing row could match an attribute of [outer].
 
-          [outer_key_column] names a column in [outer]'s schema; its per-row
-          value is the key passed to [Storage.Table.lookup]. Its kind is
+          [outer_key_reference] names an attribute in [outer]'s schema; its
+          per-row value is the key passed to [Storage.Table.lookup]. Its kind is
           [Int64], the inner's PK kind, because {!Typecheck} makes the two sides
           of the join's equality agree. An outer row whose probe misses is
           dropped.
@@ -101,7 +101,7 @@ type t =
           [CrossProduct]: [`Left] produces
           [inner.attributes @ outer.attributes], [`Right] produces
           [outer.attributes @ inner.attributes]. The tag exists so the indexed
-          rewrite doesn't silently reorder a query's output columns when the
+          rewrite doesn't silently reorder a query's output attributes when the
           optimisation flips outer and inner -- optimisations are observable in
           the plan and in performance, not in the result shape.
 
@@ -114,7 +114,7 @@ type t =
           Always cheaper than a [FullScan] when the predicate fixes the primary
           key.
 
-          The [key] field is [int64] because only a single-column [Int64]
+          The [key] field is [int64] because only a single-attribute [Int64]
           primary key can be looked up. TODO(composite-pk): widen it to
           [Scalar.value] when other keys can be. *)
   | Insert of { table : string; source : t }
@@ -134,11 +134,11 @@ type t =
           Per-pair work is the same as [Filter (CrossProduct ...)]. {!Translate}
           emits it for a join that can be neither an [IndexedNestedLoopJoin] nor
           a [HashJoin]. *)
-  | Project of { input : t; columns : Projection.t }
-      (** [Project { input; columns }] yields the rows from [input] narrowed to
-          the named [columns], in the order given. The output keeps the input's
-          primary key when every key column is among [columns], and has none
-          otherwise; see {!Projection.result_kind}. *)
+  | Project of { input : t; attributes : Projection.t }
+      (** [Project { input; attributes }] yields the rows from [input] narrowed
+          to the named [attributes], in the order given. The output keeps the
+          input's primary key when every key attribute is among [attributes],
+          and has none otherwise; see {!Projection.result_kind}. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] yields a relation whose row kind is
           declared up front. Each row in [rows] is a list of values in the order
@@ -154,13 +154,13 @@ type t =
       attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
       (** [Row_literal { attribute_values }] yields the literal row directly —
-          no storage, no cursors. Each entry pairs a column reference (qualified
-          [qualifier.name] or bare [name]) with its value. {!Eval} assembles a
-          {!Row.t} from [attribute_values] and hands it down the pipe as a
-          {!Term.Row_value}; the row's attribute kinds come from the values'
-          scalar kinds, and the qualifiers come from the references. Sits at a
-          plan's root only; {!kind_of} must not be called on it, since the
-          operator's result is a row value, not a relation. The [Type_op]
+          no storage, no cursors. Each entry pairs an attribute reference
+          (qualified [qualifier.name] or bare [name]) with its value. {!Eval}
+          assembles a {!Row.t} from [attribute_values] and hands it down the
+          pipe as a {!Term.Row_value}; the row's attribute kinds come from the
+          values' scalar kinds, and the qualifiers come from the references.
+          Sits at a plan's root only; {!kind_of} must not be called on it, since
+          the operator's result is a row value, not a relation. The [Type_op]
           evaluator handles a [Row_literal] input specially, computing the
           corresponding {!Row.kind} directly. *)
   | Row_type_literal of Row.kind
@@ -168,10 +168,10 @@ type t =
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
           root only. *)
   | Tables
-      (** [Tables] yields a one-column [(name: string)] relation listing every
-          table in the database, in catalog cursor order. {!kind_of} reports the
-          static result kind, so [tables | type] falls out of the default
-          dispatch in [Eval_type_op.evaluate]. *)
+      (** [Tables] yields a one-attribute [(name: string)] relation listing
+          every table in the database, in catalog cursor order. {!kind_of}
+          reports the static result kind, so [tables | type] falls out of the
+          default dispatch in [Eval_type_op.evaluate]. *)
   | Type_op of { input : t }
       (** [Type_op { input }] yields [input]'s kind rather than its value: a
           scalar kind for an [Expression], a row kind for a row literal
@@ -238,11 +238,11 @@ val format : Format.formatter -> t -> unit
     one operator per line, with each operator's inputs indented two spaces
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses ([FullScan(table)],
-    [Filter(predicate)], [Project(columns)], [IndexLookup(table, key=KEY)],
+    [Filter(predicate)], [Project(attributes)], [IndexLookup(table, key=KEY)],
     [NestedLoopJoin(predicate)], [HashJoin(left_key=..., right_key=...)],
     [IndexedNestedLoopJoin(inner=..., outer_key=..., inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
-    [RelationLiteral(columns=..., rows=N)], [Insert(table)]). Operators with no
-    parameters, such as [CrossProduct], [Tables] and [Type], render bare. The
+    [RelationLiteral(attributes=..., rows=N)], [Insert(table)]). Operators with
+    no parameters, such as [CrossProduct], [Tables] and [Type], render bare. The
     output is for EXPLAIN-style debug printing -- the [--show-physical] flag on
     the binary is the primary consumer. *)

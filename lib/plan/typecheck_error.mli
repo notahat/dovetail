@@ -9,51 +9,52 @@
 open Dovetail_core
 
 type t =
-  | Insert_column_mismatch of {
+  | Insert_attribute_mismatch of {
       table_name : string;
       missing : string list;
       extra : string list;
     }
-      (** The source of an [Insert] has a different column set than the target
-          table. [missing] names the target's columns absent from the source, in
-          target row-order; [extra] names the source's columns absent from the
-          target, in source row-order. At least one of the two is non-empty. *)
+      (** The source of an [Insert] has a different attribute set than the
+          target table. [missing] names the target's attributes absent from the
+          source, in target row-order; [extra] names the source's attributes
+          absent from the target, in source row-order. At least one of the two
+          is non-empty. *)
   | Insert_kind_mismatch of {
       table_name : string;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
-      (** A column of an [Insert]'s source has a scalar kind different from the
-          target column with the same name. One error per mismatching column;
-          emitted in source row-order. Only fires once [Insert_column_mismatch]
-          has not, so [column] is guaranteed to name a column present in both
-          source and target. *)
+      (** An attribute of an [Insert]'s source has a scalar kind different from
+          the target attribute with the same name. One error per mismatching
+          attribute; emitted in source row-order. Only fires once
+          [Insert_attribute_mismatch] has not, so [attribute] is guaranteed to
+          name an attribute present in both source and target. *)
   | Insert_unexpected_none of {
       table_name : string;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
     }
-      (** A row literal inserted into [table_name] gives [none] for [column],
+      (** A row literal inserted into [table_name] gives [none] for [attribute],
           whose kind [expected] isn't optional. *)
-  | Insert_repeated_column of { table_name : string; column : string }
-      (** The source of an [Insert] has two columns with the bare name [column],
-          such as [users.id] and [orders.id] from a join. Insert matches columns
-          by bare name, so it can't tell which one to write. One error per
-          repeated name. The column-set and kind checks don't run when this
-          fires. *)
-  | Unresolved_column of {
+  | Insert_repeated_attribute of { table_name : string; attribute : string }
+      (** The source of an [Insert] has two attributes with the bare name
+          [attribute], such as [users.id] and [orders.id] from a join. Insert
+          matches attributes by bare name, so it can't tell which one to write.
+          One error per repeated name. The attribute-set and kind checks don't
+          run when this fires. *)
+  | Unresolved_attribute of {
       attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
       operator : string;
     }
-      (** A column reference in an operator's expression or projection does not
-          resolve, by {!Row.find_in_scope}, to exactly one attribute of [scope]:
-          the operator's input row kind, followed by any enclosing rows,
-          innermost first. Covers unknown columns (no match), ambiguous bare
-          references (more than one match across qualifiers), and bare names
-          found only in an enclosing row; the renderer distinguishes them by
-          resolving [attribute_reference] against [scope] again. [operator]
+      (** An attribute reference in an operator's expression or projection does
+          not resolve, by {!Row.find_in_scope}, to exactly one attribute of
+          [scope]: the operator's input row kind, followed by any enclosing
+          rows, innermost first. Covers unknown attributes (no match), ambiguous
+          bare references (more than one match across qualifiers), and bare
+          names found only in an enclosing row; the renderer distinguishes them
+          by resolving [attribute_reference] against [scope] again. [operator]
           names the user-facing operator the reference appears in (for example
           ["restrict"], ["project"]); the renderer uses it as the error prefix.
       *)
@@ -90,8 +91,8 @@ type t =
       (** [value ?? default], where [default]'s kind doesn't fit [value]'s
           optional kind: it must be the same kind, or that kind made optional.
       *)
-  | Row_literal_none_needs_a_type of { column : string }
-      (** A row literal gives [none] for [column] somewhere other than the
+  | Row_literal_none_needs_a_type of { attribute : string }
+      (** A row literal gives [none] for [attribute] somewhere other than the
           source of an insert, the only place that gives it a kind. *)
   | Compare_kind_mismatch of {
       operator : string;
@@ -143,7 +144,7 @@ type t =
   | Create_table_already_exists of { table_name : string }
       (** A [Create_table] names a table that already exists in the catalog
           snapshot. Reported alongside any errors in the new table's kind. *)
-  | Projection_repeated_column of {
+  | Projection_repeated_attribute of {
       operator : string;
       attribute_reference : Row.attribute_reference;
     }
@@ -161,76 +162,88 @@ type t =
           [<operator>: <qualifier>.* matches no attribute]. *)
   | Relation_literal_unexpected_none of {
       row_index : int;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
     }
-      (** A cell in a [Relation_literal] row is [none], but its column's kind
+      (** A cell in a [Relation_literal] row is [none], but its attribute's kind
           [expected] isn't optional. [row_index] is zero-based, as for
           [Relation_literal_kind_mismatch]. *)
   | Relation_literal_kind_mismatch of {
       row_index : int;
-      column : string;
+      attribute : string;
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
       (** A cell in a [Relation_literal] row has a scalar kind different from
-          the declared kind's column at the same position. [row_index] is the
-          row's zero-based index in source order; [column] is the column name
-          taken from the declared kind. One error per mismatching cell. Lower
-          still raises on name-mismatch and missing-/extra-attribute structural
-          problems before this check fires, so [column] always names a real
-          declared column. *)
-  | Relation_literal_unknown_key_column of { column : string }
-      (** A [Relation_literal]'s declared key names [column], which isn't one of
-          its declared columns. *)
+          the declared kind's attribute at the same position. [row_index] is the
+          row's zero-based index in source order; [attribute] is the attribute
+          name taken from the declared kind. One error per mismatching cell.
+          Lower still raises on name-mismatch and missing-/extra-attribute
+          structural problems before this check fires, so [attribute] always
+          names a real declared attribute. *)
+  | Relation_literal_unknown_key_attribute of { attribute : string }
+      (** A [Relation_literal]'s declared key names [attribute], which isn't one
+          of its declared attributes. *)
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
-      (** Two rows of a [Relation_literal] have the same key: each key column
+      (** Two rows of a [Relation_literal] have the same key: each key attribute
           paired with the shared value, in key order. One error per repeated key
           value, however many rows share it. Not checked when the key names an
-          unknown column. *)
+          unknown attribute. *)
   | Create_table_no_attributes of { table_name : string }
       (** The kind a create gives its new table, declared or taken from a seed
-          source, has no columns. The user typed a type expression like
+          source, has no attributes. The user typed a type expression like
           [() | create table foo]; the renderer turns this into
           [create: "foo": attribute list is empty]. *)
-  | Create_table_repeated_column of { table_name : string; column : string }
-      (** Two of the new table's columns share the bare name [column], whatever
-          their qualifiers, as in a join of two tables that both have an [id].
-          The new table qualifies every column with its own name, so they would
-          collide. One error per repeated name. *)
+  | Create_table_repeated_attribute of {
+      table_name : string;
+      attribute : string;
+    }
+      (** Two of the new table's attributes share the bare name [attribute],
+          whatever their qualifiers, as in a join of two tables that both have
+          an [id]. The new table qualifies every attribute with its own name, so
+          they would collide. One error per repeated name. *)
   | Create_table_no_key of { table_name : string }
       (** The new table's kind has no key. Either no [Primary_key] refinement is
-          present, or one is present but carries an empty column list. *)
+          present, or one is present but carries an empty attribute list. *)
   | Create_table_row_type_source of { table_name : string }
       (** A [Create_table]'s source is a row type, which can't carry a key. The
           renderer suggests wrapping it in [[ ]] to make a relation type. *)
-  | Create_table_composite_key of { table_name : string; columns : string list }
-      (** The new table's key has more than one column, listed in key order.
-          Storage keys a table by a single column. *)
+  | Create_table_composite_key of {
+      table_name : string;
+      attributes : string list;
+    }
+      (** The new table's key has more than one attribute, listed in key order.
+          Storage keys a table by a single attribute. *)
   | Create_table_unsupported_key_kind of {
       table_name : string;
-      column : string;
+      attribute : string;
       kind : Scalar.kind;
     }
-      (** The new table's single key column [column] has a kind other than
+      (** The new table's single key attribute [attribute] has a kind other than
           [Int64], the only kind storage can key a table by. An optional kind is
           reported as {!Create_table_optional_key} instead. *)
   | Create_table_optional_key of {
       table_name : string;
-      column : string;
+      attribute : string;
       kind : Scalar.kind;
     }
-      (** The new table's key column [column] has the optional kind [kind].
-          Storage can't key a row by a value that may be missing. *)
-  | Create_table_unknown_key_column of { table_name : string; column : string }
-      (** The new table's primary-key refinement names a column that does not
-          appear in its attribute list. [column] is the offending name. One
-          error per unknown column, in primary-key order. *)
-  | Create_table_repeated_key_column of { table_name : string; column : string }
-      (** The new table's primary-key refinement names the same column twice.
-          [column] is the duplicated name. One error per duplicate occurrence
+      (** The new table's key attribute [attribute] has the optional kind
+          [kind]. Storage can't key a row by a value that may be missing. *)
+  | Create_table_unknown_key_attribute of {
+      table_name : string;
+      attribute : string;
+    }
+      (** The new table's primary-key refinement names an attribute that does
+          not appear in its attribute list. [attribute] is the offending name.
+          One error per unknown attribute, in primary-key order. *)
+  | Create_table_repeated_key_attribute of {
+      table_name : string;
+      attribute : string;
+    }
+      (** The new table's primary-key refinement names the same attribute twice.
+          [attribute] is the duplicated name. One error per duplicate occurrence
           beyond the first. *)
   | Requalify_input_wrong_rung of {
       qualifier : string;
@@ -241,10 +254,10 @@ type t =
           best-effort rung classification of the input subtree. The renderer
           turns it into [as: "q": expected a relation or row, got <actual>],
           naming the [as q] the user wrote. *)
-  | Requalify_repeated_column of { qualifier : string; column : string }
+  | Requalify_repeated_attribute of { qualifier : string; attribute : string }
       (** A [Requalify] operator's input has two attributes with the bare name
-          [column], which would collide once both take [qualifier]. Emitted once
-          per repeated name, and rendered with the same prefix as
+          [attribute], which would collide once both take [qualifier]. Emitted
+          once per repeated name, and rendered with the same prefix as
           [Requalify_input_wrong_rung], as in
           [as: "q": two attributes named "id"; project or rename one]. *)
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
@@ -257,10 +270,10 @@ type t =
       (** A relational operator's input is not a relation: a [Restrict]'s or a
           [Project]'s input, or either side of a [CrossProduct]. [operator] is
           the operator's [written_as]. A restrict's or project's own checks are
-          skipped then, since a non-relation input has no columns to check them
-          against. A cross product reports each such side, left first; a [join]
-          lowers to a [Restrict] over a [CrossProduct], so a non-relation piped
-          into [join] reports this too. The renderer turns it into
+          skipped then, since a non-relation input has no attributes to check
+          them against. A cross product reports each such side, left first; a
+          [join] lowers to a [Restrict] over a [CrossProduct], so a non-relation
+          piped into [join] reports this too. The renderer turns it into
           [<operator>: expected a relation, got <actual>]. For a row, it adds a
           hint to wrap it in [[ ]], as it does for every error below that
           expects a relation. *)
@@ -291,11 +304,14 @@ type t =
           attribute, named [attribute]. The renderer turns it into
           [in: can't look for <value> (<value_kind>) among <attribute>
            (<attribute_kind>)]. *)
-  | Cross_product_shared_columns of { operator : string; columns : string list }
-      (** A [CrossProduct]'s two inputs share columns: the same qualifier and
+  | Cross_product_shared_attributes of {
+      operator : string;
+      attributes : string list;
+    }
+      (** A [CrossProduct]'s two inputs share attributes: the same qualifier and
           name on both sides, as in a table crossed with itself. The result
-          would have columns no reference could tell apart. [operator] is the
-          cross product's [written_as]. [columns] holds each shared column
+          would have attributes no reference could tell apart. [operator] is the
+          cross product's [written_as]. [attributes] holds each shared attribute
           formatted as [qualifier.name], in the right input's order. The
           renderer turns it into
           [<operator>: both sides have "users.id", ...; use `as` to give one

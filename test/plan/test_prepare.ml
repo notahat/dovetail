@@ -34,7 +34,9 @@ let test_translates_a_valid_plan () =
 
 let test_reads_table_kinds_from_the_catalog () =
   let id_is_one =
-    expression_compare ~left:(expression_column "id") ~operator:Equal
+    expression_compare
+      ~left:(expression_attribute "id")
+      ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   expect_physical_plan "a key equality becomes a key lookup"

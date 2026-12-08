@@ -19,21 +19,21 @@ val evaluate :
   inner_table_name:string ->
   inner_qualifier:string option ->
   inner_predicate:Plan.Physical.expression option ->
-  outer_key_column:Row.attribute_reference ->
+  outer_key_reference:Row.attribute_reference ->
   inner_position:[ `Left | `Right ] ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval_relation ~eval_subquery context ~outer ~inner_table_name
-     ~inner_qualifier ~inner_predicate ~outer_key_column ~inner_position
+     ~inner_qualifier ~inner_predicate ~outer_key_reference ~inner_position
      continue] streams [outer] and probes [inner_table_name] by each outer row's
-    value at [outer_key_column], adding each probe to the context's work counts.
-    A hit yields one combined row, unless [inner_predicate] rejects the inner
-    row; a rejected row or a miss drops the outer row. The predicate's names
-    resolve in the inner row, then in the context's enclosing rows, never in the
-    outer row. A rejected row still counts as a probe. [inner_qualifier]
+    value at [outer_key_reference], adding each probe to the context's work
+    counts. A hit yields one combined row, unless [inner_predicate] rejects the
+    inner row; a rejected row or a miss drops the outer row. The predicate's
+    names resolve in the inner row, then in the context's enclosing rows, never
+    in the outer row. A rejected row still counts as a probe. [inner_qualifier]
     replaces the qualifier of the inner's attributes, for both the predicate and
     the result, with the same precondition as
     {!Eval_requalify.requalify_row_kind}. [inner_position] orders the combined
-    attributes: [`Left] inner-first, [`Right] outer-first. [outer_key_column]
-    must resolve to an [Int64] column of [outer]'s rows, which [Plan.Translate]
-    and [Plan.Typecheck] guarantee. *)
+    attributes: [`Left] inner-first, [`Right] outer-first. [outer_key_reference]
+    must resolve to an [Int64] attribute of [outer]'s rows, which
+    [Plan.Translate] and [Plan.Typecheck] guarantee. *)

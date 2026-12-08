@@ -1,9 +1,10 @@
 (** Tests for [Translate]'s [HashJoin] rewrite.
 
     When a join can't be an indexed join, but its condition has an equality
-    between a column of each side, translate emits a [HashJoin] keyed on those
-    two columns. The first such equality is the key, and the other conjuncts go
-    in a [Filter] above the join. Anything else stays a [NestedLoopJoin].
+    between an attribute of each side, translate emits a [HashJoin] keyed on
+    those two attributes. The first such equality is the key, and the other
+    conjuncts go in a [Filter] above the join. Anything else stays a
+    [NestedLoopJoin].
 
     Most tests join [users | project id, name] with [orders]. The [Project]
     stops [users] from being an indexed join's inner, and [orders.user_id] isn't
@@ -46,10 +47,10 @@ let users_id = qualified "users" "id"
 let orders_id = qualified "orders" "id"
 let orders_user_id = qualified "orders" "user_id"
 let equal left right = expression_compare ~left ~operator:Equal ~right
-let column reference : _ Expression.t = Attribute reference
+let attribute reference : _ Expression.t = Attribute reference
 
 let users_id_equals_orders_user_id =
-  equal (column users_id) (column orders_user_id)
+  equal (attribute users_id) (attribute orders_user_id)
 
 let users_projection_references = [ users_id; qualified "users" "name" ]
 let users_projection = Projection.of_references users_projection_references
@@ -58,12 +59,13 @@ let projected_users : Logical.t =
   Project
     {
       input = Scan { table = "users"; written_as = "scan" };
-      columns = Projection.entries_of_references users_projection_references;
+      attributes = Projection.entries_of_references users_projection_references;
       written_as = "project";
     }
 
 let projected_users_translated : Physical.t =
-  Project { input = FullScan { table = "users" }; columns = users_projection }
+  Project
+    { input = FullScan { table = "users" }; attributes = users_projection }
 
 (* [left | join right, on: predicate], before translation. *)
 let join_on predicate left right : Logical.t =
@@ -80,13 +82,14 @@ let translate_users_join_orders predicate =
     (join_on predicate projected_users
        (Scan { table = "orders"; written_as = "scan" }))
 
-let users_hash_join_orders ~left_key_column ~right_key_column : Physical.t =
+let users_hash_join_orders ~left_key_reference ~right_key_reference : Physical.t
+    =
   HashJoin
     {
       left = projected_users_translated;
       right = FullScan { table = "orders" };
-      left_key_column;
-      right_key_column;
+      left_key_reference;
+      right_key_reference;
     }
 
 let users_nested_loop_join_orders predicate : Physical.t =
@@ -100,27 +103,29 @@ let users_nested_loop_join_orders predicate : Physical.t =
 let test_an_equality_between_the_sides_becomes_the_key () =
   Alcotest.(check physical_testable)
     "a hash join on users.id and orders.user_id"
-    (users_hash_join_orders ~left_key_column:users_id
-       ~right_key_column:orders_user_id)
+    (users_hash_join_orders ~left_key_reference:users_id
+       ~right_key_reference:orders_user_id)
     (translate_users_join_orders users_id_equals_orders_user_id)
 
 let test_a_key_written_the_other_way_round_gives_the_same_join () =
   Alcotest.(check physical_testable)
     "the left key is still users.id"
-    (users_hash_join_orders ~left_key_column:users_id
-       ~right_key_column:orders_user_id)
+    (users_hash_join_orders ~left_key_reference:users_id
+       ~right_key_reference:orders_user_id)
     (translate_users_join_orders
-       (equal (column orders_user_id) (column users_id)))
+       (equal (attribute orders_user_id) (attribute users_id)))
 
 let test_bare_names_can_be_the_key () =
   let name = row_attribute_reference "name" in
   let description = row_attribute_reference "description" in
   Alcotest.(check physical_testable)
     "a hash join on name and description"
-    (users_hash_join_orders ~left_key_column:name ~right_key_column:description)
-    (translate_users_join_orders (equal (column name) (column description)))
+    (users_hash_join_orders ~left_key_reference:name
+       ~right_key_reference:description)
+    (translate_users_join_orders
+       (equal (attribute name) (attribute description)))
 
-let test_a_self_join_on_a_column_that_is_not_a_key_is_a_hash_join () =
+let test_a_self_join_on_a_attribute_that_is_not_a_key_is_a_hash_join () =
   let orders_as qualifier : Logical.t =
     Requalify
       { input = Scan { table = "orders"; written_as = "scan" }; qualifier }
@@ -136,12 +141,12 @@ let test_a_self_join_on_a_column_that_is_not_a_key_is_a_hash_join () =
        {
          left = orders_as_translated "a";
          right = orders_as_translated "b";
-         left_key_column = a_user_id;
-         right_key_column = b_user_id;
+         left_key_reference = a_user_id;
+         right_key_reference = b_user_id;
        })
     (Translate.translate ~catalog
        (join_on
-          (equal (column a_user_id) (column b_user_id))
+          (equal (attribute a_user_id) (attribute b_user_id))
           (orders_as "a") (orders_as "b")))
 
 (* [exists(users | restrict users.id = orders.id)]. It uses the joined row's
@@ -151,14 +156,15 @@ let a_user_shares_the_orders_id : Logical.t Expression.t =
     (Restrict
        {
          input = Scan { table = "users"; written_as = "scan" };
-         predicate = equal (column (qualified "users" "id")) (column orders_id);
+         predicate =
+           equal (attribute (qualified "users" "id")) (attribute orders_id);
          written_as = "restrict";
        })
 
 let test_other_conjuncts_go_in_a_filter_above_the_join () =
   let description_is_cake =
     equal
-      (column (row_attribute_reference "description"))
+      (attribute (row_attribute_reference "description"))
       (expression_literal (Scalar.String "Cake"))
   in
   let physical =
@@ -176,7 +182,7 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
             {
               input = FullScan { table = "users" };
               predicate =
-                equal (column (qualified "users" "id")) (column orders_id);
+                equal (attribute (qualified "users" "id")) (attribute orders_id);
             };
         runs = Once_per_row;
       }
@@ -186,22 +192,24 @@ let test_other_conjuncts_go_in_a_filter_above_the_join () =
     (Filter
        {
          input =
-           users_hash_join_orders ~left_key_column:users_id
-             ~right_key_column:orders_user_id;
+           users_hash_join_orders ~left_key_reference:users_id
+             ~right_key_reference:orders_user_id;
          predicate =
            expression_and ~left:description_is_cake ~right:subquery_translated;
        })
     physical
 
 let test_an_equality_within_one_side_is_not_the_key () =
-  let predicate = equal (column orders_id) (column orders_user_id) in
+  let predicate = equal (attribute orders_id) (attribute orders_user_id) in
   Alcotest.(check physical_testable)
     "a nested loop join"
     (users_nested_loop_join_orders predicate)
     (translate_users_join_orders predicate)
 
 let test_an_equality_with_an_enclosing_row_is_not_the_key () =
-  let predicate = equal (column orders_user_id) (column (qualified "c" "id")) in
+  let predicate =
+    equal (attribute orders_user_id) (attribute (qualified "c" "id"))
+  in
   Alcotest.(check physical_testable)
     "a nested loop join"
     (users_nested_loop_join_orders predicate)
@@ -210,7 +218,8 @@ let test_an_equality_with_an_enclosing_row_is_not_the_key () =
 let test_an_equality_inside_an_or_is_not_the_key () =
   let predicate =
     expression_or ~left:users_id_equals_orders_user_id
-      ~right:(equal (column orders_id) (expression_literal (Scalar.Int64 1L)))
+      ~right:
+        (equal (attribute orders_id) (expression_literal (Scalar.Int64 1L)))
   in
   Alcotest.(check physical_testable)
     "a nested loop join"
@@ -219,8 +228,8 @@ let test_an_equality_inside_an_or_is_not_the_key () =
 
 let test_a_condition_with_no_equality_stays_a_nested_loop () =
   let predicate =
-    expression_compare ~left:(column users_id) ~operator:Less
-      ~right:(column orders_user_id)
+    expression_compare ~left:(attribute users_id) ~operator:Less
+      ~right:(attribute orders_user_id)
   in
   Alcotest.(check physical_testable)
     "a nested loop join"
@@ -230,7 +239,7 @@ let test_a_condition_with_no_equality_stays_a_nested_loop () =
 let test_an_indexed_join_is_still_preferred () =
   Alcotest.(check physical_testable)
     "an indexed join probing users"
-    (indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id
+    (indexed_join ~inner_table:"users" ~outer_key_reference:orders_user_id
        ~inner_position:`Left
        (FullScan { table = "orders" }))
     (Translate.translate ~catalog
@@ -251,8 +260,9 @@ let () =
           Alcotest.test_case "bare names can be the key" `Quick
             test_bare_names_can_be_the_key;
           Alcotest.test_case
-            "a self-join on a column that is not a key is a hash join" `Quick
-            test_a_self_join_on_a_column_that_is_not_a_key_is_a_hash_join;
+            "a self-join on an attribute that is not a key is a hash join"
+            `Quick
+            test_a_self_join_on_a_attribute_that_is_not_a_key_is_a_hash_join;
           Alcotest.test_case "other conjuncts go in a filter above the join"
             `Quick test_other_conjuncts_go_in_a_filter_above_the_join;
         ] );

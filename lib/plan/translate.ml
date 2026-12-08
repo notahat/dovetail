@@ -4,11 +4,11 @@ open Dovetail_core
    that returns [None]. *)
 let ( let* ) = Option.bind
 
-(* Match a column reference against the scanned table's primary-key column.
-   [table_qualifier] is the qualifier the table's columns have: its new one if
+(* Match an attribute reference against the scanned table's primary-key attribute.
+   [table_qualifier] is the qualifier the table's attributes have: its new one if
    it's renamed, or its name if not. A bare reference matches if its name is
-   the PK column's name; a qualified one must also have [table_qualifier]. *)
-let column_is_primary_key ~table_qualifier ~primary_key_name
+   the PK attribute's name; a qualified one must also have [table_qualifier]. *)
+let attribute_is_primary_key ~table_qualifier ~primary_key_name
     (reference : Row.attribute_reference) =
   reference.name = primary_key_name
   &&
@@ -16,7 +16,7 @@ let column_is_primary_key ~table_qualifier ~primary_key_name
   | None -> true
   | Some qualifier -> qualifier = table_qualifier
 
-(* If [kind] has a single-column [Int64] primary key, return the PK column's
+(* If [kind] has a single-attribute [Int64] primary key, return the PK attribute's
    name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
    only a key like that can be looked up, by an [IndexLookup] or an indexed
    join. *)
@@ -26,7 +26,7 @@ let single_int64_primary_key (kind : Relation.kind) =
   | _ -> None
 
 (* Recognise [predicate] as a PK-equality with an [Int64] literal and pull
-   the literal out. Both [pk = K] and [K = pk] match. The column reference
+   the literal out. Both [pk = K] and [K = pk] match. The attribute reference
    may be bare or qualified with [table_qualifier]; any other qualifier is a
    non-match. *)
 let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
@@ -38,7 +38,8 @@ let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
         operator = Equal;
         right = Literal (Int64 key);
       }
-    when column_is_primary_key ~table_qualifier ~primary_key_name reference ->
+    when attribute_is_primary_key ~table_qualifier ~primary_key_name reference
+    ->
       Some key
   | Compare
       {
@@ -46,7 +47,8 @@ let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
         operator = Equal;
         right = Attribute reference;
       }
-    when column_is_primary_key ~table_qualifier ~primary_key_name reference ->
+    when attribute_is_primary_key ~table_qualifier ~primary_key_name reference
+    ->
       Some key
   | _ -> None
 
@@ -77,7 +79,7 @@ let scanned_table (plan : Physical.t) =
    over [plan] is translated with it, to mark its subqueries. *)
 let lazy_row_kind ~catalog plan = lazy (Physical.kind_of ~catalog plan).row_kind
 
-(* A full scan of a table with a single-column [Int64] primary key, which a
+(* A full scan of a table with a single-attribute [Int64] primary key, which a
    rewrite can look rows up in by key: the table, its new qualifier if it's
    renamed, and the key's name. *)
 type keyed_scan = {
@@ -87,7 +89,7 @@ type keyed_scan = {
 }
 
 (* [plan] as a keyed scan, if it's a full scan, renamed or not, of a table
-   whose primary key is a single [Int64] column. *)
+   whose primary key is a single [Int64] attribute. *)
 let keyed_scan ~catalog plan =
   let* table, new_qualifier = scanned_table plan in
   let* kind = catalog table in
@@ -144,16 +146,16 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
   in
   Some (filter_by ~translate_predicate ~catalog residual_conjuncts lookup)
 
-(* True if [reference] names one of the columns of a join side whose rows
+(* True if [reference] names one of the attributes of a join side whose rows
    have [row_kind]. A qualified name for an enclosing row isn't one, and
-   neither is a column of the join's other side. Forcing [row_kind] raises
+   neither is an attribute of the join's other side. Forcing [row_kind] raises
    [Failure] as [Physical.kind_of] does if the catalog doesn't know a table
    the side reads. *)
-let has_column row_kind reference =
+let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
 (* A side of a join that an indexed join could use as its inner: a table with
-   a single-column [Int64] primary key, the qualifier that renames it, if
+   a single-attribute [Int64] primary key, the qualifier that renames it, if
    there is one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
   table : string;
@@ -199,7 +201,7 @@ let only_unfiltered candidate =
    key has its new qualifier: in a subquery, the table's own name can mean an
    enclosing row instead.
 
-   The rewrite requires qualified references: a bare column couldn't be
+   The rewrite requires qualified references: a bare attribute couldn't be
    reliably attributed to a side of the cross product without resolving
    against a combined schema, and the canonical join queries already
    produce qualified references from the parser. *)
@@ -211,12 +213,13 @@ let attribute_references_candidate_primary_key candidate
   reference.qualifier = Some qualifier
   && reference.name = candidate.primary_key_name
 
-(* Recognise [predicate] as a column-on-column equality where exactly one
-   side is the candidate inner's PK column. Returns the *other* column
+(* Recognise [predicate] as an attribute-on-attribute equality where exactly one
+   side is the candidate inner's PK attribute. Returns the *other* attribute
    reference, which becomes the outer's probe key. Returns [None] when
    neither or both sides match -- "both" rules out a self-join equality
    like [users.id = users.id]. [predicate] is a single conjunct. *)
-let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
+let try_join_pk_attribute_equality candidate
+    (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
       {
@@ -237,23 +240,23 @@ let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
 
 (* What the indexed-join rewrite needs from the conjunct it folds in to emit
    the operator: the chosen outer's physical sub-plan, the chosen inner, the
-   outer's probe column, and the inner's position in the original
+   outer's probe attribute, and the inner's position in the original
    [CrossProduct]. *)
 type indexed_join_match = {
   outer : Physical.t;
   inner : inner_candidate;
-  outer_key_column : Row.attribute_reference;
+  outer_key_reference : Row.attribute_reference;
   inner_position : [ `Left | `Right ];
 }
 
 (* Match a single conjunct against the left/right candidates. When both
    match, the right side is the inner, so the outer side keeps the logical
-   [CrossProduct]'s column order. [left] and [right] are the two sides
+   [CrossProduct]'s attribute order. [left] and [right] are the two sides
    already translated.
 
-   A candidate matches only when the probe column is one of the other
-   side's own columns, whose rows have [left_row_kind] or [right_row_kind].
-   The column could instead
+   A candidate matches only when the probe attribute is one of the other
+   side's own attributes, whose rows have [left_row_kind] or [right_row_kind].
+   The attribute could instead
    belong to the inner table itself ([orders.id = orders.user_id]) or, in
    a subquery, to an enclosing row; the outer side has no value for it
    either way. *)
@@ -261,24 +264,24 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
     ~left_candidate ~right_candidate conjunct =
   let try_candidate candidate ~outer_row_kind =
     let* inner = candidate in
-    let* outer_key_column = try_join_pk_column_equality inner conjunct in
-    if has_column outer_row_kind outer_key_column then
-      Some (inner, outer_key_column)
+    let* outer_key_reference = try_join_pk_attribute_equality inner conjunct in
+    if has_attribute outer_row_kind outer_key_reference then
+      Some (inner, outer_key_reference)
     else None
   in
   match try_candidate right_candidate ~outer_row_kind:left_row_kind with
-  | Some (inner, outer_key_column) ->
-      Some { outer = left; inner; outer_key_column; inner_position = `Right }
+  | Some (inner, outer_key_reference) ->
+      Some { outer = left; inner; outer_key_reference; inner_position = `Right }
   | None ->
       try_candidate left_candidate ~outer_row_kind:right_row_kind
-      |> Option.map (fun (inner, outer_key_column) ->
-          { outer = right; inner; outer_key_column; inner_position = `Left })
+      |> Option.map (fun (inner, outer_key_reference) ->
+          { outer = right; inner; outer_key_reference; inner_position = `Left })
 
 (* Rewrite rule: collapse [Restrict (CrossProduct(left, right), predicate)]
    into an [IndexedNestedLoopJoin] (optionally wrapped in a [Filter] for
    the residual conjuncts) when one side is an [inner_candidate] and
-   [predicate] contains a column-on-column equality naming its PK and one of
-   the other side's columns. Returns [None] when no such match is found, so
+   [predicate] contains an attribute-on-attribute equality naming its PK and one of
+   the other side's attributes. Returns [None] when no such match is found, so
    the caller can try another kind of join.
 
    Three layered choices when more than one shape qualifies. An unfiltered
@@ -288,7 +291,7 @@ let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
    conjuncts, left-to-right order wins. Then, within a single conjunct that
    names both candidates' PKs (e.g. [a.id = b.id] with both having PK
    [id]), the tiebreaker prefers the right side as the inner so the
-   outer side preserves the logical [CrossProduct]'s column order.
+   outer side preserves the logical [CrossProduct]'s attribute order.
    [left] and [right] are the sides already translated, so each is
    translated only once however the match goes. [translate_predicate] is as
    for [filter]. *)
@@ -320,7 +323,7 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
       ( {
           outer;
           inner = { table; inner_qualifier; inner_predicate; _ };
-          outer_key_column;
+          outer_key_reference;
           inner_position;
         },
         residual_conjuncts ) ->
@@ -331,30 +334,32 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
             inner_table = table;
             inner_qualifier;
             inner_predicate;
-            outer_key_column;
+            outer_key_reference;
             inner_position;
           }
       in
       Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
 
-(* Recognise [conjunct] as an equality between a column of the left side,
-   whose rows have [left_row_kind], and a column of the right side, whose rows
+(* Recognise [conjunct] as an equality between an attribute of the left side,
+   whose rows have [left_row_kind], and an attribute of the right side, whose rows
    have [right_row_kind], written either way round. Returns the left side's
-   column, then the right side's. *)
+   attribute, then the right side's. *)
 let try_hash_join_key ~left_row_kind ~right_row_kind
     (conjunct : Logical.t Expression.t) =
   match conjunct with
   | Compare
       { left = Attribute first; operator = Equal; right = Attribute second } ->
-      if has_column left_row_kind first && has_column right_row_kind second then
-        Some (first, second)
-      else if has_column left_row_kind second && has_column right_row_kind first
+      if
+        has_attribute left_row_kind first && has_attribute right_row_kind second
+      then Some (first, second)
+      else if
+        has_attribute left_row_kind second && has_attribute right_row_kind first
       then Some (second, first)
       else None
   | _ -> None
 
 (* Rewrite rule: join [left] and [right], the sides already translated, with
-   a [HashJoin] when [predicate] has an equality between a column of each
+   a [HashJoin] when [predicate] has an equality between an attribute of each
    side. The first such equality is the key, and any other conjuncts go in a
    [Filter] above the join, where they see the same combined row a nested
    loop's predicate would. Returns [None] when there's no such equality.
@@ -368,9 +373,10 @@ let rewrite_hash_join ~translate_predicate ~catalog ~left ~right ~predicate =
       (Expression.flatten_conjunction predicate)
   with
   | None -> None
-  | Some ((left_key_column, right_key_column), residual_conjuncts) ->
+  | Some ((left_key_reference, right_key_reference), residual_conjuncts) ->
       let join =
-        Physical.HashJoin { left; right; left_key_column; right_key_column }
+        Physical.HashJoin
+          { left; right; left_key_reference; right_key_reference }
       in
       Some (filter_by ~translate_predicate ~catalog residual_conjuncts join)
 
@@ -448,9 +454,10 @@ let rec translate ~catalog (plan : Logical.t) : Physical.t =
       with
       | Some plan -> plan
       | None -> filter ~translate_predicate ~catalog predicate input)
-  | Project { input; columns } ->
+  | Project { input; attributes } ->
       let input = translate ~catalog input in
-      Project { input; columns = expand_projection ~catalog input columns }
+      Project
+        { input; attributes = expand_projection ~catalog input attributes }
   | CrossProduct { left; right } ->
       CrossProduct
         { left = translate ~catalog left; right = translate ~catalog right }

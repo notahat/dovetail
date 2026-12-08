@@ -3,18 +3,18 @@ module Plan = Dovetail_plan
 open Dovetail_core
 open Continuation_syntax
 
-(* The zero-based position of [outer_key_column] in an outer row.
-   [Plan.Translate] emits this join only when the column resolves in the
+(* The zero-based position of [outer_key_reference] in an outer row.
+   [Plan.Translate] emits this join only when the attribute resolves in the
    outer row kind, so it is always found. *)
-let resolve_outer_key_position outer_row_kind outer_key_column =
-  match Row.find_attribute outer_row_kind outer_key_column with
+let resolve_outer_key_position outer_row_kind outer_key_reference =
+  match Row.find_attribute outer_row_kind outer_key_reference with
   | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
-    ~inner_table_name ~inner_qualifier ~inner_predicate ~outer_key_column
+    ~inner_table_name ~inner_qualifier ~inner_predicate ~outer_key_reference
     ~inner_position continue =
   let inner_stored_table = Table_access.find_table context inner_table_name in
   let table_row_kind = (Storage.Table.kind inner_stored_table).row_kind in
@@ -35,7 +35,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     eval_relation context outer
   in
   let outer_key_position =
-    resolve_outer_key_position outer_relation.kind.row_kind outer_key_column
+    resolve_outer_key_position outer_relation.kind.row_kind outer_key_reference
   in
   let combined_kind =
     match inner_position with
@@ -59,7 +59,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     (* A key is never missing, so a missing value matches no inner row. *)
     | Scalar.None -> None
     | Scalar.String _ | Scalar.Bool _ ->
-        (* [Plan.Typecheck] has made the column comparable with the inner's
+        (* [Plan.Typecheck] has made the attribute comparable with the inner's
            [Int64] primary key, so its kind is [Int64] or [Int64?]. *)
         assert false
   in

@@ -20,14 +20,16 @@ let users_full_scan : Physical.t = FullScan { table = "users" }
 let orders_full_scan : Physical.t = FullScan { table = "orders" }
 
 let id_equals_three =
-  expression_compare ~left:(expression_column "id") ~operator:Equal
+  expression_compare
+    ~left:(expression_attribute "id")
+    ~operator:Equal
     ~right:(expression_literal (Scalar.Int64 3L))
 
 let users_id_equals_orders_user_id =
   expression_compare
-    ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
+    ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
     ~operator:Equal
-    ~right:(expression_qualified_column ~qualifier:"orders" ~name:"user_id")
+    ~right:(expression_qualified_attribute ~qualifier:"orders" ~name:"user_id")
 
 let test_full_scan_renders_with_table_name () =
   Alcotest.(check string)
@@ -42,18 +44,18 @@ let test_filter_renders_predicate_and_indents_input () =
     "Filter wraps its input two spaces in" "Filter(id = 3)\n  FullScan(users)\n"
     (format_to_string plan)
 
-let test_project_renders_columns_in_order () =
+let test_project_renders_attributes_in_order () =
   let plan : Physical.t =
     Project
       {
         input = users_full_scan;
-        columns =
+        attributes =
           Projection.of_references
             [ row_attribute_reference "name"; row_attribute_reference "email" ];
       }
   in
   Alcotest.(check string)
-    "Project lists columns comma-separated"
+    "Project lists attributes comma-separated"
     "Project(name, email)\n  FullScan(users)\n" (format_to_string plan)
 
 let test_cross_product_renders_both_inputs_indented () =
@@ -87,9 +89,9 @@ let test_hash_join_renders_its_keys_and_both_inputs () =
       {
         left = users_full_scan;
         right = orders_full_scan;
-        left_key_column =
+        left_key_reference =
           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
-        right_key_column =
+        right_key_reference =
           qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       }
   in
@@ -162,7 +164,7 @@ let test_index_lookup_renders_with_table_and_key () =
 let test_indexed_nested_loop_join_renders_with_inner_position_left () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
@@ -176,7 +178,7 @@ let test_indexed_nested_loop_join_renders_with_inner_position_left () =
 let test_indexed_nested_loop_join_renders_with_inner_position_right () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right orders_full_scan
   in
@@ -190,7 +192,7 @@ let test_indexed_nested_loop_join_renders_with_inner_position_right () =
 let test_indexed_nested_loop_join_renders_its_inner_predicate () =
   let plan : Physical.t =
     indexed_join ~inner_predicate:id_equals_three ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
@@ -205,7 +207,7 @@ let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
   let plan : Physical.t =
     indexed_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
       ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
@@ -220,7 +222,7 @@ let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
   let plan : Physical.t =
     indexed_join ~inner_predicate:(Exists orders_for_the_user)
       ~inner_table:"users"
-      ~outer_key_column:
+      ~outer_key_reference:
         (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
@@ -310,7 +312,7 @@ let test_create_table_renders_a_type_source_indented () =
   in
   Alcotest.(check string)
     "CreateTable prints header with its type source indented one level"
-    "CreateTable(users)\n  RelationTypeLiteral(columns=id, name)\n"
+    "CreateTable(users)\n  RelationTypeLiteral(attributes=id, name)\n"
     (format_to_string plan)
 
 let test_create_table_renders_a_relation_source_indented () =
@@ -349,8 +351,8 @@ let () =
             test_full_scan_renders_with_table_name;
           Alcotest.test_case "Filter renders predicate and indents input" `Quick
             test_filter_renders_predicate_and_indents_input;
-          Alcotest.test_case "Project renders columns in order" `Quick
-            test_project_renders_columns_in_order;
+          Alcotest.test_case "Project renders attributes in order" `Quick
+            test_project_renders_attributes_in_order;
           Alcotest.test_case "CrossProduct renders both inputs indented" `Quick
             test_cross_product_renders_both_inputs_indented;
           Alcotest.test_case "NestedLoopJoin renders predicate and both inputs"

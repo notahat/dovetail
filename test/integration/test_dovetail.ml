@@ -139,9 +139,9 @@ let test_join_names_itself_in_condition_errors () =
   expect_stdout_contains stdout_text
     [ "error: join: unknown attribute \"nosuch\"" ]
 
-(* Joining a table with itself shares every column, which the cross product
+(* Joining a table with itself shares every attribute, which the cross product
    under the [join] reports, naming [join]. *)
-let test_join_names_itself_in_shared_column_errors () =
+let test_join_names_itself_in_shared_attribute_errors () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path ~stdin_text:"users | join users, on: id = 1\n"
@@ -199,7 +199,7 @@ let test_a_default_for_a_present_value_reports_an_error () =
        never used";
     ]
 
-let test_ordering_an_optional_column_suggests_a_default () =
+let test_ordering_an_optional_attribute_suggests_a_default () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path ~stdin_text:"users | restrict phone < \"6\"\n"
@@ -223,7 +223,7 @@ let create_people =
   "[{id: int64 key, name: string, phone: string?}] | create people\n\
    {id: 1, name: \"Ann\", phone: \"555-1234\"} | insert into: people\n"
 
-let test_optional_column_shows_its_type () =
+let test_optional_attribute_shows_its_type () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
@@ -233,7 +233,7 @@ let test_optional_column_shows_its_type () =
   expect_stdout_contains stdout_text
     [ "[{id: int64 key, name: string, phone: string?}]" ]
 
-let test_optional_column_prints_its_type_in_the_heading () =
+let test_optional_attribute_prints_its_type_in_the_heading () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path ~stdin_text:(create_people ^ "people\n") ()
@@ -241,7 +241,7 @@ let test_optional_column_prints_its_type_in_the_heading () =
   expect_stdout_contains stdout_text
     [ "{id key, name, phone: string?}["; "\"555-1234\"" ]
 
-let test_optional_column_compares_with_a_value () =
+let test_optional_attribute_compares_with_a_value () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
@@ -250,7 +250,7 @@ let test_optional_column_compares_with_a_value () =
   in
   expect_stdout_contains stdout_text [ "\"Ann\"" ]
 
-let test_ordering_an_optional_column_reports_an_error () =
+let test_ordering_an_optional_attribute_reports_an_error () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
@@ -303,7 +303,7 @@ let test_a_missing_value_differs_from_a_value () =
   expect_stdout_contains stdout_text [ "(2, \"Bob\", none)" ];
   expect_stdout_omits stdout_text [ "\"Ann\"" ]
 
-let test_comparing_a_present_column_with_none_reports_an_error () =
+let test_comparing_a_present_attribute_with_none_reports_an_error () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
@@ -332,7 +332,7 @@ let test_a_literal_with_some_none_has_an_optional_type () =
   in
   expect_stdout_contains stdout_text [ "[{id: int64, phone: string?}]" ]
 
-let test_a_literal_with_some_none_inserts_into_an_optional_column () =
+let test_a_literal_with_some_none_inserts_into_an_optional_attribute () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
@@ -365,7 +365,7 @@ let create_optional_pairs =
 let join_output environment_path query =
   run_binary ~environment_path ~stdin_text:(create_optional_pairs ^ query) ()
 
-let test_a_join_on_optional_columns_matches_a_plain_filter () =
+let test_a_join_on_optional_attributes_matches_a_plain_filter () =
   let joined =
     with_temp_directory @@ fun environment_path ->
     join_output environment_path
@@ -833,8 +833,8 @@ let () =
             test_select_names_itself_in_errors;
           Alcotest.test_case "join names itself in condition errors" `Slow
             test_join_names_itself_in_condition_errors;
-          Alcotest.test_case "join names itself in shared column errors" `Slow
-            test_join_names_itself_in_shared_column_errors;
+          Alcotest.test_case "join names itself in shared attribute errors"
+            `Slow test_join_names_itself_in_shared_attribute_errors;
           Alcotest.test_case "[<type> | create <name>] creates the table" `Slow
             test_create_table_empty_form_creates_and_reports;
           Alcotest.test_case
@@ -848,18 +848,19 @@ let () =
             test_a_default_replaces_a_missing_value;
           Alcotest.test_case "a default for a present value reports an error"
             `Slow test_a_default_for_a_present_value_reports_an_error;
-          Alcotest.test_case "ordering an optional column suggests a default"
-            `Slow test_ordering_an_optional_column_suggests_a_default;
+          Alcotest.test_case "ordering an optional attribute suggests a default"
+            `Slow test_ordering_an_optional_attribute_suggests_a_default;
           Alcotest.test_case "the type of a default is the default's type" `Slow
             test_the_type_of_a_default_is_the_default's_type;
-          Alcotest.test_case "an optional column shows its type" `Slow
-            test_optional_column_shows_its_type;
-          Alcotest.test_case "an optional column prints its type in the heading"
-            `Slow test_optional_column_prints_its_type_in_the_heading;
-          Alcotest.test_case "an optional column compares with a value" `Slow
-            test_optional_column_compares_with_a_value;
-          Alcotest.test_case "ordering an optional column reports an error"
-            `Slow test_ordering_an_optional_column_reports_an_error;
+          Alcotest.test_case "an optional attribute shows its type" `Slow
+            test_optional_attribute_shows_its_type;
+          Alcotest.test_case
+            "an optional attribute prints its type in the heading" `Slow
+            test_optional_attribute_prints_its_type_in_the_heading;
+          Alcotest.test_case "an optional attribute compares with a value" `Slow
+            test_optional_attribute_compares_with_a_value;
+          Alcotest.test_case "ordering an optional attribute reports an error"
+            `Slow test_ordering_an_optional_attribute_reports_an_error;
           Alcotest.test_case "an optional key reports an error" `Slow
             test_optional_key_reports_an_error;
           Alcotest.test_case "none prints as the keyword" `Slow
@@ -869,19 +870,20 @@ let () =
           Alcotest.test_case "a missing value differs from a value" `Slow
             test_a_missing_value_differs_from_a_value;
           Alcotest.test_case
-            "comparing a present column with none reports an error" `Slow
-            test_comparing_a_present_column_with_none_reports_an_error;
+            "comparing a present attribute with none reports an error" `Slow
+            test_comparing_a_present_attribute_with_none_reports_an_error;
           Alcotest.test_case "the type of none alone reports an error" `Slow
             test_the_type_of_none_alone_reports_an_error;
           Alcotest.test_case "a literal with some none has an optional type"
             `Slow test_a_literal_with_some_none_has_an_optional_type;
           Alcotest.test_case
-            "a literal with some none inserts into an optional column" `Slow
-            test_a_literal_with_some_none_inserts_into_an_optional_column;
+            "a literal with some none inserts into an optional attribute" `Slow
+            test_a_literal_with_some_none_inserts_into_an_optional_attribute;
           Alcotest.test_case "a literal with only none reports an error" `Slow
             test_a_literal_with_only_none_reports_an_error;
-          Alcotest.test_case "a join on optional columns matches a plain filter"
-            `Slow test_a_join_on_optional_columns_matches_a_plain_filter;
+          Alcotest.test_case
+            "a join on optional attributes matches a plain filter" `Slow
+            test_a_join_on_optional_attributes_matches_a_plain_filter;
           Alcotest.test_case
             "[--sql] SELECT * FROM users prints fixture rows to stdout" `Slow
             test_sql_select_star_prints_fixture_rows;

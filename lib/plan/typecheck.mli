@@ -1,15 +1,15 @@
-(** Single home for the kind-discipline and column-resolution checks a query
+(** Single home for the kind-discipline and attribute-resolution checks a query
     must pass before {!Translate} and {!Eval} run.
 
     {!typecheck} walks a {!Logical.t} against a snapshotted {!Catalog.kind} and
     accumulates every error it finds, so one walk reports every problem rather
-    than just the first. The pass owns the kind-discipline, column-resolution,
-    catalog-existence, and operator-shape checks enumerated by
-    {!Typecheck_error.t}, with one error constructor per check. Two kinds of
-    check live elsewhere by design: structural checks each surface's [Lower] can
-    make before a catalog is in hand (relation-literal attribute names and
-    arity) stay there, and checks that depend on runtime values rather than
-    kinds (primary-key collisions on insert) stay in {!Eval}.
+    than just the first. The pass owns the kind-discipline,
+    attribute-resolution, catalog-existence, and operator-shape checks
+    enumerated by {!Typecheck_error.t}, with one error constructor per check.
+    Two kinds of check live elsewhere by design: structural checks each
+    surface's [Lower] can make before a catalog is in hand (relation-literal
+    attribute names and arity) stay there, and checks that depend on runtime
+    values rather than kinds (primary-key collisions on insert) stay in {!Eval}.
 
     The walk learns what each operator's input yields from {!Plan_kind}, hands
     an insert's own checks to {!Insert_check} and the checks on a declared

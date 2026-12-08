@@ -8,15 +8,15 @@
     it. Literals produce attributes with no qualifier ([None]).
 
     [Row.value] is the cells themselves, in attribute order. An array (rather
-    than a list) so column-position lookups are O(1) on the hot path. *)
+    than a list) so attribute-position lookups are O(1) on the hot path. *)
 
 type attribute = {
   name : string;
   kind : Scalar.kind;
   qualifier : string option;
 }
-(** A single column declaration: the column's name, its value kind, and an
-    optional qualifier that disambiguates same-named columns across joined
+(** A single attribute declaration: the attribute's name, its value kind, and an
+    optional qualifier that disambiguates same-named attributes across joined
     inputs. Saved as part of a {!Relation.kind}, so changing this type needs a
     new version in storage's [Format_version]. *)
 
@@ -32,7 +32,7 @@ type t = { kind : kind; value : value }
     can be printed or type-checked without separate plumbing. *)
 
 type attribute_reference = { qualifier : string option; name : string }
-(** A reference to a column by name, with an optional qualifier. The parser
+(** A reference to an attribute by name, with an optional qualifier. The parser
     produces [{ qualifier = None; name }] for the bare form [name] and
     [{ qualifier = Some q; name }] for the dotted form [q.name]. Saved in a
     {!Relation.kind}'s key, so changing this type needs a new version in
@@ -69,7 +69,7 @@ val repeated_bare_names : kind -> string list
 (** [repeated_bare_names row_kind] lists each bare name that more than one of
     [row_kind]'s attributes has, whatever their qualifiers, once each, in order
     of first appearance. Empty when every bare name is unique. Operators that
-    match or requalify columns by bare name report these as collisions. *)
+    match or requalify attributes by bare name report these as collisions. *)
 
 val requalify_kind : qualifier:string -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier row_kind] returns [row_kind] with every

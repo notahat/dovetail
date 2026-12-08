@@ -12,7 +12,7 @@ let users_row_kind : Row.kind =
   ]
 
 (* A row kind modelling the cross-product of users and orders: same-named
-   [id] columns appear under different qualifiers, exercising the
+   [id] attributes appear under different qualifiers, exercising the
    ambiguity-resolution path for unqualified references. *)
 let cross_product_row_kind : Row.kind =
   [
@@ -51,10 +51,10 @@ let test_unqualified_lookup_unknown_returns_error () =
   match
     Row.find_attribute users_row_kind (row_attribute_reference "missing")
   with
-  | Ok _ -> Alcotest.fail "expected an error for missing column"
+  | Ok _ -> Alcotest.fail "expected an error for missing attribute"
   | Error message ->
       Alcotest.(check string)
-        "error names the column" "unknown attribute \"missing\"" message
+        "error names the attribute" "unknown attribute \"missing\"" message
 
 let test_qualified_lookup_unknown_returns_error () =
   match
@@ -64,7 +64,7 @@ let test_qualified_lookup_unknown_returns_error () =
   | Ok _ -> Alcotest.fail "expected an error for orders.id against users"
   | Error message ->
       Alcotest.(check string)
-        "error names the qualified column" "unknown attribute \"orders.id\""
+        "error names the qualified attribute" "unknown attribute \"orders.id\""
         message
 
 let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
@@ -245,13 +245,13 @@ let () =
           Alcotest.test_case
             "qualified reference returns position and attribute" `Quick
             test_qualified_lookup_returns_position_and_attribute;
-          Alcotest.test_case "unknown unqualified column returns error" `Quick
-            test_unqualified_lookup_unknown_returns_error;
+          Alcotest.test_case "unknown unqualified attribute returns error"
+            `Quick test_unqualified_lookup_unknown_returns_error;
           Alcotest.test_case
-            "unknown qualified column returns error using dotted name" `Quick
+            "unknown qualified attribute returns error using dotted name" `Quick
             test_qualified_lookup_unknown_returns_error;
           Alcotest.test_case
-            "ambiguous unqualified column names the conflicting qualifiers"
+            "ambiguous unqualified attribute names the conflicting qualifiers"
             `Quick
             test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers;
           Alcotest.test_case

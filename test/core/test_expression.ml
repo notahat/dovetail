@@ -76,36 +76,37 @@ let test_subqueries_is_empty_without_subqueries () =
   in
   Alcotest.(check (list int)) "no plans" [] (Expression.subqueries expression)
 
-(* Check the columns [expression] uses, each written in its source form. *)
-let check_columns label expected (expression : int Expression.t) =
+(* Check the attributes [expression] uses, each written in its source form. *)
+let check_attributes label expected (expression : int Expression.t) =
   Alcotest.(check (list string))
     label expected
     (List.map Row.format_attribute_reference (Expression.attributes expression))
 
-let test_columns_lists_columns_left_to_right () =
-  check_columns "columns in order"
+let test_attributes_lists_attributes_left_to_right () =
+  check_attributes "attributes in order"
     [ "users.id"; "user_id"; "active"; "orders.amount" ]
     (Or
        ( Compare
            {
-             left = expression_qualified_column ~qualifier:"users" ~name:"id";
+             left = expression_qualified_attribute ~qualifier:"users" ~name:"id";
              operator = Equal;
-             right = expression_column "user_id";
+             right = expression_attribute "user_id";
            },
          And
-           ( Not (expression_column "active"),
-             expression_qualified_column ~qualifier:"orders" ~name:"amount" ) ))
+           ( Not (expression_attribute "active"),
+             expression_qualified_attribute ~qualifier:"orders" ~name:"amount"
+           ) ))
 
-let test_columns_keeps_repeated_columns () =
-  check_columns "both references" [ "active"; "active" ]
-    (And (expression_column "active", Not (expression_column "active")))
+let test_attributes_keeps_repeated_attributes () =
+  check_attributes "both references" [ "active"; "active" ]
+    (And (expression_attribute "active", Not (expression_attribute "active")))
 
-let test_columns_includes_an_in_value () =
-  check_columns "the value's column" [ "id" ]
-    (In { value = expression_column "id"; subquery = 1 })
+let test_attributes_includes_an_in_value () =
+  check_attributes "the value's attribute" [ "id" ]
+    (In { value = expression_attribute "id"; subquery = 1 })
 
-let test_columns_is_empty_without_direct_columns () =
-  check_columns "no columns" []
+let test_attributes_is_empty_without_direct_attributes () =
+  check_attributes "no attributes" []
     (And
        ( Exists 1,
          Compare
@@ -119,22 +120,22 @@ let test_columns_is_empty_without_direct_columns () =
 let qualify_with_t (reference : Row.attribute_reference) =
   { reference with qualifier = Some "t" }
 
-let test_map_columns_maps_every_column () =
+let test_map_attributes_maps_every_attribute () =
   let expression : int Expression.t =
     Or
       ( Compare
           {
-            left = expression_qualified_column ~qualifier:"users" ~name:"id";
+            left = expression_qualified_attribute ~qualifier:"users" ~name:"id";
             operator = Less;
-            right = expression_column "user_id";
+            right = expression_attribute "user_id";
           },
         And
-          ( Not (expression_column "active"),
+          ( Not (expression_attribute "active"),
             Compare
               {
                 left = Literal (Scalar.Int64 1L);
                 operator = Equal;
-                right = expression_column "amount";
+                right = expression_attribute "amount";
               } ) )
   in
   Alcotest.(check string)
@@ -142,7 +143,7 @@ let test_map_columns_maps_every_column () =
     "t.id < t.user_id or not t.active and 1 = t.amount"
     (format_to_string (Expression.map_attributes qualify_with_t expression))
 
-let test_map_columns_can_swap_two_names () =
+let test_map_attributes_can_swap_two_names () =
   let swap (reference : Row.attribute_reference) =
     match reference.name with
     | "active" -> { reference with name = "admin" }
@@ -150,21 +151,21 @@ let test_map_columns_can_swap_two_names () =
     | _ -> reference
   in
   let expression : int Expression.t =
-    And (expression_column "active", Not (expression_column "admin"))
+    And (expression_attribute "active", Not (expression_attribute "admin"))
   in
   Alcotest.(check string)
     "each name becomes the other" "admin and not active"
     (format_to_string (Expression.map_attributes swap expression))
 
-let test_map_columns_maps_an_in_value () =
+let test_map_attributes_maps_an_in_value () =
   let expression : int Expression.t =
-    In { value = expression_column "id"; subquery = 1 }
+    In { value = expression_attribute "id"; subquery = 1 }
   in
   Alcotest.(check string)
-    "the value's column is mapped" "t.id in (...)"
+    "the value's attribute is mapped" "t.id in (...)"
     (format_to_string (Expression.map_attributes qualify_with_t expression))
 
-let test_map_columns_keeps_subqueries () =
+let test_map_attributes_keeps_subqueries () =
   let expression : int Expression.t =
     And
       ( Exists 1,
@@ -172,7 +173,7 @@ let test_map_columns_keeps_subqueries () =
           {
             left = Only 2;
             operator = Equal;
-            right = In { value = expression_column "id"; subquery = 3 };
+            right = In { value = expression_attribute "id"; subquery = 3 };
           } )
   in
   let mapped = Expression.map_attributes qualify_with_t expression in
@@ -183,13 +184,13 @@ let test_map_columns_keeps_subqueries () =
     "the same subqueries" [ 1; 2; 3 ]
     (Expression.subqueries mapped)
 
-let column name : int Expression.t = Attribute { qualifier = None; name }
+let attribute name : int Expression.t = Attribute { qualifier = None; name }
 
-let test_columns_includes_a_default's_columns () =
-  check_columns "both sides" [ "mobile"; "phone" ]
-    (Default { value = column "mobile"; default = column "phone" })
+let test_attributes_includes_a_default's_attributes () =
+  check_attributes "both sides" [ "mobile"; "phone" ]
+    (Default { value = attribute "mobile"; default = attribute "phone" })
 
-let test_map_columns_maps_a_default's_columns () =
+let test_map_attributes_maps_a_default's_attributes () =
   let qualify (reference : Row.attribute_reference) : Row.attribute_reference =
     { reference with qualifier = Some "t" }
   in
@@ -197,7 +198,7 @@ let test_map_columns_maps_a_default's_columns () =
     "qualified" "t.mobile ?? t.phone"
     (format_to_string
        (Expression.map_attributes qualify
-          (Default { value = column "mobile"; default = column "phone" })))
+          (Default { value = attribute "mobile"; default = attribute "phone" })))
 
 let test_subqueries_lists_a_default's_subqueries () =
   Alcotest.(check (list int))
@@ -211,7 +212,8 @@ let test_format_writes_a_default () =
        (Compare
           {
             left =
-              Default { value = column "phone"; default = Literal (String "") };
+              Default
+                { value = attribute "phone"; default = Literal (String "") };
             operator = NotEqual;
             right = Literal (String "555");
           }))
@@ -222,8 +224,8 @@ let test_format_groups_a_default_on_the_left () =
     (format_to_string
        (Default
           {
-            value = Default { value = column "a"; default = column "b" };
-            default = Default { value = column "c"; default = column "d" };
+            value = Default { value = attribute "a"; default = attribute "b" };
+            default = Default { value = attribute "c"; default = attribute "d" };
           }))
 
 let () =
@@ -238,16 +240,16 @@ let () =
         ] );
       ( "map_attributes",
         [
-          Alcotest.test_case "maps every column" `Quick
-            test_map_columns_maps_every_column;
+          Alcotest.test_case "maps every attribute" `Quick
+            test_map_attributes_maps_every_attribute;
           Alcotest.test_case "can swap two names" `Quick
-            test_map_columns_can_swap_two_names;
-          Alcotest.test_case "maps the columns in an in's value" `Quick
-            test_map_columns_maps_an_in_value;
+            test_map_attributes_can_swap_two_names;
+          Alcotest.test_case "maps the attributes in an in's value" `Quick
+            test_map_attributes_maps_an_in_value;
           Alcotest.test_case "keeps subqueries" `Quick
-            test_map_columns_keeps_subqueries;
-          Alcotest.test_case "maps a default's columns" `Quick
-            test_map_columns_maps_a_default's_columns;
+            test_map_attributes_keeps_subqueries;
+          Alcotest.test_case "maps a default's attributes" `Quick
+            test_map_attributes_maps_a_default's_attributes;
         ] );
       ( "map_subqueries",
         [
@@ -273,17 +275,17 @@ let () =
           Alcotest.test_case "lists a default's subqueries" `Quick
             test_subqueries_lists_a_default's_subqueries;
         ] );
-      ( "columns",
+      ( "attributes",
         [
-          Alcotest.test_case "lists columns left to right" `Quick
-            test_columns_lists_columns_left_to_right;
-          Alcotest.test_case "keeps repeated columns" `Quick
-            test_columns_keeps_repeated_columns;
-          Alcotest.test_case "includes the columns in an in's value" `Quick
-            test_columns_includes_an_in_value;
-          Alcotest.test_case "is empty without any columns of its own" `Quick
-            test_columns_is_empty_without_direct_columns;
-          Alcotest.test_case "includes a default's columns" `Quick
-            test_columns_includes_a_default's_columns;
+          Alcotest.test_case "lists attributes left to right" `Quick
+            test_attributes_lists_attributes_left_to_right;
+          Alcotest.test_case "keeps repeated attributes" `Quick
+            test_attributes_keeps_repeated_attributes;
+          Alcotest.test_case "includes the attributes in an in's value" `Quick
+            test_attributes_includes_an_in_value;
+          Alcotest.test_case "is empty without any attributes of its own" `Quick
+            test_attributes_is_empty_without_direct_attributes;
+          Alcotest.test_case "includes a default's attributes" `Quick
+            test_attributes_includes_a_default's_attributes;
         ] );
     ]

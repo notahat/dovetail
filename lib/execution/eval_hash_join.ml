@@ -1,11 +1,11 @@
 open Dovetail_core
 open Continuation_syntax
 
-(* The zero-based position of [key_column] in [row_kind]. [Plan.Translate]
-   emits a hash join only when each key column is one of its own side's, so
-   the column is always found. *)
-let resolve_key_position row_kind key_column =
-  match Row.find_attribute row_kind key_column with
+(* The zero-based position of [key_reference] in [row_kind]. [Plan.Translate]
+   emits a hash join only when each key attribute is one of its own side's, so
+   the attribute is always found. *)
+let resolve_key_position row_kind key_reference =
+  match Row.find_attribute row_kind key_reference with
   | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
@@ -20,7 +20,7 @@ let build_rows_by_key ~key_position rows =
   rows_by_key
 
 let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
-    ~left_key_column ~right_key_column continue =
+    ~left_key_reference ~right_key_reference continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context left
   in
@@ -28,12 +28,12 @@ let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
     eval_relation context right
   in
   let left_key_position =
-    resolve_key_position left_relation.kind.row_kind left_key_column
+    resolve_key_position left_relation.kind.row_kind left_key_reference
   in
   let right_rows_by_key =
     build_rows_by_key
       ~key_position:
-        (resolve_key_position right_relation.kind.row_kind right_key_column)
+        (resolve_key_position right_relation.kind.row_kind right_key_reference)
       (List.of_seq right_relation.value)
   in
   let combined_kind =

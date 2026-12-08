@@ -1,11 +1,11 @@
 module Plan = Dovetail_plan
 open Dovetail_core
 
-(* A closure reading the value of the column [reference] names. A column of
+(* A closure reading the value of the attribute [reference] names. An attribute of
    the row being evaluated, of kind [row_kind], is read from each row the
-   closure is given. A column of an [enclosing] row has the same value for
+   closure is given. An attribute of an [enclosing] row has the same value for
    every such row, so it is read once, here. *)
-let resolve_column ~(enclosing : Row.t list) row_kind reference =
+let resolve_attribute ~(enclosing : Row.t list) row_kind reference =
   let scope =
     row_kind
     :: List.map (fun (enclosing_row : Row.t) -> enclosing_row.kind) enclosing
@@ -15,7 +15,7 @@ let resolve_column ~(enclosing : Row.t list) row_kind reference =
   | Ok { depth; position; _ } ->
       let value = (List.nth enclosing (depth - 1)).value.(position) in
       fun (_row : Row.value) -> value
-  (* Typecheck has resolved every column reference; the Error arm is
+  (* Typecheck has resolved every attribute reference; the Error arm is
      unreachable. *)
   | Error _ -> assert false
 
@@ -85,7 +85,7 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
   in
   match expression with
   | Literal value -> fun (_row : Row.value) -> value
-  | Attribute reference -> resolve_column ~enclosing row_kind reference
+  | Attribute reference -> resolve_attribute ~enclosing row_kind reference
   | Compare { left; operator; right } ->
       let read_left = resolve_value left in
       let read_right = resolve_value right in

@@ -1,7 +1,7 @@
 (** The physical [Tables] operator.
 
-    Lists the database's tables as a one-column relation of table names, read
-    from the catalog under the active transaction. Out of scope: any column
+    Lists the database's tables as a one-attribute relation of table names, read
+    from the catalog under the active transaction. Out of scope: any attribute
     other than the table name. *)
 
 open Dovetail_core

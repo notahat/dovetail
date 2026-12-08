@@ -2,7 +2,7 @@ open Dovetail_core
 
 type rung = Scalar | Row | Relation | Kind
 
-let has_same_column (row_kind : Row.kind) (attribute : Row.attribute) =
+let has_same_attribute (row_kind : Row.kind) (attribute : Row.attribute) =
   List.exists
     (fun (candidate : Row.attribute) ->
       candidate.qualifier = attribute.qualifier
@@ -13,17 +13,17 @@ type expression_kind = Of_kind of Scalar.kind | Untyped_none | Unknown
 
 let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
 
-(* The degraded kinds work for downstream column-lookup checks: any reference
-   resolved against one either matches a real available column or surfaces
-   its own [Unresolved_column] error.
+(* The degraded kinds work for downstream attribute-lookup checks: any reference
+   resolved against one either matches a real available attribute or surfaces
+   its own [Unresolved_attribute] error.
 
    A [Requalify] that would make two attributes collide keeps its input's kind.
    Its own check reports the collision.
 
    A [Requalify] over something other than a relation or row degrades to an
    empty relation, after reporting its own rung error. A [CrossProduct] whose
-   sides share columns degrades by dropping the right side's copies, so later
-   column lookups still find each column exactly once. *)
+   sides share attributes degrades by dropping the right side's copies, so later
+   attribute lookups still find each attribute exactly once. *)
 let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   match plan with
   | Scan { table } ->
@@ -32,14 +32,14 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
            (List.assoc_opt table catalog.relation_kinds)
            ~default:empty_relation_kind)
   | Restrict { input; _ } -> Relation (derive_relation ~catalog input)
-  | Project { input; columns } ->
-      Relation (derive_projection ~catalog ~input ~columns)
+  | Project { input; attributes } ->
+      Relation (derive_projection ~catalog ~input ~attributes)
   | CrossProduct { left; right } ->
       let left_row_kind = (derive_relation ~catalog left).row_kind in
       let right_row_kind = (derive_relation ~catalog right).row_kind in
       let right_only_attributes =
         List.filter
-          (fun attribute -> not (has_same_column left_row_kind attribute))
+          (fun attribute -> not (has_same_attribute left_row_kind attribute))
           right_row_kind
       in
       Relation (Relation.concatenated_kind left_row_kind right_only_attributes)
@@ -86,16 +86,16 @@ and derive_relation ~catalog plan : Relation.kind =
    with a qualifier expands to the attributes [input] has, which may be none.
    A result attribute that repeats an earlier one's qualifier and name is
    dropped, so later lookups find each attribute exactly once. *)
-and derive_projection ~catalog ~input ~columns : Relation.kind =
+and derive_projection ~catalog ~input ~attributes : Relation.kind =
   let input_kind = derive_relation ~catalog input in
-  let columns = Projection.expand input_kind.row_kind columns in
+  let attributes = Projection.expand input_kind.row_kind attributes in
   let resolves reference =
     Result.is_ok (Row.find_attribute input_kind.row_kind reference)
   in
-  if not (List.for_all resolves (Projection.references columns)) then
+  if not (List.for_all resolves (Projection.references attributes)) then
     empty_relation_kind
   else
-    let projected_kind = Projection.result_kind input_kind columns in
+    let projected_kind = Projection.result_kind input_kind attributes in
     {
       projected_kind with
       row_kind =

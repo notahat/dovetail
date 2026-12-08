@@ -11,7 +11,7 @@ let primary_key_references (kind : kind) =
   List.find_map (function Primary_key keys -> Some keys) kind.refinements
   |> Option.value ~default:[]
 
-(* [refinement] with the qualifier of every column it names replaced by
+(* [refinement] with the qualifier of every attribute it names replaced by
    [qualifier]. *)
 let requalify_refinement ~qualifier (Primary_key references) =
   Primary_key

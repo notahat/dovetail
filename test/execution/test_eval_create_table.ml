@@ -13,7 +13,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Two attributes with a single-column primary key, no qualifier as written by
+(* Two attributes with a single-attribute primary key, no qualifier as written by
    the user. *)
 let widgets_kind : Relation.kind =
   {
@@ -40,7 +40,7 @@ let check_creates ~table_name environment plan =
       Eval.eval_write environment transaction plan
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check (list string))
-               "result kind has one (created : string) column" [ "created" ]
+               "result kind has one (created : string) attribute" [ "created" ]
                (List.map
                   (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
@@ -70,7 +70,7 @@ let test_creates_an_empty_table_from_a_type () =
     (Create_table
        { table_name = "widgets"; source = Relation_type_literal widgets_kind });
   Alcotest.(check int)
-    "stored kind has two columns" 2
+    "stored kind has two attributes" 2
     (List.length (stored_kind environment ~table_name:"widgets").row_kind);
   Alcotest.(check row_list_testable)
     "the table is empty" []
@@ -86,7 +86,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
        });
   let kind = stored_kind environment ~table_name:"users_shape" in
   Alcotest.(check (list string))
-    "the new table has users' columns"
+    "the new table has users' attributes"
     [ "id"; "name"; "email"; "active" ]
     (List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind);
   Alcotest.(check (list string))
@@ -139,7 +139,8 @@ let test_reads_its_source_before_creating_the_table () =
             {
               input = Tables;
               predicate =
-                expression_compare ~left:(expression_column "name")
+                expression_compare
+                  ~left:(expression_attribute "name")
                   ~operator:Equal
                   ~right:(expression_literal (Scalar.String "snapshot"));
             }))

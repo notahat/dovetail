@@ -20,14 +20,18 @@ let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
       else if value = Scalar.None then
         Some
           (Relation_literal_unexpected_none
-             { row_index; column = attribute.name; expected = attribute.kind })
+             {
+               row_index;
+               attribute = attribute.name;
+               expected = attribute.kind;
+             })
       else
         let actual_kind = Scalar.kind_of value in
         Some
           (Relation_literal_kind_mismatch
              {
                row_index;
-               column = attribute.name;
+               attribute = attribute.name;
                expected = attribute.kind;
                actual = actual_kind;
              }))
@@ -42,26 +46,28 @@ let check_relation_literal_cells ~(kind : Relation.kind)
          check_relation_literal_row ~row_index ~row_kind:kind.row_kind row)
        rows)
 
-(* Errors in a [Relation_literal]'s key: each key column that isn't a
-   declared column, or else one error per key value that more than one row
+(* Errors in a [Relation_literal]'s key: each key attribute that isn't a
+   declared attribute, or else one error per key value that more than one row
    has, in order of first repeat. A literal with no key has no key errors.
 
-   Precondition: every row has one value per declared column, as Lower
+   Precondition: every row has one value per declared attribute, as Lower
    guarantees. *)
 let check_relation_literal_key ~(kind : Relation.kind)
     ~(rows : Scalar.value list list) : Typecheck_error.t list =
-  let columns = List.map Row.reference_of_attribute kind.row_kind in
-  let key_columns = Relation.primary_key_references kind in
-  let unknown_key_columns =
-    List.filter (fun column -> not (List.mem column columns)) key_columns
+  let references = List.map Row.reference_of_attribute kind.row_kind in
+  let key_references = Relation.primary_key_references kind in
+  let unknown_key_references =
+    List.filter
+      (fun reference -> not (List.mem reference references))
+      key_references
   in
   let key_of row =
-    let column_values = List.combine columns row in
+    let attribute_values = List.combine references row in
     List.map
-      (fun column -> (column, List.assoc column column_values))
-      key_columns
+      (fun reference -> (reference, List.assoc reference attribute_values))
+      key_references
   in
-  match (key_columns, unknown_key_columns) with
+  match (key_references, unknown_key_references) with
   | [], _ -> []
   | _, [] ->
       let repeated_keys =
@@ -70,29 +76,29 @@ let check_relation_literal_key ~(kind : Relation.kind)
       List.map (fun key -> Relation_literal_repeated_key { key }) repeated_keys
   | _, unknown ->
       List.map
-        (fun column ->
-          Relation_literal_unknown_key_column
-            { column = Row.format_attribute_reference column })
+        (fun reference ->
+          Relation_literal_unknown_key_attribute
+            { attribute = Row.format_attribute_reference reference })
         unknown
 
 let check_relation_literal ~kind ~rows =
   check_relation_literal_cells ~kind ~rows
   @ check_relation_literal_key ~kind ~rows
 
-(* Check that storage can key a table of [kind]: by a single [Int64] column,
+(* Check that storage can key a table of [kind]: by a single [Int64] attribute,
    which can't be optional.
-   A key column named twice counts once, since that is reported as a
-   duplicate. An unknown key column is reported elsewhere, so its kind isn't
+   A key attribute named twice counts once, since that is reported as a
+   duplicate. An unknown key attribute is reported elsewhere, so its kind isn't
    checked here. *)
 let check_key_storable ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let columns = Repeats.remove (Relation.primary_key_references kind) in
-  match columns with
+  let references = Repeats.remove (Relation.primary_key_references kind) in
+  match references with
   | [] -> []
-  | [ column ] -> (
+  | [ reference ] -> (
       match
         List.find_opt
-          (fun attribute -> Row.reference_of_attribute attribute = column)
+          (fun attribute -> Row.reference_of_attribute attribute = reference)
           kind.row_kind
       with
       | None | Some { kind = Int64; _ } -> []
@@ -101,7 +107,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_optional_key
               {
                 table_name;
-                column = Row.format_attribute_reference column;
+                attribute = Row.format_attribute_reference reference;
                 kind = attribute.kind;
               };
           ]
@@ -110,30 +116,32 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_unsupported_key_kind
               {
                 table_name;
-                column = Row.format_attribute_reference column;
+                attribute = Row.format_attribute_reference reference;
                 kind = attribute.kind;
               };
           ])
-  | columns ->
+  | references ->
       (* TODO(composite-pk): accept a composite key once storage can hold
          one. *)
       [
         Create_table_composite_key
           {
             table_name;
-            columns = List.map Row.format_attribute_reference columns;
+            attributes = List.map Row.format_attribute_reference references;
           };
       ]
 
 let check_new_table_kind ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let columns = List.map Row.reference_of_attribute kind.row_kind in
+  let references = List.map Row.reference_of_attribute kind.row_kind in
   let no_attributes_errors =
-    if columns = [] then [ Create_table_no_attributes { table_name } ] else []
+    if references = [] then [ Create_table_no_attributes { table_name } ]
+    else []
   in
-  let repeated_column_errors =
+  let repeated_attribute_errors =
     List.map
-      (fun column -> Create_table_repeated_column { table_name; column })
+      (fun attribute ->
+        Create_table_repeated_attribute { table_name; attribute })
       (Row.repeated_bare_names kind.row_kind)
   in
   let primary_key = Relation.primary_key_references kind in
@@ -141,27 +149,30 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
     if primary_key = [] then [ Create_table_no_key { table_name } ] else []
   in
   (* Skip the PK-membership check when the attribute list is empty: every PK
-     column would trivially be "unknown", which is just noise atop the
+     attribute would trivially be "unknown", which is just noise atop the
      no-attributes error. *)
   let primary_key_unknown_errors =
-    if columns = [] then []
+    if references = [] then []
     else
       List.filter_map
-        (fun column ->
-          if List.mem column columns then None
+        (fun reference ->
+          if List.mem reference references then None
           else
             Some
-              (Create_table_unknown_key_column
-                 { table_name; column = Row.format_attribute_reference column }))
+              (Create_table_unknown_key_attribute
+                 {
+                   table_name;
+                   attribute = Row.format_attribute_reference reference;
+                 }))
         primary_key
   in
   let primary_key_duplicate_errors =
     List.map
-      (fun column ->
-        Create_table_repeated_key_column
-          { table_name; column = Row.format_attribute_reference column })
+      (fun reference ->
+        Create_table_repeated_key_attribute
+          { table_name; attribute = Row.format_attribute_reference reference })
       (Repeats.find primary_key)
   in
-  no_attributes_errors @ repeated_column_errors @ no_key_errors
+  no_attributes_errors @ repeated_attribute_errors @ no_key_errors
   @ primary_key_unknown_errors @ primary_key_duplicate_errors
   @ check_key_storable ~table_name kind

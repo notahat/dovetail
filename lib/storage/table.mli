@@ -16,7 +16,7 @@
     Out of scope: user-facing errors. A caller that needs "no such table" in its
     own words checks {!find} first.
 
-    Currently a table's primary key is a single [int64] column, the one key
+    Currently a table's primary key is a single [int64] attribute, the one key
     shape {!Row_codec} supports.
 
     Kinds and row values are stored with [Marshal], which is accepted for now
@@ -98,8 +98,8 @@ val create :
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
     that wants its own error for that checks {!find} first), or if [kind]'s
-    primary key is not a single [int64] column. Either way nothing is written.
-*)
+    primary key is not a single [int64] attribute. Either way nothing is
+    written. *)
 
 val insert :
   t ->

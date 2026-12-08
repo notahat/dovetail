@@ -7,14 +7,14 @@ open Dovetail_core
 let logical_testable : Logical.t Alcotest.testable =
   Alcotest.testable Logical.format ( = )
 
-(* A table's kind, with an attribute for each of [columns]. *)
-let table_kind table columns : Relation.kind =
+(* A table's kind, with an attribute for each of [attributes]. *)
+let table_kind table attributes : Relation.kind =
   {
     row_kind =
       List.map
         (fun (name, kind) : Row.attribute ->
           { name; kind; qualifier = Some table })
-        columns;
+        attributes;
     refinements = [];
   }
 
@@ -53,48 +53,49 @@ let restrict predicate input : Logical.t =
 let cross left right : Logical.t =
   CrossProduct { left; right; written_as = "cross" }
 
-let column qualifier name = expression_qualified_column ~qualifier ~name
+let attribute qualifier name = expression_qualified_attribute ~qualifier ~name
 let equals left right = expression_compare ~left ~operator:Equal ~right
-let users_active = column "users" "active"
-let users_admin = column "users" "admin"
-let orders_paid = column "orders" "paid"
+let users_active = attribute "users" "active"
+let users_admin = attribute "users" "admin"
+let orders_paid = attribute "orders" "paid"
 
 (* [users.id = orders.user_id], which uses both sides of [users | cross
    orders]. *)
-let join_condition = equals (column "users" "id") (column "orders" "user_id")
+let join_condition =
+  equals (attribute "users" "id") (attribute "orders" "user_id")
 
 (* Two restricts in a row, as in [users | restrict active | restrict admin],
    and the one restrict they merge into. *)
 let unmerged =
   users
-  |> restrict (expression_column "active")
-  |> restrict (expression_column "admin")
+  |> restrict (expression_attribute "active")
+  |> restrict (expression_attribute "admin")
 
 let merged =
   users
   |> restrict
        (expression_and
-          ~left:(expression_column "active")
-          ~right:(expression_column "admin"))
+          ~left:(expression_attribute "active")
+          ~right:(expression_attribute "admin"))
 
 let test_merges_two_restricts_with_the_earlier_predicate_first () =
   check_simplifies "one restrict" ~from:unmerged ~expected:merged
 
 let test_merges_three_restricts_in_order () =
   check_simplifies "one restrict"
-    ~from:(unmerged |> restrict (expression_column "verified"))
+    ~from:(unmerged |> restrict (expression_attribute "verified"))
     ~expected:
       (users
       |> restrict
            (expression_and
               ~left:
                 (expression_and
-                   ~left:(expression_column "active")
-                   ~right:(expression_column "admin"))
-              ~right:(expression_column "verified")))
+                   ~left:(expression_attribute "active")
+                   ~right:(expression_attribute "admin"))
+              ~right:(expression_attribute "verified")))
 
 let test_merges_restricts_over_a_cross_product () =
-  let same_id = equals (column "users" "id") (column "orders" "id") in
+  let same_id = equals (attribute "users" "id") (attribute "orders" "id") in
   check_simplifies "one restrict"
     ~from:(cross users orders |> restrict join_condition |> restrict same_id)
     ~expected:
@@ -106,7 +107,7 @@ let test_does_not_merge_restricts_with_an_operator_between_them () =
   let plan =
     Logical.Requalify
       {
-        input = users |> restrict (expression_column "active");
+        input = users |> restrict (expression_attribute "active");
         qualifier = "u";
       }
     |> restrict (Exists orders)
@@ -141,22 +142,23 @@ let test_removes_a_restrict_whose_conjuncts_all_move () =
       (cross (users |> restrict users_active) (orders |> restrict orders_paid))
 
 let test_moves_conjuncts_with_bare_names () =
-  check_simplifies "each to the side with its column"
+  check_simplifies "each to the side with its attribute"
     ~from:
       (cross users orders
       |> restrict
-           (expression_and ~left:(expression_column "paid")
-              ~right:(expression_column "active")))
+           (expression_and
+              ~left:(expression_attribute "paid")
+              ~right:(expression_attribute "active")))
     ~expected:
       (cross
-         (users |> restrict (expression_column "active"))
-         (orders |> restrict (expression_column "paid")))
+         (users |> restrict (expression_attribute "active"))
+         (orders |> restrict (expression_attribute "paid")))
 
 let test_moves_a_conjunct_into_a_renamed_side () =
   let renamed : Logical.t = Requalify { input = users; qualifier = "u" } in
   check_simplifies "the restrict stays above the rename"
-    ~from:(cross renamed orders |> restrict (column "u" "active"))
-    ~expected:(cross (renamed |> restrict (column "u" "active")) orders)
+    ~from:(cross renamed orders |> restrict (attribute "u" "active"))
+    ~expected:(cross (renamed |> restrict (attribute "u" "active")) orders)
 
 let test_moves_a_conjunct_from_a_later_restrict () =
   check_simplifies "users are filtered first"
@@ -175,7 +177,7 @@ let test_moved_conjuncts_go_after_a_side's_own_restrict () =
          orders)
 
 let test_keeps_conjuncts_in_order () =
-  let same_id = equals (column "users" "id") (column "orders" "id") in
+  let same_id = equals (attribute "users" "id") (attribute "orders" "id") in
   check_simplifies "both the conjuncts that move and those that stay"
     ~from:
       (cross users orders |> restrict users_active |> restrict join_condition
@@ -210,7 +212,7 @@ let test_moves_a_conjunct_through_a_nested_join () =
 
 let test_moves_each_condition_to_the_product_it_joins () =
   let manager_condition =
-    equals (column "orders" "id") (column "managers" "id")
+    equals (attribute "orders" "id") (attribute "managers" "id")
   in
   check_simplifies "two joins"
     ~from:
@@ -230,21 +232,21 @@ let test_does_not_move_a_conjunct_that_uses_both_sides () =
   check_stays "comparison" join_condition;
   check_stays "or" (expression_or ~left:users_active ~right:orders_paid)
 
-let test_does_not_move_a_conjunct_without_columns () =
+let test_does_not_move_a_conjunct_without_attributes () =
   check_stays "literal" (expression_literal (Scalar.Bool false))
 
 let test_does_not_move_a_conjunct_with_a_subquery () =
-  check_stays "in" (In { value = column "users" "id"; subquery = users });
-  check_stays "only" (equals (column "users" "id") (Only users))
+  check_stays "in" (In { value = attribute "users" "id"; subquery = users });
+  check_stays "only" (equals (attribute "users" "id") (Only users))
 
 let test_does_not_move_a_conjunct_that_uses_an_enclosing_row () =
-  let enclosing_active = column "customers" "active" in
+  let enclosing_active = attribute "customers" "active" in
   check_stays "only the enclosing row" enclosing_active;
   check_stays "a side and the enclosing row"
     (equals users_active enclosing_active)
 
-let project columns input : Logical.t =
-  Project { input; columns; written_as = "project" }
+let project attributes input : Logical.t =
+  Project { input; attributes; written_as = "project" }
 
 let entry ?new_name qualifier name : Projection.entry =
   Item
@@ -258,19 +260,19 @@ let test_moves_a_conjunct_through_a_project () =
     ~expected:(users |> restrict users_active |> project id_and_active)
 
 let test_uses_a_renamed_attribute's_name_below_a_project () =
-  let columns =
+  let attributes =
     [ entry "users" "id"; entry "users" "active" ~new_name:"paid" ]
   in
-  let expected = users |> restrict users_active |> project columns in
+  let expected = users |> restrict users_active |> project attributes in
   check_simplifies "qualified"
-    ~from:(users |> project columns |> restrict (column "users" "paid"))
+    ~from:(users |> project attributes |> restrict (attribute "users" "paid"))
     ~expected;
   check_simplifies "bare"
-    ~from:(users |> project columns |> restrict (expression_column "paid"))
+    ~from:(users |> project attributes |> restrict (expression_attribute "paid"))
     ~expected
 
 let test_uses_swapped_names_below_a_project () =
-  let columns =
+  let attributes =
     [
       entry "users" "active" ~new_name:"admin";
       entry "users" "admin" ~new_name:"active";
@@ -278,7 +280,7 @@ let test_uses_swapped_names_below_a_project () =
   in
   check_simplifies "each name becomes the other"
     ~from:
-      (users |> project columns
+      (users |> project attributes
       |> restrict
            (expression_or ~left:users_active
               ~right:(expression_not users_admin)))
@@ -287,28 +289,29 @@ let test_uses_swapped_names_below_a_project () =
       |> restrict
            (expression_or ~left:users_admin
               ~right:(expression_not users_active))
-      |> project columns)
+      |> project attributes)
 
 let test_moves_a_conjunct_through_two_projects () =
-  let inner_columns = [ entry "users" "active" ~new_name:"enabled" ] in
-  let outer_columns = [ entry "users" "enabled" ~new_name:"current" ] in
+  let inner_attributes = [ entry "users" "active" ~new_name:"enabled" ] in
+  let outer_attributes = [ entry "users" "enabled" ~new_name:"current" ] in
   check_simplifies "the name changes at each project"
     ~from:
-      (users |> project inner_columns |> project outer_columns
-      |> restrict (column "users" "current"))
+      (users |> project inner_attributes |> project outer_attributes
+      |> restrict (attribute "users" "current"))
     ~expected:
-      (users |> restrict users_active |> project inner_columns
-     |> project outer_columns)
+      (users |> restrict users_active |> project inner_attributes
+     |> project outer_attributes)
 
 let test_moves_a_conjunct_through_a_project_into_a_product () =
-  let columns =
+  let attributes =
     [ entry "users" "id"; entry "orders" "paid" ~new_name:"done" ]
   in
   check_simplifies "orders are filtered first"
     ~from:
-      (cross users orders |> project columns
-      |> restrict (column "orders" "done"))
-    ~expected:(cross users (orders |> restrict orders_paid) |> project columns)
+      (cross users orders |> project attributes
+      |> restrict (attribute "orders" "done"))
+    ~expected:
+      (cross users (orders |> restrict orders_paid) |> project attributes)
 
 let test_moves_a_conjunct_from_a_product_through_a_project () =
   check_simplifies "users are filtered first"
@@ -346,17 +349,17 @@ let check_stays_above_project label predicate =
   check_simplifies label ~from:plan ~expected:plan
 
 let test_does_not_move_an_unmovable_conjunct_through_a_project () =
-  check_stays_above_project "no columns"
+  check_stays_above_project "no attributes"
     (expression_literal (Scalar.Bool false));
   check_stays_above_project "subquery"
-    (In { value = column "orders" "id"; subquery = users })
+    (In { value = attribute "orders" "id"; subquery = users })
 
-(* The project drops every column of [users], so [users.active] belongs to an
+(* The project drops every attribute of [users], so [users.active] belongs to an
    enclosing row. Below the project, it would mean the [users] there. *)
-let test_does_not_move_an_enclosing_row's_column_through_a_project () =
+let test_does_not_move_an_enclosing_row's_attribute_through_a_project () =
   check_stays_above_project "only the enclosing row" users_active;
-  check_stays_above_project "a projected column and the enclosing row"
-    (equals (column "orders" "id") (column "users" "id"))
+  check_stays_above_project "a projected attribute and the enclosing row"
+    (equals (attribute "orders" "id") (attribute "users" "id"))
 
 let rename qualifier input : Logical.t = Requalify { input; qualifier }
 
@@ -368,25 +371,28 @@ let test_moves_a_conjunct_through_an_as () =
     |> rename "u"
   in
   check_simplifies "qualified"
-    ~from:(admins |> rename "u" |> restrict (column "u" "active"))
+    ~from:(admins |> rename "u" |> restrict (attribute "u" "active"))
     ~expected;
   check_simplifies "bare"
-    ~from:(admins |> rename "u" |> restrict (expression_column "active"))
+    ~from:(admins |> rename "u" |> restrict (expression_attribute "active"))
     ~expected
 
 let test_moves_a_conjunct_through_an_as_and_a_project () =
-  let columns =
+  let attributes =
     [ entry "users" "id"; entry "users" "active" ~new_name:"enabled" ]
   in
   check_simplifies "the qualifier changes, then the name"
     ~from:
-      (users |> project columns |> rename "u" |> restrict (column "u" "enabled"))
-    ~expected:(users |> restrict users_active |> project columns |> rename "u")
+      (users |> project attributes |> rename "u"
+      |> restrict (attribute "u" "enabled"))
+    ~expected:
+      (users |> restrict users_active |> project attributes |> rename "u")
 
 let test_moves_a_conjunct_to_just_above_a_renamed_table () =
   check_simplifies "through the second as, but not the first"
-    ~from:(managers |> rename "u" |> restrict (column "u" "active"))
-    ~expected:(managers |> restrict (column "managers" "active") |> rename "u")
+    ~from:(managers |> rename "u" |> restrict (attribute "u" "active"))
+    ~expected:
+      (managers |> restrict (attribute "managers" "active") |> rename "u")
 
 let test_uses_a_bare_name_below_an_as_for_an_attribute_without_a_qualifier () =
   let literal : Logical.t =
@@ -401,16 +407,16 @@ let test_uses_a_bare_name_below_an_as_for_an_attribute_without_a_qualifier () =
       }
   in
   check_simplifies "bare"
-    ~from:(literal |> rename "u" |> restrict (column "u" "active"))
-    ~expected:(literal |> restrict (expression_column "active") |> rename "u")
+    ~from:(literal |> rename "u" |> restrict (attribute "u" "active"))
+    ~expected:(literal |> restrict (expression_attribute "active") |> rename "u")
 
 let test_does_not_move_a_conjunct_below_a_renamed_table's_as () =
   let check_stays_above_managers label predicate =
     let plan = managers |> restrict predicate in
     check_simplifies label ~from:plan ~expected:plan
   in
-  check_stays_above_managers "qualified" (column "managers" "active");
-  check_stays_above_managers "bare" (expression_column "active")
+  check_stays_above_managers "qualified" (attribute "managers" "active");
+  check_stays_above_managers "bare" (expression_attribute "active")
 
 (* Check that a restrict by [predicate] stays above
    [(users | restrict users.admin) as u]. *)
@@ -421,16 +427,16 @@ let check_stays_above_as label predicate =
   check_simplifies label ~from:plan ~expected:plan
 
 let test_does_not_move_an_unmovable_conjunct_through_an_as () =
-  check_stays_above_as "no columns" (expression_literal (Scalar.Bool false));
+  check_stays_above_as "no attributes" (expression_literal (Scalar.Bool false));
   check_stays_above_as "subquery"
-    (In { value = column "u" "id"; subquery = orders })
+    (In { value = attribute "u" "id"; subquery = orders })
 
 (* Above the [as], [users] means an enclosing row. Below it, [users] would mean
    the table there. *)
-let test_does_not_move_an_enclosing_row's_column_through_an_as () =
+let test_does_not_move_an_enclosing_row's_attribute_through_an_as () =
   check_stays_above_as "only the enclosing row" users_active;
-  check_stays_above_as "a renamed column and the enclosing row"
-    (equals (column "u" "id") (column "users" "id"))
+  check_stays_above_as "a renamed attribute and the enclosing row"
+    (equals (attribute "u" "id") (attribute "users" "id"))
 
 (* Check that [Simplify] merges the restricts in the plan [wrap] is given,
    wherever [wrap] puts it. *)
@@ -442,7 +448,7 @@ let test_simplifies_operator_inputs () =
       Project
         {
           input;
-          columns =
+          attributes =
             Projection.entries_of_references [ row_attribute_reference "id" ];
           written_as = "project";
         });
@@ -475,12 +481,13 @@ let test_simplifies_subqueries_in_a_restrict () =
   check_simplifies_inside "exists" (fun subquery ->
       orders |> restrict (Exists subquery));
   check_simplifies_inside "in" (fun subquery ->
-      orders |> restrict (In { value = expression_column "user_id"; subquery }));
+      orders
+      |> restrict (In { value = expression_attribute "user_id"; subquery }));
   check_simplifies_inside "only" (fun subquery ->
       orders
       |> restrict
            (expression_compare
-              ~left:(expression_column "user_id")
+              ~left:(expression_attribute "user_id")
               ~operator:Equal ~right:(Only subquery)))
 
 let test_simplifies_subqueries_in_merged_restricts () =
@@ -539,8 +546,8 @@ let () =
             `Quick test_moves_each_condition_to_the_product_it_joins;
           Alcotest.test_case "does not move a conjunct that uses both sides"
             `Quick test_does_not_move_a_conjunct_that_uses_both_sides;
-          Alcotest.test_case "does not move a conjunct without columns" `Quick
-            test_does_not_move_a_conjunct_without_columns;
+          Alcotest.test_case "does not move a conjunct without attributes"
+            `Quick test_does_not_move_a_conjunct_without_attributes;
           Alcotest.test_case "does not move a conjunct with a subquery" `Quick
             test_does_not_move_a_conjunct_with_a_subquery;
           Alcotest.test_case
@@ -567,11 +574,11 @@ let () =
           Alcotest.test_case "moves only the conjuncts that can move" `Quick
             test_moves_only_some_conjuncts_through_a_project;
           Alcotest.test_case
-            "does not move a conjunct with no columns or with a subquery" `Quick
-            test_does_not_move_an_unmovable_conjunct_through_a_project;
+            "does not move a conjunct with no attributes or with a subquery"
+            `Quick test_does_not_move_an_unmovable_conjunct_through_a_project;
           Alcotest.test_case
             "does not move a conjunct that uses an enclosing row" `Quick
-            test_does_not_move_an_enclosing_row's_column_through_a_project;
+            test_does_not_move_an_enclosing_row's_attribute_through_a_project;
         ] );
       ( "moving restricts through an as",
         [
@@ -588,11 +595,11 @@ let () =
             "does not move a conjunct below a renamed table's as" `Quick
             test_does_not_move_a_conjunct_below_a_renamed_table's_as;
           Alcotest.test_case
-            "does not move a conjunct with no columns or with a subquery" `Quick
-            test_does_not_move_an_unmovable_conjunct_through_an_as;
+            "does not move a conjunct with no attributes or with a subquery"
+            `Quick test_does_not_move_an_unmovable_conjunct_through_an_as;
           Alcotest.test_case
             "does not move a conjunct that uses an enclosing row" `Quick
-            test_does_not_move_an_enclosing_row's_column_through_an_as;
+            test_does_not_move_an_enclosing_row's_attribute_through_an_as;
         ] );
       ( "whole plan",
         [

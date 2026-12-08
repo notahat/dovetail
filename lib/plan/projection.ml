@@ -41,7 +41,7 @@ let references projection = List.map (fun item -> item.reference) projection
 (* Look up [reference] in [input_row_kind] and return its (position, attribute).
    Pre: [Plan.Typecheck] has validated [reference] -- the lookup never
    reaches the [Error] arm. *)
-let resolve_column input_row_kind reference =
+let resolve_attribute input_row_kind reference =
   match Row.find_attribute input_row_kind reference with
   | Ok result -> result
   | Error _ -> assert false
@@ -52,8 +52,8 @@ let format_item item =
   | None -> attribute
   | Some new_name -> Printf.sprintf "%s as %s" attribute new_name
 
-let format formatter columns =
-  let rendered = columns |> List.map format_item |> String.concat ", " in
+let format formatter attributes =
+  let rendered = attributes |> List.map format_item |> String.concat ", " in
   Format.pp_print_string formatter rendered
 
 let format_entry = function
@@ -74,7 +74,7 @@ type resolved_item = {
 
 let resolve_item input_row_kind item =
   let position, (input_attribute : Row.attribute) =
-    resolve_column input_row_kind item.reference
+    resolve_attribute input_row_kind item.reference
   in
   let output_attribute =
     match item.new_name with
@@ -104,18 +104,18 @@ let surviving_refinements (input_kind : Relation.kind) resolved =
         Some (Relation.Primary_key (List.filter_map Fun.id result_references)))
     input_kind.refinements
 
-let result_kind (input_kind : Relation.kind) columns : Relation.kind =
-  let resolved = List.map (resolve_item input_kind.row_kind) columns in
+let result_kind (input_kind : Relation.kind) attributes : Relation.kind =
+  let resolved = List.map (resolve_item input_kind.row_kind) attributes in
   {
     row_kind = List.map (fun item -> item.output_attribute) resolved;
     refinements = surviving_refinements input_kind resolved;
   }
 
 (* The positions are worked out before taking [row], so a partial application
-   resolves the columns once and each row only indexes into an array. *)
-let project_row input_row_kind columns =
+   resolves the attributes once and each row only indexes into an array. *)
+let project_row input_row_kind attributes =
   let positions =
-    columns
+    attributes
     |> List.map (fun item -> (resolve_item input_row_kind item).position)
     |> Array.of_list
   in
