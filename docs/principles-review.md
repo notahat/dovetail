@@ -141,7 +141,7 @@ Flagged by four of the six reviewers.
 - [x] `physical.mli` overview: "index lookups".
 - [x] `lib/execution/README.md:22-23` and `atlas.md:152`: "used an index",
   "only indexes that case".
-- [ ] `Indexed_nested_loop_join` is named for indexes that don't exist; the
+- [x] `Indexed_nested_loop_join` is named for indexes that don't exist; the
   glossary note explaining it is what P10 says to replace with a rename.
   See decisions.
 
@@ -174,11 +174,12 @@ Flagged by four of the six reviewers.
 
 ### 7. Names (P7, P8, P10)
 
-- [ ] "heading" means a relation literal's heading and `Frontend.Heading`'s
+- [x] "heading" means a relation literal's heading and `Frontend.Heading`'s
   section titles (`== Result ==`).
-- [ ] "key" covers relation keys, hash-join attributes
+- [x] "key" covers relation keys, hash-join attributes
   (`Hash_join.left_key_reference`, `Eval_hash_join.resolve_key_position`)
-  and LMDB keys (`Engine.put ~key`).
+  and LMDB keys (`Engine.put ~key`). Hash joins now say join attribute;
+  LMDB keys keep LMDB's word.
 - [x] The user-facing operator label has five names: `written_as`,
   `operator`, `function_name`, `context`, `error_prefix`. Now `written_as`,
   except `error_prefix`, which holds a whole composed prefix such as
