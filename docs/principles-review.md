@@ -99,6 +99,8 @@ Tick items off as they're fixed, and delete this file when the list is done.
   call it `expression_attribute_reference`.
 - [ ] `index` and `position` both name an attribute's place in a row
   (`Sql_table`, RA `Lower`); use `position`.
+- [ ] `Cli.options.demo_data` is a boolean named like data; call it
+  `load_demo_data`. The flag stays `--demo-data`. *(checked)*
 - [ ] `Encoding.encode_row_value` and `decode_row_value` handle only a row's
   non-key cells, the part stored as LMDB's value; "row value" suggests the
   whole row. Call them `encode_non_key_cells` and `decode_non_key_cells`, and
@@ -138,8 +140,6 @@ Each needs a choice before any code changes.
   `Eval_expression.resolve` builds a predicate; `Plan_kind.derive` and
   `Physical.kind_of` name the same job differently; `Outer_references` uses
   "outer", which `Key_lookup_join` also uses for its streamed side.
-- [ ] **Booleans.** `show_logical`, `show_physical` and `demo_data` don't start
-  with `is_`, `has_` or `should_`, as the global rules ask.
 - [ ] **Startup error prefix.** `bin/main.ml` prints `error: database ...`;
   CLAUDE.md gives command-line errors `dovetail:`.
 - [ ] **Small modules.** Fold `Encoding` into `Row_codec`? Keep
