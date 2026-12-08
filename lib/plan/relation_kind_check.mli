@@ -1,10 +1,11 @@
 (** The checks {!Typecheck} makes on a relation kind a query declares, rather
     than one it reads from the schema.
 
-    Two operators bring a kind of their own: a relation literal, whose rows must
-    fit the kind it declares, and a [Create_table], whose new table's kind must
-    be one storage can hold. Neither check consults the schema; whether the new
-    table's name is free is the walker's job in {!Typecheck}. *)
+    Two operators bring a kind of their own: a relation literal, whose cells
+    must fit the kind it declares, with a key among its attributes that no two
+    rows share, and a [Create_table], whose new table's kind must be one storage
+    can hold. Neither check consults the schema; whether the new table's name is
+    free is the walker's job in {!Typecheck}. *)
 
 open Dovetail_core
 

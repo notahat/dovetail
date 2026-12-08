@@ -102,7 +102,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 |---|---|
 | Logical plan → physical plan: typecheck, simplify, translate in order | `Plan.Prepare.prepare` (`plan/prepare.ml`) |
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
-| Typecheck errors and their text | `Typecheck_error.t`, `Typecheck_error.render` (`plan/typecheck_error.ml`) |
+| Typecheck errors and their text | `Typecheck.error` and `Typecheck.render`, which callers use; defined in `Typecheck_error` (`plan/typecheck_error.mli`) |
 | An error's prefix naming what the user wrote | `written_as` on `Logical` operators, set by each surface's lowering |
 | Insert shape checks | `Insert_check.check` (`plan/insert_check.ml`) |
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check` (`plan/relation_kind_check.ml`) |
