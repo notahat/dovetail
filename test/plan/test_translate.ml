@@ -36,7 +36,7 @@ let id_equals_three =
 
 let name_then_email : Projection.t =
   Projection.of_references
-    [ row_column_reference "name"; row_column_reference "email" ]
+    [ row_attribute_reference "name"; row_attribute_reference "email" ]
 
 let name_then_email_entries : Projection.entry list =
   List.map (fun item : Projection.entry -> Item item) name_then_email
@@ -239,8 +239,8 @@ let test_expression_translates_its_subqueries () =
 let test_row_literal_translates_through () =
   let attribute_values =
     [
-      (row_column_reference "id", Scalar.Int64 1L);
-      (row_column_reference "name", Scalar.String "alice");
+      (row_attribute_reference "id", Scalar.Int64 1L);
+      (row_attribute_reference "name", Scalar.String "alice");
     ]
   in
   let logical : Logical.t = Row_literal { attribute_values } in

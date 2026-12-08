@@ -31,7 +31,7 @@ let one = expression_literal (Scalar.Int64 1L)
 
 (* The outer references of [plan], formatted for comparison. *)
 let outer_references plan =
-  List.map Row.format_column_reference (Outer_references.find ~catalog plan)
+  List.map Row.format_attribute_reference (Outer_references.find ~catalog plan)
 
 let check_outer_references label expected plan =
   Alcotest.(check (list string)) label expected (outer_references plan)
@@ -70,7 +70,7 @@ let test_an_in_value_can_be_an_outer_reference () =
                      columns =
                        Projection.of_references
                          [
-                           qualified_row_column_reference ~qualifier:"orders"
+                           qualified_row_attribute_reference ~qualifier:"orders"
                              ~name:"user_id";
                          ];
                    });
@@ -102,9 +102,9 @@ let test_a_hash_join_includes_its_sides_outer_references () =
          left = filter (scan "orders") (equal (qualified "c" "id") one);
          right = scan "users";
          left_key_column =
-           qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+           qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
          right_key_column =
-           qualified_row_column_reference ~qualifier:"users" ~name:"id";
+           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
        })
 
 (* An indexed join over [orders] whose inner is [users]. *)
@@ -116,7 +116,7 @@ let indexed_join_into_users ?inner_qualifier inner_predicate : Physical.t =
       inner_qualifier;
       inner_predicate = Some inner_predicate;
       outer_key_column =
-        qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+        qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       inner_position = `Right;
     }
 
@@ -149,7 +149,8 @@ let test_a_name_a_project_dropped_is_an_outer_reference () =
             columns =
               Projection.of_references
                 [
-                  qualified_row_column_reference ~qualifier:"orders" ~name:"id";
+                  qualified_row_attribute_reference ~qualifier:"orders"
+                    ~name:"id";
                 ];
           })
        (equal (qualified "users" "id") one))

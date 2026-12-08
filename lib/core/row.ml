@@ -7,19 +7,19 @@ type attribute = {
 type kind = attribute list
 type value = Scalar.value array
 type t = { kind : kind; value : value }
-type column_reference = { qualifier : string option; name : string }
+type attribute_reference = { qualifier : string option; name : string }
 
-(* Render a [column_reference] in dotted form (or bare, when unqualified) for
+(* Render an [attribute_reference] in dotted form (or bare, when unqualified) for
    inclusion in error messages. *)
-let format_column_reference = function
+let format_attribute_reference = function
   | { qualifier = Some qualifier; name } -> qualifier ^ "." ^ name
   | { qualifier = None; name } -> name
 
-let reference_of_attribute (attribute : attribute) : column_reference =
+let reference_of_attribute (attribute : attribute) : attribute_reference =
   { qualifier = attribute.qualifier; name = attribute.name }
 
 let format_attribute_name attribute =
-  format_column_reference (reference_of_attribute attribute)
+  format_attribute_reference (reference_of_attribute attribute)
 
 (* Walk [row_kind], pairing each attribute with its zero-based position and
    keeping the ones whose name matches [name]. *)
@@ -45,7 +45,7 @@ let rec repeated_bare_names (row_kind : kind) =
 
 let kind_of_attribute_values attribute_values : kind =
   List.map
-    (fun ((reference : column_reference), value) : attribute ->
+    (fun ((reference : attribute_reference), value) : attribute ->
       {
         name = reference.name;
         kind =
@@ -68,7 +68,7 @@ let requalify_kind ~qualifier (row_kind : kind) =
 
 (* The message for a [reference] that names no attribute. *)
 let unknown_attribute_message reference =
-  Printf.sprintf "unknown attribute %S" (format_column_reference reference)
+  Printf.sprintf "unknown attribute %S" (format_attribute_reference reference)
 
 let find_attribute (row_kind : kind) reference =
   let name_matches =

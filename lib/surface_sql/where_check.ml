@@ -3,11 +3,11 @@ module Plan = Dovetail_plan
 
 (* Fail if [reference], resolved in [row_kind], is an optional column, with
    [operator] as the error's prefix. *)
-let check_column ~catalog ~operator row_kind (reference : Row.column_reference)
-    =
+let check_column ~catalog ~operator row_kind
+    (reference : Row.attribute_reference) =
   match
     Plan.Plan_kind.expression_kind ~catalog ~scope:[ row_kind ]
-      (Column reference)
+      (Attribute reference)
   with
   | Of_kind (Optional _ as kind) ->
       failwith
@@ -15,7 +15,7 @@ let check_column ~catalog ~operator row_kind (reference : Row.column_reference)
            "%s: %s is %s, which may be missing, and SQL's handling of missing \
             values isn't supported yet"
            operator
-           (Row.format_column_reference reference)
+           (Row.format_attribute_reference reference)
            (Scalar.kind_to_string kind))
   | Of_kind _ | Untyped_none | Unknown -> ()
 
@@ -26,7 +26,7 @@ let rec check_predicate ~catalog ~operator row_kind (predicate : _ Expression.t)
   let check_predicate = check_predicate ~catalog ~operator row_kind in
   match predicate with
   | Literal _ -> ()
-  | Column reference -> check_column ~catalog ~operator row_kind reference
+  | Attribute reference -> check_column ~catalog ~operator row_kind reference
   | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
       check_predicate left;
       check_predicate right

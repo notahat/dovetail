@@ -1,7 +1,7 @@
 open Dovetail_core
 
 (* Whether [reference] is qualified, and its qualifier isn't in [row_kind]. *)
-let is_outside (row_kind : Row.kind) (reference : Row.column_reference) =
+let is_outside (row_kind : Row.kind) (reference : Row.attribute_reference) =
   match reference.qualifier with
   | Some qualifier -> not (Row.has_qualifier qualifier row_kind)
   | None -> false
@@ -56,9 +56,9 @@ let rec references_in_plan ~catalog (plan : Physical.t) =
 and references_in_expression ~catalog ~row_kind expression =
   let qualified_columns =
     List.filter
-      (fun (reference : Row.column_reference) ->
+      (fun (reference : Row.attribute_reference) ->
         Option.is_some reference.qualifier)
-      (Expression.columns expression)
+      (Expression.attributes expression)
   in
   let subquery_references =
     List.concat_map

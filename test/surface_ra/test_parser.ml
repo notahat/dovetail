@@ -39,13 +39,13 @@ let rec describe : Ast.t -> string = function
   | Positional_relation { heading; key; rows } ->
       Printf.sprintf "Positional_relation {%s} key {%s}[%s]"
         (String.concat ", " (List.map describe_heading_attribute heading))
-        (String.concat ", " (List.map Row.format_column_reference key))
+        (String.concat ", " (List.map Row.format_attribute_reference key))
         (String.concat ", " (List.map describe_positional_row rows))
   | Row_type attribute_types -> "Row_type " ^ describe_types attribute_types
   | Relation_type { attribute_types; key } ->
       Printf.sprintf "Relation_type %s key {%s}"
         (describe_types attribute_types)
-        (String.concat ", " (List.map Row.format_column_reference key))
+        (String.concat ", " (List.map Row.format_attribute_reference key))
   | As { value; name } -> Printf.sprintf "As(%s, %s)" (describe value) name
   | In { value; subquery } ->
       Printf.sprintf "In(%s, %s)" (describe value) (describe subquery)
@@ -54,13 +54,13 @@ let rec describe : Ast.t -> string = function
 
 and describe_types attribute_types =
   let describe_type (attribute, kind) =
-    Row.format_column_reference attribute ^ ": " ^ Scalar.kind_to_string kind
+    Row.format_attribute_reference attribute ^ ": " ^ Scalar.kind_to_string kind
   in
   Printf.sprintf "{%s}"
     (String.concat ", " (List.map describe_type attribute_types))
 
-and describe_heading_attribute ({ attribute; kind } : Ast.heading_attribute) =
-  Row.format_column_reference attribute
+and describe_heading_attribute ({ reference; kind } : Ast.heading_attribute) =
+  Row.format_attribute_reference reference
   ^
   match kind with
   | Some kind -> ": " ^ Scalar.kind_to_string kind
@@ -76,7 +76,7 @@ and describe_attribute_values attribute_values =
     (String.concat ", " (List.map describe_attribute_value attribute_values))
 
 and describe_attribute_value (attribute, value) =
-  Row.format_column_reference attribute ^ ": " ^ describe (Literal value)
+  Row.format_attribute_reference attribute ^ ": " ^ describe (Literal value)
 
 and describe_argument (argument : Ast.argument) =
   match argument.label with
@@ -668,7 +668,7 @@ let test_suggests_a_space_when_an_operator_follows_a_stage_call () =
   check_rejects_with "comparison" (message "f") "users | f(id) = 1";
   check_rejects_with "in" (message "f") "users | f(id) in ids"
 
-let bare name : Row.column_reference = { qualifier = None; name }
+let bare name : Row.attribute_reference = { qualifier = None; name }
 
 let test_parses_a_row () =
   check_parses_to "row"
@@ -732,7 +732,7 @@ let test_reports_a_named_row_without_values () =
   check_rejects_with "heading as a row" "expected a value for id" "[{id}]"
 
 let heading_attribute ?kind name : Ast.heading_attribute =
-  { attribute = bare name; kind }
+  { reference = bare name; kind }
 
 let test_parses_a_positional_relation () =
   check_parses_to "positional"
@@ -761,11 +761,11 @@ let test_parses_qualified_attributes_in_a_heading () =
          heading =
            [
              {
-               attribute = { qualifier = Some "users"; name = "id" };
+               reference = { qualifier = Some "users"; name = "id" };
                kind = None;
              };
              {
-               attribute = { qualifier = Some "orders"; name = "id" };
+               reference = { qualifier = Some "orders"; name = "id" };
                kind = None;
              };
            ];

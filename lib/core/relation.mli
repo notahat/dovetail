@@ -23,7 +23,7 @@
     qualifier, rather than any attribute with that name, so a key is never
     ambiguous when attributes share a bare name. Anything that changes an
     attribute's qualifier or name must change the key to match. *)
-type refinement = Primary_key of Row.column_reference list
+type refinement = Primary_key of Row.attribute_reference list
 
 type kind = { row_kind : Row.kind; refinements : refinement list }
 (** The shape and refinements of a relation: a {!Row.kind} declaring the row
@@ -40,7 +40,7 @@ type 'tag t = {
 (** A relation tagged with its multiplicity semantics: a {!kind} describing the
     row shape and refinements, plus a lazy sequence of rows in that shape. *)
 
-val primary_key_references : kind -> Row.column_reference list
+val primary_key_references : kind -> Row.attribute_reference list
 (** [primary_key_references kind] returns references to the primary-key columns
     from [kind]'s refinements, in declared order, or the empty list when no
     [Primary_key] refinement is present. Unlike {!primary_key_fields}, it

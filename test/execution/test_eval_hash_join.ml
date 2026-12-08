@@ -10,9 +10,9 @@ let users_join_orders_on_id : Plan.Physical.t =
       left = FullScan { table = "users" };
       right = FullScan { table = "orders" };
       left_key_column =
-        qualified_row_column_reference ~qualifier:"users" ~name:"id";
+        qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
       right_key_column =
-        qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+        qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
     }
 
 (* [(orders as a) | join (orders as b), on: a.user_id = b.user_id]. *)
@@ -24,9 +24,9 @@ let orders_join_orders_on_user_id : Plan.Physical.t =
       right =
         Requalify { input = FullScan { table = "orders" }; qualifier = "b" };
       left_key_column =
-        qualified_row_column_reference ~qualifier:"a" ~name:"user_id";
+        qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
       right_key_column =
-        qualified_row_column_reference ~qualifier:"b" ~name:"user_id";
+        qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
     }
 
 (* The fixture row of the order whose id is [order_id]. *)
@@ -87,9 +87,9 @@ let test_none_pairs_with_none () =
         left = optional_ids ~qualifier:"a" [ Scalar.None; Scalar.Int64 1L ];
         right = optional_ids ~qualifier:"b" [ Scalar.Int64 2L; Scalar.None ];
         left_key_column =
-          qualified_row_column_reference ~qualifier:"a" ~name:"id";
+          qualified_row_attribute_reference ~qualifier:"a" ~name:"id";
         right_key_column =
-          qualified_row_column_reference ~qualifier:"b" ~name:"id";
+          qualified_row_attribute_reference ~qualifier:"b" ~name:"id";
       }
   in
   let _kind, rows = evaluate_against_fixture plan in

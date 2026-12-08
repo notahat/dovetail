@@ -247,7 +247,8 @@ let project columns input : Logical.t =
   Project { input; columns; written_as = "project" }
 
 let entry ?new_name qualifier name : Projection.entry =
-  Item { attribute = qualified_row_column_reference ~qualifier ~name; new_name }
+  Item
+    { reference = qualified_row_attribute_reference ~qualifier ~name; new_name }
 
 let id_and_active = [ entry "users" "id"; entry "users" "active" ]
 
@@ -442,7 +443,7 @@ let test_simplifies_operator_inputs () =
         {
           input;
           columns =
-            Projection.entries_of_references [ row_column_reference "id" ];
+            Projection.entries_of_references [ row_attribute_reference "id" ];
           written_as = "project";
         });
   check_simplifies_inside "as" (fun input ->

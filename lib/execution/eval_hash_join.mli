@@ -18,8 +18,8 @@ val evaluate :
   'perm Eval_context.t ->
   left:Plan.Physical.t ->
   right:Plan.Physical.t ->
-  left_key_column:Row.column_reference ->
-  right_key_column:Row.column_reference ->
+  left_key_column:Row.attribute_reference ->
+  right_key_column:Row.attribute_reference ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval_relation context ~left ~right ~left_key_column

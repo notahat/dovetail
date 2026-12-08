@@ -72,7 +72,7 @@ let check_relation_literal_key ~(kind : Relation.kind)
       List.map
         (fun column ->
           Relation_literal_unknown_key_column
-            { column = Row.format_column_reference column })
+            { column = Row.format_attribute_reference column })
         unknown
 
 let check_relation_literal ~kind ~rows =
@@ -101,7 +101,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_optional_key
               {
                 table_name;
-                column = Row.format_column_reference column;
+                column = Row.format_attribute_reference column;
                 kind = attribute.kind;
               };
           ]
@@ -110,7 +110,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
             Create_table_unsupported_key_kind
               {
                 table_name;
-                column = Row.format_column_reference column;
+                column = Row.format_attribute_reference column;
                 kind = attribute.kind;
               };
           ])
@@ -119,7 +119,10 @@ let check_key_storable ~table_name (kind : Relation.kind) :
          one. *)
       [
         Create_table_composite_key
-          { table_name; columns = List.map Row.format_column_reference columns };
+          {
+            table_name;
+            columns = List.map Row.format_attribute_reference columns;
+          };
       ]
 
 let check_new_table_kind ~table_name (kind : Relation.kind) :
@@ -149,14 +152,14 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
           else
             Some
               (Create_table_unknown_key_column
-                 { table_name; column = Row.format_column_reference column }))
+                 { table_name; column = Row.format_attribute_reference column }))
         primary_key
   in
   let primary_key_duplicate_errors =
     List.map
       (fun column ->
         Create_table_repeated_key_column
-          { table_name; column = Row.format_column_reference column })
+          { table_name; column = Row.format_attribute_reference column })
       (Repeats.find primary_key)
   in
   no_attributes_errors @ repeated_column_errors @ no_key_errors

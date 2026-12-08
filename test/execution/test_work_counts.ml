@@ -47,7 +47,8 @@ let test_indexed_join_counts_a_lookup_per_outer_row () =
     count_work
       (indexed_join ~inner_table:"users"
          ~outer_key_column:
-           (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+           (qualified_row_attribute_reference ~qualifier:"orders"
+              ~name:"user_id")
          ~inner_position:`Left
          (FullScan { table = "orders" }))
   in
@@ -106,9 +107,9 @@ let test_hash_join_counts_only_pairs_with_equal_keys () =
            left = orders_as "a";
            right = orders_as "b";
            left_key_column =
-             qualified_row_column_reference ~qualifier:"a" ~name:"user_id";
+             qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
            right_key_column =
-             qualified_row_column_reference ~qualifier:"b" ~name:"user_id";
+             qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
          })
   in
   check_counts ~rows_scanned:(order_count * 2) ~key_lookups:0 ~row_pairs:10

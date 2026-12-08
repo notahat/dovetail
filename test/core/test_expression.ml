@@ -1,5 +1,5 @@
 (** Tests for [Expression.map_subqueries], [Expression.subqueries],
-    [Expression.columns] and [Expression.map_columns]. *)
+    [Expression.attributes] and [Expression.map_attributes]. *)
 
 open Dovetail_core
 open Test_helpers
@@ -13,11 +13,11 @@ let test_map_subqueries_keeps_an_expression_without_subqueries () =
     And
       ( Compare
           {
-            left = Column { qualifier = Some "users"; name = "id" };
+            left = Attribute { qualifier = Some "users"; name = "id" };
             operator = Equal;
             right = Literal (Scalar.Int64 1L);
           },
-        Not (Column { qualifier = None; name = "active" }) )
+        Not (Attribute { qualifier = None; name = "active" }) )
   in
   let mapped : string Expression.t =
     Expression.map_subqueries string_of_int expression
@@ -42,7 +42,7 @@ let test_subqueries_lists_plans_left_to_right () =
 
 let test_map_subqueries_maps_an_in_subquery () =
   let expression : int Expression.t =
-    In { value = Column { qualifier = None; name = "id" }; subquery = 1 }
+    In { value = Attribute { qualifier = None; name = "id" }; subquery = 1 }
   in
   let mapped = Expression.map_subqueries string_of_int expression in
   Alcotest.(check (list string))
@@ -72,7 +72,7 @@ let test_subqueries_lists_an_only_subquery () =
 
 let test_subqueries_is_empty_without_subqueries () =
   let expression : int Expression.t =
-    Not (Column { qualifier = None; name = "active" })
+    Not (Attribute { qualifier = None; name = "active" })
   in
   Alcotest.(check (list int)) "no plans" [] (Expression.subqueries expression)
 
@@ -80,7 +80,7 @@ let test_subqueries_is_empty_without_subqueries () =
 let check_columns label expected (expression : int Expression.t) =
   Alcotest.(check (list string))
     label expected
-    (List.map Row.format_column_reference (Expression.columns expression))
+    (List.map Row.format_attribute_reference (Expression.attributes expression))
 
 let test_columns_lists_columns_left_to_right () =
   check_columns "columns in order"
@@ -116,7 +116,7 @@ let test_columns_is_empty_without_direct_columns () =
            } ))
 
 (* Put [reference] in table [t], whatever its qualifier was. *)
-let qualify_with_t (reference : Row.column_reference) =
+let qualify_with_t (reference : Row.attribute_reference) =
   { reference with qualifier = Some "t" }
 
 let test_map_columns_maps_every_column () =
@@ -140,10 +140,10 @@ let test_map_columns_maps_every_column () =
   Alcotest.(check string)
     "the same expression, with new references"
     "t.id < t.user_id or not t.active and 1 = t.amount"
-    (format_to_string (Expression.map_columns qualify_with_t expression))
+    (format_to_string (Expression.map_attributes qualify_with_t expression))
 
 let test_map_columns_can_swap_two_names () =
-  let swap (reference : Row.column_reference) =
+  let swap (reference : Row.attribute_reference) =
     match reference.name with
     | "active" -> { reference with name = "admin" }
     | "admin" -> { reference with name = "active" }
@@ -154,7 +154,7 @@ let test_map_columns_can_swap_two_names () =
   in
   Alcotest.(check string)
     "each name becomes the other" "admin and not active"
-    (format_to_string (Expression.map_columns swap expression))
+    (format_to_string (Expression.map_attributes swap expression))
 
 let test_map_columns_maps_an_in_value () =
   let expression : int Expression.t =
@@ -162,7 +162,7 @@ let test_map_columns_maps_an_in_value () =
   in
   Alcotest.(check string)
     "the value's column is mapped" "t.id in (...)"
-    (format_to_string (Expression.map_columns qualify_with_t expression))
+    (format_to_string (Expression.map_attributes qualify_with_t expression))
 
 let test_map_columns_keeps_subqueries () =
   let expression : int Expression.t =
@@ -175,7 +175,7 @@ let test_map_columns_keeps_subqueries () =
             right = In { value = expression_column "id"; subquery = 3 };
           } )
   in
-  let mapped = Expression.map_columns qualify_with_t expression in
+  let mapped = Expression.map_attributes qualify_with_t expression in
   Alcotest.(check string)
     "the same expression, with a new reference"
     "exists(...) and only(...) = (t.id in (...))" (format_to_string mapped);
@@ -183,20 +183,20 @@ let test_map_columns_keeps_subqueries () =
     "the same subqueries" [ 1; 2; 3 ]
     (Expression.subqueries mapped)
 
-let column name : int Expression.t = Column { qualifier = None; name }
+let column name : int Expression.t = Attribute { qualifier = None; name }
 
 let test_columns_includes_a_default's_columns () =
   check_columns "both sides" [ "mobile"; "phone" ]
     (Default { value = column "mobile"; default = column "phone" })
 
 let test_map_columns_maps_a_default's_columns () =
-  let qualify (reference : Row.column_reference) : Row.column_reference =
+  let qualify (reference : Row.attribute_reference) : Row.attribute_reference =
     { reference with qualifier = Some "t" }
   in
   Alcotest.(check string)
     "qualified" "t.mobile ?? t.phone"
     (format_to_string
-       (Expression.map_columns qualify
+       (Expression.map_attributes qualify
           (Default { value = column "mobile"; default = column "phone" })))
 
 let test_subqueries_lists_a_default's_subqueries () =
@@ -236,7 +236,7 @@ let () =
           Alcotest.test_case "groups a default on the left" `Quick
             test_format_groups_a_default_on_the_left;
         ] );
-      ( "map_columns",
+      ( "map_attributes",
         [
           Alcotest.test_case "maps every column" `Quick
             test_map_columns_maps_every_column;

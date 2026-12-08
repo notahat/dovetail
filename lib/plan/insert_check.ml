@@ -103,7 +103,7 @@ let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
           match source with
           | Row_literal { attribute_values } ->
               List.map
-                (fun ((reference : Row.column_reference), value) ->
+                (fun ((reference : Row.attribute_reference), value) ->
                   (reference.name, Value value))
                 attribute_values
           | _ ->

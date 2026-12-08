@@ -7,7 +7,7 @@
 open Dovetail_core
 
 val evaluate :
-  (Row.column_reference * Scalar.value) list -> (_ Term.t -> 'a) -> 'a
+  (Row.attribute_reference * Scalar.value) list -> (_ Term.t -> 'a) -> 'a
 (** [evaluate attribute_values continue] hands [continue] a [Term.Row_value]
     whose kind is derived eagerly from the values' scalar kinds. No storage is
     touched. *)

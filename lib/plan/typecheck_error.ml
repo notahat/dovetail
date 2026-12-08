@@ -19,7 +19,7 @@ type t =
     }
   | Insert_repeated_column of { table_name : string; column : string }
   | Unresolved_column of {
-      column_reference : Row.column_reference;
+      attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
       operator : string;
     }
@@ -67,7 +67,7 @@ type t =
   | Create_table_already_exists of { table_name : string }
   | Projection_repeated_column of {
       operator : string;
-      column_reference : Row.column_reference;
+      attribute_reference : Row.attribute_reference;
     }
   | Projection_unmatched_qualifier of { operator : string; qualifier : string }
   | Relation_literal_unexpected_none of {
@@ -83,7 +83,7 @@ type t =
     }
   | Relation_literal_unknown_key_column of { column : string }
   | Relation_literal_repeated_key of {
-      key : (Row.column_reference * Scalar.value) list;
+      key : (Row.attribute_reference * Scalar.value) list;
     }
   | Create_table_no_attributes of { table_name : string }
   | Create_table_repeated_column of { table_name : string; column : string }
@@ -134,8 +134,8 @@ type t =
    naming a literal by its kind. Compound arms fall back to a generic
    label. *)
 let describe_expression : Logical.t Expression.t -> string = function
-  | Column reference ->
-      Printf.sprintf "attribute %S" (Row.format_column_reference reference)
+  | Attribute reference ->
+      Printf.sprintf "attribute %S" (Row.format_attribute_reference reference)
   | Literal Scalar.None -> "none"
   | Literal value ->
       Printf.sprintf "literal %s" (Scalar.kind_to_string (Scalar.kind_of value))
@@ -213,9 +213,9 @@ let render = function
       Printf.sprintf
         "insert: into %S: two attributes named %S; project or rename one"
         table_name column
-  | Unresolved_column { column_reference; scope; operator } ->
+  | Unresolved_column { attribute_reference; scope; operator } ->
       let detail =
-        match Row.find_in_scope scope column_reference with
+        match Row.find_in_scope scope attribute_reference with
         | Error message -> message
         (* Constructed only when resolution failed, so the lookup must
            fail the same way at render time. *)
@@ -283,9 +283,9 @@ let render = function
       Printf.sprintf "drop: %S: no such table" table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
-  | Projection_repeated_column { operator; column_reference } ->
+  | Projection_repeated_column { operator; attribute_reference } ->
       Printf.sprintf "%s: duplicate attribute %S" operator
-        (Row.format_column_reference column_reference)
+        (Row.format_attribute_reference attribute_reference)
   | Projection_unmatched_qualifier { operator; qualifier } ->
       Printf.sprintf "%s: %s.* matches no attribute" operator qualifier
   | Relation_literal_unexpected_none { row_index; column; expected } ->
@@ -303,7 +303,7 @@ let render = function
         column
   | Relation_literal_repeated_key { key } ->
       let describe_key_column (column, value) =
-        Row.format_column_reference column ^ " = " ^ Scalar.to_string value
+        Row.format_attribute_reference column ^ " = " ^ Scalar.to_string value
       in
       Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))

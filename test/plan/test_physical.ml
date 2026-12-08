@@ -49,7 +49,7 @@ let test_project_renders_columns_in_order () =
         input = users_full_scan;
         columns =
           Projection.of_references
-            [ row_column_reference "name"; row_column_reference "email" ];
+            [ row_attribute_reference "name"; row_attribute_reference "email" ];
       }
   in
   Alcotest.(check string)
@@ -88,9 +88,9 @@ let test_hash_join_renders_its_keys_and_both_inputs () =
         left = users_full_scan;
         right = orders_full_scan;
         left_key_column =
-          qualified_row_column_reference ~qualifier:"users" ~name:"id";
+          qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
         right_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+          qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       }
   in
   Alcotest.(check string)
@@ -163,7 +163,7 @@ let test_indexed_nested_loop_join_renders_with_inner_position_left () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
@@ -177,7 +177,7 @@ let test_indexed_nested_loop_join_renders_with_inner_position_right () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right orders_full_scan
   in
   Alcotest.(check string)
@@ -191,7 +191,7 @@ let test_indexed_nested_loop_join_renders_its_inner_predicate () =
   let plan : Physical.t =
     indexed_join ~inner_predicate:id_equals_three ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
@@ -206,7 +206,7 @@ let test_indexed_nested_loop_join_renders_its_inner_qualifier () =
     indexed_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
       ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
@@ -221,7 +221,7 @@ let test_indexed_nested_loop_join_renders_each_subquery_after_its_outer () =
     indexed_join ~inner_predicate:(Exists orders_for_the_user)
       ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
@@ -267,8 +267,8 @@ let test_row_literal_renders_attributes () =
       {
         attribute_values =
           [
-            (row_column_reference "id", Scalar.Int64 1L);
-            (row_column_reference "name", Scalar.String "alice");
+            (row_attribute_reference "id", Scalar.Int64 1L);
+            (row_attribute_reference "name", Scalar.String "alice");
           ];
       }
   in

@@ -19,21 +19,21 @@ type t =
   | Relation of attribute_value list list
   | Positional_relation of {
       heading : heading_attribute list;
-      key : Row.column_reference list;
+      key : Row.attribute_reference list;
       rows : Scalar.value list list;
     }
   | Row_type of attribute_type list
   | Relation_type of {
       attribute_types : attribute_type list;
-      key : Row.column_reference list;
+      key : Row.attribute_reference list;
     }
   | As of { value : t; name : string }
 
 and argument = { label : string option; value : t }
-and attribute_value = Row.column_reference * Scalar.value
-and attribute_type = Row.column_reference * Scalar.kind
+and attribute_value = Row.attribute_reference * Scalar.value
+and attribute_type = Row.attribute_reference * Scalar.kind
 
 and heading_attribute = {
-  attribute : Row.column_reference;
+  reference : Row.attribute_reference;
   kind : Scalar.kind option;
 }

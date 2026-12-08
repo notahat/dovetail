@@ -85,6 +85,15 @@ the wrong stage's name finds nothing.
   `Relation.t`/`Term.t`): `Set` = duplicate-free, `Bag` = duplicates allowed.
   It's a *type-level tag*, not a runtime operator — there is no `Distinct`
   operator that flips it.
+- **Attribute vs attribute reference vs attribute value.** An *attribute*
+  (`Row.attribute`) is a declaration in a row kind: a name, a kind and a
+  qualifier. An *attribute reference* (`Row.attribute_reference`) is a name
+  as written, qualified or bare, before it's resolved to an attribute; a
+  variable holding one is called `reference`. An *attribute value*
+  (`Ast.attribute_value`, `Row_literal`'s `attribute_values`) is a row
+  literal's reference paired with its value. "Attribute" is the relational
+  model's word; SQL's word is *column*, which the SQL surface keeps in its own
+  AST, parser and messages.
 - **Qualified vs unqualified.** A `column_reference` is qualified (`users.id`)
   or bare (`id`); the `qualifier : string option` lives on `Row.field` and
   `Row.column_reference`. `Requalify` (operator) / `Row.requalify_kind`

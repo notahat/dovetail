@@ -46,7 +46,7 @@ type t =
           or more rows, in the order written. *)
   | Positional_relation of {
       heading : heading_attribute list;
-      key : Row.column_reference list;
+      key : Row.attribute_reference list;
       rows : Scalar.value list list;
     }
       (** A relation literal with a heading and positional rows, such as
@@ -58,7 +58,7 @@ type t =
           attributes, each with a type, in the order written. *)
   | Relation_type of {
       attribute_types : attribute_type list;
-      key : Row.column_reference list;
+      key : Row.attribute_reference list;
     }
       (** A relation type, such as [[{id: int64 key, name: string}]]. [key]
           holds the attributes marked [key], in the order written, and is empty
@@ -73,14 +73,14 @@ and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written
     [on: value], and [None] for a positional one. *)
 
-and attribute_value = Row.column_reference * Scalar.value
+and attribute_value = Row.attribute_reference * Scalar.value
 (** One attribute of a row literal, with its value. *)
 
-and attribute_type = Row.column_reference * Scalar.kind
+and attribute_type = Row.attribute_reference * Scalar.kind
 (** One attribute of a row or relation type, with its type. *)
 
 and heading_attribute = {
-  attribute : Row.column_reference;
+  reference : Row.attribute_reference;
   kind : Scalar.kind option;
       (** The attribute's declared type, or [None] when the rows give it. *)
 }

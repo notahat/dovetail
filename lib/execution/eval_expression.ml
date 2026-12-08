@@ -67,7 +67,7 @@ let resolve_in ~(runs : Plan.Physical.runs) ~read_value run_in_row =
    result.
 
    Pre: [expression] has been validated by [Plan.Typecheck] -- every
-   [Column] reference resolves uniquely, every [Compare]'s operands
+   [Attribute] reference resolves uniquely, every [Compare]'s operands
    have comparable kinds and (for ordering operators) ordered ones, and
    every [And] / [Or] / [Not] operand has kind [Bool]. The [assert
    false] arms below mark places where Typecheck's guarantees keep
@@ -85,7 +85,7 @@ let rec resolve_value ~(eval_subquery : Eval_recurse.eval_subquery) ~enclosing
   in
   match expression with
   | Literal value -> fun (_row : Row.value) -> value
-  | Column reference -> resolve_column ~enclosing row_kind reference
+  | Attribute reference -> resolve_column ~enclosing row_kind reference
   | Compare { left; operator; right } ->
       let read_left = resolve_value left in
       let read_right = resolve_value right in

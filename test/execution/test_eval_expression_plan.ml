@@ -65,7 +65,8 @@ let only_bobs_name : Plan.Physical.t =
                          ~right:(expression_literal (Int64 2L));
                    };
                columns =
-                 Plan.Projection.of_references [ row_column_reference "name" ];
+                 Plan.Projection.of_references
+                   [ row_attribute_reference "name" ];
              })))
 
 let test_int64_literal_evaluates_to_scalar_value () =

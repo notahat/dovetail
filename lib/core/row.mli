@@ -31,18 +31,18 @@ type t = { kind : kind; value : value }
     {!Relation.t} at the row rung: values and shapes travel together so a row
     can be printed or type-checked without separate plumbing. *)
 
-type column_reference = { qualifier : string option; name : string }
+type attribute_reference = { qualifier : string option; name : string }
 (** A reference to a column by name, with an optional qualifier. The parser
     produces [{ qualifier = None; name }] for the bare form [name] and
     [{ qualifier = Some q; name }] for the dotted form [q.name]. Saved in a
     {!Relation.kind}'s key, so changing this type needs a new version in
     storage's [Format_version]. *)
 
-val format_column_reference : column_reference -> string
-(** Render a [column_reference] in its source form: dotted [qualifier.name] when
-    qualified, bare [name] when unqualified. *)
+val format_attribute_reference : attribute_reference -> string
+(** Render an [attribute_reference] in its source form: dotted [qualifier.name]
+    when qualified, bare [name] when unqualified. *)
 
-val reference_of_attribute : attribute -> column_reference
+val reference_of_attribute : attribute -> attribute_reference
 (** [reference_of_attribute attribute] is the reference with exactly
     [attribute]'s qualifier and name. Comparing it with another reference tests
     for an exact match, unlike {!find_attribute}, where a bare name matches any
@@ -52,7 +52,7 @@ val format_attribute_name : attribute -> string
 (** Render an [attribute]'s display name in source form: dotted [qualifier.name]
     when the attribute carries a qualifier, bare [name] otherwise. *)
 
-val kind_of_attribute_values : (column_reference * Scalar.value) list -> kind
+val kind_of_attribute_values : (attribute_reference * Scalar.value) list -> kind
 (** [kind_of_attribute_values attribute_values] is the kind of a row literal
     with [attribute_values], each a reference paired with its value. Each
     attribute takes its reference's name and qualifier and its value's scalar
@@ -79,7 +79,7 @@ val requalify_kind : qualifier:string -> kind -> (kind, string) result
     operator prefix. *)
 
 val find_attribute :
-  kind -> column_reference -> (int * attribute, string) result
+  kind -> attribute_reference -> (int * attribute, string) result
 (** [find_attribute row_kind reference] resolves [reference] against [row_kind]
     and returns the matching attribute's zero-based position together with the
     attribute record.
@@ -100,7 +100,7 @@ type scoped_attribute = { depth : int; position : int; attribute : attribute }
     position within that row. *)
 
 val find_in_scope :
-  kind list -> column_reference -> (scoped_attribute, string) result
+  kind list -> attribute_reference -> (scoped_attribute, string) result
 (** [find_in_scope scope reference] resolves [reference] against [scope], a
     stack of row kinds, innermost first, as inside a subquery nested in
     enclosing rows. A single-row scope behaves as {!find_attribute} does.

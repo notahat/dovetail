@@ -88,7 +88,7 @@ let test_lowers_restrict_to_a_restriction () =
          predicate =
            Compare
              {
-               left = Column { qualifier = Some "users"; name = "name" };
+               left = Attribute { qualifier = Some "users"; name = "name" };
                operator = Equal;
                right = Literal (String "Bob");
              };
@@ -103,7 +103,7 @@ let test_lowers_where_to_a_restriction () =
     (Restrict
        {
          input = Scan { table = "users"; written_as = "scan" };
-         predicate = Column { qualifier = None; name = "active" };
+         predicate = Attribute { qualifier = None; name = "active" };
          written_as = "where";
        })
     (Lower.lower
@@ -118,7 +118,7 @@ let test_lowers_a_bare_name_in_an_expression_to_a_column () =
     (Restrict
        {
          input = Scan { table = "users"; written_as = "scan" };
-         predicate = Column { qualifier = None; name = "active" };
+         predicate = Attribute { qualifier = None; name = "active" };
          written_as = "restrict";
        })
     (Lower.lower
@@ -136,7 +136,7 @@ let test_lowers_a_default () =
                left =
                  Default
                    {
-                     value = Column { qualifier = None; name = "phone" };
+                     value = Attribute { qualifier = None; name = "phone" };
                      default = Literal (String "");
                    };
                operator = Equal;
@@ -167,10 +167,10 @@ let test_lowers_and_or_and_not () =
          input = Scan { table = "users"; written_as = "scan" };
          predicate =
            Or
-             ( Not (Column { qualifier = None; name = "active" }),
+             ( Not (Attribute { qualifier = None; name = "active" }),
                And
-                 ( Column { qualifier = None; name = "active" },
-                   Column { qualifier = None; name = "x" } ) );
+                 ( Attribute { qualifier = None; name = "active" },
+                   Attribute { qualifier = None; name = "x" } ) );
          written_as = "restrict";
        })
     (Lower.lower
@@ -197,7 +197,7 @@ let test_lowers_a_comparison_query_to_an_expression () =
     (Expression
        (Compare
           {
-            left = Column { qualifier = Some "users"; name = "name" };
+            left = Attribute { qualifier = Some "users"; name = "name" };
             operator = Equal;
             right = Literal (String "Bob");
           }))
@@ -205,7 +205,7 @@ let test_lowers_a_comparison_query_to_an_expression () =
 
 let test_lowers_a_qualified_name_query_to_an_expression () =
   Alcotest.check logical_testable "users.name"
-    (Expression (Column { qualifier = Some "users"; name = "name" }))
+    (Expression (Attribute { qualifier = Some "users"; name = "name" }))
     (Lower.lower (Qualified_name { qualifier = "users"; name = "name" }))
 
 let test_lowers_an_exists_query_to_an_expression () =
@@ -265,7 +265,7 @@ let test_lowers_in_to_a_subquery () =
          predicate =
            In
              {
-               value = Column { qualifier = None; name = "id" };
+               value = Attribute { qualifier = None; name = "id" };
                subquery = Scan { table = "orders"; written_as = "scan" };
              };
          written_as = "restrict";
@@ -301,7 +301,7 @@ let test_lowers_only_to_a_subquery () =
          predicate =
            Compare
              {
-               left = Column { qualifier = None; name = "id" };
+               left = Attribute { qualifier = None; name = "id" };
                operator = Equal;
                right = Only (Scan { table = "orders"; written_as = "scan" });
              };
@@ -368,12 +368,12 @@ let test_lowers_as_in_project_to_a_rename () =
            [
              Item
                {
-                 attribute = { qualifier = None; name = "id" };
+                 reference = { qualifier = None; name = "id" };
                  new_name = None;
                };
              Item
                {
-                 attribute = { qualifier = None; name = "name" };
+                 reference = { qualifier = None; name = "name" };
                  new_name = Some "full_name";
                };
            ];
@@ -440,7 +440,7 @@ let test_lowers_join_to_a_restricted_cross_product () =
          predicate =
            Compare
              {
-               left = Column { qualifier = Some "users"; name = "name" };
+               left = Attribute { qualifier = Some "users"; name = "name" };
                operator = Equal;
                right = Literal (String "Bob");
              };
@@ -545,7 +545,8 @@ let test_rejects_drop_with_two_arguments () =
 
 let test_lowers_a_row_to_a_row_literal () =
   let attribute_values :
-      (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list =
+      (Dovetail_core.Row.attribute_reference * Dovetail_core.Scalar.value) list
+      =
     [
       ({ qualifier = None; name = "id" }, Int64 1L);
       ({ qualifier = Some "users"; name = "name" }, String "Alice");
@@ -574,9 +575,10 @@ let test_rejects_a_row_where_an_expression_is_expected () =
          positional (Row [ ({ qualifier = None; name = "id" }, Int64 1L) ]);
        ])
 
-let id : Dovetail_core.Row.column_reference = { qualifier = None; name = "id" }
+let id : Dovetail_core.Row.attribute_reference =
+  { qualifier = None; name = "id" }
 
-let name : Dovetail_core.Row.column_reference =
+let name : Dovetail_core.Row.attribute_reference =
   { qualifier = None; name = "name" }
 
 let test_lowers_a_relation_inferring_its_type_from_the_first_row () =
@@ -660,8 +662,8 @@ let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
           {
             heading =
               [
-                { attribute = id; kind = None };
-                { attribute = name; kind = None };
+                { reference = id; kind = None };
+                { reference = name; kind = None };
               ];
             key = [ id ];
             rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
@@ -672,7 +674,7 @@ let test_lowers_a_positional_relation_without_a_key_to_one_with_no_key () =
     Lower.lower
       (Positional_relation
          {
-           heading = [ { attribute = id; kind = None } ];
+           heading = [ { reference = id; kind = None } ];
            key = [];
            rows = [ [ Int64 1L ] ];
          })
@@ -688,7 +690,7 @@ let test_rejects_a_positional_row_of_the_wrong_length () =
        {
          heading =
            [
-             { attribute = id; kind = None }; { attribute = name; kind = None };
+             { reference = id; kind = None }; { reference = name; kind = None };
            ];
          key = [];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L ] ];
@@ -699,7 +701,7 @@ let test_rejects_a_heading_with_a_repeated_attribute () =
     (Positional_relation
        {
          heading =
-           [ { attribute = id; kind = None }; { attribute = id; kind = None } ];
+           [ { reference = id; kind = None }; { reference = id; kind = None } ];
          key = [];
          rows = [ [ Int64 1L; Int64 2L ] ];
        })
@@ -711,8 +713,8 @@ let test_uses_declared_types_and_infers_the_rest () =
          {
            heading =
              [
-               { attribute = id; kind = Some String };
-               { attribute = name; kind = None };
+               { reference = id; kind = Some String };
+               { reference = name; kind = None };
              ];
            key = [];
            rows = [ [ Int64 1L; String "Alice" ] ];
@@ -741,7 +743,7 @@ let test_lowers_an_empty_relation_to_one_with_no_rows () =
     (Lower.lower
        (Positional_relation
           {
-            heading = [ { attribute = id; kind = Some Int64 } ];
+            heading = [ { reference = id; kind = Some Int64 } ];
             key = [ id ];
             rows = [];
           }))
@@ -753,8 +755,8 @@ let test_rejects_an_empty_relation_missing_a_type () =
        {
          heading =
            [
-             { attribute = id; kind = Some Int64 };
-             { attribute = name; kind = None };
+             { reference = id; kind = Some Int64 };
+             { reference = name; kind = None };
            ];
          key = [];
          rows = [];
@@ -772,7 +774,7 @@ let lowered_types (ast : Ast.t) =
 
 let untyped_names rows : Ast.t =
   Positional_relation
-    { heading = [ { attribute = name; kind = None } ]; key = []; rows }
+    { heading = [ { reference = name; kind = None } ]; key = []; rows }
 
 let test_an_untyped_attribute_with_none_first_is_optional () =
   Alcotest.(check (list string))
@@ -820,10 +822,10 @@ let test_rejects_a_row_type_with_a_repeated_attribute () =
     (Row_type [ (id, Int64); (id, String) ])
 
 let test_keeps_the_qualifier_of_a_key () =
-  let users_id : Dovetail_core.Row.column_reference =
+  let users_id : Dovetail_core.Row.attribute_reference =
     { qualifier = Some "users"; name = "id" }
   in
-  let orders_id : Dovetail_core.Row.column_reference =
+  let orders_id : Dovetail_core.Row.attribute_reference =
     { qualifier = Some "orders"; name = "id" }
   in
   Alcotest.check logical_testable "[{users.id: int64, orders.id: int64 key}]"

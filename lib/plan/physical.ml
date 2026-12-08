@@ -10,15 +10,15 @@ type t =
   | HashJoin of {
       left : t;
       right : t;
-      left_key_column : Row.column_reference;
-      right_key_column : Row.column_reference;
+      left_key_column : Row.attribute_reference;
+      right_key_column : Row.attribute_reference;
     }
   | IndexedNestedLoopJoin of {
       outer : t;
       inner_table : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      outer_key_column : Row.column_reference;
+      outer_key_column : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
   | IndexLookup of { table : string; key : int64 }
@@ -28,7 +28,7 @@ type t =
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind
   | Row_literal of {
-      attribute_values : (Row.column_reference * Scalar.value) list;
+      attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
   | Row_type_literal of Row.kind
   | Tables
@@ -74,8 +74,8 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sFullScan(%s)@\n" prefix table
   | HashJoin { left; right; left_key_column; right_key_column } ->
       Format.fprintf formatter "%sHashJoin(left_key=%s, right_key=%s)@\n" prefix
-        (Row.format_column_reference left_key_column)
-        (Row.format_column_reference right_key_column);
+        (Row.format_attribute_reference left_key_column)
+        (Row.format_attribute_reference right_key_column);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | IndexedNestedLoopJoin
@@ -100,7 +100,7 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter
         "%sIndexedNestedLoopJoin(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
         prefix inner_table
-        (Row.format_column_reference outer_key_column)
+        (Row.format_attribute_reference outer_key_column)
         inner_position_label
         (Format.pp_print_option format_inner_qualifier)
         inner_qualifier
@@ -134,7 +134,7 @@ let rec format_at formatter indent plan =
   | Row_literal { attribute_values } ->
       let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
-          (Row.format_column_reference reference)
+          (Row.format_attribute_reference reference)
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in

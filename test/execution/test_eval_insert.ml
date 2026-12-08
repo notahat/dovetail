@@ -210,7 +210,7 @@ let test_insert_writes_a_qualified_source_by_bare_name () =
 
 let test_insert_writes_a_row_source () =
   with_fixture_environment @@ fun environment ->
-  let attribute name value : Row.column_reference * Scalar.value =
+  let attribute name value : Row.attribute_reference * Scalar.value =
     ({ qualifier = None; name }, value)
   in
   let mutation : Plan.Physical.t =

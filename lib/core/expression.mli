@@ -2,24 +2,24 @@
 
     An [Expression.t] is an algebraic expression that produces a {!Scalar.value}
     when evaluated against a {!Row.value}. The tree's leaves are literals and
-    column references; its internal nodes are comparisons and boolean
+    attribute references; its internal nodes are comparisons and boolean
     composition ([and], [or], [not]), plus [exists], [in] and [only], which hold
-    a subquery's plan. Column references carry a {!Row.column_reference} so a
-    qualifier (set when a cross product or join exposes same-named columns from
-    different inputs) is preserved end to end.
+    a subquery's plan. Attribute references carry a {!Row.attribute_reference}
+    so a qualifier (set when a cross product or join exposes same-named
+    attributes from different inputs) is preserved end to end.
 
     A restrict's predicate, a join's predicate and a whole query that is an
-    expression are all [Expression.t]s; expressions refer to columns by name so
-    they stay human-readable for debugging and EXPLAIN-style introspection.
+    expression are all [Expression.t]s; expressions refer to attributes by name
+    so they stay human-readable for debugging and EXPLAIN-style introspection.
     Mapping names to row positions and evaluating an expression are executor
     concerns, handled by [Eval_expression] in the [execution] library; this
     module holds the type and its printing.
 
     "Predicate" is the role an expression plays at the top of a
     {!Logical.Restrict} or {!Physical.Filter}: it must have kind {!Scalar.Bool}.
-    Typecheck enforces that, so a standalone [Bool]-kinded column or literal is
-    a valid predicate ([restrict active]) while a non-[Bool] expression at that
-    position is rejected. *)
+    Typecheck enforces that, so a standalone [Bool]-kinded attribute or literal
+    is a valid predicate ([restrict active]) while a non-[Bool] expression at
+    that position is rejected. *)
 
 (** Comparison operator.
 
@@ -40,10 +40,10 @@ type comparison_operator =
     sharing one expression language. *)
 type 'plan t =
   | Literal of Scalar.value  (** A constant value. *)
-  | Column of Row.column_reference
-      (** A reference to a column in the surrounding row kind. The qualifier is
-          set when the schema exposes same-named columns from different inputs.
-      *)
+  | Attribute of Row.attribute_reference
+      (** A reference to an attribute in the surrounding row kind. The qualifier
+          is set when the schema exposes same-named attributes from different
+          inputs. *)
   | Compare of {
       left : 'plan t;
       operator : comparison_operator;
@@ -79,10 +79,10 @@ type 'plan t =
           subquery yields any other number of rows. *)
   | Default of { value : 'plan t; default : 'plan t }
       (** [value], or [default] when [value] is [none], written
-          [value ?? default]. [value] must be optional and [default]'s kind
-          must fit it; the expression's kind is [default]'s, or [value]'s
-          when [default] is the literal [none]. [default] is only read when
-          [value] is [none]. *)
+          [value ?? default]. [value] must be optional and [default]'s kind must
+          fit it; the expression's kind is [default]'s, or [value]'s when
+          [default] is the literal [none]. [default] is only read when [value]
+          is [none]. *)
 
 val map_subqueries : ('a -> 'b) -> 'a t -> 'b t
 (** [map_subqueries map_plan expression] rebuilds [expression] with every
@@ -94,17 +94,17 @@ val subqueries : 'plan t -> 'plan list
     right, as plan printing shows them. Subqueries nested inside a subquery's
     own plan are not included. *)
 
-val columns : 'plan t -> Row.column_reference list
-(** [columns expression] lists the column references [expression] holds, left to
-    right, repeating any that appear more than once. References inside a
+val attributes : 'plan t -> Row.attribute_reference list
+(** [attributes expression] lists the attribute references [expression] holds,
+    left to right, repeating any that appear more than once. References inside a
     subquery's plan are not included, even those that refer to the row
     [expression] is evaluated against. So the list only covers everything
     [expression] reads from that row when {!subqueries} is empty. *)
 
-val map_columns :
-  (Row.column_reference -> Row.column_reference) -> 'plan t -> 'plan t
-(** [map_columns map_reference expression] rebuilds [expression] with each
-    reference that {!columns} lists passed through [map_reference]. Each is
+val map_attributes :
+  (Row.attribute_reference -> Row.attribute_reference) -> 'plan t -> 'plan t
+(** [map_attributes map_reference expression] rebuilds [expression] with each
+    reference that {!attributes} lists passed through [map_reference]. Each is
     mapped once, so swapping two names works. References inside a subquery's
     plan are left alone, even those that refer to the row [expression] is
     evaluated against. So this only renames everything [expression] reads from
@@ -124,7 +124,7 @@ val build_conjunction : 'plan t list -> 'plan t option
 
 val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
-    [expression] to [formatter]. Column references render in the dotted form
+    [expression] to [formatter]. Attribute references render in the dotted form
     when qualified ([users.id]) and bare otherwise; string literals are
     double-quoted (no escape handling); comparisons render as
     [left <operator> right]. A subquery renders as [exists(...)],

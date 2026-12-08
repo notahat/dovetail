@@ -21,7 +21,7 @@ let users_kind : Relation.kind =
 
 (* [kind]'s key attributes as they're written in a query. *)
 let key_names kind =
-  List.map Row.format_column_reference (Relation.primary_key_references kind)
+  List.map Row.format_attribute_reference (Relation.primary_key_references kind)
 
 let users_rows = expected_users_rows
 
@@ -39,7 +39,7 @@ let project_users references =
   List.map project_row users_rows
 
 let test_single_column_projection () =
-  let rows = project_users [ row_column_reference "name" ] in
+  let rows = project_users [ row_attribute_reference "name" ] in
   let expected =
     [
       [| Scalar.String "Alice" |];
@@ -53,7 +53,8 @@ let test_single_column_projection () =
 
 let test_multi_column_projection_in_attribute_order () =
   let rows =
-    project_users [ row_column_reference "name"; row_column_reference "email" ]
+    project_users
+      [ row_attribute_reference "name"; row_attribute_reference "email" ]
   in
   let expected =
     [
@@ -68,7 +69,8 @@ let test_multi_column_projection_in_attribute_order () =
 
 let test_projection_reorders_columns () =
   let rows =
-    project_users [ row_column_reference "email"; row_column_reference "id" ]
+    project_users
+      [ row_attribute_reference "email"; row_attribute_reference "id" ]
   in
   let expected =
     [
@@ -84,7 +86,7 @@ let test_projection_reorders_columns () =
 let test_projection_of_non_leading_column () =
   (* "active" is at attribute index 3. A miscached position would pull the wrong
      row element. *)
-  let rows = project_users [ row_column_reference "active" ] in
+  let rows = project_users [ row_attribute_reference "active" ] in
   let expected =
     [
       [| Scalar.Bool true |];
@@ -101,7 +103,7 @@ let test_projection_accepts_qualified_column () =
      when there is no ambiguity. *)
   let rows =
     project_users
-      [ qualified_row_column_reference ~qualifier:"users" ~name:"name" ]
+      [ qualified_row_attribute_reference ~qualifier:"users" ~name:"name" ]
   in
   let expected =
     [
@@ -118,7 +120,7 @@ let test_projection_accepts_qualified_column () =
 let test_projected_kind_has_requested_attributes () =
   let projected_kind =
     projected_users_kind
-      [ row_column_reference "email"; row_column_reference "id" ]
+      [ row_attribute_reference "email"; row_attribute_reference "id" ]
   in
   let attribute_names =
     List.map
@@ -137,7 +139,9 @@ let test_projected_kind_has_requested_attributes () =
     (attribute_kinds = ([ String; Int64 ] : Scalar.kind list))
 
 let test_projected_kind_preserves_qualifiers () =
-  let projected_kind = projected_users_kind [ row_column_reference "name" ] in
+  let projected_kind =
+    projected_users_kind [ row_attribute_reference "name" ]
+  in
   let qualifiers =
     List.map
       (fun (attribute : Row.attribute) -> attribute.qualifier)
@@ -149,7 +153,7 @@ let test_projected_kind_preserves_qualifiers () =
 let test_keeps_the_key_when_the_key_attribute_is_projected () =
   let projected_kind =
     projected_users_kind
-      [ row_column_reference "id"; row_column_reference "name" ]
+      [ row_attribute_reference "id"; row_attribute_reference "name" ]
   in
   Alcotest.(check (list string))
     "key kept" [ "users.id" ] (key_names projected_kind)
@@ -157,20 +161,22 @@ let test_keeps_the_key_when_the_key_attribute_is_projected () =
 let test_keeps_the_key_when_the_projection_reorders_attributes () =
   let projected_kind =
     projected_users_kind
-      [ row_column_reference "email"; row_column_reference "id" ]
+      [ row_attribute_reference "email"; row_attribute_reference "id" ]
   in
   Alcotest.(check (list string))
     "key kept" [ "users.id" ] (key_names projected_kind)
 
 let test_drops_the_key_when_the_key_attribute_is_left_out () =
-  let projected_kind = projected_users_kind [ row_column_reference "name" ] in
+  let projected_kind =
+    projected_users_kind [ row_attribute_reference "name" ]
+  in
   Alcotest.(check int)
     "no refinements" 0
     (List.length projected_kind.refinements)
 
 (* A projection item that keeps the bare attribute [name] as [new_name]. *)
 let renamed name new_name : Projection.item =
-  { attribute = row_column_reference name; new_name = Some new_name }
+  { reference = row_attribute_reference name; new_name = Some new_name }
 
 let test_renames_an_attribute_keeping_its_qualifier () =
   let projected_kind =
@@ -189,7 +195,7 @@ let test_renaming_the_key_attribute_renames_the_key () =
     Projection.result_kind users_kind
       [
         renamed "id" "user_id";
-        { attribute = row_column_reference "name"; new_name = None };
+        { reference = row_attribute_reference "name"; new_name = None };
       ]
   in
   Alcotest.(check (list string))
@@ -210,7 +216,7 @@ let test_drops_the_key_when_only_its_namesake_is_projected () =
   let projected_kind =
     Projection.result_kind kind
       (Projection.of_references
-         [ qualified_row_column_reference ~qualifier:"orders" ~name:"id" ])
+         [ qualified_row_attribute_reference ~qualifier:"orders" ~name:"id" ])
   in
   Alcotest.(check (list string)) "no key" [] (key_names projected_kind)
 
@@ -218,7 +224,7 @@ let test_keeps_the_key_under_its_own_name_when_also_projected_renamed () =
   let projected_kind =
     Projection.result_kind users_kind
       [
-        { attribute = row_column_reference "id"; new_name = None };
+        { reference = row_attribute_reference "id"; new_name = None };
         renamed "id" "other";
       ]
   in
@@ -254,22 +260,22 @@ let format_to_string references =
 let test_format_single_bare_column () =
   Alcotest.(check string)
     "bare column renders as its name" "name"
-    (format_to_string [ row_column_reference "name" ])
+    (format_to_string [ row_attribute_reference "name" ])
 
 let test_format_single_qualified_column () =
   Alcotest.(check string)
     "qualified column renders as qualifier.name" "users.email"
     (format_to_string
-       [ qualified_row_column_reference ~qualifier:"users" ~name:"email" ])
+       [ qualified_row_attribute_reference ~qualifier:"users" ~name:"email" ])
 
 let test_format_multiple_columns_joined_by_commas () =
   Alcotest.(check string)
     "columns are comma-separated in input order" "id, name, active"
     (format_to_string
        [
-         row_column_reference "id";
-         row_column_reference "name";
-         row_column_reference "active";
+         row_attribute_reference "id";
+         row_attribute_reference "name";
+         row_attribute_reference "active";
        ])
 
 let test_format_empty_projection_renders_empty_string () =
@@ -285,7 +291,7 @@ let users_and_orders_row_kind : Row.kind =
 let expanded_names entries =
   List.map
     (fun (item : Projection.item) ->
-      (item.attribute.qualifier, item.attribute.name))
+      (item.reference.qualifier, item.reference.name))
     (Projection.expand users_and_orders_row_kind entries)
 
 let test_expands_a_qualifier_to_its_attributes_in_input_order () =
@@ -305,9 +311,9 @@ let test_expansion_keeps_the_entries_in_order () =
     [ (None, "amount"); (Some "orders", "amount"); (None, "name") ]
     (expanded_names
        [
-         Item { attribute = row_column_reference "amount"; new_name = None };
+         Item { reference = row_attribute_reference "amount"; new_name = None };
          Every_attribute_of "orders";
-         Item { attribute = row_column_reference "name"; new_name = None };
+         Item { reference = row_attribute_reference "name"; new_name = None };
        ])
 
 let test_a_qualifier_that_matches_nothing_expands_to_nothing () =
@@ -322,7 +328,7 @@ let test_finds_the_qualifiers_that_match_nothing () =
        [
          Every_attribute_of "users";
          Every_attribute_of "nosuch";
-         Item { attribute = row_column_reference "missing"; new_name = None };
+         Item { reference = row_attribute_reference "missing"; new_name = None };
        ])
 
 let test_format_entries_renders_every_attribute_of_a_qualifier () =
@@ -331,7 +337,7 @@ let test_format_entries_renders_every_attribute_of_a_qualifier () =
   Projection.format_entries formatter
     [
       Every_attribute_of "users";
-      Item { attribute = row_column_reference "name"; new_name = Some "who" };
+      Item { reference = row_attribute_reference "name"; new_name = Some "who" };
     ];
   Format.pp_print_flush formatter ();
   Alcotest.(check string)

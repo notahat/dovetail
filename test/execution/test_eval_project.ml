@@ -2,9 +2,9 @@
     project/filter combinations, since they exercise projection's interaction
     with filter resolution.
 
-    Column-resolution and duplicate-column validation live in [Plan.Typecheck];
-    these tests exercise the happy-path closure behaviour against fixture rows.
-*)
+    Attribute-resolution and duplicate-column validation live in
+    [Plan.Typecheck]; these tests exercise the happy-path closure behaviour
+    against fixture rows. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -14,13 +14,13 @@ module Storage = Dovetail_storage
 
 (* Build a Project wrapping [input_plan] over the users fixture, evaluate
    it, and return the resulting rows. [column_names] is a list of bare
-   names, wrapped into unqualified {!Row.column_reference}s -- the test
+   names, wrapped into unqualified {!Row.attribute_reference}s -- the test
    bodies don't need qualifiers here. *)
 let evaluate_users_project ~input_plan column_names =
   let columns =
     Plan.Projection.of_references
       (List.map
-         (fun name : Row.column_reference -> { qualifier = None; name })
+         (fun name : Row.attribute_reference -> { qualifier = None; name })
          column_names)
   in
   with_temp_directory @@ fun dir ->

@@ -110,16 +110,18 @@ let relation_kind_testable : Relation.kind Alcotest.testable =
     (fun formatter kind -> format_term formatter (Term.Relation_kind kind))
     ( = )
 
-let row_column_reference name : Row.column_reference =
+let row_attribute_reference name : Row.attribute_reference =
   { qualifier = None; name }
 
-let qualified_row_column_reference ~qualifier ~name : Row.column_reference =
+let qualified_row_attribute_reference ~qualifier ~name : Row.attribute_reference
+    =
   { qualifier = Some qualifier; name }
 
-let expression_column name : _ Expression.t = Column (row_column_reference name)
+let expression_column name : _ Expression.t =
+  Attribute (row_attribute_reference name)
 
 let expression_qualified_column ~qualifier ~name : _ Expression.t =
-  Column (qualified_row_column_reference ~qualifier ~name)
+  Attribute (qualified_row_attribute_reference ~qualifier ~name)
 
 let expression_literal value : _ Expression.t = Literal value
 

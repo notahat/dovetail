@@ -23,14 +23,16 @@ let cross_product_row_kind : Row.kind =
   ]
 
 let test_unqualified_lookup_returns_position_and_attribute () =
-  match Row.find_attribute users_row_kind (row_column_reference "id") with
+  match Row.find_attribute users_row_kind (row_attribute_reference "id") with
   | Ok (position, attribute) ->
       Alcotest.(check int) "id at position 0" 0 position;
       Alcotest.(check string) "attribute name" "id" attribute.name
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
 let test_unqualified_lookup_returns_position_for_later_attribute () =
-  match Row.find_attribute users_row_kind (row_column_reference "active") with
+  match
+    Row.find_attribute users_row_kind (row_attribute_reference "active")
+  with
   | Ok (position, attribute) ->
       Alcotest.(check int) "active at position 3" 3 position;
       Alcotest.(check string) "attribute name" "active" attribute.name
@@ -39,14 +41,16 @@ let test_unqualified_lookup_returns_position_for_later_attribute () =
 let test_qualified_lookup_returns_position_and_attribute () =
   match
     Row.find_attribute users_row_kind
-      (qualified_row_column_reference ~qualifier:"users" ~name:"id")
+      (qualified_row_attribute_reference ~qualifier:"users" ~name:"id")
   with
   | Ok (position, _attribute) ->
       Alcotest.(check int) "users.id at position 0" 0 position
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
 let test_unqualified_lookup_unknown_returns_error () =
-  match Row.find_attribute users_row_kind (row_column_reference "missing") with
+  match
+    Row.find_attribute users_row_kind (row_attribute_reference "missing")
+  with
   | Ok _ -> Alcotest.fail "expected an error for missing column"
   | Error message ->
       Alcotest.(check string)
@@ -55,7 +59,7 @@ let test_unqualified_lookup_unknown_returns_error () =
 let test_qualified_lookup_unknown_returns_error () =
   match
     Row.find_attribute users_row_kind
-      (qualified_row_column_reference ~qualifier:"orders" ~name:"id")
+      (qualified_row_attribute_reference ~qualifier:"orders" ~name:"id")
   with
   | Ok _ -> Alcotest.fail "expected an error for orders.id against users"
   | Error message ->
@@ -65,7 +69,7 @@ let test_qualified_lookup_unknown_returns_error () =
 
 let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
   match
-    Row.find_attribute cross_product_row_kind (row_column_reference "id")
+    Row.find_attribute cross_product_row_kind (row_attribute_reference "id")
   with
   | Ok _ -> Alcotest.fail "expected an ambiguity error"
   | Error message ->
@@ -75,7 +79,7 @@ let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
 let test_qualified_lookup_disambiguates_in_cross_product_kind () =
   match
     Row.find_attribute cross_product_row_kind
-      (qualified_row_column_reference ~qualifier:"orders" ~name:"id")
+      (qualified_row_attribute_reference ~qualifier:"orders" ~name:"id")
   with
   | Ok (position, _attribute) ->
       Alcotest.(check int) "orders.id at position 2" 2 position
@@ -107,36 +111,36 @@ let check_not_found_in_scope label expected_message scope reference =
 
 let test_scope_resolves_a_bare_name_in_the_innermost_row () =
   check_found_in_scope "user_id" ~depth:0 ~position:1 orders_in_users_scope
-    (row_column_reference "user_id")
+    (row_attribute_reference "user_id")
 
 let test_scope_prefers_the_innermost_row_for_a_bare_name () =
   check_found_in_scope "id" ~depth:0 ~position:0 orders_in_users_scope
-    (row_column_reference "id")
+    (row_attribute_reference "id")
 
 let test_scope_rejects_a_bare_name_only_in_an_enclosing_row () =
   check_not_found_in_scope "email"
     "no attribute \"email\"; qualify it to refer to an enclosing row"
     orders_in_users_scope
-    (row_column_reference "email")
+    (row_attribute_reference "email")
 
 let test_scope_reports_an_unknown_bare_name () =
   check_not_found_in_scope "missing" "unknown attribute \"missing\""
     orders_in_users_scope
-    (row_column_reference "missing")
+    (row_attribute_reference "missing")
 
 let test_scope_reports_an_ambiguous_bare_name_in_the_innermost_row () =
   check_not_found_in_scope "id" "ambiguous: users.id or orders.id"
     [ cross_product_row_kind; users_row_kind ]
-    (row_column_reference "id")
+    (row_attribute_reference "id")
 
 let test_scope_resolves_a_qualified_name_in_an_enclosing_row () =
   check_found_in_scope "users.email" ~depth:1 ~position:2 orders_in_users_scope
-    (qualified_row_column_reference ~qualifier:"users" ~name:"email")
+    (qualified_row_attribute_reference ~qualifier:"users" ~name:"email")
 
 let test_scope_resolves_a_qualified_name_in_the_innermost_row_with_it () =
   check_found_in_scope "users.id" ~depth:0 ~position:0
     [ users_row_kind; users_row_kind ]
-    (qualified_row_column_reference ~qualifier:"users" ~name:"id")
+    (qualified_row_attribute_reference ~qualifier:"users" ~name:"id")
 
 let test_scope_does_not_look_past_the_innermost_row_with_the_qualifier () =
   let users_ids : Row.kind =
@@ -144,23 +148,23 @@ let test_scope_does_not_look_past_the_innermost_row_with_the_qualifier () =
   in
   check_not_found_in_scope "users.email" "unknown attribute \"users.email\""
     [ users_ids; users_row_kind ]
-    (qualified_row_column_reference ~qualifier:"users" ~name:"email")
+    (qualified_row_attribute_reference ~qualifier:"users" ~name:"email")
 
 let test_scope_reports_an_unknown_qualifier () =
   check_not_found_in_scope "products.id" "unknown attribute \"products.id\""
     orders_in_users_scope
-    (qualified_row_column_reference ~qualifier:"products" ~name:"id")
+    (qualified_row_attribute_reference ~qualifier:"products" ~name:"id")
 
-let test_format_column_reference_dotted_when_qualified () =
+let test_format_attribute_reference_dotted_when_qualified () =
   Alcotest.(check string)
     "qualified" "users.id"
-    (Row.format_column_reference
-       (qualified_row_column_reference ~qualifier:"users" ~name:"id"))
+    (Row.format_attribute_reference
+       (qualified_row_attribute_reference ~qualifier:"users" ~name:"id"))
 
-let test_format_column_reference_bare_when_unqualified () =
+let test_format_attribute_reference_bare_when_unqualified () =
   Alcotest.(check string)
     "unqualified" "id"
-    (Row.format_column_reference (row_column_reference "id"))
+    (Row.format_attribute_reference (row_attribute_reference "id"))
 
 let test_format_attribute_name_dotted_when_qualified () =
   let attribute : Row.attribute =
@@ -278,12 +282,12 @@ let () =
           Alcotest.test_case "reports an unknown qualifier" `Quick
             test_scope_reports_an_unknown_qualifier;
         ] );
-      ( "format_column_reference",
+      ( "format_attribute_reference",
         [
           Alcotest.test_case "renders dotted form when qualified" `Quick
-            test_format_column_reference_dotted_when_qualified;
+            test_format_attribute_reference_dotted_when_qualified;
           Alcotest.test_case "renders bare form when unqualified" `Quick
-            test_format_column_reference_bare_when_unqualified;
+            test_format_attribute_reference_bare_when_unqualified;
         ] );
       ( "format_attribute_name",
         [

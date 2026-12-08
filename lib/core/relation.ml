@@ -1,4 +1,4 @@
-type refinement = Primary_key of Row.column_reference list
+type refinement = Primary_key of Row.attribute_reference list
 type kind = { row_kind : Row.kind; refinements : refinement list }
 
 type 'tag t = {
@@ -16,7 +16,7 @@ let primary_key_references (kind : kind) =
 let requalify_refinement ~qualifier (Primary_key references) =
   Primary_key
     (List.map
-       (fun (reference : Row.column_reference) ->
+       (fun (reference : Row.attribute_reference) ->
          { reference with qualifier = Some qualifier })
        references)
 

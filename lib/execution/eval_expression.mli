@@ -26,9 +26,9 @@ val resolve :
 (** [resolve ~eval_subquery ~enclosing row_kind expression] returns a closure
     that evaluates [expression] against a single row of kind [row_kind] as a
     boolean predicate. [resolve] does no validation of its own: it walks
-    [expression] once, looks each [Column] up, and assembles operator closures.
-    [And] and [Or] short-circuit, reading their right operand only when the left
-    one doesn't decide the result.
+    [expression] once, looks each [Attribute] up, and assembles operator
+    closures. [And] and [Or] short-circuit, reading their right operand only
+    when the left one doesn't decide the result.
 
     [enclosing] holds the rows around the one being evaluated, innermost first,
     as for a predicate inside a subquery; it is empty at the top level. Names
@@ -75,5 +75,5 @@ val evaluate :
     Raises [Failure] as {!resolve}'s closure does.
 
     Pre: [expression] has been validated by {!Dovetail_plan.Typecheck} with no
-    rows in scope, so it holds no [Column], and otherwise as for {!resolve},
+    rows in scope, so it holds no [Attribute], and otherwise as for {!resolve},
     except that its kind may be any scalar kind. *)

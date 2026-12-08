@@ -39,7 +39,7 @@ let test_requalify_sets_the_qualifier_of_a_relation () =
                   relation.kind.row_kind);
              Alcotest.(check (list string))
                "key kept, qualified people" [ "people.id" ]
-               (List.map Row.format_column_reference
+               (List.map Row.format_attribute_reference
                   (Relation.primary_key_references relation.kind));
              Alcotest.(check row_list_testable)
                "row values are unchanged" expected_users_rows
@@ -55,9 +55,10 @@ let test_requalify_sets_the_qualifier_of_a_row () =
             {
               attribute_values =
                 [
-                  ( qualified_row_column_reference ~qualifier:"users" ~name:"id",
+                  ( qualified_row_attribute_reference ~qualifier:"users"
+                      ~name:"id",
                     Scalar.Int64 1L );
-                  (row_column_reference "name", Scalar.String "alice");
+                  (row_attribute_reference "name", Scalar.String "alice");
                 ];
             };
         qualifier = "people";

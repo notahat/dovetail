@@ -48,8 +48,8 @@ type t =
   | HashJoin of {
       left : t;
       right : t;
-      left_key_column : Row.column_reference;
-      right_key_column : Row.column_reference;
+      left_key_column : Row.attribute_reference;
+      right_key_column : Row.attribute_reference;
     }
       (** [HashJoin { left; right; left_key_column; right_key_column }] yields
           every (left, right) row pair whose values at the two key columns are
@@ -69,7 +69,7 @@ type t =
       inner_table : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      outer_key_column : Row.column_reference;
+      outer_key_column : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
       (** [IndexedNestedLoopJoin { outer; inner_table; inner_qualifier;
@@ -151,7 +151,7 @@ type t =
           root only; {!kind_of} has no relation kind to give for it, since its
           result is a type. *)
   | Row_literal of {
-      attribute_values : (Row.column_reference * Scalar.value) list;
+      attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
       (** [Row_literal { attribute_values }] yields the literal row directly —
           no storage, no cursors. Each entry pairs a column reference (qualified

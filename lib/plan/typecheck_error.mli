@@ -43,7 +43,7 @@ type t =
           repeated name. The column-set and kind checks don't run when this
           fires. *)
   | Unresolved_column of {
-      column_reference : Row.column_reference;
+      attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
       operator : string;
     }
@@ -53,8 +53,8 @@ type t =
           innermost first. Covers unknown columns (no match), ambiguous bare
           references (more than one match across qualifiers), and bare names
           found only in an enclosing row; the renderer distinguishes them by
-          resolving [column_reference] against [scope] again. [operator] names
-          the user-facing operator the reference appears in (for example
+          resolving [attribute_reference] against [scope] again. [operator]
+          names the user-facing operator the reference appears in (for example
           ["restrict"], ["project"]); the renderer uses it as the error prefix.
       *)
   | Compare_present_with_none of {
@@ -145,13 +145,13 @@ type t =
           snapshot. Reported alongside any errors in the new table's kind. *)
   | Projection_repeated_column of {
       operator : string;
-      column_reference : Row.column_reference;
+      attribute_reference : Row.attribute_reference;
     }
       (** A [Project]'s result has two attributes with the same qualifier and
           name, whether from one attribute listed twice, possibly spelled
           differently, or from a rename onto another attribute. [operator] is
           the project's [written_as] and becomes the renderer's prefix;
-          [column_reference] is the repeated result attribute, with its
+          [attribute_reference] is the repeated result attribute, with its
           qualifier. Emitted once per duplicate beyond the first, so an
           attribute listed three times produces two errors. *)
   | Projection_unmatched_qualifier of { operator : string; qualifier : string }
@@ -184,7 +184,7 @@ type t =
       (** A [Relation_literal]'s declared key names [column], which isn't one of
           its declared columns. *)
   | Relation_literal_repeated_key of {
-      key : (Row.column_reference * Scalar.value) list;
+      key : (Row.attribute_reference * Scalar.value) list;
     }
       (** Two rows of a [Relation_literal] have the same key: each key column
           paired with the shared value, in key order. One error per repeated key

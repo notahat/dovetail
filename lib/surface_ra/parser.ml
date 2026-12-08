@@ -82,10 +82,10 @@ let scalar =
   | _ -> word_literal <|> fail "expected a literal"
 
 (* An attribute's name, bare or qualified, as in [id] or [users.id]. *)
-let attribute_name : Row.column_reference t =
+let attribute_name : Row.attribute_reference t =
   name >>= fun first ->
   char '.' *> commit *> name
-  >>| (fun name : Row.column_reference -> { qualifier = Some first; name })
+  >>| (fun name : Row.attribute_reference -> { qualifier = Some first; name })
   <|> return { Row.qualifier = None; name = first }
 
 (* One of the scalar type names, such as [int64]. *)
@@ -125,7 +125,7 @@ let value_or_type =
    heading, as [id], [id key] and [id: int64] do. Which one isn't known until
    after the closing brace. *)
 type brace_entry = {
-  attribute : Row.column_reference;
+  reference : Row.attribute_reference;
   annotation : annotation;
   is_key : bool;
 }
@@ -136,7 +136,7 @@ type brace_entry = {
    be followed by a comma or the closing brace, so that [{id 1}] reports the
    missing colon. *)
 let brace_entry =
-  attribute_name >>= fun attribute ->
+  attribute_name >>= fun reference ->
   option No_annotation
     (char ':' *> commit *> Lexical.whitespace *> value_or_type)
   >>= fun annotation ->
@@ -151,7 +151,7 @@ let brace_entry =
         | _ -> fail "expected ':'")
     | _ -> return ()
   in
-  check_what_follows >>| fun () -> { attribute; annotation; is_key }
+  check_what_follows >>| fun () -> { reference; annotation; is_key }
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
@@ -222,28 +222,28 @@ let row_attribute_values entries =
   let attribute_value entry =
     match entry with
     | { is_key = true; _ } -> Error "a row can't have a key"
-    | { annotation = Value value; attribute; _ } -> Ok (attribute, value)
-    | { annotation = No_annotation | Type _; attribute; _ } ->
+    | { annotation = Value value; reference; _ } -> Ok (reference, value)
+    | { annotation = No_annotation | Type _; reference; _ } ->
         Error
           (Printf.sprintf "expected a value for %s"
-             (Row.format_column_reference attribute))
+             (Row.format_attribute_reference reference))
   in
   all_or_first_error (List.map attribute_value entries)
 
 (* The attributes of [entries] marked [key], in the order written. *)
 let key_attributes entries =
   List.filter_map
-    (fun entry -> if entry.is_key then Some entry.attribute else None)
+    (fun entry -> if entry.is_key then Some entry.reference else None)
     entries
 
 (* [entries] as a heading, or a failure if any entry gives a value. *)
 let heading entries =
-  let heading_attribute { attribute; annotation; _ } :
+  let heading_attribute { reference; annotation; _ } :
       (Ast.heading_attribute, string) result =
     match annotation with
     | Value _ -> Error "a heading can't give values"
-    | No_annotation -> Ok { attribute; kind = None }
-    | Type kind -> Ok { attribute; kind = Some kind }
+    | No_annotation -> Ok { reference; kind = None }
+    | Type kind -> Ok { reference; kind = Some kind }
   in
   all_or_first_error (List.map heading_attribute entries)
 
@@ -256,11 +256,11 @@ let starts_with_a_type entries =
    type. *)
 let attribute_type entry =
   match entry with
-  | { annotation = Type kind; attribute; _ } -> Ok (attribute, kind)
-  | { annotation = No_annotation | Value _; attribute; _ } ->
+  | { annotation = Type kind; reference; _ } -> Ok (reference, kind)
+  | { annotation = No_annotation | Value _; reference; _ } ->
       Error
         (Printf.sprintf "expected a type for %s"
-           (Row.format_column_reference attribute))
+           (Row.format_attribute_reference reference))
 
 (* [entries] as a row type, or a failure naming the first entry that can't
    belong to one. *)

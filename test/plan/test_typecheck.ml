@@ -291,7 +291,7 @@ let test_create_of_existing_table_reports_structured_error () =
   let new_table_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ row_column_reference "id" ] ];
+      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -384,7 +384,7 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Column { qualifier = None; name = "missing" };
+        left = Attribute { qualifier = None; name = "missing" };
         operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
@@ -396,7 +396,7 @@ let test_restrict_with_unresolved_column_reports_structured_error () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "missing" };
+          attribute_reference = { qualifier = None; name = "missing" };
           scope = [ two_column_row_kind ];
           operator = "restrict";
         };
@@ -412,7 +412,7 @@ let test_restrict_unknown_column_renders_with_restrict_prefix () =
   let error : Typecheck.error =
     Unresolved_column
       {
-        column_reference = { qualifier = None; name = "missing" };
+        attribute_reference = { qualifier = None; name = "missing" };
         scope = [ two_column_row_kind ];
         operator = "restrict";
       }
@@ -425,7 +425,7 @@ let test_restrict_qualified_unknown_renders_dotted () =
   let error : Typecheck.error =
     Unresolved_column
       {
-        column_reference = { qualifier = Some "users"; name = "id" };
+        attribute_reference = { qualifier = Some "users"; name = "id" };
         scope = [ two_column_row_kind ];
         operator = "restrict";
       }
@@ -436,7 +436,7 @@ let test_restrict_qualified_unknown_renders_dotted () =
 
 let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
   (* Cross-product produces a row kind with [id] in both qualifiers; a bare
-     [Column { name = "id" }] then refers to both. *)
+     [Attribute { name = "id" }] then refers to both. *)
   let left : Logical.t =
     Relation_literal
       {
@@ -464,7 +464,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Column { qualifier = None; name = "id" };
+        left = Attribute { qualifier = None; name = "id" };
         operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
@@ -481,7 +481,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "id" };
+          attribute_reference = { qualifier = None; name = "id" };
           scope =
             [
               [
@@ -503,7 +503,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Column { qualifier = None; name = "description" };
+        left = Attribute { qualifier = None; name = "description" };
         operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
@@ -516,7 +516,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
       Compare_kind_mismatch
         {
           operator = "restrict";
-          left = Column { qualifier = None; name = "description" };
+          left = Attribute { qualifier = None; name = "description" };
           left_kind = String;
           right = Literal (Scalar.Int64 1L);
           right_kind = Int64;
@@ -534,7 +534,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
     Compare_kind_mismatch
       {
         operator = "restrict";
-        left = Column { qualifier = None; name = "description" };
+        left = Attribute { qualifier = None; name = "description" };
         left_kind = String;
         right = Literal (Scalar.Int64 1L);
         right_kind = Int64;
@@ -566,9 +566,9 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Column { qualifier = None; name = "active" };
+        left = Attribute { qualifier = None; name = "active" };
         operator = Greater;
-        right = Column { qualifier = None; name = "also_active" };
+        right = Attribute { qualifier = None; name = "also_active" };
       }
   in
   let plan : Logical.t =
@@ -603,7 +603,7 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Column { qualifier = None; name = "description" };
+        left = Attribute { qualifier = None; name = "description" };
         operator = Greater;
         right = Literal (Scalar.Int64 1L);
       }
@@ -642,7 +642,8 @@ let restrict_phones ~left ~operator ~right : Logical.t =
       written_as = "restrict";
     }
 
-let phone : Logical.t Expression.t = Column { qualifier = None; name = "phone" }
+let phone : Logical.t Expression.t =
+  Attribute { qualifier = None; name = "phone" }
 
 let test_restrict_compares_an_optional_column_with_a_value_either_way () =
   let value : Logical.t Expression.t = Literal (Scalar.String "555-1234") in
@@ -715,7 +716,7 @@ let test_insert_puts_a_present_value_into_an_optional_column () =
           { name = "id"; kind = Int64; qualifier = None };
           { name = "phone"; kind = Optional String; qualifier = None };
         ];
-      refinements = [ Primary_key [ row_column_reference "id" ] ];
+      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
     }
   in
   let source : Logical.t =
@@ -723,8 +724,8 @@ let test_insert_puts_a_present_value_into_an_optional_column () =
       {
         attribute_values =
           [
-            (row_column_reference "id", Scalar.Int64 1L);
-            (row_column_reference "phone", Scalar.String "555");
+            (row_attribute_reference "id", Scalar.Int64 1L);
+            (row_attribute_reference "phone", Scalar.String "555");
           ];
       }
   in
@@ -750,7 +751,7 @@ let test_relation_literal_takes_a_present_value_under_an_optional_type () =
 let none : Logical.t Expression.t = Literal Scalar.None
 
 let id_column : Logical.t Expression.t =
-  Column { qualifier = None; name = "id" }
+  Attribute { qualifier = None; name = "id" }
 
 let typecheck_errors ?(catalog = empty_catalog) plan =
   match Typecheck.typecheck ~catalog plan with
@@ -855,7 +856,7 @@ let test_restrict_on_an_optional_bool_reports_it () =
       }
   in
   let active : Logical.t Expression.t =
-    Column { qualifier = None; name = "active" }
+    Attribute { qualifier = None; name = "active" }
   in
   Alcotest.(check error_list_testable)
     "restrict active"
@@ -879,7 +880,7 @@ let test_predicate_on_an_optional_bool_renders_a_hint () =
        (Predicate_not_boolean
           {
             operator = "restrict";
-            expression = Column { qualifier = None; name = "active" };
+            expression = Attribute { qualifier = None; name = "active" };
             actual_kind = Optional Bool;
           }))
 
@@ -991,24 +992,24 @@ let test_a_default_kind_mismatch_renders_both_types () =
 
 let test_a_default_reports_an_unknown_column_inside_it () =
   let mobile : Logical.t Expression.t =
-    Column { qualifier = None; name = "mobile" }
+    Attribute { qualifier = None; name = "mobile" }
   in
   match
     typecheck_errors
       (restrict_phones ~left:(default phone mobile) ~operator:Equal
          ~right:empty_string)
   with
-  | [ Unresolved_column { column_reference; _ } ] ->
+  | [ Unresolved_column { attribute_reference; _ } ] ->
       Alcotest.(check string)
         "column" "mobile"
-        (Row.format_column_reference column_reference)
+        (Row.format_attribute_reference attribute_reference)
   | errors ->
       Alcotest.failf "expected one unresolved column, got %s"
         (String.concat "; " (List.map Typecheck.render errors))
 
 let phone_row_literal : Logical.t =
   Row_literal
-    { attribute_values = [ (row_column_reference "phone", Scalar.None) ] }
+    { attribute_values = [ (row_attribute_reference "phone", Scalar.None) ] }
 
 let test_the_type_of_a_row_literal_with_none_reports_it () =
   Alcotest.(check error_list_testable)
@@ -1031,7 +1032,7 @@ let people_kind : Relation.kind =
         { name = "name"; kind = String; qualifier = None };
         { name = "phone"; kind = Optional String; qualifier = None };
       ];
-    refinements = [ Primary_key [ row_column_reference "id" ] ];
+    refinements = [ Primary_key [ row_attribute_reference "id" ] ];
   }
 
 let people_catalog : Catalog.kind =
@@ -1046,7 +1047,7 @@ let insert_person attribute_values : Logical.t =
           {
             attribute_values =
               List.map
-                (fun (name, value) -> (row_column_reference name, value))
+                (fun (name, value) -> (row_attribute_reference name, value))
                 attribute_values;
           };
     }
@@ -1139,10 +1140,10 @@ let test_relation_literal_unexpected_none_renders_the_type () =
           { row_index = 0; column = "phone"; expected = String }))
 
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
-  (* A bare [Column "id"] predicate evaluates to Int64; the predicate
+  (* A bare [Attribute "id"] predicate evaluates to Int64; the predicate
      position requires Bool. *)
   let predicate : Logical.t Expression.t =
-    Column { qualifier = None; name = "id" }
+    Attribute { qualifier = None; name = "id" }
   in
   let plan : Logical.t =
     Restrict { input = two_column_literal; predicate; written_as = "restrict" }
@@ -1164,7 +1165,7 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
     Predicate_not_boolean
       {
         operator = "restrict";
-        expression = Column { qualifier = None; name = "id" };
+        expression = Attribute { qualifier = None; name = "id" };
         actual_kind = Int64;
       }
   in
@@ -1177,7 +1178,7 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
   (* And requires Bool on both sides; supplying [id] (Int64) on the left
      and a Bool literal on the right fires one [Boolean_operand_required]. *)
   let left_operand : Logical.t Expression.t =
-    Column { qualifier = None; name = "id" }
+    Attribute { qualifier = None; name = "id" }
   in
   let predicate : Logical.t Expression.t =
     And (left_operand, Literal (Scalar.Bool true))
@@ -1208,7 +1209,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
       {
         operator = "restrict";
         logical_operator = "and";
-        operand = Column { qualifier = None; name = "id" };
+        operand = Attribute { qualifier = None; name = "id" };
         operand_kind = Int64;
       }
   in
@@ -1219,7 +1220,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
   let operand : Logical.t Expression.t =
-    Column { qualifier = None; name = "id" }
+    Attribute { qualifier = None; name = "id" }
   in
   let predicate : Logical.t Expression.t = Not operand in
   let plan : Logical.t =
@@ -1248,7 +1249,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
       {
         operator = "restrict";
         logical_operator = "not";
-        operand = Column { qualifier = None; name = "id" };
+        operand = Attribute { qualifier = None; name = "id" };
         operand_kind = Int64;
       }
   in
@@ -1264,7 +1265,7 @@ let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
          {
            operator = "restrict";
            logical_operator;
-           operand = Column { qualifier = None; name = "active" };
+           operand = Attribute { qualifier = None; name = "active" };
            operand_kind = Optional Bool;
          })
   in
@@ -1293,7 +1294,7 @@ let test_project_with_unresolved_column_reports_structured_error () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "missing" };
+          attribute_reference = { qualifier = None; name = "missing" };
           scope = [ two_column_row_kind ];
           operator = "project";
         };
@@ -1324,13 +1325,13 @@ let test_project_emits_one_error_per_unresolved_column () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "missing_one" };
+          attribute_reference = { qualifier = None; name = "missing_one" };
           scope = [ two_column_row_kind ];
           operator = "project";
         };
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "missing_two" };
+          attribute_reference = { qualifier = None; name = "missing_two" };
           scope = [ two_column_row_kind ];
           operator = "project";
         };
@@ -1361,7 +1362,7 @@ let test_project_with_duplicate_column_reports_structured_error () =
       Projection_repeated_column
         {
           operator = "project";
-          column_reference = { qualifier = None; name = "id" };
+          attribute_reference = { qualifier = None; name = "id" };
         };
     ]
   in
@@ -1413,7 +1414,7 @@ let test_project_reports_an_attribute_repeated_by_a_qualifier () =
     project_orders
       [
         Every_attribute_of "orders";
-        Item { attribute = { qualifier = None; name = "id" }; new_name = None };
+        Item { reference = { qualifier = None; name = "id" }; new_name = None };
       ]
   in
   let expected : Typecheck.error list =
@@ -1421,7 +1422,7 @@ let test_project_reports_an_attribute_repeated_by_a_qualifier () =
       Projection_repeated_column
         {
           operator = "project";
-          column_reference = { qualifier = Some "orders"; name = "id" };
+          attribute_reference = { qualifier = Some "orders"; name = "id" };
         };
     ]
   in
@@ -1438,10 +1439,10 @@ let test_project_allows_one_attribute_under_two_names () =
         columns =
           [
             Item
-              { attribute = { qualifier = None; name = "id" }; new_name = None };
+              { reference = { qualifier = None; name = "id" }; new_name = None };
             Item
               {
-                attribute = { qualifier = None; name = "id" };
+                reference = { qualifier = None; name = "id" };
                 new_name = Some "other";
               };
           ];
@@ -1462,10 +1463,10 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
         columns =
           [
             Item
-              { attribute = { qualifier = None; name = "id" }; new_name = None };
+              { reference = { qualifier = None; name = "id" }; new_name = None };
             Item
               {
-                attribute = { qualifier = None; name = "description" };
+                reference = { qualifier = None; name = "description" };
                 new_name = Some "id";
               };
           ];
@@ -1477,7 +1478,7 @@ let test_project_rename_onto_another_attribute_reports_duplicate () =
       Projection_repeated_column
         {
           operator = "project";
-          column_reference = { qualifier = None; name = "id" };
+          attribute_reference = { qualifier = None; name = "id" };
         };
     ]
   in
@@ -1492,7 +1493,7 @@ let test_projection_duplicate_renders_with_project_prefix () =
     Projection_repeated_column
       {
         operator = "project";
-        column_reference = { qualifier = None; name = "id" };
+        attribute_reference = { qualifier = None; name = "id" };
       }
   in
   Alcotest.(check string)
@@ -1503,7 +1504,7 @@ let test_project_unknown_column_renders_with_project_prefix () =
   let error : Typecheck.error =
     Unresolved_column
       {
-        column_reference = { qualifier = None; name = "missing" };
+        attribute_reference = { qualifier = None; name = "missing" };
         scope = [ two_column_row_kind ];
         operator = "project";
       }
@@ -1564,7 +1565,7 @@ let keyed_on_id : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ row_column_reference "id" ] ];
+    refinements = [ Primary_key [ row_attribute_reference "id" ] ];
   }
 
 let test_relation_literal_with_a_repeated_key_reports_structured_error () =
@@ -1583,7 +1584,7 @@ let test_relation_literal_with_a_repeated_key_reports_structured_error () =
   let expected : Typecheck.error list =
     [
       Relation_literal_repeated_key
-        { key = [ (row_column_reference "id", Scalar.Int64 1L) ] };
+        { key = [ (row_attribute_reference "id", Scalar.Int64 1L) ] };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -1608,7 +1609,7 @@ let test_relation_literal_reports_each_repeated_key_once () =
   let expected : Typecheck.error list =
     [
       Relation_literal_repeated_key
-        { key = [ (row_column_reference "id", Scalar.Int64 1L) ] };
+        { key = [ (row_attribute_reference "id", Scalar.Int64 1L) ] };
     ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
@@ -1623,8 +1624,8 @@ let test_relation_literal_repeated_key_renders_the_key () =
       {
         key =
           [
-            (row_column_reference "id", Scalar.Int64 1L);
-            (row_column_reference "name", Scalar.String "Alice");
+            (row_attribute_reference "id", Scalar.Int64 1L);
+            (row_attribute_reference "name", Scalar.String "Alice");
           ];
       }
   in
@@ -1659,7 +1660,7 @@ let test_relation_literal_with_an_unknown_key_column_reports_structured_error ()
         kind =
           {
             row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-            refinements = [ Primary_key [ row_column_reference "bogus" ] ];
+            refinements = [ Primary_key [ row_attribute_reference "bogus" ] ];
           };
         rows = [ [ Scalar.Int64 1L ] ];
       }
@@ -1776,7 +1777,7 @@ let test_insert_from_scalar_input_reports_structured_error () =
 
 (* An [Insert] of a row literal with [attribute_values], into [orders]. *)
 let insert_row attribute_values : Logical.t =
-  let attribute_value (name, value) : Row.column_reference * Scalar.value =
+  let attribute_value (name, value) : Row.attribute_reference * Scalar.value =
     ({ qualifier = None; name }, value)
   in
   Insert
@@ -1992,7 +1993,7 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
         predicate =
           Compare
             {
-              left = Column { qualifier = Some "orders"; name = "id" };
+              left = Attribute { qualifier = Some "orders"; name = "id" };
               operator = Equal;
               right = Literal (Scalar.Int64 1L);
             };
@@ -2139,7 +2140,7 @@ let test_restrict_ambiguous_bare_renders_with_match_list () =
   let error : Typecheck.error =
     Unresolved_column
       {
-        column_reference = { qualifier = None; name = "id" };
+        attribute_reference = { qualifier = None; name = "id" };
         scope =
           [
             [
@@ -2161,7 +2162,7 @@ let test_unresolved_column_in_an_enclosing_row_renders_the_qualify_hint () =
   let error : Typecheck.error =
     Unresolved_column
       {
-        column_reference = { qualifier = None; name = "email" };
+        attribute_reference = { qualifier = None; name = "email" };
         scope = [ two_column_row_kind; enclosing_row_kind ];
         operator = "restrict";
       }
@@ -2209,9 +2210,9 @@ let purchases_matching_users_id column : Logical.t =
       predicate =
         Compare
           {
-            left = Column column;
+            left = Attribute column;
             operator = Equal;
-            right = Column { qualifier = Some "users"; name = "id" };
+            right = Attribute { qualifier = Some "users"; name = "id" };
           };
       written_as = "restrict";
     }
@@ -2237,7 +2238,7 @@ let test_exists_subquery_reports_a_bare_name_against_the_whole_scope () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "email" };
+          attribute_reference = { qualifier = None; name = "email" };
           scope = [ purchases_row_kind; users_row_kind ];
           operator = "restrict";
         };
@@ -2311,7 +2312,7 @@ let purchases_projected name : Logical.t =
     {
       input = Scan { table = "purchases"; written_as = "scan" };
       columns =
-        [ Item { attribute = { qualifier = None; name }; new_name = None } ];
+        [ Item { reference = { qualifier = None; name }; new_name = None } ];
       written_as = "project";
     }
 
@@ -2322,7 +2323,7 @@ let test_in_looking_for_none_among_present_values_reports_it () =
       Compare_present_with_none
         {
           operator = "in";
-          expression = Column { qualifier = None; name = "user_id" };
+          expression = Attribute { qualifier = None; name = "user_id" };
           kind = Int64;
         };
     ]
@@ -2333,7 +2334,7 @@ let test_in_looking_for_none_among_present_values_reports_it () =
 let test_in_over_a_drop_reports_a_write_naming_in () =
   let plan =
     users_where_in
-      ~value:(Column { qualifier = None; name = "id" })
+      ~value:(Attribute { qualifier = None; name = "id" })
       (Drop_table { table_name = "purchases" })
   in
   let expected : Typecheck.error list =
@@ -2347,14 +2348,14 @@ let test_in_over_a_drop_reports_a_write_naming_in () =
 let test_in_reports_an_unknown_attribute_in_its_value () =
   let plan =
     users_where_in
-      ~value:(Column { qualifier = None; name = "bogus" })
+      ~value:(Attribute { qualifier = None; name = "bogus" })
       (purchases_projected "user_id")
   in
   let expected : Typecheck.error list =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "bogus" };
+          attribute_reference = { qualifier = None; name = "bogus" };
           scope = [ users_row_kind ];
           operator = "restrict";
         };
@@ -2368,7 +2369,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
 let test_in_accepts_a_one_attribute_subquery_of_a_matching_type () =
   let plan =
     users_where_in
-      ~value:(Column { qualifier = None; name = "id" })
+      ~value:(Attribute { qualifier = None; name = "id" })
       (purchases_projected "user_id")
   in
   match Typecheck.typecheck ~catalog:users_and_purchases_catalog plan with
@@ -2380,7 +2381,7 @@ let test_in_accepts_a_one_attribute_subquery_of_a_matching_type () =
 let test_in_reports_a_subquery_with_two_attributes () =
   let plan =
     users_where_in
-      ~value:(Column { qualifier = None; name = "id" })
+      ~value:(Attribute { qualifier = None; name = "id" })
       (Scan { table = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
@@ -2400,7 +2401,7 @@ let test_in_attribute_count_renders_with_in_prefix () =
 
 let test_in_reports_a_value_of_another_type () =
   let value : Logical.t Expression.t =
-    Column { qualifier = None; name = "email" }
+    Attribute { qualifier = None; name = "email" }
   in
   let plan = users_where_in ~value (purchases_projected "user_id") in
   let expected : Typecheck.error list =
@@ -2423,7 +2424,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
   let error : Typecheck.error =
     In_kind_mismatch
       {
-        value = Column { qualifier = None; name = "name" };
+        value = Attribute { qualifier = None; name = "name" };
         value_kind = String;
         attribute = "user_id";
         attribute_kind = Int64;
@@ -2437,7 +2438,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
 let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   let plan =
     users_where_in
-      ~value:(Column { qualifier = None; name = "id" })
+      ~value:(Attribute { qualifier = None; name = "id" })
       (Scan { table = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
@@ -2456,7 +2457,7 @@ let users_where_equals_only name subquery : Logical.t =
       predicate =
         Compare
           {
-            left = Column { qualifier = None; name };
+            left = Attribute { qualifier = None; name };
             operator = Equal;
             right = Only subquery;
           };
@@ -2503,7 +2504,7 @@ let test_only_has_the_type_of_its_attribute () =
       Compare_kind_mismatch
         {
           operator = "restrict";
-          left = Column { qualifier = None; name = "email" };
+          left = Attribute { qualifier = None; name = "email" };
           left_kind = String;
           right = Only (purchases_projected "user_id");
           right_kind = Int64;
@@ -2532,7 +2533,7 @@ let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
 let unknown_x_equals_one : Logical.t Expression.t =
   Compare
     {
-      left = Column { qualifier = None; name = "x" };
+      left = Attribute { qualifier = None; name = "x" };
       operator = Equal;
       right = Literal (Int64 1L);
     }
@@ -2559,7 +2560,7 @@ let test_expression_has_no_attributes_in_scope () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "x" };
+          attribute_reference = { qualifier = None; name = "x" };
           scope = [];
           operator = "query";
         };
@@ -2596,7 +2597,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
   let plan : Logical.t =
     Requalify
       {
-        input = Expression (Column { qualifier = None; name = "x" });
+        input = Expression (Attribute { qualifier = None; name = "x" });
         qualifier = "t";
       }
   in
@@ -2604,7 +2605,7 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
     [
       Unresolved_column
         {
-          column_reference = { qualifier = None; name = "x" };
+          attribute_reference = { qualifier = None; name = "x" };
           scope = [];
           operator = "query";
         };
@@ -2626,14 +2627,14 @@ let widgets_kind : Relation.kind =
         { name = "id"; kind = Int64; qualifier = None };
         { name = "name"; kind = String; qualifier = None };
       ];
-    refinements = [ Primary_key [ row_column_reference "id" ] ];
+    refinements = [ Primary_key [ row_attribute_reference "id" ] ];
   }
 
 let test_create_table_empty_with_no_attributes_reports_structured_error () =
   let kind : Relation.kind =
     {
       row_kind = [];
-      refinements = [ Primary_key [ row_column_reference "id" ] ];
+      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -2665,7 +2666,7 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
           { name = "id"; kind = Int64; qualifier = None };
           { name = "id"; kind = String; qualifier = None };
         ];
-      refinements = [ Primary_key [ row_column_reference "id" ] ];
+      refinements = [ Primary_key [ row_attribute_reference "id" ] ];
     }
   in
   let plan : Logical.t =
@@ -2724,7 +2725,7 @@ let test_create_table_empty_with_unknown_primary_key_column_reports_structured_e
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Primary_key [ row_column_reference "missing" ] ];
+      refinements = [ Primary_key [ row_attribute_reference "missing" ] ];
     }
   in
   let plan : Logical.t =
@@ -2764,7 +2765,10 @@ let test_create_table_empty_with_duplicate_primary_key_column_reports_structured
           { name = "name"; kind = String; qualifier = None };
         ];
       refinements =
-        [ Primary_key [ row_column_reference "id"; row_column_reference "id" ] ];
+        [
+          Primary_key
+            [ row_attribute_reference "id"; row_attribute_reference "id" ];
+        ];
     }
   in
   let plan : Logical.t =
@@ -2805,7 +2809,8 @@ let test_create_table_with_a_composite_key_reports_it () =
       widgets_kind with
       refinements =
         [
-          Primary_key [ row_column_reference "id"; row_column_reference "name" ];
+          Primary_key
+            [ row_attribute_reference "id"; row_attribute_reference "name" ];
         ];
     }
   in
@@ -2832,7 +2837,7 @@ let test_create_table_with_a_string_key_reports_its_type () =
   let kind =
     {
       widgets_kind with
-      refinements = [ Primary_key [ row_column_reference "name" ] ];
+      refinements = [ Primary_key [ row_attribute_reference "name" ] ];
     }
   in
   Alcotest.(check error_list_testable)
@@ -2924,8 +2929,8 @@ let unknown_column_projection =
 (* [id, id as id]: both result attributes are [users.id]. *)
 let duplicate_column_projection : Projection.entry list =
   [
-    Item { attribute = { qualifier = None; name = "id" }; new_name = None };
-    Item { attribute = { qualifier = None; name = "id" }; new_name = Some "id" };
+    Item { reference = { qualifier = None; name = "id" }; new_name = None };
+    Item { reference = { qualifier = None; name = "id" }; new_name = Some "id" };
   ]
 
 (* [restrict users.id = 1] over [input]. *)
@@ -2936,7 +2941,7 @@ let restrict_users_id_is_one input : Logical.t =
       predicate =
         Compare
           {
-            left = Column { qualifier = Some "users"; name = "id" };
+            left = Attribute { qualifier = Some "users"; name = "id" };
             operator = Equal;
             right = Literal (Int64 1L);
           };
@@ -2946,7 +2951,7 @@ let restrict_users_id_is_one input : Logical.t =
 let unknown_column_error : Typecheck.error =
   Unresolved_column
     {
-      column_reference = { qualifier = None; name = "nosuch" };
+      attribute_reference = { qualifier = None; name = "nosuch" };
       scope = [ users_kind.row_kind ];
       operator = "project";
     }
@@ -2981,7 +2986,7 @@ let test_restrict_over_a_project_with_duplicate_columns_reports_only_that () =
       Projection_repeated_column
         {
           operator = "project";
-          column_reference = { qualifier = Some "users"; name = "id" };
+          attribute_reference = { qualifier = Some "users"; name = "id" };
         };
     ]
   in

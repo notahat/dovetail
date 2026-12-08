@@ -62,7 +62,7 @@ val expression_kind :
     innermost first.
 
     It is [Unknown] when the kind can't be worked out cleanly:
-    - a [Column] that doesn't resolve in [scope];
+    - a [Attribute] that doesn't resolve in [scope];
     - an [Only] whose subquery doesn't have exactly one attribute;
     - an [Only] whose subquery writes. Writing is an error reported on its own,
       and the write's result, such as [drop]'s [dropped], isn't a value the

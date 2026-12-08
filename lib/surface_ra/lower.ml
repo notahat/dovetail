@@ -76,7 +76,7 @@ let fail_expected ~context ~expected ast =
 
 (* The attribute [ast] names, in [project]'s list. [function_name] is how
    the user spelled [project], for the error. *)
-let lower_attribute ~function_name (ast : Ast.t) : Row.column_reference =
+let lower_attribute ~function_name (ast : Ast.t) : Row.attribute_reference =
   match ast with
   | Name name -> { qualifier = None; name }
   | Qualified_name { qualifier; name } -> { qualifier = Some qualifier; name }
@@ -87,21 +87,21 @@ let lower_attribute ~function_name (ast : Ast.t) : Row.column_reference =
 let lower_projection_item ~function_name (ast : Ast.t) : Plan.Projection.item =
   match ast with
   | As { value; name } ->
-      { attribute = lower_attribute ~function_name value; new_name = Some name }
-  | _ -> { attribute = lower_attribute ~function_name ast; new_name = None }
+      { reference = lower_attribute ~function_name value; new_name = Some name }
+  | _ -> { reference = lower_attribute ~function_name ast; new_name = None }
 
 (* Fails on an attribute that appears twice in [attributes], qualifier and
    name alike. The message starts with [context], naming what holds the
    attributes. *)
 let rec check_for_repeated_attributes ~context
-    (attributes : Row.column_reference list) =
-  match attributes with
+    (references : Row.attribute_reference list) =
+  match references with
   | [] -> ()
-  | attribute :: rest ->
-      if List.mem attribute rest then
+  | reference :: rest ->
+      if List.mem reference rest then
         failwith
           (Printf.sprintf "%s: attribute %s appears twice" context
-             (Row.format_column_reference attribute));
+             (Row.format_attribute_reference reference));
       check_for_repeated_attributes ~context rest
 
 (* Fails, naming [context], on an attribute that appears twice in a row's
@@ -118,7 +118,7 @@ let lower_row attribute_values : Plan.Logical.t =
 let describe_attributes (attribute_values : Ast.attribute_value list) =
   let names =
     List.map
-      (fun (attribute, _) -> Row.format_column_reference attribute)
+      (fun (reference, _) -> Row.format_attribute_reference reference)
       attribute_values
   in
   "{" ^ String.concat ", " names ^ "}"
@@ -126,8 +126,8 @@ let describe_attributes (attribute_values : Ast.attribute_value list) =
 (* [row]'s values in the order of [first_row]'s attributes. Fails unless the
    two rows have the same attributes. Neither row may repeat an attribute. *)
 let values_in_order_of ~first_row (row : Ast.attribute_value list) =
-  let has_attribute_of_first_row (attribute, _) =
-    List.mem_assoc attribute row
+  let has_attribute_of_first_row (reference, _) =
+    List.mem_assoc reference row
   in
   if
     List.length row <> List.length first_row
@@ -138,12 +138,12 @@ let values_in_order_of ~first_row (row : Ast.attribute_value list) =
          "relation literal: rows have different attributes: %s and %s"
          (describe_attributes first_row)
          (describe_attributes row));
-  List.map (fun (attribute, _) -> List.assoc attribute row) first_row
+  List.map (fun (reference, _) -> List.assoc reference row) first_row
 
-(* The attribute of a relation literal's type for [attribute], of type [kind]. *)
-let attribute_with_kind (attribute : Row.column_reference) kind : Row.attribute
-    =
-  { qualifier = attribute.qualifier; name = attribute.name; kind }
+(* The attribute of a relation literal's type for [reference], of type [kind]. *)
+let attribute_with_kind (reference : Row.attribute_reference) kind :
+    Row.attribute =
+  { qualifier = reference.qualifier; name = reference.name; kind }
 
 (* The type a relation literal's column gets from its [values], one from
    each row: the type of its first value other than [none], made optional
@@ -174,15 +174,15 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
       let ordered_rows = List.map (values_in_order_of ~first_row) rows in
-      let attribute_of_entry index ((attribute : Row.column_reference), _) =
+      let attribute_of_entry index ((reference : Row.attribute_reference), _) =
         match column_kind_of_values (column_values ordered_rows index) with
-        | Some kind -> attribute_with_kind attribute kind
+        | Some kind -> attribute_with_kind reference kind
         | None ->
             failwith
               (Printf.sprintf
                  "relation literal: %s needs a type, since every value is \
                   none; write the relation with a heading that gives one"
-                 (Row.format_column_reference attribute))
+                 (Row.format_attribute_reference reference))
       in
       Relation_literal
         {
@@ -200,7 +200,7 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
    TODO(composite-pk): several marked attributes make one composite key, to
    match how the printer marks one. The design has no syntax for a composite
    key. *)
-let key_refinements (key_attributes : Row.column_reference list) :
+let key_refinements (key_attributes : Row.attribute_reference list) :
     Relation.refinement list =
   match key_attributes with [] -> [] | _ -> [ Primary_key key_attributes ]
 
@@ -212,7 +212,7 @@ let key_refinements (key_attributes : Row.column_reference list) :
 let positional_attribute_with_kind ~rows index
     (heading_attribute : Ast.heading_attribute) =
   let attribute_name =
-    Row.format_column_reference heading_attribute.attribute
+    Row.format_attribute_reference heading_attribute.reference
   in
   let kind =
     match (heading_attribute.kind, rows) with
@@ -232,7 +232,7 @@ let positional_attribute_with_kind ~rows index
                   every value is none"
                  attribute_name))
   in
-  attribute_with_kind heading_attribute.attribute kind
+  attribute_with_kind heading_attribute.reference kind
 
 (* The relation literal with [heading], [key] and positional [rows], which
    may be empty. Each attribute's type is the declared one, or else the one
@@ -242,14 +242,14 @@ let positional_attribute_with_kind ~rows index
    by typecheck. *)
 let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
     Plan.Logical.t =
-  let attributes =
+  let references =
     List.map
       (fun (heading_attribute : Ast.heading_attribute) ->
-        heading_attribute.attribute)
+        heading_attribute.reference)
       heading
   in
-  check_for_repeated_attributes ~context:"relation literal" attributes;
-  let attribute_count = List.length attributes in
+  check_for_repeated_attributes ~context:"relation literal" references;
+  let attribute_count = List.length references in
   let check_length row =
     let value_count = List.length row in
     if value_count <> attribute_count then
@@ -273,7 +273,7 @@ let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
 let type_attributes ~context (attribute_types : Ast.attribute_type list) =
   check_for_repeated_attributes ~context (List.map fst attribute_types);
   List.map
-    (fun (attribute, kind) -> attribute_with_kind attribute kind)
+    (fun (reference, kind) -> attribute_with_kind reference kind)
     attribute_types
 
 let lower_row_type attribute_types : Plan.Logical.t =
@@ -305,9 +305,9 @@ let lower_table_reference ~context (ast : Ast.t) =
    whose argument this is, for the error on any other call. *)
 let rec lower_expression ~context (ast : Ast.t) : Plan.Logical.t Expression.t =
   match ast with
-  | Name name -> Column { qualifier = None; name }
+  | Name name -> Attribute { qualifier = None; name }
   | Qualified_name { qualifier; name } ->
-      Column { qualifier = Some qualifier; name }
+      Attribute { qualifier = Some qualifier; name }
   | Literal value -> Literal value
   | Compare { left; operator; right } ->
       Compare

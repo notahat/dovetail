@@ -1,11 +1,11 @@
 open Dovetail_core
 
-type item = { attribute : Row.column_reference; new_name : string option }
+type item = { reference : Row.attribute_reference; new_name : string option }
 type t = item list
 type entry = Item of item | Every_attribute_of of string
 
 let of_references references =
-  List.map (fun attribute -> { attribute; new_name = None }) references
+  List.map (fun reference -> { reference; new_name = None }) references
 
 let entries_of_references references =
   List.map (fun item -> Item item) (of_references references)
@@ -36,7 +36,7 @@ let unmatched_qualifiers input_row_kind entries =
           | _ :: _ -> None))
     entries
 
-let references projection = List.map (fun item -> item.attribute) projection
+let references projection = List.map (fun item -> item.reference) projection
 
 (* Look up [reference] in [input_row_kind] and return its (position, attribute).
    Pre: [Plan.Typecheck] has validated [reference] -- the lookup never
@@ -47,7 +47,7 @@ let resolve_column input_row_kind reference =
   | Error _ -> assert false
 
 let format_item item =
-  let attribute = Row.format_column_reference item.attribute in
+  let attribute = Row.format_attribute_reference item.reference in
   match item.new_name with
   | None -> attribute
   | Some new_name -> Printf.sprintf "%s as %s" attribute new_name
@@ -74,7 +74,7 @@ type resolved_item = {
 
 let resolve_item input_row_kind item =
   let position, (input_attribute : Row.attribute) =
-    resolve_column input_row_kind item.attribute
+    resolve_column input_row_kind item.reference
   in
   let output_attribute =
     match item.new_name with

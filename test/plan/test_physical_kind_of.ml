@@ -71,7 +71,7 @@ let test_project_narrows_to_named_columns () =
         input = FullScan { table = "users" };
         columns =
           Projection.of_references
-            [ row_column_reference "name"; row_column_reference "active" ];
+            [ row_attribute_reference "name"; row_attribute_reference "active" ];
       }
   in
   let expected : Relation.kind =
@@ -126,9 +126,9 @@ let test_hash_join_concatenates_row_kinds () =
         left = FullScan { table = "users" };
         right = FullScan { table = "orders" };
         left_key_column =
-          qualified_row_column_reference ~qualifier:"users" ~name:"id";
+          qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
         right_key_column =
-          qualified_row_column_reference ~qualifier:"orders" ~name:"user_id";
+          qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
       }
   in
   let expected : Relation.kind =
@@ -142,7 +142,7 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Left
       (FullScan { table = "orders" })
   in
@@ -158,7 +158,7 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
   let plan : Physical.t =
     indexed_join ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
       (FullScan { table = "orders" })
   in
@@ -174,7 +174,7 @@ let test_indexed_nested_loop_join_renames_only_the_inner () =
   let plan : Physical.t =
     indexed_join ~inner_qualifier:"u" ~inner_table:"users"
       ~outer_key_column:
-        (qualified_row_column_reference ~qualifier:"orders" ~name:"user_id")
+        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
       ~inner_position:`Right
       (FullScan { table = "orders" })
   in
@@ -329,8 +329,9 @@ let test_requalify_rejects_collision_on_bare_name () =
               columns =
                 Projection.of_references
                   [
-                    qualified_row_column_reference ~qualifier:"users" ~name:"id";
-                    qualified_row_column_reference ~qualifier:"orders"
+                    qualified_row_attribute_reference ~qualifier:"users"
+                      ~name:"id";
+                    qualified_row_attribute_reference ~qualifier:"orders"
                       ~name:"id";
                   ];
             };
@@ -369,7 +370,7 @@ let test_row_literal_invariant_violation_raises () =
     Row_literal
       {
         attribute_values =
-          [ (row_column_reference "id", Dovetail_core.Scalar.Int64 1L) ];
+          [ (row_attribute_reference "id", Dovetail_core.Scalar.Int64 1L) ];
       }
   in
   match Physical.kind_of ~catalog:fixture_catalog plan with

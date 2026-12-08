@@ -152,7 +152,7 @@ let test_project_renders_columns_in_order () =
         input = users_scan;
         columns =
           Projection.entries_of_references
-            [ row_column_reference "name"; row_column_reference "email" ];
+            [ row_attribute_reference "name"; row_attribute_reference "email" ];
         written_as = "project";
       }
   in
@@ -243,7 +243,7 @@ let test_expression_renders_its_subqueries_below () =
 let test_row_literal_requires_read_access () =
   let plan : Logical.t =
     Row_literal
-      { attribute_values = [ (row_column_reference "id", Scalar.Int64 1L) ] }
+      { attribute_values = [ (row_attribute_reference "id", Scalar.Int64 1L) ] }
   in
   Alcotest.(check bool)
     "Row_literal requires Read access" true
@@ -255,8 +255,8 @@ let test_row_literal_renders_attributes () =
       {
         attribute_values =
           [
-            (row_column_reference "id", Scalar.Int64 1L);
-            (row_column_reference "name", Scalar.String "alice");
+            (row_attribute_reference "id", Scalar.Int64 1L);
+            (row_attribute_reference "name", Scalar.String "alice");
           ];
       }
   in

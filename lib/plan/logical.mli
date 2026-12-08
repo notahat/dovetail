@@ -100,7 +100,7 @@ type t =
           [source]'s access). Yields a one-row relation whose one attribute,
           [created], holds [table_name]. *)
   | Row_literal of {
-      attribute_values : (Row.column_reference * Scalar.value) list;
+      attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
       (** [Row_literal { attribute_values }] is a pipeline whose source is a
           literal row, with no scan or storage involved. [attribute_values]

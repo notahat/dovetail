@@ -24,14 +24,15 @@ let select_where table predicate =
 let ast_column name : Ast.expression = Ast.Column { qualifier = None; name }
 
 let ir_column name : _ Expression.t =
-  Expression.Column { qualifier = None; name }
+  Expression.Attribute { qualifier = None; name }
 
 (* A bare column reference for a select list. The surface and the IR share
-   core's [Row.column_reference]. *)
-let column_reference name : Row.column_reference = { qualifier = None; name }
+   core's [Row.attribute_reference]. *)
+let attribute_reference name : Row.attribute_reference =
+  { qualifier = None; name }
 
 (* A qualified column reference, as in [users.id]. *)
-let qualified_column_reference qualifier name : Row.column_reference =
+let qualified_attribute_reference qualifier name : Row.attribute_reference =
   { qualifier = Some qualifier; name }
 
 (* [reference] in a select list, with no alias. *)
@@ -45,7 +46,7 @@ let select_columns table names =
       select_list =
         Ast.Columns
           (List.map
-             (fun name -> unaliased_column (column_reference name))
+             (fun name -> unaliased_column (attribute_reference name))
              names);
       from = [ unaliased table ];
       where = None;
@@ -162,7 +163,7 @@ let test_where_over_two_tables_restricts_the_cross_product () =
 let test_where_bare_column_lowers_to_restrict () =
   let ast = select_where "users" (ast_column "active") in
   Alcotest.(check logical_testable)
-    "WHERE active -> Restrict(Scan, Column active)"
+    "WHERE active -> Restrict(Scan, Attribute active)"
     (Restrict
        {
          input = Scan { table = "users"; written_as = "from" };
@@ -224,7 +225,7 @@ let test_column_list_lowers_to_project_preserving_order () =
          input = Scan { table = "users"; written_as = "from" };
          columns =
            Plan.Projection.entries_of_references
-             [ column_reference "name"; column_reference "id" ];
+             [ attribute_reference "name"; attribute_reference "id" ];
          written_as = "select";
        })
     (Lower.lower ast)
@@ -233,7 +234,8 @@ let test_column_list_projects_over_the_filtered_subplan () =
   let ast =
     Ast.Select
       {
-        select_list = Ast.Columns [ unaliased_column (column_reference "id") ];
+        select_list =
+          Ast.Columns [ unaliased_column (attribute_reference "id") ];
         from = [ unaliased "users" ];
         where = Some (ast_column "active");
       }
@@ -250,7 +252,7 @@ let test_column_list_projects_over_the_filtered_subplan () =
                written_as = "where";
              };
          columns =
-           Plan.Projection.entries_of_references [ column_reference "id" ];
+           Plan.Projection.entries_of_references [ attribute_reference "id" ];
          written_as = "select";
        })
     (Lower.lower ast)
@@ -258,15 +260,15 @@ let test_column_list_projects_over_the_filtered_subplan () =
 let test_qualified_column_in_where_keeps_its_qualifier () =
   let ast =
     select_where "users"
-      (Ast.Column (qualified_column_reference "users" "active"))
+      (Ast.Column (qualified_attribute_reference "users" "active"))
   in
   Alcotest.(check logical_testable)
-    "WHERE users.active -> Restrict(Scan, Column users.active)"
+    "WHERE users.active -> Restrict(Scan, Attribute users.active)"
     (Restrict
        {
          input = Scan { table = "users"; written_as = "from" };
          predicate =
-           Expression.Column (qualified_column_reference "users" "active");
+           Expression.Attribute (qualified_attribute_reference "users" "active");
          written_as = "where";
        })
     (Lower.lower ast)
@@ -277,7 +279,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
       {
         select_list =
           Ast.Columns
-            [ unaliased_column (qualified_column_reference "users" "id") ];
+            [ unaliased_column (qualified_attribute_reference "users" "id") ];
         from = [ unaliased "users" ];
         where = None;
       }
@@ -289,7 +291,7 @@ let test_qualified_column_in_select_list_keeps_its_qualifier () =
          input = Scan { table = "users"; written_as = "from" };
          columns =
            Plan.Projection.entries_of_references
-             [ qualified_column_reference "users" "id" ];
+             [ qualified_attribute_reference "users" "id" ];
          written_as = "select";
        })
     (Lower.lower ast)
@@ -301,7 +303,8 @@ let test_every_column_of_a_qualifier_lowers_to_every_attribute_of_it () =
         select_list =
           Ast.Columns
             [
-              Every_column_of "users"; unaliased_column (column_reference "id");
+              Every_column_of "users";
+              unaliased_column (attribute_reference "id");
             ];
         from = [ unaliased "users" ];
         where = None;
@@ -315,7 +318,7 @@ let test_every_column_of_a_qualifier_lowers_to_every_attribute_of_it () =
          columns =
            [
              Every_attribute_of "users";
-             Item { attribute = column_reference "id"; new_name = None };
+             Item { reference = attribute_reference "id"; new_name = None };
            ];
          written_as = "select";
        })
@@ -329,8 +332,8 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
           Ast.Columns
             [
               Named_column
-                { column = column_reference "name"; alias = Some "customer" };
-              unaliased_column (column_reference "id");
+                { column = attribute_reference "name"; alias = Some "customer" };
+              unaliased_column (attribute_reference "id");
             ];
         from = [ unaliased "users" ];
         where = None;
@@ -345,10 +348,10 @@ let test_an_aliased_column_lowers_to_a_renaming_project () =
            [
              Item
                {
-                 attribute = column_reference "name";
+                 reference = attribute_reference "name";
                  new_name = Some "customer";
                };
-             Item { attribute = column_reference "id"; new_name = None };
+             Item { reference = attribute_reference "id"; new_name = None };
            ];
          written_as = "select";
        })

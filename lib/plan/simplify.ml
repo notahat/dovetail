@@ -20,7 +20,7 @@ let partition_movable (row_kind : Row.kind) conjuncts =
     Result.is_ok (Row.find_attribute row_kind reference)
   in
   let can_move conjunct =
-    let columns = Expression.columns conjunct in
+    let columns = Expression.attributes conjunct in
     columns <> []
     && Expression.subqueries conjunct = []
     && List.for_all is_in_row columns
@@ -123,7 +123,7 @@ and restrict_renaming ~catalog ~predicate ~written_as ~references_below ~rebuild
     | Error _ -> assert false
   in
   let conjuncts_below =
-    List.map (Expression.map_columns reference_below) moved_conjuncts
+    List.map (Expression.map_attributes reference_below) moved_conjuncts
   in
   rebuild (move_into ~catalog ~written_as conjuncts_below input)
   |> keep_above ~written_as remaining_conjuncts

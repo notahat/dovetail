@@ -8,7 +8,7 @@ type comparison_operator =
 
 type 'plan t =
   | Literal of Scalar.value
-  | Column of Row.column_reference
+  | Attribute of Row.attribute_reference
   | Compare of {
       left : 'plan t;
       operator : comparison_operator;
@@ -26,7 +26,7 @@ let rec map_subqueries map_plan expression =
   let map = map_subqueries map_plan in
   match expression with
   | Literal value -> Literal value
-  | Column reference -> Column reference
+  | Attribute reference -> Attribute reference
   | Compare { left; operator; right } ->
       Compare { left = map left; operator; right = map right }
   | And (left, right) -> And (map left, map right)
@@ -40,7 +40,7 @@ let rec map_subqueries map_plan expression =
       Default { value = map value; default = map default }
 
 let rec subqueries = function
-  | Literal _ | Column _ -> []
+  | Literal _ | Attribute _ -> []
   | Compare { left; right; _ }
   | And (left, right)
   | Or (left, right)
@@ -50,20 +50,20 @@ let rec subqueries = function
   | Exists plan | Only plan -> [ plan ]
   | In { value; subquery } -> subqueries value @ [ subquery ]
 
-let rec columns = function
-  | Column reference -> [ reference ]
+let rec attributes = function
+  | Attribute reference -> [ reference ]
   | Compare { left; right; _ }
   | And (left, right)
   | Or (left, right)
   | Default { value = left; default = right } ->
-      columns left @ columns right
-  | Not operand | In { value = operand; _ } -> columns operand
+      attributes left @ attributes right
+  | Not operand | In { value = operand; _ } -> attributes operand
   | Literal _ | Exists _ | Only _ -> []
 
-let rec map_columns map_reference expression =
-  let map = map_columns map_reference in
+let rec map_attributes map_reference expression =
+  let map = map_attributes map_reference in
   match expression with
-  | Column reference -> Column (map_reference reference)
+  | Attribute reference -> Attribute (map_reference reference)
   | Compare { left; operator; right } ->
       Compare { left = map left; operator; right = map right }
   | And (left, right) -> And (map left, map right)
@@ -103,7 +103,7 @@ let precedence_default = 5
 let precedence_atom = 6
 
 let precedence_of = function
-  | Literal _ | Column _ | Exists _ | Only _ -> precedence_atom
+  | Literal _ | Attribute _ | Exists _ | Only _ -> precedence_atom
   | Default _ -> precedence_default
   | Compare _ | In _ -> precedence_compare
   | Not _ -> precedence_not
@@ -126,8 +126,9 @@ let rec format_at min_precedence formatter expression =
   else
     match expression with
     | Literal value -> Scalar.format formatter value
-    | Column reference ->
-        Format.pp_print_string formatter (Row.format_column_reference reference)
+    | Attribute reference ->
+        Format.pp_print_string formatter
+          (Row.format_attribute_reference reference)
     | Compare { left; operator; right } ->
         Format.fprintf formatter "%a %s %a"
           (format_at (precedence_compare + 1))

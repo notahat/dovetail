@@ -24,7 +24,7 @@ open Dovetail_core
 val find :
   catalog:(string -> Relation.kind option) ->
   Physical.t ->
-  Row.column_reference list
+  Row.attribute_reference list
 (** [find ~catalog plan] lists [plan]'s outer references, in the order they
     first appear, without repeats. [catalog] supplies stored tables' kinds. An
     operator's row kind is only worked out when its expression has a qualified

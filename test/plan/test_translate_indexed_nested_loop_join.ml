@@ -83,17 +83,17 @@ let users_and_admins_catalog table_name =
   | _ -> None
 
 let users_id_column =
-  qualified_row_column_reference ~qualifier:"users" ~name:"id"
+  qualified_row_attribute_reference ~qualifier:"users" ~name:"id"
 
 let orders_user_id_column =
-  qualified_row_column_reference ~qualifier:"orders" ~name:"user_id"
+  qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id"
 
 let admins_id_column =
-  qualified_row_column_reference ~qualifier:"admins" ~name:"id"
+  qualified_row_attribute_reference ~qualifier:"admins" ~name:"id"
 
 let users_id_equals_orders_user_id =
-  expression_compare ~left:(Column users_id_column) ~operator:Equal
-    ~right:(Column orders_user_id_column)
+  expression_compare ~left:(Attribute users_id_column) ~operator:Equal
+    ~right:(Attribute orders_user_id_column)
 
 let users_join_orders_on_pk_equality : Logical.t =
   Restrict
@@ -131,8 +131,8 @@ let test_mirrored_equality_folds_to_the_same_indexed_join () =
   (* [orders.user_id = users.id] is the same equality with sides
      swapped; the rewrite must recognise both orientations. *)
   let predicate =
-    expression_compare ~left:(Column orders_user_id_column) ~operator:Equal
-      ~right:(Column users_id_column)
+    expression_compare ~left:(Attribute orders_user_id_column) ~operator:Equal
+      ~right:(Attribute users_id_column)
   in
   let logical : Logical.t =
     Restrict
@@ -194,8 +194,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
      left as outer, right as inner -- so admins (right) becomes the
      inner with inner_position = Right. *)
   let predicate =
-    expression_compare ~left:(Column users_id_column) ~operator:Equal
-      ~right:(Column admins_id_column)
+    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
+      ~right:(Attribute admins_id_column)
   in
   let logical : Logical.t =
     Restrict
@@ -237,7 +237,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
                     input = Scan { table = "users"; written_as = "scan" };
                     columns =
                       Projection.entries_of_references
-                        [ row_column_reference "id" ];
+                        [ row_attribute_reference "id" ];
                     written_as = "project";
                   };
               right = Scan { table = "orders"; written_as = "scan" };
@@ -258,7 +258,8 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
            Physical.Project
              {
                input = Physical.FullScan { table = "users" };
-               columns = Projection.of_references [ row_column_reference "id" ];
+               columns =
+                 Projection.of_references [ row_attribute_reference "id" ];
              };
          right = Physical.FullScan { table = "orders" };
          left_key_column = users_id_column;
@@ -270,14 +271,14 @@ let test_equality_on_non_pk_columns_falls_back () =
   (* [users.name = orders.description]: neither column is a PK, so the
      indexed rewrite doesn't apply. The equality makes a hash join. *)
   let users_name =
-    qualified_row_column_reference ~qualifier:"users" ~name:"name"
+    qualified_row_attribute_reference ~qualifier:"users" ~name:"name"
   in
   let orders_description =
-    qualified_row_column_reference ~qualifier:"orders" ~name:"description"
+    qualified_row_attribute_reference ~qualifier:"orders" ~name:"description"
   in
   let predicate =
-    expression_compare ~left:(Column users_name) ~operator:Equal
-      ~right:(Column orders_description)
+    expression_compare ~left:(Attribute users_name) ~operator:Equal
+      ~right:(Attribute orders_description)
   in
   let logical : Logical.t =
     Restrict
@@ -311,8 +312,8 @@ let test_ordering_predicate_falls_back () =
   (* [users.id < orders.user_id]: the column references would qualify,
      but the operator isn't Equal. Falls through. *)
   let predicate =
-    expression_compare ~left:(Column users_id_column) ~operator:Less
-      ~right:(Column orders_user_id_column)
+    expression_compare ~left:(Attribute users_id_column) ~operator:Less
+      ~right:(Attribute orders_user_id_column)
   in
   let logical : Logical.t =
     Restrict
@@ -348,8 +349,8 @@ let test_both_sides_reference_the_same_scan_falls_back () =
      indexed rewrite doesn't apply. Each side has a [users.id], so the
      equality makes a hash join. *)
   let predicate =
-    expression_compare ~left:(Column users_id_column) ~operator:Equal
-      ~right:(Column users_id_column)
+    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
+      ~right:(Attribute users_id_column)
   in
   let logical : Logical.t =
     Restrict
@@ -386,13 +387,13 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
      candidate only. The "first in conjunct order wins" rule means
      users is folded as inner; conjunct 1 stays in the residual. *)
   let users_id_equals_admins_level =
-    expression_compare ~left:(Column users_id_column) ~operator:Equal
+    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
       ~right:(expression_qualified_column ~qualifier:"admins" ~name:"level")
   in
   let users_active_equals_admins_id =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"users" ~name:"active")
-      ~operator:Equal ~right:(Column admins_id_column)
+      ~operator:Equal ~right:(Attribute admins_id_column)
   in
   let predicate =
     expression_and ~left:users_id_equals_admins_level
@@ -422,7 +423,8 @@ let test_multiple_pk_eqs_pick_the_first_conjunct () =
          input =
            indexed_join ~inner_table:"users"
              ~outer_key_column:
-               (qualified_row_column_reference ~qualifier:"admins" ~name:"level")
+               (qualified_row_attribute_reference ~qualifier:"admins"
+                  ~name:"level")
              ~inner_position:`Left
              (FullScan { table = "admins" });
          predicate = users_active_equals_admins_id;
@@ -620,14 +622,14 @@ let test_conjunction_with_no_pk_equality_falls_back () =
      by any conjunct. The first conjunct makes a hash join, and the
      second filters its rows. *)
   let users_name =
-    qualified_row_column_reference ~qualifier:"users" ~name:"name"
+    qualified_row_attribute_reference ~qualifier:"users" ~name:"name"
   in
   let orders_description =
-    qualified_row_column_reference ~qualifier:"orders" ~name:"description"
+    qualified_row_attribute_reference ~qualifier:"orders" ~name:"description"
   in
   let conjunct_a =
-    expression_compare ~left:(Column users_name) ~operator:Equal
-      ~right:(Column orders_description)
+    expression_compare ~left:(Attribute users_name) ~operator:Equal
+      ~right:(Attribute orders_description)
   in
   let conjunct_b =
     expression_compare
@@ -687,7 +689,7 @@ let users_cross_orders_where predicate : Logical.t =
 let orders_id_equals_orders_user_id =
   expression_compare
     ~left:(expression_qualified_column ~qualifier:"orders" ~name:"id")
-    ~operator:Equal ~right:(Column orders_user_id_column)
+    ~operator:Equal ~right:(Attribute orders_user_id_column)
 
 let test_an_equality_within_the_inner_side_falls_back () =
   (* [orders.id = orders.user_id] names orders' key, but the other column is
@@ -778,8 +780,8 @@ let id_equals_one =
     ~right:(expression_literal (Scalar.Int64 1L))
 
 let users_id_equals_admins_id =
-  expression_compare ~left:(Column users_id_column) ~operator:Equal
-    ~right:(Column admins_id_column)
+  expression_compare ~left:(Attribute users_id_column) ~operator:Equal
+    ~right:(Attribute admins_id_column)
 
 let test_a_filtered_table_can_be_the_inner () =
   let physical =
@@ -834,14 +836,14 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
   let users_name_equals_admins_id =
     expression_compare
       ~left:(expression_qualified_column ~qualifier:"users" ~name:"name")
-      ~operator:Equal ~right:(Column admins_id_column)
+      ~operator:Equal ~right:(Attribute admins_id_column)
   in
   let admins_level_column =
-    qualified_row_column_reference ~qualifier:"admins" ~name:"level"
+    qualified_row_attribute_reference ~qualifier:"admins" ~name:"level"
   in
   let users_id_equals_admins_level =
-    expression_compare ~left:(Column users_id_column) ~operator:Equal
-      ~right:(Column admins_level_column)
+    expression_compare ~left:(Attribute users_id_column) ~operator:Equal
+      ~right:(Attribute admins_level_column)
   in
   let physical =
     Translate.translate ~catalog:users_and_admins_catalog
@@ -926,8 +928,8 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
     physical
 
 let orders_user_id_equals_users_id =
-  expression_compare ~left:(Column orders_user_id_column) ~operator:Equal
-    ~right:(Column users_id_column)
+  expression_compare ~left:(Attribute orders_user_id_column) ~operator:Equal
+    ~right:(Attribute users_id_column)
 
 (* [exists(orders | restrict orders.user_id = users.id)], which uses the users
    row, so it runs once per row of users. As an inner predicate it would run
@@ -991,11 +993,11 @@ let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inne
     physical
 
 let rename qualifier input : Logical.t = Requalify { input; qualifier }
-let u_id_column = qualified_row_column_reference ~qualifier:"u" ~name:"id"
+let u_id_column = qualified_row_attribute_reference ~qualifier:"u" ~name:"id"
 
 let u_id_equals_orders_user_id =
-  expression_compare ~left:(Column u_id_column) ~operator:Equal
-    ~right:(Column orders_user_id_column)
+  expression_compare ~left:(Attribute u_id_column) ~operator:Equal
+    ~right:(Attribute orders_user_id_column)
 
 let test_a_renamed_table_can_be_the_inner () =
   let physical =
@@ -1030,8 +1032,8 @@ let test_a_self_join_uses_the_renamed_side () =
   let physical =
     Translate.translate ~catalog:users_and_orders_catalog
       (join_on
-         (expression_compare ~left:(Column users_id_column) ~operator:Equal
-            ~right:(Column u_id_column))
+         (expression_compare ~left:(Attribute users_id_column) ~operator:Equal
+            ~right:(Attribute u_id_column))
          users (rename "u" users))
   in
   Alcotest.(check physical_testable)

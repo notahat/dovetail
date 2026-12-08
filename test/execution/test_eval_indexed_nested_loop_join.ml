@@ -42,10 +42,10 @@ let expected_order_then_user_rows : Row.value list =
   [ pair 0 0; pair 1 0; pair 2 1; pair 3 2; pair 4 2; pair 5 4 ]
 
 let orders_user_id_column =
-  qualified_row_column_reference ~qualifier:"orders" ~name:"user_id"
+  qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id"
 
 let orders_id_column =
-  qualified_row_column_reference ~qualifier:"orders" ~name:"id"
+  qualified_row_attribute_reference ~qualifier:"orders" ~name:"id"
 
 let canonical_indexed_join_plan inner_position : Plan.Physical.t =
   indexed_join ~inner_table:"users" ~outer_key_column:orders_user_id_column
@@ -178,7 +178,7 @@ let user_ordered_cake : Plan.Physical.expression =
             predicate =
               expression_and
                 ~left:
-                  (expression_compare ~left:(Column orders_user_id_column)
+                  (expression_compare ~left:(Attribute orders_user_id_column)
                      ~operator:Equal
                      ~right:
                        (expression_qualified_column ~qualifier:"users"
@@ -214,7 +214,7 @@ let test_indexed_join_inner_predicate_sees_enclosing_rows () =
     filtered_indexed_join_plan ~inner_position:`Left
       (expression_compare
          ~left:(expression_qualified_column ~qualifier:"users" ~name:"id")
-         ~operator:Equal ~right:(Column orders_id_column))
+         ~operator:Equal ~right:(Attribute orders_id_column))
   in
   let _kind, rows =
     evaluate_against_fixture
@@ -310,7 +310,7 @@ let test_indexed_join_probes_with_an_optional_outer_column () =
   in
   let plan =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:(row_column_reference "buyer")
+      ~outer_key_column:(row_attribute_reference "buyer")
       ~inner_position:`Right outer
   in
   let _kind, rows = evaluate_against_fixture plan in
@@ -334,7 +334,7 @@ let test_indexed_join_finds_nothing_for_a_none_probe () =
   in
   let plan =
     indexed_join ~inner_table:"users"
-      ~outer_key_column:(row_column_reference "buyer")
+      ~outer_key_column:(row_attribute_reference "buyer")
       ~inner_position:`Right outer
   in
   let _kind, rows = evaluate_against_fixture plan in

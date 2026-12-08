@@ -17,7 +17,7 @@
 open Dovetail_core
 
 type item = {
-  attribute : Row.column_reference;  (** The input attribute to keep. *)
+  reference : Row.attribute_reference;  (** The input attribute to keep. *)
   new_name : string option;
       (** The name the attribute takes in the result, or [None] to keep its own.
           A renamed attribute keeps its qualifier. *)
@@ -35,11 +35,11 @@ type entry =
       (** [Every_attribute_of qualifier] is every attribute of the input with
           [qualifier], in the input's order, each keeping its name. *)
 
-val of_references : Row.column_reference list -> t
+val of_references : Row.attribute_reference list -> t
 (** [of_references references] projects [references] in order, each keeping its
     own name. *)
 
-val entries_of_references : Row.column_reference list -> entry list
+val entries_of_references : Row.attribute_reference list -> entry list
 (** [entries_of_references references] is {!of_references} as a logical
     projection's entries. *)
 
@@ -54,7 +54,7 @@ val unmatched_qualifiers : Row.kind -> entry list -> string list
     [Every_attribute_of] entry that no attribute of [input_row_kind] has, in
     order. *)
 
-val references : t -> Row.column_reference list
+val references : t -> Row.attribute_reference list
 (** [references projection] is the input attribute each item of [projection]
     refers to, in order. *)
 

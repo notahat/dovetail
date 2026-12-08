@@ -23,7 +23,7 @@ open Dovetail_core
     the logical layer, not here. *)
 type expression =
   | Literal of Scalar.value
-  | Column of Row.column_reference
+  | Column of Row.attribute_reference
   | Compare of {
       left : expression;
       operator : Expression.comparison_operator;
@@ -35,7 +35,7 @@ type expression =
 
 (** One item in a select list. *)
 type select_item =
-  | Named_column of { column : Row.column_reference; alias : string option }
+  | Named_column of { column : Row.attribute_reference; alias : string option }
       (** [name], or [name customer] or [name AS customer] with an alias. The
           column is bare or qualified. An aliased column takes the alias as its
           name in the result, keeping its qualifier. *)

@@ -109,7 +109,7 @@ let check_default ~catalog ~operator ~scope ~value ~default : error list =
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
    kind [Bool]. Emits at most one [Boolean_operand_required], or
    [None_needs_a_type] for a bare [none]. When the operand's kind cannot be
-   determined, such as for an unresolved [Column], skips the check: another
+   determined, such as for an unresolved [Attribute], skips the check: another
    error already covers the operand, and speculating about the missing kind
    would be noise. *)
 let check_boolean_operand ~catalog ~operator ~logical_operator ~scope operand :
@@ -150,15 +150,15 @@ let check_whole_query_kind ~catalog expression : error list =
 let check_duplicate_columns ~operator (result_row_kind : Row.kind) : error list
     =
   List.map
-    (fun column_reference ->
-      Projection_repeated_column { operator; column_reference })
+    (fun attribute_reference ->
+      Projection_repeated_column { operator; attribute_reference })
     (Repeats.find (List.map Row.reference_of_attribute result_row_kind))
 
 (* For each column reference [references] holds, emit an [Unresolved_column]
    error when it does not resolve to exactly one attribute of [row_kind].
    [operator] becomes the error's user-facing prefix. Used for the bare
    column-reference lists projections carry. *)
-let check_column_references ~operator ~row_kind references : error list =
+let check_attribute_references ~operator ~row_kind references : error list =
   List.filter_map
     (fun reference ->
       match Row.find_attribute row_kind reference with
@@ -166,7 +166,11 @@ let check_column_references ~operator ~row_kind references : error list =
       | Error _ ->
           Some
             (Unresolved_column
-               { column_reference = reference; scope = [ row_kind ]; operator }))
+               {
+                 attribute_reference = reference;
+                 scope = [ row_kind ];
+                 operator;
+               }))
     references
 
 (* Errors in projecting [entries] from a relation of kind [input_kind]: each
@@ -184,7 +188,7 @@ let check_project ~operator ~(input_kind : Relation.kind) entries : error list =
   let columns = Projection.expand input_kind.row_kind entries in
   match
     qualifier_errors
-    @ check_column_references ~operator ~row_kind:input_kind.row_kind
+    @ check_attribute_references ~operator ~row_kind:input_kind.row_kind
         (Projection.references columns)
   with
   | _ :: _ as errors -> errors
@@ -210,12 +214,12 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
      one. *)
   | Row_literal { attribute_values } ->
       List.filter_map
-        (fun ((reference : Row.column_reference), value) ->
+        (fun ((reference : Row.attribute_reference), value) ->
           match (value : Scalar.value) with
           | None ->
               Some
                 (Row_literal_none_needs_a_type
-                   { column = Row.format_column_reference reference })
+                   { column = Row.format_attribute_reference reference })
           | Int64 _ | String _ | Bool _ -> None)
         attribute_values
   | Relation_type_literal _ | Row_type_literal _ | Tables -> []
@@ -342,7 +346,7 @@ and check_relation_input ~catalog ~enclosing ~operator input check_input =
           ])
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
-   Covers unresolved column references at every [Column] node, per-[Compare]
+   Covers unresolved column references at every [Attribute] node, per-[Compare]
    kind and ordering checks, [And] / [Or] / [Not] operand-kind checks, [??]
    checks, and
    each subquery, checked as a plan whose enclosing rows are [scope].
@@ -354,12 +358,13 @@ and check_expression ~catalog ~operator ~scope
   let check_boolean_operand = check_boolean_operand ~catalog ~operator ~scope in
   match expression with
   | Literal _ -> []
-  | Column reference -> (
+  | Attribute reference -> (
       match Row.find_in_scope scope reference with
       | Ok _ -> []
       | Error _ ->
           [
-            Unresolved_column { column_reference = reference; scope; operator };
+            Unresolved_column
+              { attribute_reference = reference; scope; operator };
           ])
   | Compare { left; operator = comparison_operator; right } ->
       let left_errors = check_expression left in
@@ -442,7 +447,7 @@ and check_in_attribute ~catalog ~scope ~value subquery : error list =
           ]
       | Untyped_none ->
           check_compare_with_none ~operator:"in" ~comparison_operator:Equal
-            ~expression:(Column { qualifier = None; name = attribute.name })
+            ~expression:(Attribute { qualifier = None; name = attribute.name })
             attribute.kind
       | Of_kind _ | Unknown -> [])
   | attributes ->

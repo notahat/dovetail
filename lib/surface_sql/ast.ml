@@ -2,7 +2,7 @@ open Dovetail_core
 
 type expression =
   | Literal of Scalar.value
-  | Column of Row.column_reference
+  | Column of Row.attribute_reference
   | Compare of {
       left : expression;
       operator : Expression.comparison_operator;
@@ -13,7 +13,7 @@ type expression =
   | Not of expression
 
 type select_item =
-  | Named_column of { column : Row.column_reference; alias : string option }
+  | Named_column of { column : Row.attribute_reference; alias : string option }
   | Every_column_of of string
 
 type select_list = All | Columns of select_item list

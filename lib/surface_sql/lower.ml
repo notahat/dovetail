@@ -5,7 +5,7 @@ let rec lower_expression (expression : Ast.expression) :
     Plan.Logical.t Expression.t =
   match expression with
   | Literal value -> Literal value
-  | Column reference -> Column reference
+  | Column reference -> Attribute reference
   | Compare { left; operator; right } ->
       Compare
         {
@@ -74,7 +74,7 @@ let lower_from entries : Plan.Logical.t =
 let lower_select_item (item : Ast.select_item) : Plan.Projection.entry =
   match item with
   | Named_column { column; alias } ->
-      Item { attribute = column; new_name = alias }
+      Item { reference = column; new_name = alias }
   | Every_column_of qualifier -> Every_attribute_of qualifier
 
 let lower (ast : Ast.t) : Plan.Logical.t =

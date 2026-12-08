@@ -115,14 +115,14 @@ val format_term : Format.formatter -> _ Term.t -> unit
 (** [format_term formatter term] writes [term] as the REPL's RA surface would,
     via [Surface_ra.Printer.format]. *)
 
-(** {1 Column references and expressions} *)
+(** {1 Attribute references and expressions} *)
 
-val row_column_reference : string -> Row.column_reference
-(** Build a bare (unqualified) [Row.column_reference]. *)
+val row_attribute_reference : string -> Row.attribute_reference
+(** Build a bare (unqualified) [Row.attribute_reference]. *)
 
-val qualified_row_column_reference :
-  qualifier:string -> name:string -> Row.column_reference
-(** Build a qualified [Row.column_reference]. *)
+val qualified_row_attribute_reference :
+  qualifier:string -> name:string -> Row.attribute_reference
+(** Build a qualified [Row.attribute_reference]. *)
 
 val expression_column : string -> _ Expression.t
 (** An [Expression.t] referring to a bare (unqualified) column. *)
@@ -162,7 +162,7 @@ val indexed_join :
   ?inner_qualifier:string ->
   ?inner_predicate:Plan.Physical.expression ->
   inner_table:string ->
-  outer_key_column:Row.column_reference ->
+  outer_key_column:Row.attribute_reference ->
   inner_position:[ `Left | `Right ] ->
   Plan.Physical.t ->
   Plan.Physical.t

@@ -9,7 +9,7 @@ let ( let* ) = Option.bind
    it's renamed, or its name if not. A bare reference matches if its name is
    the PK column's name; a qualified one must also have [table_qualifier]. *)
 let column_is_primary_key ~table_qualifier ~primary_key_name
-    (reference : Row.column_reference) =
+    (reference : Row.attribute_reference) =
   reference.name = primary_key_name
   &&
   match reference.qualifier with
@@ -33,11 +33,19 @@ let try_primary_key_equality_literal ~table_qualifier ~primary_key_name
     (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
-      { left = Column reference; operator = Equal; right = Literal (Int64 key) }
+      {
+        left = Attribute reference;
+        operator = Equal;
+        right = Literal (Int64 key);
+      }
     when column_is_primary_key ~table_qualifier ~primary_key_name reference ->
       Some key
   | Compare
-      { left = Literal (Int64 key); operator = Equal; right = Column reference }
+      {
+        left = Literal (Int64 key);
+        operator = Equal;
+        right = Attribute reference;
+      }
     when column_is_primary_key ~table_qualifier ~primary_key_name reference ->
       Some key
   | _ -> None
@@ -195,8 +203,8 @@ let only_unfiltered candidate =
    reliably attributed to a side of the cross product without resolving
    against a combined schema, and the canonical join queries already
    produce qualified references from the parser. *)
-let column_references_candidate_primary_key candidate
-    (reference : Row.column_reference) =
+let attribute_references_candidate_primary_key candidate
+    (reference : Row.attribute_reference) =
   let qualifier =
     Option.value candidate.inner_qualifier ~default:candidate.table
   in
@@ -212,15 +220,15 @@ let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
   match predicate with
   | Compare
       {
-        left = Column left_reference;
+        left = Attribute left_reference;
         operator = Equal;
-        right = Column right_reference;
+        right = Attribute right_reference;
       } ->
       let left_is_pk =
-        column_references_candidate_primary_key candidate left_reference
+        attribute_references_candidate_primary_key candidate left_reference
       in
       let right_is_pk =
-        column_references_candidate_primary_key candidate right_reference
+        attribute_references_candidate_primary_key candidate right_reference
       in
       if left_is_pk && not right_is_pk then Some right_reference
       else if right_is_pk && not left_is_pk then Some left_reference
@@ -234,7 +242,7 @@ let try_join_pk_column_equality candidate (predicate : Logical.t Expression.t) =
 type indexed_join_match = {
   outer : Physical.t;
   inner : inner_candidate;
-  outer_key_column : Row.column_reference;
+  outer_key_column : Row.attribute_reference;
   inner_position : [ `Left | `Right ];
 }
 
@@ -336,7 +344,8 @@ let rewrite_indexed_nested_loop_join ~translate_predicate ~catalog ~left ~right
 let try_hash_join_key ~left_row_kind ~right_row_kind
     (conjunct : Logical.t Expression.t) =
   match conjunct with
-  | Compare { left = Column first; operator = Equal; right = Column second } ->
+  | Compare
+      { left = Attribute first; operator = Equal; right = Attribute second } ->
       if has_column left_row_kind first && has_column right_row_kind second then
         Some (first, second)
       else if has_column left_row_kind second && has_column right_row_kind first
@@ -401,7 +410,7 @@ let subquery_runs ~catalog ~row_kind plan : Physical.runs =
   | [] -> Once
   | outer_references ->
       let row_kind = Lazy.force row_kind in
-      let names_the_row (reference : Row.column_reference) =
+      let names_the_row (reference : Row.attribute_reference) =
         Option.exists
           (fun qualifier -> Row.has_qualifier qualifier row_kind)
           reference.qualifier

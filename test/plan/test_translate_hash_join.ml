@@ -39,12 +39,14 @@ let catalog = function
   | "orders" -> Some orders_kind
   | _ -> None
 
-let qualified qualifier name = qualified_row_column_reference ~qualifier ~name
+let qualified qualifier name =
+  qualified_row_attribute_reference ~qualifier ~name
+
 let users_id = qualified "users" "id"
 let orders_id = qualified "orders" "id"
 let orders_user_id = qualified "orders" "user_id"
 let equal left right = expression_compare ~left ~operator:Equal ~right
-let column reference : _ Expression.t = Column reference
+let column reference : _ Expression.t = Attribute reference
 
 let users_id_equals_orders_user_id =
   equal (column users_id) (column orders_user_id)
@@ -111,8 +113,8 @@ let test_a_key_written_the_other_way_round_gives_the_same_join () =
        (equal (column orders_user_id) (column users_id)))
 
 let test_bare_names_can_be_the_key () =
-  let name = row_column_reference "name" in
-  let description = row_column_reference "description" in
+  let name = row_attribute_reference "name" in
+  let description = row_attribute_reference "description" in
   Alcotest.(check physical_testable)
     "a hash join on name and description"
     (users_hash_join_orders ~left_key_column:name ~right_key_column:description)
@@ -156,7 +158,7 @@ let a_user_shares_the_orders_id : Logical.t Expression.t =
 let test_other_conjuncts_go_in_a_filter_above_the_join () =
   let description_is_cake =
     equal
-      (column (row_column_reference "description"))
+      (column (row_attribute_reference "description"))
       (expression_literal (Scalar.String "Cake"))
   in
   let physical =

@@ -94,7 +94,7 @@ let column_reference =
   identifier >>= fun first_name ->
   option None (char '.' *> commit *> name_after_dot >>| Option.some)
   >>| function
-  | None -> ({ qualifier = None; name = first_name } : Row.column_reference)
+  | None -> ({ qualifier = None; name = first_name } : Row.attribute_reference)
   | Some name -> { qualifier = Some first_name; name }
 
 (* The six comparison operators. Dispatched by lookahead on the leading

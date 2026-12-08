@@ -4,7 +4,7 @@ open Dovetail_surface_sql
 module Plan = Dovetail_plan
 open Dovetail_core
 
-let reference name : Row.column_reference = { qualifier = None; name }
+let reference name : Row.attribute_reference = { qualifier = None; name }
 
 let people_kind : Relation.kind =
   {
@@ -28,7 +28,7 @@ let orders_kind : Relation.kind =
 let catalog : Catalog.kind =
   { relation_kinds = [ ("orders", orders_kind); ("people", people_kind) ] }
 
-let column ?qualifier name : _ Expression.t = Column { qualifier; name }
+let column ?qualifier name : _ Expression.t = Attribute { qualifier; name }
 
 let equals left right : _ Expression.t =
   Compare { left; operator = Equal; right }
@@ -87,7 +87,7 @@ let test_reports_an_optional_column_under_a_project () =
            {
              input = restrict_people phone_is_empty;
              columns =
-               [ Item { attribute = reference "name"; new_name = None } ];
+               [ Item { reference = reference "name"; new_name = None } ];
              written_as = "select";
            }))
 
@@ -116,7 +116,7 @@ let test_allows_selecting_an_optional_column () =
     (Project
        {
          input = restrict_people name_is_ann;
-         columns = [ Item { attribute = reference "phone"; new_name = None } ];
+         columns = [ Item { reference = reference "phone"; new_name = None } ];
          written_as = "select";
        })
 

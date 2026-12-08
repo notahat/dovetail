@@ -17,7 +17,7 @@ type t =
   | Drop_table of { table_name : string }
   | Create_table of { table_name : string; source : t }
   | Row_literal of {
-      attribute_values : (Row.column_reference * Scalar.value) list;
+      attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
   | Relation_type_literal of Relation.kind
   | Row_type_literal of Row.kind
@@ -95,7 +95,7 @@ let rec format_at formatter indent plan =
   | Row_literal { attribute_values } ->
       let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
-          (Row.format_column_reference reference)
+          (Row.format_attribute_reference reference)
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in
