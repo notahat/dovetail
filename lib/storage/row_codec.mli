@@ -26,7 +26,7 @@ val encode_key : Scalar.value list -> string
     Raises [Invalid_argument] unless [key_values] is a single [Int64]. *)
 
 val decode_row : Relation.kind -> string * string -> Row.value
-(** [decode_row kind (key_bytes, value_bytes)] reconstructs a row in field
+(** [decode_row kind (key_bytes, value_bytes)] reconstructs a row in attribute
     order, drawing primary-key columns from [key_bytes] and the remaining
     columns from [value_bytes]. [kind] must pass {!check_key_shape}. *)
 

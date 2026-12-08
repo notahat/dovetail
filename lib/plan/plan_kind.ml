@@ -2,10 +2,11 @@ open Dovetail_core
 
 type rung = Scalar | Row | Relation | Kind
 
-let has_same_column (row_kind : Row.kind) (field : Row.field) =
+let has_same_column (row_kind : Row.kind) (attribute : Row.attribute) =
   List.exists
-    (fun (candidate : Row.field) ->
-      candidate.qualifier = field.qualifier && candidate.name = field.name)
+    (fun (candidate : Row.attribute) ->
+      candidate.qualifier = attribute.qualifier
+      && candidate.name = attribute.name)
     row_kind
 
 type expression_kind = Of_kind of Scalar.kind | Untyped_none | Unknown
@@ -16,7 +17,7 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    resolved against one either matches a real available column or surfaces
    its own [Unresolved_column] error.
 
-   A [Requalify] that would make two fields collide keeps its input's kind.
+   A [Requalify] that would make two attributes collide keeps its input's kind.
    Its own check reports the collision.
 
    A [Requalify] over something other than a relation or row degrades to an
@@ -36,12 +37,12 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
   | CrossProduct { left; right } ->
       let left_row_kind = (derive_relation ~catalog left).row_kind in
       let right_row_kind = (derive_relation ~catalog right).row_kind in
-      let right_only_fields =
+      let right_only_attributes =
         List.filter
-          (fun field -> not (has_same_column left_row_kind field))
+          (fun attribute -> not (has_same_column left_row_kind attribute))
           right_row_kind
       in
-      Relation (Relation.concatenated_kind left_row_kind right_only_fields)
+      Relation (Relation.concatenated_kind left_row_kind right_only_attributes)
   | Relation_literal { kind; rows = _ } -> Relation kind
   | Insert _ -> Relation Result_kind.insert
   | Requalify { input; qualifier } -> (
@@ -66,7 +67,8 @@ let rec derive ~(catalog : Catalog.kind) (plan : Logical.t) : Term.kind =
       match expression_kind ~catalog ~scope:[] expression with
       | Of_kind kind -> Scalar kind
       | Untyped_none | Unknown -> Scalar Scalar.Bool)
-  | Row_literal { fields } -> Row (Row.kind_of_fields fields)
+  | Row_literal { attribute_values } ->
+      Row (Row.kind_of_attribute_values attribute_values)
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Type_op { input } -> Kind (derive ~catalog input)
@@ -88,7 +90,7 @@ and derive_projection ~catalog ~input ~columns : Relation.kind =
   let input_kind = derive_relation ~catalog input in
   let columns = Projection.expand input_kind.row_kind columns in
   let resolves reference =
-    Result.is_ok (Row.find_field input_kind.row_kind reference)
+    Result.is_ok (Row.find_attribute input_kind.row_kind reference)
   in
   if not (List.for_all resolves (Projection.references columns)) then
     empty_relation_kind
@@ -97,7 +99,8 @@ and derive_projection ~catalog ~input ~columns : Relation.kind =
     {
       projected_kind with
       row_kind =
-        Repeats.remove_by ~key:Row.reference_of_field projected_kind.row_kind;
+        Repeats.remove_by ~key:Row.reference_of_attribute
+          projected_kind.row_kind;
     }
 
 and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
@@ -107,7 +110,7 @@ and expression_kind ~catalog ~scope (expression : Logical.t Expression.t) :
   | Literal value -> Of_kind (Scalar.kind_of value)
   | Column reference -> (
       match Row.find_in_scope scope reference with
-      | Ok { field; _ } -> Of_kind field.kind
+      | Ok { attribute; _ } -> Of_kind attribute.kind
       | Error _ -> Unknown)
   | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Of_kind Scalar.Bool
   | Only subquery -> (

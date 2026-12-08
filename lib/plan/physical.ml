@@ -27,7 +27,9 @@ type t =
   | Project of { input : t; columns : Projection.t }
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
   | Relation_type_literal of Relation.kind
-  | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
+  | Row_literal of {
+      attribute_values : (Row.column_reference * Scalar.value) list;
+    }
   | Row_type_literal of Row.kind
   | Tables
   | Type_op of { input : t }
@@ -37,9 +39,10 @@ and expression = subquery Expression.t
 and subquery = { plan : t; runs : runs }
 and runs = Once | Once_per_row
 
-(* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
+(* [row_kind]'s attribute names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =
-  String.concat ", " (List.map (fun (field : Row.field) -> field.name) row_kind)
+  String.concat ", "
+    (List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
@@ -128,16 +131,16 @@ let rec format_at formatter indent plan =
   | Relation_type_literal kind ->
       Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix
         (column_names kind.row_kind)
-  | Row_literal { fields } ->
-      let format_field formatter (reference, value) =
+  | Row_literal { attribute_values } ->
+      let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
           (Row.format_column_reference reference)
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in
       Format.fprintf formatter "%sRowLiteral(%a)@\n" prefix
-        (Format.pp_print_list ~pp_sep:separator format_field)
-        fields
+        (Format.pp_print_list ~pp_sep:separator format_attribute)
+        attribute_values
   | Row_type_literal row_kind ->
       Format.fprintf formatter "%sRowTypeLiteral(columns=%s)@\n" prefix
         (column_names row_kind)
@@ -180,7 +183,7 @@ let lookup_table_kind ~catalog table =
   | None -> failwith (Printf.sprintf "Physical.kind_of: unknown table %S" table)
 
 (* [kind] with every qualifier replaced by [qualifier], raising [Failure] if
-   that would give two fields the same name. *)
+   that would give two attributes the same name. *)
 let requalify_kind ~qualifier kind =
   match Relation.requalify_kind ~qualifier kind with
   | Ok kind -> kind

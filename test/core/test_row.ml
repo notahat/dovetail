@@ -22,31 +22,31 @@ let cross_product_row_kind : Row.kind =
     { name = "user_id"; kind = Int64; qualifier = Some "orders" };
   ]
 
-let test_unqualified_lookup_returns_position_and_field () =
-  match Row.find_field users_row_kind (row_column_reference "id") with
-  | Ok (position, field) ->
+let test_unqualified_lookup_returns_position_and_attribute () =
+  match Row.find_attribute users_row_kind (row_column_reference "id") with
+  | Ok (position, attribute) ->
       Alcotest.(check int) "id at position 0" 0 position;
-      Alcotest.(check string) "field name" "id" field.name
+      Alcotest.(check string) "attribute name" "id" attribute.name
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
-let test_unqualified_lookup_returns_position_for_later_field () =
-  match Row.find_field users_row_kind (row_column_reference "active") with
-  | Ok (position, field) ->
+let test_unqualified_lookup_returns_position_for_later_attribute () =
+  match Row.find_attribute users_row_kind (row_column_reference "active") with
+  | Ok (position, attribute) ->
       Alcotest.(check int) "active at position 3" 3 position;
-      Alcotest.(check string) "field name" "active" field.name
+      Alcotest.(check string) "attribute name" "active" attribute.name
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
-let test_qualified_lookup_returns_position_and_field () =
+let test_qualified_lookup_returns_position_and_attribute () =
   match
-    Row.find_field users_row_kind
+    Row.find_attribute users_row_kind
       (qualified_row_column_reference ~qualifier:"users" ~name:"id")
   with
-  | Ok (position, _field) ->
+  | Ok (position, _attribute) ->
       Alcotest.(check int) "users.id at position 0" 0 position
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
 let test_unqualified_lookup_unknown_returns_error () =
-  match Row.find_field users_row_kind (row_column_reference "missing") with
+  match Row.find_attribute users_row_kind (row_column_reference "missing") with
   | Ok _ -> Alcotest.fail "expected an error for missing column"
   | Error message ->
       Alcotest.(check string)
@@ -54,7 +54,7 @@ let test_unqualified_lookup_unknown_returns_error () =
 
 let test_qualified_lookup_unknown_returns_error () =
   match
-    Row.find_field users_row_kind
+    Row.find_attribute users_row_kind
       (qualified_row_column_reference ~qualifier:"orders" ~name:"id")
   with
   | Ok _ -> Alcotest.fail "expected an error for orders.id against users"
@@ -64,7 +64,9 @@ let test_qualified_lookup_unknown_returns_error () =
         message
 
 let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
-  match Row.find_field cross_product_row_kind (row_column_reference "id") with
+  match
+    Row.find_attribute cross_product_row_kind (row_column_reference "id")
+  with
   | Ok _ -> Alcotest.fail "expected an ambiguity error"
   | Error message ->
       Alcotest.(check string)
@@ -72,10 +74,10 @@ let test_unqualified_lookup_ambiguous_returns_error_naming_qualifiers () =
 
 let test_qualified_lookup_disambiguates_in_cross_product_kind () =
   match
-    Row.find_field cross_product_row_kind
+    Row.find_attribute cross_product_row_kind
       (qualified_row_column_reference ~qualifier:"orders" ~name:"id")
   with
-  | Ok (position, _field) ->
+  | Ok (position, _attribute) ->
       Alcotest.(check int) "orders.id at position 2" 2 position
   | Error message -> Alcotest.failf "expected Ok, got Error %S" message
 
@@ -93,7 +95,8 @@ let check_found_in_scope label ~depth ~position scope reference =
   | Ok found ->
       Alcotest.(check int) (label ^ ": depth") depth found.depth;
       Alcotest.(check int) (label ^ ": position") position found.position;
-      Alcotest.(check string) (label ^ ": name") reference.name found.field.name
+      Alcotest.(check string)
+        (label ^ ": name") reference.name found.attribute.name
   | Error message ->
       Alcotest.failf "%s: expected Ok, got Error %S" label message
 
@@ -159,15 +162,21 @@ let test_format_column_reference_bare_when_unqualified () =
     "unqualified" "id"
     (Row.format_column_reference (row_column_reference "id"))
 
-let test_format_field_name_dotted_when_qualified () =
-  let field : Row.field =
+let test_format_attribute_name_dotted_when_qualified () =
+  let attribute : Row.attribute =
     { name = "id"; kind = Int64; qualifier = Some "users" }
   in
-  Alcotest.(check string) "qualified" "users.id" (Row.format_field_name field)
+  Alcotest.(check string)
+    "qualified" "users.id"
+    (Row.format_attribute_name attribute)
 
-let test_format_field_name_bare_when_unqualified () =
-  let field : Row.field = { name = "id"; kind = Int64; qualifier = None } in
-  Alcotest.(check string) "unqualified" "id" (Row.format_field_name field)
+let test_format_attribute_name_bare_when_unqualified () =
+  let attribute : Row.attribute =
+    { name = "id"; kind = Int64; qualifier = None }
+  in
+  Alcotest.(check string)
+    "unqualified" "id"
+    (Row.format_attribute_name attribute)
 
 let test_repeated_bare_names_is_empty_when_names_are_unique () =
   Alcotest.(check (list string))
@@ -193,9 +202,10 @@ let test_repeated_bare_names_lists_each_name_once_in_first_order () =
     "b then a, once each" [ "b"; "a" ]
     (Row.repeated_bare_names row_kind)
 
-let test_kind_of_fields_gives_none_a_stand_in_kind () =
+let test_kind_of_attributes_gives_none_a_stand_in_kind () =
   let kind =
-    Row.kind_of_fields [ ({ qualifier = None; name = "phone" }, Scalar.None) ]
+    Row.kind_of_attribute_values
+      [ ({ qualifier = None; name = "phone" }, Scalar.None) ]
   in
   Alcotest.(check string)
     "stand-in" "bool?"
@@ -204,10 +214,10 @@ let test_kind_of_fields_gives_none_a_stand_in_kind () =
 let () =
   Alcotest.run "row"
     [
-      ( "kind_of_fields",
+      ( "kind_of_attribute_values",
         [
           Alcotest.test_case "gives none a stand-in kind" `Quick
-            test_kind_of_fields_gives_none_a_stand_in_kind;
+            test_kind_of_attributes_gives_none_a_stand_in_kind;
         ] );
       ( "repeated_bare_names",
         [
@@ -218,17 +228,19 @@ let () =
           Alcotest.test_case "lists each name once, in first-appearance order"
             `Quick test_repeated_bare_names_lists_each_name_once_in_first_order;
         ] );
-      ( "find_field",
+      ( "find_attribute",
         [
           Alcotest.test_case
-            "unqualified reference returns position and field for the first \
-             field"
-            `Quick test_unqualified_lookup_returns_position_and_field;
+            "unqualified reference returns position and attribute for the \
+             first attribute"
+            `Quick test_unqualified_lookup_returns_position_and_attribute;
           Alcotest.test_case
-            "unqualified reference returns position and field for a later field"
-            `Quick test_unqualified_lookup_returns_position_for_later_field;
-          Alcotest.test_case "qualified reference returns position and field"
-            `Quick test_qualified_lookup_returns_position_and_field;
+            "unqualified reference returns position and attribute for a later \
+             attribute"
+            `Quick test_unqualified_lookup_returns_position_for_later_attribute;
+          Alcotest.test_case
+            "qualified reference returns position and attribute" `Quick
+            test_qualified_lookup_returns_position_and_attribute;
           Alcotest.test_case "unknown unqualified column returns error" `Quick
             test_unqualified_lookup_unknown_returns_error;
           Alcotest.test_case
@@ -273,11 +285,11 @@ let () =
           Alcotest.test_case "renders bare form when unqualified" `Quick
             test_format_column_reference_bare_when_unqualified;
         ] );
-      ( "format_field_name",
+      ( "format_attribute_name",
         [
-          Alcotest.test_case "renders dotted form when field is qualified"
-            `Quick test_format_field_name_dotted_when_qualified;
-          Alcotest.test_case "renders bare form when field is unqualified"
-            `Quick test_format_field_name_bare_when_unqualified;
+          Alcotest.test_case "renders dotted form when attribute is qualified"
+            `Quick test_format_attribute_name_dotted_when_qualified;
+          Alcotest.test_case "renders bare form when attribute is unqualified"
+            `Quick test_format_attribute_name_bare_when_unqualified;
         ] );
     ]

@@ -20,7 +20,7 @@ type t =
   | CrossProduct of { left : t; right : t }
       (** [CrossProduct { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The
-          result schema is [left]'s fields followed by [right]'s, with
+          result schema is [left]'s attributes followed by [right]'s, with
           qualifiers preserved; the [primary_key] is empty. Cross product
           preserves the multiplicity tag, since pairing two rows can only
           duplicate values that the inputs already had. A cross product with a
@@ -53,12 +53,13 @@ type t =
     }
       (** [HashJoin { left; right; left_key_column; right_key_column }] yields
           every (left, right) row pair whose values at the two key columns are
-          equal. [left_key_column] names a column of [left]'s own fields, and
-          [right_key_column] one of [right]'s, never a column of an enclosing
-          row. {!Typecheck} has made the two columns the same kind. Kind
-          construction matches [NestedLoopJoin]: [left]'s fields followed by
-          [right]'s, qualifiers preserved, [primary_key] empty. Rows come out in
-          the nested loop's order: each left row's matches, in [right]'s order.
+          equal. [left_key_column] names a column of [left]'s own attributes,
+          and [right_key_column] one of [right]'s, never a column of an
+          enclosing row. {!Typecheck} has made the two columns the same kind.
+          Kind construction matches [NestedLoopJoin]: [left]'s attributes
+          followed by [right]'s, qualifiers preserved, [primary_key] empty. Rows
+          come out in the nested loop's order: each left row's matches, in
+          [right]'s order.
 
           {!Eval} reads [right] into a hash table keyed on [right_key_column],
           then streams [left] and looks up each left row's key, so it considers
@@ -79,9 +80,9 @@ type t =
           nested-loop join.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
-          inner's fields, as [Requalify] does, both in the join's result and in
-          the names [inner_predicate] uses. {!Typecheck} rejects a rename that
-          would give two fields the same name.
+          inner's attributes, as [Requalify] does, both in the join's result and
+          in the names [inner_predicate] uses. {!Typecheck} rejects a rename
+          that would give two attributes the same name.
 
           [inner_predicate], when there is one, filters the inner: a row the
           probe finds joins only if the predicate holds for it. The predicate's
@@ -97,11 +98,12 @@ type t =
           dropped.
 
           [inner_position] records where the inner sat in the original logical
-          [CrossProduct]: [`Left] produces [inner.fields @ outer.fields],
-          [`Right] produces [outer.fields @ inner.fields]. The tag exists so the
-          indexed rewrite doesn't silently reorder a query's output columns when
-          the optimisation flips outer and inner -- optimisations are observable
-          in the plan and in performance, not in the result shape.
+          [CrossProduct]: [`Left] produces
+          [inner.attributes @ outer.attributes], [`Right] produces
+          [outer.attributes @ inner.attributes]. The tag exists so the indexed
+          rewrite doesn't silently reorder a query's output columns when the
+          optimisation flips outer and inner -- optimisations are observable in
+          the plan and in performance, not in the result shape.
 
           The output [primary_key] is [], matching [NestedLoopJoin] and
           [CrossProduct]. *)
@@ -125,8 +127,9 @@ type t =
       (** [NestedLoopJoin { left; right; predicate }] yields every (left, right)
           row pair for which [predicate] holds, executed as a nested loop with
           the right side materialised once and the predicate fused into the
-          inner loop. Kind construction matches [CrossProduct]: [left]'s fields
-          followed by [right]'s, qualifiers preserved, [primary_key] empty.
+          inner loop. Kind construction matches [CrossProduct]: [left]'s
+          attributes followed by [right]'s, qualifiers preserved, [primary_key]
+          empty.
 
           Per-pair work is the same as [Filter (CrossProduct ...)]. {!Translate}
           emits it for a join that can be neither an [IndexedNestedLoopJoin] nor
@@ -139,7 +142,7 @@ type t =
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] yields a relation whose row kind is
           declared up front. Each row in [rows] is a list of values in the order
-          of [kind.row_kind]'s fields. The empty form ([rows = []]) is valid
+          of [kind.row_kind]'s attributes. The empty form ([rows = []]) is valid
           because the kind is declared directly, not inferred from a first row.
           {!Eval} uses [kind] directly. *)
   | Relation_type_literal of Relation.kind
@@ -147,17 +150,19 @@ type t =
           {!Term.Relation_kind}, with no storage or cursors. Sits at a plan's
           root only; {!kind_of} has no relation kind to give for it, since its
           result is a type. *)
-  | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
-      (** [Row_literal { fields }] yields the literal row directly — no storage,
-          no cursors. Each entry pairs a column reference (qualified
+  | Row_literal of {
+      attribute_values : (Row.column_reference * Scalar.value) list;
+    }
+      (** [Row_literal { attribute_values }] yields the literal row directly —
+          no storage, no cursors. Each entry pairs a column reference (qualified
           [qualifier.name] or bare [name]) with its value. {!Eval} assembles a
-          {!Row.t} from [fields] and hands it down the pipe as a
-          {!Term.Row_value}; the row's field kinds come from the values' scalar
-          kinds, and the qualifiers come from the references. Sits at a plan's
-          root only; {!kind_of} must not be called on it, since the operator's
-          result is a row value, not a relation. The [Type_op] evaluator handles
-          a [Row_literal] input specially, computing the corresponding
-          {!Row.kind} directly. *)
+          {!Row.t} from [attribute_values] and hands it down the pipe as a
+          {!Term.Row_value}; the row's attribute kinds come from the values'
+          scalar kinds, and the qualifiers come from the references. Sits at a
+          plan's root only; {!kind_of} must not be called on it, since the
+          operator's result is a row value, not a relation. The [Type_op]
+          evaluator handles a [Row_literal] input specially, computing the
+          corresponding {!Row.kind} directly. *)
   | Row_type_literal of Row.kind
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
@@ -176,13 +181,13 @@ type t =
           a [Type_op] directly, since the operator's evaluation result is a
           kind, not a relation. *)
   | Requalify of { input : t; qualifier : string }
-      (** [Requalify { input; qualifier }] replaces the qualifier of every field
-          of [input]'s row kind with [qualifier]. {!Eval} runs the input, builds
-          the new kind, and emits the input's rows unchanged under it. Accepts
-          either a relation ({!Term.Relation_value}) or a row
-          ({!Term.Row_value}) on the input. Two fields that share a bare name
-          would collide; {!Typecheck} rejects that, {!kind_of} raises [Failure]
-          on it, and evaluation assumes it never happens. *)
+      (** [Requalify { input; qualifier }] replaces the qualifier of every
+          attribute of [input]'s row kind with [qualifier]. {!Eval} runs the
+          input, builds the new kind, and emits the input's rows unchanged under
+          it. Accepts either a relation ({!Term.Relation_value}) or a row
+          ({!Term.Row_value}) on the input. Two attributes that share a bare
+          name would collide; {!Typecheck} rejects that, {!kind_of} raises
+          [Failure] on it, and evaluation assumes it never happens. *)
 
 and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)
@@ -211,7 +216,7 @@ val kind_of : catalog:(string -> Relation.kind option) -> t -> Relation.kind
     [IndexedNestedLoopJoin] cases that reference a stored table; the other
     operators compute their kind from their inputs alone. Raises [Failure] when
     [catalog] has no kind for a referenced table, or when a [Requalify] or an
-    [inner_qualifier] would give two fields the same name.
+    [inner_qualifier] would give two attributes the same name.
 
     [plan] must yield a relation: a [Type_op], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken

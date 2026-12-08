@@ -7,9 +7,9 @@
     catalog-existence, and operator-shape checks enumerated by
     {!Typecheck_error.t}, with one error constructor per check. Two kinds of
     check live elsewhere by design: structural checks each surface's [Lower] can
-    make before a catalog is in hand (relation-literal field names and arity)
-    stay there, and checks that depend on runtime values rather than kinds
-    (primary-key collisions on insert) stay in {!Eval}.
+    make before a catalog is in hand (relation-literal attribute names and
+    arity) stay there, and checks that depend on runtime values rather than
+    kinds (primary-key collisions on insert) stay in {!Eval}.
 
     The walk learns what each operator's input yields from {!Plan_kind}, hands
     an insert's own checks to {!Insert_check} and the checks on a declared

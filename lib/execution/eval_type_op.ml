@@ -7,7 +7,8 @@ open Dovetail_core
    Has [Eval_requalify.requalify_row_kind]'s precondition. *)
 let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
   match plan with
-  | Row_literal { fields } -> Some (Row.kind_of_fields fields)
+  | Row_literal { attribute_values } ->
+      Some (Row.kind_of_attribute_values attribute_values)
   | Requalify { input; qualifier } ->
       Option.map
         (Eval_requalify.requalify_row_kind ~qualifier)
@@ -37,7 +38,7 @@ let rec expression_kind ~catalog (expression : Plan.Physical.expression) :
   | Column _ -> assert false
 
 (* TODO(kind-of-uniform): working out a kind is split per rung: scalar via
-   [Scalar.kind_of], row from a row literal's fields, relation via
+   [Scalar.kind_of], row from a row literal's attributes, relation via
    [Plan.Physical.kind_of]. One dispatch, such as a [Term.kind_of] returning
    a term, could replace the three. *)
 let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input

@@ -7,8 +7,8 @@ open Continuation_syntax
    [Plan.Translate] emits this join only when the column resolves in the
    outer row kind, so it is always found. *)
 let resolve_outer_key_position outer_row_kind outer_key_column =
-  match Row.find_field outer_row_kind outer_key_column with
-  | Ok (position, _field) -> position
+  match Row.find_attribute outer_row_kind outer_key_column with
+  | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its

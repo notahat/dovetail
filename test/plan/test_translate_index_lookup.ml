@@ -114,7 +114,7 @@ let test_mis_qualified_pk_column_does_not_fold () =
 let test_non_int64_literal_on_pk_does_not_fold () =
   (* [id = "five"] is malformed against an int64 PK; the residual Filter
      will fail at resolve time, same as today. Translation must not fold
-     a non-int64 literal into IndexLookup's [int64 key] field. *)
+     a non-int64 literal into IndexLookup's [int64 key] attribute. *)
   let predicate =
     expression_compare ~left:(expression_column "id") ~operator:Equal
       ~right:(expression_literal (Scalar.String "five"))

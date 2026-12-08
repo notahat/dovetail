@@ -74,12 +74,12 @@ val result_kind : Relation.kind -> t -> Relation.kind
 (** [result_kind input_kind columns] is the kind of projecting [columns] from a
     relation of kind [input_kind].
 
-    Its [row_kind] is in the order requested by [columns], each field carrying
-    the kind and qualifier it had in [input_kind] and its new name, if any. It
-    keeps the input's key when every key attribute is among [columns], since the
-    projected rows are then still unique on it, and has no key otherwise. A kept
-    key names each key attribute as the result does, using the first occurrence
-    when an attribute is projected more than once.
+    Its [row_kind] is in the order requested by [columns], each attribute
+    carrying the kind and qualifier it had in [input_kind] and its new name, if
+    any. It keeps the input's key when every key attribute is among [columns],
+    since the projected rows are then still unique on it, and has no key
+    otherwise. A kept key names each key attribute as the result does, using the
+    first occurrence when an attribute is projected more than once.
 
     Pre: every reference in [columns] resolves uniquely against [input_kind].
     {!Plan.Typecheck} checks this, and also rejects a result that repeats an

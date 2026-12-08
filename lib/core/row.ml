@@ -1,5 +1,10 @@
-type field = { name : string; kind : Scalar.kind; qualifier : string option }
-type kind = field list
+type attribute = {
+  name : string;
+  kind : Scalar.kind;
+  qualifier : string option;
+}
+
+type kind = attribute list
 type value = Scalar.value array
 type t = { kind : kind; value : value }
 type column_reference = { qualifier : string option; name : string }
@@ -10,19 +15,20 @@ let format_column_reference = function
   | { qualifier = Some qualifier; name } -> qualifier ^ "." ^ name
   | { qualifier = None; name } -> name
 
-let reference_of_field (field : field) : column_reference =
-  { qualifier = field.qualifier; name = field.name }
+let reference_of_attribute (attribute : attribute) : column_reference =
+  { qualifier = attribute.qualifier; name = attribute.name }
 
-let format_field_name field = format_column_reference (reference_of_field field)
+let format_attribute_name attribute =
+  format_column_reference (reference_of_attribute attribute)
 
-(* Walk [row_kind], pairing each field with its zero-based position and
+(* Walk [row_kind], pairing each attribute with its zero-based position and
    keeping the ones whose name matches [name]. *)
-let fields_with_position_matching_name (row_kind : kind) name =
-  let rec scan position fields =
-    match fields with
+let attributes_with_position_matching_name (row_kind : kind) name =
+  let rec scan position attributes =
+    match attributes with
     | [] -> []
-    | (field : field) :: rest when field.name = name ->
-        (position, field) :: scan (position + 1) rest
+    | (attribute : attribute) :: rest when attribute.name = name ->
+        (position, attribute) :: scan (position + 1) rest
     | _ :: rest -> scan (position + 1) rest
   in
   scan 0 row_kind
@@ -30,16 +36,16 @@ let fields_with_position_matching_name (row_kind : kind) name =
 let rec repeated_bare_names (row_kind : kind) =
   match row_kind with
   | [] -> []
-  | field :: rest ->
-      let has_same_name (other : field) = other.name = field.name in
+  | attribute :: rest ->
+      let has_same_name (other : attribute) = other.name = attribute.name in
       let others = List.filter (fun other -> not (has_same_name other)) rest in
       if List.exists has_same_name rest then
-        field.name :: repeated_bare_names others
+        attribute.name :: repeated_bare_names others
       else repeated_bare_names others
 
-let kind_of_fields fields : kind =
+let kind_of_attribute_values attribute_values : kind =
   List.map
-    (fun ((reference : column_reference), value) : field ->
+    (fun ((reference : column_reference), value) : attribute ->
       {
         name = reference.name;
         kind =
@@ -48,7 +54,7 @@ let kind_of_fields fields : kind =
           | Int64 _ | String _ | Bool _ -> Scalar.kind_of value);
         qualifier = reference.qualifier;
       })
-    fields
+    attribute_values
 
 let requalify_kind ~qualifier (row_kind : kind) =
   match repeated_bare_names row_kind with
@@ -56,24 +62,25 @@ let requalify_kind ~qualifier (row_kind : kind) =
   | [] ->
       Ok
         (List.map
-           (fun (field : field) -> { field with qualifier = Some qualifier })
+           (fun (attribute : attribute) ->
+             { attribute with qualifier = Some qualifier })
            row_kind)
 
-(* The message for a [reference] that names no field. *)
+(* The message for a [reference] that names no attribute. *)
 let unknown_attribute_message reference =
   Printf.sprintf "unknown attribute %S" (format_column_reference reference)
 
-let find_field (row_kind : kind) reference =
+let find_attribute (row_kind : kind) reference =
   let name_matches =
-    fields_with_position_matching_name row_kind reference.name
+    attributes_with_position_matching_name row_kind reference.name
   in
   let matching =
     match reference.qualifier with
     | None -> name_matches
     | Some required_qualifier ->
         List.filter
-          (fun (_position, (field : field)) ->
-            field.qualifier = Some required_qualifier)
+          (fun (_position, (attribute : attribute)) ->
+            attribute.qualifier = Some required_qualifier)
           name_matches
   in
   match (matching, reference.qualifier) with
@@ -81,7 +88,7 @@ let find_field (row_kind : kind) reference =
   | [], _ -> Error (unknown_attribute_message reference)
   | _ :: _ :: _, Some _ ->
       (* A qualifier+name combination is unique within any row kind we
-         construct: scans tag every field with the table's qualifier,
+         construct: scans tag every attribute with the table's qualifier,
          cross-product/join preserve the input qualifiers, and typecheck
          rejects a cross product whose sides share a column. Hitting this
          arm means an upstream operator produced a row kind that breaks
@@ -89,33 +96,37 @@ let find_field (row_kind : kind) reference =
       assert false
   | _ :: _ :: _, None ->
       let qualified_names =
-        List.map (fun (_position, field) -> format_field_name field) matching
+        List.map
+          (fun (_position, attribute) -> format_attribute_name attribute)
+          matching
       in
       Error ("ambiguous: " ^ String.concat " or " qualified_names)
 
-type scoped_field = { depth : int; position : int; field : field }
+type scoped_attribute = { depth : int; position : int; attribute : attribute }
 
-(* Whether any field of [row_kind] is called [name], whatever its
+(* Whether any attribute of [row_kind] is called [name], whatever its
    qualifier. *)
-let has_field_named name (row_kind : kind) =
-  List.exists (fun (field : field) -> field.name = name) row_kind
+let has_attribute_named name (row_kind : kind) =
+  List.exists (fun (attribute : attribute) -> attribute.name = name) row_kind
 
 let has_qualifier qualifier (row_kind : kind) =
-  List.exists (fun (field : field) -> field.qualifier = Some qualifier) row_kind
+  List.exists
+    (fun (attribute : attribute) -> attribute.qualifier = Some qualifier)
+    row_kind
 
 (* [reference] resolved against the row at [depth], [row_kind]. *)
 let find_at_depth ~depth row_kind reference =
   Result.map
-    (fun (position, field) -> { depth; position; field })
-    (find_field row_kind reference)
+    (fun (position, attribute) -> { depth; position; attribute })
+    (find_attribute row_kind reference)
 
 (* A bare [reference] resolved against the innermost row only. When that row
-   has no field of that name, an enclosing row having one changes the error
+   has no attribute of that name, an enclosing row having one changes the error
    to say how to reach it. *)
 let find_bare_in_scope ~innermost ~enclosing reference =
   if
-    (not (has_field_named reference.name innermost))
-    && List.exists (has_field_named reference.name) enclosing
+    (not (has_attribute_named reference.name innermost))
+    && List.exists (has_attribute_named reference.name) enclosing
   then
     Error
       (Printf.sprintf "no attribute %S; qualify it to refer to an enclosing row"

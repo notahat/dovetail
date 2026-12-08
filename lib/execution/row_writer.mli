@@ -26,6 +26,6 @@ val write_source_rows_into_table :
   int
 (** [write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
      ~source_relation] streams [source_relation]'s rows into [target_table],
-    reordering each into the table's field order by bare name and failing on a
-    primary-key collision. Returns the number of rows written. [error_prefix]
+    reordering each into the table's attribute order by bare name and failing on
+    a primary-key collision. Returns the number of rows written. [error_prefix]
     appears in every user-facing error this raises. *)

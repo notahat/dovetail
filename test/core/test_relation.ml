@@ -22,7 +22,7 @@ let values_list_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<values>")) ( = )
 
 (* A kind where the primary key is in the middle of the row, exercising
-   that [assemble_row] interleaves by field order rather than appending. *)
+   that [assemble_row] interleaves by attribute order rather than appending. *)
 let mid_pk_kind : Relation.kind =
   {
     row_kind =
@@ -52,7 +52,7 @@ let composite_pk_kind : Relation.kind =
       ];
   }
 
-let test_assembles_in_field_order_with_leading_pk () =
+let test_assembles_in_attribute_order_with_leading_pk () =
   let assembled =
     Relation.assemble_row users_kind ~primary_key_values:[ Scalar.Int64 42L ]
       ~non_primary_key_values:
@@ -124,7 +124,7 @@ let test_splits_row_with_pk_in_the_middle () =
   Alcotest.(check values_list_testable)
     "primary-key values" [ Scalar.Int64 7L ] primary_key_values;
   Alcotest.(check values_list_testable)
-    "non-primary-key values in field order"
+    "non-primary-key values in attribute order"
     [ Scalar.String "Bob"; Scalar.Bool false ]
     non_primary_key_values
 
@@ -160,10 +160,10 @@ let test_split_rejects_wrong_length_row () =
   let row : Row.value = [| Scalar.Int64 1L; Scalar.String "Alice" |] in
   Alcotest.check_raises "raises Invalid_argument"
     (Invalid_argument
-       "Relation.split_row: row has 2 value(s) but kind declares 4 field(s)")
+       "Relation.split_row: row has 2 value(s) but kind declares 4 attribute(s)")
     (fun () -> ignore (Relation.split_row users_kind row))
 
-let test_requalify_replaces_qualifiers_in_fields_and_key () =
+let test_requalify_replaces_qualifiers_in_attributes_and_key () =
   let expected : Relation.kind =
     {
       row_kind =
@@ -196,13 +196,15 @@ let test_requalify_rejects_a_bare_name_collision () =
     (Result.is_error
        (Relation.requalify_kind ~qualifier:"people" colliding_kind))
 
-let test_key_fields_come_with_their_positions () =
-  let id_field : Row.field = { name = "id"; kind = Int64; qualifier = None } in
+let test_key_attributes_come_with_their_positions () =
+  let id_attribute : Row.attribute =
+    { name = "id"; kind = Int64; qualifier = None }
+  in
   Alcotest.(check bool)
-    "position and field" true
-    (Relation.primary_key_fields mid_pk_kind = [ (1, id_field) ])
+    "position and attribute" true
+    (Relation.primary_key_fields mid_pk_kind = [ (1, id_attribute) ])
 
-let test_key_fields_are_in_key_order () =
+let test_key_attributes_are_in_key_order () =
   let kind : Relation.kind =
     {
       composite_pk_kind with
@@ -220,7 +222,7 @@ let test_key_fields_are_in_key_order () =
     "positions" [ 2; 0 ]
     (List.map fst (Relation.primary_key_fields kind))
 
-let test_key_fields_match_the_qualifier () =
+let test_key_attributes_match_the_qualifier () =
   let kind : Relation.kind =
     {
       row_kind =
@@ -236,13 +238,13 @@ let test_key_fields_match_the_qualifier () =
     "positions" [ 1 ]
     (List.map fst (Relation.primary_key_fields kind))
 
-let test_no_key_has_no_key_fields () =
+let test_no_key_has_no_key_attributes () =
   let kind : Relation.kind = { mid_pk_kind with refinements = [] } in
   Alcotest.(check int)
-    "number of key fields" 0
+    "number of key attributes" 0
     (List.length (Relation.primary_key_fields kind))
 
-let test_concatenated_kind_puts_left_fields_first () =
+let test_concatenated_kind_puts_left_attributes_first () =
   let left : Row.kind = [ { name = "id"; kind = Int64; qualifier = None } ] in
   let right : Row.kind =
     [ { name = "name"; kind = String; qualifier = None } ]
@@ -262,33 +264,34 @@ let () =
     [
       ( "primary_key_fields",
         [
-          Alcotest.test_case "gives each key field with its position" `Quick
-            test_key_fields_come_with_their_positions;
-          Alcotest.test_case "gives the fields in key order" `Quick
-            test_key_fields_are_in_key_order;
-          Alcotest.test_case "tells fields apart by their qualifiers" `Quick
-            test_key_fields_match_the_qualifier;
+          Alcotest.test_case "gives each key attribute with its position" `Quick
+            test_key_attributes_come_with_their_positions;
+          Alcotest.test_case "gives the attributes in key order" `Quick
+            test_key_attributes_are_in_key_order;
+          Alcotest.test_case "tells attributes apart by their qualifiers" `Quick
+            test_key_attributes_match_the_qualifier;
           Alcotest.test_case "gives nothing when there is no key" `Quick
-            test_no_key_has_no_key_fields;
+            test_no_key_has_no_key_attributes;
         ] );
       ( "requalify_kind",
         [
           Alcotest.test_case "replaces every qualifier, the key's included"
-            `Quick test_requalify_replaces_qualifiers_in_fields_and_key;
-          Alcotest.test_case "rejects fields that share a bare name" `Quick
+            `Quick test_requalify_replaces_qualifiers_in_attributes_and_key;
+          Alcotest.test_case "rejects attributes that share a bare name" `Quick
             test_requalify_rejects_a_bare_name_collision;
         ] );
       ( "concatenated_kind",
         [
-          Alcotest.test_case "puts the left fields first" `Quick
-            test_concatenated_kind_puts_left_fields_first;
+          Alcotest.test_case "puts the left attributes first" `Quick
+            test_concatenated_kind_puts_left_attributes_first;
           Alcotest.test_case "has no refinements" `Quick
             test_concatenated_kind_has_no_refinements;
         ] );
       ( "assemble_row",
         [
-          Alcotest.test_case "interleaves values in field order with leading PK"
-            `Quick test_assembles_in_field_order_with_leading_pk;
+          Alcotest.test_case
+            "interleaves values in attribute order with leading PK" `Quick
+            test_assembles_in_attribute_order_with_leading_pk;
           Alcotest.test_case "interleaves values when PK sits in the middle"
             `Quick test_assembles_with_pk_in_the_middle;
           Alcotest.test_case "interleaves values for a composite primary key"
@@ -296,8 +299,8 @@ let () =
         ] );
       ( "split_row",
         [
-          Alcotest.test_case "splits a row whose PK is the leading field" `Quick
-            test_splits_row_with_leading_pk;
+          Alcotest.test_case "splits a row whose PK is the leading attribute"
+            `Quick test_splits_row_with_leading_pk;
           Alcotest.test_case "splits a row whose PK sits in the middle" `Quick
             test_splits_row_with_pk_in_the_middle;
           Alcotest.test_case

@@ -3,7 +3,7 @@
     A row literal at the pipeline source flows through evaluation as a
     [Term.Row_value]; [Type_op] over a row literal short-circuits before
     [Physical.kind_of] is consulted and yields a [Term.Row_kind] derived from
-    the literal's field values. *)
+    the literal's attribute values. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -38,7 +38,7 @@ let test_row_literal_evaluates_to_row_value () =
   let plan : Plan.Physical.t =
     Row_literal
       {
-        fields =
+        attribute_values =
           [
             (row_column_reference "id", Scalar.Int64 1L);
             (row_column_reference "name", Scalar.String "alice");
@@ -62,7 +62,7 @@ let test_row_literal_evaluates_to_row_value () =
 
 let test_empty_row_literal_evaluates_to_empty_row_value () =
   with_environment_and_transaction @@ fun environment transaction ->
-  let plan : Plan.Physical.t = Row_literal { fields = [] } in
+  let plan : Plan.Physical.t = Row_literal { attribute_values = [] } in
   let expected : Row.t = { kind = []; value = [||] } in
   Eval.eval_read environment transaction plan
     (expect_row_value (fun row ->
@@ -77,7 +77,7 @@ let test_type_op_over_row_literal_yields_row_kind () =
         input =
           Row_literal
             {
-              fields =
+              attribute_values =
                 [
                   (row_column_reference "id", Scalar.Int64 1L);
                   (row_column_reference "name", Scalar.String "alice");
@@ -99,7 +99,7 @@ let test_type_op_over_row_literal_yields_row_kind () =
 let test_type_op_over_empty_row_literal_yields_empty_row_kind () =
   with_environment_and_transaction @@ fun environment transaction ->
   let plan : Plan.Physical.t =
-    Type_op { input = Row_literal { fields = [] } }
+    Type_op { input = Row_literal { attribute_values = [] } }
   in
   Eval.eval_read environment transaction plan
     (expect_row_kind (fun kind ->

@@ -118,7 +118,7 @@ let test_inequality_on_int64_column () =
   Alcotest.(check int) "four rows with id <> 3" 4 (List.length matched)
 
 let test_predicate_on_non_first_column_uses_correct_position () =
-  (* "active" is at field index 3. A miscached position would compare the
+  (* "active" is at attribute index 3. A miscached position would compare the
      wrong row element and either return wrong results or raise on type
      mismatch -- so this test pins the position-cache behaviour. *)
   let matched =
@@ -316,7 +316,7 @@ let test_or_returns_union () =
     matched
 
 let test_and_short_circuits_on_false_left () =
-  (* Build [false and active]. The [active] column lives at field index 3,
+  (* Build [false and active]. The [active] column lives at attribute index 3,
      so a row too short to contain index 3 would raise [Invalid_argument]
      on array access if the resolver evaluated the right operand. Short-
      circuit means it doesn't. *)

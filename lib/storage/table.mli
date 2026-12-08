@@ -107,8 +107,8 @@ val insert :
   Row.value ->
   (unit, [ `Duplicate_key ]) result
 (** [insert table transaction row] stores [row], which must be in the table's
-    field order. Returns [Error `Duplicate_key], and leaves the table unchanged,
-    when a row with the same primary key is already stored. *)
+    attribute order. Returns [Error `Duplicate_key], and leaves the table
+    unchanged, when a row with the same primary key is already stored. *)
 
 val drop :
   Engine.environment ->

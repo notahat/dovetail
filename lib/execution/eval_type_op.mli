@@ -19,5 +19,5 @@ val evaluate :
     whose kind comes from [Plan.Physical.kind_of]. No cursors are opened.
 
     Pre: [input] has passed {!Plan.Typecheck}, so every table it names exists
-    and no [Requalify] in it makes two fields collide. A violation fails with
-    [assert false] or with [Failure] from [Plan.Physical.kind_of]. *)
+    and no [Requalify] in it makes two attributes collide. A violation fails
+    with [assert false] or with [Failure] from [Plan.Physical.kind_of]. *)

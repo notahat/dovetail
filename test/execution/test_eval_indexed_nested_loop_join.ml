@@ -60,13 +60,15 @@ let test_indexed_join_left_yields_matched_pairs () =
     "six matched (user, order) pairs in outer (orders) order"
     expected_user_then_order_rows rows
 
-let test_indexed_join_left_kind_has_inner_then_outer_fields () =
+let test_indexed_join_left_kind_has_inner_then_outer_attributes () =
   let kind, _rows =
     evaluate_against_fixture (canonical_indexed_join_plan `Left)
   in
-  let qualified_field_names = List.map Row.format_field_name kind.row_kind in
+  let qualified_attribute_names =
+    List.map Row.format_attribute_name kind.row_kind
+  in
   Alcotest.(check (list string))
-    "fields are users.* (inner) followed by orders.* (outer)"
+    "attributes are users.* (inner) followed by orders.* (outer)"
     [
       "users.id";
       "users.name";
@@ -77,7 +79,7 @@ let test_indexed_join_left_kind_has_inner_then_outer_fields () =
       "orders.description";
       "orders.amount";
     ]
-    qualified_field_names;
+    qualified_attribute_names;
   Alcotest.(check int)
     "no refinements for derived relations" 0
     (List.length kind.refinements)
@@ -90,13 +92,15 @@ let test_indexed_join_right_yields_matched_pairs () =
     "six matched (order, user) pairs in outer (orders) order"
     expected_order_then_user_rows rows
 
-let test_indexed_join_right_kind_has_outer_then_inner_fields () =
+let test_indexed_join_right_kind_has_outer_then_inner_attributes () =
   let kind, _rows =
     evaluate_against_fixture (canonical_indexed_join_plan `Right)
   in
-  let qualified_field_names = List.map Row.format_field_name kind.row_kind in
+  let qualified_attribute_names =
+    List.map Row.format_attribute_name kind.row_kind
+  in
   Alcotest.(check (list string))
-    "fields are orders.* (outer) followed by users.* (inner)"
+    "attributes are orders.* (outer) followed by users.* (inner)"
     [
       "orders.id";
       "orders.user_id";
@@ -107,7 +111,7 @@ let test_indexed_join_right_kind_has_outer_then_inner_fields () =
       "users.email";
       "users.active";
     ]
-    qualified_field_names
+    qualified_attribute_names
 
 (* When the probe key has no match in the inner, the outer row is
    dropped silently. The fixture's natural join doesn't exercise this --
@@ -237,7 +241,7 @@ let u_id = expression_qualified_column ~qualifier:"u" ~name:"id"
 let test_indexed_join_inner_qualifier_renames_only_the_inner () =
   let kind, rows = evaluate_against_fixture (renamed_indexed_join_plan ()) in
   Alcotest.(check (list string))
-    "fields are u.* followed by orders.*"
+    "attributes are u.* followed by orders.*"
     [
       "u.id";
       "u.name";
@@ -248,7 +252,7 @@ let test_indexed_join_inner_qualifier_renames_only_the_inner () =
       "orders.description";
       "orders.amount";
     ]
-    (List.map Row.format_field_name kind.row_kind);
+    (List.map Row.format_attribute_name kind.row_kind);
   Alcotest.(check row_list_testable)
     "the rows are unchanged" expected_user_then_order_rows rows
 
@@ -342,20 +346,22 @@ let () =
       ( "indexed nested loop join",
         [
           Alcotest.test_case
-            "Left inner_position yields inner.fields @ outer.fields rows" `Quick
-            test_indexed_join_left_yields_matched_pairs;
+            "Left inner_position yields inner.attributes @ outer.attributes \
+             rows"
+            `Quick test_indexed_join_left_yields_matched_pairs;
           Alcotest.test_case "probes with an optional outer column" `Quick
             test_indexed_join_probes_with_an_optional_outer_column;
           Alcotest.test_case "finds nothing for a none probe" `Quick
             test_indexed_join_finds_nothing_for_a_none_probe;
           Alcotest.test_case "Left inner_position kind is users.* then orders.*"
-            `Quick test_indexed_join_left_kind_has_inner_then_outer_fields;
+            `Quick test_indexed_join_left_kind_has_inner_then_outer_attributes;
           Alcotest.test_case
-            "Right inner_position yields outer.fields @ inner.fields rows"
+            "Right inner_position yields outer.attributes @ inner.attributes \
+             rows"
             `Quick test_indexed_join_right_yields_matched_pairs;
           Alcotest.test_case
             "Right inner_position kind is orders.* then users.*" `Quick
-            test_indexed_join_right_kind_has_outer_then_inner_fields;
+            test_indexed_join_right_kind_has_outer_then_inner_attributes;
           Alcotest.test_case "outer rows with no matching inner row drop out"
             `Quick test_indexed_join_drops_outer_rows_whose_probe_misses;
         ] );

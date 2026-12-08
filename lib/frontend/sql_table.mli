@@ -15,7 +15,7 @@
 val format : Format.formatter -> _ Dovetail_core.Relation.t -> unit
 (** [format formatter relation] writes [relation] as a psql-style table.
 
-    The header line centres each column's bare field name (any qualifier is
+    The header line centres each column's bare attribute name (any qualifier is
     stripped, so a join can show two columns with the same header, as psql does)
     over a column whose width is the wider of the header and the widest cell,
     both measured in characters rather than bytes, as

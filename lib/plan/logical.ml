@@ -16,7 +16,9 @@ type t =
   | Expression of t Expression.t
   | Drop_table of { table_name : string }
   | Create_table of { table_name : string; source : t }
-  | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
+  | Row_literal of {
+      attribute_values : (Row.column_reference * Scalar.value) list;
+    }
   | Relation_type_literal of Relation.kind
   | Row_type_literal of Row.kind
   | Tables
@@ -45,9 +47,10 @@ let rec required_access = function
   | Create_table { source; _ } -> access_max `Write (required_access source)
   | Tables -> `Read
 
-(* [row_kind]'s field names, comma-separated, for a plan's one-line form. *)
+(* [row_kind]'s attribute names, comma-separated, for a plan's one-line form. *)
 let column_names (row_kind : Row.kind) =
-  String.concat ", " (List.map (fun (field : Row.field) -> field.name) row_kind)
+  String.concat ", "
+    (List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Mirrors [Physical.format_at]: one header line per operator, inputs
@@ -89,16 +92,16 @@ let rec format_at formatter indent plan =
       Format.fprintf formatter "%sExpression(%a)@\n" prefix Expression.format
         expression;
       format_subqueries formatter (indent + 1) expression
-  | Row_literal { fields } ->
-      let format_field formatter (reference, value) =
+  | Row_literal { attribute_values } ->
+      let format_attribute formatter (reference, value) =
         Format.fprintf formatter "%s=%a"
           (Row.format_column_reference reference)
           Scalar.format value
       in
       let separator formatter () = Format.pp_print_string formatter ", " in
       Format.fprintf formatter "%sRowLiteral(%a)@\n" prefix
-        (Format.pp_print_list ~pp_sep:separator format_field)
-        fields
+        (Format.pp_print_list ~pp_sep:separator format_attribute)
+        attribute_values
   | Relation_type_literal kind ->
       Format.fprintf formatter "%sRelationTypeLiteral(columns=%s)@\n" prefix
         (column_names kind.row_kind)

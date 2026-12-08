@@ -10,7 +10,8 @@ let table_kind table names : Relation.kind =
   {
     row_kind =
       List.map
-        (fun name : Row.field -> { name; kind = Int64; qualifier = Some table })
+        (fun name : Row.attribute ->
+          { name; kind = Int64; qualifier = Some table })
         names;
     refinements = [];
   }

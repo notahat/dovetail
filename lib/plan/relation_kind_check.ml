@@ -2,8 +2,8 @@ open Dovetail_core
 open Typecheck_error
 
 (* Walk one row of a [Relation_literal], pairing each cell's value with the
-   declared kind's field at the same position and emitting one error per
-   cell whose value doesn't fit the field's kind: a
+   declared kind's attribute at the same position and emitting one error per
+   cell whose value doesn't fit the attribute's kind: a
    [Relation_literal_unexpected_none] for a [none], or a
    [Relation_literal_kind_mismatch] for a value of another kind.
    [row_index] is quoted into each error so the user can locate the offending
@@ -15,20 +15,20 @@ open Typecheck_error
 let check_relation_literal_row ~row_index ~(row_kind : Row.kind)
     (row : Scalar.value list) : Typecheck_error.t list =
   List.combine row_kind row
-  |> List.filter_map (fun ((field : Row.field), value) ->
-      if Scalar.fits ~expected:field.kind value then None
+  |> List.filter_map (fun ((attribute : Row.attribute), value) ->
+      if Scalar.fits ~expected:attribute.kind value then None
       else if value = Scalar.None then
         Some
           (Relation_literal_unexpected_none
-             { row_index; column = field.name; expected = field.kind })
+             { row_index; column = attribute.name; expected = attribute.kind })
       else
         let actual_kind = Scalar.kind_of value in
         Some
           (Relation_literal_kind_mismatch
              {
                row_index;
-               column = field.name;
-               expected = field.kind;
+               column = attribute.name;
+               expected = attribute.kind;
                actual = actual_kind;
              }))
 
@@ -50,7 +50,7 @@ let check_relation_literal_cells ~(kind : Relation.kind)
    guarantees. *)
 let check_relation_literal_key ~(kind : Relation.kind)
     ~(rows : Scalar.value list list) : Typecheck_error.t list =
-  let columns = List.map Row.reference_of_field kind.row_kind in
+  let columns = List.map Row.reference_of_attribute kind.row_kind in
   let key_columns = Relation.primary_key_references kind in
   let unknown_key_columns =
     List.filter (fun column -> not (List.mem column columns)) key_columns
@@ -92,26 +92,26 @@ let check_key_storable ~table_name (kind : Relation.kind) :
   | [ column ] -> (
       match
         List.find_opt
-          (fun field -> Row.reference_of_field field = column)
+          (fun attribute -> Row.reference_of_attribute attribute = column)
           kind.row_kind
       with
       | None | Some { kind = Int64; _ } -> []
-      | Some ({ kind = Optional _; _ } as field) ->
+      | Some ({ kind = Optional _; _ } as attribute) ->
           [
             Create_table_optional_key
               {
                 table_name;
                 column = Row.format_column_reference column;
-                kind = field.kind;
+                kind = attribute.kind;
               };
           ]
-      | Some field ->
+      | Some attribute ->
           [
             Create_table_unsupported_key_kind
               {
                 table_name;
                 column = Row.format_column_reference column;
-                kind = field.kind;
+                kind = attribute.kind;
               };
           ])
   | columns ->
@@ -124,9 +124,9 @@ let check_key_storable ~table_name (kind : Relation.kind) :
 
 let check_new_table_kind ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let columns = List.map Row.reference_of_field kind.row_kind in
-  let no_fields_errors =
-    if columns = [] then [ Create_table_no_fields { table_name } ] else []
+  let columns = List.map Row.reference_of_attribute kind.row_kind in
+  let no_attributes_errors =
+    if columns = [] then [ Create_table_no_attributes { table_name } ] else []
   in
   let repeated_column_errors =
     List.map
@@ -137,9 +137,9 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
   let no_key_errors =
     if primary_key = [] then [ Create_table_no_key { table_name } ] else []
   in
-  (* Skip the PK-membership check when the field list is empty: every PK
+  (* Skip the PK-membership check when the attribute list is empty: every PK
      column would trivially be "unknown", which is just noise atop the
-     no-fields error. *)
+     no-attributes error. *)
   let primary_key_unknown_errors =
     if columns = [] then []
     else
@@ -159,6 +159,6 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
           { table_name; column = Row.format_column_reference column })
       (Repeats.find primary_key)
   in
-  no_fields_errors @ repeated_column_errors @ no_key_errors
+  no_attributes_errors @ repeated_column_errors @ no_key_errors
   @ primary_key_unknown_errors @ primary_key_duplicate_errors
   @ check_key_storable ~table_name kind

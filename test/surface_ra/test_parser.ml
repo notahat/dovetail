@@ -32,10 +32,10 @@ let rec describe : Ast.t -> string = function
   | Call { name; arguments } ->
       Printf.sprintf "Call %s(%s)" name
         (String.concat ", " (List.map describe_argument arguments))
-  | Row fields -> "Row " ^ describe_fields fields
+  | Row attribute_values -> "Row " ^ describe_attribute_values attribute_values
   | Relation rows ->
       Printf.sprintf "Relation [%s]"
-        (String.concat ", " (List.map describe_fields rows))
+        (String.concat ", " (List.map describe_attribute_values rows))
   | Positional_relation { heading; key; rows } ->
       Printf.sprintf "Positional_relation {%s} key {%s}[%s]"
         (String.concat ", " (List.map describe_heading_attribute heading))
@@ -71,10 +71,11 @@ and describe_positional_row values =
     (String.concat ", "
        (List.map (fun value -> describe (Literal value)) values))
 
-and describe_fields fields =
-  Printf.sprintf "{%s}" (String.concat ", " (List.map describe_field fields))
+and describe_attribute_values attribute_values =
+  Printf.sprintf "{%s}"
+    (String.concat ", " (List.map describe_attribute_value attribute_values))
 
-and describe_field (attribute, value) =
+and describe_attribute_value (attribute, value) =
   Row.format_column_reference attribute ^ ": " ^ describe (Literal value)
 
 and describe_argument (argument : Ast.argument) =

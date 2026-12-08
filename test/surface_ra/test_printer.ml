@@ -3,13 +3,13 @@
 open Dovetail_surface_ra
 open Dovetail_core
 
-let field ?qualifier name kind : Row.field = { name; kind; qualifier }
+let attribute ?qualifier name kind : Row.attribute = { name; kind; qualifier }
 
-let relation ?(key = []) fields rows : [ `Bag ] Term.t =
+let relation ?(key = []) attributes rows : [ `Bag ] Term.t =
   let refinements = if key = [] then [] else [ Relation.Primary_key key ] in
   Relation_value
     {
-      kind = { row_kind = fields; refinements };
+      kind = { row_kind = attributes; refinements };
       value = List.to_seq (List.map Array.of_list rows);
     }
 
@@ -18,7 +18,7 @@ let check_prints label expected term =
     label expected
     (Format.asprintf "%a" Printer.format term)
 
-let id_and_name = [ field "id" Int64; field "name" String ]
+let id_and_name = [ attribute "id" Int64; attribute "name" String ]
 
 let test_prints_rows_under_a_heading_of_names () =
   check_prints "relation" "{id, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
@@ -40,13 +40,13 @@ let test_types_an_optional_column_in_the_heading () =
   check_prints "optional" "{id key, phone: string?}[\n  (1, \"555\")\n]"
     (relation
        ~key:[ { qualifier = None; name = "id" } ]
-       [ field "id" Int64; field "phone" (Optional String) ]
+       [ attribute "id" Int64; attribute "phone" (Optional String) ]
        [ [ Int64 1L; String "555" ] ])
 
 let test_prints_none_as_the_keyword () =
   check_prints "none" "{id, phone: string?}[\n  (1, none)\n]"
     (relation
-       [ field "id" Int64; field "phone" (Optional String) ]
+       [ attribute "id" Int64; attribute "phone" (Optional String) ]
        [ [ Int64 1L; None ] ])
 
 let test_qualifies_only_names_that_collide () =
@@ -54,21 +54,21 @@ let test_qualifies_only_names_that_collide () =
     "{users.id, name, orders.id}[\n  (1, \"Alice\", 7)\n]"
     (relation
        [
-         field ~qualifier:"users" "id" Int64;
-         field ~qualifier:"users" "name" String;
-         field ~qualifier:"orders" "id" Int64;
+         attribute ~qualifier:"users" "id" Int64;
+         attribute ~qualifier:"users" "name" String;
+         attribute ~qualifier:"orders" "id" Int64;
        ]
        [ [ Int64 1L; String "Alice"; Int64 7L ] ])
 
 let test_prints_negative_integers_and_booleans () =
   check_prints "scalars" "{balance, active}[\n  (-7, true)\n]"
     (relation
-       [ field "balance" Int64; field "active" Bool ]
+       [ attribute "balance" Int64; attribute "active" Bool ]
        [ [ Int64 (-7L); Bool true ] ])
 
 let test_escapes_quotes_and_backslashes_in_strings () =
   check_prints "escapes" "{text}[\n  (\"say \\\"hi\\\" \\\\\")\n]"
-    (relation [ field "text" String ] [ [ String "say \"hi\" \\" ] ])
+    (relation [ attribute "text" String ] [ [ String "say \"hi\" \\" ] ])
 
 let test_pads_columns_so_they_line_up () =
   check_prints "aligned"
@@ -77,7 +77,7 @@ let test_pads_columns_so_they_line_up () =
     \  (2, \"Terry Pratchett\",   1948)\n\
      ]"
     (relation
-       [ field "id" Int64; field "name" String; field "born" Int64 ]
+       [ attribute "id" Int64; attribute "name" String; attribute "born" Int64 ]
        [
          [ Int64 1L; String "Ursula K. Le Guin"; Int64 1929L ];
          [ Int64 2L; String "Terry Pratchett"; Int64 1948L ];
@@ -91,12 +91,12 @@ let test_widens_a_column_for_any_row () =
 let test_counts_characters_rather_than_bytes () =
   check_prints "accented" "{name, id}[\n  (\"Zoë\", 1),\n  (\"Zoe\", 2)\n]"
     (relation
-       [ field "name" String; field "id" Int64 ]
+       [ attribute "name" String; attribute "id" Int64 ]
        [ [ String "Zoë"; Int64 1L ]; [ String "Zoe"; Int64 2L ] ])
 
-let relation_type ?(key = []) fields : [ `Bag ] Term.t =
+let relation_type ?(key = []) attributes : [ `Bag ] Term.t =
   let refinements = if key = [] then [] else [ Relation.Primary_key key ] in
-  Relation_kind { row_kind = fields; refinements }
+  Relation_kind { row_kind = attributes; refinements }
 
 let test_prints_a_relation_type_in_brackets () =
   check_prints "relation type" "[{id: int64 key, name: string}]"
@@ -106,9 +106,9 @@ let test_qualifies_only_colliding_names_in_a_relation_type () =
   check_prints "collision" "[{users.id: int64, name: string, orders.id: int64}]"
     (relation_type
        [
-         field ~qualifier:"users" "id" Int64;
-         field ~qualifier:"users" "name" String;
-         field ~qualifier:"orders" "id" Int64;
+         attribute ~qualifier:"users" "id" Int64;
+         attribute ~qualifier:"users" "name" String;
+         attribute ~qualifier:"orders" "id" Int64;
        ])
 
 let test_marks_only_the_key_when_names_collide () =
@@ -116,15 +116,15 @@ let test_marks_only_the_key_when_names_collide () =
     (relation_type
        ~key:[ { qualifier = Some "orders"; name = "id" } ]
        [
-         field ~qualifier:"users" "id" Int64;
-         field ~qualifier:"orders" "id" Int64;
+         attribute ~qualifier:"users" "id" Int64;
+         attribute ~qualifier:"orders" "id" Int64;
        ])
 
 let test_prints_an_optional_type_in_a_relation_type () =
   check_prints "optional" "[{id: int64 key, phone: string?}]"
     (relation_type
        ~key:[ { qualifier = None; name = "id" } ]
-       [ field "id" Int64; field "phone" (Optional String) ])
+       [ attribute "id" Int64; attribute "phone" (Optional String) ])
 
 let test_prints_a_row_type_in_braces () =
   check_prints "row type" "{id: int64, name: string}" (Row_kind id_and_name)

@@ -237,17 +237,17 @@ let test_expression_translates_its_subqueries () =
     physical
 
 let test_row_literal_translates_through () =
-  let fields =
+  let attribute_values =
     [
       (row_column_reference "id", Scalar.Int64 1L);
       (row_column_reference "name", Scalar.String "alice");
     ]
   in
-  let logical : Logical.t = Row_literal { fields } in
+  let logical : Logical.t = Row_literal { attribute_values } in
   let physical = Translate.translate ~catalog:noop_catalog logical in
   Alcotest.(check physical_testable)
-    "Logical.Row_literal -> Physical.Row_literal with same fields"
-    (Physical.Row_literal { fields })
+    "Logical.Row_literal -> Physical.Row_literal with same attribute_values"
+    (Physical.Row_literal { attribute_values })
     physical
 
 let test_requalify_translates_through () =
@@ -394,7 +394,7 @@ let test_project_expands_every_attribute_of_a_qualifier () =
          input = Physical.FullScan { table = "orders" };
          columns =
            Projection.of_references
-             (List.map Row.reference_of_field orders_kind.row_kind);
+             (List.map Row.reference_of_attribute orders_kind.row_kind);
        })
     (Translate.translate ~catalog:orders_catalog logical)
 
@@ -408,7 +408,7 @@ let insert_plan ~table ~pairs : Logical.t =
     {
       row_kind =
         List.map
-          (fun (name, value) : Row.field ->
+          (fun (name, value) : Row.attribute ->
             { name; kind = Scalar.kind_of value; qualifier = None })
           pairs;
       refinements = [];

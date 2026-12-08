@@ -128,7 +128,7 @@ let test_encode_row_raises_for_composite_primary_key () =
 let test_encode_row_raises_for_wrong_arity_row () =
   Alcotest.check_raises "row shorter than kind"
     (Invalid_argument
-       "Relation.split_row: row has 2 value(s) but kind declares 4 field(s)")
+       "Relation.split_row: row has 2 value(s) but kind declares 4 attribute(s)")
     (fun () ->
       ignore
         (Storage.Row_codec.encode_row users_kind

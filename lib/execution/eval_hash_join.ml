@@ -5,8 +5,8 @@ open Continuation_syntax
    emits a hash join only when each key column is one of its own side's, so
    the column is always found. *)
 let resolve_key_position row_kind key_column =
-  match Row.find_field row_kind key_column with
-  | Ok (position, _field) -> position
+  match Row.find_attribute row_kind key_column with
+  | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
 (* A table from each key value to the rows holding it, in [rows]' order.

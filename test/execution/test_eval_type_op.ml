@@ -74,7 +74,7 @@ let test_type_op_over_requalified_row_yields_requalified_row_kind () =
                   input =
                     Row_literal
                       {
-                        fields =
+                        attribute_values =
                           [
                             ( { qualifier = Some "orders"; name = "id" },
                               Scalar.Int64 1L );

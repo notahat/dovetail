@@ -242,17 +242,18 @@ let test_expression_renders_its_subqueries_below () =
 
 let test_row_literal_requires_read_access () =
   let plan : Logical.t =
-    Row_literal { fields = [ (row_column_reference "id", Scalar.Int64 1L) ] }
+    Row_literal
+      { attribute_values = [ (row_column_reference "id", Scalar.Int64 1L) ] }
   in
   Alcotest.(check bool)
     "Row_literal requires Read access" true
     (Logical.required_access plan = `Read)
 
-let test_row_literal_renders_fields () =
+let test_row_literal_renders_attributes () =
   let plan : Logical.t =
     Row_literal
       {
-        fields =
+        attribute_values =
           [
             (row_column_reference "id", Scalar.Int64 1L);
             (row_column_reference "name", Scalar.String "alice");
@@ -260,9 +261,9 @@ let test_row_literal_renders_fields () =
       }
   in
   Alcotest.(check string)
-    "Row_literal lists fields comma-separated"
+    "Row_literal lists attribute_values comma-separated"
     "RowLiteral(id=1, name=\"alice\")\n" (format_to_string plan);
-  let empty_plan : Logical.t = Row_literal { fields = [] } in
+  let empty_plan : Logical.t = Row_literal { attribute_values = [] } in
   Alcotest.(check string)
     "Empty Row_literal renders with no inner content" "RowLiteral()\n"
     (format_to_string empty_plan)
@@ -473,8 +474,8 @@ let () =
             test_expression_renders_inline;
           Alcotest.test_case "Expression renders its subqueries below" `Quick
             test_expression_renders_its_subqueries_below;
-          Alcotest.test_case "RowLiteral renders fields comma-separated" `Quick
-            test_row_literal_renders_fields;
+          Alcotest.test_case "RowLiteral renders attributes comma-separated"
+            `Quick test_row_literal_renders_attributes;
           Alcotest.test_case "Requalify renders header with indented input"
             `Quick test_requalify_renders_header_with_indented_input;
           Alcotest.test_case "DropTable renders with table name" `Quick

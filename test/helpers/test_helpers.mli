@@ -168,7 +168,7 @@ val indexed_join :
   Plan.Physical.t
 (** [indexed_join ?inner_qualifier ?inner_predicate ~inner_table
      ~outer_key_column ~inner_position outer] is the
-    [Plan.Physical.IndexedNestedLoopJoin] with those fields. Tests build the
+    [Plan.Physical.IndexedNestedLoopJoin] with those attributes. Tests build the
     node through this function, so that adding a field to it doesn't mean
     editing all of them. *)
 

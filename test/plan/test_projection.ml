@@ -51,7 +51,7 @@ let test_single_column_projection () =
   in
   Alcotest.(check row_list_testable) "five single-column rows" expected rows
 
-let test_multi_column_projection_in_field_order () =
+let test_multi_column_projection_in_attribute_order () =
   let rows =
     project_users [ row_column_reference "name"; row_column_reference "email" ]
   in
@@ -82,7 +82,7 @@ let test_projection_reorders_columns () =
   Alcotest.(check row_list_testable) "rows in requested order" expected rows
 
 let test_projection_of_non_leading_column () =
-  (* "active" is at field index 3. A miscached position would pull the wrong
+  (* "active" is at attribute index 3. A miscached position would pull the wrong
      row element. *)
   let rows = project_users [ row_column_reference "active" ] in
   let expected =
@@ -115,28 +115,32 @@ let test_projection_accepts_qualified_column () =
   Alcotest.(check row_list_testable)
     "qualified projection yields the same rows" expected rows
 
-let test_projected_kind_has_requested_fields () =
+let test_projected_kind_has_requested_attributes () =
   let projected_kind =
     projected_users_kind
       [ row_column_reference "email"; row_column_reference "id" ]
   in
-  let field_names =
-    List.map (fun (field : Row.field) -> field.name) projected_kind.row_kind
+  let attribute_names =
+    List.map
+      (fun (attribute : Row.attribute) -> attribute.name)
+      projected_kind.row_kind
   in
   Alcotest.(check (list string))
-    "field names in requested order" [ "email"; "id" ] field_names;
-  let field_kinds =
-    List.map (fun (field : Row.field) -> field.kind) projected_kind.row_kind
+    "attribute names in requested order" [ "email"; "id" ] attribute_names;
+  let attribute_kinds =
+    List.map
+      (fun (attribute : Row.attribute) -> attribute.kind)
+      projected_kind.row_kind
   in
   Alcotest.(check bool)
-    "first field kind is String" true
-    (field_kinds = ([ String; Int64 ] : Scalar.kind list))
+    "first attribute kind is String" true
+    (attribute_kinds = ([ String; Int64 ] : Scalar.kind list))
 
 let test_projected_kind_preserves_qualifiers () =
   let projected_kind = projected_users_kind [ row_column_reference "name" ] in
   let qualifiers =
     List.map
-      (fun (field : Row.field) -> field.qualifier)
+      (fun (attribute : Row.attribute) -> attribute.qualifier)
       projected_kind.row_kind
   in
   Alcotest.(check (list (option string)))
@@ -173,10 +177,11 @@ let test_renames_an_attribute_keeping_its_qualifier () =
     Projection.result_kind users_kind [ renamed "name" "full_name" ]
   in
   Alcotest.(check (list (pair (option string) string)))
-    "renamed field"
+    "renamed attribute"
     [ (Some "users", "full_name") ]
     (List.map
-       (fun (field : Row.field) -> (field.qualifier, field.name))
+       (fun (attribute : Row.attribute) ->
+         (attribute.qualifier, attribute.name))
        projected_kind.row_kind)
 
 let test_renaming_the_key_attribute_renames_the_key () =
@@ -339,16 +344,16 @@ let () =
         [
           Alcotest.test_case "single column projection" `Quick
             test_single_column_projection;
-          Alcotest.test_case "multi-column projection in field order" `Quick
-            test_multi_column_projection_in_field_order;
+          Alcotest.test_case "multi-column projection in attribute order" `Quick
+            test_multi_column_projection_in_attribute_order;
           Alcotest.test_case "projection reorders columns" `Quick
             test_projection_reorders_columns;
           Alcotest.test_case "projection of non-leading column" `Quick
             test_projection_of_non_leading_column;
           Alcotest.test_case "qualified column projects the same as bare name"
             `Quick test_projection_accepts_qualified_column;
-          Alcotest.test_case "projected kind has requested fields" `Quick
-            test_projected_kind_has_requested_fields;
+          Alcotest.test_case "projected kind has requested attributes" `Quick
+            test_projected_kind_has_requested_attributes;
           Alcotest.test_case "projected kind preserves qualifiers" `Quick
             test_projected_kind_preserves_qualifiers;
           Alcotest.test_case "keeps the key when the key attribute is projected"

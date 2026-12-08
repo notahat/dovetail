@@ -87,16 +87,16 @@ let test_nested_loop_join_kind_preserves_qualifiers () =
     evaluate_against_fixture
       (nested_loop_join_plan users_join_orders_on_id_predicate)
   in
-  let qualified_field_names =
+  let qualified_attribute_names =
     List.map
-      (fun (field : Row.field) ->
-        match field.qualifier with
-        | Some qualifier -> qualifier ^ "." ^ field.name
-        | None -> field.name)
+      (fun (attribute : Row.attribute) ->
+        match attribute.qualifier with
+        | Some qualifier -> qualifier ^ "." ^ attribute.name
+        | None -> attribute.name)
       kind.row_kind
   in
   Alcotest.(check (list string))
-    "fields are users.* followed by orders.*"
+    "attributes are users.* followed by orders.*"
     [
       "users.id";
       "users.name";
@@ -107,7 +107,7 @@ let test_nested_loop_join_kind_preserves_qualifiers () =
       "orders.description";
       "orders.amount";
     ]
-    qualified_field_names;
+    qualified_attribute_names;
   Alcotest.(check int)
     "no refinements for derived relations" 0
     (List.length kind.refinements)

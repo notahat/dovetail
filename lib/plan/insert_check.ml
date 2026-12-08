@@ -9,7 +9,7 @@ let symmetric_difference ~expected ~actual =
   let extra = List.filter (fun name -> not (List.mem name expected)) actual in
   (missing, extra)
 
-(* Check that no two of [source_row_kind]'s fields share a bare name, since
+(* Check that no two of [source_row_kind]'s attributes share a bare name, since
    insert matches columns by bare name. Emits one [Insert_repeated_column]
    per repeated name. *)
 let check_repeated_columns ~table_name ~(source_row_kind : Row.kind) :
@@ -25,10 +25,12 @@ let check_repeated_columns ~table_name ~(source_row_kind : Row.kind) :
 let check_columns ~table_name ~(target_kind : Relation.kind)
     ~(source_row_kind : Row.kind) : Typecheck_error.t list =
   let target_column_names =
-    List.map (fun (field : Row.field) -> field.name) target_kind.row_kind
+    List.map
+      (fun (attribute : Row.attribute) -> attribute.name)
+      target_kind.row_kind
   in
   let source_column_names =
-    List.map (fun (field : Row.field) -> field.name) source_row_kind
+    List.map (fun (attribute : Row.attribute) -> attribute.name) source_row_kind
   in
   let missing, extra =
     symmetric_difference ~expected:target_column_names
@@ -62,17 +64,18 @@ let check_supplied ~table_name ~column ~expected supplied =
    mismatching column, in source row-order.
 
    Precondition: column names have already agreed via [check_columns], so
-   every source field has a matching target field. *)
+   every source attribute has a matching target attribute. *)
 let check_value_kinds ~table_name ~(target_kind : Relation.kind)
     (supplied : (string * supplied) list) : Typecheck_error.t list =
   List.filter_map
     (fun (column, supplied) ->
-      let target_field =
+      let target_attribute =
         List.find
-          (fun (field : Row.field) -> field.name = column)
+          (fun (attribute : Row.attribute) -> attribute.name = column)
           target_kind.row_kind
       in
-      check_supplied ~table_name ~column ~expected:target_field.kind supplied)
+      check_supplied ~table_name ~column ~expected:target_attribute.kind
+        supplied)
     supplied
 
 (* Errors from matching [source_row_kind] against [target_kind] by bare
@@ -98,15 +101,15 @@ let check ~(catalog : Catalog.kind) ~table ~(source : Logical.t)
       let check_source_row_kind (source_row_kind : Row.kind) =
         let supplied =
           match source with
-          | Row_literal { fields } ->
+          | Row_literal { attribute_values } ->
               List.map
                 (fun ((reference : Row.column_reference), value) ->
                   (reference.name, Value value))
-                fields
+                attribute_values
           | _ ->
               List.map
-                (fun (field : Row.field) ->
-                  (field.name, Values_of_kind field.kind))
+                (fun (attribute : Row.attribute) ->
+                  (attribute.name, Values_of_kind attribute.kind))
                 source_row_kind
         in
         check_source_columns ~table_name:table ~target_kind ~source_row_kind

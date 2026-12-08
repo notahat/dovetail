@@ -25,10 +25,13 @@ let check_shared_columns ~operator ~left_row_kind ~right_row_kind =
     List.filter (Plan_kind.has_same_column left_row_kind) right_row_kind
   with
   | [] -> []
-  | shared_fields ->
+  | shared_attributes ->
       [
         Cross_product_shared_columns
-          { operator; columns = List.map Row.format_field_name shared_fields };
+          {
+            operator;
+            columns = List.map Row.format_attribute_name shared_attributes;
+          };
       ]
 
 (* An ordering error when [comparison_operator] orders and one of [kinds]
@@ -149,16 +152,16 @@ let check_duplicate_columns ~operator (result_row_kind : Row.kind) : error list
   List.map
     (fun column_reference ->
       Projection_repeated_column { operator; column_reference })
-    (Repeats.find (List.map Row.reference_of_field result_row_kind))
+    (Repeats.find (List.map Row.reference_of_attribute result_row_kind))
 
 (* For each column reference [references] holds, emit an [Unresolved_column]
-   error when it does not resolve to exactly one field of [row_kind].
+   error when it does not resolve to exactly one attribute of [row_kind].
    [operator] becomes the error's user-facing prefix. Used for the bare
    column-reference lists projections carry. *)
 let check_column_references ~operator ~row_kind references : error list =
   List.filter_map
     (fun reference ->
-      match Row.find_field row_kind reference with
+      match Row.find_attribute row_kind reference with
       | Ok _ -> None
       | Error _ ->
           Some
@@ -205,7 +208,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
   (* A row literal as an insert's source is checked by [Insert_check], which
      gives a [none] the table's kind, so reaching here means nothing gives it
      one. *)
-  | Row_literal { fields } ->
+  | Row_literal { attribute_values } ->
       List.filter_map
         (fun ((reference : Row.column_reference), value) ->
           match (value : Scalar.value) with
@@ -214,7 +217,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
                 (Row_literal_none_needs_a_type
                    { column = Row.format_column_reference reference })
           | Int64 _ | String _ | Bool _ -> None)
-        fields
+        attribute_values
   | Relation_type_literal _ | Row_type_literal _ | Tables -> []
   (* Evaluation reads a whole query that is an expression outside any row,
      so no names are in scope. *)
@@ -252,7 +255,7 @@ let rec collect_errors ~(catalog : Catalog.kind) ~enclosing (plan : Logical.t) :
       source_errors @ existing_table_errors @ create_errors
   | Requalify { input; qualifier } ->
       let input_errors = collect_errors ~catalog ~enclosing input in
-      (* Every field takes the same qualifier, so two fields collide exactly
+      (* Every attribute takes the same qualifier, so two attributes collide exactly
          when they share a bare name. *)
       let repeated_column_errors row_kind =
         List.map

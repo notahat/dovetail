@@ -47,13 +47,13 @@ let test_index_lookup_preserves_table_kind () =
     "primary key carried through" [ "users.id" ]
     (List.map Row.format_column_reference
        (Relation.primary_key_references kind));
-  let field_names =
-    List.map (fun (field : Row.field) -> field.name) kind.row_kind
+  let attribute_names =
+    List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind
   in
   Alcotest.(check (list string))
-    "fields in declaration order"
+    "attributes in declaration order"
     [ "id"; "name"; "email"; "active" ]
-    field_names
+    attribute_names
 
 let () =
   Alcotest.run "eval_index_lookup"

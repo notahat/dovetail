@@ -18,8 +18,8 @@
     - A literal is an int64, with an optional leading minus sign, [true],
       [false], [none], or a double-quoted string. The only escapes in a string are a
       backslash before a double quote or before another backslash.
-    - A row is one or more comma-separated fields in braces, as in
-      [{id: 1, users.name: "Alice"}]. A field is an attribute name, bare or
+    - A row is one or more comma-separated attribute values in braces, as in
+      [{id: 1, users.name: "Alice"}]. Each is an attribute name, bare or
       qualified, followed directly by a colon and then a literal. A row's values
       must be literals, not expressions.
     - A relation is one or more comma-separated rows in brackets, as in

@@ -11,11 +11,11 @@ let cell_text (value : Scalar.value) =
   | Scalar.Bool boolean -> if boolean then "true" else "false"
   | Scalar.None -> ""
 
-(* Pad [text] to [width] for a cell of the given field's kind: Int64, present
+(* Pad [text] to [width] for a cell of the given attribute's kind: Int64, present
    or optional, right-aligns, String and Bool left-align. *)
-let align (field : Row.field) width text =
+let align (attribute : Row.attribute) width text =
   let padding = String.make (width - Text.display_width text) ' ' in
-  match field.kind with
+  match attribute.kind with
   | Scalar.Int64 | Scalar.Optional Scalar.Int64 -> padding ^ text
   | Scalar.String | Scalar.Bool | Scalar.Optional _ -> text ^ padding
 
@@ -31,26 +31,27 @@ let center width text =
 let join_cells pieces =
   String.concat "|" (List.map (fun piece -> " " ^ piece ^ " ") pieces)
 
-(* Per-column layout: the field, its position in the row, and its display width
+(* Per-column layout: the attribute, its position in the row, and its display width
    -- the wider of the bare header name and the widest rendered cell. *)
 let column_layout row_kind rows =
   List.mapi
-    (fun index (field : Row.field) ->
+    (fun index (attribute : Row.attribute) ->
       let width =
         List.fold_left
           (fun widest row ->
             max widest (Text.display_width (cell_text row.(index))))
-          (Text.display_width field.name)
+          (Text.display_width attribute.name)
           rows
       in
-      (index, field, width))
+      (index, attribute, width))
     row_kind
 
 (* The header line: each column's bare name, centred in its width. *)
 let render_header layout =
   join_cells
     (List.map
-       (fun (_, (field : Row.field), width) -> center width field.name)
+       (fun (_, (attribute : Row.attribute), width) ->
+         center width attribute.name)
        layout)
 
 (* The dashed line under the header, with [+] where the column separators
@@ -63,7 +64,8 @@ let render_rule layout =
 let render_row layout row =
   join_cells
     (List.map
-       (fun (index, field, width) -> align field width (cell_text row.(index)))
+       (fun (index, attribute, width) ->
+         align attribute width (cell_text row.(index)))
        layout)
 
 (* The row-count line psql ends a result with, singular for one row. *)

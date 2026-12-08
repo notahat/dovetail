@@ -105,26 +105,27 @@ let rec check_for_repeated_attributes ~context
       check_for_repeated_attributes ~context rest
 
 (* Fails, naming [context], on an attribute that appears twice in a row's
-   [fields]. *)
-let check_row_for_repeated_attributes ~context (fields : Ast.field list) =
-  check_for_repeated_attributes ~context (List.map fst fields)
+   [attribute_values]. *)
+let check_row_for_repeated_attributes ~context
+    (attribute_values : Ast.attribute_value list) =
+  check_for_repeated_attributes ~context (List.map fst attribute_values)
 
-let lower_row fields : Plan.Logical.t =
-  check_row_for_repeated_attributes ~context:"row literal" fields;
-  Row_literal { fields }
+let lower_row attribute_values : Plan.Logical.t =
+  check_row_for_repeated_attributes ~context:"row literal" attribute_values;
+  Row_literal { attribute_values }
 
-(* [fields]' attributes in braces, as in [{id, users.name}]. *)
-let describe_attributes (fields : Ast.field list) =
+(* [attribute_values]' attributes in braces, as in [{id, users.name}]. *)
+let describe_attributes (attribute_values : Ast.attribute_value list) =
   let names =
     List.map
       (fun (attribute, _) -> Row.format_column_reference attribute)
-      fields
+      attribute_values
   in
   "{" ^ String.concat ", " names ^ "}"
 
 (* [row]'s values in the order of [first_row]'s attributes. Fails unless the
    two rows have the same attributes. Neither row may repeat an attribute. *)
-let values_in_order_of ~first_row (row : Ast.field list) =
+let values_in_order_of ~first_row (row : Ast.attribute_value list) =
   let has_attribute_of_first_row (attribute, _) =
     List.mem_assoc attribute row
   in
@@ -139,8 +140,9 @@ let values_in_order_of ~first_row (row : Ast.field list) =
          (describe_attributes row));
   List.map (fun (attribute, _) -> List.assoc attribute row) first_row
 
-(* The field of a relation literal's type for [attribute], of type [kind]. *)
-let heading_field (attribute : Row.column_reference) kind : Row.field =
+(* The attribute of a relation literal's type for [attribute], of type [kind]. *)
+let attribute_with_kind (attribute : Row.column_reference) kind : Row.attribute
+    =
   { qualifier = attribute.qualifier; name = attribute.name; kind }
 
 (* The type a relation literal's column gets from its [values], one from
@@ -165,15 +167,16 @@ let column_values rows index = List.map (fun row -> List.nth row index) rows
    order. The relation has no key, since nothing marks one. Fails on rows
    with different attributes, a repeated attribute within a row, or an
    attribute whose every value is [none]. *)
-let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
+let lower_relation_literal (rows : Ast.attribute_value list list) :
+    Plan.Logical.t =
   List.iter (check_row_for_repeated_attributes ~context:"relation literal") rows;
   match rows with
   | [] -> assert false (* the parser requires at least one row *)
   | first_row :: _ ->
       let ordered_rows = List.map (values_in_order_of ~first_row) rows in
-      let field index ((attribute : Row.column_reference), _) =
+      let attribute_of_entry index ((attribute : Row.column_reference), _) =
         match column_kind_of_values (column_values ordered_rows index) with
-        | Some kind -> heading_field attribute kind
+        | Some kind -> attribute_with_kind attribute kind
         | None ->
             failwith
               (Printf.sprintf
@@ -183,7 +186,11 @@ let lower_relation_literal (rows : Ast.field list list) : Plan.Logical.t =
       in
       Relation_literal
         {
-          kind = { row_kind = List.mapi field first_row; refinements = [] };
+          kind =
+            {
+              row_kind = List.mapi attribute_of_entry first_row;
+              refinements = [];
+            };
           rows = ordered_rows;
         }
 
@@ -197,12 +204,12 @@ let key_refinements (key_attributes : Row.column_reference list) :
     Relation.refinement list =
   match key_attributes with [] -> [] | _ -> [ Primary_key key_attributes ]
 
-(* The field of a positional relation literal's type for [heading_attribute],
+(* The attribute of a positional relation literal's type for [heading_attribute],
    the heading's [index]th. Its type is the declared one, or else the type
    its values in [rows] give, as {!column_kind_of_values} says. Fails when
    neither gives one: an empty relation with an untyped attribute, or one
    whose every value is [none]. *)
-let positional_heading_field ~rows index
+let positional_attribute_with_kind ~rows index
     (heading_attribute : Ast.heading_attribute) =
   let attribute_name =
     Row.format_column_reference heading_attribute.attribute
@@ -225,7 +232,7 @@ let positional_heading_field ~rows index
                   every value is none"
                  attribute_name))
   in
-  heading_field heading_attribute.attribute kind
+  attribute_with_kind heading_attribute.attribute kind
 
 (* The relation literal with [heading], [key] and positional [rows], which
    may be empty. Each attribute's type is the declared one, or else the one
@@ -255,27 +262,27 @@ let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
     {
       kind =
         {
-          row_kind = List.mapi (positional_heading_field ~rows) heading;
+          row_kind = List.mapi (positional_attribute_with_kind ~rows) heading;
           refinements = key_refinements key;
         };
       rows;
     }
 
-(* The fields of a type with [attribute_types]. Fails, naming [context], on
+(* The attribute_values of a type with [attribute_types]. Fails, naming [context], on
    a repeated attribute. *)
-let type_fields ~context (attribute_types : Ast.attribute_type list) =
+let type_attributes ~context (attribute_types : Ast.attribute_type list) =
   check_for_repeated_attributes ~context (List.map fst attribute_types);
   List.map
-    (fun (attribute, kind) -> heading_field attribute kind)
+    (fun (attribute, kind) -> attribute_with_kind attribute kind)
     attribute_types
 
 let lower_row_type attribute_types : Plan.Logical.t =
-  Row_type_literal (type_fields ~context:"row type" attribute_types)
+  Row_type_literal (type_attributes ~context:"row type" attribute_types)
 
 let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
   Relation_type_literal
     {
-      row_kind = type_fields ~context:"relation type" attribute_types;
+      row_kind = type_attributes ~context:"relation type" attribute_types;
       refinements = key_refinements key;
     }
 
@@ -369,7 +376,7 @@ and lower_relation ~context (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "exists" | "only"; _ } ->
       fail_expected ~context ~expected:"a relation" ast
   | Call { name; _ } -> failwith (Printf.sprintf "%s: no such function" name)
-  | Row fields -> lower_row fields
+  | Row attribute_values -> lower_row attribute_values
   | Relation rows -> lower_relation_literal rows
   | Positional_relation { heading; key; rows } ->
       lower_positional_relation heading ~key rows

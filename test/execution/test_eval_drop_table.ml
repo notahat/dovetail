@@ -21,7 +21,7 @@ let test_drop_table_removes_table_and_reports_dropped () =
              Alcotest.(check (list string))
                "result kind has one (dropped : string) column" [ "dropped" ]
                (List.map
-                  (fun (field : Row.field) -> field.name)
+                  (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
              Alcotest.(check row_list_testable)
                "result is a single (dropped = \"orders\") row"

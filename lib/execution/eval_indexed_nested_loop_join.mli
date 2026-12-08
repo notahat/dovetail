@@ -31,8 +31,9 @@ val evaluate :
     row; a rejected row or a miss drops the outer row. The predicate's names
     resolve in the inner row, then in the context's enclosing rows, never in the
     outer row. A rejected row still counts as a probe. [inner_qualifier]
-    replaces the qualifier of the inner's fields, for both the predicate and the
-    result, with the same precondition as {!Eval_requalify.requalify_row_kind}.
-    [inner_position] orders the combined fields: [`Left] inner-first, [`Right]
-    outer-first. [outer_key_column] must resolve to an [Int64] column of
-    [outer]'s rows, which [Plan.Translate] and [Plan.Typecheck] guarantee. *)
+    replaces the qualifier of the inner's attributes, for both the predicate and
+    the result, with the same precondition as
+    {!Eval_requalify.requalify_row_kind}. [inner_position] orders the combined
+    attributes: [`Left] inner-first, [`Right] outer-first. [outer_key_column]
+    must resolve to an [Int64] column of [outer]'s rows, which [Plan.Translate]
+    and [Plan.Typecheck] guarantee. *)

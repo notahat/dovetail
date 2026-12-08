@@ -45,12 +45,12 @@ type t =
   | CrossProduct of { left : t; right : t; written_as : string }
       (** [CrossProduct { left; right; _ }] is the cartesian product (×) of the
           two inputs: every (left, right) row pair. The result schema is
-          [left]'s fields followed by [right]'s, with qualifiers preserved. The
-          output has no key. *)
+          [left]'s attributes followed by [right]'s, with qualifiers preserved.
+          The output has no key. *)
   | Relation_literal of { kind : Relation.kind; rows : Scalar.value list list }
       (** [Relation_literal { kind; rows }] is a relation given directly by its
           contents, with the row kind declared up front. Each row in [rows] is a
-          list of values in the order of [kind.row_kind]'s fields. The empty
+          list of values in the order of [kind.row_kind]'s attributes. The empty
           form ([rows = []]) is valid because the kind is declared directly, not
           inferred from a first row. *)
   | Insert of { table : string; source : t }
@@ -60,11 +60,12 @@ type t =
           which is how the REPL knows to open a write transaction for any plan
           that contains it. *)
   | Requalify of { input : t; qualifier : string }
-      (** [Requalify { input; qualifier }] replaces the qualifier of every field
-          of [input]'s row kind with [qualifier]. [input] is either a relation
-          (yields a relation with the same rows under the new kind) or a row
-          (yields a row under the new kind). Two fields that share a bare name
-          would collide, which {!Typecheck} reports before the plan runs. *)
+      (** [Requalify { input; qualifier }] replaces the qualifier of every
+          attribute of [input]'s row kind with [qualifier]. [input] is either a
+          relation (yields a relation with the same rows under the new kind) or
+          a row (yields a row under the new kind). Two attributes that share a
+          bare name would collide, which {!Typecheck} reports before the plan
+          runs. *)
   | Type_op of { input : t }
       (** [Type_op { input }] yields [input]'s type rather than its value: a
           scalar kind for an [Expression], a row kind for a row literal
@@ -98,15 +99,17 @@ type t =
           runs. Reports [`Write] from {!required_access} (and recurses into
           [source]'s access). Yields a one-row relation whose one attribute,
           [created], holds [table_name]. *)
-  | Row_literal of { fields : (Row.column_reference * Scalar.value) list }
-      (** [Row_literal { fields }] is a pipeline whose source is a literal row,
-          with no scan or storage involved. [fields] carries the row's bindings
-          in source order; each entry pairs a column reference (qualified
-          [qualifier.name] or bare [name]) with its value. The parser rejects
-          duplicate qualified-name pairs, so the list is unique. Sits at a
-          pipeline's root only; the row's kind is derived eagerly from the
-          values' scalar kinds and the references' qualifiers. Reports [`Read]
-          from {!required_access}. *)
+  | Row_literal of {
+      attribute_values : (Row.column_reference * Scalar.value) list;
+    }
+      (** [Row_literal { attribute_values }] is a pipeline whose source is a
+          literal row, with no scan or storage involved. [attribute_values]
+          carries the row's bindings in source order; each entry pairs a column
+          reference (qualified [qualifier.name] or bare [name]) with its value.
+          The parser rejects duplicate qualified-name pairs, so the list is
+          unique. Sits at a pipeline's root only; the row's kind is derived
+          eagerly from the values' scalar kinds and the references' qualifiers.
+          Reports [`Read] from {!required_access}. *)
   | Relation_type_literal of Relation.kind
       (** [Relation_type_literal kind] is a pipeline whose source is the
           relation type [kind] itself, written as a literal, so it yields a type

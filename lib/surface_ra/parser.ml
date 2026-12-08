@@ -216,10 +216,10 @@ let all_or_first_error results =
   | Some message -> fail message
   | None -> return (List.filter_map Result.to_option results)
 
-(* [entries] as a row's fields, or a failure naming the first entry that
+(* [entries] as a row's attribute_values, or a failure naming the first entry that
    can't belong to a row. *)
-let row_fields entries =
-  let field entry =
+let row_attribute_values entries =
+  let attribute_value entry =
     match entry with
     | { is_key = true; _ } -> Error "a row can't have a key"
     | { annotation = Value value; attribute; _ } -> Ok (attribute, value)
@@ -228,7 +228,7 @@ let row_fields entries =
           (Printf.sprintf "expected a value for %s"
              (Row.format_column_reference attribute))
   in
-  all_or_first_error (List.map field entries)
+  all_or_first_error (List.map attribute_value entries)
 
 (* The attributes of [entries] marked [key], in the order written. *)
 let key_attributes entries =
@@ -307,7 +307,9 @@ let braced_value =
       positional_rows >>| fun rows ->
       Ast.Positional_relation { heading; key = key_attributes entries; rows }
   | _ when starts_with_a_type entries -> row_type entries
-  | _ -> row_fields entries >>| fun fields -> Ast.Row fields
+  | _ ->
+      row_attribute_values entries >>| fun attribute_values ->
+      Ast.Row attribute_values
 
 (* Something in brackets: a relation type, which is one typed heading, as in
    [[{id: int64 key}]], or a relation literal with one or more
@@ -316,10 +318,10 @@ let bracketed_value =
   char '[' *> commit *> Lexical.whitespace *> braces >>= fun first_entries ->
   (if starts_with_a_type first_entries then relation_type first_entries
    else
-     row_fields first_entries >>= fun first_row ->
+     row_attribute_values first_entries >>= fun first_row ->
      many
        (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
-      *> (braces >>= row_fields))
+       *> (braces >>= row_attribute_values))
      >>| fun rest -> Ast.Relation (first_row :: rest))
   <* Lexical.whitespace <* Lexical.expect ']'
 

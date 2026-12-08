@@ -38,10 +38,10 @@ type t =
           [value] is missing. *)
   | Call of { name : string; arguments : argument list }
       (** A function call, such as [cross(users, orders)]. *)
-  | Row of field list
+  | Row of attribute_value list
       (** A row literal, such as [{id: 1, name: "Alice"}]: one or more
           attributes, each with a constant value, in the order written. *)
-  | Relation of field list list
+  | Relation of attribute_value list list
       (** A relation literal with named rows, such as [[{id: 1}, {id: 2}]]: one
           or more rows, in the order written. *)
   | Positional_relation of {
@@ -73,7 +73,7 @@ and argument = { label : string option; value : t }
 (** One argument of a call. [label] is [Some "on"] for a named argument written
     [on: value], and [None] for a positional one. *)
 
-and field = Row.column_reference * Scalar.value
+and attribute_value = Row.column_reference * Scalar.value
 (** One attribute of a row literal, with its value. *)
 
 and attribute_type = Row.column_reference * Scalar.kind

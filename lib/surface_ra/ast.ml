@@ -15,8 +15,8 @@ type t =
   | In of { value : t; subquery : t }
   | Default of { value : t; default : t }
   | Call of { name : string; arguments : argument list }
-  | Row of field list
-  | Relation of field list list
+  | Row of attribute_value list
+  | Relation of attribute_value list list
   | Positional_relation of {
       heading : heading_attribute list;
       key : Row.column_reference list;
@@ -30,7 +30,7 @@ type t =
   | As of { value : t; name : string }
 
 and argument = { label : string option; value : t }
-and field = Row.column_reference * Scalar.value
+and attribute_value = Row.column_reference * Scalar.value
 and attribute_type = Row.column_reference * Scalar.kind
 
 and heading_attribute = {

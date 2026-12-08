@@ -10,14 +10,14 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Build a [Relation.kind] mirroring the source row's columns: each field's
+(* Build a [Relation.kind] mirroring the source row's columns: each attribute's
    scalar kind comes from the value's runtime constructor, matching what
    Lower produces for a typed relation literal. *)
 let kind_from_pairs pairs : Relation.kind =
   {
     row_kind =
       List.map
-        (fun (name, value) : Row.field ->
+        (fun (name, value) : Row.attribute ->
           { name; kind = Scalar.kind_of value; qualifier = None })
         pairs;
     refinements = [];
@@ -25,14 +25,14 @@ let kind_from_pairs pairs : Relation.kind =
 
 (* Build a [Physical.Insert] whose source is a single-row [Relation_literal]
    with the same target schema as [insert_mutation], but with [qualifier]
-   stamped onto each source field. Lets a test check that the sink matches
+   stamped onto each source attribute. Lets a test check that the sink matches
    columns by bare name without going through a scan or a join. *)
 let insert_mutation_qualified ~table ~qualifier ~pairs : Plan.Physical.t =
   let kind : Relation.kind =
     {
       row_kind =
         List.map
-          (fun (name, value) : Row.field ->
+          (fun (name, value) : Row.attribute ->
             { name; kind = Scalar.kind_of value; qualifier = Some qualifier })
           pairs;
       refinements = [];
@@ -50,7 +50,7 @@ let insert_mutation_multi ~table ~column_kinds ~rows : Plan.Physical.t =
     {
       row_kind =
         List.map
-          (fun (name, scalar_kind) : Row.field ->
+          (fun (name, scalar_kind) : Row.attribute ->
             { name; kind = scalar_kind; qualifier = None })
           column_kinds;
       refinements = [];
@@ -86,7 +86,7 @@ let test_insert_writes_row_and_reports_one_affected () =
              Alcotest.(check (list string))
                "result kind has one insert_count column" [ "insert_count" ]
                (List.map
-                  (fun (field : Row.field) -> field.name)
+                  (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
              Alcotest.(check row_list_testable)
                "result has a single (insert_count = 1) row"
@@ -210,7 +210,7 @@ let test_insert_writes_a_qualified_source_by_bare_name () =
 
 let test_insert_writes_a_row_source () =
   with_fixture_environment @@ fun environment ->
-  let field name value : Row.column_reference * Scalar.value =
+  let attribute name value : Row.column_reference * Scalar.value =
     ({ qualifier = None; name }, value)
   in
   let mutation : Plan.Physical.t =
@@ -220,12 +220,12 @@ let test_insert_writes_a_row_source () =
         source =
           Row_literal
             {
-              fields =
+              attribute_values =
                 [
-                  field "amount" (Scalar.Int64 9L);
-                  field "id" (Scalar.Int64 9L);
-                  field "user_id" (Scalar.Int64 1L);
-                  field "description" (Scalar.String "Pretzel");
+                  attribute "amount" (Scalar.Int64 9L);
+                  attribute "id" (Scalar.Int64 9L);
+                  attribute "user_id" (Scalar.Int64 1L);
+                  attribute "description" (Scalar.String "Pretzel");
                 ];
             };
       }

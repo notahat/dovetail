@@ -14,7 +14,7 @@ let test_tables_streams_table_names () =
         (expect_relation (fun relation ->
              let column_names =
                List.map
-                 (fun (field : Row.field) -> field.name)
+                 (fun (attribute : Row.attribute) -> attribute.name)
                  relation.kind.row_kind
              in
              Alcotest.(check (list string))

@@ -16,7 +16,9 @@ let merge_restrict ~predicate ~written_as (input : Logical.t) : Logical.t =
    that a conjunct can take with it: one side's for a cross product, or the
    result's for a project or an [as]. *)
 let partition_movable (row_kind : Row.kind) conjuncts =
-  let is_in_row reference = Result.is_ok (Row.find_field row_kind reference) in
+  let is_in_row reference =
+    Result.is_ok (Row.find_attribute row_kind reference)
+  in
   let can_move conjunct =
     let columns = Expression.columns conjunct in
     columns <> []
@@ -68,7 +70,8 @@ let rec restrict ~catalog ~predicate ~written_as (input : Logical.t) : Logical.t
     ->
       let input_kind = Plan_kind.derive_relation ~catalog input in
       restrict_renaming ~catalog ~predicate ~written_as
-        ~references_below:(List.map Row.reference_of_field input_kind.row_kind)
+        ~references_below:
+          (List.map Row.reference_of_attribute input_kind.row_kind)
         ~rebuild:(fun input -> Logical.Requalify { input; qualifier })
         input
   | restricted -> restricted
@@ -114,8 +117,8 @@ and restrict_renaming ~catalog ~predicate ~written_as ~references_below ~rebuild
     partition_movable row_kind (Expression.flatten_conjunction predicate)
   in
   let reference_below reference =
-    match Row.find_field row_kind reference with
-    | Ok (position, _field) -> List.nth references_below position
+    match Row.find_attribute row_kind reference with
+    | Ok (position, _attribute) -> List.nth references_below position
     (* [partition_movable] only moves conjuncts whose columns are all found. *)
     | Error _ -> assert false
   in

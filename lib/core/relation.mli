@@ -19,10 +19,10 @@
     primary key is represented.
 
     Each reference in a [Primary_key] has exactly the qualifier and name of one
-    of the relation's fields. A bare reference names a field with no qualifier,
-    rather than any field with that name, so a key is never ambiguous when
-    fields share a bare name. Anything that changes a field's qualifier or name
-    must change the key to match. *)
+    of the relation's attributes. A bare reference names an attribute with no
+    qualifier, rather than any attribute with that name, so a key is never
+    ambiguous when attributes share a bare name. Anything that changes an
+    attribute's qualifier or name must change the key to match. *)
 type refinement = Primary_key of Row.column_reference list
 
 type kind = { row_kind : Row.kind; refinements : refinement list }
@@ -46,18 +46,19 @@ val primary_key_references : kind -> Row.column_reference list
     [Primary_key] refinement is present. Unlike {!primary_key_fields}, it
     doesn't need the columns to exist. *)
 
-val primary_key_fields : kind -> (int * Row.field) list
-(** [primary_key_fields kind] returns the fields that make up [kind]'s primary
-    key, in declared order, each with its zero-based position in the row. Empty
-    when [kind] has no key.
+val primary_key_fields : kind -> (int * Row.attribute) list
+(** [primary_key_fields kind] returns the attributes that make up [kind]'s
+    primary key, in declared order, each with its zero-based position in the
+    row. Empty when [kind] has no key.
 
-    Pre: every key column is one of [kind]'s fields, which typechecking a plan
-    guarantees. A violation fails with [assert false]. *)
+    Pre: every key column is one of [kind]'s attributes, which typechecking a
+    plan guarantees. A violation fails with [assert false]. *)
 
 val requalify_kind : qualifier:string -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier kind] returns [kind] with every qualifier, in its
-    fields and its key alike, replaced by [qualifier]. Returns [Error message]
-    if two fields share a bare name, as {!Row.requalify_kind} does. *)
+    attributes and its key alike, replaced by [qualifier]. Returns
+    [Error message] if two attributes share a bare name, as
+    {!Row.requalify_kind} does. *)
 
 val concatenated_kind : Row.kind -> Row.kind -> kind
 (** [concatenated_kind left right] is the kind of a relation whose rows are a
@@ -69,8 +70,8 @@ val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(primary_key_values, non_primary_key_values)],
     where [primary_key_values] are the values at the primary-key columns (in
     primary-key order) and [non_primary_key_values] are the values at the
-    remaining columns (in field order). Raises [Invalid_argument] if [row] does
-    not have the right length for [kind]. *)
+    remaining columns (in attribute order). Raises [Invalid_argument] if [row]
+    does not have the right length for [kind]. *)
 
 val assemble_row :
   kind ->
@@ -79,5 +80,5 @@ val assemble_row :
   Row.value
 (** [assemble_row kind ~primary_key_values ~non_primary_key_values] is the
     inverse of {!split_row}: it interleaves the two value lists according to the
-    kind's primary key to produce a row in field order. Raises
+    kind's primary key to produce a row in attribute order. Raises
     [Invalid_argument] if either list has the wrong length. *)

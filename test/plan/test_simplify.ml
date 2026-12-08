@@ -7,12 +7,13 @@ open Dovetail_core
 let logical_testable : Logical.t Alcotest.testable =
   Alcotest.testable Logical.format ( = )
 
-(* A table's kind, with a field for each of [columns]. *)
+(* A table's kind, with an attribute for each of [columns]. *)
 let table_kind table columns : Relation.kind =
   {
     row_kind =
       List.map
-        (fun (name, kind) : Row.field -> { name; kind; qualifier = Some table })
+        (fun (name, kind) : Row.attribute ->
+          { name; kind; qualifier = Some table })
         columns;
     refinements = [];
   }
@@ -386,7 +387,7 @@ let test_moves_a_conjunct_to_just_above_a_renamed_table () =
     ~from:(managers |> rename "u" |> restrict (column "u" "active"))
     ~expected:(managers |> restrict (column "managers" "active") |> rename "u")
 
-let test_uses_a_bare_name_below_an_as_for_a_field_without_a_qualifier () =
+let test_uses_a_bare_name_below_an_as_for_an_attribute_without_a_qualifier () =
   let literal : Logical.t =
     Relation_literal
       {
@@ -580,8 +581,8 @@ let () =
           Alcotest.test_case "moves a conjunct to just above a renamed table"
             `Quick test_moves_a_conjunct_to_just_above_a_renamed_table;
           Alcotest.test_case
-            "uses a bare name below for a field without a qualifier" `Quick
-            test_uses_a_bare_name_below_an_as_for_a_field_without_a_qualifier;
+            "uses a bare name below for an attribute without a qualifier" `Quick
+            test_uses_a_bare_name_below_an_as_for_an_attribute_without_a_qualifier;
           Alcotest.test_case
             "does not move a conjunct below a renamed table's as" `Quick
             test_does_not_move_a_conjunct_below_a_renamed_table's_as;

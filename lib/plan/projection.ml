@@ -11,9 +11,9 @@ let entries_of_references references =
   List.map (fun item -> Item item) (of_references references)
 
 (* The attributes of [row_kind] with [qualifier], in order. *)
-let fields_with_qualifier (row_kind : Row.kind) qualifier =
+let attributes_with_qualifier (row_kind : Row.kind) qualifier =
   List.filter
-    (fun (field : Row.field) -> field.qualifier = Some qualifier)
+    (fun (attribute : Row.attribute) -> attribute.qualifier = Some qualifier)
     row_kind
 
 let expand input_row_kind entries =
@@ -22,8 +22,8 @@ let expand input_row_kind entries =
       | Item item -> [ item ]
       | Every_attribute_of qualifier ->
           of_references
-            (List.map Row.reference_of_field
-               (fields_with_qualifier input_row_kind qualifier)))
+            (List.map Row.reference_of_attribute
+               (attributes_with_qualifier input_row_kind qualifier)))
     entries
 
 let unmatched_qualifiers input_row_kind entries =
@@ -31,18 +31,18 @@ let unmatched_qualifiers input_row_kind entries =
     (function
       | Item _ -> None
       | Every_attribute_of qualifier -> (
-          match fields_with_qualifier input_row_kind qualifier with
+          match attributes_with_qualifier input_row_kind qualifier with
           | [] -> Some qualifier
           | _ :: _ -> None))
     entries
 
 let references projection = List.map (fun item -> item.attribute) projection
 
-(* Look up [reference] in [input_row_kind] and return its (position, field).
+(* Look up [reference] in [input_row_kind] and return its (position, attribute).
    Pre: [Plan.Typecheck] has validated [reference] -- the lookup never
    reaches the [Error] arm. *)
 let resolve_column input_row_kind reference =
-  match Row.find_field input_row_kind reference with
+  match Row.find_attribute input_row_kind reference with
   | Ok result -> result
   | Error _ -> assert false
 
@@ -65,23 +65,23 @@ let format_entries formatter entries =
   Format.pp_print_string formatter rendered
 
 (* One projected attribute: where it comes from in the input row, the input
-   field it comes from, and the field it becomes in the result. *)
+   attribute it comes from, and the attribute it becomes in the result. *)
 type resolved_item = {
   position : int;
-  input_field : Row.field;
-  output_field : Row.field;
+  input_attribute : Row.attribute;
+  output_attribute : Row.attribute;
 }
 
 let resolve_item input_row_kind item =
-  let position, (input_field : Row.field) =
+  let position, (input_attribute : Row.attribute) =
     resolve_column input_row_kind item.attribute
   in
-  let output_field =
+  let output_attribute =
     match item.new_name with
-    | None -> input_field
-    | Some new_name -> { input_field with name = new_name }
+    | None -> input_attribute
+    | Some new_name -> { input_attribute with name = new_name }
   in
-  { position; input_field; output_field }
+  { position; input_attribute; output_attribute }
 
 (* The input's key refinements that survive the projection [resolved], with
    each key attribute under the name it has in the result. A key survives when
@@ -91,8 +91,8 @@ let surviving_refinements (input_kind : Relation.kind) resolved =
   let result_reference key_reference =
     List.find_map
       (fun item ->
-        if Row.reference_of_field item.input_field = key_reference then
-          Some (Row.reference_of_field item.output_field)
+        if Row.reference_of_attribute item.input_attribute = key_reference then
+          Some (Row.reference_of_attribute item.output_attribute)
         else None)
       resolved
   in
@@ -107,7 +107,7 @@ let surviving_refinements (input_kind : Relation.kind) resolved =
 let result_kind (input_kind : Relation.kind) columns : Relation.kind =
   let resolved = List.map (resolve_item input_kind.row_kind) columns in
   {
-    row_kind = List.map (fun item -> item.output_field) resolved;
+    row_kind = List.map (fun item -> item.output_attribute) resolved;
     refinements = surviving_refinements input_kind resolved;
   }
 

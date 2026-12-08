@@ -150,7 +150,8 @@ let test_indexed_nested_loop_join_left_puts_inner_first () =
     { row_kind = users_kind.row_kind @ orders_kind.row_kind; refinements = [] }
   in
   Alcotest.(check relation_kind_testable)
-    "inner_position=`Left places the inner's fields before the outer's" expected
+    "inner_position=`Left places the inner's attributes before the outer's"
+    expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_indexed_nested_loop_join_right_puts_outer_first () =
@@ -165,7 +166,7 @@ let test_indexed_nested_loop_join_right_puts_outer_first () =
     { row_kind = orders_kind.row_kind @ users_kind.row_kind; refinements = [] }
   in
   Alcotest.(check relation_kind_testable)
-    "inner_position=`Right places the outer's fields before the inner's"
+    "inner_position=`Right places the outer's attributes before the inner's"
     expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
@@ -177,7 +178,9 @@ let test_indexed_nested_loop_join_renames_only_the_inner () =
       ~inner_position:`Right
       (FullScan { table = "orders" })
   in
-  let rename (field : Row.field) = { field with qualifier = Some "u" } in
+  let rename (attribute : Row.attribute) =
+    { attribute with qualifier = Some "u" }
+  in
   let expected : Relation.kind =
     {
       row_kind = orders_kind.row_kind @ List.map rename users_kind.row_kind;
@@ -185,7 +188,7 @@ let test_indexed_nested_loop_join_renames_only_the_inner () =
     }
   in
   Alcotest.(check relation_kind_testable)
-    "the inner's fields have the new qualifier" expected
+    "the inner's attributes have the new qualifier" expected
     (Physical.kind_of ~catalog:fixture_catalog plan)
 
 let test_relation_literal_returns_declared_kind () =
@@ -296,8 +299,8 @@ let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   let plan : Physical.t =
     Requalify { input = FullScan { table = "users" }; qualifier = "u" }
   in
-  let requalify (field : Dovetail_core.Row.field) =
-    { field with qualifier = Some "u" }
+  let requalify (attribute : Dovetail_core.Row.attribute) =
+    { attribute with qualifier = Some "u" }
   in
   let expected : Relation.kind =
     {
@@ -365,7 +368,8 @@ let test_row_literal_invariant_violation_raises () =
   let plan : Physical.t =
     Row_literal
       {
-        fields = [ (row_column_reference "id", Dovetail_core.Scalar.Int64 1L) ];
+        attribute_values =
+          [ (row_column_reference "id", Dovetail_core.Scalar.Int64 1L) ];
       }
   in
   match Physical.kind_of ~catalog:fixture_catalog plan with

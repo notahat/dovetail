@@ -7,7 +7,7 @@ let read_every_row (source_relation : _ Relation.t) =
     value = List.to_seq (List.of_seq source_relation.value);
   }
 
-(* For each target field, find the position in [source_row_kind] of the field
+(* For each target attribute, find the position in [source_row_kind] of the attribute
    with the same bare name, which supplies its value. [Plan.Typecheck]
    rejects an insert whose source is missing a target column or repeats a
    bare name, so the missing arm is an upstream-invariant violation by the
@@ -15,20 +15,20 @@ let read_every_row (source_relation : _ Relation.t) =
 let build_source_to_target_position_map ~source_row_kind
     ~(target_kind : Relation.kind) =
   List.map
-    (fun (target_field : Row.field) ->
+    (fun (target_attribute : Row.attribute) ->
       match
-        Row.find_field source_row_kind
-          { qualifier = None; name = target_field.name }
+        Row.find_attribute source_row_kind
+          { qualifier = None; name = target_attribute.name }
       with
-      | Ok (position, _source_field) -> position
+      | Ok (position, _source_attribute) -> position
       (* Typecheck has rejected an Insert whose source is missing a target
          column before Eval runs. *)
       | Error _ -> assert false)
     target_kind.row_kind
 
-(* Reorder [source_row] into a row matching [target_kind]'s field order, by
-   indexing through [position_map]. The map has one entry per target field, in
-   target order, giving the source position for that field's value. *)
+(* Reorder [source_row] into a row matching [target_kind]'s attribute order, by
+   indexing through [position_map]. The map has one entry per target attribute, in
+   target order, giving the source position for that attribute's value. *)
 let project_to_target_order ~position_map source_row =
   Array.of_list
     (List.map
@@ -36,11 +36,11 @@ let project_to_target_order ~position_map source_row =
        position_map)
 
 (* Extract a human-readable string for the primary-key value of a row already
-   projected to [target_kind]'s field order. Used only to build the
+   projected to [target_kind]'s attribute order. Used only to build the
    PK-collision error message. *)
 let primary_key_value_text (target_kind : Relation.kind) target_row =
   match Relation.primary_key_fields target_kind with
-  | [ (position, _field) ] -> Scalar.to_string target_row.(position)
+  | [ (position, _attribute) ] -> Scalar.to_string target_row.(position)
   (* TODO(composite-pk): render multi-column PKs once they are supported.
      [Row_codec] refuses to create a table without a single-column key. *)
   | _ -> assert false

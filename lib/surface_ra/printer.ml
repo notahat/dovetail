@@ -19,12 +19,12 @@ let scalar_literal : Scalar.value -> string = function
   | String text -> string_literal text
   | None -> "none"
 
-(* [field]'s name as it prints in a heading of [row_kind]: bare, unless
-   another field shares its bare name. *)
-let attribute_name row_kind (field : Row.field) =
-  if List.mem field.name (Row.repeated_bare_names row_kind) then
-    Row.format_field_name field
-  else field.name
+(* [attribute]'s name as it prints in a heading of [row_kind]: bare, unless
+   another attribute shares its bare name. *)
+let attribute_name row_kind (attribute : Row.attribute) =
+  if List.mem attribute.name (Row.repeated_bare_names row_kind) then
+    Row.format_attribute_name attribute
+  else attribute.name
 
 let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
 
@@ -38,15 +38,15 @@ let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
    TODO(composite-pk): every attribute of a composite key is marked, which
    reads as several keys. The design has no syntax for a composite key. *)
 let heading ~is_typed ~key row_kind =
-  let entry (field : Row.field) =
-    let name = attribute_name row_kind field in
+  let entry (attribute : Row.attribute) =
+    let name = attribute_name row_kind attribute in
     let typed =
-      match field.kind with
-      | Optional _ -> name ^ ": " ^ Scalar.kind_to_string field.kind
-      | _ when is_typed -> name ^ ": " ^ Scalar.kind_to_string field.kind
+      match attribute.kind with
+      | Optional _ -> name ^ ": " ^ Scalar.kind_to_string attribute.kind
+      | _ when is_typed -> name ^ ": " ^ Scalar.kind_to_string attribute.kind
       | _ -> name
     in
-    if List.mem (Row.reference_of_field field) key then typed ^ " key"
+    if List.mem (Row.reference_of_attribute attribute) key then typed ^ " key"
     else typed
   in
   in_braces (List.map entry row_kind)
@@ -59,8 +59,8 @@ let row_type_literal row_kind = heading ~is_typed:true ~key:[] row_kind
 
 (* [row] as a row literal, naming each value's attribute. *)
 let row_literal (row : Row.t) =
-  let entry field value =
-    attribute_name row.kind field ^ ": " ^ scalar_literal value
+  let entry attribute value =
+    attribute_name row.kind attribute ^ ": " ^ scalar_literal value
   in
   in_braces (List.map2 entry row.kind (Array.to_list row.value))
 

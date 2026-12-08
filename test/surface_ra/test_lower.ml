@@ -544,7 +544,7 @@ let test_rejects_drop_with_two_arguments () =
     (call "drop" [ positional users; positional orders ])
 
 let test_lowers_a_row_to_a_row_literal () =
-  let fields :
+  let attribute_values :
       (Dovetail_core.Row.column_reference * Dovetail_core.Scalar.value) list =
     [
       ({ qualifier = None; name = "id" }, Int64 1L);
@@ -552,8 +552,8 @@ let test_lowers_a_row_to_a_row_literal () =
     ]
   in
   Alcotest.check logical_testable "{id: 1, users.name: \"Alice\"}"
-    (Row_literal { fields })
-    (Lower.lower (Row fields))
+    (Row_literal { attribute_values })
+    (Lower.lower (Row attribute_values))
 
 let test_rejects_a_row_with_a_repeated_attribute () =
   check_lowering_fails "repeated"
@@ -722,8 +722,8 @@ let test_uses_declared_types_and_infers_the_rest () =
       Alcotest.(check (list string))
         "attribute types" [ "string"; "string" ]
         (List.map
-           (fun (field : Dovetail_core.Row.field) ->
-             Dovetail_core.Scalar.kind_to_string field.kind)
+           (fun (attribute : Dovetail_core.Row.attribute) ->
+             Dovetail_core.Scalar.kind_to_string attribute.kind)
            kind.row_kind)
   | _ -> Alcotest.fail "expected a relation literal"
 
@@ -765,8 +765,8 @@ let lowered_types (ast : Ast.t) =
   match Lower.lower ast with
   | Relation_literal { kind; _ } ->
       List.map
-        (fun (field : Dovetail_core.Row.field) ->
-          Dovetail_core.Scalar.kind_to_string field.kind)
+        (fun (attribute : Dovetail_core.Row.attribute) ->
+          Dovetail_core.Scalar.kind_to_string attribute.kind)
         kind.row_kind
   | _ -> Alcotest.fail "expected a relation literal"
 

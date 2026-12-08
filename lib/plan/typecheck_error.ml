@@ -85,7 +85,7 @@ type t =
   | Relation_literal_repeated_key of {
       key : (Row.column_reference * Scalar.value) list;
     }
-  | Create_table_no_fields of { table_name : string }
+  | Create_table_no_attributes of { table_name : string }
   | Create_table_repeated_column of { table_name : string; column : string }
   | Create_table_no_key of { table_name : string }
   | Create_table_row_type_source of { table_name : string }
@@ -307,7 +307,7 @@ let render = function
       in
       Printf.sprintf "relation literal: more than one row has %s"
         (String.concat ", " (List.map describe_key_column key))
-  | Create_table_no_fields { table_name } ->
+  | Create_table_no_attributes { table_name } ->
       Printf.sprintf "create: %S: attribute list is empty" table_name
   | Create_table_repeated_column { table_name; column } ->
       Printf.sprintf

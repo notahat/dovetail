@@ -660,7 +660,7 @@ let test_bool_literal_then_type_yields_bool_kind () =
 (* Row literal source: end to end through every layer, producing a
    [Term.Row_value] (or a [Term.Row_kind] when followed by [| type]). *)
 
-let test_single_field_row_literal_yields_its_row () =
+let test_single_attribute_row_literal_yields_its_row () =
   let expected : Row.t =
     {
       kind = [ { name = "id"; kind = Int64; qualifier = None } ];
@@ -669,9 +669,9 @@ let test_single_field_row_literal_yields_its_row () =
   in
   with_query_row_value "{id: 1}" (fun row ->
       Alcotest.(check row_testable)
-        "{id: 1} yields the single-field row" expected row)
+        "{id: 1} yields the single-attribute row" expected row)
 
-let test_multi_field_row_literal_yields_its_row () =
+let test_multi_attribute_row_literal_yields_its_row () =
   let expected : Row.t =
     {
       kind =
@@ -684,7 +684,7 @@ let test_multi_field_row_literal_yields_its_row () =
   in
   with_query_row_value "{id: 1, name: \"alice\"}" (fun row ->
       Alcotest.(check row_testable)
-        "{id: 1, name: \"alice\"} yields the two-field row" expected row)
+        "{id: 1, name: \"alice\"} yields the two-attribute row" expected row)
 
 let test_row_literal_then_type_yields_row_kind () =
   let expected : Row.kind =
@@ -1015,10 +1015,10 @@ let () =
         ] );
       ( "row literal source",
         [
-          Alcotest.test_case "{id: 1} yields the single-field row" `Quick
-            test_single_field_row_literal_yields_its_row;
-          Alcotest.test_case "{id: 1, name: ...} yields the two-field row"
-            `Quick test_multi_field_row_literal_yields_its_row;
+          Alcotest.test_case "{id: 1} yields the single-attribute row" `Quick
+            test_single_attribute_row_literal_yields_its_row;
+          Alcotest.test_case "{id: 1, name: ...} yields the two-attribute row"
+            `Quick test_multi_attribute_row_literal_yields_its_row;
           Alcotest.test_case
             "{id: 1, name: ...} | type yields the matching row kind" `Quick
             test_row_literal_then_type_yields_row_kind;

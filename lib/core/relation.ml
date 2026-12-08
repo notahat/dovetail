@@ -33,28 +33,31 @@ let requalify_kind ~qualifier (kind : kind) =
 let concatenated_kind left_row_kind right_row_kind =
   { row_kind = left_row_kind @ right_row_kind; refinements = [] }
 
-(* The field of [row_kind] that [reference] names exactly, with its
+(* The attribute of [row_kind] that [reference] names exactly, with its
    zero-based position. *)
-let find_primary_key_field (row_kind : Row.kind) reference =
+let find_primary_key_attribute (row_kind : Row.kind) reference =
   let rec find position = function
     | [] ->
-        (* Typecheck rejects a key that names a missing field. *)
+        (* Typecheck rejects a key that names a missing attribute. *)
         assert false
-    | field :: _ when Row.reference_of_field field = reference ->
-        (position, field)
+    | attribute :: _ when Row.reference_of_attribute attribute = reference ->
+        (position, attribute)
     | _ :: rest -> find (position + 1) rest
   in
   find 0 row_kind
 
 let primary_key_fields (kind : kind) =
-  List.map (find_primary_key_field kind.row_kind) (primary_key_references kind)
+  List.map
+    (find_primary_key_attribute kind.row_kind)
+    (primary_key_references kind)
 
 let split_row (kind : kind) row =
   let expected_length = List.length kind.row_kind in
   if Array.length row <> expected_length then
     invalid_arg
       (Printf.sprintf
-         "Relation.split_row: row has %d value(s) but kind declares %d field(s)"
+         "Relation.split_row: row has %d value(s) but kind declares %d \
+          attribute(s)"
          (Array.length row) expected_length);
   let primary_key_positions = List.map fst (primary_key_fields kind) in
   let primary_key_values =
@@ -88,11 +91,11 @@ let assemble_row (kind : kind) ~primary_key_values ~non_primary_key_values =
   let primary_key_values_by_position =
     List.combine primary_key_positions primary_key_values
   in
-  let field_count = List.length kind.row_kind in
+  let attribute_count = List.length kind.row_kind in
   (* The values from [position] on, taking each non-key one in turn from
      [non_primary_key_values]. *)
   let rec values_from position non_primary_key_values =
-    if position = field_count then []
+    if position = attribute_count then []
     else
       match
         ( List.assoc_opt position primary_key_values_by_position,
@@ -101,7 +104,7 @@ let assemble_row (kind : kind) ~primary_key_values ~non_primary_key_values =
       | Some value, _ ->
           value :: values_from (position + 1) non_primary_key_values
       | None, value :: rest -> value :: values_from (position + 1) rest
-      (* The length check above gives one value per non-key field. *)
+      (* The length check above gives one value per non-key attribute. *)
       | None, [] -> assert false
   in
   Array.of_list (values_from 0 non_primary_key_values)

@@ -8,9 +8,9 @@
 
     Derivation is best-effort and never fails. When a sub-plan has errors of its
     own (a scan of a missing table, a [project] of an unknown column or onto a
-    repeated attribute, a [Requalify] that would make two fields collide, a
+    repeated attribute, a [Requalify] that would make two attributes collide, a
     [CrossProduct] whose sides share columns), the derived kind is degraded but
-    well-shaped, with no two fields sharing a qualifier and name, so
+    well-shaped, with no two attributes sharing a qualifier and name, so
     {!Typecheck} can keep walking and report further errors below. Reporting the
     sub-plan's own errors is {!Typecheck}'s job, not this module's.
 
@@ -30,7 +30,7 @@ val derive : catalog:Catalog.kind -> Logical.t -> Term.kind
     errors. A scan of a table missing from [catalog] yields an empty relation
     kind, and a whole query that is an expression of unknown kind (see
     {!expression_kind}), or a bare [none], yields [Bool]. A row literal's [none]
-    field has a stand-in kind, as {!Row.kind_of_fields} says. *)
+    attribute has a stand-in kind, as {!Row.kind_of_attribute_values} says. *)
 
 val derive_relation : catalog:Catalog.kind -> Logical.t -> Relation.kind
 (** [derive_relation ~catalog plan] is [plan]'s relation kind, or the empty
@@ -75,6 +75,6 @@ val expression_kind :
     attribute's, with the subquery's kind derived against [catalog]. A [??]'s
     kind is its default's, or its left side's when the default is [none]. *)
 
-val has_same_column : Row.kind -> Row.field -> bool
-(** [has_same_column row_kind field] is whether [row_kind] has a column with
-    [field]'s qualifier and name. *)
+val has_same_column : Row.kind -> Row.attribute -> bool
+(** [has_same_column row_kind attribute] is whether [row_kind] has a column with
+    [attribute]'s qualifier and name. *)

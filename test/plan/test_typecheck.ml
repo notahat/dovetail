@@ -38,7 +38,7 @@ let orders_kind : Relation.kind =
 let insert_literal ~table ~pairs : Logical.t =
   let row_kind =
     List.map
-      (fun (name, value) : Row.field ->
+      (fun (name, value) : Row.attribute ->
         { name; kind = Scalar.kind_of value; qualifier = None })
       pairs
   in
@@ -721,7 +721,7 @@ let test_insert_puts_a_present_value_into_an_optional_column () =
   let source : Logical.t =
     Row_literal
       {
-        fields =
+        attribute_values =
           [
             (row_column_reference "id", Scalar.Int64 1L);
             (row_column_reference "phone", Scalar.String "555");
@@ -1007,7 +1007,8 @@ let test_a_default_reports_an_unknown_column_inside_it () =
         (String.concat "; " (List.map Typecheck.render errors))
 
 let phone_row_literal : Logical.t =
-  Row_literal { fields = [ (row_column_reference "phone", Scalar.None) ] }
+  Row_literal
+    { attribute_values = [ (row_column_reference "phone", Scalar.None) ] }
 
 let test_the_type_of_a_row_literal_with_none_reports_it () =
   Alcotest.(check error_list_testable)
@@ -1036,17 +1037,17 @@ let people_kind : Relation.kind =
 let people_catalog : Catalog.kind =
   { relation_kinds = [ ("people", people_kind) ] }
 
-let insert_person fields : Logical.t =
+let insert_person attribute_values : Logical.t =
   Insert
     {
       table = "people";
       source =
         Row_literal
           {
-            fields =
+            attribute_values =
               List.map
                 (fun (name, value) -> (row_column_reference name, value))
-                fields;
+                attribute_values;
           };
     }
 
@@ -1773,15 +1774,17 @@ let test_insert_from_scalar_input_reports_structured_error () =
       Alcotest.(check error_list_testable)
         "structured insert rung error" expected errors
 
-(* An [Insert] of a row literal with [fields], into [orders]. *)
-let insert_row fields : Logical.t =
-  let field (name, value) : Row.column_reference * Scalar.value =
+(* An [Insert] of a row literal with [attribute_values], into [orders]. *)
+let insert_row attribute_values : Logical.t =
+  let attribute_value (name, value) : Row.column_reference * Scalar.value =
     ({ qualifier = None; name }, value)
   in
   Insert
     {
       table = "orders";
-      source = Row_literal { fields = List.map field fields };
+      source =
+        Row_literal
+          { attribute_values = List.map attribute_value attribute_values };
     }
 
 let test_insert_accepts_a_row_with_the_target's_columns () =
@@ -1815,11 +1818,14 @@ let test_insert_checks_a_row's_columns () =
   | Error errors ->
       Alcotest.(check error_list_testable) "structured mismatch" expected errors
 
-(* A one-field row literal, used as a non-relation input in the rung tests
+(* A one-attribute row literal, used as a non-relation input in the rung tests
    below. *)
 let id_row_literal : Logical.t =
   Row_literal
-    { fields = [ ({ qualifier = None; name = "id" }, Scalar.Int64 9L) ] }
+    {
+      attribute_values =
+        [ ({ qualifier = None; name = "id" }, Scalar.Int64 9L) ];
+    }
 
 let test_restrict_over_row_input_reports_structured_error () =
   let plan : Logical.t =
@@ -2623,7 +2629,7 @@ let widgets_kind : Relation.kind =
     refinements = [ Primary_key [ row_column_reference "id" ] ];
   }
 
-let test_create_table_empty_with_no_fields_reports_structured_error () =
+let test_create_table_empty_with_no_attributes_reports_structured_error () =
   let kind : Relation.kind =
     {
       row_kind = [];
@@ -2634,23 +2640,24 @@ let test_create_table_empty_with_no_fields_reports_structured_error () =
     Create_table { table_name = "widgets"; source = Relation_type_literal kind }
   in
   let expected : Typecheck.error list =
-    [ Create_table_no_fields { table_name = "widgets" } ]
+    [ Create_table_no_attributes { table_name = "widgets" } ]
   in
   match Typecheck.typecheck ~catalog:empty_catalog plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_no_fields error"
+  | Ok _ -> Alcotest.fail "expected a Create_table_no_attributes error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured no-fields" expected errors
+        "structured no-attributes" expected errors
 
-let test_create_table_empty_no_fields_renders_with_create_table_prefix () =
+let test_create_table_empty_no_attributes_renders_with_create_table_prefix () =
   let error : Typecheck.error =
-    Create_table_no_fields { table_name = "widgets" }
+    Create_table_no_attributes { table_name = "widgets" }
   in
   Alcotest.(check string)
-    "rendered no-fields" "create: \"widgets\": attribute list is empty"
+    "rendered no-attributes" "create: \"widgets\": attribute list is empty"
     (Typecheck.render error)
 
-let test_create_table_empty_with_duplicate_field_reports_structured_error () =
+let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
+    =
   let kind : Relation.kind =
     {
       row_kind =
@@ -2671,15 +2678,15 @@ let test_create_table_empty_with_duplicate_field_reports_structured_error () =
   | Ok _ -> Alcotest.fail "expected a Create_table_repeated_column error"
   | Error errors ->
       Alcotest.(check error_list_testable)
-        "structured duplicate field" expected errors
+        "structured duplicate attribute" expected errors
 
-let test_create_table_empty_duplicate_field_renders_with_create_table_prefix ()
-    =
+let test_create_table_empty_duplicate_attribute_renders_with_create_table_prefix
+    () =
   let error : Typecheck.error =
     Create_table_repeated_column { table_name = "widgets"; column = "id" }
   in
   Alcotest.(check string)
-    "rendered duplicate field"
+    "rendered duplicate attribute"
     "create: \"widgets\": two attributes named \"id\"; project or rename one"
     (Typecheck.render error)
 
@@ -3038,7 +3045,10 @@ let test_cross_with_a_row_on_the_right_reports_a_rung_error () =
         left = Scan { table = "users"; written_as = "scan" };
         right =
           Row_literal
-            { fields = [ ({ qualifier = None; name = "x" }, Int64 1L) ] };
+            {
+              attribute_values =
+                [ ({ qualifier = None; name = "x" }, Int64 1L) ];
+            };
         written_as = "cross";
       }
   in
@@ -3471,16 +3481,16 @@ let () =
         [
           Alcotest.test_case "empty column list produces a structured error"
             `Quick
-            test_create_table_empty_with_no_fields_reports_structured_error;
+            test_create_table_empty_with_no_attributes_reports_structured_error;
           Alcotest.test_case
             "empty column list renders with Create table prefix" `Quick
-            test_create_table_empty_no_fields_renders_with_create_table_prefix;
-          Alcotest.test_case "duplicate field produces a structured error"
+            test_create_table_empty_no_attributes_renders_with_create_table_prefix;
+          Alcotest.test_case "duplicate attribute produces a structured error"
             `Quick
-            test_create_table_empty_with_duplicate_field_reports_structured_error;
-          Alcotest.test_case "duplicate field renders with Create table prefix"
-            `Quick
-            test_create_table_empty_duplicate_field_renders_with_create_table_prefix;
+            test_create_table_empty_with_duplicate_attribute_reports_structured_error;
+          Alcotest.test_case
+            "duplicate attribute renders with Create table prefix" `Quick
+            test_create_table_empty_duplicate_attribute_renders_with_create_table_prefix;
           Alcotest.test_case "empty primary key produces a structured error"
             `Quick
             test_create_table_empty_with_empty_primary_key_reports_structured_error;

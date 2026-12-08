@@ -1,9 +1,9 @@
 (** End-to-end tests for [Eval] on [Physical.Requalify].
 
-    Requalify is a row-shape rewriter that replaces the qualifier of every field
-    of its input's row kind. The tests cover the two input shapes ([`Bag]
-    relation and bare row). A collision is rejected by typecheck, so it never
-    reaches the evaluator. *)
+    Requalify is a row-shape rewriter that replaces the qualifier of every
+    attribute of its input's row kind. The tests cover the two input shapes
+    ([`Bag] relation and bare row). A collision is rejected by typecheck, so it
+    never reaches the evaluator. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -32,10 +32,10 @@ let test_requalify_sets_the_qualifier_of_a_relation () =
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              Alcotest.(check (list (option string)))
-               "every field is qualified people"
+               "every attribute is qualified people"
                (List.map (fun _ -> Some "people") relation.kind.row_kind)
                (List.map
-                  (fun (field : Row.field) -> field.qualifier)
+                  (fun (attribute : Row.attribute) -> attribute.qualifier)
                   relation.kind.row_kind);
              Alcotest.(check (list string))
                "key kept, qualified people" [ "people.id" ]
@@ -53,7 +53,7 @@ let test_requalify_sets_the_qualifier_of_a_row () =
         input =
           Row_literal
             {
-              fields =
+              attribute_values =
                 [
                   ( qualified_row_column_reference ~qualifier:"users" ~name:"id",
                     Scalar.Int64 1L );
@@ -76,7 +76,7 @@ let test_requalify_sets_the_qualifier_of_a_row () =
   Eval.eval_read environment transaction plan
     (expect_row_value (fun row ->
          Alcotest.(check row_testable)
-           "the same row with every field qualified people" expected row))
+           "the same row with every attribute qualified people" expected row))
 
 let () =
   Alcotest.run "eval_requalify"

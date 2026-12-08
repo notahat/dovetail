@@ -142,7 +142,7 @@ let rewrite_point_lookup ~translate_predicate ~catalog ~input ~predicate =
    [Failure] as [Physical.kind_of] does if the catalog doesn't know a table
    the side reads. *)
 let has_column row_kind reference =
-  Result.is_ok (Row.find_field (Lazy.force row_kind) reference)
+  Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
 (* A side of a join that an indexed join could use as its inner: a table with
    a single-column [Int64] primary key, the qualifier that renames it, if
@@ -454,7 +454,7 @@ let rec translate ~catalog (plan : Logical.t) : Physical.t =
   | Expression expression ->
       (* A whole query that is an expression is read outside any row. *)
       Expression (translate_predicate ~row_kind:(lazy []) expression)
-  | Row_literal { fields } -> Row_literal { fields }
+  | Row_literal { attribute_values } -> Row_literal { attribute_values }
   | Relation_type_literal kind -> Relation_type_literal kind
   | Row_type_literal row_kind -> Row_type_literal row_kind
   | Drop_table { table_name } -> Drop_table { table_name }

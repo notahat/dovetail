@@ -87,7 +87,8 @@ let rec eval_in :
   | Relation_literal { kind; rows } ->
       Eval_relation_literal.evaluate ~kind ~rows continue
   | Relation_type_literal kind -> continue (Term.Relation_kind kind)
-  | Row_literal { fields } -> Eval_row_literal.evaluate fields continue
+  | Row_literal { attribute_values } ->
+      Eval_row_literal.evaluate attribute_values continue
   | Row_type_literal row_kind -> continue (Term.Row_kind row_kind)
   | Tables -> Eval_tables.evaluate context continue
   | Type_op { input } -> Eval_type_op.evaluate context ~input continue

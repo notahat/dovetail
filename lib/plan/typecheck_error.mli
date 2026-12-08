@@ -48,13 +48,13 @@ type t =
       operator : string;
     }
       (** A column reference in an operator's expression or projection does not
-          resolve, by {!Row.find_in_scope}, to exactly one field of [scope]: the
-          operator's input row kind, followed by any enclosing rows, innermost
-          first. Covers unknown columns (no match), ambiguous bare references
-          (more than one match across qualifiers), and bare names found only in
-          an enclosing row; the renderer distinguishes them by resolving
-          [column_reference] against [scope] again. [operator] names the
-          user-facing operator the reference appears in (for example
+          resolve, by {!Row.find_in_scope}, to exactly one attribute of [scope]:
+          the operator's input row kind, followed by any enclosing rows,
+          innermost first. Covers unknown columns (no match), ambiguous bare
+          references (more than one match across qualifiers), and bare names
+          found only in an enclosing row; the renderer distinguishes them by
+          resolving [column_reference] against [scope] again. [operator] names
+          the user-facing operator the reference appears in (for example
           ["restrict"], ["project"]); the renderer uses it as the error prefix.
       *)
   | Compare_present_with_none of {
@@ -177,7 +177,7 @@ type t =
           the declared kind's column at the same position. [row_index] is the
           row's zero-based index in source order; [column] is the column name
           taken from the declared kind. One error per mismatching cell. Lower
-          still raises on name-mismatch and missing-/extra-field structural
+          still raises on name-mismatch and missing-/extra-attribute structural
           problems before this check fires, so [column] always names a real
           declared column. *)
   | Relation_literal_unknown_key_column of { column : string }
@@ -190,7 +190,7 @@ type t =
           paired with the shared value, in key order. One error per repeated key
           value, however many rows share it. Not checked when the key names an
           unknown column. *)
-  | Create_table_no_fields of { table_name : string }
+  | Create_table_no_attributes of { table_name : string }
       (** The kind a create gives its new table, declared or taken from a seed
           source, has no columns. The user typed a type expression like
           [() | create table foo]; the renderer turns this into
@@ -226,8 +226,8 @@ type t =
           Storage can't key a row by a value that may be missing. *)
   | Create_table_unknown_key_column of { table_name : string; column : string }
       (** The new table's primary-key refinement names a column that does not
-          appear in its field list. [column] is the offending name. One error
-          per unknown column, in primary-key order. *)
+          appear in its attribute list. [column] is the offending name. One
+          error per unknown column, in primary-key order. *)
   | Create_table_repeated_key_column of { table_name : string; column : string }
       (** The new table's primary-key refinement names the same column twice.
           [column] is the duplicated name. One error per duplicate occurrence
@@ -242,7 +242,7 @@ type t =
           turns it into [as: "q": expected a relation or row, got <actual>],
           naming the [as q] the user wrote. *)
   | Requalify_repeated_column of { qualifier : string; column : string }
-      (** A [Requalify] operator's input has two fields with the bare name
+      (** A [Requalify] operator's input has two attributes with the bare name
           [column], which would collide once both take [qualifier]. Emitted once
           per repeated name, and rendered with the same prefix as
           [Requalify_input_wrong_rung], as in

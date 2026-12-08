@@ -7,16 +7,16 @@
 open Dovetail_frontend
 open Dovetail_core
 
-(* Build a [Row.field] with an optional qualifier, defaulting to the bare
+(* Build a [Row.attribute] with an optional qualifier, defaulting to the bare
    (unqualified) form a single-table scan produces. *)
-let field ?qualifier name kind = { Row.name; kind; qualifier }
+let attribute ?qualifier name kind = { Row.name; kind; qualifier }
 
-(* Build a relation from a field list and a list of rows, each row given as a
-   list of scalar values in field order. Refinements are irrelevant to
+(* Build a relation from an attribute list and a list of rows, each row given as a
+   list of scalar values in attribute order. Refinements are irrelevant to
    rendering, so the relation carries none. *)
-let make_relation fields rows =
+let make_relation attributes rows =
   {
-    Relation.kind = { row_kind = fields; refinements = [] };
+    Relation.kind = { row_kind = attributes; refinements = [] };
     value = List.to_seq (List.map Array.of_list rows);
   }
 
@@ -30,7 +30,7 @@ let check_renders description expected relation =
 let test_renders_aligned_table_with_plural_footer () =
   let relation =
     make_relation
-      [ field "id" Int64; field "name" String; field "active" Bool ]
+      [ attribute "id" Int64; attribute "name" String; attribute "active" Bool ]
       [
         [ Scalar.Int64 1L; Scalar.String "Alice"; Scalar.Bool true ];
         [ Scalar.Int64 42L; Scalar.String "Bob"; Scalar.Bool false ];
@@ -51,7 +51,7 @@ let test_renders_aligned_table_with_plural_footer () =
 let test_right_aligns_int_left_aligns_string_and_bool () =
   let relation =
     make_relation
-      [ field "n" Int64; field "label" String ]
+      [ attribute "n" Int64; attribute "label" String ]
       [
         [ Scalar.Int64 5L; Scalar.String "x" ];
         [ Scalar.Int64 1000L; Scalar.String "yz" ];
@@ -72,7 +72,7 @@ let test_right_aligns_int_left_aligns_string_and_bool () =
 let test_right_aligns_an_optional_int_column () =
   let relation =
     make_relation
-      [ field "n" (Optional Int64) ]
+      [ attribute "n" (Optional Int64) ]
       [ [ Scalar.Int64 5L ]; [ Scalar.Int64 1000L ] ]
   in
   let expected =
@@ -83,7 +83,7 @@ let test_right_aligns_an_optional_int_column () =
 let test_shows_none_as_an_empty_cell () =
   let relation =
     make_relation
-      [ field "phone" (Optional String) ]
+      [ attribute "phone" (Optional String) ]
       [ [ Scalar.String "555" ]; [ Scalar.None ] ]
   in
   let expected =
@@ -95,7 +95,7 @@ let test_shows_none_as_an_empty_cell () =
 let test_strips_qualifier_from_headers () =
   let relation =
     make_relation
-      [ field ~qualifier:"users" "id" Int64 ]
+      [ attribute ~qualifier:"users" "id" Int64 ]
       [ [ Scalar.Int64 7L ] ]
   in
   let expected = String.concat "\n" [ " id "; "----"; "  7 "; "(1 row)" ] in
@@ -103,7 +103,7 @@ let test_strips_qualifier_from_headers () =
 
 let test_uses_singular_footer_for_one_row () =
   let relation =
-    make_relation [ field "name" String ] [ [ Scalar.String "Alice" ] ]
+    make_relation [ attribute "name" String ] [ [ Scalar.String "Alice" ] ]
   in
   let expected =
     String.concat "\n" [ " name  "; "-------"; " Alice "; "(1 row)" ]
@@ -111,7 +111,9 @@ let test_uses_singular_footer_for_one_row () =
   check_renders "singular footer" expected relation
 
 let test_renders_empty_relation_with_header_and_rule () =
-  let relation = make_relation [ field "id" Int64; field "name" String ] [] in
+  let relation =
+    make_relation [ attribute "id" Int64; attribute "name" String ] []
+  in
   let expected =
     String.concat "\n" [ " id | name "; "----+------"; "(0 rows)" ]
   in
@@ -120,7 +122,7 @@ let test_renders_empty_relation_with_header_and_rule () =
 let test_sizes_cells_in_characters_not_bytes () =
   let relation =
     make_relation
-      [ field "name" String ]
+      [ attribute "name" String ]
       [ [ Scalar.String "Zoë" ]; [ Scalar.String "Bob" ] ]
   in
   let expected =
@@ -130,7 +132,7 @@ let test_sizes_cells_in_characters_not_bytes () =
 
 let test_centres_a_header_in_characters_not_bytes () =
   let relation =
-    make_relation [ field "café" Int64 ] [ [ Scalar.Int64 12345L ] ]
+    make_relation [ attribute "café" Int64 ] [ [ Scalar.Int64 12345L ] ]
   in
   let expected =
     String.concat "\n" [ " café  "; "-------"; " 12345 "; "(1 row)" ]

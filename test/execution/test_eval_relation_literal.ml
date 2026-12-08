@@ -40,18 +40,20 @@ let with_literal_relation f =
 let test_kind_is_the_declared_kind () =
   with_literal_relation @@ fun relation ->
   Alcotest.(check (list string))
-    "field names come from the declared kind" [ "id"; "name"; "active" ]
-    (List.map (fun (field : Row.field) -> field.name) relation.kind.row_kind);
+    "attribute names come from the declared kind" [ "id"; "name"; "active" ]
+    (List.map
+       (fun (attribute : Row.attribute) -> attribute.name)
+       relation.kind.row_kind);
   Alcotest.(check (list string))
-    "field kinds come from the declared kind"
+    "attribute kinds come from the declared kind"
     [ "int64"; "string"; "bool" ]
     (List.map
-       (fun (field : Row.field) -> Scalar.kind_to_string field.kind)
+       (fun (attribute : Row.attribute) -> Scalar.kind_to_string attribute.kind)
        relation.kind.row_kind);
   Alcotest.(check (list (option string)))
-    "every field's qualifier is None" [ None; None; None ]
+    "every attribute's qualifier is None" [ None; None; None ]
     (List.map
-       (fun (field : Row.field) -> field.qualifier)
+       (fun (attribute : Row.attribute) -> attribute.qualifier)
        relation.kind.row_kind);
   Alcotest.(check int)
     "literal carries no refinements" 0
@@ -75,10 +77,10 @@ let test_empty_rows_yields_an_empty_relation () =
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              Alcotest.(check (list string))
-               "empty form preserves the declared field names"
+               "empty form preserves the declared attribute names"
                [ "id"; "name"; "active" ]
                (List.map
-                  (fun (field : Row.field) -> field.name)
+                  (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
              Alcotest.(check row_list_testable)
                "empty form yields no rows" []

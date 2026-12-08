@@ -21,7 +21,7 @@ type 'tag t =
       (** A row's value, paired with the {!Row.kind} that describes its shape so
           the row can be printed without separate plumbing. *)
   | Row_kind of Row.kind
-      (** A row's kind: the ordered field declarations that classify a row
+      (** A row's kind: the ordered attribute declarations that classify a row
           value. *)
   | Relation_value of 'tag Relation.t
       (** A relation's value: a kind-tagged stream of rows, produced by ordinary

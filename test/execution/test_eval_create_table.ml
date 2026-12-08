@@ -3,7 +3,7 @@
     Create_table evaluates its source, then creates the table from what the
     source yields: an empty table for a relation type, or a table seeded with
     the rows of a relation. Either way it stamps [Some table_name] onto every
-    field, rejects a colliding existing table, and provisions storage and
+    attribute, rejects a colliding existing table, and provisions storage and
     catalog in the active write transaction. These tests construct the plan by
     hand and run it against a live LMDB environment. *)
 
@@ -13,7 +13,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Two fields with a single-column primary key, no qualifier as written by
+(* Two attributes with a single-column primary key, no qualifier as written by
    the user. *)
 let widgets_kind : Relation.kind =
   {
@@ -42,7 +42,7 @@ let check_creates ~table_name environment plan =
              Alcotest.(check (list string))
                "result kind has one (created : string) column" [ "created" ]
                (List.map
-                  (fun (field : Row.field) -> field.name)
+                  (fun (attribute : Row.attribute) -> attribute.name)
                   relation.kind.row_kind);
              Alcotest.(check row_list_testable)
                "result is a single (created = table name) row"
@@ -88,7 +88,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
   Alcotest.(check (list string))
     "the new table has users' columns"
     [ "id"; "name"; "email"; "active" ]
-    (List.map (fun (field : Row.field) -> field.name) kind.row_kind);
+    (List.map (fun (attribute : Row.attribute) -> attribute.name) kind.row_kind);
   Alcotest.(check (list string))
     "and users' key, qualified by the new table's name" [ "users_shape.id" ]
     (List.map Row.format_column_reference
@@ -99,10 +99,10 @@ let test_seeds_a_table_from_a_relation () =
   check_creates ~table_name:"widgets" environment
     (Create_table { table_name = "widgets"; source = widgets_literal_source });
   Alcotest.(check (list (option string)))
-    "every stored field is qualified by the new table name"
+    "every stored attribute is qualified by the new table name"
     [ Some "widgets"; Some "widgets" ]
     (List.map
-       (fun (field : Row.field) -> field.qualifier)
+       (fun (attribute : Row.attribute) -> attribute.qualifier)
        (stored_kind environment ~table_name:"widgets").row_kind);
   Alcotest.(check row_list_testable)
     "the seeded row is present"
@@ -110,19 +110,19 @@ let test_seeds_a_table_from_a_relation () =
     (stored_rows environment ~table_name:"widgets")
 
 let test_seeds_a_table_from_a_qualified_scan () =
-  (* The fixture's [users] table qualifies every field with [Some "users"].
+  (* The fixture's [users] table qualifies every attribute with [Some "users"].
      The new table restamps them with its own name. *)
   with_fixture_environment @@ fun environment ->
   check_creates ~table_name:"users_copy" environment
     (Create_table
        { table_name = "users_copy"; source = FullScan { table = "users" } });
   Alcotest.(check (list (option string)))
-    "every stored field is qualified by the new table name"
+    "every stored attribute is qualified by the new table name"
     [
       Some "users_copy"; Some "users_copy"; Some "users_copy"; Some "users_copy";
     ]
     (List.map
-       (fun (field : Row.field) -> field.qualifier)
+       (fun (attribute : Row.attribute) -> attribute.qualifier)
        (stored_kind environment ~table_name:"users_copy").row_kind);
   Alcotest.(check int)
     "all five fixture user rows were copied" 5
