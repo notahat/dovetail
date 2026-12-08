@@ -20,11 +20,10 @@
     its input more than once materialises it first, as the nested-loop join does
     with its right side. *)
 
-(** A constraint that a relation's contents must satisfy, beyond its row shape.
-    The list of refinements on a {!kind} grows as new kinds of constraint arrive
-    (check expressions, cardinality bounds, …); for now only the key is
-    represented. A uniqueness constraint is another key, not a new kind of
-    refinement (see [docs/data-model.md]).
+(** A refinement: a rule a relation's contents follow, beyond their row shape.
+    The kinds of refinement may grow (check expressions, cardinality bounds, …);
+    for now there is only the key. Requiring other attributes to be unique would
+    add another key, not a new kind of refinement (see [docs/data-model.md]).
 
     Each reference in a [Key] has exactly the qualifier and name of one of the
     relation's attributes. A bare reference names an attribute with no

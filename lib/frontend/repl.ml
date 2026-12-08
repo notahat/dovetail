@@ -65,8 +65,7 @@ let print_plan output ~title format_plan plan =
 (* Prepare [logical_plan] inside [transaction] and, when the session's
    matching [show_*] flag is true, dump the logical plan as
    lowered and/or the chosen physical plan to its output. Both plans share one
-   helper so the ordering (logical before physical, matching pipeline
-   direction) lives in one place. A SQL plan goes through SQL's own checks
+   helper so the ordering (logical before physical, the order they're made in) lives in one place. A SQL plan goes through SQL's own checks
    first, which raise [Failure], so an optional column in [WHERE] gets SQL's
    message rather than typecheck's advice to use [??], which SQL can't
    write. *)

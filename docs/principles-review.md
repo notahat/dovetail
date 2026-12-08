@@ -193,10 +193,10 @@ Flagged by four of the six reviewers.
   reaches a user error in `Table.find`.
 - [x] "environment", "database" and "directory" for the user's data store
   (`cli.ml`, `bin/main.ml`, `Engine`, README).
-- [ ] "pipeline" means the RA `|` chain, the query stages, and eval's
+- [x] "pipeline" means the RA `|` chain, the query stages, and eval's
   streaming. `logical.mli` says "a pipeline's root" where `physical.mli`
   says "a plan's root".
-- [ ] "refinement" and "constraint" for one concept in `relation.mli`.
+- [x] "refinement" and "constraint" for one concept in `relation.mli`.
 - [ ] "IR" in `surface_sql/lower.mli`, `repl.mli`, `eval.mli`; elsewhere
   "logical plan".
 - [ ] `Ast.table_reference` (SQL: a FROM entry) vs RA `Lower`'s "table

@@ -1,4 +1,4 @@
-(** The unified pipeline-payload carrier.
+(** What a plan yields: a value or a kind, at any rung.
 
     A [Term.t] is the rung-aware union of everything that flows through a pipe
     or falls out the end of one. The evaluator's continuation receives a
@@ -25,9 +25,9 @@ type 'tag t =
           value. *)
   | Relation_value of 'tag Relation.t
       (** A relation's value: a kind-tagged stream of rows, produced by ordinary
-          pipeline evaluation. *)
+          evaluation. *)
   | Relation_kind of Relation.kind
-      (** A relation's kind: the shape-and-refinements descriptor a pipeline
+      (** A relation's kind: the shape-and-refinements descriptor a plan
           produces when it yields a type rather than rows. *)
   constraint 'tag = [< `Set | `Bag ]
 

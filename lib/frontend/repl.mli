@@ -74,10 +74,10 @@ val run :
     surface lowers to is printed to [output] before typechecking. When
     [?show_physical] is [true] (default [false]), the physical plan chosen by
     [Plan.Translate.translate] is printed to [output] after translation. Both
-    print before the query is evaluated; with both flags set they appear in
-    pipeline order (logical first). [?show_physical] also prints the work the
-    query did after its result, as [Execution.Work_counts.format] does. A query
-    that fails has no counts.
+    print before the query is evaluated; with both flags set they appear in the
+    order they're made (logical first). [?show_physical] also prints the work
+    the query did after its result, as [Execution.Work_counts.format] does. A
+    query that fails has no counts.
 
     With either flag set, each part of the response goes under its own section
     title, with a blank line between parts. The titles are [== Logical plan ==],

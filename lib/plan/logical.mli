@@ -71,15 +71,15 @@ type t =
           scalar kind for an [Expression], a row kind for a row literal
           (possibly requalified), and a relation kind for anything else. {!Eval}
           works the kind out statically, without opening any cursors. The node
-          sits at the root of a pipeline only. [Lower] rejects a [type] whose
-          input is already a type: another [type], a row type literal or a
-          relation type literal. {!required_access} recurses into [input], so a
-          [Type_of] over a read-only sub-plan stays read-only. *)
+          sits at a plan's root only. [Lower] rejects a [type] whose input is
+          already a type: another [type], a row type literal or a relation type
+          literal. {!required_access} recurses into [input], so a [Type_of] over
+          a read-only sub-plan stays read-only. *)
   | Expression of t Expression.t
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)], yielding the expression's value.
           {!Typecheck} checks it with no rows in scope, so a name in it is an
-          unknown attribute. Sits at a pipeline's root only; the relational
+          unknown attribute. Sits at a plan's root only; the relational
           operators (Restrict, Project, …) expect relation-typed inputs, so a
           scalar source flows through rungs that match it (currently only
           [Type_of]). Reports [`Read] from {!required_access}, as [Restrict]
@@ -102,21 +102,21 @@ type t =
   | Row_literal of {
       attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
-      (** [Row_literal { attribute_values }] is a pipeline whose source is a
-          literal row, with no scan or storage involved. [attribute_values]
-          carries the row's bindings in source order; each entry pairs an
-          attribute reference (qualified [qualifier.name] or bare [name]) with
-          its value. The parser rejects duplicate qualified-name pairs, so the
-          list is unique. Sits at a pipeline's root only; the row's kind is
-          derived eagerly from the values' scalar kinds and the references'
-          qualifiers. Reports [`Read] from {!required_access}. *)
+      (** [Row_literal { attribute_values }] is a plan whose source is a literal
+          row, with no scan or storage involved. [attribute_values] carries the
+          row's bindings in source order; each entry pairs an attribute
+          reference (qualified [qualifier.name] or bare [name]) with its value.
+          The parser rejects duplicate qualified-name pairs, so the list is
+          unique. Sits at a plan's root only; the row's kind is derived eagerly
+          from the values' scalar kinds and the references' qualifiers. Reports
+          [`Read] from {!required_access}. *)
   | Relation_type_literal of Relation.kind
-      (** [Relation_type_literal kind] is a pipeline whose source is the
-          relation type [kind] itself, written as a literal, so it yields a type
-          rather than rows. A leaf with no storage involved. Reports [`Read]
-          from {!required_access}. *)
+      (** [Relation_type_literal kind] is a plan whose source is the relation
+          type [kind] itself, written as a literal, so it yields a type rather
+          than rows. A leaf with no storage involved. Reports [`Read] from
+          {!required_access}. *)
   | Row_type_literal of Row.kind
-      (** [Row_type_literal row_kind] is a pipeline whose source is the row type
+      (** [Row_type_literal row_kind] is a plan whose source is the row type
           [row_kind] itself, written as a literal. Like [Relation_type_literal],
           a leaf that yields a type. *)
   | Tables

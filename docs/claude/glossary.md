@@ -47,6 +47,15 @@ the wrong stage's name finds nothing.
   schema, `Schema.t`, not a kind. Helpers named after the word
   (`Plan_kind`, `Command_result_kind`, `Physical.kind_of`,
   `Physical.term_kind_of`) work out one of these.
+- **refinement** — a rule a relation's contents follow beyond their row
+  shape (`Relation.refinement`). The only one today is a key. SQL would call
+  it a constraint; the code avoids that word, which OCaml uses for type
+  constraints.
+- **pipeline vs query pipeline** — a *pipeline* is RA's `|` chain, the
+  user's word (`users | where: id = 1`); the parser builds one from a head
+  and its stages. The *query pipeline* is the stages every query goes
+  through, from parsing to printing (`flow-spine.md`). A plan isn't a
+  pipeline: say *plan* or *operator* for the tree `Eval` walks.
 - **`environment` vs database** — the same thing on two sides of the wall,
   like `kind` and `type`. In code it is the `environment`, LMDB's word: the
   handle `Engine.environment`, and `Cli.options.environment_path`, the
