@@ -229,22 +229,79 @@ let rec kind_of ~find_table_kind (plan : t) : Relation.kind =
       Projection.result_kind (kind_of ~find_table_kind input) attributes
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
-      (* A row has no relation kind. The [Type_of] evaluator handles a row
-         input itself, including one wrapped in [Requalify]s, and
+      (* A row has no relation kind. [term_kind_of] handles a row itself,
+         including one wrapped in [Requalify]s, and
          [Typecheck] rejects a row input to every other operator, so no
          plan reaches this arm. *)
       assert false
   | Expression _ ->
-      (* A scalar has no relation kind. The [Type_of] evaluator handles a
-         scalar input itself, and [Typecheck] rejects a scalar input to
+      (* A scalar has no relation kind. [term_kind_of] handles a scalar
+         itself, and [Typecheck] rejects a scalar input to
          every other operator, so no plan reaches this arm. *)
       assert false
   | Tables -> Command_result_kind.tables
   | Type_of _ | Relation_type_literal _ | Row_type_literal _ ->
       (* These yield a type, not a relation, so they have no relation kind
-         of their own. [Lower] rejects a [type] over a type, and
+         of their own. [term_kind_of] handles them itself, and
          [Typecheck] rejects a type input to every other operator, so no
          plan reaches this arm. *)
       assert false
   | Requalify { input; qualifier } ->
       requalify_kind ~qualifier (kind_of ~find_table_kind input)
+
+(* The row kind [plan] yields when it is a row literal, possibly wrapped in
+   [Requalify]s, or [None] when [plan] yields something other than a row. *)
+let rec row_kind_of (plan : t) : Row.kind option =
+  match plan with
+  | Row_literal { attribute_values } ->
+      Some (Row.kind_of_attribute_values attribute_values)
+  | Requalify { input; qualifier } ->
+      Option.map
+        (fun row_kind ->
+          match Row.requalify_kind ~qualifier row_kind with
+          | Ok row_kind -> row_kind
+          | Error detail ->
+              failwith
+                (Printf.sprintf "Physical.term_kind_of: requalify: %s" detail))
+        (row_kind_of input)
+  | Create_table _ | Cross_product _ | Drop_table _ | Expression _ | Filter _
+  | Full_scan _ | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
+  | Nested_loop_join _ | Project _ | Relation_literal _
+  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_of _ ->
+      None
+
+(* The scalar kind of [expression], a whole query that is an expression. An
+   [Only]'s kind is its subquery's single attribute's. A [??]'s kind is its
+   default's, or its left side's when the default is [none]. *)
+let rec expression_kind ~find_table_kind (expression : expression) : Scalar.kind
+    =
+  match expression with
+  | Literal value -> Scalar.kind_of value
+  | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Bool
+  | Default { value; default = Literal None } ->
+      expression_kind ~find_table_kind value
+  | Default { default; _ } -> expression_kind ~find_table_kind default
+  | Only { plan; runs = _ } -> (
+      match (kind_of ~find_table_kind plan).row_kind with
+      | [ attribute ] -> attribute.kind
+      (* Typecheck rejects an [only] whose subquery doesn't have exactly one
+         attribute. *)
+      | _ -> assert false)
+  (* Typecheck checks a whole query that is an expression with no rows in
+     scope, so no attribute resolves. *)
+  | Attribute _ -> assert false
+
+let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
+  match plan with
+  | Expression expression ->
+      Scalar (expression_kind ~find_table_kind expression)
+  | Type_of { input } -> Kind (term_kind_of ~find_table_kind input)
+  | Relation_type_literal kind -> Kind (Relation kind)
+  | Row_type_literal row_kind -> Kind (Row row_kind)
+  | Create_table _ | Cross_product _ | Drop_table _ | Filter _ | Full_scan _
+  | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
+  | Nested_loop_join _ | Project _ | Relation_literal _ | Row_literal _ | Tables
+  | Requalify _ -> (
+      match row_kind_of plan with
+      | Some row_kind -> Row row_kind
+      | None -> Relation (kind_of ~find_table_kind plan))

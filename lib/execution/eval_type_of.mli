@@ -12,12 +12,12 @@ val evaluate :
   input:Plan.Physical.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate context ~input continue] computes [input]'s static kind and hands
-    [continue] the matching [Term.*_kind] arm. Scalar and row inputs
-    short-circuit to their own per-rung kind, where a row input is a row
-    literal, possibly wrapped in [Requalify]s; every other shape is a relation,
-    whose kind comes from [Plan.Physical.kind_of]. No cursors are opened.
+(** [evaluate context ~input continue] hands [continue] [input]'s static kind,
+    as the matching [Term.*_kind] arm. {!Plan.Physical.term_kind_of} works the
+    kind out, looking tables up in [context]'s transaction. No cursors are
+    opened.
 
     Pre: [input] has passed {!Plan.Typecheck}, so every table it names exists
-    and no [Requalify] in it makes two attributes collide. A violation fails
-    with [assert false] or with [Failure] from [Plan.Physical.kind_of]. *)
+    and no [Requalify] in it makes two attributes collide, and it isn't itself a
+    type. A violation fails with [assert false] or with [Failure] from
+    {!Plan.Physical.term_kind_of}. *)

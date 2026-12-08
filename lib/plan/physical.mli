@@ -224,7 +224,23 @@ val kind_of :
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
-    invariant ([assert false]), not a recoverable error. *)
+    invariant ([assert false]), not a recoverable error. {!term_kind_of} gives a
+    kind for those too. *)
+
+val term_kind_of :
+  find_table_kind:(string -> Relation.kind option) -> t -> Term.kind
+(** [term_kind_of ~find_table_kind plan] is the kind of the term [plan] hands
+    its continuation, worked out without opening any cursors: a scalar kind for
+    an [Expression], a row kind for a row literal, possibly wrapped in
+    [Requalify]s, [Kind] for a [Type_of] or a type literal, and {!kind_of}'s
+    relation kind for anything else. This is what the [type] operator reports.
+
+    Raises [Failure] as {!kind_of} does, and also when a [Requalify] would give
+    two of a row's attributes the same name.
+
+    Pre: [plan] has passed {!Typecheck}. An [Only] whose subquery doesn't have
+    exactly one attribute, or an expression that refers to an attribute, fails
+    with [assert false]. *)
 
 val inner_row_kind :
   find_table_kind:(string -> Relation.kind option) ->

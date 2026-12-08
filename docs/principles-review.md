@@ -211,7 +211,7 @@ Flagged by four of the six reviewers.
 
 ### 8. Placement and modules (P3, P7)
 
-- [ ] `eval_type_op.ml` `row_kind_of` and `expression_kind` work out static
+- [x] `eval_type_op.ml` `row_kind_of` and `expression_kind` work out static
   kinds in execution, parallel to `Physical.kind_of` and
   `Plan_kind.expression_kind`. `TODO(kind-of-uniform)` admits it; the
   `.mli` doesn't say why.
@@ -225,7 +225,7 @@ Flagged by four of the six reviewers.
   true (`Relation_type_literal`, `Row_type_literal` inline;
   `Cross_product` shares `Eval_nested_loop_join`), and `Sub_plan_evaluator`
   and `Continuation_syntax` aren't mentioned.
-- [ ] `Frontend.Sql_table` prints SQL results, while RA's printer lives in
+- [x] `Frontend.Sql_table` prints SQL results, while RA's printer lives in
   `surface_ra`. Move it, or say why in `layering.md`.
 - [ ] `Plan_kind.has_same_attribute` is a row-kind predicate; it belongs in
   `Row`.
@@ -323,7 +323,7 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
 - [x] **One name for the user-facing operator label:** `written_as`,
   replacing `operator`, `function_name` and `context`. `error_prefix` keeps
   its name: it is a different thing (see section 7).
-- [ ] **Placement.** Move `Eval_type_op`'s kind derivation into `Physical`
+- [x] **Placement.** Move `Eval_type_op`'s kind derivation into `Physical`
   (`TODO(kind-of-uniform)`). `Sql_table` stays in `frontend`;
   `layering.md` says why.
 
@@ -337,5 +337,5 @@ Decided on 2026-12-08. Each `[ ]` below is work the decision calls for.
    command-line errors.
 6. [x] The six renames, one commit each.
 7. [x] `written_as` for the operator label.
-8. Kind derivation from `Eval_type_op` into `Physical`.
+8. [x] Kind derivation from `Eval_type_op` into `Physical`.
 9. The rest of sections 7–10.

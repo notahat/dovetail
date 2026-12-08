@@ -45,7 +45,8 @@ the wrong stage's name finds nothing.
   results, and the `Kind` arm of `Term.kind` and of `Plan_kind.rung` means
   "this yields a type, not a value". The whole database's type is its
   schema, `Schema.t`, not a kind. Helpers named after the word
-  (`Plan_kind`, `Command_result_kind`, `Physical.kind_of`) work out one of these.
+  (`Plan_kind`, `Command_result_kind`, `Physical.kind_of`,
+  `Physical.term_kind_of`) work out one of these.
 - **`environment`** — the LMDB handle / the on-disk database directory
   (`Engine.environment`), *and* the CLI positional argument that
   names that directory (`Cli.default_environment_path`). Not an OCaml

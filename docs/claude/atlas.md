@@ -108,7 +108,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Relation-literal cells and key; a new table's kind | `Relation_kind_check` (`plan/relation_kind_check.ml`) |
 | SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.ml`) |
 | Static kind of a logical plan | `Plan_kind.derive`, `Plan_kind.rung_of` (`plan/plan_kind.ml`) |
-| Static kind of a physical plan | `Plan.Physical.kind_of` |
+| Static kind of a physical plan | `Plan.Physical.kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |
 | Read vs write transaction a plan needs | `Plan.Logical.required_access` |
 | A subquery's outer references, and how often it runs | `Plan.Outer_references.find`; `Physical.subquery`'s `runs` |
 | Fixed result kinds of insert/create/drop/tables | `Plan.Command_result_kind` (`plan/command_result_kind.mli`) |

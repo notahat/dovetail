@@ -82,6 +82,12 @@ thin orchestration.
 | New way to read or write a table's rows | `storage/table.ml`; operators in `execution` go through `Storage.Table`, not `Engine` maps |
 | New CLI flag, prompt, or output format | `frontend` |
 
+Result printing splits by whether the output is part of the language. RA's
+printer (`Surface_ra.Printer`) is in `surface_ra` because what it prints is
+RA that reads back in. SQL's result table (`Sql_table`) doesn't round-trip:
+it is presentation, like section titles, so it lives in `frontend` rather
+than `surface_sql`.
+
 A new operator or scalar kind cuts across every library. Rather than follow a
 file list, add the constructor and let the compiler's non-exhaustive match
 warnings lead you through the code. That works because matches that decide

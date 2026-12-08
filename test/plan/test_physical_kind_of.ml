@@ -1,5 +1,5 @@
-(** Tests for [Physical.kind_of] — the pure analyser that returns a physical
-    plan's result kind without opening any cursors. *)
+(** Tests for [Physical.kind_of] and [Physical.term_kind_of], the pure analysers
+    that work out a physical plan's result kind without opening any cursors. *)
 
 open Dovetail_plan
 open Test_helpers
@@ -393,6 +393,55 @@ let test_tables_returns_one_attribute_name_kind () =
     "Tables reports a one-attribute (name: string) result kind" expected
     (Physical.kind_of ~find_table_kind:fixture_catalog plan)
 
+(* Prints a [Term.kind] using the testables for the kinds it holds. *)
+let rec format_term_kind formatter (kind : Term.kind) =
+  match kind with
+  | Scalar scalar_kind ->
+      Format.fprintf formatter "Scalar %s" (Scalar.kind_to_string scalar_kind)
+  | Row row_kind ->
+      Format.fprintf formatter "Row %a" (Alcotest.pp row_kind_testable) row_kind
+  | Relation relation_kind ->
+      Format.fprintf formatter "Relation %a"
+        (Alcotest.pp relation_kind_testable)
+        relation_kind
+  | Kind inner -> Format.fprintf formatter "Kind (%a)" format_term_kind inner
+
+let term_kind_testable = Alcotest.testable format_term_kind ( = )
+
+let check_term_kind ~expected plan =
+  Alcotest.check term_kind_testable "term kind" expected
+    (Physical.term_kind_of ~find_table_kind:fixture_catalog plan)
+
+let id_row_literal : Physical.t =
+  Row_literal
+    { attribute_values = [ (row_attribute_reference "id", Scalar.Int64 1L) ] }
+
+let test_term_kind_of_an_expression_is_its_scalar_kind () =
+  check_term_kind ~expected:(Scalar Int64)
+    (Expression (Literal (Scalar.Int64 42L)))
+
+let test_term_kind_of_a_row_literal_is_its_row_kind () =
+  check_term_kind
+    ~expected:(Row [ { name = "id"; kind = Int64; qualifier = None } ])
+    id_row_literal
+
+let test_term_kind_of_a_requalified_row_literal_is_a_requalified_row_kind () =
+  check_term_kind
+    ~expected:(Row [ { name = "id"; kind = Int64; qualifier = Some "u" } ])
+    (Requalify { input = id_row_literal; qualifier = "u" })
+
+let test_term_kind_of_a_relation_plan_is_its_relation_kind () =
+  check_term_kind ~expected:(Relation users_kind)
+    (Full_scan { table_name = "users" })
+
+let test_term_kind_of_a_type_of_is_the_kind_of_its_input_kind () =
+  check_term_kind ~expected:(Kind (Relation users_kind))
+    (Type_of { input = Full_scan { table_name = "users" } })
+
+let test_term_kind_of_a_type_literal_is_the_kind_of_its_type () =
+  check_term_kind ~expected:(Kind (Relation users_kind))
+    (Relation_type_literal users_kind)
+
 let () =
   Alcotest.run "physical_kind_of"
     [
@@ -452,5 +501,21 @@ let () =
           Alcotest.test_case
             "Tables reports a one-attribute (name: string) result kind" `Quick
             test_tables_returns_one_attribute_name_kind;
+        ] );
+      ( "term_kind_of",
+        [
+          Alcotest.test_case "an expression has its scalar kind" `Quick
+            test_term_kind_of_an_expression_is_its_scalar_kind;
+          Alcotest.test_case "a row literal has its row kind" `Quick
+            test_term_kind_of_a_row_literal_is_its_row_kind;
+          Alcotest.test_case
+            "a requalified row literal has the requalified row kind" `Quick
+            test_term_kind_of_a_requalified_row_literal_is_a_requalified_row_kind;
+          Alcotest.test_case "a relation plan has its relation kind" `Quick
+            test_term_kind_of_a_relation_plan_is_its_relation_kind;
+          Alcotest.test_case "a type_of has the kind of its input's kind" `Quick
+            test_term_kind_of_a_type_of_is_the_kind_of_its_input_kind;
+          Alcotest.test_case "a type literal has the kind of its type" `Quick
+            test_term_kind_of_a_type_literal_is_the_kind_of_its_type;
         ] );
     ]
