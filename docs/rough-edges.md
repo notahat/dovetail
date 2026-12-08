@@ -68,10 +68,11 @@ it says otherwise. Remove an entry when it's fixed.
 - An alias on `users.*`, as in `SELECT users.* AS x`, reports "expected
   FROM" rather than saying `.*` can't be renamed.
 - RA's `project` can't take `users.*`, though the plan can carry it.
-- `Where_check` runs before typecheck and stops at its first error, so it
-  can hide a more basic one: `SELECT * FROM users, users WHERE phone < 'x'`
-  reports the optional `phone` under `where:` rather than the clashing
-  `users.id` under `from:`, and typecheck's other errors don't appear.
+- `Optional_column_check` runs before typecheck and stops at its first error,
+  so it can hide a more basic one:
+  `SELECT * FROM users, users WHERE phone < 'x'` reports the optional
+  `phone` under `where:` rather than the clashing `users.id` under `from:`,
+  and typecheck's other errors don't appear.
 - A `*` after a comma, as in `SELECT name, *` or `SELECT users.*, *`,
   reports angstrom's own "satisfy: '*'".
 - `OUTER JOIN` reports "unexpected 'O'", where `LEFT JOIN` says it isn't

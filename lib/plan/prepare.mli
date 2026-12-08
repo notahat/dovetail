@@ -1,10 +1,11 @@
 (** Turns a logical plan into the physical plan that runs it.
 
     Runs the planning stages in order: {!Typecheck}, then {!Simplify}, then
-    {!Translate}. Each surface's own checks, such as SQL's [Where_check], come
-    before this, and evaluating the physical plan comes after. Every caller that
-    goes from a logical plan to a physical one should come through here, so the
-    stages can't drift apart between callers. *)
+    {!Translate}. Each surface's own checks, such as SQL's
+    [Optional_column_check], come before this, and evaluating the physical plan
+    comes after. Every caller that goes from a logical plan to a physical one
+    should come through here, so the stages can't drift apart between callers.
+*)
 
 open Dovetail_core
 

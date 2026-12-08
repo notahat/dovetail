@@ -18,9 +18,9 @@ contents for the whole journey:
 - then `evaluate_and_print`, which opens the read or write transaction
   (stage 4) and calls `print_result` **inside** it;
 - `print_result` wires the in-transaction stages: `translate_in` (SQL's
-  `Where_check`, then `Plan.Prepare.prepare` for stages 5–6) then the
-  evaluator it's given, `Execution.Eval.eval_read` or `eval_write` (stage 7),
-  then render.
+  `Optional_column_check`, then `Plan.Prepare.prepare` for stages 5–6) then
+  the evaluator it's given, `Execution.Eval.eval_read` or `eval_write`
+  (stage 7), then render.
 
 Read `process_query` and `print_result` and you've seen the whole spine
 wired together in two functions, instead of grepping it out of six
@@ -77,12 +77,13 @@ for stage 7: `Eval.eval_read` for read plans, `Eval.eval_write` for write plans.
 Only `eval_write` hands the write operators a write-typed transaction; a
 write operator reached through `eval_read` is an `assert false`.
 
-**5. Typecheck.** A SQL plan first goes through `Surface_sql.Where_check`,
-which refuses an optional column in `WHERE` (SQL's `NULL` rules aren't
-lowered yet). Then `Plan.Typecheck` accumulates *all* errors (not
-first-fail), resolving predicate kinds (must be `Bool`) and attribute
-existence against a catalog snapshot. On failure the REPL raises `Typecheck_failed` to
-abort the transaction without committing. `Typecheck.render` turns each error
+**5. Typecheck.** A SQL plan first goes through
+`Surface_sql.Optional_column_check`, which refuses an optional column in a
+`WHERE` or `ON` condition (SQL's `NULL` rules aren't lowered yet). Then
+`Plan.Typecheck` accumulates *all* errors (not first-fail), resolving
+predicate kinds (must be `Bool`) and attribute existence against a catalog
+snapshot. On failure the REPL raises `Typecheck_failed` to abort the
+transaction without committing. `Typecheck.render` turns each error
 into user text.
 
 **6. Simplify, then translate — the optimizer.** `Plan.Simplify`
@@ -149,9 +150,9 @@ plans, result and counts each get a heading (`Heading.print`).
   `process_query`. There is no mid-session switch, mode command, or per-query
   auto-detection.
 - **SQL vs RA** diverge only at stages 2–3 (separate parser + lower), plus
-  SQL's `Where_check` before typecheck; otherwise from `Logical.t` onward the
-  path is identical. A bug "below" lowering is surface-independent — don't
-  look in `surface_*` for it.
+  SQL's `Optional_column_check` before typecheck; otherwise from `Logical.t`
+  onward the path is identical. A bug "below" lowering is
+  surface-independent — don't look in `surface_*` for it.
 - **DDL/DML** (`create table`, `drop table`, `insert`) ride the same eight
   stages; they differ only in being `` `Write`` (stage 4) and producing a
   small status relation (e.g. `insert_count : int64`) through the same

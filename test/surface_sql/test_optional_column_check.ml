@@ -1,4 +1,4 @@
-(** Tests for [Where_check]. *)
+(** Tests for [Optional_column_check]. *)
 
 open Dovetail_surface_sql
 module Plan = Dovetail_plan
@@ -50,14 +50,14 @@ let phone_error =
 
 let test_reports_an_optional_column () =
   Alcotest.check_raises "phone" phone_error (fun () ->
-      Where_check.check ~catalog (restrict_people phone_is_empty))
+      Optional_column_check.check ~catalog (restrict_people phone_is_empty))
 
 let test_takes_its_prefix_from_the_restrict () =
   Alcotest.check_raises "on"
     (Failure
        "on: \"phone\" is string?, which may be missing, and SQL's handling of \
         missing values isn't supported yet") (fun () ->
-      Where_check.check ~catalog
+      Optional_column_check.check ~catalog
         (Restrict
            {
              input = Scan { table_name = "people"; written_as = "from" };
@@ -66,22 +66,22 @@ let test_takes_its_prefix_from_the_restrict () =
            }))
 
 let test_allows_present_columns () =
-  Where_check.check ~catalog (restrict_people name_is_ann)
+  Optional_column_check.check ~catalog (restrict_people name_is_ann)
 
-(* Where_check runs before typecheck, which reports a column that doesn't
+(* Optional_column_check runs before typecheck, which reports a column that doesn't
    resolve. *)
 let test_leaves_an_unknown_column_to_typecheck () =
-  Where_check.check ~catalog
+  Optional_column_check.check ~catalog
     (restrict_people (equals (column "nosuch") (Literal (String ""))))
 
 let test_reports_an_optional_column_inside_a_condition () =
   Alcotest.check_raises "phone" phone_error (fun () ->
-      Where_check.check ~catalog
+      Optional_column_check.check ~catalog
         (restrict_people (And (name_is_ann, Not phone_is_empty))))
 
 let test_reports_an_optional_column_under_a_project () =
   Alcotest.check_raises "phone" phone_error (fun () ->
-      Where_check.check ~catalog
+      Optional_column_check.check ~catalog
         (Project
            {
              input = restrict_people phone_is_empty;
@@ -95,7 +95,7 @@ let test_names_the_column_as_written () =
     (Failure
        "where: \"people.phone\" is string?, which may be missing, and SQL's \
         handling of missing values isn't supported yet") (fun () ->
-      Where_check.check ~catalog
+      Optional_column_check.check ~catalog
         (Restrict
            {
              input =
@@ -111,7 +111,7 @@ let test_names_the_column_as_written () =
            }))
 
 let test_allows_selecting_an_optional_column () =
-  Where_check.check ~catalog
+  Optional_column_check.check ~catalog
     (Project
        {
          input = restrict_people name_is_ann;
@@ -121,7 +121,7 @@ let test_allows_selecting_an_optional_column () =
        })
 
 let () =
-  Alcotest.run "Where_check"
+  Alcotest.run "Optional_column_check"
     [
       ( "check",
         [

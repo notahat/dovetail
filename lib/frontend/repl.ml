@@ -76,7 +76,8 @@ let translate_in session transaction logical_plan =
     print_plan output ~heading:"Logical plan" Plan.Logical.format logical_plan;
   let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
   if surface = `Sql then
-    Surface_sql.Where_check.check ~catalog:catalog_snapshot logical_plan;
+    Surface_sql.Optional_column_check.check ~catalog:catalog_snapshot
+      logical_plan;
   let physical_plan =
     match Plan.Prepare.prepare ~catalog:catalog_snapshot logical_plan with
     | Ok plan -> plan

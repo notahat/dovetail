@@ -52,8 +52,8 @@ the wrong stage's name finds nothing.
   scalar one is usually written `Scalar.None` to tell them apart. And not
   SQL's `NULL`: `none` is an ordinary value, `none = none` is true, and every
   condition is true or false. The SQL surface doesn't lower `NULL`'s
-  three-valued rules yet, so `Surface_sql.Where_check` refuses an optional
-  column in `WHERE`.
+  three-valued rules yet, so `Surface_sql.Optional_column_check` refuses an
+  optional column in a `WHERE` or `ON` condition.
 - **default** — in an expression, `Expression.Default`, written `value ??
   default`: the value, or the default when the value is `none`. Unrelated to
   defaults elsewhere, such as `Cli.default_environment_path` or an optional
@@ -100,14 +100,14 @@ the wrong stage's name finds nothing.
   `Relation.key_references`) is what users mark with `key`. No key is
   primary (see `docs/data-model.md`); if tables gain several keys, the one
   storage orders rows by is a storage detail with its own name.
-- **Qualified vs unqualified.** An `attribute_reference` is qualified (`users.id`)
-  or bare (`id`); the `qualifier : string option` lives on `Row.attribute` and
-  `Row.attribute_reference`. `Requalify` (operator) / `Row.requalify_kind`
-  (logic) replaces every qualifier with its `qualifier : string`; it is what
-  `as` on a relation (`users as other`) lowers to. `as` means
-  either, depending on where it is written. Renaming an attribute
-  happens only inside a projection (`Projection.item.new_name`, written
-  `project ... as`); there is no standalone rename operator.
+- **Qualified vs unqualified.** An `attribute_reference` is qualified
+  (`users.id`) or bare (`id`); the `qualifier : string option` lives on
+  `Row.attribute` and `Row.attribute_reference`. `Requalify` (operator) /
+  `Row.requalify_kind` (logic) replaces every qualifier with its
+  `qualifier : string`; it is what `as` on a relation (`users as other`)
+  lowers to. `as` means either, depending on where it is written. Renaming
+  an attribute happens only inside a projection (`Projection.item.new_name`,
+  written `project ... as`); there is no standalone rename operator.
 - **Projection entry vs item.** A `Projection.item` is one attribute with an
   optional new name; `Physical.Project` holds only items. `Logical.Project`
   holds `Projection.entry` values, each either an `Item` or
