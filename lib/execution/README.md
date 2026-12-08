@@ -9,9 +9,15 @@ the database and through each operator.
 - **`Eval`**: the entry point. `eval_read` and `eval_write` run a plan and
   hand its result to a continuation, inside the transaction's scope. Start
   here.
-- **One module per physical operator**, named `eval_<operator>`, such as
+- **A module for most physical operators**, named `eval_<operator>`, such as
   `Eval_filter`, `Eval_hash_join` or `Eval_insert`. Each one opens its inputs
-  and transforms their rows.
+  and transforms their rows. The type literals are evaluated inline in `Eval`,
+  and `Cross_product` runs as a nested loop join with no condition, in
+  `Eval_nested_loop_join`. An operator evaluates its inputs through callbacks
+  `Eval` hands it, whose types are in `Sub_plan_evaluator`, and
+  `Continuation_syntax`'s `let*` keeps that continuation-passing code flat.
+  `Requalified_kind` works out a kind with new qualifiers, for the operators
+  that need one without evaluating anything.
 - **`Eval_expression`**: evaluates expressions against a row, including
   subqueries. A subquery whose result can't change between rows runs once
   rather than once per row, and `Subquery_values` keeps an `in` subquery's

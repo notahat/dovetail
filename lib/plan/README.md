@@ -18,7 +18,12 @@ plan for `execution` to run.
   easier to run fast, such as moving filters below joins.
 - **`Translate`**: picks a physical operator for each logical one. This is
   where an equality on a key becomes a key lookup, and a filter over a cross
-  product becomes a join.
+  product becomes a join. `Outer_references` finds the subqueries that can
+  run once rather than once per row.
+- **Shared pieces**: `Projection`, the list of attributes a project keeps,
+  used by both plan languages; `Command_result_kind`, the fixed result types
+  of `insert`, `create`, `drop` and `tables`; and `Repeats`, for finding
+  repeated items in a list.
 
 `Prepare` runs the three in order (typecheck, then simplify, then
 translate), so callers don't wire them up themselves.
