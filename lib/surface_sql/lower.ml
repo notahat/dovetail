@@ -5,7 +5,7 @@ let rec lower_expression (expression : Ast.expression) :
     Plan.Logical.t Expression.t =
   match expression with
   | Literal value -> Literal value
-  | Column reference -> Attribute reference
+  | Column reference -> Attribute_reference reference
   | Compare { left; operator; right } ->
       Compare
         {

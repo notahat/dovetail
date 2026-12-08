@@ -312,9 +312,9 @@ let lower_table_reference ~written_as (ast : Ast.t) =
 let rec lower_expression ~written_as (ast : Ast.t) : Plan.Logical.t Expression.t
     =
   match ast with
-  | Name name -> Attribute { qualifier = None; name }
+  | Name name -> Attribute_reference { qualifier = None; name }
   | Qualified_name { qualifier; name } ->
-      Attribute { qualifier = Some qualifier; name }
+      Attribute_reference { qualifier = Some qualifier; name }
   | Literal value -> Literal value
   | Compare { left; operator; right } ->
       Compare

@@ -47,7 +47,7 @@ let users_id = qualified "users" "id"
 let orders_id = qualified "orders" "id"
 let orders_user_id = qualified "orders" "user_id"
 let equal left right = expression_compare ~left ~operator:Equal ~right
-let attribute reference : _ Expression.t = Attribute reference
+let attribute reference : _ Expression.t = Attribute_reference reference
 
 let users_id_equals_orders_user_id =
   equal (attribute users_id) (attribute orders_user_id)

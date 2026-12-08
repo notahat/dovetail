@@ -180,7 +180,8 @@ let user_ordered_cake : Plan.Physical.expression =
             predicate =
               expression_and
                 ~left:
-                  (expression_compare ~left:(Attribute orders_user_id_attribute)
+                  (expression_compare
+                     ~left:(Attribute_reference orders_user_id_attribute)
                      ~operator:Equal
                      ~right:
                        (expression_qualified_attribute ~qualifier:"users"
@@ -216,7 +217,7 @@ let test_key_lookup_join_inner_predicate_sees_enclosing_rows () =
     filtered_key_lookup_join_plan ~inner_position:`Left
       (expression_compare
          ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"id")
-         ~operator:Equal ~right:(Attribute orders_id_attribute))
+         ~operator:Equal ~right:(Attribute_reference orders_id_attribute))
   in
   let _kind, rows =
     evaluate_against_fixture

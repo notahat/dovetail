@@ -289,7 +289,7 @@ let rec expression_kind ~find_table_kind (expression : expression) : Scalar.kind
       | _ -> assert false)
   (* Typecheck checks a whole query that is an expression with no rows in
      scope, so no attribute resolves. *)
-  | Attribute _ -> assert false
+  | Attribute_reference _ -> assert false
 
 let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
   match plan with

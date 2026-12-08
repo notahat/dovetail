@@ -17,7 +17,10 @@ type t =
       attribute_name : string;
       expected : Scalar.kind;
     }
-  | Insert_repeated_attribute of { table_name : string; attribute_name : string }
+  | Insert_repeated_attribute of {
+      table_name : string;
+      attribute_name : string;
+    }
   | Unresolved_attribute of {
       attribute_reference : Row.attribute_reference;
       scope : Row.kind list;
@@ -121,7 +124,10 @@ type t =
       qualifier : string;
       actual : Plan_kind.rung;
     }
-  | Requalify_repeated_attribute of { qualifier : string; attribute_name : string }
+  | Requalify_repeated_attribute of {
+      qualifier : string;
+      attribute_name : string;
+    }
   | Insert_source_wrong_rung of { table_name : string; actual : Plan_kind.rung }
   | Operator_input_wrong_rung of {
       written_as : string;
@@ -155,7 +161,7 @@ type t =
    naming a literal by its kind. Compound arms fall back to a generic
    label. *)
 let describe_expression : Logical.t Expression.t -> string = function
-  | Attribute reference ->
+  | Attribute_reference reference ->
       Printf.sprintf "attribute %S" (Row.format_attribute_reference reference)
   | Literal Scalar.None -> "`none`"
   | Literal value ->
@@ -314,7 +320,8 @@ let render = function
         "relation literal: row %d: attribute %S expects %s, got `none`"
         row_index attribute_name
         (Scalar.kind_to_string expected)
-  | Relation_literal_kind_mismatch { row_index; attribute_name; expected; actual } ->
+  | Relation_literal_kind_mismatch
+      { row_index; attribute_name; expected; actual } ->
       Printf.sprintf "relation literal: row %d: attribute %S expects %s, got %s"
         row_index attribute_name
         (Scalar.kind_to_string expected)
@@ -355,7 +362,8 @@ let render = function
         table_name attribute_name
         (Scalar.kind_to_string kind)
   | Create_table_unknown_key_attribute { table_name; attribute_name } ->
-      Printf.sprintf "create: %S: unknown key attribute %S" table_name attribute_name
+      Printf.sprintf "create: %S: unknown key attribute %S" table_name
+        attribute_name
   | Create_table_repeated_key_attribute { table_name; attribute_name } ->
       Printf.sprintf "create: %S: key attribute %S appears twice" table_name
         attribute_name

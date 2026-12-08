@@ -7,7 +7,7 @@ let check_column ~schema ~written_as row_kind
     (reference : Row.attribute_reference) =
   match
     Plan.Plan_kind.expression_kind ~schema ~scope:[ row_kind ]
-      (Attribute reference)
+      (Attribute_reference reference)
   with
   | Of_kind (Optional _ as kind) ->
       failwith
@@ -26,7 +26,8 @@ let rec check_predicate ~schema ~written_as row_kind
   let check_predicate = check_predicate ~schema ~written_as row_kind in
   match predicate with
   | Literal _ -> ()
-  | Attribute reference -> check_column ~schema ~written_as row_kind reference
+  | Attribute_reference reference ->
+      check_column ~schema ~written_as row_kind reference
   | Compare { left; right; _ } | And (left, right) | Or (left, right) ->
       check_predicate left;
       check_predicate right

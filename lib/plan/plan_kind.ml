@@ -108,7 +108,7 @@ and expression_kind ~schema ~scope (expression : Logical.t Expression.t) :
   match expression with
   | Literal Scalar.None -> Untyped_none
   | Literal value -> Of_kind (Scalar.kind_of value)
-  | Attribute reference -> (
+  | Attribute_reference reference -> (
       match Row.find_in_scope scope reference with
       | Ok { attribute; _ } -> Of_kind attribute.kind
       | Error _ -> Unknown)

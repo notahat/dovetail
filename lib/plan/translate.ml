@@ -35,7 +35,7 @@ let try_key_equality_literal ~table_qualifier ~key_name
   match predicate with
   | Compare
       {
-        left = Attribute reference;
+        left = Attribute_reference reference;
         operator = Equal;
         right = Literal (Int64 key);
       }
@@ -45,7 +45,7 @@ let try_key_equality_literal ~table_qualifier ~key_name
       {
         left = Literal (Int64 key);
         operator = Equal;
-        right = Attribute reference;
+        right = Attribute_reference reference;
       }
     when attribute_is_key ~table_qualifier ~key_name reference ->
       Some key
@@ -222,9 +222,9 @@ let try_join_key_attribute_equality candidate
   match predicate with
   | Compare
       {
-        left = Attribute left_reference;
+        left = Attribute_reference left_reference;
         operator = Equal;
-        right = Attribute right_reference;
+        right = Attribute_reference right_reference;
       } ->
       let left_is_key =
         attribute_references_candidate_key candidate left_reference
@@ -348,7 +348,11 @@ let try_hash_join_attributes ~left_row_kind ~right_row_kind
     (conjunct : Logical.t Expression.t) =
   match conjunct with
   | Compare
-      { left = Attribute first; operator = Equal; right = Attribute second } ->
+      {
+        left = Attribute_reference first;
+        operator = Equal;
+        right = Attribute_reference second;
+      } ->
       if
         has_attribute left_row_kind first && has_attribute right_row_kind second
       then Some (first, second)

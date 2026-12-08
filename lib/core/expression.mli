@@ -4,9 +4,10 @@
     when evaluated against a {!Row.value}. The tree's leaves are literals and
     attribute references; its internal nodes are comparisons and boolean
     composition ([and], [or], [not]), plus [exists], [in] and [only], which hold
-    a subquery's plan. Attribute references carry a {!Row.attribute_reference}
-    so a qualifier (set when a cross product or join exposes same-named
-    attributes from different inputs) is preserved end to end.
+    a subquery's plan. Attribute_reference references carry a
+    {!Row.attribute_reference} so a qualifier (set when a cross product or join
+    exposes same-named attributes from different inputs) is preserved end to
+    end.
 
     A restrict's predicate, a join's predicate and a whole query that is an
     expression are all [Expression.t]s; expressions refer to attributes by name
@@ -41,10 +42,11 @@ type comparison_operator =
     sharing one expression language. *)
 type 'plan t =
   | Literal of Scalar.value  (** A constant value. *)
-  | Attribute of Row.attribute_reference
+  | Attribute_reference of Row.attribute_reference
       (** A reference to an attribute in the surrounding row kind. The qualifier
-          is set when the row kind has same-named attributes from different
-          inputs. *)
+          is set when the user wrote one, as in [users.id], or when a rewrite
+          added one. Without a qualifier, the reference matches by name alone,
+          as {!Row.find_attribute} does. *)
   | Compare of {
       left : 'plan t;
       operator : comparison_operator;
@@ -96,21 +98,21 @@ val subqueries : 'plan t -> 'plan list
     right, as plan printing shows them. Subqueries nested inside a subquery's
     own plan are not included. *)
 
-val attributes : 'plan t -> Row.attribute_reference list
-(** [attributes expression] lists the attribute references [expression] holds,
-    left to right, repeating any that appear more than once. References inside a
-    subquery's plan are not included, even those that refer to the row
-    [expression] is evaluated against. So the list only covers everything
-    [expression] reads from that row when {!subqueries} is empty. *)
+val attribute_references : 'plan t -> Row.attribute_reference list
+(** [attribute_references expression] lists the attribute references
+    [expression] holds, left to right, repeating any that appear more than once.
+    References inside a subquery's plan are not included, even those that refer
+    to the row [expression] is evaluated against. So the list only covers
+    everything [expression] reads from that row when {!subqueries} is empty. *)
 
-val map_attributes :
+val map_attribute_references :
   (Row.attribute_reference -> Row.attribute_reference) -> 'plan t -> 'plan t
-(** [map_attributes map_reference expression] rebuilds [expression] with each
-    reference that {!attributes} lists passed through [map_reference]. Each is
-    mapped once, so swapping two names works. References inside a subquery's
-    plan are left alone, even those that refer to the row [expression] is
-    evaluated against. So this only renames everything [expression] reads from
-    that row when {!subqueries} is empty. *)
+(** [map_attribute_references map_reference expression] rebuilds [expression]
+    with each reference that {!attribute_references} lists passed through
+    [map_reference]. Each is mapped once, so swapping two names works.
+    References inside a subquery's plan are left alone, even those that refer to
+    the row [expression] is evaluated against. So this only renames everything
+    [expression] reads from that row when {!subqueries} is empty. *)
 
 val flatten_conjunction : 'plan t -> 'plan t list
 (** [flatten_conjunction expression] lists the conjuncts of [expression], the
@@ -126,9 +128,9 @@ val build_conjunction : 'plan t list -> 'plan t option
 
 val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
-    [expression] to [formatter]. Attribute references render in the dotted form
-    when qualified ([users.id]) and bare otherwise; string literals are
-    double-quoted (no escape handling); comparisons render as
+    [expression] to [formatter]. Attribute_reference references render in the
+    dotted form when qualified ([users.id]) and bare otherwise; string literals
+    are double-quoted (no escape handling); comparisons render as
     [left <operator> right]. A subquery renders as [exists(...)],
     [value in (...)] or [only(...)], since [core] can't print a plan; plan
     printing shows the subquery's plan separately. The output is meant for

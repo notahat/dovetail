@@ -112,7 +112,7 @@ let check_default ~schema ~written_as ~scope ~value ~default : error list =
 (* Check that a single operand of an [And] / [Or] / [Not] node has scalar
    kind [Bool]. Emits at most one [Boolean_operand_required], or
    [None_needs_a_type] for a bare [none]. When the operand's kind cannot be
-   determined, such as for an unresolved [Attribute], skips the check: another
+   determined, such as for an unresolved [Attribute_reference], skips the check: another
    error already covers the operand, and speculating about the missing kind
    would be noise. *)
 let check_boolean_operand ~schema ~written_as ~logical_operator ~scope operand :
@@ -352,7 +352,7 @@ and check_relation_input ~schema ~enclosing ~written_as input check_input =
           ])
 
 (* Walk [expression] once, accumulating every typecheck error it carries.
-   Covers unresolved attribute references at every [Attribute] node,
+   Covers unresolved attribute references at every [Attribute_reference] node,
    per-[Compare] kind and ordering checks, [And] / [Or] / [Not] operand-kind
    checks, [??] checks, and each subquery, checked as a plan whose enclosing
    rows are [scope]. [written_as] becomes the user-facing prefix on every error
@@ -366,7 +366,7 @@ and check_expression ~schema ~written_as ~scope
   in
   match expression with
   | Literal _ -> []
-  | Attribute reference -> (
+  | Attribute_reference reference -> (
       match Row.find_in_scope scope reference with
       | Ok _ -> []
       | Error _ ->
@@ -455,7 +455,8 @@ and check_in_attribute ~schema ~scope ~value subquery : error list =
           ]
       | Untyped_none ->
           check_compare_with_none ~written_as:"in" ~comparison_operator:Equal
-            ~expression:(Attribute { qualifier = None; name = attribute.name })
+            ~expression:
+              (Attribute_reference { qualifier = None; name = attribute.name })
             attribute.kind
       | Of_kind _ | Unknown -> [])
   | attributes ->

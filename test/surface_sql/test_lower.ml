@@ -24,7 +24,7 @@ let select_where table_name predicate =
 let ast_column name : Ast.expression = Ast.Column { qualifier = None; name }
 
 let ir_column name : _ Expression.t =
-  Expression.Attribute { qualifier = None; name }
+  Expression.Attribute_reference { qualifier = None; name }
 
 (* A bare column reference for a select list. The surface and the IR share
    core's [Row.attribute_reference]. *)
@@ -163,7 +163,7 @@ let test_where_over_two_tables_restricts_the_cross_product () =
 let test_where_bare_column_lowers_to_restrict () =
   let ast = select_where "users" (ast_column "active") in
   Alcotest.(check logical_testable)
-    "WHERE active -> Restrict(Scan, Attribute active)"
+    "WHERE active -> Restrict(Scan, Attribute_reference active)"
     (Restrict
        {
          input = Scan { table_name = "users"; written_as = "from" };
@@ -263,12 +263,13 @@ let test_qualified_column_in_where_keeps_its_qualifier () =
       (Ast.Column (qualified_attribute_reference "users" "active"))
   in
   Alcotest.(check logical_testable)
-    "WHERE users.active -> Restrict(Scan, Attribute users.active)"
+    "WHERE users.active -> Restrict(Scan, Attribute_reference users.active)"
     (Restrict
        {
          input = Scan { table_name = "users"; written_as = "from" };
          predicate =
-           Expression.Attribute (qualified_attribute_reference "users" "active");
+           Expression.Attribute_reference
+             (qualified_attribute_reference "users" "active");
          written_as = "where";
        })
     (Lower.lower ast)

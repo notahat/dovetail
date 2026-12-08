@@ -27,7 +27,8 @@ let orders_kind : Relation.kind =
 let schema : Schema.t =
   { relation_kinds = [ ("orders", orders_kind); ("people", people_kind) ] }
 
-let column ?qualifier name : _ Expression.t = Attribute { qualifier; name }
+let column ?qualifier name : _ Expression.t =
+  Attribute_reference { qualifier; name }
 
 let equals left right : _ Expression.t =
   Compare { left; operator = Equal; right }

@@ -92,8 +92,8 @@ let admins_id_attribute =
   qualified_row_attribute_reference ~qualifier:"admins" ~name:"id"
 
 let users_id_equals_orders_user_id =
-  expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
-    ~right:(Attribute orders_user_id_attribute)
+  expression_compare ~left:(Attribute_reference users_id_attribute)
+    ~operator:Equal ~right:(Attribute_reference orders_user_id_attribute)
 
 let users_join_orders_on_key_equality : Logical.t =
   Restrict
@@ -131,8 +131,8 @@ let test_mirrored_equality_folds_to_the_same_key_lookup_join () =
   (* [orders.user_id = users.id] is the same equality with sides
      swapped; the rewrite must recognise both orientations. *)
   let predicate =
-    expression_compare ~left:(Attribute orders_user_id_attribute)
-      ~operator:Equal ~right:(Attribute users_id_attribute)
+    expression_compare ~left:(Attribute_reference orders_user_id_attribute)
+      ~operator:Equal ~right:(Attribute_reference users_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -194,8 +194,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
      left as outer, right as inner -- so admins (right) becomes the
      inner with inner_position = Right. *)
   let predicate =
-    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
-      ~right:(Attribute admins_id_attribute)
+    expression_compare ~left:(Attribute_reference users_id_attribute)
+      ~operator:Equal ~right:(Attribute_reference admins_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -277,8 +277,8 @@ let test_equality_on_non_key_attributes_falls_back () =
     qualified_row_attribute_reference ~qualifier:"orders" ~name:"description"
   in
   let predicate =
-    expression_compare ~left:(Attribute users_name) ~operator:Equal
-      ~right:(Attribute orders_description)
+    expression_compare ~left:(Attribute_reference users_name) ~operator:Equal
+      ~right:(Attribute_reference orders_description)
   in
   let logical : Logical.t =
     Restrict
@@ -312,8 +312,8 @@ let test_ordering_predicate_falls_back () =
   (* [users.id < orders.user_id]: the attribute references would qualify,
      but the operator isn't Equal. Falls through. *)
   let predicate =
-    expression_compare ~left:(Attribute users_id_attribute) ~operator:Less
-      ~right:(Attribute orders_user_id_attribute)
+    expression_compare ~left:(Attribute_reference users_id_attribute)
+      ~operator:Less ~right:(Attribute_reference orders_user_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -349,8 +349,8 @@ let test_both_sides_reference_the_same_scan_falls_back () =
      key-lookup-join rewrite doesn't apply. Each side has a [users.id], so the
      equality makes a hash join. *)
   let predicate =
-    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
-      ~right:(Attribute users_id_attribute)
+    expression_compare ~left:(Attribute_reference users_id_attribute)
+      ~operator:Equal ~right:(Attribute_reference users_id_attribute)
   in
   let logical : Logical.t =
     Restrict
@@ -387,13 +387,14 @@ let test_multiple_key_equalities_pick_the_first_conjunct () =
      candidate only. The "first in conjunct order wins" rule means
      users is folded as inner; conjunct 1 stays in the residual. *)
   let users_id_equals_admins_level =
-    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
+    expression_compare ~left:(Attribute_reference users_id_attribute)
+      ~operator:Equal
       ~right:(expression_qualified_attribute ~qualifier:"admins" ~name:"level")
   in
   let users_active_equals_admins_id =
     expression_compare
       ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"active")
-      ~operator:Equal ~right:(Attribute admins_id_attribute)
+      ~operator:Equal ~right:(Attribute_reference admins_id_attribute)
   in
   let predicate =
     expression_and ~left:users_id_equals_admins_level
@@ -629,8 +630,8 @@ let test_conjunction_with_no_key_equality_falls_back () =
     qualified_row_attribute_reference ~qualifier:"orders" ~name:"description"
   in
   let conjunct_a =
-    expression_compare ~left:(Attribute users_name) ~operator:Equal
-      ~right:(Attribute orders_description)
+    expression_compare ~left:(Attribute_reference users_name) ~operator:Equal
+      ~right:(Attribute_reference orders_description)
   in
   let conjunct_b =
     expression_compare
@@ -690,7 +691,7 @@ let users_cross_orders_where predicate : Logical.t =
 let orders_id_equals_orders_user_id =
   expression_compare
     ~left:(expression_qualified_attribute ~qualifier:"orders" ~name:"id")
-    ~operator:Equal ~right:(Attribute orders_user_id_attribute)
+    ~operator:Equal ~right:(Attribute_reference orders_user_id_attribute)
 
 let test_an_equality_within_the_inner_side_falls_back () =
   (* [orders.id = orders.user_id] names orders' key, but the other attribute is
@@ -783,8 +784,8 @@ let id_equals_one =
     ~right:(expression_literal (Scalar.Int64 1L))
 
 let users_id_equals_admins_id =
-  expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
-    ~right:(Attribute admins_id_attribute)
+  expression_compare ~left:(Attribute_reference users_id_attribute)
+    ~operator:Equal ~right:(Attribute_reference admins_id_attribute)
 
 let test_a_filtered_table_can_be_the_inner () =
   let physical =
@@ -839,14 +840,14 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
   let users_name_equals_admins_id =
     expression_compare
       ~left:(expression_qualified_attribute ~qualifier:"users" ~name:"name")
-      ~operator:Equal ~right:(Attribute admins_id_attribute)
+      ~operator:Equal ~right:(Attribute_reference admins_id_attribute)
   in
   let admins_level_attribute =
     qualified_row_attribute_reference ~qualifier:"admins" ~name:"level"
   in
   let users_id_equals_admins_level =
-    expression_compare ~left:(Attribute users_id_attribute) ~operator:Equal
-      ~right:(Attribute admins_level_attribute)
+    expression_compare ~left:(Attribute_reference users_id_attribute)
+      ~operator:Equal ~right:(Attribute_reference admins_level_attribute)
   in
   let physical =
     Translate.translate ~find_table_kind:users_and_admins_catalog
@@ -931,8 +932,8 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
     physical
 
 let orders_user_id_equals_users_id =
-  expression_compare ~left:(Attribute orders_user_id_attribute) ~operator:Equal
-    ~right:(Attribute users_id_attribute)
+  expression_compare ~left:(Attribute_reference orders_user_id_attribute)
+    ~operator:Equal ~right:(Attribute_reference users_id_attribute)
 
 (* [exists(orders | restrict orders.user_id = users.id)], which uses the users
    row, so it runs once per row of users. As an inner predicate it would run
@@ -1002,8 +1003,8 @@ let rename qualifier input : Logical.t = Requalify { input; qualifier }
 let u_id_attribute = qualified_row_attribute_reference ~qualifier:"u" ~name:"id"
 
 let u_id_equals_orders_user_id =
-  expression_compare ~left:(Attribute u_id_attribute) ~operator:Equal
-    ~right:(Attribute orders_user_id_attribute)
+  expression_compare ~left:(Attribute_reference u_id_attribute) ~operator:Equal
+    ~right:(Attribute_reference orders_user_id_attribute)
 
 let test_a_renamed_table_can_be_the_inner () =
   let physical =
@@ -1038,8 +1039,8 @@ let test_a_self_join_uses_the_renamed_side () =
   let physical =
     Translate.translate ~find_table_kind:users_and_orders_catalog
       (join_on
-         (expression_compare ~left:(Attribute users_id_attribute)
-            ~operator:Equal ~right:(Attribute u_id_attribute))
+         (expression_compare ~left:(Attribute_reference users_id_attribute)
+            ~operator:Equal ~right:(Attribute_reference u_id_attribute))
          users (rename "u" users))
   in
   Alcotest.(check physical_testable)

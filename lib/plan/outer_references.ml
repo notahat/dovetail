@@ -59,7 +59,7 @@ and references_in_expression ~find_table_kind ~row_kind expression =
     List.filter
       (fun (reference : Row.attribute_reference) ->
         Option.is_some reference.qualifier)
-      (Expression.attributes expression)
+      (Expression.attribute_references expression)
   in
   let subquery_references =
     List.concat_map

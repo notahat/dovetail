@@ -385,7 +385,7 @@ let test_restrict_with_unresolved_attribute_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Attribute { qualifier = None; name = "missing" };
+        left = Attribute_reference { qualifier = None; name = "missing" };
         operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
@@ -438,7 +438,7 @@ let test_restrict_qualified_unknown_renders_dotted () =
 
 let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
   (* Cross-product produces a row kind with [id] in both qualifiers; a bare
-     [Attribute { name = "id" }] then refers to both. *)
+     [Attribute_reference { name = "id" }] then refers to both. *)
   let left : Logical.t =
     Relation_literal
       {
@@ -466,7 +466,7 @@ let test_restrict_with_ambiguous_bare_reference_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Attribute { qualifier = None; name = "id" };
+        left = Attribute_reference { qualifier = None; name = "id" };
         operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
@@ -505,7 +505,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Attribute { qualifier = None; name = "description" };
+        left = Attribute_reference { qualifier = None; name = "description" };
         operator = Equal;
         right = Literal (Scalar.Int64 1L);
       }
@@ -519,7 +519,7 @@ let test_restrict_with_compare_kind_mismatch_reports_structured_error () =
       Compare_kind_mismatch
         {
           written_as = "restrict";
-          left = Attribute { qualifier = None; name = "description" };
+          left = Attribute_reference { qualifier = None; name = "description" };
           left_kind = String;
           right = Literal (Scalar.Int64 1L);
           right_kind = Int64;
@@ -537,7 +537,7 @@ let test_compare_kind_mismatch_renders_with_operator_prefix () =
     Compare_kind_mismatch
       {
         written_as = "restrict";
-        left = Attribute { qualifier = None; name = "description" };
+        left = Attribute_reference { qualifier = None; name = "description" };
         left_kind = String;
         right = Literal (Scalar.Int64 1L);
         right_kind = Int64;
@@ -569,9 +569,9 @@ let test_restrict_with_ordering_on_bool_reports_structured_error () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Attribute { qualifier = None; name = "active" };
+        left = Attribute_reference { qualifier = None; name = "active" };
         operator = Greater;
-        right = Attribute { qualifier = None; name = "also_active" };
+        right = Attribute_reference { qualifier = None; name = "also_active" };
       }
   in
   let plan : Logical.t =
@@ -606,7 +606,7 @@ let test_restrict_skips_ordering_check_when_kinds_disagree () =
   let predicate : Logical.t Expression.t =
     Compare
       {
-        left = Attribute { qualifier = None; name = "description" };
+        left = Attribute_reference { qualifier = None; name = "description" };
         operator = Greater;
         right = Literal (Scalar.Int64 1L);
       }
@@ -647,7 +647,7 @@ let restrict_phones ~left ~operator ~right : Logical.t =
     }
 
 let phone : Logical.t Expression.t =
-  Attribute { qualifier = None; name = "phone" }
+  Attribute_reference { qualifier = None; name = "phone" }
 
 let test_restrict_compares_an_optional_attribute_with_a_value_either_way () =
   let value : Logical.t Expression.t = Literal (Scalar.String "555-1234") in
@@ -755,7 +755,7 @@ let test_relation_literal_takes_a_present_value_under_an_optional_type () =
 let none : Logical.t Expression.t = Literal Scalar.None
 
 let id_attribute : Logical.t Expression.t =
-  Attribute { qualifier = None; name = "id" }
+  Attribute_reference { qualifier = None; name = "id" }
 
 let typecheck_errors ?(schema = empty_schema) plan =
   match Typecheck.typecheck ~schema plan with
@@ -860,7 +860,7 @@ let test_restrict_on_an_optional_bool_reports_it () =
       }
   in
   let active : Logical.t Expression.t =
-    Attribute { qualifier = None; name = "active" }
+    Attribute_reference { qualifier = None; name = "active" }
   in
   Alcotest.(check error_list_testable)
     "restrict active"
@@ -884,7 +884,8 @@ let test_predicate_on_an_optional_bool_renders_a_hint () =
        (Predicate_not_boolean
           {
             written_as = "restrict";
-            expression = Attribute { qualifier = None; name = "active" };
+            expression =
+              Attribute_reference { qualifier = None; name = "active" };
             actual_kind = Optional Bool;
           }))
 
@@ -999,7 +1000,7 @@ let test_a_default_kind_mismatch_renders_both_types () =
 
 let test_a_default_reports_an_unknown_attribute_inside_it () =
   let mobile : Logical.t Expression.t =
-    Attribute { qualifier = None; name = "mobile" }
+    Attribute_reference { qualifier = None; name = "mobile" }
   in
   match
     typecheck_errors
@@ -1147,10 +1148,10 @@ let test_relation_literal_unexpected_none_renders_the_type () =
           { row_index = 0; attribute_name = "phone"; expected = String }))
 
 let test_restrict_with_non_bool_predicate_reports_structured_error () =
-  (* A bare [Attribute "id"] predicate evaluates to Int64; the predicate
+  (* A bare [Attribute_reference "id"] predicate evaluates to Int64; the predicate
      position requires Bool. *)
   let predicate : Logical.t Expression.t =
-    Attribute { qualifier = None; name = "id" }
+    Attribute_reference { qualifier = None; name = "id" }
   in
   let plan : Logical.t =
     Restrict
@@ -1173,7 +1174,7 @@ let test_predicate_not_boolean_renders_with_operator_prefix () =
     Predicate_not_boolean
       {
         written_as = "restrict";
-        expression = Attribute { qualifier = None; name = "id" };
+        expression = Attribute_reference { qualifier = None; name = "id" };
         actual_kind = Int64;
       }
   in
@@ -1186,7 +1187,7 @@ let test_restrict_with_non_bool_and_operand_reports_structured_error () =
   (* And requires Bool on both sides; supplying [id] (Int64) on the left
      and a Bool literal on the right fires one [Boolean_operand_required]. *)
   let left_operand : Logical.t Expression.t =
-    Attribute { qualifier = None; name = "id" }
+    Attribute_reference { qualifier = None; name = "id" }
   in
   let predicate : Logical.t Expression.t =
     And (left_operand, Literal (Scalar.Bool true))
@@ -1218,7 +1219,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
       {
         written_as = "restrict";
         logical_operator = "and";
-        operand = Attribute { qualifier = None; name = "id" };
+        operand = Attribute_reference { qualifier = None; name = "id" };
         operand_kind = Int64;
       }
   in
@@ -1229,7 +1230,7 @@ let test_boolean_operand_required_and_renders_with_operator_prefix () =
 
 let test_restrict_with_non_bool_not_operand_reports_structured_error () =
   let operand : Logical.t Expression.t =
-    Attribute { qualifier = None; name = "id" }
+    Attribute_reference { qualifier = None; name = "id" }
   in
   let predicate : Logical.t Expression.t = Not operand in
   let plan : Logical.t =
@@ -1259,7 +1260,7 @@ let test_boolean_operand_required_not_renders_with_operator_prefix () =
       {
         written_as = "restrict";
         logical_operator = "not";
-        operand = Attribute { qualifier = None; name = "id" };
+        operand = Attribute_reference { qualifier = None; name = "id" };
         operand_kind = Int64;
       }
   in
@@ -1275,7 +1276,7 @@ let test_boolean_operand_on_an_optional_bool_renders_a_hint () =
          {
            written_as = "restrict";
            logical_operator;
-           operand = Attribute { qualifier = None; name = "active" };
+           operand = Attribute_reference { qualifier = None; name = "active" };
            operand_kind = Optional Bool;
          })
   in
@@ -2010,7 +2011,8 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
         predicate =
           Compare
             {
-              left = Attribute { qualifier = Some "orders"; name = "id" };
+              left =
+                Attribute_reference { qualifier = Some "orders"; name = "id" };
               operator = Equal;
               right = Literal (Scalar.Int64 1L);
             };
@@ -2230,9 +2232,10 @@ let purchases_matching_users_id reference : Logical.t =
       predicate =
         Compare
           {
-            left = Attribute reference;
+            left = Attribute_reference reference;
             operator = Equal;
-            right = Attribute { qualifier = Some "users"; name = "id" };
+            right =
+              Attribute_reference { qualifier = Some "users"; name = "id" };
           };
       written_as = "restrict";
     }
@@ -2343,7 +2346,8 @@ let test_in_looking_for_none_among_present_values_reports_it () =
       Compare_present_with_none
         {
           written_as = "in";
-          expression = Attribute { qualifier = None; name = "user_id" };
+          expression =
+            Attribute_reference { qualifier = None; name = "user_id" };
           kind = Int64;
         };
     ]
@@ -2354,7 +2358,7 @@ let test_in_looking_for_none_among_present_values_reports_it () =
 let test_in_over_a_drop_reports_a_write_naming_in () =
   let plan =
     users_where_in
-      ~value:(Attribute { qualifier = None; name = "id" })
+      ~value:(Attribute_reference { qualifier = None; name = "id" })
       (Drop_table { table_name = "purchases" })
   in
   let expected : Typecheck.error list =
@@ -2368,7 +2372,7 @@ let test_in_over_a_drop_reports_a_write_naming_in () =
 let test_in_reports_an_unknown_attribute_in_its_value () =
   let plan =
     users_where_in
-      ~value:(Attribute { qualifier = None; name = "bogus" })
+      ~value:(Attribute_reference { qualifier = None; name = "bogus" })
       (purchases_projected "user_id")
   in
   let expected : Typecheck.error list =
@@ -2389,7 +2393,7 @@ let test_in_reports_an_unknown_attribute_in_its_value () =
 let test_in_accepts_a_one_attribute_subquery_of_a_matching_type () =
   let plan =
     users_where_in
-      ~value:(Attribute { qualifier = None; name = "id" })
+      ~value:(Attribute_reference { qualifier = None; name = "id" })
       (purchases_projected "user_id")
   in
   match Typecheck.typecheck ~schema:users_and_purchases_schema plan with
@@ -2401,7 +2405,7 @@ let test_in_accepts_a_one_attribute_subquery_of_a_matching_type () =
 let test_in_reports_a_subquery_with_two_attributes () =
   let plan =
     users_where_in
-      ~value:(Attribute { qualifier = None; name = "id" })
+      ~value:(Attribute_reference { qualifier = None; name = "id" })
       (Scan { table_name = "purchases"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
@@ -2421,7 +2425,7 @@ let test_in_attribute_count_renders_with_in_prefix () =
 
 let test_in_reports_a_value_of_another_type () =
   let value : Logical.t Expression.t =
-    Attribute { qualifier = None; name = "email" }
+    Attribute_reference { qualifier = None; name = "email" }
   in
   let plan = users_where_in ~value (purchases_projected "user_id") in
   let expected : Typecheck.error list =
@@ -2444,7 +2448,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
   let error : Typecheck.error =
     In_kind_mismatch
       {
-        value = Attribute { qualifier = None; name = "name" };
+        value = Attribute_reference { qualifier = None; name = "name" };
         value_kind = String;
         attribute_name = "user_id";
         attribute_kind = Int64;
@@ -2458,7 +2462,7 @@ let test_in_kind_mismatch_renders_with_in_prefix () =
 let test_in_skips_its_own_checks_when_the_subquery_has_errors () =
   let plan =
     users_where_in
-      ~value:(Attribute { qualifier = None; name = "id" })
+      ~value:(Attribute_reference { qualifier = None; name = "id" })
       (Scan { table_name = "missing"; written_as = "scan" })
   in
   let expected : Typecheck.error list =
@@ -2477,7 +2481,7 @@ let users_where_equals_only name subquery : Logical.t =
       predicate =
         Compare
           {
-            left = Attribute { qualifier = None; name };
+            left = Attribute_reference { qualifier = None; name };
             operator = Equal;
             right = Only subquery;
           };
@@ -2524,7 +2528,7 @@ let test_only_has_the_type_of_its_attribute () =
       Compare_kind_mismatch
         {
           written_as = "restrict";
-          left = Attribute { qualifier = None; name = "email" };
+          left = Attribute_reference { qualifier = None; name = "email" };
           left_kind = String;
           right = Only (purchases_projected "user_id");
           right_kind = Int64;
@@ -2553,7 +2557,7 @@ let test_only_skips_its_own_checks_when_the_subquery_has_errors () =
 let unknown_x_equals_one : Logical.t Expression.t =
   Compare
     {
-      left = Attribute { qualifier = None; name = "x" };
+      left = Attribute_reference { qualifier = None; name = "x" };
       operator = Equal;
       right = Literal (Int64 1L);
     }
@@ -2617,7 +2621,8 @@ let test_expression_of_unknown_type_is_still_a_scalar () =
   let plan : Logical.t =
     Requalify
       {
-        input = Expression (Attribute { qualifier = None; name = "x" });
+        input =
+          Expression (Attribute_reference { qualifier = None; name = "x" });
         qualifier = "t";
       }
   in
@@ -2957,7 +2962,7 @@ let restrict_users_id_is_one input : Logical.t =
       predicate =
         Compare
           {
-            left = Attribute { qualifier = Some "users"; name = "id" };
+            left = Attribute_reference { qualifier = Some "users"; name = "id" };
             operator = Equal;
             right = Literal (Int64 1L);
           };

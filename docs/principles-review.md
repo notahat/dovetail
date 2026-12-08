@@ -186,7 +186,7 @@ Flagged by four of the six reviewers.
   `insert: into "orders"`, not the operator's spelling.
 - [x] About 16 `Typecheck_error` fields are `attribute : string` or
   `attributes : string list`; they hold names, so `attribute_name`.
-- [ ] `Expression.Attribute`, `Expression.attributes` and
+- [x] `Expression.Attribute`, `Expression.attributes` and
   `map_attributes` hold attribute references. The constructor's doc also
   misstates when the qualifier is set.
 - [ ] "subDB", "sub-database" and "map" for one LMDB thing; "sub-database"

@@ -88,7 +88,8 @@ let test_lowers_restrict_to_a_restriction () =
          predicate =
            Compare
              {
-               left = Attribute { qualifier = Some "users"; name = "name" };
+               left =
+                 Attribute_reference { qualifier = Some "users"; name = "name" };
                operator = Equal;
                right = Literal (String "Bob");
              };
@@ -103,7 +104,7 @@ let test_lowers_where_to_a_restriction () =
     (Restrict
        {
          input = Scan { table_name = "users"; written_as = "scan" };
-         predicate = Attribute { qualifier = None; name = "active" };
+         predicate = Attribute_reference { qualifier = None; name = "active" };
          written_as = "where";
        })
     (Lower.lower
@@ -118,7 +119,7 @@ let test_lowers_a_bare_name_in_an_expression_to_an_attribute () =
     (Restrict
        {
          input = Scan { table_name = "users"; written_as = "scan" };
-         predicate = Attribute { qualifier = None; name = "active" };
+         predicate = Attribute_reference { qualifier = None; name = "active" };
          written_as = "restrict";
        })
     (Lower.lower
@@ -136,7 +137,8 @@ let test_lowers_a_default () =
                left =
                  Default
                    {
-                     value = Attribute { qualifier = None; name = "phone" };
+                     value =
+                       Attribute_reference { qualifier = None; name = "phone" };
                      default = Literal (String "");
                    };
                operator = Equal;
@@ -167,10 +169,10 @@ let test_lowers_and_or_and_not () =
          input = Scan { table_name = "users"; written_as = "scan" };
          predicate =
            Or
-             ( Not (Attribute { qualifier = None; name = "active" }),
+             ( Not (Attribute_reference { qualifier = None; name = "active" }),
                And
-                 ( Attribute { qualifier = None; name = "active" },
-                   Attribute { qualifier = None; name = "x" } ) );
+                 ( Attribute_reference { qualifier = None; name = "active" },
+                   Attribute_reference { qualifier = None; name = "x" } ) );
          written_as = "restrict";
        })
     (Lower.lower
@@ -197,7 +199,8 @@ let test_lowers_a_comparison_query_to_an_expression () =
     (Expression
        (Compare
           {
-            left = Attribute { qualifier = Some "users"; name = "name" };
+            left =
+              Attribute_reference { qualifier = Some "users"; name = "name" };
             operator = Equal;
             right = Literal (String "Bob");
           }))
@@ -205,7 +208,8 @@ let test_lowers_a_comparison_query_to_an_expression () =
 
 let test_lowers_a_qualified_name_query_to_an_expression () =
   Alcotest.check logical_testable "users.name"
-    (Expression (Attribute { qualifier = Some "users"; name = "name" }))
+    (Expression
+       (Attribute_reference { qualifier = Some "users"; name = "name" }))
     (Lower.lower (Qualified_name { qualifier = "users"; name = "name" }))
 
 let test_lowers_an_exists_query_to_an_expression () =
@@ -266,7 +270,7 @@ let test_lowers_in_to_a_subquery () =
          predicate =
            In
              {
-               value = Attribute { qualifier = None; name = "id" };
+               value = Attribute_reference { qualifier = None; name = "id" };
                subquery = Scan { table_name = "orders"; written_as = "scan" };
              };
          written_as = "restrict";
@@ -302,7 +306,7 @@ let test_lowers_only_to_a_subquery () =
          predicate =
            Compare
              {
-               left = Attribute { qualifier = None; name = "id" };
+               left = Attribute_reference { qualifier = None; name = "id" };
                operator = Equal;
                right =
                  Only (Scan { table_name = "orders"; written_as = "scan" });
@@ -442,7 +446,8 @@ let test_lowers_join_to_a_restricted_cross_product () =
          predicate =
            Compare
              {
-               left = Attribute { qualifier = Some "users"; name = "name" };
+               left =
+                 Attribute_reference { qualifier = Some "users"; name = "name" };
                operator = Equal;
                right = Literal (String "Bob");
              };
