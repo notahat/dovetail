@@ -13,7 +13,11 @@ let rec row_kind_of (plan : Plan.Physical.t) : Row.kind option =
       Option.map
         (Eval_requalify.requalify_row_kind ~qualifier)
         (row_kind_of input)
-  | _ -> None
+  | Create_table _ | Cross_product _ | Drop_table _ | Expression _ | Filter _
+  | Full_scan _ | Hash_join _ | Indexed_nested_loop_join _ | Index_lookup _
+  | Insert _ | Nested_loop_join _ | Project _ | Relation_literal _
+  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_op _ ->
+      None
 
 (* The scalar kind of [expression], a whole query that is an expression,
    worked out without reading it. An [Only]'s kind is its subquery's single
@@ -49,7 +53,11 @@ let evaluate ({ environment; transaction; _ } : _ Eval_context.t) ~input
   match input with
   | Plan.Physical.Expression expression ->
       continue (Term.Scalar_kind (expression_kind ~catalog expression))
-  | _ -> (
+  | Create_table _ | Cross_product _ | Drop_table _ | Filter _ | Full_scan _
+  | Hash_join _ | Indexed_nested_loop_join _ | Index_lookup _ | Insert _
+  | Nested_loop_join _ | Project _ | Relation_literal _
+  | Relation_type_literal _ | Row_literal _ | Row_type_literal _ | Tables
+  | Type_op _ | Requalify _ -> (
       match row_kind_of input with
       | Some row_kind -> continue (Term.Row_kind row_kind)
       | None ->

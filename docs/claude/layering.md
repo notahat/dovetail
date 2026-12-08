@@ -83,14 +83,13 @@ thin orchestration.
 
 A new operator or scalar kind cuts across every library. Rather than follow a
 file list, add the constructor and let the compiler's non-exhaustive match
-warnings lead you through the code; our own variants are matched without `_`
-so that this works. The compiler won't find:
+warnings lead you through the code. That works because matches that decide
+something for every constructor have no `_` arm (`CLAUDE.md`, "Matching our
+own variants"). The compiler won't find:
 
 - the RA operator names, matched as strings in `Surface_ra.Lower`;
 - the RA type names, matched as strings in `Surface_ra.Parser`, which also
   lists them as reserved words;
-- the `_` arms in `Eval_type_op`, which work out a physical plan's kind at run
-  time;
 - whether a new scalar kind needs a new `Format_version.current_version`
   (`scalar.mli` says when);
 - the docs: the README, the tutorial, and the atlas's "Operators that do NOT

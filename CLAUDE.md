@@ -161,6 +161,19 @@ attribute reference vs attribute value" entry has the details.
   shortens the lift when the limitation is addressed. Name the topic,
   never a slice.
 
+## Matching our own variants
+
+- A match that decides something for every constructor of one of our
+  own variants, such as evaluating, typechecking, working out a kind or
+  printing, lists every constructor and has no `_` arm. Then adding a
+  constructor makes the compiler point at every place that must handle
+  it.
+- A `_` arm is fine where the match recognises one shape and everything
+  else plainly isn't it, such as a rewrite in `Translate` looking for a
+  full scan. A new constructor can't be that shape, so the compiler has
+  nothing to say. Matches on strings, characters and lists are outside
+  the rule.
+
 ## Cross-library aliases
 
 The sub-library layout means lib-internal files reach across library
