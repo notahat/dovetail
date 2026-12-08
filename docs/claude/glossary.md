@@ -118,6 +118,8 @@ The pipeline has two distinct "lowering" steps — don't conflate them:
 - **translate** (`Translate.translate`) — `Logical.t` → `Physical.t`. Chooses
   how to run the plan. With `simplify`, this is the **optimizer**, a
   *different* step from `lower`.
+- **prepare** (`Prepare.prepare`) — `Logical.t` → `Physical.t` by way of
+  typecheck, simplify and translate, in that order.
 - **eval / evaluate** — `Eval.eval_read` (read plans) and `Eval.eval_write`
   (plans that write) are the dispatcher's two entry points; each operator's
   worker is `Eval_<op>.evaluate`. "eval" the loop, "evaluate" the

@@ -17,8 +17,9 @@ contents for the whole journey:
   transaction is open;
 - then `evaluate_and_print`, which opens the read or write transaction
   (stage 4) and calls `print_result` **inside** it;
-- `print_result` wires the in-transaction stages: `translate_in` (typecheck,
-  then simplify + translate, stages 5–6) then `Execution.Eval.eval_read` (stage 7) then render.
+- `print_result` wires the in-transaction stages: `translate_in` (SQL's
+  `Where_check`, then `Plan.Prepare.prepare` for stages 5–6) then
+  `Execution.Eval.eval_read` (stage 7) then render.
 
 Read `process_query` and `print_result` and you've seen the whole spine
 wired together in two functions, instead of grepping it out of six
@@ -37,7 +38,8 @@ libraries.
 | 7 | Evaluate | `Execution.Eval.eval_read` | `Physical.t` → `Term.t` (CPS) |
 | 8 | Render | `Repl.format_term` | `Term.t` → text |
 
-Stages 5–7 all run **inside the one transaction** opened at stage 4. The
+`Plan.Prepare.prepare` runs stages 5 and 6 together. Stages 5–7 all run
+**inside the one transaction** opened at stage 4. The
 payload is one core type at each handoff; the result that comes back is
 always a `Term.t` (`lib/core/term.ml`), in practice the `Relation_value` arm
 wrapping a `Relation.t`.

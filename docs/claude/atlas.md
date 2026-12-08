@@ -159,6 +159,7 @@ core `Scalar`; all other meaning appears after lowering.
 
 | Concept | Symbol (file) |
 |---|---|
+| Logical plan → physical plan: typecheck, simplify, translate in order | `Plan.Prepare.prepare` (`plan/prepare.ml`) |
 | Typecheck driver; accumulates all errors | `Plan.Typecheck.typecheck` (`plan/typecheck.ml`) |
 | Typecheck error type (one variant per check) / render | `Typecheck_error.t` / `Typecheck_error.render` (`plan/typecheck_error.ml`), re-exported as `Typecheck.error` / `Typecheck.render` |
 | An error's prefix naming what the user wrote (`select:`, `on:`, `join:`, `restrict:`) | `written_as` on `Logical.Scan`, `Restrict`, `Project` and `CrossProduct`, set by each surface's lowering |

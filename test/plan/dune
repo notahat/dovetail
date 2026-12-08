@@ -4,6 +4,7 @@
   test_outer_references
   test_physical
   test_physical_kind_of
+  test_prepare
   test_projection
   test_repeats
   test_simplify

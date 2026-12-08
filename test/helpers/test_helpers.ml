@@ -163,18 +163,15 @@ let lower_query query =
   | Ok ast -> Surface_ra.Lower.lower ast
   | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
 
-(* Typecheck [logical] against the stored catalog, then simplify and translate
-   it, as the REPL does. Raises [Failure] carrying the rendered errors, joined by
-   newlines, when typecheck rejects the plan. *)
-let typecheck_and_translate environment transaction logical =
-  let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
-  match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical with
+(* Prepare [logical] against the stored catalog, as the REPL does. Raises
+   [Failure] carrying the rendered errors, joined by newlines, when typecheck
+   rejects the plan. *)
+let prepare_or_fail environment transaction logical =
+  let catalog = Storage.Table.catalog_kind environment transaction in
+  match Plan.Prepare.prepare ~catalog logical with
+  | Ok physical -> physical
   | Error errors ->
       failwith (String.concat "\n" (List.map Plan.Typecheck.render errors))
-  | Ok typechecked ->
-      Plan.Translate.translate
-        ~catalog:(make_catalog environment transaction)
-        (Plan.Simplify.simplify ~catalog:catalog_snapshot typechecked)
 
 (* Parse and lower [query] with the SQL surface, failing the running test on a
    parse error. *)
@@ -189,7 +186,7 @@ let lower_sql_query query =
 let with_logical_term ?work_counts logical continue =
   with_fixture_environment @@ fun environment ->
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let physical = typecheck_and_translate environment transaction logical in
+      let physical = prepare_or_fail environment transaction logical in
       Execution.Eval.eval_read ?work_counts environment transaction physical
         continue)
 
@@ -261,7 +258,7 @@ let with_query_failure ~label ~expected query =
       let logical = lower_query query in
       Alcotest.check_raises label expected (fun () ->
           let physical =
-            typecheck_and_translate environment transaction logical
+            prepare_or_fail environment transaction logical
           in
           Execution.Eval.eval_read environment transaction physical
             (fun _term -> ())))

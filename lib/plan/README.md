@@ -20,7 +20,8 @@ plan for `execution` to run.
   where an equality on a key becomes a key lookup, and a filter over a cross
   product becomes a join.
 
-The usual order is typecheck, then simplify, then translate.
+`Prepare` runs the three in order (typecheck, then simplify, then
+translate), so callers don't wire them up themselves.
 
 ## What's not here
 
@@ -33,8 +34,8 @@ The usual order is typecheck, then simplify, then translate.
 
 Uses `core`, and is handed the catalog rather than reading storage. Used by
 the surfaces (`surface_ra`, `surface_sql`), which produce logical plans; by
-`execution`, which runs physical ones; and by `frontend`, which calls the
-steps in order. For what each library may depend on, and why, see
+`execution`, which runs physical ones; and by `frontend`, which calls
+`Prepare`. For what each library may depend on, and why, see
 [`docs/claude/layering.md`](../../docs/claude/layering.md). The planning
 steps are traced in more detail in
 [`docs/claude/flow-spine.md`](../../docs/claude/flow-spine.md).

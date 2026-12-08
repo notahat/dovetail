@@ -74,8 +74,8 @@ let print_plan output ~heading format_plan plan =
   Heading.print output heading;
   Format.fprintf output "%a@\n" format_plan plan
 
-(* Typecheck, simplify and translate [logical_plan] inside [transaction] and,
-   when the session's matching [show_*] flag is true, dump the logical plan as
+(* Prepare [logical_plan] inside [transaction] and, when the session's
+   matching [show_*] flag is true, dump the logical plan as
    lowered and/or the chosen physical plan to its output. Both plans share one
    helper so the ordering (logical before physical, matching pipeline
    direction) lives in one place. A SQL plan goes through SQL's own checks
@@ -89,17 +89,10 @@ let translate_in session transaction logical_plan =
   let catalog_snapshot = Storage.Table.catalog_kind environment transaction in
   if surface = `Sql then
     Surface_sql.Where_check.check ~catalog:catalog_snapshot logical_plan;
-  let logical_plan =
-    match Plan.Typecheck.typecheck ~catalog:catalog_snapshot logical_plan with
+  let physical_plan =
+    match Plan.Prepare.prepare ~catalog:catalog_snapshot logical_plan with
     | Ok plan -> plan
     | Error errors -> raise (Typecheck_failed errors)
-  in
-  let catalog table_name =
-    Storage.Table.find_kind environment transaction ~table_name
-  in
-  let physical_plan =
-    Plan.Translate.translate ~catalog
-      (Plan.Simplify.simplify ~catalog:catalog_snapshot logical_plan)
   in
   if show_physical then
     print_plan output ~heading:"Physical plan" Plan.Physical.format
