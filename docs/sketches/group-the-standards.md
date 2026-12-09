@@ -109,6 +109,79 @@ covered without anyone remembering to add it.
 
 Then the review and retrospective, as the process describes.
 
+## Review findings
+
+Everything the end-of-slice reviews raised, each with a disposition:
+
+- **Fix now**: a small step in this slice.
+- **Retrospective**: a lesson or decision about how we work.
+- **Next slice**: too big for this one; goes on the backlog with the reason.
+- **Rough edge**: real, but older than this slice; goes in
+  `docs/rough-edges.md`.
+- **No change**: looked at, and left as it is, with the reason.
+
+Dispositions are Claude's proposals until Pete has gone through the list.
+Before the sketch is removed, each item is checked off against where it
+landed.
+
+1. `docs/map/README.md` doesn't route to `decisions.md` or
+   `working-process.md`, though both READMEs send newcomers there first.
+   (Subagent)
+   - **Fix now:** add two rows to its table.
+
+2. `working-process.md` mentions "the six-reviewer pass", which is defined
+   nowhere in the repo. (Subagent)
+   - **Fix now:** call it a broad review by several reviewers at once.
+
+3. `working-process.md` says "the newcomer test", but
+   `codebase-principles.md` calls it "the newcomer's questions": two names
+   for one concept. (Subagent)
+   - **Fix now:** use the principles' name.
+
+4. `working-process.md` lists `CLAUDE.md` among the standards, which change
+   only at a retrospective, but its Tooling section changes whenever the
+   setup does. (Subagent)
+   - **Fix now:** take `CLAUDE.md` out of the standards table, and say what
+     it holds.
+
+5. The map's README goes by three names: "Navigating Dovetail", "this
+   router" and "the map". (Subagent)
+   - **Fix now:** title it "The map of Dovetail (start here)", and say
+     "this README".
+
+6. `CLAUDE.md`'s Tooling says "On the Mac, the notes above apply", where
+   "the notes above" is unclear. Older than this slice. (Subagent)
+   - **Fix now**, at Pete's request: clarify the reference from the git
+     history, or remove it if it doesn't matter.
+
+7. `CLAUDE.md` points at things outside the repo (the dune-watcher skill,
+   a hook), and has bare `@` lines a human may read as broken links.
+   (Subagent)
+   - **Fix now:** one sentence saying what an `@` line does.
+   - **No change** for the rest: `CLAUDE.md` is now for Claude-specific
+     instructions, and those are.
+
+8. `conventions.md` cites "the global rules" three times, meaning Pete's
+   `~/.claude/CLAUDE.md`, which a human reader of the repo can't see.
+   (Subagent, and step 3's note)
+   - **Retrospective:** decide whether the conventions state those rules
+     themselves.
+
+9. How much context Claude carries every session, and how it's referenced.
+   (Pete)
+   - **Next slice**, together with 10.
+
+10. How much information is duplicated across docs and has to be kept in
+    sync. (Pete)
+    - **Next slice**, together with 9: make each piece of knowledge live in
+      one place, and decide what loads every session.
+
+11. The process doc describes broad reviews only vaguely: what one
+    covers, how its reviewers are briefed, how often it runs, and how its
+    findings are triaged. (Pete)
+    - **Retrospective**, unless it needs more than one conversation, in
+      which case it becomes a slice of its own.
+
 ## Notes for the retrospective
 
 - Step 2: Claude asked Pete to check `/memory` in a fresh session, when
@@ -136,3 +209,12 @@ Then the review and retrospective, as the process describes.
 - Step 6: four of Claude's memory notes named old paths (`docs/claude/`,
   `docs/plans/`) and were updated. Nothing in the process prompts that
   check when docs move.
+- End of slice: the process says each review answer is "fixed now or
+  carried into the retrospective", but has no step for sorting the
+  answers. With findings of very different sizes arriving at once, Pete
+  found it overwhelming. The "Review findings" table above is the
+  improvised fix.
+- End of slice: the review findings were first written as a markdown
+  table, which was hard to read and comment on in Neovim. A numbered list
+  with the disposition on its own line worked better. Sketches are read
+  as plain text, so lists suit them better than wide tables.

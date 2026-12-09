@@ -109,9 +109,12 @@ only at the retrospective, with Pete deciding.
 | `docs/standards/language-principles.md` | Principles for the RA language's design. |
 | `docs/standards/data-model.md` | Principles for relations, tables, keys and indexes. |
 | `docs/standards/conventions.md` | Conventions that carry the principles out. |
-| `CLAUDE.md` | Claude's standing instructions, and imports of the standards it needs every session. |
 | `docs/standards/decisions.md` | Decisions not to reopen. |
 | `docs/standards/working-process.md` | This process. |
+
+`CLAUDE.md` isn't a standard. It holds Claude's own instructions, such as
+how to build and test on each machine, which change whenever the setup
+does, and it imports the standards Claude needs in every session.
 
 **The slice's design** changes while the slice is being sketched and, when
 a bet fails, through "Changing the design", always with Pete deciding.
@@ -257,8 +260,8 @@ When the last step is committed:
    Claude's memory of why things are the way they are, and checks two
    things:
    - **Understandability**: can a new reader follow the slice's changes
-     from the docs and `.mli` files alone? It runs the newcomer test from
-     `codebase-principles.md` on the areas the slice touched.
+     from the docs and `.mli` files alone? It asks the newcomer's questions
+     from `codebase-principles.md` about the areas the slice touched.
    - **Principles**: does the slice keep to `codebase-principles.md` and
      `conventions.md`?
 
@@ -286,9 +289,10 @@ When the last step is committed:
 5. Each answer is either fixed now, as more steps through the step loop,
    or carried into the retrospective as a lesson for the next sketch.
 
-Broad reviews, such as the six-reviewer pass, are separate: an occasional
-health check of the whole codebase, read for the kind of finding rather
-than the count. A reviewer asked to find problems always finds some.
+Broad reviews, such as several reviewers each reading the whole codebase
+for one concern, are separate: an occasional health check, read for the
+kind of finding rather than the count. A reviewer asked to find problems
+always finds some.
 
 ## Closing the slice
 

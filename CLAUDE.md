@@ -3,7 +3,9 @@
 Claude's instructions for this project. The project's standards live in
 `docs/standards/`: the principles, the conventions that carry them out,
 the decisions not to reopen, and the working process. Three of them are
-imported below, so they load into every session. Pete's global rules in
+imported below, so they load into every session: a line holding only
+`@` and a path is a Claude Code import, which loads that file in place,
+not a broken link. Pete's global rules in
 `~/.claude/CLAUDE.md` apply except where a standard overrides them.
 
 ## Orientation
@@ -31,23 +33,23 @@ imported below, so they load into every session. Pete's global rules in
 
 ## Tooling
 
-- OCaml 5.5 in the global `default` opam switch (there is no local
-  `_opam` switch). The switch's `bin/` is already on `PATH` in the
-  shell, so `dune` and friends can be invoked directly — no
-  `opam exec --` prefix needed. The switch lives under `~/.opam`, which
-  the Claude Code sandbox hides, so build and test commands run outside
-  the sandbox.
-- **Two places Claude may be running.** On the Mac, the notes above
-  apply. In the Linux dev container (`dev/`; your home is `/home/opam`),
-  the opam switch is the container's own and the sandbox is off, so
-  build commands need no sandbox escape. The repo there is a separate
-  clone on a container volume, at `~/dovetail`, and meets the Mac's
-  copy only through GitHub. `rex` there talks to the container's own
-  Rex server, whose panes the user sees by switching Rex.app to the
-  `dovetail-dev` host. Commits and pushes go through the forwarded
-  1Password agent, so `git commit` and `git push` wait for the user's
-  Touch ID on the Mac. How the container is built, wired up and used is
-  in [`dev/README.md`](dev/README.md).
+- **Two places Claude may be running.** Either way, OCaml 5.5 is on
+  `PATH`, so `dune` and friends run directly, with no `opam exec --`
+  prefix.
+  - **On the Mac**, OCaml is the global `default` opam switch (there is no
+    local `_opam` switch). The switch lives under `~/.opam`, which the
+    Claude Code sandbox hides, so build and test commands run outside the
+    sandbox.
+  - **In the Linux dev container** (`dev/`; your home is `/home/opam`),
+    the opam switch is the container's own and the sandbox is off, so
+    build commands need no sandbox escape. The repo there is a separate
+    clone on a container volume, at `~/dovetail`, and meets the Mac's
+    copy only through GitHub. `rex` there talks to the container's own
+    Rex server, whose panes the user sees by switching Rex.app to the
+    `dovetail-dev` host. Commits and pushes go through the forwarded
+    1Password agent, so `git commit` and `git push` wait for the user's
+    Touch ID on the Mac. How the container is built, wired up and used is
+    in [`dev/README.md`](dev/README.md).
 - **Test/build loop is the `dune-watcher` skill**
   (`~/.claude/skills/dune-watcher/`). See the skill for the watcher
   start command, the wait-for-rebuild protocol, the rules for what NOT

@@ -1,4 +1,4 @@
-# Navigating Dovetail (start here)
+# The map of Dovetail (start here)
 
 Dovetail is a small relational database in OCaml: type a query (SQL or RA
 surface) at a REPL, it parses → plans → executes against an LMDB store and
@@ -18,6 +18,8 @@ need.
 | Know what a sub-library is for and what it leaves out | the `README.md` in its `lib/` directory |
 | Disambiguate a confusing term (`kind` vs `type`, catalog vs schema, `Restrict`/`Filter`, RA `select`) | [`glossary.md`](glossary.md) |
 | Follow the project's conventions (naming, errors, tests) | [`../standards/conventions.md`](../standards/conventions.md) |
+| Check whether a design question has already been settled | [`../standards/decisions.md`](../standards/decisions.md) |
+| Learn how work is planned, reviewed and reflected on | [`../standards/working-process.md`](../standards/working-process.md) |
 | Check whether a limitation or oddity is already known | [`../rough-edges.md`](../rough-edges.md) |
 | Understand why the RA language, the data model, or the code is shaped as it is | [`../standards/language-principles.md`](../standards/language-principles.md), [`../standards/data-model.md`](../standards/data-model.md), [`../standards/codebase-principles.md`](../standards/codebase-principles.md); module-specific reasoning is in each `.mli` overview |
 
@@ -71,7 +73,7 @@ a change touches the code below, refresh the matching doc in the same step:
 | Add or change a `dune` dependency, or add a sub-library | `layering.md`, and the `README.md` in each affected `lib/` directory |
 | Change what a sub-library is for or covers, or add or rename a module its `README.md` names | that library's `lib/<library>/README.md` |
 | Introduce a term that's easily confused with an existing one | `glossary.md` |
-| Add, remove, or relocate one of these docs | this router |
+| Add, remove, or relocate one of these docs | this README |
 
 The highest-stakes case is a newly-added relational operator: it can turn an
 entry in the atlas's "Operators that do NOT exist" into a lie, and a false
