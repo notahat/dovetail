@@ -4,7 +4,7 @@ These guide how Dovetail's code and docs are shaped, so that someone new can
 build an accurate picture of the system quickly. They cover being easy to
 understand; being easy to change is a separate concern. The conventions that
 put them into practice (naming, comments, error messages) live in
-`CLAUDE.md`.
+`docs/standards/conventions.md`.
 
 The test is a capable engineer who knows OCaml and databases but not this
 codebase. They should be able to answer the questions below from the repo
@@ -40,7 +40,7 @@ from the codebase.
    message suits a one-off, but a reason a future change must respect should
    be findable without searching the log.
 6. **What are the unwritten rules?** Every rule a reviewer would enforce is
-   written in `CLAUDE.md`, or enforced by the compiler or a test. A pattern
+   written in `docs/standards/conventions.md`, or enforced by the compiler or a test. A pattern
    followed everywhere on purpose, such as matching every constructor of our
    own variants instead of using `_`, is a rule and should be stated.
 

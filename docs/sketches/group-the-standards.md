@@ -112,3 +112,7 @@ Then the review and retrospective, as the process describes.
   retrospective. Pete made an exception to "standards change only at the
   retrospective" to add this section mid-slice, since the process is a
   draft and this filled a hole rather than moving a goalpost.
+- Step 3: `conventions.md` refers to "the global rules" three times,
+  meaning Pete's own `~/.claude/CLAUDE.md`, which a human reader of the
+  repo doesn't have. Left as moved; worth deciding whether the
+  conventions should state those rules themselves.

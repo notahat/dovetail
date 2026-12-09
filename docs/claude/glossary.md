@@ -103,9 +103,9 @@ the wrong stage's name finds nothing.
 - **`kind` (code) = `type` (user).** They are the same concept — the static
   shape of a value. OCaml reserves `type`, so the code says `kind`
   (`Scalar.kind`, `Relation.kind`); user-facing strings, the `type` operator,
-  and error messages say `type`. Full convention in `CLAUDE.md`. When writing
-  code or `.mli` comments use `kind`; when writing a user-facing string use
-  `type`.
+  and error messages say `type`. Full convention in
+  `docs/standards/conventions.md`. When writing code or `.mli` comments use
+  `kind`; when writing a user-facing string use `type`.
 
 ## Pairings you must keep straight
 

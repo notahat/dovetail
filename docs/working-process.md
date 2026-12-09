@@ -108,7 +108,8 @@ only at the retrospective, with Pete deciding.
 | `docs/codebase-principles.md` | Principles: what makes the code and docs understandable, and why. |
 | `docs/language-principles.md` | Principles for the RA language's design. |
 | `docs/data-model.md` | Principles for relations, tables, keys and indexes. |
-| `CLAUDE.md` | Conventions that carry the principles out, and standing instructions. |
+| `docs/standards/conventions.md` | Conventions that carry the principles out. |
+| `CLAUDE.md` | Claude's standing instructions, and imports of the standards it needs every session. |
 | `docs/standards/decisions.md` | Decisions not to reopen. |
 | `docs/working-process.md` | This process. |
 
@@ -253,7 +254,7 @@ When the last step is committed:
      from the docs and `.mli` files alone? It runs the newcomer test from
      `codebase-principles.md` on the areas the slice touched.
    - **Principles**: does the slice keep to `codebase-principles.md` and
-     `CLAUDE.md`?
+     `conventions.md`?
 
    How it's briefed matters as much as what it's asked:
    - It's pointed at the slice's diff and the areas it touched, not the
@@ -310,7 +311,7 @@ than the count. A reviewer asked to find problems always finds some.
      a check. A long rulebook has its own cost: rules get missed.
    - **The standards change** where the slice showed one to be unclear,
      missing or wrong, each in its home under "Where things live": a
-     principle in its principles doc, a convention in `CLAUDE.md`.
+     principle in its principles doc, a convention in `conventions.md`.
    - **This document changes** where the process itself got in the way.
    - **The roadmap changes** if the slice changed what should come next.
 2. **Remove the sketch.** By now its reasoning lives where it belongs: in

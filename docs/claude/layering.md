@@ -91,8 +91,8 @@ than `surface_sql`.
 A new operator or scalar kind cuts across every library. Rather than follow a
 file list, add the constructor and let the compiler's non-exhaustive match
 warnings lead you through the code. That works because matches that decide
-something for every constructor have no `_` arm (`CLAUDE.md`, "Matching our
-own variants"). The compiler won't find:
+something for every constructor have no `_` arm (`docs/standards/conventions.md`,
+"Matching our own variants"). The compiler won't find:
 
 - the RA operator names, matched as strings in `Surface_ra.Lower`;
 - the RA type names, matched as strings in `Surface_ra.Parser`, which also
@@ -106,5 +106,5 @@ own variants"). The compiler won't find:
 
 How a file brings another library's modules into scope (`open Dovetail_core`
 for `core`, a `module Plan = Dovetail_plan` alias for the rest, and `:=` in a
-`.mli`) is a convention, written down once in `CLAUDE.md` under
-"Cross-library aliases".
+`.mli`) is a convention, written down once in
+`docs/standards/conventions.md` under "Cross-library aliases".
