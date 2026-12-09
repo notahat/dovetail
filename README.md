@@ -98,7 +98,9 @@ reasoning behind the design is in
 [`docs/standards/data-model.md`](docs/standards/data-model.md) (keys and
 tables) and
 [`docs/standards/codebase-principles.md`](docs/standards/codebase-principles.md)
-(how the code and docs are shaped).
+(how the code and docs are shaped). Beside them in `docs/standards/` are the
+conventions that carry the principles out, the decisions not to reopen, and
+how the project is worked on.
 
 ## What's not here yet
 

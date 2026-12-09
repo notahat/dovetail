@@ -1,46 +1,25 @@
 # Dovetail
 
-Project-specific conventions. The user's global rules in
-`~/.claude/CLAUDE.md` apply except where overridden here. Conventions are
-still settling — refine this file as cases come up.
+Claude's instructions for this project. The project's standards live in
+`docs/standards/`: the principles, the conventions that carry them out,
+the decisions not to reopen, and the working process. Three of them are
+imported below, so they load into every session. Pete's global rules in
+`~/.claude/CLAUDE.md` apply except where a standard overrides them.
 
 ## Orientation
 
-- Design history lives in the git log, not a plans directory — there is no
-  `docs/plans/`. The *why* behind a design is captured in commit messages
-  and, where it is durable, in the relevant `.mli` module overview. To
-  orient before writing code, read those overviews and the navigation docs
-  below.
-- `lib/` for library code, organised into eight sub-libraries under
-  their own dune libraries: `core`, `storage`, `plan`,
-  `surface_parsing`, `surface_ra`, `surface_sql`, `execution`,
-  `frontend`. Each has a `README.md` saying
-  what it's for, what it covers and what it deliberately doesn't; keep it
-  current when the library's scope changes. `bin/` for the executable.
-  `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
-  `test/helpers/` for shared test infrastructure and
-  `test/integration/` for end-to-end tests that cross library
-  boundaries.
-- Every module in `lib/` has both a `.ml` and a `.mli`. The `.mli` is the
-  public-API documentation: module-level overview at the top, header
-  comment per `val`. Doc comments live in the `.mli` only.
-- **Designing RA syntax.** Before changing the RA language (operators,
-  syntax, output or error messages), read
-  [`docs/standards/language-principles.md`](docs/standards/language-principles.md).
-- **Shaping code and docs for readers.** Before adding a concept, naming
-  a module, or writing or restructuring docs, read
-  [`docs/standards/codebase-principles.md`](docs/standards/codebase-principles.md).
-- **Designing keys, indexes or tables.** Before changing how keys, indexes
-  or table declarations work, read [`docs/standards/data-model.md`](docs/standards/data-model.md).
-- **Navigating the code.** [`docs/map/README.md`](docs/map/README.md)
-  is the entry point to a Claude-facing navigation set, loaded on demand:
-  find where a concept lives (`atlas.md`), trace a query's path from input
-  to result (`flow-spine.md`), check sub-library dependency rules and where
-  new code belongs (`layering.md`), or disambiguate a term such as `kind`
-  vs `type` (`glossary.md`). Those docs describe the code's shape; this
-  file holds the conventions. They anchor on symbol names rather than line
-  numbers, and the code is the source of truth when a doc disagrees with
-  it.
+- To find your way around the code, start at
+  [`docs/map/README.md`](docs/map/README.md). It routes by task to the
+  map, the library READMEs and the standards. The code is the source of
+  truth when a doc disagrees with it.
+- The principles docs aren't imported. Read the one that applies before
+  you change:
+  - the RA language (operators, syntax, output or error messages):
+    [`docs/standards/language-principles.md`](docs/standards/language-principles.md);
+  - how keys, indexes or table declarations work:
+    [`docs/standards/data-model.md`](docs/standards/data-model.md);
+  - a concept, a module's name, or the docs:
+    [`docs/standards/codebase-principles.md`](docs/standards/codebase-principles.md).
 
 ## Conventions
 

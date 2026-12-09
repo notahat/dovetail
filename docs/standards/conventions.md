@@ -113,6 +113,9 @@ and `x in (...)`, `x` is the value being defaulted or looked for.
 
 ## Comments
 
+- Every module in `lib/` has both a `.ml` and a `.mli`. The `.mli` is the
+  public-API documentation: a module-level overview at the top, and a
+  header comment per `val`. Doc comments live in the `.mli` only.
 - Don't reference slices or steps in code or comments — when something
   was added isn't relevant to someone reading the code. Describe current
   limitations or future directions in their own terms ("currently only

@@ -47,7 +47,14 @@ read on demand, as now, when the work touches their area.
 The orientation in `CLAUDE.md` and `docs/claude/README.md` both route a
 reader to the right doc today. After the move, `CLAUDE.md` points at
 `docs/standards/` and `docs/map/README.md`, and leaves the routing by task
-to `docs/map/README.md`.
+to `docs/map/README.md`, with one exception.
+
+**Changed in step 7:** `CLAUDE.md` keeps three triggers, "before changing
+the RA language, keys or tables, or names and docs, read this principles
+doc". They aren't navigation: the principles docs aren't imported, so the
+triggers are what make Claude read them at the right moment, and the map's
+README isn't loaded automatically. Pete chose this over moving them to the
+map or importing the principles docs.
 
 ## What the user sees
 

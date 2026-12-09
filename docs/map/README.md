@@ -21,6 +21,21 @@ need.
 | Check whether a limitation or oddity is already known | [`../rough-edges.md`](../rough-edges.md) |
 | Understand why the RA language, the data model, or the code is shaped as it is | [`../standards/language-principles.md`](../standards/language-principles.md), [`../standards/data-model.md`](../standards/data-model.md), [`../standards/codebase-principles.md`](../standards/codebase-principles.md); module-specific reasoning is in each `.mli` overview |
 
+## The repo's layout
+
+- `lib/` holds the library code, in eight sub-libraries, each its own dune
+  library: `core`, `storage`, `plan`, `surface_parsing`, `surface_ra`,
+  `surface_sql`, `execution` and `frontend`. Each has a `README.md` saying
+  what it's for, what it covers and what it deliberately doesn't; keep it
+  current when the library's scope changes.
+- `bin/` holds the executable.
+- `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
+  `test/helpers/` for shared test infrastructure and `test/integration/`
+  for end-to-end tests that cross library boundaries.
+- `docs/` holds the user tutorial, this map in `docs/map/`, the project's
+  standards in `docs/standards/`, and the sketch of the slice in progress
+  in `docs/sketches/`.
+
 ## The two highest-value jumps
 
 - **The whole query pipeline is wired in a few functions in
