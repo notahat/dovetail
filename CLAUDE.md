@@ -62,6 +62,10 @@ still settling — refine this file as cases come up.
   constructor clashes between them.
 - Write multi-word constructors in `Snake_case` (`Cross_product`,
   `Create_table_no_key`), the OCaml convention, never `CamelCase`.
+- A boolean starts with `is`, `has` or `should`, as the global rules ask,
+  unless it starts with the verb it turns on: `show_logical` and
+  `load_demo_data` read clearly as they are. A boolean named like a noun,
+  such as `demo_data`, is the one to fix. This overrides the global rule.
 
 ### Exceptions where short forms stay
 
@@ -127,6 +131,16 @@ the checks the surfaces share, such as typecheck, say *attribute* on
 both: typecheck doesn't know which surface a plan came from, and
 shouldn't. The glossary's "Attribute vs attribute reference vs
 attribute value" entry has the details.
+
+### `value` at every rung
+
+Each rung's module pairs a `kind` with a `value`: `Scalar.value` is one
+datum, `Row.value` is a row's cells, and a relation's `value` field is
+its rows, as `Term`'s `Scalar_value`, `Row_value` and `Relation_value`
+are. That is one concept at each rung, not several concepts sharing a
+name, so keep the pattern. The `value` fields of `Expression.In` and
+`Expression.Default` hold expressions, and name their role: in `x ?? 0`
+and `x in (...)`, `x` is the value being defaulted or looked for.
 
 ## Comments
 
@@ -281,6 +295,35 @@ library under test, and an integration test starts with
 - Test a helper module, such as `Row_writer` or `Plan_kind`, through
   the module that uses it, unless its own interface is worth pinning
   down.
+
+## Decided, not to reopen
+
+Reviews have questioned these, and each was kept on purpose. Raise one
+again only with a reason the note below doesn't cover.
+
+- The `` [`Set | `Bag] `` tag on `Relation.t` and `Term.t` stays, though
+  nothing narrows it yet: it's a bet on set and bag semantics to come.
+- `Encoding` stays apart from `Row_codec`. Its byte formats are what a new
+  storage format will rewrite, so they're kept in one file.
+- `Projection.of_references` stays public. `Projection.expand` uses it,
+  and tests build projections with it.
+- `Typecheck` re-exports `Typecheck_error.t` as `error`, and its
+  `render`, so a caller of typecheck needs only that module.
+- `Eval_key_lookup_join` works out its inner row kind itself rather than
+  calling `Physical.inner_row_kind`. It already holds the inner table, so
+  reusing the function would need an adapter.
+- `Sub_plan_evaluator` keeps its name: its types are the types of
+  sub-plan evaluators, and its overview says it holds only types.
+- "Outer" means the streamed side of `Key_lookup_join` and also, in
+  `Outer_references`, a name that reaches an enclosing row. Each is the
+  textbook term in its own setting.
+- A repeated attribute is worded two ways on purpose, as
+  `typecheck_error.mli` explains: `appears twice` for one attribute
+  listed twice, `two attributes named` for two attributes sharing a bare
+  name.
+- Missing `Pre:` paragraphs and private helpers without header comments
+  are fixed when a file is next touched, not in a sweep
+  (`docs/rough-edges.md`).
 
 ## Tooling
 
