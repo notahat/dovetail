@@ -301,7 +301,7 @@ library under test, and an integration test starts with
 Reviews have questioned these, and each was kept on purpose. Raise one
 again only with a reason the note below doesn't cover.
 
-- The `` [`Set | `Bag] `` tag on `Relation.t` and `Term.t` stays, though
+- The `` [`Set|`Bag] `` tag on `Relation.t` and `Term.t` stays, though
   nothing narrows it yet: it's a bet on set and bag semantics to come.
 - `Encoding` stays apart from `Row_codec`. Its byte formats are what a new
   storage format will rewrite, so they're kept in one file.
