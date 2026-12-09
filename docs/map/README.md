@@ -21,6 +21,7 @@ need.
 | Check whether a design question has already been settled | [`../standards/decisions.md`](../standards/decisions.md) |
 | Learn how work is planned, reviewed and reflected on | [`../standards/working-process.md`](../standards/working-process.md) |
 | Check whether a limitation or oddity is already known | [`../rough-edges.md`](../rough-edges.md) |
+| See what might be worked on next | [`../backlog.md`](../backlog.md) |
 | Understand why the RA language, the data model, or the code is shaped as it is | [`../standards/language-principles.md`](../standards/language-principles.md), [`../standards/data-model.md`](../standards/data-model.md), [`../standards/codebase-principles.md`](../standards/codebase-principles.md); module-specific reasoning is in each `.mli` overview |
 
 ## The repo's layout
@@ -35,8 +36,8 @@ need.
   `test/helpers/` for shared test infrastructure and `test/integration/`
   for end-to-end tests that cross library boundaries.
 - `docs/` holds the user tutorial, this map in `docs/map/`, the project's
-  standards in `docs/standards/`, and the sketch of the slice in progress
-  in `docs/sketches/`.
+  standards in `docs/standards/`, the sketch of the slice in progress in
+  `docs/sketches/`, and the candidate slices in `docs/backlog.md`.
 
 ## The two highest-value jumps
 

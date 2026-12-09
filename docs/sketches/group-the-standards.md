@@ -218,3 +218,13 @@ landed.
   table, which was hard to read and comment on in Neovim. A numbered list
   with the disposition on its own line worked better. Sketches are read
   as plain text, so lists suit them better than wide tables.
+- End of slice: the process doc named `docs/index-roadmap.md` as the
+  backlog, but it's a rough sketch of index ideas, not a backlog. Pete
+  and Claude added `docs/backlog.md` while sorting the review findings.
+- End of slice: the same dune problem as step 4, the other way round. A
+  new file, `docs/backlog.md`, wasn't copied into `_build` or checked, and
+  the watcher reported "no change" and then "cache is fresh" after a
+  restart, both passing. Only `dune clean` fixed it. So in the container,
+  dune can miss both new and removed files under the recursive glob, and
+  a pass can hide that. A check that every doc is in the test list would
+  catch it.

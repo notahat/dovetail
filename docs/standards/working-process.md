@@ -140,7 +140,7 @@ slice.
 
 | Home | Holds |
 |---|---|
-| `docs/index-roadmap.md` | Candidate slices, roughly in order. Not a plan: each candidate gets its design when it becomes a slice. |
+| `docs/backlog.md` | Candidate slices, each saying what's better when it's done and why. Not a plan: each candidate gets its design when it becomes a slice. |
 
 **Claude's memory** holds only notes about working with Pete. Anything the
 project needs, including any decision, goes in one of the homes above,
@@ -323,7 +323,7 @@ always finds some.
      missing or wrong, each in its home under "Where things live": a
      principle in its principles doc, a convention in `conventions.md`.
    - **This document changes** where the process itself got in the way.
-   - **The roadmap changes** if the slice changed what should come next.
+   - **The backlog changes** if the slice changed what should come next.
 2. **Remove the sketch.** By now its reasoning lives where it belongs: in
    `.mli` overviews, commit messages and the standards. The sketch stays
    in the git history.
