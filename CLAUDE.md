@@ -298,32 +298,7 @@ library under test, and an integration test starts with
 
 ## Decided, not to reopen
 
-Reviews have questioned these, and each was kept on purpose. Raise one
-again only with a reason the note below doesn't cover.
-
-- The `` [`Set|`Bag] `` tag on `Relation.t` and `Term.t` stays, though
-  nothing narrows it yet: it's a bet on set and bag semantics to come.
-- `Encoding` stays apart from `Row_codec`. Its byte formats are what a new
-  storage format will rewrite, so they're kept in one file.
-- `Projection.of_references` stays public. `Projection.expand` uses it,
-  and tests build projections with it.
-- `Typecheck` re-exports `Typecheck_error.t` as `error`, and its
-  `render`, so a caller of typecheck needs only that module.
-- `Eval_key_lookup_join` works out its inner row kind itself rather than
-  calling `Physical.inner_row_kind`. It already holds the inner table, so
-  reusing the function would need an adapter.
-- `Sub_plan_evaluator` keeps its name: its types are the types of
-  sub-plan evaluators, and its overview says it holds only types.
-- "Outer" means the streamed side of `Key_lookup_join` and also, in
-  `Outer_references`, a name that reaches an enclosing row. Each is the
-  textbook term in its own setting.
-- A repeated attribute is worded two ways on purpose, as
-  `typecheck_error.mli` explains: `appears twice` for one attribute
-  listed twice, `two attributes named` for two attributes sharing a bare
-  name.
-- Missing `Pre:` paragraphs and private helpers without header comments
-  are fixed when a file is next touched, not in a sweep
-  (`docs/rough-edges.md`).
+@docs/standards/decisions.md
 
 ## Tooling
 

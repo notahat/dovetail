@@ -100,3 +100,15 @@ covered without anyone remembering to add it.
    been out of step with `docs/index-roadmap.md` for a while.
 
 Then the review and retrospective, as the process describes.
+
+## Notes for the retrospective
+
+- Step 2: Claude asked Pete to check `/memory` in a fresh session, when
+  Claude could open one itself with Rex.
+- Step 2: moving the sketch into `docs/sketches/` silently dropped it from
+  the inline-query check (225 tests to 224). Fixed in this step, but it's
+  the kind of gap a check should catch rather than an eye.
+- Step 2: the process had nowhere to keep notes like these until the
+  retrospective. Pete made an exception to "standards change only at the
+  retrospective" to add this section mid-slice, since the process is a
+  draft and this filled a hole rather than moving a goalpost.

@@ -26,15 +26,16 @@ let verify_one markdown_path () =
   | Error error -> Alcotest.fail (Doctest.format_error ~markdown_path error)
 
 (** The markdown files whose inline queries must be valid RA: the top-level
-    docs, everything under [docs/], and each library's README. Each directory is
-    copied into the build tree by a [(deps)] glob in [test/integration/dune].
-    [dev/README.md] is left out, since its inline code is shell, and so is
-    [docs/rough-edges.md], whose examples are broken on purpose. *)
+    docs, everything in any folder under [docs/], and each library's README.
+    Each is copied into the build tree by a [(deps)] glob in
+    [test/integration/dune]. [dev/README.md] is left out, since its inline code
+    is shell, and so is [docs/rough-edges.md], whose examples are broken on
+    purpose. *)
 let inline_query_files () =
-  let markdown_files_in directory =
-    Sys.readdir directory |> Array.to_list
+  let top_level_docs =
+    Sys.readdir "../.." |> Array.to_list
     |> List.filter (fun file_name -> Filename.check_suffix file_name ".md")
-    |> List.map (Filename.concat directory)
+    |> List.map (Filename.concat "../..")
   in
   let library_readmes =
     Sys.readdir "../../lib" |> Array.to_list
@@ -42,9 +43,7 @@ let inline_query_files () =
     |> List.map (fun directory -> Filename.concat directory "README.md")
     |> List.filter Sys.file_exists
   in
-  List.concat_map markdown_files_in
-    [ "../.."; "../../docs"; "../../docs/claude" ]
-  @ library_readmes
+  top_level_docs @ Doctest.markdown_files_under "../../docs" @ library_readmes
   |> List.filter (fun path -> path <> "../../docs/rough-edges.md")
   |> List.sort String.compare
 

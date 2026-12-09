@@ -17,6 +17,5 @@
  (deps
   ../../bin/main.exe
   (glob_files ../../*.md)
-  (glob_files ../../docs/*.md)
-  (glob_files ../../docs/claude/*.md)
+  (glob_files_rec ../../docs/*.md)
   (glob_files_rec ../../lib/README.md)))

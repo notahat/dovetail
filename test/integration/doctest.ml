@@ -367,6 +367,17 @@ let verify_sessions environment sessions =
 
 let read_file path = In_channel.with_open_text path In_channel.input_all
 
+(** Every markdown file in [directory] and the folders below it, as paths that
+    start with [directory], sorted. *)
+let rec markdown_files_under directory =
+  Sys.readdir directory |> Array.to_list
+  |> List.map (Filename.concat directory)
+  |> List.concat_map (fun path ->
+      if Sys.is_directory path then markdown_files_under path
+      else if Filename.check_suffix path ".md" then [ path ]
+      else [])
+  |> List.sort String.compare
+
 let verify_file environment ~markdown_path =
   let markdown = read_file markdown_path in
   let sessions = extract_sessions markdown in

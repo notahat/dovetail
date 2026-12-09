@@ -348,6 +348,21 @@ let test_inline_query_that_fails_to_lower_is_reported () =
     ~expected:(Error "cross: expected a relation, got a scalar")
     "users | cross(1)"
 
+(** Write an empty file at [path]. *)
+let write_empty_file path = Out_channel.with_open_text path ignore
+
+let test_markdown_files_in_nested_folders_are_found () =
+  with_temp_directory @@ fun directory ->
+  let nested = Filename.concat directory "nested" in
+  Sys.mkdir nested 0o755;
+  write_empty_file (Filename.concat directory "top.md");
+  write_empty_file (Filename.concat nested "inner.md");
+  write_empty_file (Filename.concat nested "notes.txt");
+  Alcotest.(check (list string))
+    "markdown files"
+    [ Filename.concat nested "inner.md"; Filename.concat directory "top.md" ]
+    (Doctest.markdown_files_under directory)
+
 let () =
   Alcotest.run "doctest"
     [
@@ -395,6 +410,11 @@ let () =
             `Quick test_inline_query_that_fails_to_parse_is_reported;
           Alcotest.test_case "an inline query that fails to lower is reported"
             `Quick test_inline_query_that_fails_to_lower_is_reported;
+        ] );
+      ( "finding files",
+        [
+          Alcotest.test_case "markdown files in nested folders are found" `Quick
+            test_markdown_files_in_nested_folders_are_found;
         ] );
       ( "verifier",
         [

@@ -108,7 +108,8 @@ only at the retrospective, with Pete deciding.
 | `docs/codebase-principles.md` | Principles: what makes the code and docs understandable, and why. |
 | `docs/language-principles.md` | Principles for the RA language's design. |
 | `docs/data-model.md` | Principles for relations, tables, keys and indexes. |
-| `CLAUDE.md` | Conventions that carry the principles out, standing instructions, and decisions not to reopen. |
+| `CLAUDE.md` | Conventions that carry the principles out, and standing instructions. |
+| `docs/standards/decisions.md` | Decisions not to reopen. |
 | `docs/working-process.md` | This process. |
 
 **The slice's design** changes while the slice is being sketched and, when
@@ -162,6 +163,8 @@ Before any code, Claude brings a short sketch covering:
   knowing the key's type; if not, the work moves to translate."
 - **The steps**, ordered so the riskiest bet is tested first: a thin path
   through every layer before filling in.
+- **Notes for the retrospective**, empty at first: see "Working through a
+  step".
 
 Pete approves it. Approving is a short look, not the main design review. It
 aims at the decisions that are costly to undo once code depends on them:
@@ -194,6 +197,11 @@ Claude revises the sketch until Pete approves it.
    when the design line says it diverged. Claude revises until Pete is
    happy.
 6. Claude commits.
+
+Anything worth raising at the retrospective, such as a mistake, a surprise
+or a gap in the process, goes in the sketch's notes for the retrospective
+when it happens, added by either of us. A conversation gets summarised and
+forgets; the sketch doesn't.
 
 ## Changing the design
 
@@ -250,9 +258,8 @@ When the last step is committed:
    How it's briefed matters as much as what it's asked:
    - It's pointed at the slice's diff and the areas it touched, not the
      whole codebase, so its findings are about this slice.
-   - It's given the principles and `CLAUDE.md`'s "Decided, not to reopen"
-     section, so it judges against what's agreed and doesn't reopen
-     settled questions.
+   - It's given the principles and `docs/standards/decisions.md`, so it
+     judges against what's agreed and doesn't reopen settled questions.
    - It's given the code, not Claude's view of the code. A reviewer told
      where the weak spots are tends to agree.
 2. **For a user-visible slice, Claude runs a behaviour pass**: every new
@@ -279,7 +286,8 @@ than the count. A reviewer asked to find problems always finds some.
 ## Closing the slice
 
 1. **Retrospective.** The design review judged the code; the retrospective
-   judges how we got there. It asks:
+   judges how we got there. It starts from the sketch's notes for the
+   retrospective, and asks:
    - What did Claude get wrong, and why?
    - What surprised Pete?
    - Where did the design turn out wrong, and could the sketch have shown
@@ -295,9 +303,9 @@ than the count. A reviewer asked to find problems always finds some.
      compiler can catch it, the way the inline query check now catches
      stale RA syntax in the docs. A check removes a kind of review work
      for good; a rule in prose drifts.
-   - **A decision becomes a record**, in `CLAUDE.md`'s "Decided, not to
-     reopen" section, so later reviews don't reopen it. One-off reasons
-     stay in the `.mli` or commit message they belong to.
+   - **A decision becomes a record**, in `docs/standards/decisions.md`, so
+     later reviews don't reopen it. One-off reasons stay in the `.mli` or
+     commit message they belong to.
    - **A rule that isn't preventing anything is removed** or turned into
      a check. A long rulebook has its own cost: rules get missed.
    - **The standards change** where the slice showed one to be unclear,
