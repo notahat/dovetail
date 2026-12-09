@@ -38,4 +38,4 @@ Used by `frontend` when the REPL is started with `--sql`. It shares only
 and meet only in the logical plan.
 SQL follows SQL's own conventions, not the RA language's design principles.
 For what each library may depend on, and why, see
-[`docs/claude/layering.md`](../../docs/claude/layering.md).
+[`docs/map/layering.md`](../../docs/map/layering.md).

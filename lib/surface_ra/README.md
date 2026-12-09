@@ -25,6 +25,7 @@ text.
 Uses `core`, `plan`, `surface_parsing` and the `angstrom` parsing package. Used by `frontend`
 for the default RA session. Its sibling `surface_sql` lowers to the same
 logical plans. For what each library may depend on, and why, see
-[`docs/claude/layering.md`](../../docs/claude/layering.md). The principles behind the language's design are in
+[`docs/map/layering.md`](../../docs/map/layering.md). The principles behind
+the language's design are in
 [`docs/standards/language-principles.md`](../../docs/standards/language-principles.md);
 read them before changing its syntax, output or error messages.

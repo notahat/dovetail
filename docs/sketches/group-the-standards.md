@@ -126,3 +126,6 @@ Then the review and retrospective, as the process describes.
 - Step 5: moving `working-process.md` into `docs/standards/` didn't
   trigger the dune error, though it's the same kind of move. So the cause
   isn't simply "a file moved out of a globbed folder".
+- Step 6: four of Claude's memory notes named old paths (`docs/claude/`,
+  `docs/plans/`) and were updated. Nothing in the process prompts that
+  check when docs move.

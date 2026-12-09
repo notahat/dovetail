@@ -32,7 +32,7 @@ still settling — refine this file as cases come up.
   [`docs/standards/codebase-principles.md`](docs/standards/codebase-principles.md).
 - **Designing keys, indexes or tables.** Before changing how keys, indexes
   or table declarations work, read [`docs/standards/data-model.md`](docs/standards/data-model.md).
-- **Navigating the code.** [`docs/claude/README.md`](docs/claude/README.md)
+- **Navigating the code.** [`docs/map/README.md`](docs/map/README.md)
   is the entry point to a Claude-facing navigation set, loaded on demand:
   find where a concept lives (`atlas.md`), trace a query's path from input
   to result (`flow-spine.md`), check sub-library dependency rules and where

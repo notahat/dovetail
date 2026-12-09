@@ -41,6 +41,6 @@ Uses `core`, and is handed a schema rather than reading storage. Used by
 the surfaces (`surface_ra`, `surface_sql`), which produce logical plans; by
 `execution`, which runs physical ones; and by `frontend`, which calls
 `Prepare`. For what each library may depend on, and why, see
-[`docs/claude/layering.md`](../../docs/claude/layering.md). The planning
+[`docs/map/layering.md`](../../docs/map/layering.md). The planning
 steps are traced in more detail in
-[`docs/claude/flow-spine.md`](../../docs/claude/flow-spine.md).
+[`docs/map/flow-spine.md`](../../docs/map/flow-spine.md).

@@ -45,7 +45,7 @@ need.
 
 ## Keeping these current
 
-A stale nav doc is worse than none — it misleads with confidence. Updating
+A stale map is worse than none — it misleads with confidence. Updating
 these is part of each step (see `docs/standards/working-process.md`). When
 a change touches the code below, refresh the matching doc in the same step:
 

@@ -49,4 +49,4 @@ continuation, because the database cursors behind it close when it returns.
 Uses `core`, `storage` and `plan`. Used by `frontend`, which calls it with
 the translated plan and an open transaction. For what each library may
 depend on, and why, see
-[`docs/claude/layering.md`](../../docs/claude/layering.md).
+[`docs/map/layering.md`](../../docs/map/layering.md).

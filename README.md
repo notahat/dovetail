@@ -89,7 +89,7 @@ filtering, joining two tables, handling missing values, and reading results
 out as SQL.
 
 To read the code, start with
-[`docs/claude/README.md`](docs/claude/README.md): it routes you to a map of
+[`docs/map/README.md`](docs/map/README.md): it routes you to an atlas of
 where each concept lives, a walk through one query's path, and a glossary.
 Each library under `lib/` has a `README.md` saying what it's for. The
 reasoning behind the design is in

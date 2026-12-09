@@ -69,7 +69,7 @@ Apply the split deliberately:
   to specific OCaml identifiers use `kind`.
 - User-facing strings (REPL prompts, errors, anything a user reads)
   use `type`.
-- Prose docs (including `docs/claude/`) name the code's `kind` when
+- Prose docs (including `docs/map/`) name the code's `kind` when
   pointing at OCaml identifiers and use `type` for user-facing concepts —
   the glossary's "kind vs type" entry is the canonical example.
 

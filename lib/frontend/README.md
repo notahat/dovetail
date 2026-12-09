@@ -10,7 +10,7 @@ sees all the others, because its job is to wire them together.
   with the session's language, opens a read or write transaction, then
   typechecks, simplifies, translates, evaluates and prints inside it. Start
   at `process_query` in `repl.ml`, which `repl.mli` keeps private;
-  [`docs/claude/flow-spine.md`](../../docs/claude/flow-spine.md) walks the
+  [`docs/map/flow-spine.md`](../../docs/map/flow-spine.md) walks the
   functions it calls.
 - **`Cli`**: command-line options, such as `--sql` and `--demo-data`.
 - **Reading input**: `Multi_line` decides when an RA query or a SQL
@@ -33,4 +33,4 @@ sees all the others, because its job is to wire them together.
 
 Uses every other library. Used only by the executable, `bin`. For what each
 library may depend on, and why, including why this one stays thin, see
-[`docs/claude/layering.md`](../../docs/claude/layering.md).
+[`docs/map/layering.md`](../../docs/map/layering.md).

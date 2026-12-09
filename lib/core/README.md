@@ -32,4 +32,4 @@ Uses no other Dovetail library. Used by every library except
 `surface_parsing`, each of which opens it (`open Dovetail_core`) rather than
 prefixing its names. For what each library may
 depend on, and why, see
-[`docs/claude/layering.md`](../../docs/claude/layering.md).
+[`docs/map/layering.md`](../../docs/map/layering.md).

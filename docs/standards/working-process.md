@@ -65,7 +65,7 @@ single purpose, such as unifying the key vocabulary.
 - It starts with one design sketch Pete can approve in one sitting. If the
   sketch introduces more than a handful of new concepts or decisions, it's
   two slices.
-- It ends in a state worth pushing: working, documented, nav docs current.
+- It ends in a state worth pushing: working, documented, the map current.
 - It's small enough to finish in a session or two, so the retrospective
   still remembers the start.
 
@@ -128,7 +128,7 @@ work, and Pete sees it in code review. It describes the code as it is.
 | `.mli` files | Each module's interface and the reasoning behind its design, including the alternatives ruled out. |
 | Commit messages | Why a step was made, and one-off decisions. |
 | `lib/*/README.md` | What each library is for and what it leaves out. |
-| `docs/claude/` | The navigation map: where things are, not why. |
+| `docs/map/` | The map: where things are in the code, not why. |
 | `README.md`, `docs/tutorial.md` | What users read, run as tests. |
 | `docs/rough-edges.md` | Small known problems, added when found and removed when fixed. |
 
@@ -193,7 +193,7 @@ Claude revises the sketch until Pete approves it.
    - the map is current: a step that touches the pipeline's wiring, a
      module or operator, or a dune dependency, or that brings in a
      confusable term, updates the matching doc, as "Keeping these current"
-     in `docs/claude/README.md` lists. A stale map misleads with
+     in `docs/map/README.md` lists. A stale map misleads with
      confidence;
    - the diff has been reread for anything not needed.
 4. Claude reports the step. The report ends with a design line: "Design: on
