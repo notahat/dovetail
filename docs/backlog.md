@@ -16,7 +16,23 @@ the index notes, so a change has to be made in several files and kept in
 sync. Claude also loads a lot of context in every session, and how the
 docs refer to each other decides how much. This slice would make each
 piece of knowledge live in one place, and decide what loads every
-session and what is read on demand.
+session and what is read on demand. The sketch that grouped the standards
+never asked that second question, which is why the triggers for the
+principles docs had to stay in `CLAUDE.md`.
+
+Raised by Pete in the design review of the slice that grouped the
+standards in `docs/standards/`.
+
+## A defined broad review
+
+The working process mentions broad reviews, where several reviewers each
+read the whole codebase for one concern, but doesn't say what one covers,
+how its reviewers are briefed, how often it runs, or how its findings are
+sorted. Three rounds of broad review taught us most of the answers: brief
+each reviewer with the standards and the decisions not to reopen, check
+claims before acting, and expect returns to fall with each round. This
+slice would write that down so a broad review can be run the same way
+each time.
 
 Raised by Pete in the design review of the slice that grouped the
 standards in `docs/standards/`.

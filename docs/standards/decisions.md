@@ -27,6 +27,10 @@ belongs in that module's `.mli` overview instead.
   `typecheck_error.mli` explains: `appears twice` for one attribute
   listed twice, `two attributes named` for two attributes sharing a bare
   name.
+- The conventions cite "the global rules", meaning Pete's own
+  `~/.claude/CLAUDE.md`, without stating them. Pete is the only person
+  working on the code for the foreseeable future, so that's enough for
+  now.
 - Missing `Pre:` paragraphs and private helpers without header comments
   are fixed when a file is next touched, not in a sweep
   (`docs/rough-edges.md`).

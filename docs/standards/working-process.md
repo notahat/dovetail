@@ -33,11 +33,12 @@ for each slice:                                  -- the slice loop
     Claude checks the findings against the code
     Pete reviews the design of what was built,
         asking: "What's the weakest part of what we built?"
-    each answer is fixed now, as more steps,
-        or carried into the retrospective
+    Claude lists every finding in the sketch, with a disposition
+    Pete sorts the list once
+    the fix-now items go through the step loop
 
     retrospective                                -- Closing the slice
-    remove the sketch
+    check every finding landed, then remove the sketch
     push
 ```
 
@@ -153,7 +154,8 @@ changes at the retrospective.
 
 ## Sketching the design
 
-Before any code, Claude brings a short sketch covering:
+Before any code, Claude brings a short sketch, in `docs/sketches/`,
+covering:
 
 - **What's better when it's done**, in a sentence.
 - **Concepts and names**: anything new a reader will have to learn, and
@@ -169,6 +171,9 @@ Before any code, Claude brings a short sketch covering:
   through every layer before filling in.
 - **Notes for the retrospective**, empty at first: see "Working through a
   step".
+
+Pete reads the sketch as plain text, so it uses headings and lists rather
+than wide tables, which are hard to read and comment on that way.
 
 Pete approves it. Approving is a short look, not the main design review. It
 aims at the decisions that are costly to undo once code depends on them:
@@ -189,8 +194,9 @@ Claude revises the sketch until Pete approves it.
    in "Changing the design".
 3. Claude checks the step is done:
    - its tests pass;
-   - a rename or rewording has been searched for as a concept across the
-     repo, not just at the line a reviewer or compiler pointed at;
+   - a rename, rewording or move has been searched for as a concept across
+     the repo and Claude's memory, not just at the line a reviewer or
+     compiler pointed at;
    - a user-visible change has been run in the binary, with the output
      shown;
    - the map is current: a step that touches the pipeline's wiring, a
@@ -212,6 +218,13 @@ Anything worth raising at the retrospective, such as a mistake, a surprise
 or a gap in the process, goes in the sketch's notes for the retrospective
 when it happens, added by either of us. A conversation gets summarised and
 forgets; the sketch doesn't.
+
+## When it's too much at once
+
+When either of us finds a pile of work hard to take in, we say so. Claude
+then stops adding to it and sorts it first: a numbered list in the
+sketch, each item with a disposition, so the next thing to do is clear
+and the rest is carried forward rather than held in mind.
 
 ## Changing the design
 
@@ -256,6 +269,10 @@ the end, the sketch describes what was built and how it got there.
 
 When the last step is committed:
 
+Expect the reviews and the retrospective to produce real work, often as
+much as a step or two, so the slice isn't done when its last planned step
+is.
+
 1. **A subagent reviews what changed.** It reads the code fresh, without
    Claude's memory of why things are the way they are, and checks two
    things:
@@ -286,8 +303,20 @@ When the last step is committed:
 
    > What's the weakest part of what we built, and what would make you
    > change it?
-5. Each answer is either fixed now, as more steps through the step loop,
-   or carried into the retrospective as a lesson for the next sketch.
+5. **The findings are sorted.** Everything the reviews raised, including
+   Pete's answers to the weakest-part question, goes in the sketch as a
+   numbered list. Each finding gets one disposition, proposed by Claude:
+   - **Fix now**: a small step in this slice, through the step loop.
+   - **Retrospective**: a lesson or decision about how we work.
+   - **Next slice**: too big for this one; it goes in `docs/backlog.md`
+     with the reason.
+   - **Rough edge**: real, but older than this slice; it goes in
+     `docs/rough-edges.md`.
+   - **No change**: looked at, and left as it is, with the reason.
+
+   Pete goes through the list once, changing any disposition he disagrees
+   with. Sorting first keeps findings of very different sizes from
+   arriving as one pile, and the list in the sketch means none is lost.
 
 Broad reviews, such as several reviewers each reading the whole codebase
 for one concern, are separate: an occasional health check, read for the
@@ -298,7 +327,9 @@ always finds some.
 
 1. **Retrospective.** The design review judged the code; the retrospective
    judges how we got there. It starts from the sketch's notes for the
-   retrospective, and asks:
+   retrospective, sorted by theme, each with a proposed outcome. Pete
+   answers in conversation, and Claude records the answers in the sketch.
+   It asks:
    - What did Claude get wrong, and why?
    - What surprised Pete?
    - Where did the design turn out wrong, and could the sketch have shown
@@ -324,10 +355,12 @@ always finds some.
      principle in its principles doc, a convention in `conventions.md`.
    - **This document changes** where the process itself got in the way.
    - **The backlog changes** if the slice changed what should come next.
-2. **Remove the sketch.** By now its reasoning lives where it belongs: in
+2. **Check every finding landed**: in a commit, a doc, the backlog or
+   `docs/rough-edges.md`.
+3. **Remove the sketch.** By now its reasoning lives where it belongs: in
    `.mli` overviews, commit messages and the standards. The sketch stays
    in the git history.
-3. **Push.**
+4. **Push.**
 
 ## Open questions
 

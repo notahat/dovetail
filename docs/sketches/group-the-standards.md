@@ -228,3 +228,79 @@ landed.
   dune can miss both new and removed files under the recursive glob, and
   a pass can hide that. A check that every doc is in the test list would
   catch it.
+
+## Retrospective
+
+The notes above, sorted by theme, each with a proposed outcome. Outcomes
+are Claude's proposals until Pete agrees.
+
+1. **Dune misses added and removed docs** (steps 4 and 5, end of slice).
+   In the container, the recursive glob kept stale files and missed a new
+   one, and once a pass hid it. `dune clean` fixed it each time.
+   - **Outcome:** a rough edge for a check that every markdown file under
+     `docs/` is in the documentation test's list, and a line in the
+     dune-watcher skill's failure modes: after adding or moving docs, if
+     the test list looks wrong, run `dune clean`. The skill lives outside
+     the repo, so that edit is Pete's call.
+
+2. **A check silently lost coverage** (step 2). Fixed in the slice: the
+   check now reads every folder under `docs/`.
+   - **Outcome:** none further.
+
+3. **Claude asked Pete to do what Claude could do** (step 2).
+   - **Outcome:** a memory note: when a check needs a fresh Claude
+     session, open one with Rex rather than asking Pete.
+
+4. **Claude's memory named old paths** (step 6).
+   - **Outcome:** the step's done-check says a rename or move is searched
+     for across the repo *and Claude's memory*.
+
+5. **The process had gaps, patched during the slice**: nowhere for notes
+   (step 2), no step for sorting review findings (end of slice), and no
+   real backlog (end of slice). The first and last are already fixed.
+   - **Outcome:** add the sorting step to "Reviewing what was built": every
+     finding goes in the sketch as a numbered list with one of the five
+     dispositions, Pete goes through it once, and each item is checked off
+     against where it landed before the sketch is removed.
+
+6. **Tables are hard to read in plain text** (end of slice).
+   - **Outcome:** the sketch section of the process says to use lists, not
+     wide tables, since sketches are read as plain text.
+
+7. **The design turned out wrong in one place**: the triggers for the
+   principles docs had to stay in `CLAUDE.md` (step 7). The sketch never
+   asked what loads into every session and what is read on demand, so it
+   couldn't show that.
+   - **Outcome:** no process change. It's the heart of the backlog's
+     "each piece of knowledge lives in one place" entry, which should
+     include that question.
+
+8. **The conventions cite rules a reader can't see** (review item 8).
+   - **Decision for Pete:** state those rules in `conventions.md`, keep
+     the reference but say what the global rules are, or fold it into the
+     "one place" backlog entry. Claude recommends folding it in: it's the
+     same question of where knowledge lives.
+
+9. **Broad reviews are vague** (review item 11).
+   - **Decision for Pete:** discuss now, or add it to the backlog as its
+     own slice. Claude recommends the backlog: it needs design, and this
+     slice has run long.
+
+What helped, in Claude's view: testing the riskiest bet first (the `@`
+import, in step 2), keeping notes in the sketch, checking in a fresh
+session through Rex, and the design line in each step report, which made
+the one divergence easy to raise.
+
+**Pete's answers:**
+
+- **Surprised:** how much change came out of the review and the
+  retrospective, though it's obvious in hindsight. It wasn't clear how
+  that would be actioned; it worked well, and is now in the process.
+- **Helped:** saying when he felt overloaded, and Claude then structuring
+  the work, with a clear way to carry forward what wasn't being dealt
+  with straight away. Also, Claude opening the sketch in Neovim in a pane
+  beside the conversation, at the section under discussion.
+
+Carried into the process: Pete answers in conversation and Claude records
+the answers; the reviews are expected to produce real work; and a new
+section, "When it's too much at once".
