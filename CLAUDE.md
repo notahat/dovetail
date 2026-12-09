@@ -89,31 +89,6 @@ still settling — refine this file as cases come up.
   wrapping.
 - Test framework: `alcotest`. Parser library: `angstrom`.
 
-## Workflow
+## Working process
 
-- Work proceeds in slices, each broken into numbered steps. Each step is
-  one commit, ends with tests passing, and leaves the project in a working
-  state. Slices are a working rhythm, not a documented artifact — there
-  are no plan files.
-- TDD where the global rules call for it: failing test first for behaviour
-  changes; skip when there is no testable behaviour (config, formatting,
-  pure renames).
-- Capture durable design rationale — the *why* behind a design, the
-  alternatives ruled out — where it stays close to the code: the relevant
-  `.mli` module overview for module-specific reasoning, or the commit
-  message for a one-off decision. There is no separate `docs/internals/`
-  or `docs/plans/` tree to promote rationale into; the git log is the
-  design history. Keep the `docs/claude/` navigation docs to *what and
-  where*, not *why* — they are a map, not a rationale store.
-- Keep the Claude-facing navigation docs current as part of closing a
-  slice. When code moves, a stale nav doc is worse than none — it
-  misleads with confidence. So when a slice has touched the pipeline
-  wiring, a module or operator, a dune dependency, or introduced a
-  confusable term, update the matching `docs/claude/` doc before the
-  slice is done. The code-area-to-doc mapping lives in
-  [`docs/claude/README.md`](docs/claude/README.md) under "Keeping these
-  current"; the code is always the source of truth when the two
-  disagree.
-- Don't make conventions stricter than they need to be. When something
-  doesn't fit, surface it for discussion rather than silently working
-  around it.
+@docs/standards/working-process.md

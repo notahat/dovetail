@@ -46,8 +46,8 @@ need.
 ## Keeping these current
 
 A stale nav doc is worse than none — it misleads with confidence. Updating
-these is part of closing a slice (see `CLAUDE.md` → Workflow). When a change
-touches the code below, refresh the matching doc in the same slice:
+these is part of each step (see `docs/standards/working-process.md`). When
+a change touches the code below, refresh the matching doc in the same step:
 
 | When you… | Update |
 |---|---|

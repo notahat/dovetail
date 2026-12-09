@@ -111,7 +111,7 @@ only at the retrospective, with Pete deciding.
 | `docs/standards/conventions.md` | Conventions that carry the principles out. |
 | `CLAUDE.md` | Claude's standing instructions, and imports of the standards it needs every session. |
 | `docs/standards/decisions.md` | Decisions not to reopen. |
-| `docs/working-process.md` | This process. |
+| `docs/standards/working-process.md` | This process. |
 
 **The slice's design** changes while the slice is being sketched and, when
 a bet fails, through "Changing the design", always with Pete deciding.
@@ -125,7 +125,7 @@ work, and Pete sees it in code review. It describes the code as it is.
 
 | Home | Holds |
 |---|---|
-| `.mli` files | Each module's interface and the reasoning behind its design. |
+| `.mli` files | Each module's interface and the reasoning behind its design, including the alternatives ruled out. |
 | Commit messages | Why a step was made, and one-off decisions. |
 | `lib/*/README.md` | What each library is for and what it leaves out. |
 | `docs/claude/` | The navigation map: where things are, not why. |
@@ -180,6 +180,8 @@ Claude revises the sketch until Pete approves it.
 ## Working through a step
 
 1. Claude writes a failing test for a behaviour change, and watches it fail.
+   A step with no testable behaviour, such as configuration, formatting or a
+   pure rename, skips this.
 2. Claude writes the code that makes it pass, watching for the stop signals
    in "Changing the design".
 3. Claude checks the step is done:
@@ -188,7 +190,11 @@ Claude revises the sketch until Pete approves it.
      repo, not just at the line a reviewer or compiler pointed at;
    - a user-visible change has been run in the binary, with the output
      shown;
-   - the nav docs it touches are current;
+   - the map is current: a step that touches the pipeline's wiring, a
+     module or operator, or a dune dependency, or that brings in a
+     confusable term, updates the matching doc, as "Keeping these current"
+     in `docs/claude/README.md` lists. A stale map misleads with
+     confidence;
    - the diff has been reread for anything not needed.
 4. Claude reports the step. The report ends with a design line: "Design: on
    track", or "Design: diverged, because …". Reporting it every time makes

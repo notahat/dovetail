@@ -1,7 +1,8 @@
 # Sketch: group the project's standards in one place
 
-The design sketch for the slice in progress, as `docs/working-process.md`
-describes. It's removed when the slice closes, after the retrospective.
+The design sketch for the slice in progress, as
+`docs/standards/working-process.md` describes. It's removed when the slice
+closes, after the retrospective.
 
 ## What's better when it's done
 
@@ -122,3 +123,6 @@ Then the review and retrospective, as the process describes.
   the stale copies in `_build/`. Only `dune clean` cleared it. Worth
   knowing for the map rename in step 6, and maybe for the dune-watcher
   skill.
+- Step 5: moving `working-process.md` into `docs/standards/` didn't
+  trigger the dune error, though it's the same kind of move. So the cause
+  isn't simply "a file moved out of a globbed folder".

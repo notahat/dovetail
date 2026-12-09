@@ -6,8 +6,10 @@ write comments and error messages, match variants, bring other libraries
 into scope, and lay out tests. A rule a reviewer would enforce belongs
 here, unless the compiler or a test enforces it instead.
 
+Don't make a convention stricter than it needs to be. When code doesn't
+fit one, raise it for discussion rather than quietly working around it.
 The conventions change at a retrospective, as
-[`working-process.md`](../working-process.md) describes.
+[`working-process.md`](working-process.md) describes.
 
 ## Naming
 
