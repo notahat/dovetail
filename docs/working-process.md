@@ -105,9 +105,9 @@ only at the retrospective, with Pete deciding.
 
 | Home | Holds |
 |---|---|
-| `docs/codebase-principles.md` | Principles: what makes the code and docs understandable, and why. |
-| `docs/language-principles.md` | Principles for the RA language's design. |
-| `docs/data-model.md` | Principles for relations, tables, keys and indexes. |
+| `docs/standards/codebase-principles.md` | Principles: what makes the code and docs understandable, and why. |
+| `docs/standards/language-principles.md` | Principles for the RA language's design. |
+| `docs/standards/data-model.md` | Principles for relations, tables, keys and indexes. |
 | `docs/standards/conventions.md` | Conventions that carry the principles out. |
 | `CLAUDE.md` | Claude's standing instructions, and imports of the standards it needs every session. |
 | `docs/standards/decisions.md` | Decisions not to reopen. |

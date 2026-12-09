@@ -116,3 +116,9 @@ Then the review and retrospective, as the process describes.
   meaning Pete's own `~/.claude/CLAUDE.md`, which a human reader of the
   repo doesn't have. Left as moved; worth deciding whether the
   conventions should state those rules themselves.
+- Step 4: after moving two docs, dune 3.25 kept reporting "File
+  unavailable" for their old paths, through the recursive glob in
+  `test/integration/dune`, even after restarting the watcher and deleting
+  the stale copies in `_build/`. Only `dune clean` cleared it. Worth
+  knowing for the map rename in step 6, and maybe for the dune-watcher
+  skill.

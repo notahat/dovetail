@@ -23,7 +23,8 @@
 (** A refinement: a rule a relation's contents follow, beyond their row shape.
     The kinds of refinement may grow (check expressions, cardinality bounds, …);
     for now there is only the key. Requiring other attributes to be unique would
-    add another key, not a new kind of refinement (see [docs/data-model.md]).
+    add another key, not a new kind of refinement (see
+    [docs/standards/data-model.md]).
 
     Each reference in a [Key] has exactly the qualifier and name of one of the
     relation's attributes. A bare reference names an attribute with no

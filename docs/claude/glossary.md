@@ -150,8 +150,9 @@ the wrong stage's name finds nothing.
   "Field" means only an OCaml record field.
 - **Key, never "primary key".** A relation's key (`Relation.Key`,
   `Relation.key_references`) is what users mark with `key`. No key is
-  primary (see `docs/data-model.md`); if tables gain several keys, the one
-  storage orders rows by is a storage detail with its own name.
+  primary (see `docs/standards/data-model.md`); if tables gain several
+  keys, the one storage orders rows by is a storage detail with its own
+  name.
 - **Key vs index.** A key is a rule (no two rows share it); an index is a
   structure for finding rows. Storage keeps rows in key order, which is how
   the key is carried out, not an index. `Key_lookup` reads the one row with a given

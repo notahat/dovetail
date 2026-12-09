@@ -40,9 +40,10 @@ from the codebase.
    message suits a one-off, but a reason a future change must respect should
    be findable without searching the log.
 6. **What are the unwritten rules?** Every rule a reviewer would enforce is
-   written in `docs/standards/conventions.md`, or enforced by the compiler or a test. A pattern
-   followed everywhere on purpose, such as matching every constructor of our
-   own variants instead of using `_`, is a rule and should be stated.
+   written in `docs/standards/conventions.md`, or enforced by the compiler or
+   a test. A pattern followed everywhere on purpose, such as matching every
+   constructor of our own variants instead of using `_`, is a rule and should
+   be stated.
 
 ## Across all of them
 

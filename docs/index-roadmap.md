@@ -1,7 +1,7 @@
 # Keys and indexes: candidates
 
 Candidates for making keys and indexes more capable, following the model in
-[`data-model.md`](data-model.md). Roughly in dependency order.
+[`data-model.md`](standards/data-model.md). Roughly in dependency order.
 
 ## Where it stands
 
@@ -58,7 +58,8 @@ indexes, and using an index's order for a sort once one exists.
 - **Generated values:** what they produce (a counter, or max + 1), whether a
   user may supply one anyway, and the syntax for table settings on `create`.
 - **Sets and bags for derived relations:** whether projection should remove
-  duplicates, as [language principle 9](language-principles.md) suggests.
+  duplicates, as [language principle 9](standards/language-principles.md)
+  suggests.
   Separate from keys, since stored tables are sets either way, but it affects
   what key a derived relation can claim.
 - **SQL DDL:** SQL has no `CREATE TABLE` today. If it gets one, it should

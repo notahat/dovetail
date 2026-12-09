@@ -149,7 +149,7 @@ matters:
   (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
   looks keys up in that case.
 - **No indexes.** Rows are stored in key order, which is how a key lookup
-  finds a row; that's the key, not an index (`docs/data-model.md`).
+  finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
   (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change

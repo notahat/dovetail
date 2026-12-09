@@ -93,10 +93,12 @@ To read the code, start with
 where each concept lives, a walk through one query's path, and a glossary.
 Each library under `lib/` has a `README.md` saying what it's for. The
 reasoning behind the design is in
-[`docs/language-principles.md`](docs/language-principles.md) (the RA
-language), [`docs/data-model.md`](docs/data-model.md) (keys and tables) and
-[`docs/codebase-principles.md`](docs/codebase-principles.md) (how the code
-and docs are shaped).
+[`docs/standards/language-principles.md`](docs/standards/language-principles.md)
+(the RA language),
+[`docs/standards/data-model.md`](docs/standards/data-model.md) (keys and
+tables) and
+[`docs/standards/codebase-principles.md`](docs/standards/codebase-principles.md)
+(how the code and docs are shaped).
 
 ## What's not here yet
 

@@ -26,12 +26,12 @@ still settling — refine this file as cases come up.
   comment per `val`. Doc comments live in the `.mli` only.
 - **Designing RA syntax.** Before changing the RA language (operators,
   syntax, output or error messages), read
-  [`docs/language-principles.md`](docs/language-principles.md).
+  [`docs/standards/language-principles.md`](docs/standards/language-principles.md).
 - **Shaping code and docs for readers.** Before adding a concept, naming
   a module, or writing or restructuring docs, read
-  [`docs/codebase-principles.md`](docs/codebase-principles.md).
+  [`docs/standards/codebase-principles.md`](docs/standards/codebase-principles.md).
 - **Designing keys, indexes or tables.** Before changing how keys, indexes
-  or table declarations work, read [`docs/data-model.md`](docs/data-model.md).
+  or table declarations work, read [`docs/standards/data-model.md`](docs/standards/data-model.md).
 - **Navigating the code.** [`docs/claude/README.md`](docs/claude/README.md)
   is the entry point to a Claude-facing navigation set, loaded on demand:
   find where a concept lives (`atlas.md`), trace a query's path from input
