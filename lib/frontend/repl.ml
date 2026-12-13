@@ -96,14 +96,12 @@ let format_term ~surface output term =
 
 (* Translate [logical_plan] inside [transaction], run the resulting
    physical plan with [evaluate] ([Eval.eval_read] or [Eval.eval_write]),
-   and pretty-print the result to the session's output. Insert plans
-   produce a one-row [(inserted : int64)] relation; query plans produce
-   their result relation; rendering is delegated to [format_term], which
-   picks the surface's result style. When either [show_*] flag is true, the
-   result gets a section title to set it apart from the plans. When
-   [show_physical] is true, the work counts follow the result. Printing the
-   result is what reads its rows, so the counts aren't complete any
-   earlier. *)
+   and pretty-print the result to the session's output. Rendering is
+   delegated to [format_term], which picks the surface's result style. When
+   either [show_*] flag is true, the result gets a section title to set it apart
+   from the plans. When [show_physical] is true, the work counts follow the
+   result. Printing the result is what reads its rows, so the counts aren't
+   complete any earlier. *)
 let print_result session transaction ~evaluate logical_plan =
   let { environment; output; show_logical; show_physical; surface } = session in
   let physical_plan = prepare_in session transaction logical_plan in

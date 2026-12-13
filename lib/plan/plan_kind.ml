@@ -18,7 +18,7 @@ let empty_relation_kind : Relation.kind = { row_kind = []; refinements = [] }
    attribute lookups still find each attribute exactly once. *)
 let rec term_kind_of ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
   match plan with
-  | Scan { table_name } ->
+  | Scan { table_name } | Insert { table_name; source = _ } ->
       Relation
         (Option.value
            (Schema.find_kind schema table_name)
@@ -37,7 +37,6 @@ let rec term_kind_of ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
       in
       Relation (Relation.concatenated_kind left_row_kind right_only_attributes)
   | Relation_literal { kind; rows = _ } -> Relation kind
-  | Insert _ -> Relation Command_result_kind.insert
   | Requalify { input; qualifier } -> (
       match term_kind_of ~schema input with
       | Relation input_kind ->

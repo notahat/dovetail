@@ -59,14 +59,17 @@ several rows at once:
 
 ```
 > {id, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler")] | insert into: authors
-{inserted}[
-  (3)
+{id key, name}[
+  (1, "Ursula K. Le Guin"),
+  (2, "Terry Pratchett"),
+  (3, "Octavia E. Butler")
 ]
 ```
 
-`insert` reports how many rows it added. The heading doesn't give any types or
-mark the key: Dovetail takes the types from the rows, and the table already
-knows its key. Each `id` has to be unique; that's the key doing its job.
+`insert` gives back the rows it added, with the table's type. The
+heading you wrote doesn't give any types or mark the key: Dovetail takes the
+types from the rows, and the table already knows its key. Each `id` has to be
+unique; that's the key doing its job.
 
 ## Read it back
 
@@ -108,8 +111,12 @@ still open, or a line ends with `|` or `,`, Dovetail keeps reading, showing a
 ..   (4, 2, "Going Postal",         2004),
 ..   (5, 3, "Kindred",              1979)
 .. ] | insert into: books
-{inserted}[
-  (5)
+{id key, author_id, title, year}[
+  (1, 1, "A Wizard of Earthsea", 1968),
+  (2, 1, "The Dispossessed",     1974),
+  (3, 2, "Mort",                 1987),
+  (4, 2, "Going Postal",         2004),
+  (5, 3, "Kindred",              1979)
 ]
 ```
 

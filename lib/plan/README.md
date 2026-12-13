@@ -22,8 +22,8 @@ plan for `execution` to run.
   run once rather than once per row.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,
   used by both plan languages; `Command_result_kind`, the fixed result types
-  of `insert`, `create`, `drop` and `tables`; and `Repeats`, for finding
-  repeated items in a list.
+  of `create`, `drop` and `tables`; and `Repeats`, for finding repeated items
+  in a list.
 
 `Prepare` runs the three in order (typecheck, then simplify, then
 translate), so callers don't wire them up themselves.

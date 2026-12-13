@@ -1,12 +1,5 @@
 open Dovetail_core
-module Plan = Dovetail_plan
-
-(* Wrap a row count as the one-row [inserted : int64] relation. *)
-let insert_result_relation count : [ `Set | `Bag ] Relation.t =
-  {
-    kind = Plan.Command_result_kind.insert;
-    value = Seq.return [| Scalar.Int64 (Int64.of_int count) |];
-  }
+module Storage = Dovetail_storage
 
 (* [source]'s value as a relation to write: a relation as it is, or a row as
    a one-row relation of the same kind. *)
@@ -25,7 +18,7 @@ let relation_to_write : _ Term.t -> [ `Set | `Bag ] Relation.t = function
 
 (* Evaluate the [source] sub-plan inside its own resource scope, read every
    row it produces, or the row it is, then write them into [table_name].
-   Hands [continue] a one-row relation reporting how many rows were written. *)
+   Hands [continue] the rows written, under the table's kind. *)
 let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
   let stored_table = Table_access.find_table context table_name in
   let error_prefix = Printf.sprintf "insert: into %S" table_name in
@@ -33,9 +26,14 @@ let evaluate ~eval (context : _ Eval_context.t) ~table_name ~source continue =
       let source_relation =
         Row_writer.read_every_row (relation_to_write source_value)
       in
-      let affected_rows =
+      let written_rows =
         Row_writer.write_source_rows_into_table ~error_prefix
           ~target_table:stored_table ~write_transaction:context.transaction
           ~source_relation
       in
-      continue (Term.Relation_value (insert_result_relation affected_rows)))
+      continue
+        (Term.Relation_value
+           {
+             kind = Storage.Table.kind stored_table;
+             value = List.to_seq written_rows;
+           }))

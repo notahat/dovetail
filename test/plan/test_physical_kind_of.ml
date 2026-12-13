@@ -212,7 +212,7 @@ let test_relation_literal_returns_declared_kind () =
     "Relation_literal returns the kind it was built with" kind
     (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
 
-let test_insert_returns_inserted_kind () =
+let test_insert_returns_its_tables_kind () =
   let plan : Physical.t =
     Insert
       {
@@ -235,14 +235,9 @@ let test_insert_returns_inserted_kind () =
             };
       }
   in
-  let expected : Relation.kind =
-    {
-      row_kind = [ { name = "inserted"; kind = Int64; qualifier = None } ];
-      refinements = [];
-    }
-  in
   Alcotest.(check relation_kind_testable)
-    "Insert reports a one-attribute (inserted : int64) result" expected
+    "Insert has its target table's kind"
+    (Option.get (fixture_catalog "users"))
     (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
 
 let create_table_result_kind : Relation.kind =
@@ -478,9 +473,8 @@ let () =
           Alcotest.test_case
             "Relation_literal returns the kind it was built with" `Quick
             test_relation_literal_returns_declared_kind;
-          Alcotest.test_case
-            "Insert reports a one-attribute (inserted : int64) result" `Quick
-            test_insert_returns_inserted_kind;
+          Alcotest.test_case "Insert has its target table's kind" `Quick
+            test_insert_returns_its_tables_kind;
           Alcotest.test_case "Type_of raises because its result is a kind"
             `Quick test_type_of_invariant_violation_raises;
           Alcotest.test_case "Expression raises because its result is a scalar"

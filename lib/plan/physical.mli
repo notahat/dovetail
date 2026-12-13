@@ -121,10 +121,9 @@ type t =
           other keys can be. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
-          row of a relation or a single row, and yields a one-row relation
-          reporting the affected-row count. {!Eval} handles it as a regular
-          case, writing rows inside the active write transaction and producing
-          the (inserted : int64) result. *)
+          row of a relation or a single row, and yields the rows it wrote, as a
+          relation of the table's kind. {!Eval} handles it as a regular case,
+          writing rows inside the active write transaction. *)
   | Nested_loop_join of { left : t; right : t; predicate : expression }
       (** [Nested_loop_join { left; right; predicate }] yields every (left,
           right) row pair for which [predicate] holds, executed as a nested loop

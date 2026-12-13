@@ -254,8 +254,8 @@ let test_create_table_from_row_literal_reports_error_and_continues () =
 (* The full join | project | insert into chain: the sink matches the
    projected attributes to the target's by bare name, so their qualifiers don't
    get in the way. The test creates an empty target table inside the same
-   REPL session, runs the chain, and asserts the printed affected-row count
-   matches the join's six matched pairs. *)
+   REPL session, runs the chain, and checks that the printed result
+   has the join's last matched pair. *)
 let test_join_then_project_inserts_by_bare_name () =
   let output =
     run_with_input
@@ -265,7 +265,7 @@ let test_join_then_project_inserts_by_bare_name () =
          orders.id, orders.user_id | insert into: joined";
       ]
   in
-  check_contains "insert succeeds and reports six affected rows" output "(6)"
+  check_contains "the result has the last matched pair" output "(6, 5)\n]"
 
 (* The unknown-table error path: dropping an unseeded table raises in
    [Eval], the REPL catches it via its generic error guard, prints the
@@ -831,6 +831,10 @@ let test_create_from_a_requalified_relation_keeps_the_key () =
 
 (* The insert reports its count, and a later read in the same session sees
    the new row. *)
+(* The relation holding only order 9, as the REPL prints it. *)
+let pretzel_result =
+  "{id key, user_id, description, amount}[\n  (9, 1, \"Pretzel\", 4)\n]"
+
 let test_insert_into_writes_the_rows () =
   let output =
     run_with_input
@@ -840,8 +844,8 @@ let test_insert_into_writes_the_rows () =
         "orders | restrict id = 9";
       ]
   in
-  check_contains "insert count" output "{inserted}[\n  (1)\n]";
-  check_contains "inserted row" output "\"Pretzel\""
+  check_contains "insert prints the row, and then the table has it" output
+    (pretzel_result ^ "\n\n> " ^ pretzel_result)
 
 let test_insert_into_writes_a_row () =
   let output =
@@ -852,8 +856,40 @@ let test_insert_into_writes_a_row () =
         "orders | restrict id = 9";
       ]
   in
-  check_contains "insert count" output "{inserted}[\n  (1)\n]";
-  check_contains "inserted row" output "\"Pretzel\""
+  check_contains "insert prints the row, and then the table has it" output
+    (pretzel_result ^ "\n\n> " ^ pretzel_result)
+
+let test_insert_has_the_tables_type () =
+  let output =
+    run_with_input
+      [
+        "users | type | create archive";
+        "users | restrict id = 1 | insert into: archive | type";
+      ]
+  in
+  check_contains "the table's type, with its key" output
+    "[{id: int64 key, name: string, email: string, active: bool}]"
+
+let test_insert_of_no_rows_gives_an_empty_relation () =
+  let output =
+    run_with_input
+      [
+        "[{id: int64 key}] | create archive";
+        "users | restrict false | project id | insert into: archive";
+      ]
+  in
+  check_contains "empty, with the table's type" output "{id: int64 key}[]"
+
+let test_a_query_continues_after_an_insert () =
+  let output =
+    run_with_input
+      [
+        "{id: 9, user_id: 1, description: \"Pretzel\", amount: 4} | insert \
+         into: orders | project description";
+      ]
+  in
+  check_contains "the inserted row's description" output
+    "{description}[\n  (\"Pretzel\")\n]"
 
 let test_insert_into_an_expression_reports_error () =
   let output =
@@ -870,7 +906,7 @@ let test_insert_does_not_see_its_own_writes () =
         "users | restrict not exists(archive) | insert into: archive";
       ]
   in
-  check_contains "every user inserted" output "{inserted}[\n  (5)\n]"
+  check_contains "the last user is inserted too" output "\"Eve\""
 
 let test_insert_with_a_correlated_subquery_does_not_see_its_own_writes () =
   let output =
@@ -881,7 +917,7 @@ let test_insert_with_a_correlated_subquery_does_not_see_its_own_writes () =
          users.active) | insert into: archive";
       ]
   in
-  check_contains "every user inserted" output "{inserted}[\n  (5)\n]"
+  check_contains "the last user is inserted too" output "\"Eve\""
 
 let test_create_does_not_see_its_own_table () =
   let output =
@@ -992,10 +1028,10 @@ let test_create_from_a_type_makes_an_empty_table () =
       ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
-  check_contains "insert count" output "{inserted}[\n  (1)\n]";
   if contains_substring output "\"Coffee\"" then
     Alcotest.fail "no rows copied from orders: output contains \"Coffee\"";
-  check_contains "inserted row" output "\"Pretzel\""
+  check_contains "the table holds only the inserted row" output
+    ("> " ^ pretzel_result ^ "\n\n> " ^ pretzel_result)
 
 let test_drop_removes_the_table () =
   let output = run_with_input [ "drop users"; "users" ] in
@@ -1228,6 +1264,12 @@ let () =
             test_insert_into_writes_the_rows;
           Alcotest.test_case "insert into writes a row" `Quick
             test_insert_into_writes_a_row;
+          Alcotest.test_case "insert has the table's type" `Quick
+            test_insert_has_the_tables_type;
+          Alcotest.test_case "insert of no rows gives an empty relation" `Quick
+            test_insert_of_no_rows_gives_an_empty_relation;
+          Alcotest.test_case "a query continues after an insert" `Quick
+            test_a_query_continues_after_an_insert;
           Alcotest.test_case "insert into an expression reports an error" `Quick
             test_insert_into_an_expression_reports_error;
           Alcotest.test_case "insert doesn't see its own writes" `Quick

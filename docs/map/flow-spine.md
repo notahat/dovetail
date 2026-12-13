@@ -154,9 +154,9 @@ plans, result and counts each get a section title (`Section_title.print`).
   onward the path is identical. A bug "below" lowering is
   surface-independent — don't look in `surface_*` for it.
 - **DDL/DML** (RA's `create`, `drop` and `insert`) ride the same eight
-  stages; they differ only in being `` `Write`` (stage 4) and producing a
-  small status relation (e.g. `inserted : int64`) through the same
-  render path as queried rows.
+  stages; they differ only in being `` `Write`` (stage 4). `insert` yields the
+  rows it wrote, and `create` and `drop` a small status relation (e.g.
+  `created : string`), through the same render path as queried rows.
 
 ## Boundary
 

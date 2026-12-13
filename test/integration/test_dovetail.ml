@@ -219,10 +219,12 @@ let test_the_type_of_a_default_is_the_default's_type () =
   expect_stdout_contains stdout_text [ "> string\n" ]
 
 (* Creates [people], with an optional [phone], and inserts Ann with a phone
-   number. *)
+   number. The [restrict false] keeps the inserted row out of the output, so a
+   test that looks for it finds it only in its own query's result. *)
 let create_people =
   "[{id: int64 key, name: string, phone: string?}] | create people\n\
-   {id: 1, name: \"Ann\", phone: \"555-1234\"} | insert into: people\n"
+   {id: 1, name: \"Ann\", phone: \"555-1234\"} | insert into: people | \
+   restrict false\n"
 
 let test_optional_attribute_shows_its_type () =
   with_temp_directory @@ fun environment_path ->
@@ -274,7 +276,8 @@ let test_optional_key_reports_an_error () =
 
 (* [people] as {!create_people} makes it, plus Bob with no phone. *)
 let create_people_with_bob =
-  create_people ^ "{id: 2, name: \"Bob\", phone: none} | insert into: people\n"
+  create_people
+  ^ "{id: 2, name: \"Bob\", phone: none} | insert into: people | restrict false\n"
 
 let test_none_prints_as_the_keyword () =
   with_temp_directory @@ fun environment_path ->
@@ -347,7 +350,11 @@ let test_a_literal_with_some_none_inserts_into_an_optional_attribute () =
       ()
   in
   expect_stdout_contains stdout_text
-    [ "{inserted}[\n  (2)"; "(2, \"Bob\", none)"; "(3, \"Cy\",  \"555\")" ]
+    [
+      "(1, \"Ann\", \"555-1234\"),\n\
+      \  (2, \"Bob\", none),\n\
+      \  (3, \"Cy\",  \"555\")";
+    ]
 
 let test_a_literal_with_only_none_reports_an_error () =
   with_temp_directory @@ fun environment_path ->

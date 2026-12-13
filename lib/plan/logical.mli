@@ -55,8 +55,8 @@ type t =
           inferred from a first row. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
-          row of a relation or a single row, and yields a one-row relation
-          reporting the affected-row count. Insert declares [`Write] in
+          row of a relation or a single row, and yields the rows it wrote, as a
+          relation of the table's kind. Insert declares [`Write] in
           {!required_access}, which is how the REPL knows to open a write
           transaction for any plan that contains it. *)
   | Requalify of { input : t; qualifier : string }

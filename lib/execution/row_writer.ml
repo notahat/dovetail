@@ -46,22 +46,22 @@ let key_value_text (target_kind : Relation.kind) target_row =
      [Row_codec] refuses to create a table without a single-attribute key. *)
   | _ -> assert false
 
-(* Put one source row into target order and insert it, failing on a
-   key collision. *)
+(* Put one source row into target order, insert it, failing on a key collision,
+   and return it as written. *)
 let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
     source_row =
   let target_row = project_to_target_order ~position_map source_row in
   match Storage.Table.insert target_table write_transaction target_row with
-  | Ok () -> ()
+  | Ok () -> target_row
   | Error `Duplicate_key ->
       failwith
         (Printf.sprintf "%s: row with key %s already exists" error_prefix
            (key_value_text (Storage.Table.kind target_table) target_row))
 
-(* Stream [source_relation]'s rows into [target_table]. Builds the
+(* Write [source_relation]'s rows into [target_table]. Builds the
    source-to-target position map once, matching attributes by bare name, then
-   iterates source rows through [write_one_row]. Returns the number of rows
-   written. [error_prefix] is the already-formatted operator-named prefix
+   puts each source row through [write_one_row]. Returns the rows written, in
+   source order. [error_prefix] is the already-formatted operator-named prefix
    (e.g. [insert: into "orders"]) the caller supplies; it appears in every
    user-facing error this helper or its callees raise. *)
 let write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
@@ -71,14 +71,9 @@ let write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
       ~source_row_kind:source_relation.kind.row_kind
       ~target_kind:(Storage.Table.kind target_table)
   in
-  (* The row-write is the point of the iteration and the count is
-     incidental; [Seq.iter] + [ref] expresses that more honestly than
-     folding the count through a [Seq.fold_left] accumulator. *)
-  let written_rows = ref 0 in
-  Seq.iter
-    (fun source_row ->
-      write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
-        source_row;
-      incr written_rows)
-    source_relation.value;
-  !written_rows
+  (* [List.of_seq] runs every write before this returns, in source order. *)
+  List.of_seq
+    (Seq.map
+       (write_one_row ~error_prefix ~target_table ~write_transaction
+          ~position_map)
+       source_relation.value)

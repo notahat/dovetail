@@ -42,7 +42,7 @@ let insert_mutation_qualified ~table_name ~qualifier ~pairs : Plan.Physical.t =
   Insert { table_name; source = Relation_literal { kind; rows = [ values ] } }
 
 (* Build a [Physical.Insert] sourced from a multi-row literal in target
-   attribute order, so the count-reporting tests can vary the source size.
+   attribute order, so a test can insert several rows at once.
    [attribute_kinds] declares the literal's kind; every row in [rows] has the
    same arity and per-position kinds. *)
 let insert_mutation_multi ~table_name ~attribute_kinds ~rows : Plan.Physical.t =
@@ -68,7 +68,13 @@ let insert_mutation ~table_name ~pairs : Plan.Physical.t =
   let values = List.map snd pairs in
   Insert { table_name; source = Relation_literal { kind; rows = [ values ] } }
 
-let test_insert_writes_row_and_reports_one_affected () =
+(* The order several tests insert, in the table's attribute order. *)
+let pretzel_order : Row.value =
+  [|
+    Scalar.Int64 9L; Scalar.Int64 1L; Scalar.String "Pretzel"; Scalar.Int64 9L;
+  |]
+
+let test_insert_writes_a_row_and_returns_it () =
   with_fixture_environment @@ fun environment ->
   let mutation =
     insert_mutation ~table_name:"orders"
@@ -83,14 +89,15 @@ let test_insert_writes_row_and_reports_one_affected () =
   Storage.Engine.with_write_transaction environment (fun transaction ->
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
-             Alcotest.(check (list string))
-               "result kind has one inserted attribute" [ "inserted" ]
-               (List.map
-                  (fun (attribute : Row.attribute) -> attribute.name)
-                  relation.kind.row_kind);
+             Alcotest.(check relation_kind_testable)
+               "the result has the table's kind"
+               (Option.get
+                  (Schema.find_kind
+                     (Storage.Table.catalog_schema environment transaction)
+                     "orders"))
+               relation.kind;
              Alcotest.(check row_list_testable)
-               "result has a single (inserted = 1) row"
-               [ [| Scalar.Int64 1L |] ]
+               "the result is the row written" [ pretzel_order ]
                (List.of_seq relation.value))));
   (* The row should now be present in a fresh read transaction, so we know
      the write committed rather than just being visible to the writer. *)
@@ -119,7 +126,7 @@ let test_insert_writes_row_and_reports_one_affected () =
                    ]
                    [ row ])))
 
-let test_insert_three_rows_reports_count_of_three () =
+let test_insert_returns_every_row_it_wrote () =
   with_fixture_environment @@ fun environment ->
   let mutation =
     insert_mutation_multi ~table_name:"orders"
@@ -156,8 +163,27 @@ let test_insert_three_rows_reports_count_of_three () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "three rows inserted yields inserted = 3"
-               [ [| Scalar.Int64 3L |] ]
+               "the result is the three rows written"
+               [
+                 [|
+                   Scalar.Int64 10L;
+                   Scalar.Int64 1L;
+                   Scalar.String "A";
+                   Scalar.Int64 1L;
+                 |];
+                 [|
+                   Scalar.Int64 11L;
+                   Scalar.Int64 1L;
+                   Scalar.String "B";
+                   Scalar.Int64 2L;
+                 |];
+                 [|
+                   Scalar.Int64 12L;
+                   Scalar.Int64 1L;
+                   Scalar.String "C";
+                   Scalar.Int64 3L;
+                 |];
+               ]
                (List.of_seq relation.value))))
 
 let test_insert_with_existing_key_raises () =
@@ -204,7 +230,7 @@ let test_insert_writes_a_qualified_source_by_bare_name () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "qualified source yields inserted = 1" [ [| Scalar.Int64 1L |] ]
+               "a qualified source's row is returned" [ pretzel_order ]
                (List.of_seq relation.value))))
 
 let test_insert_writes_a_row_source () =
@@ -233,7 +259,8 @@ let test_insert_writes_a_row_source () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "a row source yields inserted = 1" [ [| Scalar.Int64 1L |] ]
+               "a row source is returned in the target's attribute order"
+               [ pretzel_order ]
                (List.of_seq relation.value))));
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
@@ -309,7 +336,21 @@ let test_insert_reads_its_source_before_writing () =
       Eval.eval_write environment transaction mutation
         (expect_relation (fun (relation : [ `Set | `Bag ] Relation.t) ->
              Alcotest.(check row_list_testable)
-               "both rows are written" [ [| Scalar.Int64 2L |] ]
+               "both rows are written"
+               [
+                 [|
+                   Scalar.Int64 100L;
+                   Scalar.Int64 1L;
+                   Scalar.String "A";
+                   Scalar.Int64 1L;
+                 |];
+                 [|
+                   Scalar.Int64 101L;
+                   Scalar.Int64 1L;
+                   Scalar.String "B";
+                   Scalar.Int64 2L;
+                 |];
+               ]
                (List.of_seq relation.value))))
 
 let () =
@@ -318,10 +359,10 @@ let () =
       ( "insert sink",
         [
           Alcotest.test_case
-            "writes the row and reports one affected row on success" `Quick
-            test_insert_writes_row_and_reports_one_affected;
-          Alcotest.test_case "three rows inserted yields inserted = 3" `Quick
-            test_insert_three_rows_reports_count_of_three;
+            "writes the row and returns it under the table's kind" `Quick
+            test_insert_writes_a_row_and_returns_it;
+          Alcotest.test_case "returns every row it wrote" `Quick
+            test_insert_returns_every_row_it_wrote;
           Alcotest.test_case
             "raises and leaves storage untouched on a key collision" `Quick
             test_insert_with_existing_key_raises;

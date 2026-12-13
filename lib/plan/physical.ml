@@ -215,7 +215,9 @@ let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
         (relation_kind_of ~find_table_kind right).row_kind
   | Drop_table _ -> Command_result_kind.drop_table
   | Filter { input; _ } -> relation_kind_of ~find_table_kind input
-  | Full_scan { table_name } | Key_lookup { table_name; _ } ->
+  | Full_scan { table_name }
+  | Key_lookup { table_name; _ }
+  | Insert { table_name; source = _ } ->
       lookup_table_kind ~find_table_kind table_name
   | Key_lookup_join
       { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
@@ -226,7 +228,6 @@ let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
       match inner_position with
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
-  | Insert _ -> Command_result_kind.insert
   | Project { input; items } ->
       Projection.result_kind (relation_kind_of ~find_table_kind input) items
   | Relation_literal { kind; rows = _ } -> kind

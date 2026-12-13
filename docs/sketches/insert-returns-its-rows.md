@@ -140,3 +140,13 @@ Then the review and retrospective, as the process describes.
   called three layers of one feature three slices, where Pete saw steps in
   one. Comparing the options settled on two. Is the process's definition of
   a slice clear enough?
+- Sketching: trying the third bet in the binary took minutes and showed it
+  was wrong before any code was written, so it became a decision in the
+  sketch instead of an interruption in step 3.
+- Sketching: Claude's first try-out ran `./dovetail` with no directory, which
+  created `dovetail-data/` in the repo. Try-outs should name a scratch
+  directory.
+- Step 1: once `insert` printed its rows, tests that insert a row and then
+  look for it in a later query's output could pass on the insert's output
+  alone. Only two failed, the ones checking a row was absent. The rest had to
+  be found by reading.
