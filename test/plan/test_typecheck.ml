@@ -834,6 +834,35 @@ let test_insert_table_read_elsewhere_renders_with_insert_prefix () =
     "insert: into \"orders\": the rest of the query can't read \"orders\""
     (Typecheck.render (Insert_table_read_elsewhere { table_name = "orders" }))
 
+let test_a_query_can't_use_a_table_it_drops () =
+  let drop_orders : Logical.t = Drop_table { table_name = "orders" } in
+  List.iter
+    (fun (description, plan) ->
+      Alcotest.(check error_list_testable)
+        description
+        [ Drop_table_used_elsewhere { table_name = "orders" } ]
+        (typecheck_errors ~schema:insert_schema plan))
+    [
+      ("read on the left", cross (scan "orders") drop_orders);
+      ("read on the right", cross drop_orders (scan "orders"));
+      ( "read in a subquery",
+        restrict_where_exists ~subquery:(scan "orders") drop_orders );
+      ("inserted into", cross an_order drop_orders);
+      ("dropped twice", cross drop_orders (renamed drop_orders));
+    ]
+
+let test_a_query_can_use_other_tables_beside_a_drop () =
+  Alcotest.(check error_list_testable)
+    "another table" []
+    (typecheck_errors ~schema:insert_schema
+       (cross (scan "users") (Drop_table { table_name = "orders" })))
+
+let test_drop_table_used_elsewhere_renders_with_drop_prefix () =
+  Alcotest.(check string)
+    "rendered error"
+    "drop: \"orders\": the rest of the query can't use \"orders\""
+    (Typecheck.render (Drop_table_used_elsewhere { table_name = "orders" }))
+
 let test_restrict_compares_an_optional_attribute_with_none () =
   List.iter
     (fun (description, plan) ->
@@ -3331,6 +3360,13 @@ let () =
           Alcotest.test_case
             "Insert table-read-elsewhere renders with insert prefix" `Quick
             test_insert_table_read_elsewhere_renders_with_insert_prefix;
+          Alcotest.test_case "a query can't use a table it drops" `Quick
+            test_a_query_can't_use_a_table_it_drops;
+          Alcotest.test_case "a query can use other tables beside a drop" `Quick
+            test_a_query_can_use_other_tables_beside_a_drop;
+          Alcotest.test_case
+            "Drop table-used-elsewhere renders with drop prefix" `Quick
+            test_drop_table_used_elsewhere_renders_with_drop_prefix;
           Alcotest.test_case
             "Scan of an unknown table produces a structured error" `Quick
             test_scan_of_unknown_table_reports_structured_error;

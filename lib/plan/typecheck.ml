@@ -478,69 +478,86 @@ and check_only_attribute ~schema subquery : error list =
           { written_as = "only"; count = List.length attributes };
       ]
 
-(* The names of the tables [plan] reads rows from, in its subqueries too,
-   possibly with repeats. *)
-let rec tables_read (plan : Logical.t) =
+(* One thing a query does with a stored table. *)
+type table_use = Read of string | Insert_into of string | Drop of string
+
+(* Every use [plan] makes of a table, in its subqueries too, possibly with
+   repeats. *)
+let rec table_uses (plan : Logical.t) =
   match plan with
-  | Scan { table_name; _ } -> [ table_name ]
+  | Scan { table_name; _ } -> [ Read table_name ]
+  | Insert { table_name; source } -> Insert_into table_name :: table_uses source
+  | Drop_table { table_name } -> [ Drop table_name ]
   | Restrict { input; predicate; _ } ->
-      tables_read input @ tables_read_in_subqueries predicate
-  | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
-      tables_read input
-  | Cross_product { left; right; _ } -> tables_read left @ tables_read right
-  | Insert { source; _ } | Create_table { source; _ } -> tables_read source
-  | Expression expression -> tables_read_in_subqueries expression
+      table_uses input @ table_uses_in_subqueries predicate
+  | Project { input; _ }
+  | Requalify { input; _ }
+  | Type_of { input }
+  | Create_table { source = input; _ } ->
+      table_uses input
+  | Cross_product { left; right; _ } -> table_uses left @ table_uses right
+  | Expression expression -> table_uses_in_subqueries expression
   | Relation_literal _ | Row_literal _ | Relation_type_literal _
-  | Row_type_literal _ | Drop_table _ | Tables ->
+  | Row_type_literal _ | Tables ->
       []
 
-and tables_read_in_subqueries expression =
-  List.concat_map tables_read (Expression.subqueries expression)
+and table_uses_in_subqueries expression =
+  List.concat_map table_uses (Expression.subqueries expression)
 
-(* The names of the tables that [plan] inserts into and the query also reads
-   outside that insert's own source, possibly with repeats. [read_elsewhere]
-   names the tables the query reads outside [plan]. Subqueries aren't searched
-   for inserts, since [check_subquery] rejects any they hold. *)
-let rec tables_inserted_and_read ~read_elsewhere (plan : Logical.t) =
+(* The errors for each insert and drop in [plan] whose table the query also
+   uses elsewhere, in a way whose outcome would depend on which ran first,
+   possibly with repeats. [elsewhere] is the uses the query makes outside
+   [plan]. An insert's own source isn't elsewhere, since all of it is read
+   before any row is written. Subqueries aren't searched for writes, since
+   [check_subquery] rejects any they hold. A table the schema doesn't have
+   is skipped, since it has an error of its own. *)
+let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
+    error list =
+  let is_known table_name =
+    Option.is_some (Schema.find_kind schema table_name)
+  in
   match plan with
   | Insert { table_name; source } ->
-      let in_source = tables_inserted_and_read ~read_elsewhere source in
-      if List.mem table_name read_elsewhere then table_name :: in_source
-      else in_source
+      let source_errors =
+        order_dependence_errors ~schema
+          ~elsewhere:(Insert_into table_name :: elsewhere)
+          source
+      in
+      if is_known table_name && List.mem (Read table_name) elsewhere then
+        Insert_table_read_elsewhere { table_name } :: source_errors
+      else source_errors
+  | Drop_table { table_name } ->
+      let is_same_table = function
+        | Read other_name | Insert_into other_name | Drop other_name ->
+            other_name = table_name
+      in
+      if is_known table_name && List.exists is_same_table elsewhere then
+        [ Drop_table_used_elsewhere { table_name } ]
+      else []
   | Cross_product { left; right; _ } ->
-      tables_inserted_and_read
-        ~read_elsewhere:(tables_read right @ read_elsewhere)
+      order_dependence_errors ~schema
+        ~elsewhere:(table_uses right @ elsewhere)
         left
-      @ tables_inserted_and_read
-          ~read_elsewhere:(tables_read left @ read_elsewhere)
+      @ order_dependence_errors ~schema
+          ~elsewhere:(table_uses left @ elsewhere)
           right
   | Restrict { input; predicate; _ } ->
-      tables_inserted_and_read
-        ~read_elsewhere:(tables_read_in_subqueries predicate @ read_elsewhere)
+      order_dependence_errors ~schema
+        ~elsewhere:(table_uses_in_subqueries predicate @ elsewhere)
         input
   | Project { input; _ }
   | Requalify { input; _ }
   | Type_of { input }
   | Create_table { source = input; _ } ->
-      tables_inserted_and_read ~read_elsewhere input
+      order_dependence_errors ~schema ~elsewhere input
   | Scan _ | Relation_literal _ | Row_literal _ | Relation_type_literal _
-  | Row_type_literal _ | Expression _ | Drop_table _ | Tables ->
+  | Row_type_literal _ | Expression _ | Tables ->
       []
-
-(* One [Insert_table_read_elsewhere] for each table that [plan], a whole
-   query, both inserts into and reads outside the insert's own source. A table
-   the schema doesn't have is skipped, since it has an error of its own. *)
-let check_reads_of_inserted_tables ~schema plan : error list =
-  tables_inserted_and_read ~read_elsewhere:[] plan
-  |> Repeats.remove
-  |> List.filter (fun table_name ->
-      Option.is_some (Schema.find_kind schema table_name))
-  |> List.map (fun table_name -> Insert_table_read_elsewhere { table_name })
 
 let typecheck ~schema plan =
   match
     collect_errors ~schema ~enclosing:[] plan
-    @ check_reads_of_inserted_tables ~schema plan
+    @ Repeats.remove (order_dependence_errors ~schema ~elsewhere:[] plan)
   with
   | [] -> Ok plan
   | errors -> Error errors

@@ -82,6 +82,9 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## Planning and types
 
+- `tables` beside a `create` or `drop` in the same query, as in `tables | cross
+  (drop users)`, may or may not list the table, depending on which runs first.
+  Typecheck rejects the same problem for reads of a table the query changes.
 - A table with a restrict below its `as`, such as `(users | restrict
   active) as u`, can't be a key lookup join's inner, because the restrict
   uses the old names and the join would need to check it before applying

@@ -73,6 +73,16 @@ more tempting. Pete chose the first of these options:
    That constrains every plan, for queries few people need.
 3. **Leave it**, and record it in `docs/rough-edges.md`.
 
+**Added after step 2:** dropping a table has the same problem. Today
+`(drop users) | cross users` crashes Dovetail, and
+`users | cross (drop users)` reports an internal LMDB error. So a query can't
+use a table it drops either, whether by reading it, inserting into it or
+dropping it again. The error is
+`drop: "users": the rest of the query can't use "users"`.
+
+`create` and `drop` beside `tables` depend on the order too, but that only
+affects which tables are listed, so it's recorded as a rough edge.
+
 ## What gets worse
 
 - **The count is gone.** RA has no way to count rows, so someone inserting
@@ -93,8 +103,9 @@ stages couldn't see.
 - **`Plan_kind` and `Physical.relation_kind_of`** (plan) give an insert the
   kind of its target table, as they do for a scan. An unknown table degrades
   as a scan's does, since it has an error of its own.
-- **`Typecheck`** (plan) rejects a query that reads a table it inserts into.
-  It's the only check that looks at a whole query rather than one operator.
+- **`Typecheck`** (plan) rejects a query that reads a table it inserts into,
+  or uses a table it drops. It's the only check that looks at a whole query
+  rather than one operator.
 - **`Command_result_kind`** (plan) loses `insert`. It keeps the results that
   don't depend on a table's type.
 
@@ -129,10 +140,11 @@ rows instead of an `int`.
    map and the `.mli` files updated. The plan's type and the evaluator's
    result have to change together, so this is one commit.
 2. Reject a query that reads a table it inserts into.
-3. Test inserts in the middle of a query: followed by `restrict` and
+3. Reject a query that uses a table it drops. Added after step 2.
+4. Test inserts in the middle of a query: followed by `restrict` and
    `project`, on each side of a join, and feeding a second insert, including
    undoing both when the second fails. This tests bet 1.
-4. Show an insert feeding another stage in the tutorial.
+5. Show an insert feeding another stage in the tutorial.
 
 Then the review and retrospective, as the process describes.
 
@@ -152,3 +164,6 @@ Then the review and retrospective, as the process describes.
   look for it in a later query's output could pass on the insert's output
   alone. Only two failed, the ones checking a row was absent. The rest had to
   be found by reading.
+- Step 2: probing the same hazard with `drop` found a crash older than this
+  slice. Looking for relatives of a bug is cheap, and the process doesn't ask
+  for it.

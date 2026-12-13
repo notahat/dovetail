@@ -190,6 +190,12 @@ type t =
   | Drop_table_unknown_table of { table_name : string }
       (** A [Drop_table] names a table that does not exist in the schema.
           Renders as [drop: "<table_name>": unknown table]. *)
+  | Drop_table_used_elsewhere of { table_name : string }
+      (** A query drops [table_name] and also reads it, inserts into it or drops
+          it again. Whether the table is still there for the other use depends
+          on the plan chosen, so it's rejected. Renders as
+          [drop: "<table_name>": the rest of the query can't use "<table_name>"].
+      *)
   | Create_table_already_exists of { table_name : string }
       (** A [Create_table] names a table that already exists in the schema.
           Reported alongside any errors in the new table's kind. Renders as

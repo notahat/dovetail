@@ -19,8 +19,10 @@
     {!Typecheck_error.t}s, re-exported here as {!error} along with {!render} so
     callers need only this module.
 
-    One check looks at the whole query rather than one operator: a query can't
-    read a table it inserts into, except in that insert's own source.
+    One check looks at the whole query rather than one operator: what it reads
+    from a table must not depend on the order its parts run in, which the plan
+    decides. So a query can't read a table it inserts into, except in that
+    insert's own source, or use a table it drops.
 
     The success arm returns the input {!Logical.t} unchanged — the pass
     validates but does not itself produce a typed plan. If a typed logical plan

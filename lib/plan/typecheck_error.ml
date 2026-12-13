@@ -68,6 +68,7 @@ type t =
   | Insert_unknown_table of { table_name : string }
   | Insert_table_read_elsewhere of { table_name : string }
   | Drop_table_unknown_table of { table_name : string }
+  | Drop_table_used_elsewhere of { table_name : string }
   | Create_table_already_exists of { table_name : string }
   | Projection_repeated_attribute of {
       written_as : string;
@@ -314,6 +315,9 @@ let render = function
         table_name table_name
   | Drop_table_unknown_table { table_name } ->
       Printf.sprintf "drop: %S: unknown table" table_name
+  | Drop_table_used_elsewhere { table_name } ->
+      Printf.sprintf "drop: %S: the rest of the query can't use %S" table_name
+        table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
   | Projection_repeated_attribute { written_as; attribute_reference } ->

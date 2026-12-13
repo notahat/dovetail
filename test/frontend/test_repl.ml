@@ -906,6 +906,12 @@ let test_reading_a_table_the_query_inserts_into_reports_error () =
   if contains_substring output "\"Pretzel\"" then
     Alcotest.fail "nothing is written: output contains \"Pretzel\""
 
+let test_using_a_table_the_query_drops_reports_error () =
+  let output = run_with_input [ "(drop users) | cross users"; "users" ] in
+  check_contains "the read is rejected" output
+    "error: drop: \"users\": the rest of the query can't use \"users\"";
+  check_contains "the table is still there" output "\"Alice\""
+
 let test_insert_into_an_expression_reports_error () =
   let output =
     run_with_input [ "orders | insert into: (orders | restrict id > 2)" ]
@@ -1288,6 +1294,8 @@ let () =
           Alcotest.test_case
             "reading a table the query inserts into reports an error" `Quick
             test_reading_a_table_the_query_inserts_into_reports_error;
+          Alcotest.test_case "using a table the query drops reports an error"
+            `Quick test_using_a_table_the_query_drops_reports_error;
           Alcotest.test_case "insert into an expression reports an error" `Quick
             test_insert_into_an_expression_reports_error;
           Alcotest.test_case "insert doesn't see its own writes" `Quick
