@@ -762,6 +762,78 @@ let typecheck_errors ?(schema = empty_schema) plan =
   | Ok _ -> []
   | Error errors -> errors
 
+let scan table_name : Logical.t = Scan { table_name; written_as = "scan" }
+
+(* [plan] under a new qualifier, so it can be crossed with another relation
+   that has the same attributes. *)
+let renamed plan : Logical.t = Requalify { input = plan; qualifier = "renamed" }
+
+let cross left right : Logical.t =
+  Cross_product { left; right; written_as = "cross" }
+
+let restrict_where_exists ~subquery input : Logical.t =
+  Restrict { input; predicate = Exists subquery; written_as = "restrict" }
+
+let insert_into_orders source : Logical.t =
+  Insert { table_name = "orders"; source }
+
+let an_order =
+  insert_literal ~table_name:"orders"
+    ~pairs:
+      [
+        ("id", Scalar.Int64 1L);
+        ("description", Scalar.String "Tea");
+        ("amount", Scalar.Int64 1L);
+      ]
+
+let test_a_query_can't_read_a_table_it_inserts_into () =
+  List.iter
+    (fun (description, plan) ->
+      Alcotest.(check error_list_testable)
+        description
+        [ Insert_table_read_elsewhere { table_name = "orders" } ]
+        (typecheck_errors ~schema:insert_schema plan))
+    [
+      ("read on the left", cross (renamed (scan "orders")) an_order);
+      ("read on the right", cross an_order (renamed (scan "orders")));
+      ( "read in an earlier stage",
+        cross (cross (scan "users") (renamed (scan "orders"))) an_order );
+      ( "read in a subquery of a later stage",
+        restrict_where_exists ~subquery:(scan "orders") an_order );
+      ( "read in a subquery inside a subquery",
+        restrict_where_exists
+          ~subquery:
+            (restrict_where_exists ~subquery:(scan "orders") (scan "users"))
+          an_order );
+      ( "read beside an insert inside another insert's source",
+        insert_into_orders
+          (restrict_where_exists ~subquery:(scan "orders") an_order) );
+      ( "read twice",
+        restrict_where_exists ~subquery:(scan "orders")
+          (cross an_order (renamed (scan "orders"))) );
+    ]
+
+let test_a_query_can_read_other_tables_and_an_insert's_source () =
+  List.iter
+    (fun (description, plan) ->
+      Alcotest.(check error_list_testable)
+        description []
+        (typecheck_errors ~schema:insert_schema plan))
+    [
+      ("the insert's own source", insert_into_orders (scan "orders"));
+      ( "a subquery in the insert's own source",
+        insert_into_orders
+          (restrict_where_exists ~subquery:(scan "orders") (scan "orders")) );
+      ("a table it doesn't insert into", cross an_order (scan "users"));
+      ("the rows of another insert", insert_into_orders an_order);
+    ]
+
+let test_insert_table_read_elsewhere_renders_with_insert_prefix () =
+  Alcotest.(check string)
+    "rendered error"
+    "insert: into \"orders\": the rest of the query can't read \"orders\""
+    (Typecheck.render (Insert_table_read_elsewhere { table_name = "orders" }))
+
 let test_restrict_compares_an_optional_attribute_with_none () =
   List.iter
     (fun (description, plan) ->
@@ -3251,6 +3323,14 @@ let () =
             test_insert_into_unknown_table_reports_structured_error;
           Alcotest.test_case "Insert unknown-table renders with Insert prefix"
             `Quick test_unknown_table_renders_with_insert_prefix;
+          Alcotest.test_case "a query can't read a table it inserts into" `Quick
+            test_a_query_can't_read_a_table_it_inserts_into;
+          Alcotest.test_case
+            "a query can read other tables and an insert's source" `Quick
+            test_a_query_can_read_other_tables_and_an_insert's_source;
+          Alcotest.test_case
+            "Insert table-read-elsewhere renders with insert prefix" `Quick
+            test_insert_table_read_elsewhere_renders_with_insert_prefix;
           Alcotest.test_case
             "Scan of an unknown table produces a structured error" `Quick
             test_scan_of_unknown_table_reports_structured_error;

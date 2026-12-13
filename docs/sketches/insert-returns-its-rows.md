@@ -93,6 +93,8 @@ stages couldn't see.
 - **`Plan_kind` and `Physical.relation_kind_of`** (plan) give an insert the
   kind of its target table, as they do for a scan. An unknown table degrades
   as a scan's does, since it has an error of its own.
+- **`Typecheck`** (plan) rejects a query that reads a table it inserts into.
+  It's the only check that looks at a whole query rather than one operator.
 - **`Command_result_kind`** (plan) loses `insert`. It keeps the results that
   don't depend on a table's type.
 

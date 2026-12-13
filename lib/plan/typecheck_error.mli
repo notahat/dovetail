@@ -180,6 +180,13 @@ type t =
   | Insert_unknown_table of { table_name : string }
       (** An insert targets a table that does not exist in the schema. Renders
           as [insert: into "<table_name>": unknown table]. *)
+  | Insert_table_read_elsewhere of { table_name : string }
+      (** A query inserts into [table_name] and also reads it outside that
+          insert's own source. Whether the read would see the new rows depends
+          on the plan chosen, so it's rejected. The insert's source may read the
+          table, since all of it is read before any row is written. Renders as
+          [insert: into "<table_name>": the rest of the query can't read
+           "<table_name>"]. *)
   | Drop_table_unknown_table of { table_name : string }
       (** A [Drop_table] names a table that does not exist in the schema.
           Renders as [drop: "<table_name>": unknown table]. *)

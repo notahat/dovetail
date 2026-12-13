@@ -891,6 +891,21 @@ let test_a_query_continues_after_an_insert () =
   check_contains "the inserted row's description" output
     "{description}[\n  (\"Pretzel\")\n]"
 
+let test_reading_a_table_the_query_inserts_into_reports_error () =
+  let output =
+    run_with_input
+      [
+        "{id: 9, user_id: 1, description: \"Pretzel\", amount: 4} | insert \
+         into: orders | restrict exists(orders)";
+        "orders | restrict id = 9";
+      ]
+  in
+  check_contains "the read is rejected" output
+    "error: insert: into \"orders\": the rest of the query can't read \
+     \"orders\"";
+  if contains_substring output "\"Pretzel\"" then
+    Alcotest.fail "nothing is written: output contains \"Pretzel\""
+
 let test_insert_into_an_expression_reports_error () =
   let output =
     run_with_input [ "orders | insert into: (orders | restrict id > 2)" ]
@@ -1270,6 +1285,9 @@ let () =
             test_insert_of_no_rows_gives_an_empty_relation;
           Alcotest.test_case "a query continues after an insert" `Quick
             test_a_query_continues_after_an_insert;
+          Alcotest.test_case
+            "reading a table the query inserts into reports an error" `Quick
+            test_reading_a_table_the_query_inserts_into_reports_error;
           Alcotest.test_case "insert into an expression reports an error" `Quick
             test_insert_into_an_expression_reports_error;
           Alcotest.test_case "insert doesn't see its own writes" `Quick

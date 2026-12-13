@@ -478,7 +478,69 @@ and check_only_attribute ~schema subquery : error list =
           { written_as = "only"; count = List.length attributes };
       ]
 
+(* The names of the tables [plan] reads rows from, in its subqueries too,
+   possibly with repeats. *)
+let rec tables_read (plan : Logical.t) =
+  match plan with
+  | Scan { table_name; _ } -> [ table_name ]
+  | Restrict { input; predicate; _ } ->
+      tables_read input @ tables_read_in_subqueries predicate
+  | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
+      tables_read input
+  | Cross_product { left; right; _ } -> tables_read left @ tables_read right
+  | Insert { source; _ } | Create_table { source; _ } -> tables_read source
+  | Expression expression -> tables_read_in_subqueries expression
+  | Relation_literal _ | Row_literal _ | Relation_type_literal _
+  | Row_type_literal _ | Drop_table _ | Tables ->
+      []
+
+and tables_read_in_subqueries expression =
+  List.concat_map tables_read (Expression.subqueries expression)
+
+(* The names of the tables that [plan] inserts into and the query also reads
+   outside that insert's own source, possibly with repeats. [read_elsewhere]
+   names the tables the query reads outside [plan]. Subqueries aren't searched
+   for inserts, since [check_subquery] rejects any they hold. *)
+let rec tables_inserted_and_read ~read_elsewhere (plan : Logical.t) =
+  match plan with
+  | Insert { table_name; source } ->
+      let in_source = tables_inserted_and_read ~read_elsewhere source in
+      if List.mem table_name read_elsewhere then table_name :: in_source
+      else in_source
+  | Cross_product { left; right; _ } ->
+      tables_inserted_and_read
+        ~read_elsewhere:(tables_read right @ read_elsewhere)
+        left
+      @ tables_inserted_and_read
+          ~read_elsewhere:(tables_read left @ read_elsewhere)
+          right
+  | Restrict { input; predicate; _ } ->
+      tables_inserted_and_read
+        ~read_elsewhere:(tables_read_in_subqueries predicate @ read_elsewhere)
+        input
+  | Project { input; _ }
+  | Requalify { input; _ }
+  | Type_of { input }
+  | Create_table { source = input; _ } ->
+      tables_inserted_and_read ~read_elsewhere input
+  | Scan _ | Relation_literal _ | Row_literal _ | Relation_type_literal _
+  | Row_type_literal _ | Expression _ | Drop_table _ | Tables ->
+      []
+
+(* One [Insert_table_read_elsewhere] for each table that [plan], a whole
+   query, both inserts into and reads outside the insert's own source. A table
+   the schema doesn't have is skipped, since it has an error of its own. *)
+let check_reads_of_inserted_tables ~schema plan : error list =
+  tables_inserted_and_read ~read_elsewhere:[] plan
+  |> Repeats.remove
+  |> List.filter (fun table_name ->
+      Option.is_some (Schema.find_kind schema table_name))
+  |> List.map (fun table_name -> Insert_table_read_elsewhere { table_name })
+
 let typecheck ~schema plan =
-  match collect_errors ~schema ~enclosing:[] plan with
+  match
+    collect_errors ~schema ~enclosing:[] plan
+    @ check_reads_of_inserted_tables ~schema plan
+  with
   | [] -> Ok plan
   | errors -> Error errors
