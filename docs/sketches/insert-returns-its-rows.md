@@ -40,6 +40,8 @@ rows this insert wrote:
   result types, and a printed row has no heading, so a `none` in it couldn't
   be pasted back (a known rough edge).
 - **Inserting no rows gives an empty relation** of the table's type.
+- **`type` after an insert doesn't insert.** `type` reports what a query would
+  yield without running it, as it does today.
 - **A pipeline can continue after an insert**, as it can today, but now with
   something worth using. Everything in one query is one transaction, so
   if a later insert fails, the earlier one is undone.
@@ -129,7 +131,7 @@ rows instead of an `int`.
 1. **Later stages treat an insert like any other relation.** No rewrite
    should mistake it for a scan of its table now that their types match. If
    one drops, repeats or looks past an insert, that rewrite needs fixing
-   first.
+   first. Step 4 found none that does.
 2. **Holding the written rows in memory costs little.** Insert already reads
    its whole source into memory before writing, so this is at most a second
    copy.
