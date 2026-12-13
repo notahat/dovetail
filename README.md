@@ -57,8 +57,7 @@ dune test
 
 `./dovetail` runs the built binary without building it first, so run
 `dune build` after a change, or keep `dune build -w` running. It keeps its
-data in `dovetail-data/` unless you pass another directory. The container
-the author develops in is described in [`dev/README.md`](dev/README.md).
+data in `dovetail-data/` unless you pass another directory.
 
 ## A 30-second taste
 

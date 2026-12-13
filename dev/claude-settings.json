@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "defaultMode": "auto"
-  },
-  "sandbox": {
-    "enabled": false
-  }
-}

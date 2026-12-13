@@ -28,9 +28,8 @@ let verify_one markdown_path () =
 (** The markdown files whose inline queries must be valid RA: the top-level
     docs, everything in any folder under [docs/], and each library's README.
     Each is copied into the build tree by a [(deps)] glob in
-    [test/integration/dune]. [dev/README.md] is left out, since its inline code
-    is shell, and so is [docs/rough-edges.md], whose examples are broken on
-    purpose. *)
+    [test/integration/dune]. [docs/rough-edges.md] is left out, since its
+    examples are broken on purpose. *)
 let inline_query_files () =
   let top_level_docs =
     Sys.readdir "../.." |> Array.to_list

@@ -96,8 +96,8 @@ it says otherwise. Remove an entry when it's fixed.
 
 ## Code and docs
 
-- In the dev container, dune can miss a markdown file added under `docs/`
-  or keep one that was moved away, through the recursive glob in
+- On Linux, dune can miss a markdown file added under `docs/` or keep one
+  that was moved away, through the recursive glob in
   `test/integration/dune`, and a test run can pass with the file unchecked.
   `dune clean` fixes it. A check that every markdown file under `docs/`
   is in the documentation test's list would catch it.
