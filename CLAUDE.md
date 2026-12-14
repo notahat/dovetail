@@ -38,19 +38,15 @@ not a broken link. Pete's global rules in
   switch (there is no local `_opam` switch). The switch lives under
   `~/.opam`, which the Claude Code sandbox hides, so build and test
   commands run outside the sandbox.
-- **Test/build loop is the `dune-watcher` skill**
-  (`~/.claude/skills/dune-watcher/`). See the skill for the watcher
-  start command, the wait-for-rebuild protocol, the rules for what NOT
-  to run while the watcher is up, and the failure modes. The wait
-  script lives in the skill at
-  `~/.claude/skills/dune-watcher/scripts/wait-for-watcher.py` — invoke
-  it from there; there is no project-local copy. The empirical
-  findings behind the script are in the skill's
-  `references/dune-watcher.md`.
+- **Test/build loop is the `dune-watcher` skill.** The skill says how to
+  start the watcher and check its verdict, and what NOT to run while the
+  watcher is up.
 - **Running the binary.** `./dovetail [--demo-data] [<database-directory>]` execs
   the prebuilt artifact and is safe to run while the watcher is up
   (the wrapper does not invoke `dune exec`, so there is no lock
-  collision; the watcher keeps the artifact fresh).
+  collision; the watcher keeps the artifact fresh). For a try-out, always
+  name a new scratch directory: the default is `dovetail-data/` in the
+  repo, which keeps its tables from one run to the next.
 - Formatting on `.ml` / `.mli` edits is handled by a PostToolUse hook
   that runs `ocamlformat --inplace`; no manual format step is needed
   during normal edit cycles. Run the formatter before considering a

@@ -63,6 +63,18 @@ there's no short way to see how many went in.
 
 Raised by the slice that made `insert` return the rows it wrote.
 
+## Multi-statement transactions
+
+A user can group several queries so that all of their changes happen or none
+do. Today each query is a transaction of its own.
+
+A query has to see what earlier queries in its transaction wrote, before
+anything is committed. So its reads have to go through the write transaction,
+since an LMDB read transaction sees only committed data.
+
+Raised by Pete in the design review of the slice that made `insert` return the
+rows it wrote.
+
 ## More capable keys and indexes
 
 Keys beyond a single `int64` attribute, secondary indexes, and the

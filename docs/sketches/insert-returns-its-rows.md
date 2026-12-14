@@ -198,7 +198,7 @@ them held. The behaviour pass, 33 queries in the binary, found nothing.
 
 9. There's no way to count rows, which matters more now that `insert` doesn't
    report a count. (Claude, from the sketch's "What gets worse")
-   - **Next slice:** add counting rows to the backlog.
+   - **Backlog:** add counting rows.
 
 10. Claude tried creating a table twice while looking for relatives of the
     `drop` crash, got an unrelated error about a repeated attribute name, and
@@ -246,3 +246,63 @@ them held. The behaviour pass, 33 queries in the binary, found nothing.
 - Review: talking through PostgreSQL's snapshots raised two candidate slices:
   reads that don't see their own query's writes, and multi-statement
   transactions. Should either go on the backlog?
+
+## Retrospective
+
+The notes above, sorted by theme, with the outcomes Pete agreed. Pete had no
+big surprises, and found the process worked well. Claude first proposed a rule
+for each of 1 to 4. Pete was wary of adding more and more detail, and on a
+second look none was worth it: none of the problems has recurred.
+
+1. **Try risky bets while sketching.** Trying the bet about read order showed
+   it was wrong before any code depended on it.
+   - **Outcome:** none. Claude did it without a rule, prompted by the sketch
+     having to list its bets.
+
+2. **Look for a bug's relatives.** Looking at `drop` after `insert` found a
+   crash. `create` had the same one, which Claude's try-out hid behind another
+   error and the subagent found.
+   - **Outcome:** none. Claude looked without a rule, and missed `create` by
+     misreading a result. The end-of-slice review caught it.
+
+3. **Tests that pass for the wrong reason.** Changing what `insert` prints left
+   tests that could no longer fail.
+   - **Outcome:** none. The global rules already say to watch a test fail, and
+     the weakened tests were particular to this change.
+
+4. **How big is a slice?** Claude took each layer of a feature for a slice.
+   - **Outcome:** none. The definition already says a slice is built through
+     every layer it needs.
+
+5. **"Next slice" is a misleading name.**
+   - **Outcome:** the disposition is now called "Backlog".
+
+6. **Claude started without a go-ahead, and misreported what had happened.**
+   - **Outcome:** none in the process, which is already clear that Pete
+     decides. It's in Claude's memory.
+
+7. **Where try-outs run.** `./dovetail` with no directory creates a database in
+   the repo.
+   - **Outcome:** in `CLAUDE.md`'s "Running the binary", say to name a scratch
+     directory for try-outs.
+
+8. **The dune-watcher skill wasn't on this machine,** though `CLAUDE.md` calls
+   it the test and build loop. Claude ran `dune build` and `dune test`
+   directly. The skill is now linked from `~/.dotfiles`, and Pete installed the
+   Python its scripts need. `CLAUDE.md` also names a script the skill no longer
+   has, `wait-for-watcher.py`; the script is now `dune-check`.
+   - **Outcome:** in `CLAUDE.md`, name the current scripts.
+
+9. **Two candidate slices came up:** reads that don't see their own query's
+   writes, and multi-statement transactions.
+   - **Outcome:** add multi-statement transactions to the backlog, since Pete
+     wants them. Leave the other out: `typecheck.mli` records it, and the
+     errors do the job.
+
+10. **Claude worked without Pete's global rules.** `~/.claude/CLAUDE.md` wasn't
+    on this machine, though the conventions rely on it. Claude edited files
+    through long shell commands, which those rules forbid, and one of them was
+    half done when Pete stopped it. Two function names and a missing comment
+    in `typecheck.ml` broke the rules too.
+    - **Outcome:** none in the process. The file is now linked, and the code is
+      fixed.

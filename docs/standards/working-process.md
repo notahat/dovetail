@@ -308,7 +308,7 @@ is.
    numbered list. Each finding gets one disposition, proposed by Claude:
    - **Fix now**: a small step in this slice, through the step loop.
    - **Retrospective**: a lesson or decision about how we work.
-   - **Next slice**: too big for this one; it goes in `docs/backlog.md`
+   - **Backlog**: too big for this slice; it goes in `docs/backlog.md`
      with the reason.
    - **Rough edge**: real, but older than this slice; it goes in
      `docs/rough-edges.md`.
