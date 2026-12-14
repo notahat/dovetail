@@ -238,6 +238,51 @@ user supplies are useful alone.
 
 Then the review and retrospective, as the process describes.
 
+## Review findings
+
+From the subagent's review (1 to 9), all confirmed against the code, and the
+behaviour pass (10). 11 is Claude's answer to the weakest-part question.
+
+1. **The error for a `uuid?` attribute misleads.** It says `can't generate
+   "n": it isn't a uuid`, about an attribute the user can see is a `uuid?`.
+   **Fix now**, naming the type as the key error does: `create: "t": can't
+   generate "n": it's uuid?, and only a uuid can be generated`.
+2. **`Table_declaration`'s precondition is incomplete.** The generated
+   attribute must be a `uuid` as well as exist, since `Row_writer` always
+   writes a UUID. A storage test breaks this by generating a `string`.
+   **Fix now**.
+3. **`Relation_kind_check` does more than its name says,** now that it checks a
+   new table's generated attribute. **Fix now**: move the new-table checks to
+   `New_table_check`, beside `Insert_check`.
+4. **Some reasons live only in this sketch:** why UUIDs are written bare, why
+   the attribute's type decides how it's generated, why there's only one, and
+   why `none` is an error. **Fix now**, in `parser.mli`, `table_declaration.mli`
+   and `insert_check.mli`.
+5. **Docs and tests still say the catalog stores kinds:** `layering.md`,
+   storage's README, and names in two storage tests. **Fix now**.
+6. **The flow spine doesn't say where a value is generated.** **Fix now**.
+7. **`docs/index-roadmap.md` still lists generated attributes and `uuid` key
+   lookups as to do.** **Fix now**, leaving generated `int64` keys as the
+   candidate.
+8. **The error for `generate: t.id` asks for an attribute name,** which `t.id`
+   is. **Fix now**: ``expected an attribute name without a table after
+   `generate:` ``.
+9. **The tutorial doesn't say an insert may still give the key.** **Fix now**,
+   in a sentence.
+10. **A table whose only attribute is generated can't be given a row without
+    giving the key,** since RA can't write `{}`. **No change**: such a table has
+    nothing to record.
+11. **Nothing shows that a table generates its key.** A user finds out by
+    leaving the key out, or from an error. **No change**: Pete and Claude
+    discussed showing a table's settings, perhaps as a table type, and left it
+    for now.
+
 ## Notes for the retrospective
 
-None yet.
+- Step 3 changed what the catalog stores, and Claude searched the code and the
+  map for the old word but not the library READMEs, `layering.md` or test names
+  (finding 5). The process already asks for that search.
+- The sketch listed the docs that would change, and two of them were missed
+  (findings 6 and 7). Nobody checked the list at the end.
+- In step 4 Claude first wrote its own error wording rather than the sketch's,
+  and caught it before the report.
