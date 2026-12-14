@@ -266,6 +266,34 @@ data:
 error: restrict: `id` is int64, which is never `none`, so comparing it with `none` is always false
 ```
 
+## Insert into two tables at once
+
+`insert` gives back the rows it added, so a query can carry on and use them.
+That's handy when one new row belongs to another, like a book and its author:
+
+```
+> {id: 4, name: "Ann Leckie"} |
+..   insert into: authors |
+..   project id as author_id |
+..   cross {id, title, year}[
+..     (6, "Ancillary Justice", 2013),
+..     (7, "Ancillary Sword",   2014)
+..   ] |
+..   insert into: books
+{id key, author_id, title, year}[
+  (6, 4, "Ancillary Justice", 2013),
+  (7, 4, "Ancillary Sword",   2014)
+]
+```
+
+The first `insert` adds the author and passes the new row on. `project` keeps
+its `id`, renamed with `as` to the name `books` uses. `cross` pairs that with
+every row of the literal, which gives each book its `author_id`, and the second
+`insert` adds the books.
+
+A query makes all of its changes or none of them. If one of the books had used
+an `id` that was already taken, the author wouldn't have been added either.
+
 ## Read it back as SQL
 
 Dovetail also has a SQL surface, but it's **experimental and very incomplete**:
