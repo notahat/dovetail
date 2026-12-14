@@ -2,7 +2,8 @@
 
 This walks through the whole journey from an empty database: creating a table,
 putting rows in, querying them back, filtering, joining two tables, handling
-missing values, and reading results out as SQL. By the end you'll know enough to explore on your own.
+missing values, letting a table make its own keys, and reading results out as
+SQL. By the end you'll know enough to explore on your own.
 
 We'll build a tiny library: a table of `authors` and a table of `books`.
 
@@ -295,6 +296,66 @@ every row of the literal, which gives each book its `author_id`, and the second
 A query makes all of its changes or none of them. If one of the books had used
 an `id` that was already taken, the author wouldn't have been added either.
 
+## Let the table make its keys
+
+So far you've had to pick an unused `id` for every row. A table can do that for
+you instead. Make the key a `uuid`, and name it with `generate:` when you create
+the table:
+
+```
+> [{id: uuid key, name: string}] | create members, generate: id
+{created}[
+  ("members")
+]
+```
+
+Now leave `id` out when you insert, and each row gets a new one:
+
+```
+> {name}[("Ada"), ("Grace")] | insert into: members
+{id key, name}[
+  (01a27386-f4f2-7000-9e1d-cee4974cce22, "Ada"),
+  (01a27386-f4f2-7001-bdff-4e5714f4829f, "Grace")
+]
+```
+
+Yours will be different: a UUID is a long number that's made up on the spot,
+and won't turn up twice. You write one just as it's printed, with no quotes, so
+you can paste it into a query such as `members | restrict id = 01a27386-f4f2-7000-9e1d-cee4974cce22`.
+
+You rarely need to, because `insert` passes the new keys along. Here's a table
+of loans, and a new member who borrows two books straight away:
+
+```
+> [{book_id: int64 key, member_id: uuid}] | create loans
+{created}[
+  ("loans")
+]
+```
+
+```
+> {name: "Edsger"} |
+..   insert into: members |
+..   project id as member_id |
+..   cross {book_id}[(3), (5)] |
+..   insert into: loans
+{book_id key, member_id}[
+  (3, 01a27387-0c5e-7000-a1f4-3b9d27e6c810),
+  (5, 01a27387-0c5e-7000-a1f4-3b9d27e6c810)
+]
+```
+
+Both loans have Edsger's new `id`, though the query never mentions it. Join on
+it to see who has what:
+
+```
+> loans | join members, on: member_id = members.id | join books, on: book_id = books.id | project name, title
+{name, title}[
+  ("Edsger", "Mort"),
+  ("Edsger", "Kindred")
+]
+```
+
 ## Read it back as SQL
 
 Dovetail also has a SQL surface, but it's **experimental and very incomplete**:
@@ -402,10 +463,25 @@ create or modify data.
 ]
 ```
 
+```
+> drop loans
+{dropped}[
+  ("loans")
+]
+```
+
+```
+> drop members
+{dropped}[
+  ("members")
+]
+```
+
 ## Where to go next
 
 That's the whole loop: creating, loading, querying, filtering, joining,
-handling missing values, and dropping tables. You now know the core of working with Dovetail.
+handling missing values, generating keys, and dropping tables. You now know the
+core of working with Dovetail.
 
 For the boundaries of what Dovetail can do (the operators and types it
 deliberately leaves out), see

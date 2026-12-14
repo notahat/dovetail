@@ -84,8 +84,8 @@ one.
 
 The [tutorial](docs/tutorial.md) walks through the whole journey from
 an empty database: creating a table, putting rows in, querying them back,
-filtering, joining two tables, handling missing values, and reading results
-out as SQL.
+filtering, joining two tables, handling missing values, generating keys, and
+reading results out as SQL.
 
 To read the code, start with
 [`docs/map/README.md`](docs/map/README.md): it routes you to an atlas of

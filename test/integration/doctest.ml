@@ -28,6 +28,11 @@
     in actual is accepted. This lets the doc show the first few rows of a long
     table without committing to verify the whole thing.
 
+    A UUID a table generates is different on every run, so UUIDs are compared by
+    where they repeat within one query's output, not by what they are. A doc
+    that shows the same UUID twice where the output has two different ones still
+    fails.
+
     Inline code in prose that is a whole pipeline, such as [`users | type`], is
     an inline query. It has no expected output, and may name tables a session
     never creates, so it is only checked for its syntax, by its caller. *)
@@ -312,8 +317,12 @@ let split_truncation_marker expected =
     trailing newline on either side.
 
     With a trailing [...] marker: actual need only begin with the lines
-    preceding the marker. *)
+    preceding the marker.
+
+    Either way, UUIDs match if they repeat in the same places. *)
 let outputs_match actual expected =
+  let actual = Test_helpers.number_uuids actual in
+  let expected = Test_helpers.number_uuids expected in
   match split_truncation_marker expected with
   | Some prefix -> starts_with prefix actual
   | None ->

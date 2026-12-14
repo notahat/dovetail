@@ -290,8 +290,48 @@ this is deliberately wrong
            %s"
           error.actual_output
 
+(* Whether a documented insert of two people into a table that generates their
+   keys verifies, when the doc shows [first_uuid] and [second_uuid]. *)
+
 (** Assert [markdown]'s inline queries are [expected], as
     [(starts_at_line, source)] pairs. *)
+let does_generated_insert_verify ~first_uuid ~second_uuid =
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  let markdown =
+    Printf.sprintf
+      {|
+```
+> [{id: uuid key, name: string}] | create people, generate: id
+{created}[
+  ("people")
+]
+> {name}[("Ursula"), ("Terry")] | insert into: people
+{id key, name}[
+  (%s, "Ursula"),
+  (%s, "Terry")
+]
+```
+|}
+      first_uuid second_uuid
+  in
+  Doctest.verify_sessions environment (Doctest.extract_sessions markdown)
+  |> Result.is_ok
+
+let test_different_uuids_verify () =
+  Alcotest.(check bool)
+    "two other UUIDs" true
+    (does_generated_insert_verify
+       ~first_uuid:"0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f"
+       ~second_uuid:"0198c2f1-7a3b-7c1e-8d4e-5f6a7b8c9d0e")
+
+let test_uuid_repeated_only_in_the_doc_fails () =
+  Alcotest.(check bool)
+    "the same UUID twice" false
+    (does_generated_insert_verify
+       ~first_uuid:"0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f"
+       ~second_uuid:"0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f")
+
 let check_inline_queries ~expected markdown =
   Alcotest.(check (list (pair int string)))
     "inline queries" expected
@@ -421,6 +461,10 @@ let () =
           Alcotest.test_case
             "a mismatch is reported with its query and the actual output" `Quick
             test_mismatch_reports_query_and_actual_output;
+          Alcotest.test_case "different UUIDs verify" `Quick
+            test_different_uuids_verify;
+          Alcotest.test_case "a UUID repeated only in the doc fails" `Quick
+            test_uuid_repeated_only_in_the_doc_fails;
           Alcotest.test_case "a trailing ... line accepts extra actual rows"
             `Quick test_trailing_ellipsis_accepts_extra_actual_rows;
           Alcotest.test_case "... is only recognised on its own line" `Quick
