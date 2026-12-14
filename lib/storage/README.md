@@ -21,15 +21,15 @@ Dovetail tables and rows rather than bytes.
 - No errors worded for users, except an LMDB failure such as a full
   database, which reaches the REPL as an `Engine.with_transaction:` error. A
   caller that needs "unknown table" in its own words checks first.
-- Only single `int64` keys, and no secondary indexes or migrations.
+- Only single `int64` or `uuid` keys, and no secondary indexes or migrations.
   Kinds and row values are stored with OCaml's `Marshal` for now, so the
   format is tied to the OCaml version, and any change to a stored type needs a
   new `Format_version`.
 
 ## Where it sits
 
-Uses `core` and the `lmdb` package. Used by `execution`, which reads and
-writes rows through `Table`; by `frontend`, which reads the catalog into the
+Uses `core`, the `lmdb` package, and `uuidm` for UUIDs. Used by `execution`,
+which reads and writes rows through `Table`; by `frontend`, which reads the catalog into the
 schema that planning checks against; and by the executable (`bin/main.ml`), which
 opens the environment. For what each library may depend on, and why, see
 [`docs/map/layering.md`](../../docs/map/layering.md).

@@ -13,7 +13,7 @@ let evaluate_key_lookup ~table_name ~key =
   with_environment directory @@ fun environment ->
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
-      let plan = Plan.Physical.Key_lookup { table_name; key } in
+      let plan = Plan.Physical.Key_lookup { table_name; key = Int64 key } in
       Eval.eval_read environment transaction plan
         (expect_relation (fun relation ->
              (relation.kind, List.of_seq relation.value))))

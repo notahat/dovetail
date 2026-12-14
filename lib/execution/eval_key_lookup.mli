@@ -8,7 +8,7 @@ open Dovetail_core
 val evaluate :
   [> `Read ] Eval_context.t ->
   table_name:string ->
-  key:int64 ->
+  key:Scalar.value ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate context ~table_name ~key continue] looks [key] up in [table_name],

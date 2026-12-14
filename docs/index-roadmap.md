@@ -5,7 +5,7 @@ Candidates for making keys and indexes more capable, following the model in
 
 ## Where it stands
 
-- Every table needs exactly one key, a single `int64` attribute.
+- Every table needs exactly one key, a single `int64` or `uuid` attribute.
 - Storage keeps rows in an LMDB subDB keyed by that attribute, encoded so
   that byte order matches value order. Rows are stored with `Marshal`.
 - Translate uses the key for `Key_lookup` (key equals a literal) and for

@@ -304,10 +304,11 @@ type t =
       kind : Scalar.kind;
     }
       (** The new table's single key attribute [attribute_name] has a kind other
-          than [Int64], the only kind storage can key a table by. An optional
-          kind is reported as {!Create_table_optional_key} instead. Renders as
+          than [Int64] or [Uuid], the only kinds storage can key a table by. An
+          optional kind is reported as {!Create_table_optional_key} instead.
+          Renders as
           [create: "<table_name>": key "<attribute_name>" is <kind>; only an
-           int64 key is supported]. *)
+           int64 or uuid key is supported]. *)
   | Create_table_optional_key of {
       table_name : string;
       attribute_name : string;

@@ -264,7 +264,7 @@ let test_insert_writes_a_row_source () =
                (List.of_seq relation.value))));
   Storage.Engine.with_read_transaction environment (fun transaction ->
       Eval.eval_read environment transaction
-        (Plan.Physical.Key_lookup { table_name = "orders"; key = 9L })
+        (Plan.Physical.Key_lookup { table_name = "orders"; key = Int64 9L })
         (expect_relation (fun relation ->
              Alcotest.(check row_list_testable)
                "the row is stored in the target's attribute order"

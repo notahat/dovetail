@@ -70,7 +70,7 @@ let with_rows table transaction continue =
       continue (Seq.map (Row_codec.decode_row table.kind) pairs))
 
 let lookup table transaction key =
-  let encoded_key = Row_codec.encode_key [ Scalar.Int64 key ] in
+  let encoded_key = Row_codec.encode_key [ key ] in
   Engine.get table.rows transaction ~key:encoded_key
   |> Option.map (fun value_bytes ->
       Row_codec.decode_row table.kind (encoded_key, value_bytes))

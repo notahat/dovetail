@@ -85,8 +85,8 @@ let check_relation_literal ~kind ~rows =
   check_relation_literal_cells ~kind ~rows
   @ check_relation_literal_key ~kind ~rows
 
-(* Check that storage can key a table of [kind]: by a single [Int64] attribute,
-   which can't be optional.
+(* Check that storage can key a table of [kind]: by a single [Int64] or
+   [Uuid] attribute, which can't be optional.
    A key attribute named twice counts once, since that is reported as a
    duplicate. An unknown key attribute is reported elsewhere, so its kind isn't
    checked here. *)
@@ -101,7 +101,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
           (fun attribute -> Row.reference_of_attribute attribute = reference)
           kind.row_kind
       with
-      | None | Some { kind = Int64; _ } -> []
+      | None | Some { kind = Int64 | Uuid; _ } -> []
       | Some ({ kind = Optional _; _ } as attribute) ->
           [
             Create_table_optional_key

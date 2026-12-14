@@ -110,7 +110,7 @@ the wrong stage's name finds nothing.
 ## Pairings you must keep straight
 
 - **`kind` vs `value`.** Every rung splits into a static `kind` (the shape)
-  and a runtime `value` (the data). `Scalar.kind` is `Int64|String|Bool`, or
+  and a runtime `value` (the data). `Scalar.kind` is `Int64|String|Bool|Uuid`, or
   `Optional` of one (`string?` at the surface); `Scalar.value` is an actual
   `42`. A `Relation.kind` is one relation's shape; a `Relation.t` carries
   kind + rows.

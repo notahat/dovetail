@@ -996,8 +996,8 @@ let test_create_with_a_string_key_reports_error () =
     run_with_input [ "[{name: string key}] | create archive"; "archive" ]
   in
   check_contains "string key" output
-    "error: create: \"archive\": key \"name\" is string; only an int64 key is \
-     supported";
+    "error: create: \"archive\": key \"name\" is string; only an int64 or uuid \
+     key is supported";
   check_contains "nothing created" output "unknown table \"archive\""
 
 let test_create_named_tables_reports_error () =

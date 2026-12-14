@@ -159,7 +159,7 @@ let test_nested_loop_join_renders_each_subquery_after_its_inputs () =
     (format_to_string plan)
 
 let test_key_lookup_renders_with_table_and_key () =
-  let plan : Physical.t = Key_lookup { table_name = "users"; key = 3L } in
+  let plan : Physical.t = Key_lookup { table_name = "users"; key = Int64 3L } in
   Alcotest.(check string)
     "Key_lookup renders table and key on a single line"
     "Key_lookup(users, key=3)\n" (format_to_string plan)

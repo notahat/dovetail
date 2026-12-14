@@ -21,6 +21,16 @@ let decode_int64_key bytes =
          (String.length bytes));
   signed_to_unsigned_order (String.get_int64_be bytes 0)
 
+let encode_uuid_key = Uuidm.to_binary_string
+
+let decode_uuid_key bytes =
+  match Uuidm.of_binary_string bytes with
+  | Some uuid when String.length bytes = 16 -> uuid
+  | Some _ | None ->
+      invalid_arg
+        (Printf.sprintf "Encoding.decode_uuid_key: expected 16 bytes, got %d"
+           (String.length bytes))
+
 (* TODO(marshal-format): replace the Marshal round-trip with a hand-rolled
    encoding that does not depend on OCaml's runtime representation. *)
 let encode_non_key_cells values =

@@ -49,7 +49,7 @@ let test_full_scan_unknown_table_raises () =
       ignore (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan))
 
 let test_key_lookup_returns_table_kind () =
-  let plan : Physical.t = Key_lookup { table_name = "users"; key = 1L } in
+  let plan : Physical.t = Key_lookup { table_name = "users"; key = Int64 1L } in
   Alcotest.(check relation_kind_testable)
     "Key_lookup carries the table's catalog kind" users_kind
     (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)

@@ -18,8 +18,8 @@
     Out of scope: user-facing errors. A caller that needs "unknown table" in its
     own words checks {!find} first.
 
-    Currently a table's key is a single [int64] attribute, the one key shape
-    {!Row_codec} supports.
+    Currently a table's key is a single [int64] or [uuid] attribute, the key
+    shapes {!Row_codec} supports.
 
     Kinds and row values are stored with [Marshal], which is accepted for now
     and will be revisited alongside composite-key encoding. Two consequences
@@ -83,9 +83,13 @@ val with_rows :
     pulled. The sequence is one-shot and valid only while [continue] runs; the
     cursor closes when [continue] returns or raises. *)
 
-val lookup : t -> [> `Read ] Engine.transaction -> int64 -> Row.value option
+val lookup :
+  t -> [> `Read ] Engine.transaction -> Scalar.value -> Row.value option
 (** [lookup table transaction key] returns the row whose key is [key], or [None]
-    when there is no such row. *)
+    when there is no such row.
+
+    Pre: [key] is of the same kind as the table's key, as typechecking a plan
+    guarantees. *)
 
 val create :
   Engine.environment ->
@@ -100,7 +104,8 @@ val create :
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
     that wants its own error for that checks {!find} first), or if [kind]'s key
-    is not a single [int64] attribute. Either way nothing is written. *)
+    is not a single [int64] or [uuid] attribute. Either way nothing is written.
+*)
 
 val insert :
   t ->

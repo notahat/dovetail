@@ -64,7 +64,7 @@ let test_key_equality_literal_folds_to_key_lookup () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
     "Restrict(Scan, id = 5) -> Key_lookup(users, 5)"
-    (Physical.Key_lookup { table_name = "users"; key = 5L })
+    (Physical.Key_lookup { table_name = "users"; key = Int64 5L })
     physical
 
 let test_mirrored_key_equality_literal_folds () =
@@ -79,7 +79,7 @@ let test_mirrored_key_equality_literal_folds () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
     "Restrict(Scan, 5 = id) -> Key_lookup(users, 5)"
-    (Physical.Key_lookup { table_name = "users"; key = 5L })
+    (Physical.Key_lookup { table_name = "users"; key = Int64 5L })
     physical
 
 let test_qualified_key_attribute_folds () =
@@ -95,7 +95,7 @@ let test_qualified_key_attribute_folds () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
     "Restrict(Scan, users.id = 5) -> Key_lookup(users, 5)"
-    (Physical.Key_lookup { table_name = "users"; key = 5L })
+    (Physical.Key_lookup { table_name = "users"; key = Int64 5L })
     physical
 
 let test_mis_qualified_key_attribute_does_not_fold () =
@@ -108,24 +108,6 @@ let test_mis_qualified_key_attribute_does_not_fold () =
         (expression_qualified_attribute_reference ~qualifier:"orders" ~name:"id")
       ~operator:Equal
       ~right:(expression_literal (Scalar.Int64 5L))
-  in
-  let logical = scan_users_restricted_by predicate in
-  let physical = Translate.translate ~find_table_kind:users_catalog logical in
-  Alcotest.(check physical_testable)
-    "stays as Filter(Full_scan)"
-    (Physical.Filter
-       { input = Physical.Full_scan { table_name = "users" }; predicate })
-    physical
-
-let test_non_int64_literal_on_key_does_not_fold () =
-  (* [id = "five"] is malformed against an int64 key; the residual Filter
-     will fail at resolve time, same as today. Translation must not fold
-     a non-int64 literal into Key_lookup's [int64 key] attribute. *)
-  let predicate =
-    expression_compare
-      ~left:(expression_attribute_reference "id")
-      ~operator:Equal
-      ~right:(expression_literal (Scalar.String "five"))
   in
   let logical = scan_users_restricted_by predicate in
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
@@ -194,7 +176,7 @@ let test_key_equality_with_residual_conjunct_folds () =
     "Filter(active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
          predicate = expression_attribute_reference "active";
        })
     physical
@@ -213,7 +195,7 @@ let test_residual_then_key_equality_folds () =
     "Filter(active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
          predicate = expression_attribute_reference "active";
        })
     physical
@@ -233,7 +215,7 @@ let test_two_key_equalities_keep_first_and_drop_rest_into_residual () =
     "Filter(id = 7, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
          predicate = id_equals_int64_literal 7L;
        })
     physical
@@ -267,7 +249,7 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
     "Filter(name = \"Alice\" and active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
          predicate = expected_residual;
        })
     physical
@@ -302,7 +284,7 @@ let test_right_associative_nesting_flattens () =
     "Filter(active and name = \"Alice\", Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = 5L };
+         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
          predicate = expected_residual;
        })
     physical
@@ -428,7 +410,10 @@ let qualified_id_equals_five qualifier =
 
 let renamed_lookup : Physical.t =
   Requalify
-    { input = Key_lookup { table_name = "users"; key = 5L }; qualifier = "u" }
+    {
+      input = Key_lookup { table_name = "users"; key = Int64 5L };
+      qualifier = "u";
+    }
 
 let test_renamed_table's_key_folds () =
   let logical = renamed_users_restricted_by (qualified_id_equals_five "u") in
@@ -484,7 +469,7 @@ let test_key_lookup_pipeline_yields_one_row () =
       let physical = Translate.translate ~find_table_kind logical in
       Alcotest.(check physical_testable)
         "translates through the real catalog to Key_lookup"
-        (Physical.Key_lookup { table_name = "users"; key = 1L })
+        (Physical.Key_lookup { table_name = "users"; key = Int64 1L })
         physical;
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
@@ -511,9 +496,6 @@ let () =
           Alcotest.test_case
             "key attribute with the wrong table qualifier does not fold" `Quick
             test_mis_qualified_key_attribute_does_not_fold;
-          Alcotest.test_case
-            "non-Int64 literal on a key attribute does not fold" `Quick
-            test_non_int64_literal_on_key_does_not_fold;
           Alcotest.test_case "equality on a non-key attribute does not fold"
             `Quick test_non_key_attribute_equality_does_not_fold;
           Alcotest.test_case "inequality on the key attribute does not fold"

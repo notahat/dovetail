@@ -44,7 +44,7 @@ let test_lookup_returns_the_row_with_that_key () =
       Alcotest.(check row_list_testable)
         "row 3"
         [ List.nth expected_users_rows 2 ]
-        (Option.to_list (Table.lookup table transaction 3L)))
+        (Option.to_list (Table.lookup table transaction (Scalar.Int64 3L))))
 
 let test_lookup_returns_none_for_a_missing_key () =
   with_fixture_environment @@ fun environment ->
@@ -52,7 +52,7 @@ let test_lookup_returns_none_for_a_missing_key () =
       let table = find_users environment transaction in
       Alcotest.(check row_list_testable)
         "no row 99" []
-        (Option.to_list (Table.lookup table transaction 99L)))
+        (Option.to_list (Table.lookup table transaction (Scalar.Int64 99L))))
 
 let test_find_fails_when_the_rows_are_missing () =
   with_temp_directory @@ fun directory ->
@@ -162,7 +162,7 @@ let test_insert_reports_a_duplicate_key_and_keeps_the_original () =
         (Table.insert table transaction duplicate = Error `Duplicate_key);
       Alcotest.(check row_list_testable)
         "original kept" [ first_widget ]
-        (Option.to_list (Table.lookup table transaction 1L)))
+        (Option.to_list (Table.lookup table transaction (Scalar.Int64 1L))))
 
 let test_drop_removes_the_table () =
   with_fixture_environment @@ fun environment ->

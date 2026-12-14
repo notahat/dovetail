@@ -50,16 +50,16 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
   in
   let probe_outer_row outer_row =
     match outer_row.(outer_key_position) with
-    | Scalar.Int64 key -> (
+    | (Scalar.Int64 _ | Scalar.Uuid _) as key -> (
         match Table_access.lookup_row context inner_stored_table key with
         | Some inner_row when satisfies_inner_predicate inner_row ->
             Some (combine_rows ~inner_row ~outer_row)
         | Some _ | None -> None)
     (* A key is never missing, so a missing value matches no inner row. *)
     | Scalar.None -> None
-    | Scalar.String _ | Scalar.Bool _ | Scalar.Uuid _ ->
+    | Scalar.String _ | Scalar.Bool _ ->
         (* [Plan.Typecheck] has made the attribute comparable with the inner's
-           [Int64] key, so its kind is [Int64] or [Int64?]. *)
+           key, which storage only allows to be [Int64] or [Uuid]. *)
         assert false
   in
   let combined_value = Seq.filter_map probe_outer_row outer_relation.value in

@@ -3016,7 +3016,7 @@ let test_create_table_unsupported_key_kind_renders_the_type () =
   in
   Alcotest.(check string)
     "rendered key type"
-    "create: \"widgets\": key \"name\" is string; only an int64 key is \
+    "create: \"widgets\": key \"name\" is string; only an int64 or uuid key is \
      supported"
     (Typecheck.render error)
 

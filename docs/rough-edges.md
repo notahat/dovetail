@@ -95,7 +95,8 @@ it says otherwise. Remove an entry when it's fixed.
   Larger than the rest.
 - Composite keys are deferred (`TODO(composite-key)`): the parser and
   printer treat several `key` markers as one composite key, but the design
-  has no syntax for one, and storage supports only a single `int64` key.
+  has no syntax for one, and storage supports only a single `int64` or `uuid`
+  key.
 
 ## Code and docs
 

@@ -94,9 +94,9 @@ type t =
 
           [outer_key_reference] names an attribute in [outer]'s row kind; its
           per-row value is the key passed to [Storage.Table.lookup]. Its kind is
-          [Int64], the inner's key kind, because {!Typecheck} makes the two
-          sides of the join's equality agree. An outer row whose probe misses is
-          dropped.
+          the inner's key kind, or that made optional, because {!Typecheck}
+          makes the two sides of the join's equality agree. An outer row whose
+          probe misses is dropped.
 
           [inner_position] records where the inner sat in the original logical
           [Cross_product]: [`Left] produces
@@ -109,16 +109,17 @@ type t =
 
           The output has no declared key, matching [Nested_loop_join] and
           [Cross_product]. *)
-  | Key_lookup of { table_name : string; key : int64 }
+  | Key_lookup of { table_name : string; key : Scalar.value }
       (** [Key_lookup { table_name; key }] fetches the single row in
           [table_name] whose key equals [key], via [Storage.Table.lookup]. The
           result is a relation with the table's full kind and either zero or one
           rows. Always cheaper than a [Full_scan] when the predicate fixes the
           key.
 
-          The [key] field is [int64] because only a single-attribute [Int64] key
-          can be looked up. TODO(composite-key): widen it to [Scalar.value] when
-          other keys can be. *)
+          [key] is of the same kind as the table's key, because {!Typecheck}
+          makes the two sides of the predicate's equality agree.
+          TODO(composite-key): hold a value per attribute when a composite key
+          can be looked up. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
           row of a relation or a single row, and yields the rows it wrote, as a

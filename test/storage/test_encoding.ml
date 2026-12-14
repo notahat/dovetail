@@ -47,6 +47,28 @@ let test_decode_int64_key_rejects_wrong_length () =
     (Invalid_argument "Encoding.decode_int64_key: expected 8 bytes, got 7")
     (fun () -> ignore (Encoding.decode_int64_key "1234567"))
 
+let uuid text = Option.get (Uuidm.of_string text)
+
+let test_uuid_key_round_trips () =
+  let original = uuid "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f" in
+  Alcotest.(check bool)
+    "round-trips" true
+    (Encoding.decode_uuid_key (Encoding.encode_uuid_key original) = original)
+
+let test_uuid_key_is_byte_comparable () =
+  let encode text = Encoding.encode_uuid_key (uuid text) in
+  Alcotest.(check bool)
+    "encoded smaller < encoded larger" true
+    (String.compare
+       (encode "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f")
+       (encode "f0000000-0000-7000-8000-000000000000")
+    < 0)
+
+let test_decode_uuid_key_rejects_wrong_length () =
+  Alcotest.check_raises "eight bytes"
+    (Invalid_argument "Encoding.decode_uuid_key: expected 16 bytes, got 8")
+    (fun () -> ignore (Encoding.decode_uuid_key "12345678"))
+
 let test_row_value_round_trip () =
   let values : Scalar.value list =
     [ Int64 42L; String "hello"; Bool true; Int64 (-1L); Bool false ]
@@ -73,6 +95,14 @@ let () =
             test_int64_key_is_eight_bytes;
           Alcotest.test_case "decoding rejects inputs of the wrong length"
             `Quick test_decode_int64_key_rejects_wrong_length;
+        ] );
+      ( "uuid key",
+        [
+          Alcotest.test_case "round-trips" `Quick test_uuid_key_round_trips;
+          Alcotest.test_case "encoded order matches the UUIDs' order" `Quick
+            test_uuid_key_is_byte_comparable;
+          Alcotest.test_case "decoding rejects inputs of the wrong length"
+            `Quick test_decode_uuid_key_rejects_wrong_length;
         ] );
       ( "non-key cells",
         [

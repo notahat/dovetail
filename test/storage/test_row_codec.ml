@@ -58,13 +58,37 @@ let composite_kind : Relation.kind =
 let test_check_key_shape_accepts_a_single_int64_key () =
   Row_codec.check_key_shape users_kind
 
+(* A kind with a uuid key [id] and one non-key attribute. *)
+let badges_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "name"; kind = String; qualifier = None };
+        { name = "id"; kind = Uuid; qualifier = None };
+      ];
+    refinements = [ Key [ { qualifier = None; name = "id" } ] ];
+  }
+
+let test_check_key_shape_accepts_a_single_uuid_key () =
+  Row_codec.check_key_shape badges_kind
+
+let test_encode_row_round_trips_a_uuid_key () =
+  let id =
+    Option.get (Uuidm.of_string "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f")
+  in
+  let row : Row.value = [| String "Gold"; Uuid id |] in
+  let encoded = Row_codec.encode_row badges_kind row in
+  Alcotest.(check bool)
+    "round-trip matches original" true
+    (Row_codec.decode_row badges_kind encoded = row)
+
 let test_check_key_shape_rejects_a_composite_key () =
   Alcotest.check_raises "composite key"
     (Invalid_argument
        "Row_codec.check_key_shape: only single-attribute keys are supported")
     (fun () -> Row_codec.check_key_shape composite_kind)
 
-let test_check_key_shape_rejects_a_non_int64_key () =
+let test_check_key_shape_rejects_a_string_key () =
   let string_key_kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = None } ];
@@ -73,8 +97,8 @@ let test_check_key_shape_rejects_a_non_int64_key () =
   in
   Alcotest.check_raises "string key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 key attributes are supported")
-    (fun () -> Row_codec.check_key_shape string_key_kind)
+       "Row_codec.check_key_shape: only int64 and uuid key attributes are \
+        supported") (fun () -> Row_codec.check_key_shape string_key_kind)
 
 let test_check_key_shape_rejects_an_optional_int64_key () =
   let optional_key_kind : Relation.kind =
@@ -85,8 +109,8 @@ let test_check_key_shape_rejects_an_optional_int64_key () =
   in
   Alcotest.check_raises "optional key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 key attributes are supported")
-    (fun () -> Row_codec.check_key_shape optional_key_kind)
+       "Row_codec.check_key_shape: only int64 and uuid key attributes are \
+        supported") (fun () -> Row_codec.check_key_shape optional_key_kind)
 
 let test_encode_key_matches_the_key_encode_row_writes () =
   let row : Row.value =
@@ -117,7 +141,8 @@ let test_encode_row_round_trips_through_decode_row () =
 
 let test_encode_row_raises_for_composite_key () =
   Alcotest.check_raises "composite key"
-    (Invalid_argument "Row_codec.encode_key: expected a single int64 key value")
+    (Invalid_argument
+       "Row_codec.encode_key: expected a single int64 or uuid key value")
     (fun () ->
       ignore
         (Row_codec.encode_row composite_kind
@@ -144,10 +169,12 @@ let () =
         [
           Alcotest.test_case "accepts a single int64 key" `Quick
             test_check_key_shape_accepts_a_single_int64_key;
+          Alcotest.test_case "accepts a single uuid key" `Quick
+            test_check_key_shape_accepts_a_single_uuid_key;
           Alcotest.test_case "rejects a composite key" `Quick
             test_check_key_shape_rejects_a_composite_key;
-          Alcotest.test_case "rejects a non-int64 key" `Quick
-            test_check_key_shape_rejects_a_non_int64_key;
+          Alcotest.test_case "rejects a string key" `Quick
+            test_check_key_shape_rejects_a_string_key;
           Alcotest.test_case "rejects an optional int64 key" `Quick
             test_check_key_shape_rejects_an_optional_int64_key;
         ] );
@@ -160,6 +187,8 @@ let () =
         [
           Alcotest.test_case "round-trips a row through decode_row" `Quick
             test_encode_row_round_trips_through_decode_row;
+          Alcotest.test_case "round-trips a row with a uuid key" `Quick
+            test_encode_row_round_trips_a_uuid_key;
           Alcotest.test_case "raises for a composite key" `Quick
             test_encode_row_raises_for_composite_key;
           Alcotest.test_case "raises when row length doesn't match kind" `Quick

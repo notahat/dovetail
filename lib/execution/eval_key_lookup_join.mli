@@ -34,7 +34,8 @@ val evaluate :
     replaces the qualifier of the inner's attributes, for both the predicate and
     the result, with the same precondition as {!Requalified_kind.of_row_kind}.
     [inner_position] orders the combined attributes: [`Left] inner-first,
-    [`Right] outer-first. [outer_key_reference] must resolve to an [Int64] or
-    [Int64?] attribute of [outer]'s rows, which [Plan.Translate] and
-    [Plan.Typecheck] guarantee. An outer row whose value there is [none] matches
-    nothing, since a key is never missing, so it is dropped. *)
+    [`Right] outer-first. [outer_key_reference] must resolve to an attribute of
+    [outer]'s rows of the same kind as the inner table's key, or that kind made
+    optional, which [Plan.Translate] and [Plan.Typecheck] guarantee. An outer
+    row whose value there is [none] matches nothing, since a key is never
+    missing, so it is dropped. *)

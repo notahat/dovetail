@@ -897,7 +897,7 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
     "users is still looked up once"
     (Physical.Hash_join
        {
-         left = Key_lookup { table_name = "users"; key = 1L };
+         left = Key_lookup { table_name = "users"; key = Int64 1L };
          right = Full_scan { table_name = "orders" };
          left_join_reference = users_id_attribute;
          right_join_reference = orders_user_id_attribute;
@@ -918,7 +918,7 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
          left =
            Filter
              {
-               input = Key_lookup { table_name = "users"; key = 1L };
+               input = Key_lookup { table_name = "users"; key = Int64 1L };
                predicate = active;
              };
          right = Full_scan { table_name = "orders" };
@@ -1098,7 +1098,7 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
          left =
            Requalify
              {
-               input = Key_lookup { table_name = "users"; key = 1L };
+               input = Key_lookup { table_name = "users"; key = Int64 1L };
                qualifier = "u";
              };
          right = Full_scan { table_name = "orders" };

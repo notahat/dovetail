@@ -84,7 +84,7 @@ rows it wrote.
 
 ## More capable keys and indexes
 
-Keys beyond a single `int64` attribute, secondary indexes, and the
+Keys beyond a single `int64` or `uuid` attribute, secondary indexes, and the
 planning that uses them. Probably several slices.
 
 Working notes: [`index-roadmap.md`](index-roadmap.md), a rough sketch of

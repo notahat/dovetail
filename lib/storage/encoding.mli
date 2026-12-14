@@ -2,8 +2,8 @@
 
     Key encoding is hand-rolled and byte-comparable: comparing two encoded keys
     with [String.compare] (or [memcmp]) yields the same ordering as comparing
-    the original values. Only [int64] keys are currently supported; further key
-    types will arrive when needed.
+    the original values. Only [int64] and [uuid] keys are currently supported;
+    further key types will arrive when needed.
 
     The non-key cells' encoding is currently [Marshal]-based. The Marshal
     coupling to OCaml's runtime representation is accepted for now and will be
@@ -21,6 +21,14 @@ val encode_int64_key : int64 -> string
 val decode_int64_key : string -> int64
 (** Inverse of {!encode_int64_key}. Raises [Invalid_argument] if the input is
     not exactly 8 bytes. *)
+
+val encode_uuid_key : Uuidm.t -> string
+(** Encode a UUID as its 16 bytes, so that lexicographic comparison of two
+    encoded keys agrees with [Uuidm.compare] on the originals. *)
+
+val decode_uuid_key : string -> Uuidm.t
+(** Inverse of {!encode_uuid_key}. Raises [Invalid_argument] if the input is not
+    exactly 16 bytes. *)
 
 val encode_non_key_cells : Scalar.value list -> string
 (** Encode a row's non-key cells, in attribute order, as bytes via [Marshal]:

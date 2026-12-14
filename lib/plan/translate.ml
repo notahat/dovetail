@@ -17,19 +17,18 @@ let attribute_is_key ~table_qualifier ~key_name
   | None -> true
   | Some qualifier -> qualifier = table_qualifier
 
-(* If [kind] has a single-attribute [Int64] key, return the key attribute's
-   name. Composite keys, missing keys, and non-[Int64] keys all yield [None]:
-   only a key like that can be looked up, by a [Key_lookup] or a
-   [Key_lookup_join]. *)
-let single_int64_key (kind : Relation.kind) =
+(* If [kind] has a key storage can look up, by a [Key_lookup] or a
+   [Key_lookup_join], return the key attribute's name. That's a single
+   [Int64] or [Uuid] attribute. Any other key, or none, yields [None]. *)
+let find_lookup_key (kind : Relation.kind) =
   match Relation.key_attributes kind with
-  | [ (_position, { kind = Int64; name; _ }) ] -> Some name
+  | [ (_position, { kind = Int64 | Uuid; name; _ }) ] -> Some name
   | _ -> None
 
-(* Recognise [predicate] as a key-equality with an [Int64] literal and pull
-   the literal out. Both [key = K] and [K = key] match. The attribute reference
-   may be bare or qualified with [table_qualifier]; any other qualifier is a
-   non-match. *)
+(* Recognise [predicate] as a key-equality with a literal and pull the
+   literal out. [Typecheck] has made sure the literal is of the key's kind.
+   Both [key = K] and [K = key] match. The attribute reference may be bare or
+   qualified with [table_qualifier]; any other qualifier is a non-match. *)
 let try_key_equality_literal ~table_qualifier ~key_name
     (predicate : Logical.t Expression.t) =
   match predicate with
@@ -37,13 +36,13 @@ let try_key_equality_literal ~table_qualifier ~key_name
       {
         left = Attribute_reference reference;
         operator = Equal;
-        right = Literal (Int64 key);
+        right = Literal key;
       }
     when attribute_is_key ~table_qualifier ~key_name reference ->
       Some key
   | Compare
       {
-        left = Literal (Int64 key);
+        left = Literal key;
         operator = Equal;
         right = Attribute_reference reference;
       }
@@ -79,9 +78,8 @@ let scanned_table (plan : Physical.t) =
 let lazy_row_kind ~find_table_kind plan =
   lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind
 
-(* A full scan of a table with a single-attribute [Int64] key, which a
-   rewrite can look rows up in by key: the table, its new qualifier if it's
-   renamed, and the key's name. *)
+(* A full scan of a table whose rows can be looked up by key: the table, its
+   new qualifier if it's renamed, and the key's name. *)
 type keyed_scan = {
   table_name : string;
   new_qualifier : string option;
@@ -89,11 +87,11 @@ type keyed_scan = {
 }
 
 (* [plan] as a keyed scan, if it's a full scan, renamed or not, of a table
-   whose key is a single [Int64] attribute. *)
+   that [find_lookup_key] finds a key for. *)
 let keyed_scan ~find_table_kind plan =
   let* table_name, new_qualifier = scanned_table plan in
   let* kind = find_table_kind table_name in
-  let* key_name = single_int64_key kind in
+  let* key_name = find_lookup_key kind in
   Some { table_name; new_qualifier; key_name }
 
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
@@ -120,13 +118,13 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
 
 (* Rewrite rule: restrict [input], already translated, with a [Key_lookup]
    when [input] is a full scan of a table, renamed or not, and [predicate]
-   contains an equality between the table's [Int64] key and a
-   literal. A renamed table's lookup is wrapped in a [Requalify]. Any other
-   conjuncts go in a [Filter] above that, because they use the new
-   qualifier. Returns [None] when any precondition fails (not a full scan, no
-   kind from [find_table_kind], composite or non-[Int64] key, no key-equality conjunct); the
-   caller then filters [input] instead. [translate_predicate] is as for
-   [filter].
+   contains an equality between the table's key and a literal. A renamed
+   table's lookup is wrapped in a [Requalify]. Any other conjuncts go in a
+   [Filter] above that, because they use the new qualifier. Returns [None]
+   when any precondition fails (not a full scan, no kind from
+   [find_table_kind], no key that can be looked up, no key-equality
+   conjunct); the caller then filters [input] instead. [translate_predicate]
+   is as for [filter].
 
    With two key-equalities, the first becomes the lookup and the other stays
    in the [Filter], which checks it against the row found. That's correct
@@ -158,8 +156,8 @@ let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
 (* A side of a join that a key lookup join could use as its inner: a table with
-   a single-attribute [Int64] key, the qualifier that renames it, if
-   there is one, and the predicate that then filters it, if there is one. *)
+   a key that can be looked up, the qualifier that renames it, if there is
+   one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
   table_name : string;
   key_name : string;
