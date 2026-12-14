@@ -55,6 +55,13 @@ Where the discussion got to:
 
 `insert` returns the rows it wrote, which is how a user sees a generated key.
 
+## UUID literals in SQL
+
+A SQL query can look rows up by a `uuid`, written `UUID '0198c2f1-...'`. Without
+it, the SQL surface can show UUIDs but has no way to write one.
+
+Raised by the slice that adds tables that generate UUID keys.
+
 ## Counting rows
 
 A query can say how many rows a relation has. RA has no aggregates, and an
