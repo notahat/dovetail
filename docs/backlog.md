@@ -37,24 +37,6 @@ each time.
 Raised by Pete in the design review of the slice that grouped the
 standards in `docs/standards/`.
 
-## Tables that generate UUID keys
-
-A table can give each new row a key of its own, so an insert can leave the key
-out. That takes a `uuid` type, tables keyed by it, and a setting on the table
-that generates it. They're one slice because they share a design and a
-purpose. If the sketch is too big to approve in one sitting, it gets split.
-
-Where the discussion got to:
-
-- Generate version 7 UUIDs. They start with a timestamp, so new rows go at or
-  near the end of the table. A `uuid` attribute accepts any version.
-- The table generates the value, as the data model says, rather than a
-  function called in a query, which would give a different value each time.
-- Leave room in the table setting for generated `int64` keys, which are much
-  easier to read and type.
-
-`insert` returns the rows it wrote, which is how a user sees a generated key.
-
 ## UUID literals in SQL
 
 A SQL query can look rows up by a `uuid`, written `UUID '0198c2f1-...'`. Without

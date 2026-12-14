@@ -3,6 +3,10 @@
 Candidates for making keys and indexes more capable, following the model in
 [`data-model.md`](standards/data-model.md). Roughly in dependency order.
 
+The next slice here should close gaps between the model and the code, such as
+which types can be a key, rather than add ideas. Decide how a user sees and
+names a table's settings before adding indexes.
+
 ## Where it stands
 
 - Every table needs exactly one key, a single `int64` or `uuid` attribute.
