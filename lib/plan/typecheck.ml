@@ -487,35 +487,39 @@ type table_use =
 
 (* Every use [plan] makes of a table, in its subqueries too, possibly with
    repeats. *)
-let rec table_uses (plan : Logical.t) =
+let rec find_table_uses (plan : Logical.t) =
   match plan with
   | Scan { table_name; _ } -> [ Read table_name ]
-  | Insert { table_name; source } -> Insert_into table_name :: table_uses source
+  | Insert { table_name; source } ->
+      Insert_into table_name :: find_table_uses source
   | Create_table { table_name; source } ->
-      Create table_name :: table_uses source
+      Create table_name :: find_table_uses source
   | Drop_table { table_name } -> [ Drop table_name ]
   | Restrict { input; predicate; _ } ->
-      table_uses input @ table_uses_in_subqueries predicate
+      find_table_uses input @ find_table_uses_in_subqueries predicate
   | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
-      table_uses input
-  | Cross_product { left; right; _ } -> table_uses left @ table_uses right
-  | Expression expression -> table_uses_in_subqueries expression
+      find_table_uses input
+  | Cross_product { left; right; _ } ->
+      find_table_uses left @ find_table_uses right
+  | Expression expression -> find_table_uses_in_subqueries expression
   | Relation_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Tables ->
       []
 
-and table_uses_in_subqueries expression =
-  List.concat_map table_uses (Expression.subqueries expression)
+(* Every use that the subqueries [expression] holds make of a table, possibly
+   with repeats. *)
+and find_table_uses_in_subqueries expression =
+  List.concat_map find_table_uses (Expression.subqueries expression)
 
 (* The errors for each insert, create and drop in [plan] whose table the query
    also uses elsewhere, in a way whose outcome would depend on which ran first,
    possibly with repeats. [elsewhere] is the uses the query makes outside
    [plan]. An insert's own source isn't elsewhere, since all of it is read
    before any row is written. Subqueries aren't searched for writes, since
-   [check_subquery] rejects any they hold. An insert into or a drop of a table
-   the schema doesn't have is skipped, since it has an error of its own, and so
-   is a create of one it does have. *)
-let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
+   [check_subquery] rejects any they hold. Inserting into or dropping a table
+   the schema doesn't have is reported by [collect_errors], as is creating a
+   table the schema does have, so all three are skipped here. *)
+let rec check_order_dependence ~schema ~elsewhere (plan : Logical.t) :
     error list =
   let is_known table_name =
     Option.is_some (Schema.find_kind schema table_name)
@@ -523,7 +527,7 @@ let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
   match plan with
   | Insert { table_name; source } ->
       let source_errors =
-        order_dependence_errors ~schema
+        check_order_dependence ~schema
           ~elsewhere:(Insert_into table_name :: elsewhere)
           source
       in
@@ -532,7 +536,7 @@ let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
       else source_errors
   | Create_table { table_name; source } ->
       let source_errors =
-        order_dependence_errors ~schema
+        check_order_dependence ~schema
           ~elsewhere:(Create table_name :: elsewhere)
           source
       in
@@ -551,18 +555,18 @@ let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
         [ Drop_table_used_elsewhere { table_name } ]
       else []
   | Cross_product { left; right; _ } ->
-      order_dependence_errors ~schema
-        ~elsewhere:(table_uses right @ elsewhere)
+      check_order_dependence ~schema
+        ~elsewhere:(find_table_uses right @ elsewhere)
         left
-      @ order_dependence_errors ~schema
-          ~elsewhere:(table_uses left @ elsewhere)
+      @ check_order_dependence ~schema
+          ~elsewhere:(find_table_uses left @ elsewhere)
           right
   | Restrict { input; predicate; _ } ->
-      order_dependence_errors ~schema
-        ~elsewhere:(table_uses_in_subqueries predicate @ elsewhere)
+      check_order_dependence ~schema
+        ~elsewhere:(find_table_uses_in_subqueries predicate @ elsewhere)
         input
   | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
-      order_dependence_errors ~schema ~elsewhere input
+      check_order_dependence ~schema ~elsewhere input
   | Scan _ | Relation_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Expression _ | Tables ->
       []
@@ -570,7 +574,7 @@ let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
 let typecheck ~schema plan =
   match
     collect_errors ~schema ~enclosing:[] plan
-    @ Repeats.remove (order_dependence_errors ~schema ~elsewhere:[] plan)
+    @ Repeats.remove (check_order_dependence ~schema ~elsewhere:[] plan)
   with
   | [] -> Ok plan
   | errors -> Error errors
