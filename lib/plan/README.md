@@ -13,7 +13,7 @@ plan for `execution` to run.
 - **`Typecheck`**: checks a logical plan against the database's schema and reports
   every error it finds at once, as `Typecheck_error`s. `Plan_kind` works out
   what each part of a plan yields, and smaller modules hold the checks for
-  inserts and declared relation types.
+  inserts, new tables and relation literals.
 - **`Simplify`**: rearranges a checked plan into an equivalent one that's
   easier to run fast, such as moving filters below joins.
 - **`Translate`**: picks a physical operator for each logical one. This is

@@ -103,7 +103,8 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Typecheck errors and their text | `Typecheck.error` and `Typecheck.render`, which callers use; defined in `Typecheck_error` (`plan/typecheck_error.mli`) |
 | An error's prefix naming what the user wrote | `written_as` on `Logical` operators, set by each surface's lowering |
 | Insert shape checks | `Insert_check.check` (`plan/insert_check.mli`) |
-| Relation-literal cells and key; a new table's kind and generated attribute | `Relation_kind_check` (`plan/relation_kind_check.mli`) |
+| Relation-literal cells and key | `Relation_literal_check.check` (`plan/relation_literal_check.mli`) |
+| A new table's kind and generated attribute | `New_table_check.check` (`plan/new_table_check.mli`) |
 | SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.mli`) |
 | Static kind of a logical plan | `Plan_kind.term_kind_of`, `Plan_kind.relation_kind_of`, `Plan_kind.rung_of` (`plan/plan_kind.mli`) |
 | Static kind of a physical plan | `Plan.Physical.relation_kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |

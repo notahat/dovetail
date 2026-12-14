@@ -537,7 +537,7 @@ let test_lowers_create_with_a_generated_attribute () =
 
 let test_rejects_create_generating_something_other_than_a_name () =
   check_lowering_fails "a qualified name"
-    "create: expected an attribute name after `generate:`"
+    "create: expected an attribute name without a table after `generate:`"
     (call "create"
        [
          positional users;

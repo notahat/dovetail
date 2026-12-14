@@ -121,7 +121,8 @@ the backlog.
 ## Errors
 
 - `create: "authors": unknown attribute "nickname" to generate`
-- `create: "authors": can't generate "name": it isn't a uuid`
+- `create: "authors": can't generate "name": it's string, and only a uuid can
+  be generated`
 - Keying a table by `string`, `bool` or an optional attribute stays an error.
   Its wording changes to allow `uuid` as well as `int64`.
 - An insert that leaves out other attributes is still an error. It doesn't
@@ -137,7 +138,7 @@ the backlog.
 - **`Schema`** (core) holds a declaration per table instead of a kind.
   `find_kind` stays, so most callers don't change.
 - **`Surface_ra`** parses and prints UUIDs, and lowers `generate:`.
-- **`Relation_kind_check`** (plan) allows a `uuid` key. **`Typecheck`** checks
+- **`New_table_check`** (plan) allows a `uuid` key. **`Typecheck`** checks
   the generated attribute, and **`Insert_check`** lets it be left out.
 - **`Translate`** (plan) looks rows up by a key of either type.
 - **`Table` and `Row_codec`** (storage) save the declaration and encode a
@@ -253,7 +254,8 @@ behaviour pass (10). 11 is Claude's answer to the weakest-part question.
    **Fix now**.
 3. **`Relation_kind_check` does more than its name says,** now that it checks a
    new table's generated attribute. **Fix now**: move the new-table checks to
-   `New_table_check`, beside `Insert_check`.
+   `New_table_check`, beside `Insert_check`. That leaves only the checks on a
+   relation literal, so the rest becomes `Relation_literal_check`.
 4. **Some reasons live only in this sketch:** why UUIDs are written bare, why
    the attribute's type decides how it's generated, why there's only one, and
    why `none` is an error. **Fix now**, in `parser.mli`, `table_declaration.mli`

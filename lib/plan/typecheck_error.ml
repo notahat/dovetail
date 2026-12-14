@@ -130,6 +130,7 @@ type t =
   | Create_table_unsupported_generated_kind of {
       table_name : string;
       attribute_name : string;
+      kind : Scalar.kind;
     }
   | Requalify_input_wrong_rung of {
       qualifier : string;
@@ -393,9 +394,13 @@ let render = function
   | Create_table_unknown_generated_attribute { table_name; attribute_name } ->
       Printf.sprintf "create: %S: unknown attribute %S to generate" table_name
         attribute_name
-  | Create_table_unsupported_generated_kind { table_name; attribute_name } ->
-      Printf.sprintf "create: %S: can't generate %S: it isn't a uuid" table_name
-        attribute_name
+  | Create_table_unsupported_generated_kind { table_name; attribute_name; kind }
+    ->
+      Printf.sprintf
+        "create: %S: can't generate %S: it's %s, and only a uuid can be \
+         generated"
+        table_name attribute_name
+        (Scalar.kind_to_string kind)
   | Requalify_input_wrong_rung { qualifier; actual } ->
       Printf.sprintf "%s: expected a relation or row, got %s"
         (requalify_prefix qualifier)

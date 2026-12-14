@@ -311,7 +311,9 @@ let lower_generated_attribute (arguments : Ast.argument list) =
   match arguments with
   | [] -> None
   | [ { value = Name attribute_name; _ } ] -> Some attribute_name
-  | [ _ ] -> failwith "create: expected an attribute name after `generate:`"
+  | [ _ ] ->
+      failwith
+        "create: expected an attribute name without a table after `generate:`"
   | _ -> failwith "create: only one attribute can be generated"
 
 (* The expression [ast] means in an expression position, such as [restrict]'s

@@ -14,10 +14,10 @@
     reports.
 
     The walk learns what each operator's input yields from {!Plan_kind}, hands
-    an insert's own checks to {!Insert_check} and the checks on a declared
-    relation kind to {!Relation_kind_check}, and reports errors as
-    {!Typecheck_error.t}s, re-exported here as {!error} along with {!render} so
-    callers need only this module.
+    an insert's own checks to {!Insert_check}, a new table's to
+    {!New_table_check} and a relation literal's to {!Relation_literal_check},
+    and reports errors as {!Typecheck_error.t}s, re-exported here as {!error}
+    along with {!render} so callers need only this module.
 
     One check looks at the whole query rather than one operator. The order a
     query's parts run in is the plan's choice, so a query whose outcome would

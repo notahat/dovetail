@@ -137,11 +137,13 @@ let test_rejects_generating_another_type () =
   check_last
     [ "[{id: uuid key, name: string}] | create people, generate: name" ]
     ~result:
-      "error: create: \"people\": can't generate \"name\": it isn't a uuid";
+      "error: create: \"people\": can't generate \"name\": it's string, and \
+       only a uuid can be generated";
   check_last
     [ "[{id: uuid key, code: uuid?}] | create people, generate: code" ]
     ~result:
-      "error: create: \"people\": can't generate \"code\": it isn't a uuid"
+      "error: create: \"people\": can't generate \"code\": it's uuid?, and \
+       only a uuid can be generated"
 
 let () =
   Alcotest.run "generated_keys"

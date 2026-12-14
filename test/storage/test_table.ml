@@ -119,7 +119,16 @@ let test_create_makes_an_empty_table_with_that_kind () =
 let test_create_saves_the_whole_declaration () =
   with_temp_directory @@ fun directory ->
   let declaration : Table_declaration.t =
-    { kind = widgets_kind; generated_attribute = Some "label" }
+    {
+      kind =
+        {
+          widgets_kind with
+          row_kind =
+            widgets_kind.row_kind
+            @ [ { name = "token"; kind = Uuid; qualifier = Some "widgets" } ];
+        };
+      generated_attribute = Some "token";
+    }
   in
   with_environment directory (fun environment ->
       Engine.with_write_transaction environment (fun transaction ->

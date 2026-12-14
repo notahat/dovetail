@@ -347,13 +347,14 @@ type t =
   | Create_table_unsupported_generated_kind of {
       table_name : string;
       attribute_name : string;
+      kind : Scalar.kind;
     }
-      (** The new table is to generate [attribute_name], which isn't a [Uuid],
-          but a table only knows how to generate a [Uuid]. An optional [Uuid]
-          doesn't count, so that leaving the attribute out only ever means one
-          thing. Renders as
-          [create: "<table_name>": can't generate "<attribute_name>": it isn't a
-           uuid]. *)
+      (** The new table is to generate [attribute_name], of kind [kind], but a
+          table only knows how to generate a [Uuid]. An optional [Uuid] doesn't
+          count, so that leaving the attribute out only ever means one thing.
+          Renders as
+          [create: "<table_name>": can't generate "<attribute_name>": it's
+           <kind>, and only a uuid can be generated]. *)
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;

@@ -17,7 +17,7 @@ type t = {
       (** The bare name of the attribute whose value the table generates for a
           new row that doesn't give one, or [None] if it generates nothing. A
           bare name is enough, since a table's attributes never share one. Pre:
-          it names one of [kind]'s attributes. *)
+          it names one of [kind]'s attributes, of kind [Uuid]. *)
 }
 (** Storage saves declarations, so changing this type, or any type it contains,
     needs a new version in storage's [Format_version]. *)

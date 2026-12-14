@@ -210,8 +210,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
       match Schema.find_kind schema table_name with
       | Some _ -> []
       | None -> [ Scan_unknown_table { written_as; table_name } ])
-  | Relation_literal { kind; rows } ->
-      Relation_kind_check.check_relation_literal ~kind ~rows
+  | Relation_literal { kind; rows } -> Relation_literal_check.check ~kind ~rows
   (* A row literal as an insert's source is checked by [Insert_check], which
      gives a [none] the table's kind, so reaching here means nothing gives it
      one. *)
@@ -252,7 +251,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
         match Plan_kind.term_kind_of ~schema source with
         | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
-              Relation_kind_check.check_new_table ~table_name
+              New_table_check.check ~table_name
                 { kind = new_table_kind; generated_attribute }
             else []
         | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
