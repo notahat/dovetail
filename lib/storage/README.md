@@ -1,8 +1,8 @@
 # storage
 
 Keeps the data on disk. Storage owns the LMDB environment, the catalog of
-table kinds, and the byte encoding of keys and rows, and it hands the rest of
-Dovetail tables and rows rather than bytes.
+table declarations, and the byte encoding of keys and rows, and it hands the
+rest of Dovetail tables and rows rather than bytes.
 
 ## What's here
 
@@ -22,7 +22,7 @@ Dovetail tables and rows rather than bytes.
   database, which reaches the REPL as an `Engine.with_transaction:` error. A
   caller that needs "unknown table" in its own words checks first.
 - Only single `int64` or `uuid` keys, and no secondary indexes or migrations.
-  Kinds and row values are stored with OCaml's `Marshal` for now, so the
+  Declarations and row values are stored with OCaml's `Marshal` for now, so the
   format is tied to the OCaml version, and any change to a stored type needs a
   new `Format_version`.
 

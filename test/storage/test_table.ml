@@ -257,7 +257,7 @@ let test_catalog_schema_is_empty_for_a_fresh_environment () =
         (schema_of_kinds [] : Schema.t)
         (Table.catalog_schema environment transaction))
 
-let test_catalog_schema_pairs_each_table_with_its_kind () =
+let test_catalog_schema_pairs_each_table_with_its_declaration () =
   with_fixture_environment @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       let kind_of table_name =
@@ -353,7 +353,7 @@ let () =
         [
           Alcotest.test_case "is empty for a fresh environment" `Quick
             test_catalog_schema_is_empty_for_a_fresh_environment;
-          Alcotest.test_case "pairs each table with its kind" `Quick
-            test_catalog_schema_pairs_each_table_with_its_kind;
+          Alcotest.test_case "pairs each table with its declaration" `Quick
+            test_catalog_schema_pairs_each_table_with_its_declaration;
         ] );
     ]

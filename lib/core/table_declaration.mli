@@ -7,6 +7,12 @@
     kind means a query over a table carries nothing about them, and [type]
     doesn't show them. [docs/standards/data-model.md] has the reasoning.
 
+    The declaration says which attribute is generated, not how: the attribute's
+    kind decides that. A [Uuid] gets a version 7 UUID, and a kind generated in
+    another way, such as an [Int64] that counts up, would need no new setting.
+    The attribute needn't be the key. There's at most one only because nothing
+    has needed more.
+
     The declaration doesn't hold the table's name: {!Schema} and storage's
     catalog pair each name with its declaration. *)
 

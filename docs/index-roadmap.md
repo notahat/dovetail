@@ -11,7 +11,8 @@ Candidates for making keys and indexes more capable, following the model in
 - Translate uses the key for `Key_lookup` (key equals a literal) and for
   `Key_lookup_join` (a join equality on one side's key). Other
   equi-joins become `Hash_join`.
-- No range scans, composite keys, indexes or generated attributes.
+- A table can generate one `uuid` attribute, named by `create`'s `generate:`.
+- No range scans, composite keys or indexes.
 - Insert is the only write, so keeping an index current means insert and drop
   only.
 
@@ -22,8 +23,8 @@ Candidates for making keys and indexes more capable, following the model in
    terminator) so concatenated attributes still sort correctly. Composite keys
    and indexes both need it. A new `Format_version`, so possibly the moment to
    replace `Marshal` for rows too.
-2. **Keys of any type.** `string` and `bool` keys. `Key_lookup` and
-   `Table.lookup` take a `Scalar.value`. Key lookup joins work on any key type.
+2. **Keys of any type.** `string` and `bool` keys. Key lookups and key lookup
+   joins already take a key of either stored type.
 3. **Keys as a set: `key {...}`.** Replace the `key` marker on attributes with a
    clause on the relation type, as in `[{id: int64, name: string}] key {id}`,
    and print types that way. Several attributes make a composite key, stored in
@@ -44,7 +45,8 @@ Candidates for making keys and indexes more capable, following the model in
    `--show-physical`, counted in `Work_counts`. Large.
 7. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.
-8. **Generated attributes.** A table setting that fills an attribute on insert.
+8. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
+   the next number, which is easier to read and type than a UUID.
 9. **Choosing between indexes.** A fixed preference without statistics: whole
    key equality, then index equality, then a range, then a full scan.
 10. **Several keys.** A second `key {...}`, enforced by an internal index.
@@ -55,8 +57,8 @@ indexes, and using an index's order for a sort once one exists.
 
 ## Open questions
 
-- **Generated values:** what they produce (a counter, or max + 1), whether a
-  user may supply one anyway, and the syntax for table settings on `create`.
+- **Generated `int64` values:** whether the next number comes from a counter or
+  is max + 1, which matters when a user supplies one.
 - **Sets and bags for derived relations:** whether projection should remove
   duplicates, as [language principle 9](standards/language-principles.md)
   suggests.

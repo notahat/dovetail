@@ -52,24 +52,23 @@ let hex_of bytes =
        (fun character -> Printf.sprintf "%02x" (Char.code character))
        (List.of_seq (String.to_seq bytes)))
 
-(* The bytes a plain table of [kind] stores in the catalog, read straight from its
-   private subDB, since [Table] doesn't expose them. *)
-let stored_kind_bytes kind =
+(* The bytes a table with [declaration] stores in the catalog, read straight
+   from its private subDB, since [Table] doesn't expose them. *)
+let stored_declaration_bytes declaration =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
       ignore
-        (Table.create environment transaction ~table_name:"widgets"
-           (plain_declaration kind)));
+        (Table.create environment transaction ~table_name:"widgets" declaration));
   Engine.with_read_transaction environment (fun transaction ->
       let map =
         Option.get (Engine.open_map environment transaction ~name:"catalog")
       in
       Option.get (Engine.get map transaction ~key:"widgets"))
 
-(* Environments already on disk hold these bytes for this kind, so a change
-   to them needs a new format version. *)
-let test_a_keyed_kind_is_stored_as_this_version_stores_it () =
+(* Environments already on disk hold these bytes for this declaration, so a
+   change to them needs a new format version. *)
+let test_a_declaration_is_stored_as_this_version_stores_it () =
   let kind : Relation.kind =
     {
       row_kind =
@@ -81,9 +80,9 @@ let test_a_keyed_kind_is_stored_as_this_version_stores_it () =
     }
   in
   Alcotest.(check string)
-    "stored kind bytes"
+    "stored declaration bytes"
     "8495a6be000000290000000f0000002b00000029a0a0a0b022696440902777696467657473a0b0256c6162656c9041040640a090a0a0040a040b404040"
-    (hex_of (stored_kind_bytes kind))
+    (hex_of (stored_declaration_bytes (plain_declaration kind)))
 
 let () =
   Alcotest.run "format_version"
@@ -105,7 +104,7 @@ let () =
         ] );
       ( "stored format",
         [
-          Alcotest.test_case "a keyed kind is stored as this version stores it"
-            `Quick test_a_keyed_kind_is_stored_as_this_version_stores_it;
+          Alcotest.test_case "a declaration is stored as this version stores it"
+            `Quick test_a_declaration_is_stored_as_this_version_stores_it;
         ] );
     ]

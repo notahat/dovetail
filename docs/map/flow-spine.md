@@ -131,9 +131,10 @@ subquery.
   write. `Table_access.find_table` and `lookup_row` wrap the reads for the
   operators, and `lookup_row` and `Eval_full_scan` add to the query's
   `Work_counts.t`. Writes go through `Row_writer.write_source_rows_into_table`,
-  which reorders each source row into the table's attribute order and calls
-  `Table.insert`. A key **collision is detected by a read-before-write probe**
-  inside `Table.insert`, which returns `Error `Duplicate_key`;
+  which reorders each source row into the table's attribute order, fills in a
+  generated attribute the source left out with a UUID from `Uuid_generator`, and
+  calls `Table.insert`. A key **collision is detected by a read-before-write
+  probe** inside `Table.insert`, which returns `Error `Duplicate_key`;
   `Row_writer` turns that into the user-facing error.
 
 **8. Render.** `format_term` branches on surface for output style only: SQL

@@ -3,7 +3,9 @@
     An insert writes its source's rows into a stored table, matching attributes
     by bare name, qualifiers ignored. These checks find the target table in the
     schema and compare the source's attributes against it. The source may leave
-    out the attribute the table generates, if any. Checking the source sub-plan
+    out the attribute the table generates, if any. Giving [none] for that
+    attribute is an error, not another way to ask for a value: a [Uuid]
+    attribute never holds [none], generated or not. Checking the source sub-plan
     for errors of its own, and that it yields a relation or a row at all, is the
     walker's job in {!Typecheck}. *)
 

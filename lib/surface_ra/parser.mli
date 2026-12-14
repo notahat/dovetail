@@ -19,11 +19,15 @@
     - A literal is an int64, with an optional leading minus sign, a UUID,
       [true], [false], [none], or a double-quoted string. A UUID is 8, 4, 4, 4
       and 12 hex digits joined by hyphens, in either case and without quotes, as
-      in [0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f]. Nothing else has that shape, as
-      a name can't hold a hyphen and there is no subtraction. Anything else that
-      starts with 8 hex digits and a hyphen is an error asking for a UUID. The
-      only escapes in a string are a backslash before a double quote or before
-      another backslash.
+      in [0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f]. It has no quotes because a
+      quoted one would be a string, and turning strings into UUIDs where one is
+      expected would be an implicit conversion. A tag, as in [uuid "..."], would
+      repeat in every row of a result, since results print as valid input.
+      Nothing else has a UUID's shape, as a name can't hold a hyphen and there
+      is no subtraction. If RA gets subtraction, the whole shape should still
+      read as a UUID. Anything else that starts with 8 hex digits and a hyphen
+      is an error asking for a UUID. The only escapes in a string are a
+      backslash before a double quote or before another backslash.
     - A row is one or more comma-separated attribute values in braces, as in
       [{id: 1, users.name: "Alice"}]. Each is an attribute name, bare or
       qualified, followed directly by a colon and then a literal. A row's values

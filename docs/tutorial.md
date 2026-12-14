@@ -323,8 +323,11 @@ Yours will be different: a UUID is a long number that's made up on the spot,
 and won't turn up twice. You write one just as it's printed, with no quotes, so
 you can paste it into a query such as `members | restrict id = 01a27386-f4f2-7000-9e1d-cee4974cce22`.
 
-You rarely need to, because `insert` passes the new keys along. Here's a table
-of loans, and a new member who borrows two books straight away:
+An insert can still give an `id`, which lets you copy rows from one table to
+another and keep their keys. The table only makes one when you leave it out.
+
+You rarely need to type a key, because `insert` passes the new ones along.
+Here's a table of loans, and a new member who borrows two books straight away:
 
 ```
 > [{book_id: int64 key, member_id: uuid}] | create loans

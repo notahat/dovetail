@@ -42,7 +42,7 @@ design decisions you must not violate:
   thread the data through `~schema`, or `~find_table_kind` where a
   lookup function is wanted, instead.
 - **`storage` can't see `plan`.** It speaks only `core` types (it stores a
-  `Relation.kind`); it knows nothing about logical/physical plans.
+  `Table_declaration.t`); it knows nothing about logical/physical plans.
 - **`surface_ra` / `surface_sql` can't see `storage` or `execution`.**
   Parsing and lowering are pure: text → `Logical.t`, no I/O. A parser/lower
   bug cannot be a storage bug.
