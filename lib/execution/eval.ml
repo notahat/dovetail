@@ -41,10 +41,11 @@ let rec eval_in :
      than bound once: a let-bound partial application isn't polymorphic, and
      the uses need contexts with different permissions. *)
   match (plan : Plan.Physical.t) with
-  | Create_table { table_name; source } ->
+  | Create_table { table_name; source; generated_attribute } ->
       Eval_create_table.evaluate
         ~eval:(eval_in ~write_transaction)
-        (require_write_context ()) ~table_name ~source continue
+        (require_write_context ()) ~table_name ~source ~generated_attribute
+        continue
   | Cross_product { left; right } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate:None continue

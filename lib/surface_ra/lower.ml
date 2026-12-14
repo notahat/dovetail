@@ -304,6 +304,16 @@ let lower_table_name ~written_as (ast : Ast.t) =
   | As _ -> reject_as ~written_as
   | _ -> fail_expected ~written_as ~expected:"a table name" ast
 
+(* The attribute that [create]'s [generate:] arguments name, or [None] if there
+   are none. A new table's attributes have no qualifier to use yet, so only a
+   bare name will do. *)
+let lower_generated_attribute (arguments : Ast.argument list) =
+  match arguments with
+  | [] -> None
+  | [ { value = Name attribute_name; _ } ] -> Some attribute_name
+  | [ _ ] -> failwith "create: expected an attribute name after `generate:`"
+  | _ -> failwith "create: only one attribute can be generated"
+
 (* The expression [ast] means in an expression position, such as [restrict]'s
    predicate. A bare name is an attribute here, not a table, while the
    argument of [exists] or [only] is a relation. [written_as] names the function
@@ -488,13 +498,22 @@ and lower_insert (arguments : Ast.argument list) : Plan.Logical.t =
 (* A create from a relation or a relation type. Typecheck works out the new
    table's type from either, so lowering doesn't tell them apart. Fails on a
    built-in name, which a table would be unreachable under. *)
-and lower_create arguments : Plan.Logical.t =
-  let source, target = two_arguments ~written_as:"create" arguments in
+and lower_create (arguments : Ast.argument list) : Plan.Logical.t =
+  let generate_arguments, other_arguments =
+    List.partition
+      (fun (argument : Ast.argument) -> argument.label = Some "generate")
+      arguments
+  in
+  let source, target = two_arguments ~written_as:"create" other_arguments in
   let table_name = lower_table_name ~written_as:"create" target in
   if List.mem table_name built_in_names then
     failwith (Printf.sprintf "create: %S is a built-in name" table_name);
   Create_table
-    { table_name; source = lower_relation ~written_as:"create" source }
+    {
+      table_name;
+      source = lower_relation ~written_as:"create" source;
+      generated_attribute = lower_generated_attribute generate_arguments;
+    }
 
 and lower_drop arguments : Plan.Logical.t =
   let target = one_argument ~written_as:"drop" arguments in

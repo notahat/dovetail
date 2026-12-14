@@ -314,7 +314,11 @@ let test_drop_table_requires_write_access () =
 let test_create_table_from_a_type_requires_write_access () =
   let plan : Logical.t =
     Create_table
-      { table_name = "users"; source = Relation_type_literal users_kind }
+      {
+        generated_attribute = None;
+        table_name = "users";
+        source = Relation_type_literal users_kind;
+      }
   in
   Alcotest.(check bool)
     "Create_table from a type requires Write access" true
@@ -324,6 +328,7 @@ let test_create_table_from_a_relation_requires_write_access () =
   let plan : Logical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "users";
         source = Scan { table_name = "other"; written_as = "scan" };
       }
@@ -350,7 +355,11 @@ let test_drop_table_renders_with_table_name () =
 let test_create_table_renders_a_type_source_indented () =
   let plan : Logical.t =
     Create_table
-      { table_name = "users"; source = Relation_type_literal users_kind }
+      {
+        generated_attribute = None;
+        table_name = "users";
+        source = Relation_type_literal users_kind;
+      }
   in
   Alcotest.(check string)
     "Create_table prints header with its type source indented one level"
@@ -361,6 +370,7 @@ let test_create_table_renders_a_relation_source_indented () =
   let plan : Logical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "users";
         source =
           Relation_literal
@@ -428,6 +438,20 @@ let test_type_literals_render_their_attributes () =
     "row type" "Row_type_literal(attributes=id, name)\n"
     (format_to_string row_type_literal)
 
+let test_format_create_table_with_a_generated_attribute () =
+  let plan : Logical.t =
+    Create_table
+      {
+        table_name = "users";
+        source = Relation_type_literal { row_kind = []; refinements = [] };
+        generated_attribute = Some "id";
+      }
+  in
+  Alcotest.(check string)
+    "the header names the attribute"
+    "Create_table(users, generated=id)\n  Relation_type_literal(attributes=)\n"
+    (format_to_string plan)
+
 let () =
   Alcotest.run "logical"
     [
@@ -491,6 +515,8 @@ let () =
             `Quick test_requalify_renders_header_with_indented_input;
           Alcotest.test_case "Drop_table renders with table name" `Quick
             test_drop_table_renders_with_table_name;
+          Alcotest.test_case "Create_table names its generated attribute" `Quick
+            test_format_create_table_with_a_generated_attribute;
           Alcotest.test_case "Create_table renders a type source indented"
             `Quick test_create_table_renders_a_type_source_indented;
           Alcotest.test_case "Create_table renders a relation source indented"

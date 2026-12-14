@@ -20,8 +20,9 @@ val evaluate :
   'a
 (** [evaluate ~eval context ~table_name ~source continue] evaluates [source] and
     writes its rows into [table_name], handing [continue] a relation of those
-    rows, in the table's attribute order and with the table's kind. A key
-    collision raises [Failure] with the prefix [insert: into "<table_name>"],
-    worded as {!Row_writer.write_source_rows_into_table} says. Multi-row inserts
-    commit all-or-nothing: a raise aborts the in-flight write transaction,
-    discarding earlier writes. *)
+    rows, in the table's attribute order and with the table's kind, so it holds
+    any values the table generated. A key collision raises [Failure] with the
+    prefix [insert: into "<table_name>"], worded as
+    {!Row_writer.write_source_rows_into_table} says. Multi-row inserts commit
+    all-or-nothing: a raise aborts the in-flight write transaction, discarding
+    earlier writes. *)

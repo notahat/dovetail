@@ -15,7 +15,11 @@ type t =
   | Type_of of { input : t }
   | Expression of t Expression.t
   | Drop_table of { table_name : string }
-  | Create_table of { table_name : string; source : t }
+  | Create_table of {
+      table_name : string;
+      source : t;
+      generated_attribute : string option;
+    }
   | Row_literal of {
       attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
@@ -112,8 +116,11 @@ let rec format_at formatter indent plan =
         (attribute_names row_kind)
   | Drop_table { table_name } ->
       Format.fprintf formatter "%sDrop_table(%s)@\n" prefix table_name
-  | Create_table { table_name; source } ->
-      Format.fprintf formatter "%sCreate_table(%s)@\n" prefix table_name;
+  | Create_table { table_name; source; generated_attribute } ->
+      Format.fprintf formatter "%sCreate_table(%s%s)@\n" prefix table_name
+        (match generated_attribute with
+        | None -> ""
+        | Some attribute_name -> ", generated=" ^ attribute_name);
       format_at formatter (indent + 1) source
   | Tables -> Format.fprintf formatter "%sTables@\n" prefix
 

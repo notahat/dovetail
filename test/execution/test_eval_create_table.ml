@@ -68,7 +68,11 @@ let test_creates_an_empty_table_from_a_type () =
   with_fixture_environment @@ fun environment ->
   check_creates ~table_name:"widgets" environment
     (Create_table
-       { table_name = "widgets"; source = Relation_type_literal widgets_kind });
+       {
+         generated_attribute = None;
+         table_name = "widgets";
+         source = Relation_type_literal widgets_kind;
+       });
   Alcotest.(check int)
     "stored kind has two attributes" 2
     (List.length (stored_kind environment ~table_name:"widgets").row_kind);
@@ -81,6 +85,7 @@ let test_creates_a_table_from_the_type_of_a_table () =
   check_creates ~table_name:"users_shape" environment
     (Create_table
        {
+         generated_attribute = None;
          table_name = "users_shape";
          source = Type_of { input = Full_scan { table_name = "users" } };
        });
@@ -96,7 +101,12 @@ let test_creates_a_table_from_the_type_of_a_table () =
 let test_seeds_a_table_from_a_relation () =
   with_fixture_environment @@ fun environment ->
   check_creates ~table_name:"widgets" environment
-    (Create_table { table_name = "widgets"; source = widgets_literal_source });
+    (Create_table
+       {
+         generated_attribute = None;
+         table_name = "widgets";
+         source = widgets_literal_source;
+       });
   Alcotest.(check (list (option string)))
     "every stored attribute is qualified by the new table name"
     [ Some "widgets"; Some "widgets" ]
@@ -115,6 +125,7 @@ let test_seeds_a_table_from_a_qualified_scan () =
   check_creates ~table_name:"users_copy" environment
     (Create_table
        {
+         generated_attribute = None;
          table_name = "users_copy";
          source = Full_scan { table_name = "users" };
        });
@@ -150,6 +161,7 @@ let test_reads_its_source_before_creating_the_table () =
   check_creates ~table_name:"snapshot" environment
     (Create_table
        {
+         generated_attribute = None;
          table_name = "snapshot";
          source =
            Filter

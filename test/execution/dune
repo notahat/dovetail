@@ -20,6 +20,7 @@
   test_eval_tables
   test_eval_type_literal
   test_subquery_values
+  test_uuid_generator
   test_work_counts)
  (libraries
   alcotest
@@ -27,4 +28,5 @@
   dovetail.storage
   dovetail.plan
   dovetail.execution
-  test_helpers))
+  test_helpers
+  uuidm))

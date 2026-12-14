@@ -64,7 +64,8 @@ The DAG lines up with the pattern:
   `surface_ra`, `surface_sql`. Strings and values in, values out. This is where the logic —
   and the bulk of the unit tests — lives.
 - **Effectful edge:** `storage` (LMDB reads/writes), `execution` (runs plans
-  against live cursors).
+  against live cursors, and reads the clock and random numbers to generate
+  UUIDs).
 - **Imperative shell:** `frontend`, `bin` — argument parsing, the REPL loop,
   transaction scoping, rendering.
 

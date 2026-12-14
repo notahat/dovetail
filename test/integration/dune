@@ -5,6 +5,7 @@
   test_insert_in_a_query
   test_uuids
   test_uuid_keys
+  test_generated_keys
   test_dovetail
   test_documentation
   test_doctest)
@@ -16,7 +17,8 @@
   dovetail.surface_ra
   dovetail.execution
   dovetail.frontend
-  test_helpers)
+  test_helpers
+  uuidm)
  (deps
   ../../bin/main.exe
   (glob_files ../../*.md)

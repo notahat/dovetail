@@ -512,11 +512,54 @@ let test_lowers_create_to_a_create_table () =
   Alcotest.check logical_testable "create(users, archive)"
     (Create_table
        {
+         generated_attribute = None;
          table_name = "archive";
          source = Scan { table_name = "users"; written_as = "scan" };
        })
     (Lower.lower
        (call "create" [ positional users; positional (Name "archive") ]))
+
+let generate value : Ast.argument = { label = Some "generate"; value }
+
+let test_lowers_create_with_a_generated_attribute () =
+  Alcotest.check logical_testable "create(users, archive, generate: id)"
+    (Create_table
+       {
+         table_name = "archive";
+         source = Scan { table_name = "users"; written_as = "scan" };
+         generated_attribute = Some "id";
+       })
+    (Lower.lower
+       (call "create"
+          [
+            positional users; positional (Name "archive"); generate (Name "id");
+          ]))
+
+let test_rejects_create_generating_something_other_than_a_name () =
+  check_lowering_fails "a qualified name"
+    "create: expected an attribute name after `generate:`"
+    (call "create"
+       [
+         positional users;
+         positional (Name "archive");
+         generate (Qualified_name { qualifier = "users"; name = "id" });
+       ])
+
+let test_rejects_create_generating_two_attributes () =
+  check_lowering_fails "two" "create: only one attribute can be generated"
+    (call "create"
+       [
+         positional users;
+         positional (Name "archive");
+         generate (Name "id");
+         generate (Name "name");
+       ])
+
+let test_rejects_create_with_another_label () =
+  check_lowering_fails "another label"
+    "create: unexpected named argument \"into\""
+    (call "create"
+       [ positional users; { label = Some "into"; value = Name "archive" } ])
 
 let test_rejects_create_with_a_relation_for_a_name () =
   check_lowering_fails "relation target"
@@ -1068,6 +1111,15 @@ let () =
         [
           Alcotest.test_case "lowers create to a create table" `Quick
             test_lowers_create_to_a_create_table;
+          Alcotest.test_case "lowers create with a generated attribute" `Quick
+            test_lowers_create_with_a_generated_attribute;
+          Alcotest.test_case
+            "rejects create generating something other than a name" `Quick
+            test_rejects_create_generating_something_other_than_a_name;
+          Alcotest.test_case "rejects create generating two attributes" `Quick
+            test_rejects_create_generating_two_attributes;
+          Alcotest.test_case "rejects create with another label" `Quick
+            test_rejects_create_with_another_label;
           Alcotest.test_case "rejects create with a relation for a name" `Quick
             test_rejects_create_with_a_relation_for_a_name;
           Alcotest.test_case "rejects create with a built-in name" `Quick

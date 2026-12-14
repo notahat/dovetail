@@ -480,8 +480,13 @@ let rec translate ~find_table_kind (plan : Logical.t) : Physical.t =
   | Relation_type_literal kind -> Relation_type_literal kind
   | Row_type_literal row_kind -> Row_type_literal row_kind
   | Drop_table { table_name } -> Drop_table { table_name }
-  | Create_table { table_name; source } ->
-      Create_table { table_name; source = translate ~find_table_kind source }
+  | Create_table { table_name; source; generated_attribute } ->
+      Create_table
+        {
+          table_name;
+          source = translate ~find_table_kind source;
+          generated_attribute;
+        }
   | Tables -> Tables
 
 (* [predicate] with its subqueries translated, each marked with how often it

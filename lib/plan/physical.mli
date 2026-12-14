@@ -8,15 +8,20 @@
 open Dovetail_core
 
 type t =
-  | Create_table of { table_name : string; source : t }
-      (** [Create_table { table_name; source }] creates a table named
-          [table_name], in the active write transaction: registers its kind in
-          the catalog and provisions its storage subDB. [source] yields a
-          relation type, giving an empty table of that type, or a relation,
-          giving a table of its type seeded with its rows. Typecheck has already
-          checked the type's shape, key included. {!relation_kind_of} on the
-          node reports a one-row [(created : string)] result -- the source's
-          kind is not the node's result kind. *)
+  | Create_table of {
+      table_name : string;
+      source : t;
+      generated_attribute : string option;
+    }
+      (** [Create_table { table_name; source; generated_attribute }] creates a
+          table named [table_name], in the active write transaction: registers
+          its declaration, which is its kind and [generated_attribute], in the
+          catalog and provisions its storage subDB. [source] yields a relation
+          type, giving an empty table of that type, or a relation, giving a
+          table of its type seeded with its rows. Typecheck has already checked
+          the type's shape, key included, and the generated attribute.
+          {!relation_kind_of} on the node reports a one-row [(created : string)]
+          result -- the source's kind is not the node's result kind. *)
   | Cross_product of { left : t; right : t }
       (** [Cross_product { left; right }] yields every (left, right) row pair,
           executed as a nested loop with the right side materialised once. The

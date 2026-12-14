@@ -30,6 +30,8 @@ the database and through each operator.
   values as it reads them.
 - **`Table_access`** and **`Row_writer`**: reading and writing a table's rows
   through `storage`.
+- **`Uuid_generator`**: makes the UUIDs a table generates for new rows, from
+  the clock and random numbers.
 - **`Eval_context`** and **`Work_counts`**: the state shared by one run of a
   plan, including counts of rows scanned, key lookups and row pairs, which
   tests use to check that a query used a key lookup or a join operator.

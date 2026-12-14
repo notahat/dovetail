@@ -310,7 +310,11 @@ let test_drop_table_renders_with_table_name () =
 let test_create_table_renders_a_type_source_indented () =
   let plan : Physical.t =
     Create_table
-      { table_name = "users"; source = Relation_type_literal users_kind }
+      {
+        generated_attribute = None;
+        table_name = "users";
+        source = Relation_type_literal users_kind;
+      }
   in
   Alcotest.(check string)
     "Create_table prints header with its type source indented one level"
@@ -319,7 +323,12 @@ let test_create_table_renders_a_type_source_indented () =
 
 let test_create_table_renders_a_relation_source_indented () =
   let plan : Physical.t =
-    Create_table { table_name = "users"; source = users_full_scan }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "users";
+        source = users_full_scan;
+      }
   in
   Alcotest.(check string)
     "Create_table prints header with its relation source indented one level"
@@ -342,6 +351,20 @@ let test_nested_indentation_compounds () =
     \  Cross_product\n\
     \    Full_scan(users)\n\
     \    Full_scan(orders)\n"
+    (format_to_string plan)
+
+let test_format_create_table_with_a_generated_attribute () =
+  let plan : Physical.t =
+    Create_table
+      {
+        table_name = "users";
+        source = Relation_type_literal { row_kind = []; refinements = [] };
+        generated_attribute = Some "id";
+      }
+  in
+  Alcotest.(check string)
+    "the header names the attribute"
+    "Create_table(users, generated=id)\n  Relation_type_literal(attributes=)\n"
     (format_to_string plan)
 
 let () =
@@ -396,6 +419,8 @@ let () =
             test_nested_indentation_compounds;
           Alcotest.test_case "Drop_table renders with table name" `Quick
             test_drop_table_renders_with_table_name;
+          Alcotest.test_case "Create_table names its generated attribute" `Quick
+            test_format_create_table_with_a_generated_attribute;
           Alcotest.test_case "Create_table renders a type source indented"
             `Quick test_create_table_renders_a_type_source_indented;
           Alcotest.test_case "Create_table renders a relation source indented"

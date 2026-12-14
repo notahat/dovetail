@@ -63,6 +63,39 @@ let schema_of_kinds kinds : Schema.t =
         kinds;
   }
 
+let uuid_length = 36
+
+let rec find_uuids ?(from = 0) text =
+  if from + uuid_length > String.length text then []
+  else
+    match Uuidm.of_string ~pos:from text with
+    | Some uuid -> uuid :: find_uuids ~from:(from + uuid_length) text
+    | None -> find_uuids ~from:(from + 1) text
+
+let number_uuids text =
+  let distinct_uuids =
+    List.fold_left
+      (fun distinct uuid ->
+        if List.mem uuid distinct then distinct else distinct @ [ uuid ])
+      [] (find_uuids text)
+  in
+  let buffer = Buffer.create (String.length text) in
+  let rec copy position =
+    if position < String.length text then
+      match Uuidm.of_string ~pos:position text with
+      | Some uuid ->
+          let index =
+            Option.get (List.find_index (( = ) uuid) distinct_uuids)
+          in
+          Buffer.add_string buffer (Printf.sprintf "<uuid %d>" (index + 1));
+          copy (position + uuid_length)
+      | None ->
+          Buffer.add_char buffer text.[position];
+          copy (position + 1)
+  in
+  copy 0;
+  Buffer.contents buffer
+
 let with_captured_formatter write_to_formatter =
   let buffer = Buffer.create 512 in
   let formatter = Format.formatter_of_buffer buffer in

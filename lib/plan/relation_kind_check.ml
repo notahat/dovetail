@@ -132,6 +132,7 @@ let check_key_storable ~table_name (kind : Relation.kind) :
           };
       ]
 
+(* Errors in the kind of a new table, as [check_new_table] lists them. *)
 let check_new_table_kind ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
   let references = List.map Row.reference_of_attribute kind.row_kind in
@@ -180,3 +181,33 @@ let check_new_table_kind ~table_name (kind : Relation.kind) :
   no_attributes_errors @ repeated_attribute_errors @ no_key_errors
   @ key_unknown_errors @ key_duplicate_errors
   @ check_key_storable ~table_name kind
+
+(* Check that the attribute a new table is to generate, if any, is one of
+   [row_kind]'s, of a kind that can be generated. A table's attributes never
+   share a bare name, so that's enough to find it by. *)
+let check_generated_attribute ~table_name ~generated_attribute
+    (row_kind : Row.kind) : Typecheck_error.t list =
+  match generated_attribute with
+  | None -> []
+  | Some attribute_name -> (
+      match
+        List.find_opt
+          (fun (attribute : Row.attribute) -> attribute.name = attribute_name)
+          row_kind
+      with
+      | None ->
+          [
+            Create_table_unknown_generated_attribute
+              { table_name; attribute_name };
+          ]
+      | Some { kind = Uuid; _ } -> []
+      | Some { kind = Int64 | String | Bool | Optional _; _ } ->
+          [
+            Create_table_unsupported_generated_kind
+              { table_name; attribute_name };
+          ])
+
+let check_new_table ~table_name
+    ({ kind; generated_attribute } : Table_declaration.t) =
+  check_new_table_kind ~table_name kind
+  @ check_generated_attribute ~table_name ~generated_attribute kind.row_kind

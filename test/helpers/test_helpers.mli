@@ -58,6 +58,16 @@ val with_empty_read_transaction :
     For plans that don't read storage but still need a transaction to run in; a
     test notices if such a plan starts touching tables. *)
 
+val find_uuids : ?from:int -> string -> Uuidm.t list
+(** [find_uuids text] is every UUID written in [text], in order, repeats
+    included. [from] is the position to start at, the beginning by default. *)
+
+val number_uuids : string -> string
+(** [number_uuids text] is [text] with each UUID replaced by [<uuid 1>],
+    [<uuid 2>] and so on, in the order they first appear. A repeated UUID gets
+    the same number, so two texts whose generated UUIDs differ come out the same
+    if they use them in the same way. *)
+
 val plain_declaration : Relation.kind -> Table_declaration.t
 (** [plain_declaration kind] declares a table of [kind] with no settings of its
     own. *)

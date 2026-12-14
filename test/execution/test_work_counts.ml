@@ -139,6 +139,7 @@ let test_write_counts_its_source_but_not_key_checks () =
       Eval.eval_write ~work_counts environment transaction
         (Create_table
            {
+             generated_attribute = None;
              table_name = "users_copy";
              source = Full_scan { table_name = "users" };
            })

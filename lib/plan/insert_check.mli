@@ -2,9 +2,10 @@
 
     An insert writes its source's rows into a stored table, matching attributes
     by bare name, qualifiers ignored. These checks find the target table in the
-    schema and compare the source's attributes against it. Checking the source
-    sub-plan for errors of its own, and that it yields a relation or a row at
-    all, is the walker's job in {!Typecheck}. *)
+    schema and compare the source's attributes against it. The source may leave
+    out the attribute the table generates, if any. Checking the source sub-plan
+    for errors of its own, and that it yields a relation or a row at all, is the
+    walker's job in {!Typecheck}. *)
 
 open Dovetail_core
 

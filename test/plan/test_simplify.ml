@@ -480,7 +480,8 @@ let test_simplifies_the_sources_of_writes () =
   check_simplifies_inside "insert" (fun source ->
       Insert { table_name = "archive"; source });
   check_simplifies_inside "create" (fun source ->
-      Create_table { table_name = "archive"; source })
+      Create_table
+        { generated_attribute = None; table_name = "archive"; source })
 
 let test_simplifies_subqueries_in_a_restrict () =
   let orders : Logical.t =

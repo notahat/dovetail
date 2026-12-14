@@ -1,7 +1,11 @@
 open Dovetail_core
 
 type t =
-  | Create_table of { table_name : string; source : t }
+  | Create_table of {
+      table_name : string;
+      source : t;
+      generated_attribute : string option;
+    }
   | Cross_product of { left : t; right : t }
   | Drop_table of { table_name : string }
   | Expression of expression
@@ -56,8 +60,11 @@ let attribute_names (row_kind : Row.kind) =
 let rec format_at formatter indent plan =
   let prefix = String.make (indent * 2) ' ' in
   match plan with
-  | Create_table { table_name; source } ->
-      Format.fprintf formatter "%sCreate_table(%s)@\n" prefix table_name;
+  | Create_table { table_name; source; generated_attribute } ->
+      Format.fprintf formatter "%sCreate_table(%s%s)@\n" prefix table_name
+        (match generated_attribute with
+        | None -> ""
+        | Some attribute_name -> ", generated=" ^ attribute_name);
       format_at formatter (indent + 1) source
   | Cross_product { left; right } ->
       Format.fprintf formatter "%sCross_product@\n" prefix;

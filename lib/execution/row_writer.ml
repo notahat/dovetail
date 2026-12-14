@@ -7,34 +7,38 @@ let read_every_row (source_relation : _ Relation.t) =
     value = List.to_seq (List.of_seq source_relation.value);
   }
 
-(* For each target attribute, find the position in [source_row_kind] of the
-   attribute with the same bare name, which supplies its value.
-   [Plan.Typecheck] rejects an insert whose source is missing a target
-   attribute or repeats a bare name, so the missing arm is an
-   upstream-invariant violation by the time this helper runs. *)
-let build_source_to_target_position_map ~source_row_kind
-    ~(target_kind : Relation.kind) =
+(* Where an attribute of a row being written gets its value. *)
+type value_source =
+  | Source_position of int (* From this position in the source row. *)
+  | Generated (* The target table generates it. *)
+
+(* Where each target attribute gets its value, in target order: from the
+   attribute of [source_row_kind] with the same bare name or, when there is
+   none, from the table. *)
+let find_value_sources ~source_row_kind (target : Table_declaration.t) =
   List.map
     (fun (target_attribute : Row.attribute) ->
       match
         Row.find_attribute source_row_kind
           { qualifier = None; name = target_attribute.name }
       with
-      | Ok (position, _source_attribute) -> position
-      (* Typecheck has rejected an Insert whose source is missing a target
-         attribute before Eval runs. *)
+      | Ok (position, _source_attribute) -> Source_position position
+      | Error _ when target.generated_attribute = Some target_attribute.name ->
+          Generated
+      (* Typecheck has rejected a source that repeats a bare name, or is
+         missing an attribute the table doesn't generate. *)
       | Error _ -> assert false)
-    target_kind.row_kind
+    target.kind.row_kind
 
-(* Reorder [source_row] into a row matching [target_kind]'s attribute order,
-   by indexing through [position_map]. The map has one entry per target
-   attribute, in target order, giving the source position for that
-   attribute's value. *)
-let project_to_target_order ~position_map source_row =
+(* The row to write for [source_row], with a value from each of
+   [value_sources]. Each call generates new values. *)
+let build_target_row ~value_sources source_row =
   Array.of_list
     (List.map
-       (fun source_position -> source_row.(source_position))
-       position_map)
+       (function
+         | Source_position position -> source_row.(position)
+         | Generated -> Scalar.Uuid (Uuid_generator.generate ()))
+       value_sources)
 
 (* Extract a human-readable string for the key value of a row already
    projected to [target_kind]'s attribute order. Used only to build the
@@ -46,11 +50,11 @@ let key_value_text (target_kind : Relation.kind) target_row =
      [Row_codec] refuses to create a table without a single-attribute key. *)
   | _ -> assert false
 
-(* Put one source row into target order, insert it, failing on a key collision,
-   and return it as written. *)
-let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
+(* Build the target row for one source row, insert it, failing on a key
+   collision, and return it as written. *)
+let write_one_row ~error_prefix ~target_table ~write_transaction ~value_sources
     source_row =
-  let target_row = project_to_target_order ~position_map source_row in
+  let target_row = build_target_row ~value_sources source_row in
   match Storage.Table.insert target_table write_transaction target_row with
   | Ok () -> target_row
   | Error `Duplicate_key ->
@@ -58,22 +62,21 @@ let write_one_row ~error_prefix ~target_table ~write_transaction ~position_map
         (Printf.sprintf "%s: row with key %s already exists" error_prefix
            (key_value_text (Storage.Table.kind target_table) target_row))
 
-(* Write [source_relation]'s rows into [target_table]. Builds the
-   source-to-target position map once, matching attributes by bare name, then
-   puts each source row through [write_one_row]. Returns the rows written, in
-   source order. [error_prefix] is the already-formatted operator-named prefix
+(* Write [source_relation]'s rows into [target_table]. Works out
+   once where each attribute's value comes from, then puts each source row
+   through [write_one_row]. Returns the rows written, in source order.
+   [error_prefix] is the already-formatted operator-named prefix
    (e.g. [insert: into "orders"]) the caller supplies; it appears in every
    user-facing error this helper or its callees raise. *)
 let write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
     ~(source_relation : _ Relation.t) =
-  let position_map =
-    build_source_to_target_position_map
-      ~source_row_kind:source_relation.kind.row_kind
-      ~target_kind:(Storage.Table.kind target_table)
+  let value_sources =
+    find_value_sources ~source_row_kind:source_relation.kind.row_kind
+      (Storage.Table.declaration target_table)
   in
   (* [List.of_seq] runs every write before this returns, in source order. *)
   List.of_seq
     (Seq.map
        (write_one_row ~error_prefix ~target_table ~write_transaction
-          ~position_map)
+          ~value_sources)
        source_relation.value)

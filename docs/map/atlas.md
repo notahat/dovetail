@@ -103,7 +103,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Typecheck errors and their text | `Typecheck.error` and `Typecheck.render`, which callers use; defined in `Typecheck_error` (`plan/typecheck_error.mli`) |
 | An error's prefix naming what the user wrote | `written_as` on `Logical` operators, set by each surface's lowering |
 | Insert shape checks | `Insert_check.check` (`plan/insert_check.mli`) |
-| Relation-literal cells and key; a new table's kind | `Relation_kind_check` (`plan/relation_kind_check.mli`) |
+| Relation-literal cells and key; a new table's kind and generated attribute | `Relation_kind_check` (`plan/relation_kind_check.mli`) |
 | SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.mli`) |
 | Static kind of a logical plan | `Plan_kind.term_kind_of`, `Plan_kind.relation_kind_of`, `Plan_kind.rung_of` (`plan/plan_kind.mli`) |
 | Static kind of a physical plan | `Plan.Physical.relation_kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |
@@ -120,6 +120,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | A stored table: find, scan, key lookup, create, insert, drop | `Storage.Table` (`storage/table.mli`) |
 | Schema snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
 | Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.mli`; nothing outside `Table` touches them |
+| Generating a value an insert leaves out | `Row_writer` fills it in; `Uuid_generator` (`execution/uuid_generator.mli`) makes it |
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with key k already exists` |
 | Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key`, `encode_uuid_key` (`storage/encoding.mli`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |

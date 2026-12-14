@@ -19,23 +19,27 @@ let check_repeated_attributes ~table_name ~(source_row_kind : Row.kind) :
       Insert_repeated_attribute { table_name; attribute_name })
     (Row.repeated_bare_names source_row_kind)
 
-(* Check that [source_row_kind]'s bare names are a permutation of
-   [target_kind]'s. Emits a single [Insert_attribute_mismatch] carrying both
+(* Check that [source_row_kind]'s bare names are a permutation of the
+   target's, except that it may leave out the attribute the target
+   generates. Emits a single [Insert_attribute_mismatch] carrying both
    halves of the symmetric difference, so the renderer can produce one
    combined message rather than splitting the report into two passes. *)
-let check_attributes ~table_name ~(target_kind : Relation.kind)
+let check_attributes ~table_name ~(target : Table_declaration.t)
     ~(source_row_kind : Row.kind) : Typecheck_error.t list =
   let target_attribute_names =
     List.map
       (fun (attribute : Row.attribute) -> attribute.name)
-      target_kind.row_kind
+      target.kind.row_kind
   in
   let source_attribute_names =
     List.map (fun (attribute : Row.attribute) -> attribute.name) source_row_kind
   in
-  let missing, extra =
+  let absent, extra =
     symmetric_difference ~expected:target_attribute_names
       ~actual:source_attribute_names
+  in
+  let missing =
+    List.filter (fun name -> target.generated_attribute <> Some name) absent
   in
   if missing = [] && extra = [] then []
   else [ Insert_attribute_mismatch { table_name; missing; extra } ]
@@ -85,29 +89,29 @@ let check_value_kinds ~table_name ~(target_kind : Relation.kind)
         supplied)
     supplied
 
-(* Errors from matching [source_row_kind] against [target_kind] by bare
-   name, qualifiers ignored: repeated bare names first, then the attribute set,
+(* Errors from matching [source_row_kind] against [target]'s row kind by
+   bare name, qualifiers ignored: repeated bare names first, then the attribute set,
    then per-attribute kinds. Each check runs only when the one before it
    passed, since comparing mismatched names produces noise. *)
-let check_source_attributes ~table_name ~target_kind ~source_row_kind ~supplied
-    =
+let check_source_attributes ~table_name ~(target : Table_declaration.t)
+    ~source_row_kind ~supplied =
   let repeated_errors =
     check_repeated_attributes ~table_name ~source_row_kind
   in
   if repeated_errors <> [] then repeated_errors
   else
     let attribute_errors =
-      check_attributes ~table_name ~target_kind ~source_row_kind
+      check_attributes ~table_name ~target ~source_row_kind
     in
     if attribute_errors <> [] then attribute_errors
-    else check_value_kinds ~table_name ~target_kind supplied
+    else check_value_kinds ~table_name ~target_kind:target.kind supplied
 
 let check ~(schema : Schema.t) ~table_name ~(source : Logical.t)
     ~is_source_clean : Typecheck_error.t list =
-  match Schema.find_kind schema table_name with
+  match Schema.find_declaration schema table_name with
   | None -> [ Insert_unknown_table { table_name } ]
   | Some _ when not is_source_clean -> []
-  | Some target_kind -> (
+  | Some target -> (
       let check_source_row_kind (source_row_kind : Row.kind) =
         let supplied =
           match source with
@@ -122,8 +126,7 @@ let check ~(schema : Schema.t) ~table_name ~(source : Logical.t)
                   (attribute.name, Values_of_kind attribute.kind))
                 source_row_kind
         in
-        check_source_attributes ~table_name ~target_kind ~source_row_kind
-          ~supplied
+        check_source_attributes ~table_name ~target ~source_row_kind ~supplied
       in
       match Plan_kind.term_kind_of ~schema source with
       | Relation source_kind -> check_source_row_kind source_kind.row_kind

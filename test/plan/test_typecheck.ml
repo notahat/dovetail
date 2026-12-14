@@ -295,7 +295,11 @@ let test_create_of_existing_table_reports_structured_error () =
   in
   let plan : Logical.t =
     Create_table
-      { table_name = "orders"; source = Relation_type_literal new_table_kind }
+      {
+        generated_attribute = None;
+        table_name = "orders";
+        source = Relation_type_literal new_table_kind;
+      }
   in
   let expected : Typecheck.error list =
     [ Create_table_already_exists { table_name = "orders" } ]
@@ -864,7 +868,11 @@ let test_drop_table_used_elsewhere_renders_with_drop_prefix () =
 let test_a_query_can't_create_a_table_twice () =
   let create_widgets : Logical.t =
     Create_table
-      { table_name = "widgets"; source = Relation_type_literal orders_kind }
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal orders_kind;
+      }
   in
   Alcotest.(check error_list_testable)
     "created on both sides"
@@ -874,7 +882,12 @@ let test_a_query_can't_create_a_table_twice () =
 
 let test_a_query_can_create_two_tables () =
   let create table_name : Logical.t =
-    Create_table { table_name; source = Relation_type_literal orders_kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name;
+        source = Relation_type_literal orders_kind;
+      }
   in
   Alcotest.(check error_list_testable)
     "two different tables" []
@@ -2169,7 +2182,12 @@ let test_join_over_row_input_reports_only_the_cross_product_error () =
 
 let test_create_table_seeded_from_row_input_reports_structured_error () =
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = id_row_literal }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = id_row_literal;
+      }
   in
   let expected : Typecheck.error list =
     [ Create_table_source_wrong_rung { table_name = "widgets"; actual = Row } ]
@@ -2192,7 +2210,9 @@ let test_create_table_seeded_checks_the_source's_type () =
         rows = [ [ Scalar.Int64 1L ] ];
       }
   in
-  let plan : Logical.t = Create_table { table_name = "widgets"; source } in
+  let plan : Logical.t =
+    Create_table { generated_attribute = None; table_name = "widgets"; source }
+  in
   let expected : Typecheck.error list =
     [ Create_table_no_key { table_name = "widgets" } ]
   in
@@ -2206,6 +2226,7 @@ let test_create_table_seeded_skips_type_checks_when_the_source_has_errors () =
   let plan : Logical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "widgets";
         source = Scan { table_name = "ghost"; written_as = "scan" };
       }
@@ -2223,6 +2244,7 @@ let test_create_table_from_a_row_type_reports_a_row_type_source () =
   let plan : Logical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "widgets";
         source =
           Row_type_literal [ { name = "id"; kind = Int64; qualifier = None } ];
@@ -2263,7 +2285,9 @@ let test_create_table_from_a_qualified_source_matches_bare_names () =
         rows = [];
       }
   in
-  let plan : Logical.t = Create_table { table_name = "widgets"; source } in
+  let plan : Logical.t =
+    Create_table { generated_attribute = None; table_name = "widgets"; source }
+  in
   let expected : Typecheck.error list =
     [
       Create_table_repeated_attribute
@@ -2797,7 +2821,12 @@ let test_create_table_empty_with_no_attributes_reports_structured_error () =
     { row_kind = []; refinements = [ Key [ row_attribute_reference "id" ] ] }
   in
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal kind;
+      }
   in
   let expected : Typecheck.error list =
     [ Create_table_no_attributes { table_name = "widgets" } ]
@@ -2829,7 +2858,12 @@ let test_create_table_empty_with_duplicate_attribute_reports_structured_error ()
     }
   in
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal kind;
+      }
   in
   let expected : Typecheck.error list =
     [
@@ -2862,7 +2896,12 @@ let test_create_table_empty_with_empty_key_reports_structured_error () =
     }
   in
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal kind;
+      }
   in
   let expected : Typecheck.error list =
     [ Create_table_no_key { table_name = "widgets" } ]
@@ -2891,7 +2930,12 @@ let test_create_table_empty_with_unknown_key_attribute_reports_structured_error
     }
   in
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal kind;
+      }
   in
   let expected : Typecheck.error list =
     [
@@ -2930,7 +2974,12 @@ let test_create_table_empty_with_duplicate_key_attribute_reports_structured_erro
     }
   in
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal kind;
+      }
   in
   let expected : Typecheck.error list =
     [
@@ -2957,7 +3006,12 @@ let test_create_table_empty_key_duplicate_attribute_renders_with_create_table_pr
 
 let typecheck_create_errors (kind : Relation.kind) =
   let plan : Logical.t =
-    Create_table { table_name = "widgets"; source = Relation_type_literal kind }
+    Create_table
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal kind;
+      }
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> []
@@ -3063,7 +3117,11 @@ let test_create_table_accepts_an_optional_attribute_outside_the_key () =
 let test_create_table_empty_with_well_formed_kind_passes () =
   let plan : Logical.t =
     Create_table
-      { table_name = "widgets"; source = Relation_type_literal widgets_kind }
+      {
+        generated_attribute = None;
+        table_name = "widgets";
+        source = Relation_type_literal widgets_kind;
+      }
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> ()

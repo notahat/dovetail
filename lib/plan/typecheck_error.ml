@@ -123,6 +123,14 @@ type t =
       table_name : string;
       attribute_name : string;
     }
+  | Create_table_unknown_generated_attribute of {
+      table_name : string;
+      attribute_name : string;
+    }
+  | Create_table_unsupported_generated_kind of {
+      table_name : string;
+      attribute_name : string;
+    }
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;
@@ -381,6 +389,12 @@ let render = function
         attribute_name
   | Create_table_repeated_key_attribute { table_name; attribute_name } ->
       Printf.sprintf "create: %S: key attribute %S appears twice" table_name
+        attribute_name
+  | Create_table_unknown_generated_attribute { table_name; attribute_name } ->
+      Printf.sprintf "create: %S: unknown attribute %S to generate" table_name
+        attribute_name
+  | Create_table_unsupported_generated_kind { table_name; attribute_name } ->
+      Printf.sprintf "create: %S: can't generate %S: it isn't a uuid" table_name
         attribute_name
   | Requalify_input_wrong_rung { qualifier; actual } ->
       Printf.sprintf "%s: expected a relation or row, got %s"

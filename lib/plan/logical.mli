@@ -100,15 +100,22 @@ type t =
           its storage. A leaf operator with no input. Reports [`Write] from
           {!required_access}. Yields a one-row relation whose one attribute,
           [dropped], holds [table_name]. *)
-  | Create_table of { table_name : string; source : t }
-      (** [Create_table { table_name; source }] creates a table named
-          [table_name]. [source] yields either a relation type, which creates an
-          empty table of that type, or a relation, which creates a table of its
-          type seeded with its rows in the same write transaction. Either way
-          typecheck works out and checks the new table's type before anything
-          runs. Reports [`Write] from {!required_access} (and recurses into
-          [source]'s access). Yields a one-row relation whose one attribute,
-          [created], holds [table_name]. *)
+  | Create_table of {
+      table_name : string;
+      source : t;
+      generated_attribute : string option;
+    }
+      (** [Create_table { table_name; source; generated_attribute }] creates a
+          table named [table_name]. [source] yields either a relation type,
+          which creates an empty table of that type, or a relation, which
+          creates a table of its type seeded with its rows in the same write
+          transaction. Either way typecheck works out and checks the new table's
+          type before anything runs. [generated_attribute] is the bare name of
+          the attribute the table will generate values for, if any, as
+          {!Table_declaration} describes. Reports [`Write] from
+          {!required_access} (and recurses into [source]'s access). Yields a
+          one-row relation whose one attribute, [created], holds [table_name].
+      *)
   | Row_literal of {
       attribute_values : (Row.attribute_reference * Scalar.value) list;
     }

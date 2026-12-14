@@ -154,8 +154,9 @@ let rec simplify ~schema (plan : Logical.t) : Logical.t =
       Requalify { input = simplify ~schema input; qualifier }
   | Type_of { input } -> Type_of { input = simplify ~schema input }
   | Expression expression -> Expression (simplify_subqueries expression)
-  | Create_table { table_name; source } ->
-      Create_table { table_name; source = simplify ~schema source }
+  | Create_table { table_name; source; generated_attribute } ->
+      Create_table
+        { table_name; source = simplify ~schema source; generated_attribute }
   | Scan _ | Relation_literal _ | Drop_table _ | Row_literal _
   | Relation_type_literal _ | Row_type_literal _ | Tables ->
       plan

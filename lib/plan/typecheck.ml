@@ -238,7 +238,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
       if Option.is_some (Schema.find_kind schema table_name) then []
       else [ Drop_table_unknown_table { table_name } ]
   | Type_of { input } -> collect_errors ~schema ~enclosing input
-  | Create_table { table_name; source } ->
+  | Create_table { table_name; source; generated_attribute } ->
       let source_errors = collect_errors ~schema ~enclosing source in
       let existing_table_errors =
         if Option.is_some (Schema.find_kind schema table_name) then
@@ -252,8 +252,8 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
         match Plan_kind.term_kind_of ~schema source with
         | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
-              Relation_kind_check.check_new_table_kind ~table_name
-                new_table_kind
+              Relation_kind_check.check_new_table ~table_name
+                { kind = new_table_kind; generated_attribute }
             else []
         | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
         | (Scalar _ | Row _ | Kind _) as source_kind ->
@@ -492,7 +492,7 @@ let rec find_table_uses (plan : Logical.t) =
   | Scan { table_name; _ } -> [ Read table_name ]
   | Insert { table_name; source } ->
       Insert_into table_name :: find_table_uses source
-  | Create_table { table_name; source } ->
+  | Create_table { table_name; source; _ } ->
       Create table_name :: find_table_uses source
   | Drop_table { table_name } -> [ Drop table_name ]
   | Restrict { input; predicate; _ } ->
@@ -534,7 +534,7 @@ let rec check_order_dependence ~schema ~elsewhere (plan : Logical.t) :
       if is_known table_name && List.mem (Read table_name) elsewhere then
         Insert_table_read_elsewhere { table_name } :: source_errors
       else source_errors
-  | Create_table { table_name; source } ->
+  | Create_table { table_name; source; _ } ->
       let source_errors =
         check_order_dependence ~schema
           ~elsewhere:(Create table_name :: elsewhere)

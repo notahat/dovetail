@@ -263,6 +263,7 @@ let test_create_table_from_a_type_returns_created_kind () =
   let plan : Physical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "users";
         source =
           Relation_type_literal
@@ -285,6 +286,7 @@ let test_create_table_returns_created_kind_not_source_kind () =
   let plan : Physical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "copy_of_users";
         source = Full_scan { table_name = "users" };
       }

@@ -341,6 +341,7 @@ let test_create_table_from_a_type_translates_through () =
   let logical : Logical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "users";
         source = Relation_type_literal users_kind_no_qualifier;
       }
@@ -352,6 +353,7 @@ let test_create_table_from_a_type_translates_through () =
     "Logical.Create_table from a type -> Physical.Create_table, same type"
     (Physical.Create_table
        {
+         generated_attribute = None;
          table_name = "users";
          source = Physical.Relation_type_literal users_kind_no_qualifier;
        })
@@ -361,6 +363,7 @@ let test_create_table_recurses_into_source () =
   let logical : Logical.t =
     Create_table
       {
+        generated_attribute = None;
         table_name = "copy_of_users";
         source = Scan { table_name = "users"; written_as = "scan" };
       }
@@ -372,6 +375,7 @@ let test_create_table_recurses_into_source () =
     "Logical.Create_table translates source via translate_relation"
     (Physical.Create_table
        {
+         generated_attribute = None;
          table_name = "copy_of_users";
          source = Physical.Full_scan { table_name = "users" };
        })

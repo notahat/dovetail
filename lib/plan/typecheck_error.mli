@@ -27,9 +27,9 @@ type t =
     }
       (** The source of an [Insert] has a different attribute set than the
           target table. [missing] names the target's attributes absent from the
-          source, in target row-order; [extra] names the source's attributes
-          absent from the target, in source row-order. At least one of the two
-          is non-empty. Renders as
+          source, in target row-order, leaving out one the table generates;
+          [extra] names the source's attributes absent from the target, in
+          source row-order. At least one of the two is non-empty. Renders as
           [insert: into "<table_name>": missing attribute(s): "a", "b"; unknown
            attribute(s): "c"], with either half left out when its list is empty.
       *)
@@ -336,6 +336,24 @@ type t =
           occurrence beyond the first. Renders as
           [create: "<table_name>": key attribute "<attribute_name>" appears
            twice]. *)
+  | Create_table_unknown_generated_attribute of {
+      table_name : string;
+      attribute_name : string;
+    }
+      (** The new table is to generate [attribute_name], which isn't one of its
+          attributes. Renders as
+          [create: "<table_name>": unknown attribute "<attribute_name>" to
+           generate]. *)
+  | Create_table_unsupported_generated_kind of {
+      table_name : string;
+      attribute_name : string;
+    }
+      (** The new table is to generate [attribute_name], which isn't a [Uuid],
+          but a table only knows how to generate a [Uuid]. An optional [Uuid]
+          doesn't count, so that leaving the attribute out only ever means one
+          thing. Renders as
+          [create: "<table_name>": can't generate "<attribute_name>": it isn't a
+           uuid]. *)
   | Requalify_input_wrong_rung of {
       qualifier : string;
       actual : Plan_kind.rung;

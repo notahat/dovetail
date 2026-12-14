@@ -211,14 +211,16 @@ keys, but not for secrets, and `Uuid_generator`'s overview should say so.
 
 1. **A table's setting can sit beside its type without spreading.** Only
    create, insert and the catalog should need the declaration. If other
-   operators start needing it, it's in the wrong place.
+   operators start needing it, it's in the wrong place. Step 4 held this up:
+   only those three use it.
 2. **Nothing else assumes a key is an `int64`.** Reading found the key
    lookup, the key lookup join, the key check and the row codec. A `_` arm
    could hide another, so step 2 tests each rewrite with a `uuid` key.
 3. **A bare UUID never clashes with other syntax.** Step 1 held this up: it
    took one parser, tried before integers and names.
 4. **`uuidm` builds on our OCaml and is fast enough** for a large insert. It
-   builds. Its speed is tested in step 4, where the generator is written.
+   builds, and step 4 held up the speed: inserting 100,000 rows took 0.36s
+   with generated keys and 0.37s with `int64` keys.
 
 ## Steps
 

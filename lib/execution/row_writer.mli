@@ -1,10 +1,11 @@
 (** Shared row-writing for the table-writing operators (insert, seeded create).
 
     Turns a source relation's rows into rows of a target table: maps source
-    attributes onto target attributes by bare name, ignoring qualifiers, inserts
-    each row, and words the error for a key collision. Matching by bare name
-    relies on [Plan.Typecheck] having rejected a source that repeats a bare name
-    or doesn't match the target's attributes. Out of scope: choosing or
+    attributes onto target attributes by bare name, ignoring qualifiers,
+    generates the target's generated attribute if the source leaves it out,
+    inserts each row, and words the error for a key collision. Matching by bare
+    name relies on [Plan.Typecheck] having rejected a source that repeats a bare
+    name or whose attributes don't fit the target's. Out of scope: choosing or
     provisioning the target table, and building the operators' result relations.
 *)
 
@@ -27,8 +28,9 @@ val write_source_rows_into_table :
 (** [write_source_rows_into_table ~error_prefix ~target_table ~write_transaction
      ~source_relation] writes [source_relation]'s rows into [target_table],
     reordering each into the table's attribute order by bare name and failing on
-    a key collision. Returns the rows as written, in the order [source_relation]
-    yields them. A collision raises
+    a key collision. When the source leaves out the attribute [target_table]
+    generates, each row gets a new value for it. Returns the rows as written, in
+    the order [source_relation] yields them. A collision raises
     [Failure "<error_prefix>: row with key <key> already exists"], with the key
     as RA writes it, as in
     [insert: into "orders": row with key 1 already exists]. *)

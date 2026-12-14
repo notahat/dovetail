@@ -9,4 +9,4 @@
   dovetail.surface_sql
   dovetail.execution
   dovetail.frontend
-  unix))
+  unix uuidm))

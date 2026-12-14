@@ -38,6 +38,8 @@ val lower : Ast.t -> Plan.Logical.t
       the rows it wrote.
     - [create(r, t)] makes a table [t] from [r], seeded with its rows for a
       relation and empty for a relation type, and yields the name of [t].
+      [create(r, t, generate: a)] also has [t] generate a value for its
+      attribute [a] when an insert leaves it out.
     - [drop(t)] removes the table [t], and yields its name.
     - [r as q] gives every attribute of [r] the qualifier [q].
     - In an expression, [exists(r)] is true when [r] has any rows, [x in r] when
@@ -64,7 +66,8 @@ val lower : Ast.t -> Plan.Logical.t
       as a scalar where it takes a relation, or anything but a name where it
       takes an attribute name or a table name;
     - [type] of a [type] or of a type literal;
-    - [create] with a built-in name such as [tables];
+    - [create] with a built-in name such as [tables], or with more than one
+      [generate:] or one that isn't a bare name;
     - a row, heading or type with an attribute written twice, a relation literal
       whose named rows have different attributes, a positional row whose length
       differs from its heading's, or an untyped attribute in an empty relation
