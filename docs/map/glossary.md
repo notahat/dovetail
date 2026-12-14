@@ -29,12 +29,16 @@ the wrong stage's name finds nothing.
 ## Same word, two different things
 
 - **catalog vs schema** — the *catalog* is the subDB where storage keeps
-  each table's kind; only `Storage.Table` reads or writes it. A *schema*
+  each table's declaration; only `Storage.Table` reads or writes it. A *schema*
   (`Schema.t`, `core/schema.mli`) is a snapshot of it as a value: every
-  table's name paired with its relation kind. `Table.catalog_schema` reads
+  table's name paired with its declaration. `Table.catalog_schema` reads
   one inside the query's transaction, and the frontend passes it to `plan`
   as `~schema`, since `plan` can't read storage itself. Typecheck and
   simplify check a plan against it.
+- **declaration vs kind** — a table's *kind* (`Relation.kind`) is the type of
+  relation it holds. Its *declaration* (`Table_declaration.t`,
+  `core/table_declaration.mli`) is that plus what only a table has, such as an
+  attribute it generates. `type` shows only the kind.
 - **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
   subDB holding its rows. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.

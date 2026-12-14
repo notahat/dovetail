@@ -43,7 +43,8 @@ database's shape, and `Expression` and `Term` crosscut.
 | Relation shape, and its key | `Relation.kind`, `Relation.Key`, `Relation.key_attributes` (`core/relation.mli`) |
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
-| Schema: table name → relation kind | `Schema.t` (`core/schema.mli`) |
+| What declares a table: its relation kind, plus what only a table has | `Table_declaration.t` (`core/table_declaration.mli`) |
+| Schema: table name → declaration | `Schema.t` (`core/schema.mli`) |
 | What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.mli`) |
 | Width of UTF-8 text in characters, for lining up columns | `Text.display_width` (`core/text.mli`) |
 

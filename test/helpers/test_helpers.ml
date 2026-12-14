@@ -52,6 +52,17 @@ let with_demo_seeded_environment body =
   Frontend.Demo_data.run environment;
   body environment
 
+let plain_declaration kind : Table_declaration.t =
+  { kind; generated_attribute = None }
+
+let schema_of_kinds kinds : Schema.t =
+  {
+    tables =
+      List.map
+        (fun (table_name, kind) -> (table_name, plain_declaration kind))
+        kinds;
+  }
+
 let with_captured_formatter write_to_formatter =
   let buffer = Buffer.create 512 in
   let formatter = Format.formatter_of_buffer buffer in

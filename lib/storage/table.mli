@@ -1,19 +1,19 @@
 (** A stored table: its catalog entry and the subDB that holds its rows.
 
-    A table lives in two places in storage: its kind in the catalog (one subDB
-    mapping every table name to its kind, named [catalog]), and its rows in a
-    subDB of their own, named [table:<table_name>] and keyed by encoded key.
-    Those names are part of the stored format: changing them needs a new version
-    in {!Format_version}. This module is the only code that reads or writes
-    either, so every catalog entry has a rows subDB and every rows subDB has a
-    catalog entry. Callers deal in tables and rows rather than in subDB names,
-    byte encodings and map handles. {!find_kind}, {!list_names} and
+    A table lives in two places in storage: its declaration in the catalog (one
+    subDB mapping every table name to its declaration, named [catalog]), and its
+    rows in a subDB of their own, named [table:<table_name>] and keyed by
+    encoded key. Those names are part of the stored format: changing them needs
+    a new version in {!Format_version}. This module is the only code that reads
+    or writes either, so every catalog entry has a rows subDB and every rows
+    subDB has a catalog entry. Callers deal in tables and rows rather than in
+    subDB names, byte encodings and map handles. {!find_kind}, {!list_names} and
     {!catalog_schema} answer questions about tables as a whole from the catalog,
     without touching any rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
-    transaction. It holds the table's kind as the catalog had it when the handle
-    was found.
+    transaction. It holds the table's declaration as the catalog had it when the
+    handle was found.
 
     Out of scope: user-facing errors. A caller that needs "unknown table" in its
     own words checks {!find} first.
@@ -21,19 +21,19 @@
     Currently a table's key is a single [int64] or [uuid] attribute, the key
     shapes {!Row_codec} supports.
 
-    Kinds and row values are stored with [Marshal], which is accepted for now
-    and will be revisited alongside composite-key encoding. Two consequences
+    Declarations and row values are stored with [Marshal], which is accepted for
+    now and will be revisited alongside composite-key encoding. Two consequences
     follow:
 
     - The on-disk bytes are tied to the OCaml version that wrote them. An
       environment written by one compiler is not guaranteed to read back under
       another.
-    - Any change to the shape of {!Relation.kind} (or anything it transitively
-      reaches) invalidates every environment already on disk, and needs a new
-      version in {!Format_version} so that those environments are rejected
-      rather than misread. There is no migration path; the working assumption is
-      that the catalog format is replaced wholesale once a hand-rolled encoding
-      lands.
+    - Any change to the shape of {!Table_declaration.t} (or anything it
+      transitively reaches) invalidates every environment already on disk, and
+      needs a new version in {!Format_version} so that those environments are
+      rejected rather than misread. There is no migration path; the working
+      assumption is that the catalog format is replaced wholesale once a
+      hand-rolled encoding lands.
 
     This module doesn't check the version itself. *)
 
@@ -52,8 +52,12 @@ val find :
     when the catalog has the table but its rows subDB is missing, which means
     storage has been corrupted. *)
 
+val declaration : t -> Table_declaration.t
+(** [declaration table] is the table's declaration, as recorded in the catalog.
+*)
+
 val kind : t -> Relation.kind
-(** [kind table] is the table's kind, as recorded in the catalog. *)
+(** [kind table] is the table's kind, from its {!declaration}. *)
 
 val find_kind :
   Engine.environment ->
@@ -73,8 +77,8 @@ val list_names :
 val catalog_schema :
   Engine.environment -> [> `Read ] Engine.transaction -> Schema.t
 (** [catalog_schema environment transaction] pairs every table's name with its
-    kind, in the same order as {!list_names}. This is the catalog snapshot the
-    typechecker checks plans against. *)
+    declaration, in the same order as {!list_names}. This is the catalog
+    snapshot the typechecker checks plans against. *)
 
 val with_rows :
   t -> [> `Read ] Engine.transaction -> (Row.value Seq.t -> 'a) -> 'a
@@ -95,17 +99,18 @@ val create :
   Engine.environment ->
   [ `Read | `Write ] Engine.transaction ->
   table_name:string ->
-  Relation.kind ->
+  Table_declaration.t ->
   t
-(** [create environment transaction ~table_name kind] records a new, empty table
-    named [table_name] with shape [kind] and returns a handle on it. The rows
-    subDB is created before the catalog entry, so a failure in between aborts
-    the enclosing write transaction with neither half written.
+(** [create environment transaction ~table_name declaration] records a new,
+    empty table named [table_name] declared by [declaration] and returns a
+    handle on it. The rows subDB is created before the catalog entry, so a
+    failure in between aborts the enclosing write transaction with neither half
+    written.
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
-    that wants its own error for that checks {!find} first), or if [kind]'s key
-    is not a single [int64] or [uuid] attribute. Either way nothing is written.
-*)
+    that wants its own error for that checks {!find} first), or if its kind's
+    key is not a single [int64] or [uuid] attribute. Either way nothing is
+    written. *)
 
 val insert :
   t ->

@@ -1,4 +1,4 @@
-let current_version = "1"
+let current_version = "2"
 
 (* The subDB holding the version, and the version's key in it. Every
    version of Dovetail must be able to find the version, so these names and
@@ -15,7 +15,7 @@ let record_current_version environment transaction =
   Engine.put map transaction ~key:version_key ~value:current_version
 
 (* Listing the tables is safe whatever the format, since it reads their names
-   without decoding their kinds. *)
+   without decoding their declarations. *)
 let has_tables environment transaction =
   Table.list_names environment transaction <> []
 

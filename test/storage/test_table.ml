@@ -7,6 +7,9 @@ open Test_helpers
 let kind_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<kind>")) ( = )
 
+let catalog_schema_testable : Schema.t Alcotest.testable =
+  Alcotest.testable (Fmt.of_to_string (fun _ -> "<catalog schema>")) ( = )
+
 let find_users environment transaction =
   match Table.find environment transaction ~table_name:"users" with
   | Some table -> table
@@ -66,7 +69,9 @@ let test_find_fails_when_the_rows_are_missing () =
   (* Storage offers no way to break a table, so this reaches past [Table] and
      drops the rows subDB by its private [table:] name. *)
   Engine.with_write_transaction environment (fun transaction ->
-      ignore (Table.create environment transaction ~table_name:"orphan" kind);
+      ignore
+        (Table.create environment transaction ~table_name:"orphan"
+           (plain_declaration kind));
       Engine.drop_map environment transaction ~name:"table:orphan");
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check_raises "catalog entry without rows"
@@ -88,7 +93,8 @@ let first_widget : Row.value = [| Int64 1L; String "sprocket" |]
 let second_widget : Row.value = [| Int64 2L; String "flange" |]
 
 let create_widgets environment transaction =
-  Table.create environment transaction ~table_name:"widgets" widgets_kind
+  Table.create environment transaction ~table_name:"widgets"
+    (plain_declaration widgets_kind)
 
 let insert_or_fail table transaction row =
   match Table.insert table transaction row with
@@ -108,6 +114,30 @@ let test_create_makes_an_empty_table_with_that_kind () =
           Table.with_rows table transaction (fun rows ->
               Alcotest.(check row_list_testable) "rows" [] (List.of_seq rows)))
 
+(* A generated attribute is a setting of the table's that its kind can't hold,
+   so it has to be saved beside the kind. *)
+let test_create_saves_the_whole_declaration () =
+  with_temp_directory @@ fun directory ->
+  let declaration : Table_declaration.t =
+    { kind = widgets_kind; generated_attribute = Some "label" }
+  in
+  with_environment directory (fun environment ->
+      Engine.with_write_transaction environment (fun transaction ->
+          ignore
+            (Table.create environment transaction ~table_name:"widgets"
+               declaration)));
+  with_environment directory @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      let table =
+        Option.get (Table.find environment transaction ~table_name:"widgets")
+      in
+      Alcotest.(check bool)
+        "the table's declaration" true
+        (Table.declaration table = declaration);
+      Alcotest.check catalog_schema_testable "the schema's declaration"
+        { tables = [ ("widgets", declaration) ] }
+        (Table.catalog_schema environment transaction))
+
 let test_create_rejects_an_existing_table () =
   with_fixture_environment @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
@@ -115,7 +145,7 @@ let test_create_rejects_an_existing_table () =
         (Invalid_argument "Table.create: \"users\" already exists") (fun () ->
           ignore
             (Table.create environment transaction ~table_name:"users"
-               widgets_kind)))
+               (plain_declaration widgets_kind))))
 
 let test_create_rejects_an_unsupported_key_and_stores_nothing () =
   with_temp_directory @@ fun directory ->
@@ -128,7 +158,7 @@ let test_create_rejects_an_unsupported_key_and_stores_nothing () =
         (fun () ->
           ignore
             (Table.create environment transaction ~table_name:"widgets"
-               keyless_kind));
+               (plain_declaration keyless_kind)));
       Alcotest.(check (list string))
         "no table recorded" []
         (Table.list_names environment transaction))
@@ -180,7 +210,8 @@ let test_drop_removes_the_rows () =
       Table.drop environment transaction ~table_name:"users");
   Engine.with_write_transaction environment (fun transaction ->
       let table =
-        Table.create environment transaction ~table_name:"users" widgets_kind
+        Table.create environment transaction ~table_name:"users"
+          (plain_declaration widgets_kind)
       in
       Table.with_rows table transaction (fun rows ->
           Alcotest.(check row_list_testable)
@@ -193,9 +224,6 @@ let test_drop_rejects_an_unknown_table () =
         (Invalid_argument "Table.drop: unknown table \"never-created\"")
         (fun () ->
           Table.drop environment transaction ~table_name:"never-created"))
-
-let catalog_schema_testable =
-  Alcotest.testable (Fmt.of_to_string (fun _ -> "<catalog schema>")) ( = )
 
 let test_list_names_is_empty_for_a_fresh_environment () =
   with_temp_directory @@ fun directory ->
@@ -217,7 +245,7 @@ let test_catalog_schema_is_empty_for_a_fresh_environment () =
   with_environment directory @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
       Alcotest.check catalog_schema_testable "catalog schema"
-        ({ relation_kinds = [] } : Schema.t)
+        (schema_of_kinds [] : Schema.t)
         (Table.catalog_schema environment transaction))
 
 let test_catalog_schema_pairs_each_table_with_its_kind () =
@@ -227,10 +255,8 @@ let test_catalog_schema_pairs_each_table_with_its_kind () =
         Table.kind (Option.get (Table.find environment transaction ~table_name))
       in
       Alcotest.check catalog_schema_testable "catalog schema"
-        ({
-           relation_kinds =
-             [ ("orders", kind_of "orders"); ("users", kind_of "users") ];
-         }
+        (schema_of_kinds
+           [ ("orders", kind_of "orders"); ("users", kind_of "users") ]
           : Schema.t)
         (Table.catalog_schema environment transaction))
 
@@ -284,6 +310,8 @@ let () =
         [
           Alcotest.test_case "makes an empty table with that kind" `Quick
             test_create_makes_an_empty_table_with_that_kind;
+          Alcotest.test_case "saves the whole declaration" `Quick
+            test_create_saves_the_whole_declaration;
           Alcotest.test_case "rejects an existing table" `Quick
             test_create_rejects_an_existing_table;
           Alcotest.test_case "rejects an unsupported key and stores nothing"

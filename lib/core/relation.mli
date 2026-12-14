@@ -37,8 +37,8 @@ type kind = { row_kind : Row.kind; refinements : refinement list }
 (** The shape and refinements of a relation: a {!Row.kind} declaring the row
     layout, plus zero or more {!refinement}s constraining the contents.
 
-    Storage saves kinds, so changing this type, or any type it contains, needs a
-    new version in storage's [Format_version]. *)
+    Storage saves kinds in table declarations, so changing this type, or any
+    type it contains, needs a new version in storage's [Format_version]. *)
 
 type 'tag t = {
   kind : kind;

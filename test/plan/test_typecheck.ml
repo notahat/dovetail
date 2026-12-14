@@ -8,7 +8,7 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-let empty_schema : Schema.t = { relation_kinds = [] }
+let empty_schema : Schema.t = schema_of_kinds []
 
 let logical_testable =
   Alcotest.testable (Fmt.of_to_string (fun _ -> "<logical>")) ( = )
@@ -51,7 +51,7 @@ let insert_literal ~table_name ~pairs : Logical.t =
           { kind = { row_kind; refinements = [] }; rows = [ row ] };
     }
 
-let orders_schema : Schema.t = { relation_kinds = [ ("orders", orders_kind) ] }
+let orders_schema : Schema.t = schema_of_kinds [ ("orders", orders_kind) ]
 
 let test_no_op_pass_returns_input_unchanged () =
   (* The schema has to know about the scanned table for the pass to be a
@@ -62,7 +62,7 @@ let test_no_op_pass_returns_input_unchanged () =
       refinements = [];
     }
   in
-  let schema : Schema.t = { relation_kinds = [ ("users", users_kind) ] } in
+  let schema : Schema.t = schema_of_kinds [ ("users", users_kind) ] in
   let plan : Logical.t = Scan { table_name = "users"; written_as = "scan" } in
   match Typecheck.typecheck ~schema plan with
   | Ok result -> Alcotest.(check logical_testable) "plan unchanged" plan result
@@ -135,14 +135,12 @@ let users_kind : Relation.kind =
   }
 
 let insert_schema : Schema.t =
-  {
-    relation_kinds =
-      [
-        ("orders", orders_kind);
-        ("archive", orders_archive_kind);
-        ("users", users_kind);
-      ];
-  }
+  schema_of_kinds
+    [
+      ("orders", orders_kind);
+      ("archive", orders_archive_kind);
+      ("users", users_kind);
+    ]
 
 let test_insert_from_a_scan_checks_the_attributes () =
   let plan : Logical.t =
@@ -734,7 +732,7 @@ let test_insert_puts_a_present_value_into_an_optional_attribute () =
       }
   in
   expect_no_errors
-    ~schema:{ relation_kinds = [ ("phones", phones_kind) ] }
+    ~schema:(schema_of_kinds [ ("phones", phones_kind) ])
     (Insert { table_name = "phones"; source })
 
 let test_relation_literal_takes_a_present_value_under_an_optional_type () =
@@ -1171,7 +1169,7 @@ let people_kind : Relation.kind =
     refinements = [ Key [ row_attribute_reference "id" ] ];
   }
 
-let people_schema : Schema.t = { relation_kinds = [ ("people", people_kind) ] }
+let people_schema : Schema.t = schema_of_kinds [ ("people", people_kind) ]
 
 let insert_person attribute_values : Logical.t =
   Insert
@@ -2348,13 +2346,11 @@ let purchases_row_kind : Row.kind =
   ]
 
 let users_and_purchases_schema : Schema.t =
-  {
-    relation_kinds =
-      [
-        ("users", { row_kind = users_row_kind; refinements = [] });
-        ("purchases", { row_kind = purchases_row_kind; refinements = [] });
-      ];
-  }
+  schema_of_kinds
+    [
+      ("users", { row_kind = users_row_kind; refinements = [] });
+      ("purchases", { row_kind = purchases_row_kind; refinements = [] });
+    ]
 
 (* [users | restrict exists(subquery)]. *)
 let users_where_exists subquery : Logical.t =

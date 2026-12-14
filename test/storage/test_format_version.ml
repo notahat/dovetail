@@ -52,13 +52,15 @@ let hex_of bytes =
        (fun character -> Printf.sprintf "%02x" (Char.code character))
        (List.of_seq (String.to_seq bytes)))
 
-(* The bytes a table of [kind] stores in the catalog, read straight from its
+(* The bytes a plain table of [kind] stores in the catalog, read straight from its
    private subDB, since [Table] doesn't expose them. *)
 let stored_kind_bytes kind =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   Engine.with_write_transaction environment (fun transaction ->
-      ignore (Table.create environment transaction ~table_name:"widgets" kind));
+      ignore
+        (Table.create environment transaction ~table_name:"widgets"
+           (plain_declaration kind)));
   Engine.with_read_transaction environment (fun transaction ->
       let map =
         Option.get (Engine.open_map environment transaction ~name:"catalog")
@@ -80,7 +82,7 @@ let test_a_keyed_kind_is_stored_as_this_version_stores_it () =
   in
   Alcotest.(check string)
     "stored kind bytes"
-    "8495a6be000000270000000e0000002800000026a0a0b022696440902777696467657473a0b0256c6162656c9041040640a090a0a0040a040b4040"
+    "8495a6be000000290000000f0000002b00000029a0a0a0b022696440902777696467657473a0b0256c6162656c9041040640a090a0a0040a040b404040"
     (hex_of (stored_kind_bytes kind))
 
 let () =

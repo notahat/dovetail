@@ -52,7 +52,8 @@ let populate_table environment transaction ~table_name ~kind ~rows =
   | Some _ -> ()
   | None ->
       let table =
-        Storage.Table.create environment transaction ~table_name kind
+        Storage.Table.create environment transaction ~table_name
+          { kind; generated_attribute = None }
       in
       List.iter
         (fun row ->

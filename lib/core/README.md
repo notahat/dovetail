@@ -11,8 +11,9 @@ same thing, its type lives here.
   data). A scalar type may be optional, with `none` as its missing value.
   `Scalar`, `Row` and `Relation` hold them, and `Row` also resolves attribute
   names, qualified or bare, against a row or its enclosing rows.
-- **`Schema`**: the whole database's schema as one value, a relation kind
-  per table.
+- **`Table_declaration`** and **`Schema`**: what declares a table, its kind plus
+  what only a table has, and the whole database's schema as one value, a
+  declaration per table.
 - **`Expression`**: the tree for predicates and other expressions, from
   comparisons and `and`/`or`/`not` to `??`, `exists`, `in` and `only`.
 - **`Term`**: whatever a query produces, from a scalar up to a relation or a

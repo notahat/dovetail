@@ -1,8 +1,8 @@
 (** The version of the format that an environment's data is stored in.
 
-    Table kinds and row values are stored with [Marshal], which doesn't check
-    that the bytes it reads match the type it's reading them as. Reading data
-    stored in another format can crash, or give wrong results. So each
+    Table declarations and row values are stored with [Marshal], which doesn't
+    check that the bytes it reads match the type it's reading them as. Reading
+    data stored in another format can crash, or give wrong results. So each
     environment records the version of the format it was created with, as plain
     text that is safe to read whatever the format.
 
@@ -10,7 +10,7 @@
     reading or creating any tables. {!Engine.open_environment} doesn't call it.
 
     The version must change whenever the stored format does: when the key or row
-    encoding changes, or when the definition of {!Relation.kind},
+    encoding changes, or when the definition of {!Table_declaration.t},
     {!Scalar.value} or any type they contain changes. Nothing detects a change
     that was made without a new version.
 

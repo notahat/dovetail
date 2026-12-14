@@ -1,0 +1,23 @@
+(** Everything that declares a table: the type of relation it holds, plus what
+    only a table has.
+
+    A relation is a value, described in full by its {!Relation.kind}. A table is
+    a named place that holds a relation, and has settings a relation can't have,
+    such as an attribute it generates. Keeping those here rather than in the
+    kind means a query over a table carries nothing about them, and [type]
+    doesn't show them. [docs/standards/data-model.md] has the reasoning.
+
+    The declaration doesn't hold the table's name: {!Schema} and storage's
+    catalog pair each name with its declaration. *)
+
+type t = {
+  kind : Relation.kind;
+      (** The kind of relation the table holds, its key included. *)
+  generated_attribute : string option;
+      (** The bare name of the attribute whose value the table generates for a
+          new row that doesn't give one, or [None] if it generates nothing. A
+          bare name is enough, since a table's attributes never share one. Pre:
+          it names one of [kind]'s attributes. *)
+}
+(** Storage saves declarations, so changing this type, or any type it contains,
+    needs a new version in storage's [Format_version]. *)

@@ -58,6 +58,14 @@ val with_empty_read_transaction :
     For plans that don't read storage but still need a transaction to run in; a
     test notices if such a plan starts touching tables. *)
 
+val plain_declaration : Relation.kind -> Table_declaration.t
+(** [plain_declaration kind] declares a table of [kind] with no settings of its
+    own. *)
+
+val schema_of_kinds : (string * Relation.kind) list -> Schema.t
+(** [schema_of_kinds kinds] is a schema of plain tables, from each one's name
+    and kind. *)
+
 val with_fixture_environment : (Storage.Engine.environment -> 'a) -> 'a
 (** [with_fixture_environment body] creates a temp directory, opens an LMDB
     environment in it, populates the standard fixture, runs [body environment],

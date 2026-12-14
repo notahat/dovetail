@@ -10,7 +10,8 @@ let create_new_table ({ environment; transaction; _ } : _ Eval_context.t)
   let target_kind =
     Requalified_kind.of_relation_kind ~qualifier:table_name source_kind
   in
-  Storage.Table.create environment transaction ~table_name target_kind
+  Storage.Table.create environment transaction ~table_name
+    { kind = target_kind; generated_attribute = None }
 
 (* Evaluate [source], then create [table_name] from what it yields: an empty
    table for a relation type, or a seeded one for a relation. A relation's rows

@@ -1,6 +1,7 @@
 (** Tests for [Optional_column_check]. *)
 
 open Dovetail_surface_sql
+open Test_helpers
 open Dovetail_core
 module Plan = Dovetail_plan
 
@@ -25,7 +26,7 @@ let orders_kind : Relation.kind =
   }
 
 let schema : Schema.t =
-  { relation_kinds = [ ("orders", orders_kind); ("people", people_kind) ] }
+  schema_of_kinds [ ("orders", orders_kind); ("people", people_kind) ]
 
 let column ?qualifier name : _ Expression.t =
   Attribute_reference { qualifier; name }

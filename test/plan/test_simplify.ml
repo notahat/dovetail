@@ -19,26 +19,24 @@ let table_kind table_name attributes : Relation.kind =
   }
 
 let schema : Schema.t =
-  {
-    relation_kinds =
-      [
-        ( "users",
-          table_kind "users"
-            [
-              ("id", Scalar.Int64);
-              ("active", Scalar.Bool);
-              ("admin", Scalar.Bool);
-              ("verified", Scalar.Bool);
-            ] );
-        ( "orders",
-          table_kind "orders"
-            [
-              ("id", Scalar.Int64);
-              ("user_id", Scalar.Int64);
-              ("paid", Scalar.Bool);
-            ] );
-      ];
-  }
+  schema_of_kinds
+    [
+      ( "users",
+        table_kind "users"
+          [
+            ("id", Scalar.Int64);
+            ("active", Scalar.Bool);
+            ("admin", Scalar.Bool);
+            ("verified", Scalar.Bool);
+          ] );
+      ( "orders",
+        table_kind "orders"
+          [
+            ("id", Scalar.Int64);
+            ("user_id", Scalar.Int64);
+            ("paid", Scalar.Bool);
+          ] );
+    ]
 
 let check_simplifies label ~from ~expected =
   Alcotest.check logical_testable label expected
