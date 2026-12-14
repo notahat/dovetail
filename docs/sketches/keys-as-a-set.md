@@ -1,0 +1,167 @@
+# Sketch: writing a key as a set
+
+## What's better when it's done
+
+A key is written the way the data model describes it: as a set of attributes
+that belongs to the whole relation, rather than a mark on each attribute.
+
+What can be stored doesn't change. The next slice lets any required attributes
+be a key, and builds on this syntax.
+
+## What the user sees
+
+Creating a table:
+
+```
+> [{id: int64, name: string}] key {id} | create authors
+{created}[
+  ("authors")
+]
+```
+
+Reading it, and its type:
+
+```
+> authors
+{id, name}[
+  (1, "Ursula K. Le Guin"),
+  (2, "Terry Pratchett")
+] key {id}
+
+> authors | type
+[{id: int64, name: string}] key {id}
+```
+
+Several attributes make one key, which a literal can have already and a table
+can have after the next slice:
+
+```
+> {book_id, member_id, due}[(1, 1, "May"), (1, 2, "June")] key {book_id, member_id}
+{book_id, member_id, due}[
+  (1, 1, "May"),
+  (1, 2, "June")
+] key {book_id, member_id}
+```
+
+A relation written with named rows can have a key, which it can't today:
+
+```
+> [{id: 1, name: "Ursula K. Le Guin"}] key {id} | create authors
+```
+
+## The decisions
+
+### 1. The key follows the closing bracket
+
+**One rule for types and for rows.** The key belongs to the whole relation, so
+it goes after the whole relation.
+
+Ruled out: putting it in the heading, as in `{id, name} key {id} [...]`. A
+reader would see the key before the rows, but the key would sit in a different
+place in a type.
+
+Pete isn't entirely sold on this, so it's bet 1.
+
+### 2. The old marker goes
+
+**`{id: int64 key}` stops working,** rather than staying as a short form. Two
+ways to write a key would be two things to learn, and we'd still have to choose
+which one to print.
+
+It gets an error of its own, since it's a natural thing to try:
+
+```
+parse error: a key goes after the closing bracket, as in `[...] key {id}`
+```
+
+### 3. `key` only follows a literal
+
+**It's part of writing a relation or a relation type,** not an operator, so
+`authors | project name key {name}` is an error. Claiming a key for a query's
+result would mean checking every row, which is a feature of its own.
+
+`key` isn't a reserved word, as now. Nothing else can follow a closing bracket
+and start with a name, apart from words that are reserved already, so an
+attribute or table can still be called `key`.
+
+### 4. One key for now
+
+**A second `key {...}` is an error.** The syntax leaves room for it, which is
+half the reason for choosing it, but nothing could enforce a second key yet.
+
+### 5. A key must name the relation's attributes
+
+With a marker, a key couldn't name an attribute that isn't there. Now it can, so
+lowering checks, as it does for an attribute written twice:
+
+- `relation type: unknown key attribute "nickname"`
+- `relation type: key attribute "id" appears twice`
+- the same two for `relation literal:`
+
+A key attribute is written as the heading writes it, qualifier included.
+
+Typecheck has checks like these already, for new tables and relation literals,
+which no query can reach today. They go, so the rule lives in one place. Every
+later stage can then rely on a key naming real attributes.
+
+## Concepts and names
+
+Nothing new. "Key" keeps its meaning, and "marked `key`" goes away.
+
+## Ownership
+
+Almost all of it is in `surface_ra`:
+
+- **`Ast`**: `Relation` gains a key, as `Positional_relation` and
+  `Relation_type` have.
+- **`Parser`** reads `key {...}` after a closing bracket, and **`Printer`**
+  writes it there.
+- **`Lower`** checks the key's names.
+
+`New_table_check`, `Relation_literal_check` and `Typecheck_error` (plan) lose
+the checks that move. No type in core changes, and neither does the stored
+format, so existing databases still open.
+
+## What gets worse
+
+- **The common case is longer.** `id` is written twice in
+  `[{id: int64, name: string}] key {id}`.
+- **A long result's key is at the bottom,** below all of its rows.
+- **Every existing query that marks a key breaks,** along with the docs and
+  tests that show one.
+
+## Docs that will change
+
+- `docs/tutorial.md`: every table it creates and most of its results.
+- `docs/standards/data-model.md`: "Where Dovetail differs today" loses the note
+  about the marker.
+- `docs/index-roadmap.md` (candidate 3) and `docs/rough-edges.md` (composite
+  keys have a syntax now).
+- `docs/map/glossary.md` and the atlas.
+- The `.mli` files of `Ast`, `Parser`, `Printer` and `Lower`.
+
+## The bets
+
+1. **The key reads well after the rows.** If it doesn't once real results
+   print that way, it moves to the heading. Step 2 tests this, and Pete looks at
+   real output before the docs and the old syntax change.
+2. **`key` after a bracket never clashes with other syntax.** If it does, `key`
+   becomes a reserved word. Step 1 tests this, including inside calls, before
+   `as`, and with an attribute called `key`.
+3. **Nothing relies on typecheck's key checks** once lowering makes them. If
+   something does, they stay where they are and lowering hands the key through.
+
+## The steps
+
+1. Accept `key {...}` after a relation or relation type, with its errors, while
+   the marker still works. Tests bets 2 and 3.
+2. Print keys that way. Pete looks at real output and settles bet 1. The
+   tutorial's results change here, since they run as tests.
+3. Remove the marker, with its error, and change every query that uses it: the
+   demo data, the tests, the tutorial and the other docs.
+
+Then the review and retrospective, as the process describes.
+
+## Notes for the retrospective
+
+None yet.
