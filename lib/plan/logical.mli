@@ -56,9 +56,19 @@ type t =
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
           row of a relation or a single row, and yields the rows it wrote, as a
-          relation of the table's kind. Insert declares [`Write] in
+          relation of the table's kind. Those rows are some of the table's, so
+          its key holds for them too. Insert declares [`Write] in
           {!required_access}, which is how the REPL knows to open a write
-          transaction for any plan that contains it. *)
+          transaction for any plan that contains it.
+
+          The result is a relation even when [source] is a row, so that an
+          insert always yields the same kind for the same table. A relation also
+          prints with a heading, which a row doesn't, so a [none] in it can be
+          pasted back.
+
+          The result doesn't say how many rows were written. A plan yields one
+          term, and a count beside it would be something no later operator could
+          use. *)
   | Requalify of { input : t; qualifier : string }
       (** [Requalify { input; qualifier }] replaces the qualifier of every
           attribute of [input]'s row kind with [qualifier]. [input] is either a

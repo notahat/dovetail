@@ -53,8 +53,15 @@ Where the discussion got to:
 - Leave room in the table setting for generated `int64` keys, which are much
   easier to read and type.
 
-It follows the slice that makes `insert` return the rows it wrote, which is
-how a user sees a generated key.
+`insert` returns the rows it wrote, which is how a user sees a generated key.
+
+## Counting rows
+
+A query can say how many rows a relation has. RA has no aggregates, and an
+insert prints every row it wrote rather than a count, so after a large insert
+there's no short way to see how many went in.
+
+Raised by the slice that made `insert` return the rows it wrote.
 
 ## More capable keys and indexes
 

@@ -150,6 +150,72 @@ rows instead of an `int`.
 
 Then the review and retrospective, as the process describes.
 
+## Review findings
+
+Dispositions are Claude's proposals until Pete has gone through the list.
+Claude checked each of the subagent's findings against the code, and all of
+them held. The behaviour pass, 33 queries in the binary, found nothing.
+
+1. Creating the same table twice in one query crashes Dovetail, as in
+   `({id: int64 key}[(1)] | create a) | cross (({id: int64 key}[(2)] | create a) as z)`.
+   Older than this slice, but the same family as the `drop` crash. (Subagent)
+   - **Fix now:** add creates to the check, with the error
+     `create: "a": the rest of the query can't use "a"`.
+
+2. `physical.mli` says only scans, key lookups and key lookup joins need the
+   catalog for their kind. Insert does now too. `plan_kind.mli` likewise
+   mentions only a scan of a missing table. (Subagent)
+   - **Fix now.**
+
+3. Some reasons are only in this sketch, and would go when it's deleted: why
+   a row source gives a relation, why there's no count, why the key still
+   holds, why `create` still reports a name, and why reading an inserted-into
+   table is an error rather than a promised order. (Subagent)
+   - **Fix now:** put the first three in `Logical`'s `Insert`, the fourth in
+     `Command_result_kind`, and the last in `Typecheck`'s overview.
+
+4. `Typecheck`'s overview describes the whole-query check as being about
+   reads, though the `drop` rule covers more, and doesn't mention `tables`,
+   which it leaves out. (Subagent)
+   - **Fix now**, with 1 and 3.
+
+5. A comment in `test_repl.ml` still says the insert reports its count, and
+   sits above the wrong definition. (Subagent)
+   - **Fix now.**
+
+6. The flow spine's list of rows held in memory leaves out the rows an insert
+   wrote. (Subagent)
+   - **Fix now.**
+
+7. The operator list in `surface_ra/lower.mli` doesn't say what `insert`
+   gives back. (Subagent)
+   - **Fix now**, for `create` and `drop` too.
+
+8. No user-facing doc mentions that a query can't read a table it inserts
+   into. (Subagent)
+   - **No change:** few people will hit it, and the error names the table and
+     the rule.
+
+9. There's no way to count rows, which matters more now that `insert` doesn't
+   report a count. (Claude, from the sketch's "What gets worse")
+   - **Next slice:** add counting rows to the backlog.
+
+10. Claude tried creating a table twice while looking for relatives of the
+    `drop` crash, got an unrelated error about a repeated attribute name, and
+    didn't notice it was hiding this one. (Claude)
+    - **Retrospective.**
+
+11. The weakest part of what we built is the check for queries whose result
+    depends on the order their parts run in. That order is implicit, and the
+    check lists the bad combinations, so it can miss one. (Pete and Claude)
+    - **No change:** the logic is in one place, and an error can become a
+      meaning later. The alternative is for a query's reads never to see its
+      own writes, by holding the writes back until the reads are done. A read
+      transaction beside the write one would be simpler, but it only sees
+      committed data, so it would rule out multi-statement transactions.
+      **Fix now:** record that in
+      `Typecheck`'s overview, with 3 and 4.
+
 ## Notes for the retrospective
 
 - Choosing the slice: Pete and Claude had different sizes in mind. Claude
@@ -169,3 +235,14 @@ Then the review and retrospective, as the process describes.
 - Step 2: probing the same hazard with `drop` found a crash older than this
   slice. Looking for relatives of a bug is cheap, and the process doesn't ask
   for it.
+- Sorting the findings: Pete asked why adding a line to the backlog was called
+  "Next slice". The process uses that name for anything that goes in
+  `docs/backlog.md`, whether or not it's next. "Backlog" would say what
+  happens.
+- Review: Claude took Pete's comment on the design as approval to start on the
+  fixes, then told Pete nothing had been written when the stopped command had
+  already changed files. Claude should wait for a clear go-ahead, and check
+  `git status` before saying what an interrupted command did.
+- Review: talking through PostgreSQL's snapshots raised two candidate slices:
+  reads that don't see their own query's writes, and multi-statement
+  transactions. Should either go on the backlog?

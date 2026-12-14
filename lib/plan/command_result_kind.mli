@@ -3,7 +3,9 @@
 
     Each hands back a small relation whose shape doesn't depend on its input.
     [insert] isn't here, since it yields the rows it wrote, under its table's
-    kind. {!Typecheck} and {!Physical} report these kinds statically, and the
+    kind. [create] reports only the table's name, even when it's given rows to
+    start with, because its result is about the table rather than its rows.
+    {!Typecheck} and {!Physical} report these kinds statically, and the
     evaluators build their result relations with them, so the static and runtime
     shapes can't drift apart. None of the kinds carries a qualifier or a key:
     each describes an evaluation result, not a stored table. *)

@@ -7,13 +7,13 @@
     anything.
 
     Derivation is best-effort and never fails. When a sub-plan has errors of its
-    own (a scan of a missing table, a [project] of an unknown attribute or onto
-    a repeated attribute, a [Requalify] that would make two attributes collide,
-    a [Cross_product] whose sides share attributes), the derived kind is
-    degraded but well-shaped, with no two attributes sharing a qualifier and
-    name, so {!Typecheck} can keep walking and report further errors below.
-    Reporting the sub-plan's own errors is {!Typecheck}'s job, not this
-    module's.
+    own (a scan of or insert into a missing table, a [project] of an unknown
+    attribute or onto a repeated attribute, a [Requalify] that would make two
+    attributes collide, a [Cross_product] whose sides share attributes), the
+    derived kind is degraded but well-shaped, with no two attributes sharing a
+    qualifier and name, so {!Typecheck} can keep walking and report further
+    errors below. Reporting the sub-plan's own errors is {!Typecheck}'s job, not
+    this module's.
 
     This is not {!Physical.relation_kind_of}, which computes the exact kind of a
     physical plan that has already passed typecheck. *)
@@ -28,10 +28,11 @@ type rung = Scalar | Row | Relation | Kind
 val term_kind_of : schema:Schema.t -> Logical.t -> Term.kind
 (** [term_kind_of ~schema plan] is the static kind of the term [plan] hands its
     continuation, degraded as the module overview describes when [plan] has
-    errors. A scan of a table missing from [schema] yields an empty relation
-    kind, and a whole query that is an expression of unknown kind (see
-    {!expression_kind}), or a bare [none], yields [Bool]. A row literal's [none]
-    attribute has a stand-in kind, as {!Row.kind_of_attribute_values} says. *)
+    errors. A scan of or insert into a table missing from [schema] yields an
+    empty relation kind, and a whole query that is an expression of unknown kind
+    (see {!expression_kind}), or a bare [none], yields [Bool]. A row literal's
+    [none] attribute has a stand-in kind, as {!Row.kind_of_attribute_values}
+    says. *)
 
 val relation_kind_of : schema:Schema.t -> Logical.t -> Relation.kind
 (** [relation_kind_of ~schema plan] is [plan]'s relation kind, or the empty

@@ -105,9 +105,10 @@ lists the exceptions). Each
 operator builds a `Relation.t` whose rows are a lazy `Row.value Seq.t`
 pulled from live LMDB cursors — **rows are only valid inside the
 continuation**. Rows stream where they can; the exceptions that hold rows in
-memory are join inner inputs, a write's source (`Row_writer.read_every_row`),
-an `in` subquery's values (`Subquery_values`) and the answer of a subquery
-marked `Once`. The result
+memory are join inner inputs, a write's source (`Row_writer.read_every_row`)
+and the rows it wrote (`Row_writer.write_source_rows_into_table`), an `in`
+subquery's values (`Subquery_values`) and the answer of a subquery marked
+`Once`. The result
 is handed to the continuation as a `Term.t`, not returned. A subquery in a
 filter or join predicate re-enters the evaluator through `eval_in` in `eval.ml`,
 in a copy of the `Eval_context.t` with the current row pushed onto

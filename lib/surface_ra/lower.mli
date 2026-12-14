@@ -34,10 +34,11 @@ val lower : Ast.t -> Plan.Logical.t
     - [join(a, b, on: p)] is the cross product of [a] and [b] restricted by [p],
       since the plan has no join of its own.
     - [type(r)] is the type of [r], a relation, row or expression.
-    - [insert(r, into: t)] writes the rows of [r] to the table [t].
+    - [insert(r, into: t)] writes the rows of [r] to the table [t], and yields
+      the rows it wrote.
     - [create(r, t)] makes a table [t] from [r], seeded with its rows for a
-      relation and empty for a relation type.
-    - [drop(t)] removes the table [t].
+      relation and empty for a relation type, and yields the name of [t].
+    - [drop(t)] removes the table [t], and yields its name.
     - [r as q] gives every attribute of [r] the qualifier [q].
     - In an expression, [exists(r)] is true when [r] has any rows, [x in r] when
       the value [x] appears in [r], and [only(r)] is the single value of [r].

@@ -216,12 +216,13 @@ val relation_kind_of :
     cursors or pulling any rows.
 
     [find_table_kind] supplies the kind for the [Full_scan] / [Key_lookup] /
-    [Key_lookup_join] cases that reference a stored table; the other operators
-    compute their kind from their inputs alone. It's a function rather than a
-    {!Schema.t} because execution calls [relation_kind_of] inside a transaction,
-    where it looks each table up in storage as needed. Raises [Invalid_argument]
-    when [find_table_kind] has no kind for a referenced table, or when a
-    [Requalify] or an [inner_qualifier] would give two attributes the same name.
+    [Key_lookup_join] / [Insert] cases that reference a stored table; the other
+    operators compute their kind from their inputs alone. It's a function rather
+    than a {!Schema.t} because execution calls [relation_kind_of] inside a
+    transaction, where it looks each table up in storage as needed. Raises
+    [Invalid_argument] when [find_table_kind] has no kind for a referenced
+    table, or when a [Requalify] or an [inner_qualifier] would give two
+    attributes the same name.
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
