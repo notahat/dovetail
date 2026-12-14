@@ -216,7 +216,7 @@ let requalify_prefix qualifier = Printf.sprintf "as: %S" qualifier
    for a kind that isn't optional. *)
 let default_hint : Scalar.kind -> string = function
   | Optional _ -> "; give a default with `??` first"
-  | Int64 | String | Bool -> ""
+  | Int64 | String | Bool | Uuid -> ""
 
 let render = function
   | Insert_attribute_mismatch { table_name; missing; extra } ->

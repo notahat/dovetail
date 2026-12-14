@@ -14,7 +14,7 @@ let is_ordering_operator : Expression.comparison_operator -> bool = function
   | Equal | Not_equal -> false
 
 let is_ordered_kind : Scalar.kind -> bool = function
-  | Int64 | String -> true
+  | Int64 | String | Uuid -> true
   | Bool | Optional _ -> false
 
 (* A cross product's two sides must not share an attribute: the result would
@@ -53,7 +53,7 @@ let check_compare_with_none ~written_as ~comparison_operator ~expression kind :
     error list =
   match (kind : Scalar.kind) with
   | Optional _ -> check_ordering ~written_as ~comparison_operator [ kind ]
-  | Int64 | String | Bool ->
+  | Int64 | String | Bool | Uuid ->
       [ Compare_present_with_none { written_as; expression; kind } ]
 
 (* Errors specific to a single [Compare] node: whether the two operand
@@ -226,7 +226,7 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
                      attribute_name =
                        Row.attribute_reference_to_string reference;
                    })
-          | Int64 _ | String _ | Bool _ -> None)
+          | Int64 _ | String _ | Bool _ | Uuid _ -> None)
         attribute_values
   | Relation_type_literal _ | Row_type_literal _ | Tables -> []
   (* Evaluation reads a whole query that is an expression outside any row,

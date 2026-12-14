@@ -1,7 +1,8 @@
 open Dovetail_core
 
 (* Render a single cell as bare display text: digits for Int64, the unquoted
-   string for String, the lowercase keyword for Bool, and nothing for a
+   string for String, the lowercase keyword for Bool, hex digits and
+   hyphens for Uuid, and nothing for a
    missing value, as psql shows a null. Diverges from
    Scalar.format, which quotes strings for round-tripping. *)
 let cell_text (value : Scalar.value) =
@@ -9,15 +10,17 @@ let cell_text (value : Scalar.value) =
   | Scalar.Int64 number -> Int64.to_string number
   | Scalar.String text -> text
   | Scalar.Bool boolean -> if boolean then "true" else "false"
+  | Scalar.Uuid uuid -> Uuidm.to_string uuid
   | Scalar.None -> ""
 
 (* Pad [text] to [width] for a cell of the given attribute's kind: Int64,
-   present or optional, right-aligns, String and Bool left-align. *)
+   present or optional, right-aligns, and the rest left-align. *)
 let align (attribute : Row.attribute) width text =
   let padding = String.make (width - Text.display_width text) ' ' in
   match attribute.kind with
   | Scalar.Int64 | Scalar.Optional Scalar.Int64 -> padding ^ text
-  | Scalar.String | Scalar.Bool | Scalar.Optional _ -> text ^ padding
+  | Scalar.String | Scalar.Bool | Scalar.Uuid | Scalar.Optional _ ->
+      text ^ padding
 
 (* Centre [text] within [width], with any odd extra space on the right,
    matching psql's header placement. *)

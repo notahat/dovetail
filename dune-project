@@ -26,5 +26,6 @@
   lmdb
   angstrom
   linenoise
+  uuidm
   (alcotest :with-test)
   (odoc :with-doc)))

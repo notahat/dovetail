@@ -113,7 +113,7 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   in is unspecified and may change.
 - **No `DISTINCT`, `UPDATE`, or `DELETE`.** Subqueries are limited to
   `exists`, `in`, and `only`, and only in RA.
-- **Three attribute types only:** `int64`, `string`, and `bool`, each of which
+- **Four attribute types only:** `int64`, `string`, `bool`, and `uuid`, each of which
   can be optional (`string?`), with `none` for a missing value. No floats,
   dates, or text search. `none` equals itself, unlike SQL's `NULL`, and there
   are no outer joins.

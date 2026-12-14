@@ -33,7 +33,7 @@ let words_after_a_value = "as" :: binary_operator_words
    that adding [let] bindings won't break queries that use it as a name. *)
 let reserved_words =
   words_after_a_value
-  @ [ "not"; "let"; "true"; "false"; "none"; "int64"; "string"; "bool" ]
+  @ [ "not"; "let"; "true"; "false"; "none"; "int64"; "string"; "bool"; "uuid" ]
 
 (* A name: a word that isn't reserved. *)
 let name =
@@ -74,12 +74,30 @@ let string_literal : Scalar.value t =
   <* (char '"' <|> fail "unterminated string")
   >>| fun characters -> Scalar.String (String.of_seq (List.to_seq characters))
 
-(* A constant: a string, an integer, [true], [false] or [none]. *)
+(* A UUID, written without quotes as 8, 4, 4, 4 and 12 hex digits joined by
+   hyphens. It can start like an integer or a name, so it has to be tried
+   before either. Nothing else that parses has 8 hex digits and then a
+   hyphen, so anything that does is reported as a malformed UUID rather than
+   read another way. *)
+let uuid : Scalar.value t =
+  let is_uuid_character = function
+    | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' | '-' -> true
+    | _ -> false
+  in
+  let starts_like_a_uuid text = String.index_opt text '-' = Some 8 in
+  take_while1 is_uuid_character >>= fun text ->
+  match Uuidm.of_string text with
+  | Some uuid when String.length text = 36 -> return (Scalar.Uuid uuid)
+  | (Some _ | None) when starts_like_a_uuid text ->
+      commit *> fail "expected a UUID, as 8-4-4-4-12 hex digits"
+  | Some _ | None -> fail "expected a UUID"
+
+(* A constant: a string, a UUID, an integer, [true], [false] or [none]. *)
 let scalar =
   peek_char >>= function
   | Some '"' -> string_literal
-  | Some ('-' | '0' .. '9') -> integer
-  | _ -> word_literal <|> fail "expected a literal"
+  | Some ('-' | '0' .. '9') -> uuid <|> integer
+  | _ -> uuid <|> word_literal <|> fail "expected a literal"
 
 (* An attribute's name, bare or qualified, as in [id] or [users.id]. *)
 let attribute_name : Row.attribute_reference t =
@@ -94,6 +112,7 @@ let plain_type_name : Scalar.kind t =
   | "int64" -> return (Int64 : Scalar.kind)
   | "string" -> return (String : Scalar.kind)
   | "bool" -> return (Bool : Scalar.kind)
+  | "uuid" -> return (Uuid : Scalar.kind)
   | _ -> fail "expected a type name"
 
 (* A type: a scalar type name, then [?] straight after it for a type whose
@@ -117,7 +136,7 @@ let value_or_type =
   | Some character when Lexical.is_letter character ->
       type_name
       >>| (fun kind -> Type kind)
-      <|> (word_literal >>| fun value -> Value value)
+      <|> (scalar >>| fun value -> Value value)
       <|> fail expected
   | _ -> fail expected
 

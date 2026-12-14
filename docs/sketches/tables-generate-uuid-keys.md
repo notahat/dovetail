@@ -215,19 +215,20 @@ keys, but not for secrets, and `Uuid_generator`'s overview should say so.
 2. **Nothing else assumes a key is an `int64`.** Reading found the key
    lookup, the key lookup join, the key check and the row codec. A `_` arm
    could hide another, so step 2 tests each rewrite with a `uuid` key.
-3. **A bare UUID never clashes with other syntax.** This comes from reading
-   the parser, and hasn't been tried.
-4. **`uuidm` builds on our OCaml and is fast enough** for a large insert. Not
-   tried yet either.
+3. **A bare UUID never clashes with other syntax.** Step 1 held this up: it
+   took one parser, tried before integers and names.
+4. **`uuidm` builds on our OCaml and is fast enough** for a large insert. It
+   builds. Its speed is tested in step 4, where the generator is written.
 
 ## Steps
 
 1. Add the `uuid` type: parse it, print it, store it as an ordinary attribute,
-   and compare it. Tests bets 3 and 4.
+   and compare it. Tests bet 3.
 2. Allow `uuid` keys, including lookups and key lookup joins. Tests bet 2.
 3. Keep a declaration for each table in the schema and the catalog, with
    nothing generated yet. No change for users, except the format version.
-4. Add `generate:`, and fill the attribute in on insert. Tests bet 1.
+4. Add `generate:`, and fill the attribute in on insert. Tests bets 1
+   and 4.
 5. Write the tutorial section, with the doctest change it needs.
 
 If this is too much for one slice, it splits after step 2: `uuid` keys that the

@@ -155,7 +155,7 @@ matters:
   (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change
   needs a new format version, and `storage/format_version.mli` says what
   that involves.
-- **Scalars:** only `Int64`/`String`/`Bool`, each of which may be optional. No
+- **Scalars:** only `Int64`/`String`/`Bool`/`Uuid`, each of which may be optional. No
   float, date or blob.
 - **Expressions:** comparison, boolean, `??` and the subquery forms
   `exists(...)`, `in (...)` and `only(...)` (RA only; SQL has no subqueries or

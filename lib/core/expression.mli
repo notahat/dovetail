@@ -24,9 +24,9 @@
 
     {!Equal} and {!Not_equal} apply to any pair of operands whose kinds are
     {!Scalar.comparable}, so [T] against [T?] is allowed. The four ordering
-    operators are defined only for {!Scalar.Int64} (numeric) and
-    {!Scalar.String} (lexicographic by byte): typecheck rejects them on
-    {!Scalar.Bool} or any optional kind. *)
+    operators are defined only for {!Scalar.Int64} (numeric), {!Scalar.String}
+    (lexicographic by byte) and {!Scalar.Uuid} (by byte): typecheck rejects them
+    on {!Scalar.Bool} or any optional kind. *)
 type comparison_operator =
   | Equal
   | Not_equal

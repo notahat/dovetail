@@ -9,15 +9,21 @@
     - A name is a letter followed by any number of letters, digits and
       underscores. A qualified name is two names joined by a dot, as in
       [users.id]. The reserved words [and], [or], [not], [in], [as], [let],
-      [true], [false], [none] and the type names [int64], [string] and [bool]
-      can't be names, though a longer name can start with one, as [android]
-      does. [let] is reserved for later and has no meaning yet. Type names are
-      reserved so a type can be told from a value: [{id: int64}] is a row type
-      and [{id: 1}] a row. So each new scalar type, such as [date], becomes a
-      reserved word and breaks any attribute or table already using that name.
-    - A literal is an int64, with an optional leading minus sign, [true],
-      [false], [none], or a double-quoted string. The only escapes in a string
-      are a backslash before a double quote or before another backslash.
+      [true], [false], [none] and the type names [int64], [string], [bool] and
+      [uuid] can't be names, though a longer name can start with one, as
+      [android] does. [let] is reserved for later and has no meaning yet. Type
+      names are reserved so a type can be told from a value: [{id: int64}] is a
+      row type and [{id: 1}] a row. So each new scalar type, such as [date],
+      becomes a reserved word and breaks any attribute or table already using
+      that name.
+    - A literal is an int64, with an optional leading minus sign, a UUID,
+      [true], [false], [none], or a double-quoted string. A UUID is 8, 4, 4, 4
+      and 12 hex digits joined by hyphens, in either case and without quotes, as
+      in [0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f]. Nothing else has that shape, as
+      a name can't hold a hyphen and there is no subtraction. Anything else that
+      starts with 8 hex digits and a hyphen is an error asking for a UUID. The
+      only escapes in a string are a backslash before a double quote or before
+      another backslash.
     - A row is one or more comma-separated attribute values in braces, as in
       [{id: 1, users.name: "Alice"}]. Each is an attribute name, bare or
       qualified, followed directly by a colon and then a literal. A row's values
@@ -34,9 +40,9 @@
       literals in parentheses. There may be no rows, as in [{id: int64 key}[]].
       Braces not directly followed by an opening bracket are a row, so
       [{id, name}] and [{id} [(1)]] are errors asking for a value.
-    - A type name is [int64], [string] or [bool], optionally followed straight
-      away by [?] for a type whose value may be missing, as in [string?]. A
-      second [?], as in [string??], fails with
+    - A type name is [int64], [string], [bool] or [uuid], optionally followed
+      straight away by [?] for a type whose value may be missing, as in
+      [string?]. A second [?], as in [string??], fails with
       [a type can be optional only once].
     - A row type is braces whose first attribute has a type, not directly
       followed by an opening bracket, as in [{id: int64, name: string}]. Every

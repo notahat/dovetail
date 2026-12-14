@@ -58,7 +58,7 @@ let kind_of_attribute_values attribute_values : kind =
         kind =
           (match value with
           | Scalar.None -> Scalar.Optional Bool
-          | Int64 _ | String _ | Bool _ -> Scalar.kind_of value);
+          | Int64 _ | String _ | Bool _ | Uuid _ -> Scalar.kind_of value);
         qualifier = reference.qualifier;
       })
     attribute_values

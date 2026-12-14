@@ -46,6 +46,11 @@ let test_round_trip_string_with_quote_and_backslash () =
 let test_round_trip_bool_true () = check_round_trip (Scalar.Bool true)
 let test_round_trip_bool_false () = check_round_trip (Scalar.Bool false)
 
+let test_round_trip_uuid () =
+  check_round_trip
+    (Scalar.Uuid
+       (Option.get (Uuidm.of_string "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f")))
+
 let () =
   Alcotest.run "scalar_round_trip"
     [
@@ -71,4 +76,5 @@ let () =
           Alcotest.test_case "true" `Quick test_round_trip_bool_true;
           Alcotest.test_case "false" `Quick test_round_trip_bool_false;
         ] );
+      ("uuid", [ Alcotest.test_case "any" `Quick test_round_trip_uuid ]);
     ]

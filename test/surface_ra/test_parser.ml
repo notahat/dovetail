@@ -19,6 +19,7 @@ let rec describe : Ast.t -> string = function
   | Literal (Int64 number) -> "Int64 " ^ Int64.to_string number
   | Literal (String text) -> Printf.sprintf "String %S" text
   | Literal (Bool value) -> "Bool " ^ Bool.to_string value
+  | Literal (Uuid uuid) -> "Uuid " ^ Uuidm.to_string uuid
   | Literal None -> "None"
   | Compare { left; operator; right } ->
       Printf.sprintf "Compare(%s %s %s)" (describe left)
@@ -255,6 +256,37 @@ let test_parses_a_negative_integer () =
 
 let test_rejects_an_integer_out_of_range () =
   check_rejects "too big" "99999999999999999999"
+
+(* [text] as a UUID literal's value. *)
+let uuid text : Scalar.value = Uuid (Option.get (Uuidm.of_string text))
+
+let test_parses_a_uuid () =
+  let starting_with_a_digit = "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f" in
+  let starting_with_a_letter = "deadbeef-7a3b-7c1d-9e2f-4a5b6c7d8e9f" in
+  let without_letters = "12345678-1234-7234-9234-123456789012" in
+  List.iter
+    (fun text -> check_parses_to text (Literal (uuid text)) text)
+    [ starting_with_a_digit; starting_with_a_letter; without_letters ]
+
+let test_parses_an_upper_case_uuid () =
+  check_parses_to "upper case"
+    (Literal (uuid "deadbeef-7a3b-7c1d-9e2f-4a5b6c7d8e9f"))
+    "DEADBEEF-7A3B-7C1D-9E2F-4A5B6C7D8E9F"
+
+let test_reports_a_malformed_uuid () =
+  List.iter
+    (fun (label, text) ->
+      check_rejects_with label "expected a UUID, as 8-4-4-4-12 hex digits" text)
+    [
+      ("too short", "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9");
+      ("too long", "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f0");
+      ("cut off", "id = deadbeef-7a3b");
+      ("not hex", "{id: deadbeef-7a3b-7c1d-9e2f-4a5b6c7d8e9g}");
+      ("in a positional row", "{id}[(12345678-1234)]");
+    ]
+
+let test_parses_a_name_that_looks_like_hex () =
+  check_parses_to "hex name" (Name "deadbeef") "deadbeef"
 
 let test_parses_a_string () =
   check_parses_to "string" (Literal (String "Bob")) "\"Bob\""
@@ -830,6 +862,13 @@ let test_parses_a_row_type () =
     (Row_type [ (bare "id", Int64); (bare "name", String) ])
     "{id: int64, name: string}"
 
+let test_parses_a_uuid_in_braces () =
+  let text = "deadbeef-7a3b-7c1d-9e2f-4a5b6c7d8e9f" in
+  check_parses_to "row"
+    (Row [ (bare "id", uuid text) ])
+    (Printf.sprintf "{id: %s}" text);
+  check_parses_to "row type" (Row_type [ (bare "id", Uuid) ]) "{id: uuid}"
+
 let test_rejects_a_key_in_a_row_type () =
   check_rejects_with "key in row type" "a row type can't have a key"
     "{id: int64 key}"
@@ -955,6 +994,15 @@ let () =
           Alcotest.test_case "parses a qualified name" `Quick
             test_parses_a_qualified_name;
           Alcotest.test_case "parses an integer" `Quick test_parses_an_integer;
+          Alcotest.test_case "parses a UUID" `Quick test_parses_a_uuid;
+          Alcotest.test_case "parses an upper-case UUID" `Quick
+            test_parses_an_upper_case_uuid;
+          Alcotest.test_case "reports a malformed UUID" `Quick
+            test_reports_a_malformed_uuid;
+          Alcotest.test_case "parses a UUID and its type in braces" `Quick
+            test_parses_a_uuid_in_braces;
+          Alcotest.test_case "parses a name that looks like hex" `Quick
+            test_parses_a_name_that_looks_like_hex;
           Alcotest.test_case "parses a negative integer" `Quick
             test_parses_a_negative_integer;
           Alcotest.test_case "rejects an integer out of range" `Quick

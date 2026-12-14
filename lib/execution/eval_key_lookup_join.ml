@@ -57,7 +57,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
         | Some _ | None -> None)
     (* A key is never missing, so a missing value matches no inner row. *)
     | Scalar.None -> None
-    | Scalar.String _ | Scalar.Bool _ ->
+    | Scalar.String _ | Scalar.Bool _ | Scalar.Uuid _ ->
         (* [Plan.Typecheck] has made the attribute comparable with the inner's
            [Int64] key, so its kind is [Int64] or [Int64?]. *)
         assert false

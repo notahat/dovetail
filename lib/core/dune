@@ -1,3 +1,4 @@
 (library
  (name dovetail_core)
- (public_name dovetail.core))
+ (public_name dovetail.core)
+ (libraries uuidm))

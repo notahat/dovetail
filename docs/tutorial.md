@@ -32,8 +32,8 @@ want to leave the REPL.
 ## Create a table
 
 A table needs a type: a name and type for each attribute (Dovetail's word for
-a column), and a key. The three attribute types are `int64`, `string`, and
-`bool`, and the key has to be a single `int64` attribute, marked `key`.
+a column), and a key. The four attribute types are `int64`, `string`,
+`bool`, and `uuid`, and the key has to be a single `int64` attribute, marked `key`.
 
 You write that type as a row type in square brackets, which makes it a
 relation type, and pipe it into `create` with the table's name:

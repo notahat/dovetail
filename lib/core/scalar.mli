@@ -5,10 +5,11 @@
     declare the type of an attribute. The two are deliberately separated so
     kinds can be described without committing to any particular value.
 
-    The constructor names ([Int64], [String], [Bool]) are shared between the two
-    types. OCaml's type-directed disambiguation picks the right one in nearly
-    every realistic call site; the rare ambiguous position (a bare constructor
-    in a list or tuple with no surrounding type) needs an annotation.
+    The constructor names ([Int64], [String], [Bool], [Uuid]) are shared between
+    the two types. OCaml's type-directed disambiguation picks the right one in
+    nearly every realistic call site; the rare ambiguous position (a bare
+    constructor in a list or tuple with no surrounding type) needs an
+    annotation.
 
     {!format} renders a value for diagnostic output where its boundary needs to
     be visible: printed plans, error messages and test failure diffs. It does
@@ -27,7 +28,7 @@
     numbers constant and non-constant constructors separately, so adding the
     first non-constant constructor, or appending one, leaves the stored forms of
     the others unchanged. Reordering constructors never does. *)
-type kind = Int64 | String | Bool | Optional of kind
+type kind = Int64 | String | Bool | Uuid | Optional of kind
 
 (** A runtime value. [None] is a missing value, written [none] at the surface.
     It has no kind of its own: it fits any optional kind, and takes its kind
@@ -35,11 +36,19 @@ type kind = Int64 | String | Bool | Optional of kind
     optional attribute is the plain value, with no wrapper, so [None = None] and
     a [T] equals the same [T] in a [T?] attribute.
 
+    OCaml's polymorphic comparison works on every value: [Uuidm.t] is the UUID's
+    16 bytes, so [Uuid]s compare by their bytes, as their standard orders them.
+
     Saved in rows, so changing this type needs a new version in storage's
     [Format_version], unless the change keeps existing data readable, as for
     {!kind}: [None] is the only constant constructor, so adding it left the
     stored forms of the others unchanged. *)
-type value = Int64 of int64 | String of string | Bool of bool | None
+type value =
+  | Int64 of int64
+  | String of string
+  | Bool of bool
+  | Uuid of Uuidm.t
+  | None
 
 val kind_of : value -> kind
 (** [kind_of value] returns the static {!kind} that classifies [value], which
@@ -69,18 +78,19 @@ val comparable : kind -> kind -> bool
     separate question for the caller. *)
 
 val kind_to_string : kind -> string
-(** Render a kind as its surface-syntax keyword: [int64], [string] or [bool],
-    followed by [?] for an optional kind, as in [string?]. This is the one
-    spelling a user sees for a type, in result headings and error messages
+(** Render a kind as its surface-syntax keyword: [int64], [string], [bool] or
+    [uuid], followed by [?] for an optional kind, as in [string?]. This is the
+    one spelling a user sees for a type, in result headings and error messages
     alike. *)
 
 val format : Format.formatter -> value -> unit
 (** [format formatter value] writes [value] to [formatter] in source-like form:
     [Int64] as bare digits (with leading [-] for negatives), [String] wrapped in
     double quotes with no escape processing, [Bool] as the lowercase keyword
-    [true] or [false], and [None] as the keyword [none]. A string containing a
-    double quote or a backslash does not round-trip: the RA parser reads
-    backslash escapes for both, but [format] writes the text unchanged. *)
+    [true] or [false], [Uuid] as bare lower-case hex digits and hyphens, and
+    [None] as the keyword [none]. A string containing a double quote or a
+    backslash does not round-trip: the RA parser reads backslash escapes for
+    both, but [format] writes the text unchanged. *)
 
 val to_string : value -> string
 (** [to_string value] is [Format.asprintf "%a" format value]. Convenience for

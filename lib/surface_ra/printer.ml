@@ -17,6 +17,7 @@ let scalar_literal : Scalar.value -> string = function
   | Int64 number -> Int64.to_string number
   | Bool value -> Bool.to_string value
   | String text -> string_literal text
+  | Uuid uuid -> Uuidm.to_string uuid
   | None -> "none"
 
 (* [attribute]'s name as it prints in a heading of [row_kind]: bare, unless

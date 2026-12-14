@@ -3,6 +3,7 @@
   test_pipeline
   test_query_work
   test_insert_in_a_query
+  test_uuids
   test_dovetail
   test_documentation
   test_doctest)

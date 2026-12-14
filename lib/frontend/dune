@@ -8,4 +8,5 @@
   dovetail.surface_parsing
   dovetail.surface_ra
   dovetail.surface_sql
-  dovetail.execution))
+  dovetail.execution
+  uuidm))

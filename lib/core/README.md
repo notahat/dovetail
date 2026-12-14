@@ -28,8 +28,8 @@ same thing, its type lives here.
 
 ## Where it sits
 
-Uses no other Dovetail library. Used by every library except
-`surface_parsing`, each of which opens it (`open Dovetail_core`) rather than
-prefixing its names. For what each library may
-depend on, and why, see
+Uses no other Dovetail library: only the `uuidm` package, for UUIDs. Used
+by every library except `surface_parsing`, each of which opens it
+(`open Dovetail_core`) rather than prefixing its names. For what each library
+may depend on, and why, see
 [`docs/map/layering.md`](../../docs/map/layering.md).
