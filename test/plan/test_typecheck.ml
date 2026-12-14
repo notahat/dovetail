@@ -863,6 +863,32 @@ let test_drop_table_used_elsewhere_renders_with_drop_prefix () =
     "drop: \"orders\": the rest of the query can't use \"orders\""
     (Typecheck.render (Drop_table_used_elsewhere { table_name = "orders" }))
 
+let test_a_query_can't_create_a_table_twice () =
+  let create_widgets : Logical.t =
+    Create_table
+      { table_name = "widgets"; source = Relation_type_literal orders_kind }
+  in
+  Alcotest.(check error_list_testable)
+    "created on both sides"
+    [ Create_table_used_elsewhere { table_name = "widgets" } ]
+    (typecheck_errors ~schema:insert_schema
+       (cross create_widgets (renamed create_widgets)))
+
+let test_a_query_can_create_two_tables () =
+  let create table_name : Logical.t =
+    Create_table { table_name; source = Relation_type_literal orders_kind }
+  in
+  Alcotest.(check error_list_testable)
+    "two different tables" []
+    (typecheck_errors ~schema:insert_schema
+       (cross (create "widgets") (renamed (create "gadgets"))))
+
+let test_create_table_used_elsewhere_renders_with_create_prefix () =
+  Alcotest.(check string)
+    "rendered error"
+    "create: \"widgets\": the rest of the query can't use \"widgets\""
+    (Typecheck.render (Create_table_used_elsewhere { table_name = "widgets" }))
+
 let test_restrict_compares_an_optional_attribute_with_none () =
   List.iter
     (fun (description, plan) ->
@@ -3367,6 +3393,13 @@ let () =
           Alcotest.test_case
             "Drop table-used-elsewhere renders with drop prefix" `Quick
             test_drop_table_used_elsewhere_renders_with_drop_prefix;
+          Alcotest.test_case "a query can't create a table twice" `Quick
+            test_a_query_can't_create_a_table_twice;
+          Alcotest.test_case "a query can create two tables" `Quick
+            test_a_query_can_create_two_tables;
+          Alcotest.test_case
+            "Create table-used-elsewhere renders with create prefix" `Quick
+            test_create_table_used_elsewhere_renders_with_create_prefix;
           Alcotest.test_case
             "Scan of an unknown table produces a structured error" `Quick
             test_scan_of_unknown_table_reports_structured_error;

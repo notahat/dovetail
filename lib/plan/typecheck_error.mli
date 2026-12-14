@@ -200,6 +200,12 @@ type t =
       (** A [Create_table] names a table that already exists in the schema.
           Reported alongside any errors in the new table's kind. Renders as
           [create: "<table_name>": table already exists]. *)
+  | Create_table_used_elsewhere of { table_name : string }
+      (** A query creates [table_name] twice. Any other use of a table the query
+          creates is an unknown table, since the schema doesn't have it yet.
+          Renders as
+          [create: "<table_name>": the rest of the query can't use
+           "<table_name>"]. *)
   | Projection_repeated_attribute of {
       written_as : string;
       attribute_reference : Row.attribute_reference;

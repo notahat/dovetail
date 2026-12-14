@@ -70,6 +70,7 @@ type t =
   | Drop_table_unknown_table of { table_name : string }
   | Drop_table_used_elsewhere of { table_name : string }
   | Create_table_already_exists of { table_name : string }
+  | Create_table_used_elsewhere of { table_name : string }
   | Projection_repeated_attribute of {
       written_as : string;
       attribute_reference : Row.attribute_reference;
@@ -320,6 +321,9 @@ let render = function
         table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
+  | Create_table_used_elsewhere { table_name } ->
+      Printf.sprintf "create: %S: the rest of the query can't use %S" table_name
+        table_name
   | Projection_repeated_attribute { written_as; attribute_reference } ->
       Printf.sprintf "%s: attribute %S appears twice" written_as
         (Row.attribute_reference_to_string attribute_reference)

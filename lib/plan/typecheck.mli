@@ -19,10 +19,21 @@
     {!Typecheck_error.t}s, re-exported here as {!error} along with {!render} so
     callers need only this module.
 
-    One check looks at the whole query rather than one operator: what it reads
-    from a table must not depend on the order its parts run in, which the plan
-    decides. So a query can't read a table it inserts into, except in that
-    insert's own source, or use a table it drops.
+    One check looks at the whole query rather than one operator. The order a
+    query's parts run in is the plan's choice, so a query whose outcome would
+    depend on it is rejected: it can't read a table it inserts into, use a table
+    it drops, or create a table twice. An insert's own source may read the
+    table, since all of it is read before any row is written. The check doesn't
+    cover [tables], which may or may not list a table the same query creates or
+    drops.
+
+    These are errors, rather than queries with a promised order, because an
+    order would constrain every plan for the sake of a few queries. The other
+    choice would be for a query's reads never to see its own writes, as in
+    PostgreSQL. LMDB can't show a transaction as it was before its latest
+    writes, so that would mean holding a query's writes back until its reads are
+    done. An error can be given that meaning later without changing any query
+    that works.
 
     The success arm returns the input {!Logical.t} unchanged — the pass
     validates but does not itself produce a typed plan. If a typed logical plan

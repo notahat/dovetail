@@ -479,7 +479,11 @@ and check_only_attribute ~schema subquery : error list =
       ]
 
 (* One thing a query does with a stored table. *)
-type table_use = Read of string | Insert_into of string | Drop of string
+type table_use =
+  | Read of string
+  | Insert_into of string
+  | Create of string
+  | Drop of string
 
 (* Every use [plan] makes of a table, in its subqueries too, possibly with
    repeats. *)
@@ -487,13 +491,12 @@ let rec table_uses (plan : Logical.t) =
   match plan with
   | Scan { table_name; _ } -> [ Read table_name ]
   | Insert { table_name; source } -> Insert_into table_name :: table_uses source
+  | Create_table { table_name; source } ->
+      Create table_name :: table_uses source
   | Drop_table { table_name } -> [ Drop table_name ]
   | Restrict { input; predicate; _ } ->
       table_uses input @ table_uses_in_subqueries predicate
-  | Project { input; _ }
-  | Requalify { input; _ }
-  | Type_of { input }
-  | Create_table { source = input; _ } ->
+  | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
       table_uses input
   | Cross_product { left; right; _ } -> table_uses left @ table_uses right
   | Expression expression -> table_uses_in_subqueries expression
@@ -504,13 +507,14 @@ let rec table_uses (plan : Logical.t) =
 and table_uses_in_subqueries expression =
   List.concat_map table_uses (Expression.subqueries expression)
 
-(* The errors for each insert and drop in [plan] whose table the query also
-   uses elsewhere, in a way whose outcome would depend on which ran first,
+(* The errors for each insert, create and drop in [plan] whose table the query
+   also uses elsewhere, in a way whose outcome would depend on which ran first,
    possibly with repeats. [elsewhere] is the uses the query makes outside
    [plan]. An insert's own source isn't elsewhere, since all of it is read
    before any row is written. Subqueries aren't searched for writes, since
-   [check_subquery] rejects any they hold. A table the schema doesn't have
-   is skipped, since it has an error of its own. *)
+   [check_subquery] rejects any they hold. An insert into or a drop of a table
+   the schema doesn't have is skipped, since it has an error of its own, and so
+   is a create of one it does have. *)
 let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
     error list =
   let is_known table_name =
@@ -526,10 +530,22 @@ let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
       if is_known table_name && List.mem (Read table_name) elsewhere then
         Insert_table_read_elsewhere { table_name } :: source_errors
       else source_errors
+  | Create_table { table_name; source } ->
+      let source_errors =
+        order_dependence_errors ~schema
+          ~elsewhere:(Create table_name :: elsewhere)
+          source
+      in
+      (* Any other use of a table being created is an unknown table. *)
+      if (not (is_known table_name)) && List.mem (Create table_name) elsewhere
+      then Create_table_used_elsewhere { table_name } :: source_errors
+      else source_errors
   | Drop_table { table_name } ->
       let is_same_table = function
         | Read other_name | Insert_into other_name | Drop other_name ->
             other_name = table_name
+        (* Creating a table that exists has an error of its own. *)
+        | Create _ -> false
       in
       if is_known table_name && List.exists is_same_table elsewhere then
         [ Drop_table_used_elsewhere { table_name } ]
@@ -545,10 +561,7 @@ let rec order_dependence_errors ~schema ~elsewhere (plan : Logical.t) :
       order_dependence_errors ~schema
         ~elsewhere:(table_uses_in_subqueries predicate @ elsewhere)
         input
-  | Project { input; _ }
-  | Requalify { input; _ }
-  | Type_of { input }
-  | Create_table { source = input; _ } ->
+  | Project { input; _ } | Requalify { input; _ } | Type_of { input } ->
       order_dependence_errors ~schema ~elsewhere input
   | Scan _ | Relation_literal _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Expression _ | Tables ->

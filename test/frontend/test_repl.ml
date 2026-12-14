@@ -829,12 +829,12 @@ let test_create_from_a_requalified_relation_keeps_the_key () =
   check_contains "key kept" output
     "[{id: int64 key, name: string, email: string, active: bool}]"
 
-(* The insert reports its count, and a later read in the same session sees
-   the new row. *)
 (* The relation holding only order 9, as the REPL prints it. *)
 let pretzel_result =
   "{id key, user_id, description, amount}[\n  (9, 1, \"Pretzel\", 4)\n]"
 
+(* The insert prints the row it wrote, and a later read in the same session
+   sees it. *)
 let test_insert_into_writes_the_rows () =
   let output =
     run_with_input
@@ -911,6 +911,20 @@ let test_using_a_table_the_query_drops_reports_error () =
   check_contains "the read is rejected" output
     "error: drop: \"users\": the rest of the query can't use \"users\"";
   check_contains "the table is still there" output "\"Alice\""
+
+let test_creating_a_table_twice_reports_error () =
+  let output =
+    run_with_input
+      [
+        "([{id: int64 key}] | create ids) | cross (([{id: int64 key}] | create \
+         ids) as again)";
+        "tables";
+      ]
+  in
+  check_contains "the second create is rejected" output
+    "error: create: \"ids\": the rest of the query can't use \"ids\"";
+  check_contains "nothing is created" output
+    "{name}[\n  (\"orders\"),\n  (\"users\")\n]"
 
 let test_insert_into_an_expression_reports_error () =
   let output =
@@ -1296,6 +1310,8 @@ let () =
             test_reading_a_table_the_query_inserts_into_reports_error;
           Alcotest.test_case "using a table the query drops reports an error"
             `Quick test_using_a_table_the_query_drops_reports_error;
+          Alcotest.test_case "creating a table twice reports an error" `Quick
+            test_creating_a_table_twice_reports_error;
           Alcotest.test_case "insert into an expression reports an error" `Quick
             test_insert_into_an_expression_reports_error;
           Alcotest.test_case "insert doesn't see its own writes" `Quick
