@@ -34,7 +34,9 @@ shows it. On a derived relation it's something known: a query's result keeps a
 key when it's provably still a key. On a table it's a rule the table enforces:
 an insert that would break it fails.
 
-A key's attributes are a set, so their order means nothing.
+A key's attributes are a set, so their order never changes a result or an error.
+A table does store its rows in the order the key is written, which decides which
+lookups can be fast.
 
 No key is "primary". A table may have several keys, all equal to the user.
 Which one the implementation stores rows by is its own business.

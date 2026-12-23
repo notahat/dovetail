@@ -168,7 +168,8 @@ covering:
   For example, "this assumes a range predicate can be recognised without
   knowing the key's type; if not, the work moves to translate."
 - **The steps**, ordered so the riskiest bet is tested first: a thin path
-  through every layer before filling in.
+  through every layer before filling in. Work that changes no behaviour goes in
+  its own step, before the step that needs it.
 - **Notes for the retrospective**, empty at first: see "Working through a
   step".
 

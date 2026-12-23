@@ -46,6 +46,7 @@ The conventions change at a retrospective, as
   obscure intent.
 - `subDB` in doc comments referring to LMDB's named sub-databases. That
   is LMDB's own term; we keep it so prose lines up with their docs.
+- Names that belong to OCaml or its libraries, such as `snd`.
 
 If you find yourself wanting to add to this list, prefer spelling out
 unless the short form is genuinely conventional in OCaml or the
@@ -173,7 +174,7 @@ and `x in (...)`, `x` is the value being defaulted or looked for.
   its header comment can name the invariant instead of a comment on
   the arm.
 - Mark a known limitation with a topic tag, such as
-  `(* TODO(composite-key) *)`, rather than prose alone. A searchable tag
+  `(* TODO(composite-key-join) *)`, rather than prose alone. A searchable tag
   shortens the lift when the limitation is addressed. Name the topic,
   never a slice.
 
