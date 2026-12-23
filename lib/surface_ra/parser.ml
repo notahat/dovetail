@@ -42,8 +42,7 @@ let name =
     fail (Printf.sprintf "`%s` is a reserved word" word)
   else return word
 
-(* The word [expected], as a whole word, such as the reserved word [and] or
-   the [key] marker. *)
+(* The word [expected], as a whole word, such as [and] or [key]. *)
 let keyword expected =
   word >>= fun found ->
   if String.equal found expected then return ()
@@ -140,37 +139,41 @@ let value_or_type =
       <|> fail expected
   | _ -> fail expected
 
+(* The word [key], which starts a key, and any whitespace before it. *)
+let start_of_key = Lexical.whitespace *> keyword "key" *> commit
+
+(* Fails with [message] if a key comes next, somewhere it can't go. *)
+let reject_key message = start_of_key *> fail message <|> return ()
+
 (* One entry in braces, which may belong to a row, as [id: 1] does, or to a
-   heading, as [id], [id key] and [id: int64] do. Which one isn't known until
-   after the closing brace. *)
+   heading, as [id] and [id: int64] do. Which one isn't known until after the
+   closing brace. *)
 type brace_entry = {
   reference : Row.attribute_reference;
   annotation : annotation;
-  is_key : bool;
 }
 
 (* A brace entry: an attribute name, then optionally a colon and a literal
-   or type name, then optionally the [key] marker. The colon must follow the
-   name with no space between, as a label's does. An entry with neither must
-   be followed by a comma or the closing brace, so that [{id 1}] reports the
-   missing colon. *)
+   or type name. The colon must follow the name with no space between, as a
+   label's does. An entry with neither must be followed by a comma or the
+   closing brace, so that [{id 1}] reports the missing colon. A key written
+   here, as in [{id: int64 key}], fails with where to put it instead. *)
 let brace_entry =
   attribute_name >>= fun reference ->
   option No_annotation
     (char ':' *> commit *> Lexical.whitespace *> value_or_type)
   >>= fun annotation ->
-  option false
-    (take_while1 Lexical.is_whitespace *> keyword "key" *> return true)
-  >>= fun is_key ->
   let check_what_follows =
-    match (annotation, is_key) with
-    | No_annotation, false -> (
+    match annotation with
+    | No_annotation -> (
         Lexical.whitespace *> peek_char >>= function
         | Some (',' | '}') -> return ()
         | _ -> fail "expected `:`")
-    | _ -> return ()
+    | Value _ | Type _ -> return ()
   in
-  check_what_follows >>| fun () -> { reference; annotation; is_key }
+  reject_key "a key goes after the closing bracket, as in `[...] key {id}`"
+  *> check_what_follows
+  >>| fun () -> { reference; annotation }
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
@@ -240,24 +243,17 @@ let all_or_first_error results =
 let row_attribute_values entries =
   let attribute_value entry =
     match entry with
-    | { is_key = true; _ } -> Error "a row can't have a key"
-    | { annotation = Value value; reference; _ } -> Ok (reference, value)
-    | { annotation = No_annotation | Type _; reference; _ } ->
+    | { annotation = Value value; reference } -> Ok (reference, value)
+    | { annotation = No_annotation | Type _; reference } ->
         Error
           (Printf.sprintf "expected a value for %S"
              (Row.attribute_reference_to_string reference))
   in
   all_or_first_error (List.map attribute_value entries)
 
-(* The attributes of [entries] marked [key], in the order written. *)
-let key_references entries =
-  List.filter_map
-    (fun entry -> if entry.is_key then Some entry.reference else None)
-    entries
-
 (* [entries] as a heading, or a failure if any entry gives a value. *)
 let heading entries =
-  let heading_attribute { reference; annotation; _ } :
+  let heading_attribute { reference; annotation } :
       (Ast.heading_attribute, string) result =
     match annotation with
     | Value _ -> Error "a heading can't give values"
@@ -275,8 +271,8 @@ let starts_with_a_type entries =
    type. *)
 let attribute_type entry =
   match entry with
-  | { annotation = Type kind; reference; _ } -> Ok (reference, kind)
-  | { annotation = No_annotation | Value _; reference; _ } ->
+  | { annotation = Type kind; reference } -> Ok (reference, kind)
+  | { annotation = No_annotation | Value _; reference } ->
       Error
         (Printf.sprintf "expected a type for %S"
            (Row.attribute_reference_to_string reference))
@@ -284,20 +280,13 @@ let attribute_type entry =
 (* [entries] as a row type, or a failure naming the first entry that can't
    belong to one. *)
 let row_type entries =
-  let checked_attribute_type entry =
-    if entry.is_key then Error "a row type can't have a key"
-    else attribute_type entry
-  in
-  all_or_first_error (List.map checked_attribute_type entries)
+  all_or_first_error (List.map attribute_type entries)
   >>| fun attribute_types -> Ast.Row_type attribute_types
 
 (* [entries] as a relation type's attributes, or a failure naming the first
    with no type. *)
 let relation_attribute_types entries =
   all_or_first_error (List.map attribute_type entries)
-
-(* The word [key], which starts a key, and any whitespace before it. *)
-let start_of_key = Lexical.whitespace *> keyword "key" *> commit
 
 (* The key that may follow a relation's closing bracket, as in [key {id}], or
    no attributes when none does. *)
@@ -310,10 +299,6 @@ let relation_key : Row.attribute_reference list t =
   in
   option [] key >>= fun references ->
   start_of_key *> fail "a relation can have only one key" <|> return references
-
-(* Fails with [message] if a key comes next, after a value that can't have
-   one. *)
-let reject_key message = start_of_key *> fail message <|> return ()
 
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
@@ -341,9 +326,7 @@ let braced_value =
   | Some '[' ->
       heading entries >>= fun heading ->
       positional_rows >>= fun rows ->
-      relation_key >>| fun key ->
-      Ast.Positional_relation
-        { heading; key = key_references entries @ key; rows }
+      relation_key >>| fun key -> Ast.Positional_relation { heading; key; rows }
   | _ when starts_with_a_type entries ->
       row_type entries <* reject_key "a row type can't have a key"
   | _ ->
@@ -351,7 +334,7 @@ let braced_value =
       >>| fun attribute_values -> Ast.Row attribute_values
 
 (* Something in brackets: a relation type, which is one typed heading, as in
-   [[{id: int64 key}]], or a relation literal with one or more
+   [[{id: int64}] key {id}], or a relation literal with one or more
    comma-separated named rows, as in [[{id: 1}, {id: 2}]]. Either may have a
    key after the closing bracket. *)
 let bracketed_value =
@@ -359,9 +342,7 @@ let bracketed_value =
   let close = Lexical.whitespace *> Lexical.expect ']' in
   if starts_with_a_type first_entries then
     relation_attribute_types first_entries <* close >>= fun attribute_types ->
-    relation_key >>| fun key ->
-    Ast.Relation_type
-      { attribute_types; key = key_references first_entries @ key }
+    relation_key >>| fun key -> Ast.Relation_type { attribute_types; key }
   else
     row_attribute_values first_entries >>= fun first_row ->
     many

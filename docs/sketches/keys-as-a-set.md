@@ -74,6 +74,13 @@ It gets an error of its own, since it's a natural thing to try:
 parse error: a key goes after the closing bracket, as in `[...] key {id}`
 ```
 
+Creating a table with no key used to recommend the marker, so its error changes
+too:
+
+```
+error: create: "authors": a table needs a key, as in `[...] key {id}`
+```
+
 ### 3. `key` only follows a literal
 
 **It's part of writing a relation or a relation type,** not an operator, so this
@@ -179,3 +186,5 @@ Then the review and retrospective, as the process describes.
 - Two of Claude's comments were unclear in the same way: they opened with a noun
   phrase and packed the special cases into one sentence. Starting with a verb,
   and giving each fact its own sentence, read better.
+- The sketch missed that `create`'s error for a table with no key recommended
+  the marker. A search for the marker in error messages would have found it.

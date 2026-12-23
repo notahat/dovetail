@@ -784,7 +784,7 @@ let test_parses_a_positional_relation () =
          key = [ bare "id" ];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
        })
-    "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]"
+    "{id, name}[(1, \"Alice\"), (2, \"Bob\")] key {id}"
 
 let test_ignores_whitespace_and_newlines_in_a_positional_relation () =
   check_parses_to "printed form"
@@ -794,7 +794,7 @@ let test_ignores_whitespace_and_newlines_in_a_positional_relation () =
          key = [ bare "id" ];
          rows = [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ];
        })
-    "{ id key , name }[\n  (1, \"Alice\"),\n  (2,  \"Bob\" )\n]"
+    "{ id , name }[\n  (1, \"Alice\"),\n  (2,  \"Bob\" )\n]\n key { id }"
 
 let test_parses_qualified_attributes_in_a_heading () =
   check_parses_to "qualified"
@@ -829,7 +829,7 @@ let test_parses_types_in_a_heading () =
          key = [ bare "id" ];
          rows = [ [ Int64 1L; String "Alice"; Bool true ] ];
        })
-    "{id: int64 key, name, active: bool}[(1, \"Alice\", true)]"
+    "{id: int64, name, active: bool}[(1, \"Alice\", true)] key {id}"
 
 let test_parses_an_empty_relation () =
   check_parses_to "empty"
@@ -843,15 +843,12 @@ let test_parses_an_empty_relation () =
          key = [ bare "id" ];
          rows = [];
        })
-    "{id: int64 key, name: string}[ ]"
+    "{id: int64, name: string}[ ] key {id}"
 
 let test_reads_braces_without_a_bracket_as_a_row () =
   check_rejects_with "heading alone" "expected a value for \"id\"" "{id, name}";
   check_rejects_with "space before bracket" "expected a value for \"id\""
     "{id} [(1)]"
-
-let test_rejects_a_key_in_a_row () =
-  check_rejects_with "key in row" "a row can't have a key" "{id: 1 key}"
 
 let test_rejects_a_value_in_a_heading () =
   check_rejects_with "value in heading" "a heading can't give values"
@@ -931,9 +928,13 @@ let test_rejects_a_key_on_a_querys_result () =
   check_rejects_with "after a call" message "cross(users, orders) key {id}";
   check_rejects_with "after a group" message "(authors) key {id}"
 
-let test_rejects_a_key_in_a_row_type () =
-  check_rejects_with "key in row type" "a row type can't have a key"
-    "{id: int64 key}"
+let test_rejects_a_key_inside_the_braces () =
+  let message =
+    "a key goes after the closing bracket, as in `[...] key {id}`"
+  in
+  check_rejects_with "in a type" message "[{id: int64 key, name: string}]";
+  check_rejects_with "in a heading" message "{id key, name}[(1, \"Alice\")]";
+  check_rejects_with "in a row" message "[{id: 1 key}]"
 
 let test_reports_a_value_in_a_row_type () =
   check_rejects_with "value in row type" "expected a type for \"name\""
@@ -946,7 +947,7 @@ let test_parses_a_relation_type () =
          attribute_types = [ (bare "id", Int64); (bare "name", String) ];
          key = [ bare "id" ];
        })
-    "[{id: int64 key, name: string}]"
+    "[{id: int64, name: string}] key {id}"
 
 let test_parses_a_relation_type_without_a_key () =
   check_parses_to "no key"
@@ -955,7 +956,7 @@ let test_parses_a_relation_type_without_a_key () =
 
 let test_reports_an_untyped_attribute_in_a_relation_type () =
   check_rejects_with "untyped" "expected a type for \"name\""
-    "[{id: int64 key, name}]"
+    "[{id: int64, name}] key {id}"
 
 let test_parses_an_optional_type_in_a_relation_type () =
   check_parses_to "optional"
@@ -965,7 +966,7 @@ let test_parses_an_optional_type_in_a_relation_type () =
            [ (bare "id", Int64); (bare "phone", Optional String) ];
          key = [ bare "id" ];
        })
-    "[{id: int64 key, phone: string?}]"
+    "[{id: int64, phone: string?}] key {id}"
 
 let test_parses_an_optional_type_in_a_heading () =
   check_parses_to "optional"
@@ -1283,8 +1284,6 @@ let () =
             test_parses_an_empty_relation;
           Alcotest.test_case "reads braces without a bracket as a row" `Quick
             test_reads_braces_without_a_bracket_as_a_row;
-          Alcotest.test_case "rejects a key in a row" `Quick
-            test_rejects_a_key_in_a_row;
           Alcotest.test_case "rejects a value in a heading" `Quick
             test_rejects_a_value_in_a_heading;
           Alcotest.test_case "reports a positional row without parentheses"
@@ -1313,8 +1312,8 @@ let () =
             test_rejects_a_key_after_a_row;
           Alcotest.test_case "rejects a key on a query's result" `Quick
             test_rejects_a_key_on_a_querys_result;
-          Alcotest.test_case "rejects a key in a row type" `Quick
-            test_rejects_a_key_in_a_row_type;
+          Alcotest.test_case "rejects a key inside the braces" `Quick
+            test_rejects_a_key_inside_the_braces;
           Alcotest.test_case "reports a value in a row type" `Quick
             test_reports_a_value_in_a_row_type;
           Alcotest.test_case "parses a relation type" `Quick

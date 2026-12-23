@@ -20,8 +20,8 @@ let run_queries queries =
   List.iter
     (fun query -> ignore (run query : string))
     [
-      "[{id: uuid key, name: string}] | create authors, generate: id";
-      "create([{id: uuid key, author_id: uuid, title: string}], books, \
+      "[{id: uuid, name: string}] key {id} | create authors, generate: id";
+      "create([{id: uuid, author_id: uuid, title: string}] key {id}, books, \
        generate: id)";
     ];
   List.map run queries
@@ -118,7 +118,7 @@ let test_a_table_generates_nothing_unless_asked () =
 let test_an_attribute_that_is_not_the_key_can_be_generated () =
   check_last
     [
-      "[{id: int64 key, token: uuid}] | create sessions, generate: token";
+      "[{id: int64, token: uuid}] key {id} | create sessions, generate: token";
       "{id: 1} | insert into: sessions";
     ]
     ~result:"{id, token}[\n  (1, <uuid 1>)\n] key {id}"
@@ -127,25 +127,26 @@ let test_a_table_created_with_rows_can_generate_keys () =
   check_last
     [
       Printf.sprintf
-        "{id key, name}[(%s, \"Terry\")] | create people, generate: id" terry;
+        "{id, name}[(%s, \"Terry\")] key {id} | create people, generate: id"
+        terry;
       "{name: \"Ursula\"} | insert into: people";
     ]
     ~result:"{id, name}[\n  (<uuid 1>, \"Ursula\")\n] key {id}"
 
 let test_rejects_generating_an_unknown_attribute () =
   check_last
-    [ "[{id: uuid key}] | create people, generate: nickname" ]
+    [ "[{id: uuid}] key {id} | create people, generate: nickname" ]
     ~result:
       "error: create: \"people\": unknown attribute \"nickname\" to generate"
 
 let test_rejects_generating_another_type () =
   check_last
-    [ "[{id: uuid key, name: string}] | create people, generate: name" ]
+    [ "[{id: uuid, name: string}] key {id} | create people, generate: name" ]
     ~result:
       "error: create: \"people\": can't generate \"name\": it's string, and \
        only a uuid can be generated";
   check_last
-    [ "[{id: uuid key, code: uuid?}] | create people, generate: code" ]
+    [ "[{id: uuid, code: uuid?}] key {id} | create people, generate: code" ]
     ~result:
       "error: create: \"people\": can't generate \"code\": it's uuid?, and \
        only a uuid can be generated"

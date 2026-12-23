@@ -57,8 +57,8 @@ val lower : Ast.t -> Plan.Logical.t
       heading where one is given, and otherwise from its values, as for named
       rows.
     - A row type or relation type becomes a plan that yields that type.
-    - A relation's key, or a relation type's, is the attributes it marks [key]
-      or names in [key {...}], if any.
+    - A relation's key, or a relation type's, is the attributes named in
+      [key {...}], if it has one.
 
     Raises [Failure] for:
     - a call to an unknown function;

@@ -260,7 +260,7 @@ let test_join_then_project_inserts_by_bare_name () =
   let output =
     run_with_input
       [
-        "[{id: int64 key, user_id: int64}] | create joined";
+        "[{id: int64, user_id: int64}] key {id} | create joined";
         "users | join orders, on: users.id = orders.user_id | project \
          orders.id, orders.user_id | insert into: joined";
       ]
@@ -401,7 +401,7 @@ let test_let_is_reserved () =
   in
   check_is_reserved "let recent = 1";
   check_is_reserved "{let: 1}";
-  check_is_reserved "[{id: int64 key}] | create(let)"
+  check_is_reserved "[{id: int64}] key {id} | create(let)"
 
 let test_parse_error_points_at_the_failing_column () =
   let output = run_with_input [ "users | project (id" ] in
@@ -732,7 +732,7 @@ let test_reports_a_type_mismatch_between_rows () =
 
 let test_prints_a_positional_relation_with_its_key () =
   let output =
-    run_with_input [ "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]" ]
+    run_with_input [ "{id, name}[(1, \"Alice\"), (2, \"Bob\")] key {id}" ]
   in
   check_contains "positional relation" output
     "{id, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n] key {id}"
@@ -779,7 +779,9 @@ let test_checks_values_against_declared_types () =
     "error: relation literal: row 1: attribute \"id\" expects string, got int64"
 
 let test_rejects_a_repeated_key_value () =
-  let output = run_with_input [ "{id key, name}[(1, \"a\"), (1, \"b\")]" ] in
+  let output =
+    run_with_input [ "{id, name}[(1, \"a\"), (1, \"b\")] key {id}" ]
+  in
   check_contains "repeated key" output
     "error: relation literal: more than one row has id = 1"
 
@@ -793,12 +795,15 @@ let test_reads_back_a_relation_with_a_qualified_key () =
   let relation = "{a.id, b.id}[\n  (1, 2)\n] key {a.id}" in
   Alcotest.(check string)
     "round trip" relation
-    (first_result (run_with_input [ "{a.id key, b.id}[(1, 2)]" ]))
+    (first_result (run_with_input [ "{a.id, b.id}[(1, 2)] key {a.id}" ]))
 
 let test_checks_a_qualified_key_for_repeated_values () =
   let output =
     run_with_input
-      [ "{a.id, b.id key}[(1, 2), (1, 3)]"; "{a.id, b.id key}[(1, 2), (3, 2)]" ]
+      [
+        "{a.id, b.id}[(1, 2), (1, 3)] key {b.id}";
+        "{a.id, b.id}[(1, 2), (3, 2)] key {b.id}";
+      ]
   in
   check_contains "repeats outside the key are allowed" output
     "{a.id, b.id}[\n  (1, 2),\n  (1, 3)\n] key {b.id}";
@@ -807,13 +812,14 @@ let test_checks_a_qualified_key_for_repeated_values () =
 
 let test_project_drops_a_key_whose_name_another_attribute_shares () =
   let output =
-    run_with_input [ "{a.id key, b.id}[(1, 2)] | project b.id | type" ]
+    run_with_input [ "{a.id, b.id}[(1, 2)] key {a.id} | project b.id | type" ]
   in
   check_contains "no key" output "[{id: int64}]"
 
 let test_project_keeps_a_qualified_key () =
   let output =
-    run_with_input [ "{a.id, b.id key}[(1, 2)] | project b.id, a.id | type" ]
+    run_with_input
+      [ "{a.id, b.id}[(1, 2)] key {b.id} | project b.id, a.id | type" ]
   in
   check_contains "key kept" output "[{b.id: int64, a.id: int64}] key {b.id}"
 
@@ -873,7 +879,7 @@ let test_insert_of_no_rows_gives_an_empty_relation () =
   let output =
     run_with_input
       [
-        "[{id: int64 key}] | create archive";
+        "[{id: int64}] key {id} | create archive";
         "users | restrict false | project id | insert into: archive";
       ]
   in
@@ -915,8 +921,8 @@ let test_creating_a_table_twice_reports_error () =
   let output =
     run_with_input
       [
-        "([{id: int64 key}] | create ids) | cross (([{id: int64 key}] | create \
-         ids) as again)";
+        "([{id: int64}] key {id} | create ids) | cross (([{id: int64}] key \
+         {id} | create ids) as again)";
         "tables";
       ]
   in
@@ -969,7 +975,7 @@ let test_create_does_not_see_its_own_table () =
 let test_create_from_a_relation_copies_the_rows () =
   let output =
     run_with_input
-      [ "{id key, name}[(1, \"Alice\")] | create archive"; "archive" ]
+      [ "{id, name}[(1, \"Alice\")] key {id} | create archive"; "archive" ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
   check_contains "copied row" output "{id, name}[\n  (1, \"Alice\")\n] key {id}"
@@ -988,11 +994,11 @@ let test_create_from_a_row_type_reports_error () =
 let test_create_without_a_key_reports_error () =
   let output = run_with_input [ "{id, name}[(1, \"a\")] | create archive" ] in
   check_contains "no key" output
-    "error: create: \"archive\": the type has no key; mark one attribute `key`"
+    "error: create: \"archive\": a table needs a key, as in `[...] key {id}`"
 
 let test_create_with_a_string_key_reports_error () =
   let output =
-    run_with_input [ "[{name: string key}] | create archive"; "archive" ]
+    run_with_input [ "[{name: string}] key {name} | create archive"; "archive" ]
   in
   check_contains "string key" output
     "error: create: \"archive\": key \"name\" is string; only an int64 or uuid \
@@ -1040,7 +1046,7 @@ let test_create_from_a_projection_that_keeps_the_key () =
 let test_create_from_a_projection_without_the_key_reports_error () =
   let output = run_with_input [ "users | project name | create archive" ] in
   check_contains "no key" output
-    "error: create: \"archive\": the type has no key; mark one attribute `key`"
+    "error: create: \"archive\": a table needs a key, as in `[...] key {id}`"
 
 let test_tables_lists_the_tables () =
   let output = run_with_input [ "tables" ] in

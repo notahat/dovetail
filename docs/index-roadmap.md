@@ -29,10 +29,9 @@ names a table's settings before adding indexes.
    replace `Marshal` for rows too.
 2. **Keys of any type.** `string` and `bool` keys. Key lookups and key lookup
    joins already take a key of either stored type.
-3. **Keys as a set: `key {...}`.** Replace the `key` marker on attributes with a
-   clause on the relation type, as in `[{id: int64, name: string}] key {id}`,
-   and print types that way. Several attributes make a composite key, stored in
-   the order written.
+3. **Keys of several attributes.** `key {book_id, member_id}` is already how RA
+   writes one, and a relation literal can have one. Tables would store it in the
+   order written.
 4. **Optional keys.** A type with no `key` clause has every attribute as its
    key. Storage keys rows by all their attributes, with an empty value. Needs
    RA's derived relations to be sets first, or a type with no key would claim

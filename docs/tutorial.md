@@ -35,13 +35,14 @@ want to leave the REPL.
 A table needs a type: a name and type for each attribute (Dovetail's word for
 a column), and a key. The four attribute types are `int64`, `string`,
 `bool`, and `uuid`, and the key has to be a single `int64` or `uuid`
-attribute, marked `key`.
+attribute.
 
-You write that type as a row type in square brackets, which makes it a
-relation type, and pipe it into `create` with the table's name:
+You write the attributes as a row type in square brackets, which makes it a
+relation type, and name the key after it. Then pipe it into `create` with the
+table's name:
 
 ```
-> [{id: int64 key, name: string}] | create authors
+> [{id: int64, name: string}] key {id} | create authors
 {created}[
   ("authors")
 ]
@@ -68,10 +69,10 @@ several rows at once:
 ] key {id}
 ```
 
-`insert` gives back the rows it added, with the table's type. The
-heading you wrote doesn't give any types or mark the key: Dovetail takes the
-types from the rows, and the table already knows its key. Each `id` has to be
-unique; that's the key doing its job.
+`insert` gives back the rows it added, with the table's type. The rows you wrote
+don't give any types or a key: Dovetail works out the types from the values, and
+the table already knows its key. Each `id` has to be unique; that's the key
+doing its job.
 
 ## Read it back
 
@@ -95,7 +96,7 @@ Now the same two steps for `books`. Each book carries an `author_id` pointing
 at the author who wrote it; we'll use that to join the tables shortly.
 
 ```
-> [{id: int64 key, author_id: int64, title: string, year: int64}] | create books
+> [{id: int64, author_id: int64, title: string, year: int64}] key {id} | create books
 {created}[
   ("books")
 ]
@@ -198,7 +199,7 @@ attribute's value may be missing, and `none` is the missing value. Not every
 book belongs to a series:
 
 ```
-> {id key, series}[(1, "Earthsea"), (2, "Hainish"), (3, "Discworld"), (4, "Discworld"), (5, none)] | create book_series
+> {id, series}[(1, "Earthsea"), (2, "Hainish"), (3, "Discworld"), (4, "Discworld"), (5, none)] key {id} | create book_series
 {created}[
   ("book_series")
 ]
@@ -303,7 +304,7 @@ you instead. Make the key a `uuid`, and name it with `generate:` when you create
 the table:
 
 ```
-> [{id: uuid key, name: string}] | create members, generate: id
+> [{id: uuid, name: string}] key {id} | create members, generate: id
 {created}[
   ("members")
 ]
@@ -330,7 +331,7 @@ You rarely need to type a key, because `insert` passes the new ones along.
 Here's a table of loans, and a new member who borrows two books straight away:
 
 ```
-> [{book_id: int64 key, member_id: uuid}] | create loans
+> [{book_id: int64, member_id: uuid}] key {book_id} | create loans
 {created}[
   ("loans")
 ]

@@ -36,33 +36,31 @@
       [[{id: 1}, {id: 2}]]. [[]] is an error, since it has no rows to give the
       relation a type.
     - A relation can instead be written as a heading directly followed by
-      positional rows in brackets, as in
-      [{id key, name}[(1, "Alice"), (2, "Bob")]]. A heading is one or more
-      comma-separated attribute names in braces, each optionally followed by a
-      colon and a type name, then optionally marked [key], as in
-      [{id: int64 key, name}]. A positional row is one or more comma-separated
-      literals in parentheses. There may be no rows, as in [{id: int64 key}[]].
-      Braces not directly followed by an opening bracket are a row, so
-      [{id, name}] and [{id} [(1)]] are errors asking for a value.
+      positional rows in brackets, as in [{id, name}[(1, "Alice"), (2, "Bob")]].
+      A heading is one or more comma-separated attribute names in braces, each
+      optionally followed by a colon and a type name, as in [{id: int64, name}].
+      A positional row is one or more comma-separated literals in parentheses.
+      There may be no rows, as in [{id: int64}[]]. Braces not directly followed
+      by an opening bracket are a row, so [{id, name}] and [{id} [(1)]] are
+      errors asking for a value.
     - A type name is [int64], [string], [bool] or [uuid], optionally followed
       straight away by [?] for a type whose value may be missing, as in
       [string?]. A second [?], as in [string??], fails with
       [a type can be optional only once].
     - A row type is braces whose first attribute has a type, not directly
       followed by an opening bracket, as in [{id: int64, name: string}]. Every
-      attribute needs a type, and none can be marked [key].
+      attribute needs a type.
     - A relation type is a row type in brackets, as in
-      [[{id: int64 key, name: string}]]. Its attributes may be marked [key].
-      Brackets whose first braces start with a typed attribute hold a relation
-      type, so [[{id: int64}, {id: 1}]] is an error.
+      [[{id: int64, name: string}]]. Brackets whose first braces start with a
+      typed attribute hold a relation type, so [[{id: int64}, {id: 1}]] is an
+      error.
     - A key may follow the closing bracket of a relation or a relation type, as
       in [{id, name}[(1, "Alice")] key {id}] or [[{id: int64}] key {id}]: [key],
-      then one or more comma-separated attribute names in braces. It means the
-      same as marking those attributes [key]. A second key is an error, as is a
-      key after a row or a row type, or after a query such as [authors], whose
-      result can't be given a key. [key] isn't reserved, since only reserved
-      words can otherwise come after a bracket, so an attribute or table can be
-      called [key].
+      then one or more comma-separated attribute names in braces. A second key
+      is an error, as is a key inside a relation's own braces, after a row or a
+      row type, or after a query such as [authors], whose result can't be given
+      a key. [key] isn't reserved, since only reserved words can otherwise come
+      after a bracket, so an attribute or table can be called [key].
     - A default is a value, [??], then a second value, as in [phone ?? ""]. It
       binds tighter than a comparison, so [age ?? 0 > 18] compares the defaulted
       value, and chains to the right, so [a ?? b ?? c] means [a ?? (b ?? c)].

@@ -354,7 +354,7 @@ let render = function
         "create: %S: two attributes named %S; project or rename one" table_name
         attribute_name
   | Create_table_no_key { table_name } ->
-      Printf.sprintf "create: %S: the type has no key; mark one attribute `key`"
+      Printf.sprintf "create: %S: a table needs a key, as in `[...] key {id}`"
         table_name
   | Create_table_row_type_source { table_name } ->
       Printf.sprintf

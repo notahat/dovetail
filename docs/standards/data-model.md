@@ -94,8 +94,8 @@ rules.
 
 ## Where Dovetail differs today
 
-- Every table must declare exactly one key, of one `int64` or `uuid` attribute,
-  marked with `key` (`{id: int64 key, ...}`) rather than written as a set.
+- Every table must declare exactly one key, of one `int64` or `uuid`
+  attribute.
 - There are no indexes. Storage keeps a table's rows in key order, which lets a
   key lookup find a row directly, but that's how the key is carried out, not an
   index.

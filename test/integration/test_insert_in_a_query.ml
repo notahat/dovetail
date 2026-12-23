@@ -23,7 +23,8 @@ let run_queries ?(show_physical = false) queries =
   in
   let (_ : string) =
     with_captured_formatter @@ fun output ->
-    run ~show_physical:false ~output [ "[{id: int64 key}] | create receipts" ]
+    run ~show_physical:false ~output
+      [ "[{id: int64}] key {id} | create receipts" ]
   in
   with_captured_formatter @@ fun output -> run ~show_physical ~output queries
 

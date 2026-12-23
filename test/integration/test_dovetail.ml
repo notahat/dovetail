@@ -153,7 +153,7 @@ let test_join_names_itself_in_shared_attribute_errors () =
 let test_create_table_empty_form_creates_and_reports () =
   with_temp_directory @@ fun environment_path ->
   let stdin_text =
-    "[{id: int64 key, name: string}] | create widgets\ntables\n"
+    "[{id: int64, name: string}] key {id} | create widgets\ntables\n"
   in
   let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "widgets"; "created" ]
@@ -161,7 +161,7 @@ let test_create_table_empty_form_creates_and_reports () =
 let test_create_table_seeded_form_creates_and_seeds () =
   with_temp_directory @@ fun environment_path ->
   let stdin_text =
-    "{id key, name}[(1, \"alice\")] | create greeters\ngreeters\n"
+    "{id, name}[(1, \"alice\")] key {id} | create greeters\ngreeters\n"
   in
   let stdout_text = run_binary ~environment_path ~stdin_text () in
   expect_stdout_contains stdout_text [ "greeters"; "created"; "alice" ]
@@ -222,7 +222,7 @@ let test_the_type_of_a_default_is_the_default's_type () =
    number. The [restrict false] keeps the inserted row out of the output, so a
    test that looks for it finds it only in its own query's result. *)
 let create_people =
-  "[{id: int64 key, name: string, phone: string?}] | create people\n\
+  "[{id: int64, name: string, phone: string?}] key {id} | create people\n\
    {id: 1, name: \"Ann\", phone: \"555-1234\"} | insert into: people | \
    restrict false\n"
 
@@ -267,7 +267,7 @@ let test_optional_key_reports_an_error () =
   with_temp_directory @@ fun environment_path ->
   let stdout_text =
     run_binary ~environment_path
-      ~stdin_text:"[{id: int64? key}] | create things\n" ()
+      ~stdin_text:"[{id: int64?}] key {id} | create things\n" ()
   in
   expect_stdout_contains stdout_text
     [
@@ -369,8 +369,8 @@ let test_a_literal_with_only_none_reports_an_error () =
 
 (* Two tables with an optional [x], each with a row where it's missing. *)
 let create_optional_pairs =
-  "{id key, x: int64?}[(1, 7), (2, none)] | create left_side\n\
-   {id key, x: int64?}[(3, none), (4, 7), (5, 8)] | create right_side\n"
+  "{id, x: int64?}[(1, 7), (2, none)] key {id} | create left_side\n\
+   {id, x: int64?}[(3, none), (4, 7), (5, 8)] key {id} | create right_side\n"
 
 let join_output environment_path query =
   run_binary ~environment_path ~stdin_text:(create_optional_pairs ^ query) ()
@@ -794,7 +794,7 @@ let test_sql_left_join_is_a_parse_error () =
 
 let test_reopens_an_environment_it_created () =
   with_temp_directory @@ fun environment_path ->
-  let create = "{id key, name}[(1, \"alice\")] | create greeters\n" in
+  let create = "{id, name}[(1, \"alice\")] key {id} | create greeters\n" in
   ignore (run_binary ~environment_path ~stdin_text:create ());
   let stdout_text = run_binary ~environment_path ~stdin_text:"greeters\n" () in
   expect_stdout_contains stdout_text [ "alice" ]

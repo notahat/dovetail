@@ -52,7 +52,7 @@ the wrong stage's name finds nothing.
   (`Plan_kind`, `Command_result_kind`, `Physical.relation_kind_of`,
   `Physical.term_kind_of`) work out one of these.
 - **heading** — the attribute list in braces that starts an RA relation
-  literal, as in `{id key, name}[(1, "Alice")]`; the relational model's
+  literal, as in `{id, name}[(1, "Alice")] key {id}`; the relational model's
   word. The `== Result ==` lines the REPL prints are *section titles*
   (`Section_title`), not headings.
 - **sub-plan vs subquery** — a *sub-plan* is any plan nested in another,
@@ -153,7 +153,7 @@ the wrong stage's name finds nothing.
   (`Encoding.encode_non_key_cells`).
   "Field" means only an OCaml record field.
 - **Key, never "primary key".** A relation's key (`Relation.Key`,
-  `Relation.key_references`) is what users mark with `key`. No key is
+  `Relation.key_references`) is what users write as `key {...}`. No key is
   primary (see `docs/standards/data-model.md`); if tables gain several
   keys, the one storage orders rows by is a storage detail with its own
   name.

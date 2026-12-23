@@ -279,8 +279,8 @@ type t =
       (** The new table's kind has no key. Either no [Key] refinement is
           present, or one is present but carries an empty attribute list.
           Renders as
-          [create: "<table_name>": the type has no key; mark one attribute
-           `key`]. *)
+          [create: "<table_name>": a table needs a key, as in `[...] key {id}`].
+      *)
   | Create_table_row_type_source of { table_name : string }
       (** A [Create_table]'s source is a row type, which can't carry a key.
           Renders as

@@ -2888,7 +2888,7 @@ let test_create_table_empty_key_empty_renders_with_create_table_prefix () =
   in
   Alcotest.(check string)
     "rendered no key"
-    "create: \"widgets\": the type has no key; mark one attribute `key`"
+    "create: \"widgets\": a table needs a key, as in `[...] key {id}`"
     (Typecheck.render error)
 
 let typecheck_create_errors (kind : Relation.kind) =

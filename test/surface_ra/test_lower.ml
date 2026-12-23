@@ -712,7 +712,7 @@ let test_rejects_a_relation_where_an_expression_is_expected () =
        ])
 
 let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
-  Alcotest.check logical_testable "{id key, name}[(1, \"Alice\")]"
+  Alcotest.check logical_testable "{id, name}[(1, \"Alice\")] key {id}"
     (Relation_literal
        {
          kind =
@@ -800,7 +800,7 @@ let test_uses_declared_types_and_infers_the_rest () =
   | _ -> Alcotest.fail "expected a relation literal"
 
 let test_lowers_an_empty_relation_to_one_with_no_rows () =
-  Alcotest.check logical_testable "{id: int64 key}[]"
+  Alcotest.check logical_testable "{id: int64}[] key {id}"
     (Relation_literal
        {
          kind =
@@ -900,7 +900,8 @@ let test_keeps_the_qualifier_of_a_key () =
   let orders_id : Row.attribute_reference =
     { qualifier = Some "orders"; name = "id" }
   in
-  Alcotest.check logical_testable "[{users.id: int64, orders.id: int64 key}]"
+  Alcotest.check logical_testable
+    "[{users.id: int64, orders.id: int64}] key {orders.id}"
     (Relation_type_literal
        {
          row_kind =
@@ -918,7 +919,7 @@ let test_keeps_the_qualifier_of_a_key () =
           }))
 
 let test_lowers_a_relation_type_to_a_relation_type_literal () =
-  Alcotest.check logical_testable "[{id: int64 key, name: string}]"
+  Alcotest.check logical_testable "[{id: int64, name: string}] key {id}"
     (Relation_type_literal
        {
          row_kind =

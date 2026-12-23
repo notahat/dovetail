@@ -54,8 +54,8 @@ type t =
       rows : Scalar.value list list;
     }
       (** A relation literal with a heading and positional rows, such as
-          [{id key, name}[(1, "Alice"), (2, "Bob")]]. Each row's values are in
-          the heading's order. [key] holds the key's attributes, as in
+          [{id, name}[(1, "Alice"), (2, "Bob")] key {id}]. Each row's values are
+          in the heading's order. [key] holds the key's attributes, as in
           {!Relation_type}. *)
   | Row_type of attribute_type list
       (** A row type, such as [{id: int64, name: string}]: one or more
@@ -64,10 +64,9 @@ type t =
       attribute_types : attribute_type list;
       key : Row.attribute_reference list;
     }
-      (** A relation type, such as [[{id: int64 key, name: string}]]. [key]
+      (** A relation type, such as [[{id: int64, name: string}] key {id}]. [key]
           holds the key's attributes, in the order written, and is empty when
-          the relation has no key. An attribute marked [key] and a [key {id}]
-          after the closing bracket mean the same. *)
+          the relation has no key. *)
   | As of { value : t; name : string }
       (** [value as name], giving [value] a new name, as in
           [project(books, year as published)] or [(users as u)]. Only a call's

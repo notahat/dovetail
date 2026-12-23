@@ -44,7 +44,7 @@ let test_empty_input_is_finished () = check_finished "empty" ""
 let test_an_unclosed_bracket_is_unfinished () =
   check_unfinished "parenthesis" "users | restrict (id = 1";
   check_unfinished "square bracket" "[{id: 1},";
-  check_unfinished "brace" "{id key, name}[(1, \"a\")] | insert into: {"
+  check_unfinished "brace" "{id, name}[(1, \"a\")] key {id} | insert into: {"
 
 let test_closed_brackets_are_finished () =
   check_finished "all closed" "cross(users, [{id: 1}])"

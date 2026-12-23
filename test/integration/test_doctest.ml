@@ -302,7 +302,7 @@ let does_generated_insert_verify ~first_uuid ~second_uuid =
     Printf.sprintf
       {|
 ```
-> [{id: uuid key, name: string}] | create people, generate: id
+> [{id: uuid, name: string}] key {id} | create people, generate: id
 {created}[
   ("people")
 ]

@@ -21,7 +21,7 @@ let run_queries ?surface queries =
     with_captured_formatter @@ fun output ->
     run ~output
       [
-        "[{id: int64 key, code: uuid, old_code: uuid?}] | create badges";
+        "[{id: int64, code: uuid, old_code: uuid?}] key {id} | create badges";
         Printf.sprintf
           "{id, code, old_code: uuid?}[(1, %s, none), (2, %s, %s)] | insert \
            into: badges"
