@@ -16,6 +16,7 @@ type t =
       right : t;
       left_join_reference : Row.attribute_reference;
       right_join_reference : Row.attribute_reference;
+      build_side : [ `Left | `Right ];
     }
   | Key_lookup_join of {
       outer : t;
@@ -49,6 +50,9 @@ let attribute_names (row_kind : Row.kind) =
   String.concat ", "
     (List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind)
 
+(* A side of a join, for a plan's one-line form. *)
+let describe_side = function `Left -> "Left" | `Right -> "Right"
+
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
    its inputs at one more level of indent. The recursion terminates at the
@@ -80,11 +84,13 @@ let rec format_at formatter indent plan =
       format_subqueries formatter (indent + 1) predicate
   | Full_scan { table_name } ->
       Format.fprintf formatter "%sFull_scan(%s)@\n" prefix table_name
-  | Hash_join { left; right; left_join_reference; right_join_reference } ->
-      Format.fprintf formatter "%sHash_join(left_join=%s, right_join=%s)@\n"
-        prefix
+  | Hash_join
+      { left; right; left_join_reference; right_join_reference; build_side } ->
+      Format.fprintf formatter
+        "%sHash_join(left_join=%s, right_join=%s, build_side=%s)@\n" prefix
         (Row.attribute_reference_to_string left_join_reference)
-        (Row.attribute_reference_to_string right_join_reference);
+        (Row.attribute_reference_to_string right_join_reference)
+        (describe_side build_side);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
   | Key_lookup_join
@@ -96,9 +102,6 @@ let rec format_at formatter indent plan =
         outer_key_reference;
         inner_position;
       } ->
-      let inner_position_label =
-        match inner_position with `Left -> "Left" | `Right -> "Right"
-      in
       let format_inner_qualifier formatter qualifier =
         Format.fprintf formatter ", inner_qualifier=%s" qualifier
       in
@@ -110,7 +113,7 @@ let rec format_at formatter indent plan =
         "%sKey_lookup_join(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
         prefix inner_table_name
         (Row.attribute_reference_to_string outer_key_reference)
-        inner_position_label
+        (describe_side inner_position)
         (Format.pp_print_option format_inner_qualifier)
         inner_qualifier
         (Format.pp_print_option format_inner_predicate)

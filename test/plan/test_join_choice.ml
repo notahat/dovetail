@@ -60,7 +60,9 @@ let choose ~left ~right predicate =
   with
   | Some (Key_lookup_join { inner_table_name; _ }, _) ->
       "look up in " ^ inner_table_name
-  | Some (Hash_join _, _) -> "hash join"
+  | Some (Hash_join { build_side = `Left; _ }, _) -> "hash join, building left"
+  | Some (Hash_join { build_side = `Right; _ }, _) ->
+      "hash join, building right"
   | Some _ | None -> "something else"
 
 let check_choice ~left ~right predicate expected =
@@ -74,7 +76,15 @@ let test_few_rows_are_looked_up () =
 let test_many_rows_use_a_hash_join () =
   check_choice ~left:(scan "large") ~right:(scan "medium")
     (equate ("large", "other") ("medium", "id"))
-    "hash join"
+    "hash join, building right"
+
+let test_a_hash_join_builds_the_side_with_fewer_rows () =
+  check_choice ~left:(scan "medium") ~right:(scan "large")
+    (equate ("medium", "id") ("large", "other"))
+    "hash join, building left";
+  check_choice ~left:(filtered "large" "other") ~right:(scan "medium")
+    (equate ("large", "other") ("medium", "other"))
+    "hash join, building left"
 
 let test_a_filter_leaves_few_enough_to_look_up () =
   check_choice ~left:(filtered "large" "other") ~right:(scan "medium")
@@ -130,6 +140,8 @@ let () =
             test_few_rows_are_looked_up;
           Alcotest.test_case "many rows use a hash join" `Quick
             test_many_rows_use_a_hash_join;
+          Alcotest.test_case "a hash join builds the side with fewer rows"
+            `Quick test_a_hash_join_builds_the_side_with_fewer_rows;
           Alcotest.test_case "a filter leaves few enough to look up" `Quick
             test_a_filter_leaves_few_enough_to_look_up;
           Alcotest.test_case "a tie looks rows up" `Quick

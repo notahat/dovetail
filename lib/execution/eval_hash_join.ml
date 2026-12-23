@@ -21,33 +21,46 @@ let build_rows_by_join_value ~join_position rows =
   rows_by_join_value
 
 let evaluate ~eval_relation (context : _ Eval_context.t) ~left ~right
-    ~left_join_reference ~right_join_reference continue =
+    ~left_join_reference ~right_join_reference ~build_side continue =
   let* (left_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context left
   in
   let* (right_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context right
   in
-  let left_join_position =
-    resolve_join_position left_relation.kind.row_kind left_join_reference
-  in
-  let right_rows_by_join_value =
-    build_rows_by_join_value
-      ~join_position:
-        (resolve_join_position right_relation.kind.row_kind right_join_reference)
-      (List.of_seq right_relation.value)
-  in
   let combined_kind =
     Relation.concatenated_kind left_relation.kind.row_kind
       right_relation.kind.row_kind
   in
-  let pair_with_matches (left_row : Row.value) =
-    Hashtbl.find_all right_rows_by_join_value left_row.(left_join_position)
-    |> List.to_seq
-    |> Seq.map (fun right_row ->
-        Work_counts.record_row_pair context.work_counts;
-        Array.append left_row right_row)
+  let left_side =
+    ( left_relation.value,
+      resolve_join_position left_relation.kind.row_kind left_join_reference )
   in
-  let combined_value = Seq.flat_map pair_with_matches left_relation.value in
+  let right_side =
+    ( right_relation.value,
+      resolve_join_position right_relation.kind.row_kind right_join_reference )
+  in
+  let (built_rows, built_position), (streamed_rows, streamed_position) =
+    match build_side with
+    | `Left -> (left_side, right_side)
+    | `Right -> (right_side, left_side)
+  in
+  let combine ~built_row ~streamed_row =
+    match build_side with
+    | `Left -> Array.append built_row streamed_row
+    | `Right -> Array.append streamed_row built_row
+  in
+  let built_rows_by_join_value =
+    build_rows_by_join_value ~join_position:built_position
+      (List.of_seq built_rows)
+  in
+  let pair_with_matches (streamed_row : Row.value) =
+    Hashtbl.find_all built_rows_by_join_value streamed_row.(streamed_position)
+    |> List.to_seq
+    |> Seq.map (fun built_row ->
+        Work_counts.record_row_pair context.work_counts;
+        combine ~built_row ~streamed_row)
+  in
+  let combined_value = Seq.flat_map pair_with_matches streamed_rows in
   continue
     (Term.Relation_value { kind = combined_kind; value = combined_value })

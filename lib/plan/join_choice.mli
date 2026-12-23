@@ -6,7 +6,7 @@
 
     - a [Key_lookup_join] looks up each row of one side, the outer, in the
       other, the inner, by the inner's key;
-    - a [Hash_join] reads both sides, and matches their rows in memory.
+    - a [Hash_join] reads both sides, holding the one with fewer rows in memory.
 
     A join with no such equality is {!Translate}'s to run, as a
     [Nested_loop_join].

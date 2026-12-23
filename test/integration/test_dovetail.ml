@@ -367,9 +367,11 @@ let test_a_literal_with_only_none_reports_an_error () =
        every value is none";
     ]
 
-(* Two tables with an optional [x], each with a row where it's missing. *)
+(* Two tables with an optional [x], each with a row where it's missing. They have
+   the same number of rows, so a hash join gives its rows in the same order as a
+   nested loop: the left side's. *)
 let create_optional_pairs =
-  "{id, x: int64?}[(1, 7), (2, none)] key {id} | create left_side\n\
+  "{id, x: int64?}[(1, 7), (2, none), (6, 9)] key {id} | create left_side\n\
    {id, x: int64?}[(3, none), (4, 7), (5, 8)] key {id} | create right_side\n"
 
 let join_output environment_path query =

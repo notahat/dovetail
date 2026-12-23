@@ -109,6 +109,7 @@ let test_a_hash_join_includes_its_sides_outer_references () =
            qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
          right_join_reference =
            qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
+         build_side = `Right;
        })
 
 (* A key lookup join over [orders] whose inner is [users]. *)

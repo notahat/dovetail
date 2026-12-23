@@ -133,6 +133,7 @@ let test_hash_join_concatenates_row_kinds () =
           qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
         right_join_reference =
           qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
+        build_side = `Right;
       }
   in
   let expected : Relation.kind =

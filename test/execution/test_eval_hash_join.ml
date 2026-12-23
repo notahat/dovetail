@@ -13,6 +13,7 @@ let users_join_orders_on_id : Plan.Physical.t =
         qualified_row_attribute_reference ~qualifier:"users" ~name:"id";
       right_join_reference =
         qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
+      build_side = `Right;
     }
 
 (* [(orders as a) | join (orders as b), on: a.user_id = b.user_id]. *)
@@ -29,6 +30,7 @@ let orders_join_orders_on_user_id : Plan.Physical.t =
         qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
       right_join_reference =
         qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
+      build_side = `Right;
     }
 
 (* The fixture row of the order whose id is [order_id]. *)
@@ -66,6 +68,40 @@ let test_a_left_row_with_no_match_gives_no_rows () =
     [ pair 1 1; pair 1 2; pair 2 3; pair 3 4; pair 3 5; pair 5 6 ]
     rows
 
+let build_left : Plan.Physical.t -> Plan.Physical.t = function
+  | Hash_join join -> Hash_join { join with build_side = `Left }
+  | _ -> Alcotest.fail "expected a hash join"
+
+let test_building_the_left_side_gives_rows_in_the_right_side's_order () =
+  let _kind, rows =
+    evaluate_against_fixture (build_left orders_join_orders_on_user_id)
+  in
+  let pair left_order_id right_order_id =
+    Array.append (order left_order_id) (order right_order_id)
+  in
+  Alcotest.(check row_list_testable)
+    "the same pairs, by right order and then left order"
+    [
+      pair 1 1;
+      pair 2 1;
+      pair 1 2;
+      pair 2 2;
+      pair 3 3;
+      pair 4 4;
+      pair 5 4;
+      pair 4 5;
+      pair 5 5;
+      pair 6 6;
+    ]
+    rows
+
+let test_building_the_left_side_keeps_the_left_attributes_first () =
+  let kind, _rows =
+    evaluate_against_fixture (build_left users_join_orders_on_id)
+  in
+  let expected, _rows = evaluate_against_fixture users_join_orders_on_id in
+  Alcotest.check relation_kind_testable "the same kind" expected kind
+
 (* A one-attribute relation literal of optional int64s, qualified by
    [qualifier]. *)
 let optional_ids ~qualifier values : Plan.Physical.t =
@@ -92,6 +128,7 @@ let test_none_pairs_with_none () =
           qualified_row_attribute_reference ~qualifier:"a" ~name:"id";
         right_join_reference =
           qualified_row_attribute_reference ~qualifier:"b" ~name:"id";
+        build_side = `Right;
       }
   in
   let _kind, rows = evaluate_against_fixture plan in
@@ -103,6 +140,15 @@ let test_none_pairs_with_none () =
 let () =
   Alcotest.run "eval_hash_join"
     [
+      ( "build side",
+        [
+          Alcotest.test_case
+            "building the left side gives rows in the right side's order" `Quick
+            test_building_the_left_side_gives_rows_in_the_right_side's_order;
+          Alcotest.test_case
+            "building the left side keeps the left attributes first" `Quick
+            test_building_the_left_side_keeps_the_left_attributes_first;
+        ] );
       ( "none",
         [
           Alcotest.test_case "none pairs with none" `Quick

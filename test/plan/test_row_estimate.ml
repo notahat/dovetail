@@ -69,6 +69,7 @@ let test_a_hash_join_reads_both_sides () =
          right = scan "small";
          left_join_reference = join_reference "a";
          right_join_reference = join_reference "b";
+         build_side = `Right;
        })
     ~rows_read:100_010. ~rows_given:100_000.
 

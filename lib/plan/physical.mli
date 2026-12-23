@@ -55,21 +55,25 @@ type t =
       right : t;
       left_join_reference : Row.attribute_reference;
       right_join_reference : Row.attribute_reference;
+      build_side : [ `Left | `Right ];
     }
-      (** [Hash_join { left; right; left_join_reference; right_join_reference }]
-          yields every (left, right) row pair whose values at the two join
-          attributes are equal. [left_join_reference] names an attribute of
-          [left]'s own attributes, and [right_join_reference] one of [right]'s,
-          never an attribute of an enclosing row. {!Typecheck} has made the two
-          attributes the same kind. Kind construction matches
+      (** [Hash_join { left; right; left_join_reference; right_join_reference;
+           build_side }] yields every (left, right) row pair whose values at the
+          two join attributes are equal. [left_join_reference] names an
+          attribute of [left]'s own attributes, and [right_join_reference] one
+          of [right]'s, never an attribute of an enclosing row. {!Typecheck} has
+          made the two attributes the same kind. Kind construction matches
           [Nested_loop_join]: [left]'s attributes followed by [right]'s,
-          qualifiers preserved, and no declared key. Rows come out in the nested
-          loop's order: each left row's matches, in [right]'s order.
+          qualifiers preserved, and no declared key.
 
-          {!Eval} reads [right] into a hash table keyed on
-          [right_join_reference], then streams [left] and looks up each left
-          row's join value, so it considers only the pairs whose join values are
-          equal. *)
+          {!Eval} reads the [build_side] into a hash table keyed on its join
+          attribute, then streams the other side and looks up each row's join
+          value, so it considers only the pairs whose join values are equal.
+          Holding a row in memory costs more than streaming one, so the
+          [build_side] should be the side with fewer rows. The choice changes
+          the order of the rows, but nothing else about the result: they come
+          out in the streamed side's order, with each one's matches in the build
+          side's order. *)
   | Key_lookup_join of {
       outer : t;
       inner_table_name : string;
@@ -277,7 +281,7 @@ val format : Format.formatter -> t -> unit
     ([Full_scan(table_name)], [Filter(predicate)], [Project(items)],
     [Key_range_scan(table_name, name>=VALUE)],
     [Key_lookup(table_name, name=VALUE)], [Nested_loop_join(predicate)],
-    [Hash_join(left_join=..., right_join=...)],
+    [Hash_join(left_join=..., right_join=..., build_side=...)],
     [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators

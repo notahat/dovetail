@@ -155,7 +155,7 @@ let test_joins_on_the_whole_key () =
   check_loans
     "{book, member}[(1, 2), (2, 2)] | join loans, on: book = book_id and \
      member = member_id | project book, member, due"
-    ~operator:"Hash_join(left_join=book, right_join=book_id)"
+    ~operator:"Hash_join(left_join=book, right_join=book_id, "
     ~result:"{book, member, due}[\n  (1, 2, \"June\")\n]"
 
 let () =

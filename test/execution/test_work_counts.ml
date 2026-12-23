@@ -115,6 +115,7 @@ let test_hash_join_counts_only_pairs_with_equal_keys () =
              qualified_row_attribute_reference ~qualifier:"a" ~name:"user_id";
            right_join_reference =
              qualified_row_attribute_reference ~qualifier:"b" ~name:"user_id";
+           build_side = `Right;
          })
   in
   check_counts ~rows_scanned:(order_count * 2) ~key_lookups:0 ~row_pairs:10

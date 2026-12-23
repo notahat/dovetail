@@ -91,6 +91,7 @@ let users_hash_join_orders ~left_join_reference ~right_join_reference :
       right = Full_scan { table_name = "orders" };
       left_join_reference;
       right_join_reference;
+      build_side = `Right;
     }
 
 let users_nested_loop_join_orders predicate : Physical.t =
@@ -144,6 +145,7 @@ let test_a_self_join_on_an_attribute_that_is_not_a_key_is_a_hash_join () =
          right = orders_as_translated "b";
          left_join_reference = a_user_id;
          right_join_reference = b_user_id;
+         build_side = `Right;
        })
     (Translate.translate ~find_table_kind:catalog
        ~find_row_count:find_equal_row_count

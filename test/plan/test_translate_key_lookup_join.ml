@@ -266,6 +266,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
          right = Physical.Full_scan { table_name = "orders" };
          left_join_reference = users_id_attribute;
          right_join_reference = orders_user_id_attribute;
+         build_side = `Right;
        })
     physical
 
@@ -308,6 +309,7 @@ let test_equality_on_non_key_attributes_falls_back () =
          right = Physical.Full_scan { table_name = "orders" };
          left_join_reference = users_name;
          right_join_reference = orders_description;
+         build_side = `Right;
        })
     physical
 
@@ -651,6 +653,7 @@ let test_conjunction_with_no_key_equality_falls_back () =
                right = Physical.Full_scan { table_name = "orders" };
                left_join_reference = users_name;
                right_join_reference = orders_description;
+               build_side = `Right;
              };
          predicate = conjunct_b;
        })
@@ -884,6 +887,7 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
          right = Full_scan { table_name = "orders" };
          left_join_reference = users_id_attribute;
          right_join_reference = orders_user_id_attribute;
+         build_side = `Left;
        })
     physical
 
@@ -909,6 +913,7 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
          right = Full_scan { table_name = "orders" };
          left_join_reference = users_id_attribute;
          right_join_reference = orders_user_id_attribute;
+         build_side = `Left;
        })
     physical
 
@@ -961,6 +966,7 @@ let hash_join_with_filtered_users predicate : Physical.t =
       right = Full_scan { table_name = "orders" };
       left_join_reference = users_id_attribute;
       right_join_reference = orders_user_id_attribute;
+      build_side = `Left;
     }
 
 let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
@@ -1098,6 +1104,7 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
          right = Full_scan { table_name = "orders" };
          left_join_reference = u_id_attribute;
          right_join_reference = orders_user_id_attribute;
+         build_side = `Left;
        })
     physical
 

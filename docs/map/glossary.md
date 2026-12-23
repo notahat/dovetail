@@ -177,6 +177,9 @@ the wrong stage's name finds nothing.
   what the user typed rather than the plan node. `Row_writer`'s
   `error_prefix` is different: a whole composed prefix such as
   `insert: into "orders"`.
+- **Build side vs outer.** A `Hash_join`'s *build side* is the one it holds in
+  memory, and it streams the other. A `Key_lookup_join`'s *outer* is the side it
+  streams, and it holds neither.
 - **Join attribute vs key.** A `Hash_join` matches rows on one attribute from
   each side, its join attributes (`left_join_reference`,
   `right_join_reference`), which need not be either side's key. A

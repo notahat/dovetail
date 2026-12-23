@@ -122,19 +122,24 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
 
 (* A hash join of [left] and [right] on the first of [conjuncts] that
    [try_join_equality] recognises, with the conjuncts that are left to check.
-   Returns [None] if it recognises none. *)
-let try_hash_join ~find_table_kind ~try_join_equality ~left ~right conjuncts =
+   Builds the side that's likely to give fewer rows, or the right if they give
+   the same number. Returns [None] if [try_join_equality] recognises none. *)
+let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left
+    ~right conjuncts =
   let* (left_join_reference, right_join_reference), residual_conjuncts =
     Expression.find_first_conjunct try_join_equality conjuncts
   in
+  let left = Key_access.use_key_range ~find_table_kind left in
+  let right = Key_access.use_key_range ~find_table_kind right in
+  let count_rows_given side =
+    (Row_estimate.of_plan ~find_row_count side).rows_given
+  in
+  let build_side =
+    if count_rows_given left < count_rows_given right then `Left else `Right
+  in
   let join =
     Physical.Hash_join
-      {
-        left = Key_access.use_key_range ~find_table_kind left;
-        right = Key_access.use_key_range ~find_table_kind right;
-        left_join_reference;
-        right_join_reference;
-      }
+      { left; right; left_join_reference; right_join_reference; build_side }
   in
   Some (join, residual_conjuncts)
 
@@ -165,7 +170,8 @@ let choose ~find_table_kind ~find_row_count ~left ~right predicate =
           conjuncts;
         try_key_lookup_join ~outer:right ~inner:left ~inner_position:`Left
           conjuncts;
-        try_hash_join ~find_table_kind ~try_join_equality ~left ~right conjuncts;
+        try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left
+          ~right conjuncts;
       ]
   in
   match joins with
