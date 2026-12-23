@@ -4,17 +4,17 @@
     [Restrict (Cross_product (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
     kind has a single-attribute key, and the predicate contains a cross-side
-    equality naming that key attribute on exactly one side, translate emits a
-    [Key_lookup_join] streaming the other side. A renamed side's key has its new
-    qualifier. The side's own [Restrict] becomes the inner predicate, unless it
-    holds a subquery that runs once per row or can become an [Key_lookup], which
-    rule the side out. The join's predicate is flattened into a conjunct list;
-    the first key-equality conjunct is folded into the key lookup join, and any
-    remaining conjuncts become a wrapping [Filter]. Every other shape (no
-    matching key, any other side, no key-equality conjunct) falls through to
-    {!Physical.Hash_join} when there's an equality between the sides, as
-    [test_translate_hash_join] covers, and to {!Physical.Nested_loop_join}
-    otherwise.
+    equality naming that key attribute, translate emits a [Key_lookup_join]
+    streaming the other side. The key can be named bare or qualified, and a
+    renamed side's key has its new qualifier. The side's own [Restrict] becomes
+    the inner predicate, unless it holds a subquery that runs once per row or
+    can become an [Key_lookup], which rule the side out. The join's predicate is
+    flattened into a conjunct list; the first key-equality conjunct is folded
+    into the key lookup join, and any remaining conjuncts become a wrapping
+    [Filter]. Every other shape (no matching key, any other side, no
+    key-equality conjunct) falls through to {!Physical.Hash_join} when there's
+    an equality between the sides, as [test_translate_hash_join] covers, and to
+    {!Physical.Nested_loop_join} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in
@@ -337,44 +337,6 @@ let test_ordering_predicate_falls_back () =
          left = Physical.Full_scan { table_name = "users" };
          right = Physical.Full_scan { table_name = "orders" };
          predicate;
-       })
-    physical
-
-let test_both_sides_reference_the_same_scan_falls_back () =
-  (* [users.id = users.id] over [Scan users x Scan users]: the
-     "exactly one of a/b is the inner's key" check fails because both
-     sides match the same candidate. Neither candidate qualifies, so the
-     key-lookup-join rewrite doesn't apply. Each side has a [users.id], so the
-     equality makes a hash join. *)
-  let predicate =
-    expression_compare ~left:(Attribute_reference users_id_attribute)
-      ~operator:Equal ~right:(Attribute_reference users_id_attribute)
-  in
-  let logical : Logical.t =
-    Restrict
-      {
-        input =
-          Cross_product
-            {
-              left = Scan { table_name = "users"; written_as = "scan" };
-              right = Scan { table_name = "users"; written_as = "scan" };
-              written_as = "cross";
-            };
-        predicate;
-        written_as = "restrict";
-      }
-  in
-  let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog logical
-  in
-  Alcotest.(check physical_testable)
-    "self-join self-equality -> Hash_join"
-    (Physical.Hash_join
-       {
-         left = Physical.Full_scan { table_name = "users" };
-         right = Physical.Full_scan { table_name = "users" };
-         left_join_reference = users_id_attribute;
-         right_join_reference = users_id_attribute;
        })
     physical
 
@@ -1107,9 +1069,85 @@ let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
        })
     physical
 
+(* Two tables with no attribute name in common, so every bare name belongs to
+   one side of a join between them. *)
+let countries_and_cities_catalog table_name : Relation.kind option =
+  match table_name with
+  | "countries" ->
+      Some
+        {
+          row_kind =
+            [
+              { name = "code"; kind = String; qualifier = Some "countries" };
+              { name = "large"; kind = Bool; qualifier = Some "countries" };
+            ];
+          refinements =
+            [ Key [ { qualifier = Some "countries"; name = "code" } ] ];
+        }
+  | "cities" ->
+      Some
+        {
+          row_kind =
+            [
+              { name = "id"; kind = Int64; qualifier = Some "cities" };
+              { name = "country"; kind = String; qualifier = Some "cities" };
+            ];
+          refinements = [ Key [ { qualifier = Some "cities"; name = "id" } ] ];
+        }
+  | _ -> None
+
+let countries : Logical.t =
+  Scan { table_name = "countries"; written_as = "scan" }
+
+let cities : Logical.t = Scan { table_name = "cities"; written_as = "scan" }
+
+let country_equals_code =
+  expression_compare
+    ~left:(expression_attribute_reference "country")
+    ~operator:Equal
+    ~right:(expression_attribute_reference "code")
+
+(* Check that joining [left] and [right] on [country = code] looks rows of
+   [countries] up for each row of [cities]. *)
+let check_looks_countries_up ?inner_qualifier ?inner_predicate ~inner_position
+    description left right =
+  Alcotest.(check physical_testable)
+    description
+    (key_lookup_join ?inner_qualifier ?inner_predicate
+       ~inner_table_name:"countries"
+       ~outer_key_reference:(row_attribute_reference "country")
+       ~inner_position
+       (Full_scan { table_name = "cities" }))
+    (Translate.translate ~find_table_kind:countries_and_cities_catalog
+       (join_on country_equals_code left right))
+
+let test_a_bare_name_can_be_the_key_of_either_side () =
+  check_looks_countries_up "on the right" ~inner_position:`Right cities
+    countries;
+  check_looks_countries_up "on the left" ~inner_position:`Left countries cities
+
+let test_a_bare_name_can_be_the_key_of_a_renamed_table () =
+  check_looks_countries_up "renamed" ~inner_qualifier:"c" ~inner_position:`Right
+    cities (rename "c" countries)
+
+let test_a_bare_name_can_be_the_key_of_a_filtered_table () =
+  check_looks_countries_up "filtered"
+    ~inner_predicate:(expression_attribute_reference "large")
+    ~inner_position:`Right cities
+    (restrict (expression_attribute_reference "large") countries)
+
 let () =
   Alcotest.run "translate_key_lookup_join"
     [
+      ( "bare key",
+        [
+          Alcotest.test_case "a bare name can be the key of either side" `Quick
+            test_a_bare_name_can_be_the_key_of_either_side;
+          Alcotest.test_case "a bare name can be the key of a renamed table"
+            `Quick test_a_bare_name_can_be_the_key_of_a_renamed_table;
+          Alcotest.test_case "a bare name can be the key of a filtered table"
+            `Quick test_a_bare_name_can_be_the_key_of_a_filtered_table;
+        ] );
       ( "renamed inner",
         [
           Alcotest.test_case
@@ -1200,9 +1238,6 @@ let () =
             test_equality_on_non_key_attributes_falls_back;
           Alcotest.test_case "ordering predicate (id < user_id) falls back"
             `Quick test_ordering_predicate_falls_back;
-          Alcotest.test_case
-            "both sides of the equality reference the same scan falls back"
-            `Quick test_both_sides_reference_the_same_scan_falls_back;
           Alcotest.test_case
             "conjunction with no key-equality conjunct falls back" `Quick
             test_conjunction_with_no_key_equality_falls_back;

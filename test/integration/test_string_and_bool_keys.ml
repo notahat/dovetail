@@ -22,7 +22,7 @@ let run_query ?(show_physical = false) ?(surface = `Ra) query =
       [
         "[{code: string, name: string}] key {code} | create countries";
         "{code, name}[(\"nz\", \"New Zealand\"), (\"\", \"Nowhere\"), (\"au\", \
-         \"Australia\")] | insert into: countries";
+         \"Australia\"), (\"no\", \"Norway\")] | insert into: countries";
         "[{id: int64, country: string?, city: string}] key {id} | create cities";
         "{id, country: string?, city}[(1, \"nz\", \"Dunedin\"), (2, none, \
          \"Atlantis\")] | insert into: cities";
@@ -54,6 +54,7 @@ let test_scans_in_key_order () =
       "{code, name}[\n\
       \  (\"\",   \"Nowhere\"),\n\
       \  (\"au\", \"Australia\"),\n\
+      \  (\"no\", \"Norway\"),\n\
       \  (\"nz\", \"New Zealand\")\n\
        ] key {code}";
   check_query "answers"
@@ -110,6 +111,32 @@ let test_joins_on_the_key () =
   check_plan query ~operator:"Key_lookup_join(inner=answers";
   check_query query ~result:"{id, word}[\n  (1, \"no\")\n]"
 
+let test_joins_on_a_bare_key () =
+  List.iter
+    (fun query ->
+      check_plan query ~operator:"Key_lookup_join(inner=countries";
+      check_query query
+        ~result:"{city, name}[\n  (\"Dunedin\", \"New Zealand\")\n]")
+    [
+      "cities | join countries, on: country = code | project city, name";
+      "countries | join cities, on: country = code | project city, name";
+      "cities | join (countries as c), on: code = country | project city, name";
+    ];
+  let query =
+    "SELECT answer, name FROM answers JOIN countries ON word = code;"
+  in
+  check_plan ~surface:`Sql query ~operator:"Key_lookup_join(inner=countries";
+  check_contains ~surface:`Sql query ~expected:" false  | Norway"
+
+(* A bare name that could mean two attributes never reaches the join. *)
+let test_rejects_a_bare_name_with_two_meanings () =
+  check_query "(cities as a) | join (cities as b), on: a.country = city"
+    ~result:"error: join: ambiguous: \"a.city\" or \"b.city\"";
+  check_query "cities | restrict exists (countries | restrict code = country)"
+    ~result:
+      "error: restrict: unknown attribute \"country\"; qualify it to refer to \
+       an enclosing row"
+
 let test_sql_uses_the_key () =
   let lookup = "SELECT name FROM countries WHERE code = 'nz';" in
   check_plan ~surface:`Sql lookup ~operator:"Key_lookup(countries, key=\"nz\")";
@@ -144,6 +171,10 @@ let () =
           Alcotest.test_case "finds nothing for an unknown key" `Quick
             test_finds_nothing_for_an_unknown_key;
           Alcotest.test_case "joins on the key" `Quick test_joins_on_the_key;
+          Alcotest.test_case "joins on a bare key" `Quick
+            test_joins_on_a_bare_key;
+          Alcotest.test_case "rejects a bare name with two meanings" `Quick
+            test_rejects_a_bare_name_with_two_meanings;
           Alcotest.test_case "SQL uses the key" `Quick test_sql_uses_the_key;
           Alcotest.test_case "rejects an optional key" `Quick
             test_rejects_an_optional_key;

@@ -66,3 +66,11 @@ table, a filtered one, SQL, and the two cases in bet 1.
 Then the review and retrospective, as the process describes.
 
 ## Notes for the retrospective
+
+- Bet 2 said no existing test would need to change, and one had to go. It joined
+  `users` with itself without renaming either side, which typecheck rejects, so
+  the plan can't reach `Translate`.
+- A key lookup join is slower than a hash join when most rows match. Joining
+  100,000 cities with 20,000 countries and keeping five rows took 0.05 seconds
+  with a bare name before, and takes 0.11 now, the same as with a qualified one.
+  With one city, it went from 0.016 seconds to 0.002.

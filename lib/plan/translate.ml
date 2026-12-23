@@ -155,6 +155,31 @@ let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
 let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
+(* Recognise [conjunct] as an equality between an attribute of the left side,
+   whose rows have [left_row_kind], and an attribute of the right side, whose
+   rows have [right_row_kind], written either way round. Returns the left
+   side's attribute, then the right side's.
+
+   Asking the row kinds, rather than comparing qualifiers, means a bare name
+   works too. Typecheck has rejected a bare name that both sides have. *)
+let try_join_equality ~left_row_kind ~right_row_kind
+    (conjunct : Logical.t Expression.t) =
+  match conjunct with
+  | Compare
+      {
+        left = Attribute_reference first;
+        operator = Equal;
+        right = Attribute_reference second;
+      } ->
+      if
+        has_attribute left_row_kind first && has_attribute right_row_kind second
+      then Some (first, second)
+      else if
+        has_attribute left_row_kind second && has_attribute right_row_kind first
+      then Some (second, first)
+      else None
+  | _ -> None
+
 (* A side of a join that a key lookup join could use as its inner: a table with
    a key that can be looked up, the qualifier that renames it, if there is
    one, and the predicate that then filters it, if there is one. *)
@@ -193,46 +218,6 @@ let only_unfiltered candidate =
   | Some { inner_predicate = None; _ } -> candidate
   | Some { inner_predicate = Some _; _ } | None -> None
 
-(* True if [reference] names the key of [candidate]. A renamed table's
-   key has its new qualifier: in a subquery, the table's own name can mean an
-   enclosing row instead.
-
-   The rewrite requires qualified references: a bare attribute couldn't be
-   reliably attributed to a side of the cross product without resolving
-   against a combined row kind, and the canonical join queries already
-   produce qualified references from the parser. *)
-let attribute_references_candidate_key candidate
-    (reference : Row.attribute_reference) =
-  let qualifier =
-    Option.value candidate.inner_qualifier ~default:candidate.table_name
-  in
-  reference.qualifier = Some qualifier && reference.name = candidate.key_name
-
-(* Recognise [predicate] as an attribute-on-attribute equality where exactly one
-   side is the candidate inner's key attribute. Returns the *other* attribute
-   reference, which becomes the outer's probe key. Returns [None] when
-   neither or both sides match -- "both" rules out a self-join equality
-   like [users.id = users.id]. [predicate] is a single conjunct. *)
-let try_join_key_attribute_equality candidate
-    (predicate : Logical.t Expression.t) =
-  match predicate with
-  | Compare
-      {
-        left = Attribute_reference left_reference;
-        operator = Equal;
-        right = Attribute_reference right_reference;
-      } ->
-      let left_is_key =
-        attribute_references_candidate_key candidate left_reference
-      in
-      let right_is_key =
-        attribute_references_candidate_key candidate right_reference
-      in
-      if left_is_key && not right_is_key then Some right_reference
-      else if right_is_key && not left_is_key then Some left_reference
-      else None
-  | _ -> None
-
 (* What the key-lookup-join rewrite needs from the conjunct it folds in to emit
    the operator: the chosen outer's physical sub-plan, the chosen inner, the
    outer's probe attribute, and the inner's position in the original
@@ -244,33 +229,43 @@ type key_lookup_join_match = {
   inner_position : [ `Left | `Right ];
 }
 
-(* Match a single conjunct against the left/right candidates. When both
-   match, the right side is the inner, so the outer side keeps the logical
-   [Cross_product]'s attribute order. [left] and [right] are the two sides
-   already translated.
+(* True if [reference], one of the attributes of [candidate]'s side, is the
+   candidate's key. *)
+let names_key candidate reference =
+  let table_qualifier =
+    Option.value candidate.inner_qualifier ~default:candidate.table_name
+  in
+  attribute_is_key ~table_qualifier ~key_name:candidate.key_name reference
 
-   A candidate matches only when the probe attribute is one of the other
-   side's own attributes, whose rows have [left_row_kind] or [right_row_kind].
-   The attribute could instead
-   belong to the inner table itself ([orders.id = orders.user_id]) or, in
-   a subquery, to an enclosing row; the outer side has no value for it
-   either way. *)
+(* Match a single conjunct against the left/right candidates: it matches if
+   it's an equality between the sides, and one of its attributes is its side's
+   key. When both are, the right side is the inner, so the outer side keeps the
+   logical [Cross_product]'s attribute order. [left] and [right] are the two
+   sides already translated, whose rows have [left_row_kind] and
+   [right_row_kind]. *)
 let try_match_conjunct ~left ~right ~left_row_kind ~right_row_kind
     ~left_candidate ~right_candidate conjunct =
-  let try_candidate candidate ~outer_row_kind =
-    let* inner = candidate in
-    let* outer_key_reference = try_join_key_attribute_equality inner conjunct in
-    if has_attribute outer_row_kind outer_key_reference then
-      Some (inner, outer_key_reference)
-    else None
+  let* left_reference, right_reference =
+    try_join_equality ~left_row_kind ~right_row_kind conjunct
   in
-  match try_candidate right_candidate ~outer_row_kind:left_row_kind with
-  | Some (inner, outer_key_reference) ->
-      Some { outer = left; inner; outer_key_reference; inner_position = `Right }
-  | None ->
-      try_candidate left_candidate ~outer_row_kind:right_row_kind
-      |> Option.map (fun (inner, outer_key_reference) ->
-          { outer = right; inner; outer_key_reference; inner_position = `Left })
+  match (left_candidate, right_candidate) with
+  | _, Some inner when names_key inner right_reference ->
+      Some
+        {
+          outer = left;
+          inner;
+          outer_key_reference = left_reference;
+          inner_position = `Right;
+        }
+  | Some inner, _ when names_key inner left_reference ->
+      Some
+        {
+          outer = right;
+          inner;
+          outer_key_reference = right_reference;
+          inner_position = `Left;
+        }
+  | _ -> None
 
 (* Rewrite rule: collapse [Restrict (Cross_product(left, right), predicate)]
    into a [Key_lookup_join] (optionally wrapped in a [Filter] for
@@ -336,28 +331,6 @@ let rewrite_key_lookup_join ~translate_predicate ~find_table_kind ~left ~right
       Some
         (filter_by ~translate_predicate ~find_table_kind residual_conjuncts join)
 
-(* Recognise [conjunct] as an equality between an attribute of the left side,
-   whose rows have [left_row_kind], and an attribute of the right side, whose
-   rows have [right_row_kind], written either way round. Returns the left
-   side's attribute, then the right side's. *)
-let try_hash_join_attributes ~left_row_kind ~right_row_kind
-    (conjunct : Logical.t Expression.t) =
-  match conjunct with
-  | Compare
-      {
-        left = Attribute_reference first;
-        operator = Equal;
-        right = Attribute_reference second;
-      } ->
-      if
-        has_attribute left_row_kind first && has_attribute right_row_kind second
-      then Some (first, second)
-      else if
-        has_attribute left_row_kind second && has_attribute right_row_kind first
-      then Some (second, first)
-      else None
-  | _ -> None
-
 (* Rewrite rule: join [left] and [right], the sides already translated, with
    a [Hash_join] when [predicate] has an equality between an attribute of each
    side. The first such equality is the key, and any other conjuncts go in a
@@ -368,7 +341,7 @@ let rewrite_hash_join ~translate_predicate ~find_table_kind ~left ~right
     ~predicate =
   match
     find_first_conjunct
-      (try_hash_join_attributes
+      (try_join_equality
          ~left_row_kind:(lazy_row_kind ~find_table_kind left)
          ~right_row_kind:(lazy_row_kind ~find_table_kind right))
       (Expression.flatten_conjunction predicate)
