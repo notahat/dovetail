@@ -16,7 +16,10 @@ type t =
   | Default of { value : t; default : t }
   | Call of { name : string; arguments : argument list }
   | Row of attribute_value list
-  | Relation of attribute_value list list
+  | Relation of {
+      rows : attribute_value list list;
+      key : Row.attribute_reference list;
+    }
   | Positional_relation of {
       heading : heading_attribute list;
       key : Row.attribute_reference list;

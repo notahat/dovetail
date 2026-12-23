@@ -291,12 +291,29 @@ let row_type entries =
   all_or_first_error (List.map checked_attribute_type entries)
   >>| fun attribute_types -> Ast.Row_type attribute_types
 
-(* [entries] as a relation type, or a failure naming the first attribute
+(* [entries] as a relation type's attributes, or a failure naming the first
    with no type. *)
-let relation_type entries =
+let relation_attribute_types entries =
   all_or_first_error (List.map attribute_type entries)
-  >>| fun attribute_types ->
-  Ast.Relation_type { attribute_types; key = key_references entries }
+
+(* The word [key], which starts a key, and any whitespace before it. *)
+let start_of_key = Lexical.whitespace *> keyword "key" *> commit
+
+(* The key that may follow a relation's closing bracket, as in [key {id}], or
+   no attributes when none does. *)
+let relation_key : Row.attribute_reference list t =
+  let key =
+    start_of_key *> Lexical.whitespace *> Lexical.expect '{'
+    *> Lexical.whitespace
+    *> Lexical.comma_separated attribute_name
+    <* Lexical.whitespace <* Lexical.expect '}'
+  in
+  option [] key >>= fun references ->
+  start_of_key *> fail "a relation can have only one key" <|> return references
+
+(* Fails with [message] if a key comes next, after a value that can't have
+   one. *)
+let reject_key message = start_of_key *> fail message <|> return ()
 
 (* A row of a positional relation literal: comma-separated literals in
    parentheses, as in [(1, "Alice")]. *)
@@ -317,32 +334,42 @@ let positional_rows =
 (* Something starting with braces: a row literal, as in [{id: 1}], a row
    type, as in [{id: int64}], or a positional relation literal, whose
    heading is directly followed by its rows in brackets, as in
-   [{id key, name}[(1, "Alice"), (2, "Bob")]]. *)
+   [{id, name}[(1, "Alice"), (2, "Bob")]], then perhaps a key. *)
 let braced_value =
   braces >>= fun entries ->
   peek_char >>= function
   | Some '[' ->
       heading entries >>= fun heading ->
-      positional_rows >>| fun rows ->
-      Ast.Positional_relation { heading; key = key_references entries; rows }
-  | _ when starts_with_a_type entries -> row_type entries
+      positional_rows >>= fun rows ->
+      relation_key >>| fun key ->
+      Ast.Positional_relation
+        { heading; key = key_references entries @ key; rows }
+  | _ when starts_with_a_type entries ->
+      row_type entries <* reject_key "a row type can't have a key"
   | _ ->
-      row_attribute_values entries >>| fun attribute_values ->
-      Ast.Row attribute_values
+      row_attribute_values entries <* reject_key "a row can't have a key"
+      >>| fun attribute_values -> Ast.Row attribute_values
 
 (* Something in brackets: a relation type, which is one typed heading, as in
    [[{id: int64 key}]], or a relation literal with one or more
-   comma-separated named rows, as in [[{id: 1}, {id: 2}]]. *)
+   comma-separated named rows, as in [[{id: 1}, {id: 2}]]. Either may have a
+   key after the closing bracket. *)
 let bracketed_value =
   char '[' *> commit *> Lexical.whitespace *> braces >>= fun first_entries ->
-  (if starts_with_a_type first_entries then relation_type first_entries
-   else
-     row_attribute_values first_entries >>= fun first_row ->
-     many
-       (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
-       *> (braces >>= row_attribute_values))
-     >>| fun rest -> Ast.Relation (first_row :: rest))
-  <* Lexical.whitespace <* Lexical.expect ']'
+  let close = Lexical.whitespace *> Lexical.expect ']' in
+  if starts_with_a_type first_entries then
+    relation_attribute_types first_entries <* close >>= fun attribute_types ->
+    relation_key >>| fun key ->
+    Ast.Relation_type
+      { attribute_types; key = key_references first_entries @ key }
+  else
+    row_attribute_values first_entries >>= fun first_row ->
+    many
+      (Lexical.whitespace *> char ',' *> commit *> Lexical.whitespace
+      *> (braces >>= row_attribute_values))
+    <* close
+    >>= fun rest ->
+    relation_key >>| fun key -> Ast.Relation { rows = first_row :: rest; key }
 
 (* Succeeds when the input starts a value, rather than an operator, a comma,
    a closing parenthesis or the end of the input. Consumes input when it

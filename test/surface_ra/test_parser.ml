@@ -34,9 +34,10 @@ let rec describe : Ast.t -> string = function
       Printf.sprintf "Call %s(%s)" name
         (String.concat ", " (List.map describe_argument arguments))
   | Row attribute_values -> "Row " ^ describe_attribute_values attribute_values
-  | Relation rows ->
-      Printf.sprintf "Relation [%s]"
+  | Relation { rows; key } ->
+      Printf.sprintf "Relation [%s] key {%s}"
         (String.concat ", " (List.map describe_attribute_values rows))
+        (String.concat ", " (List.map Row.attribute_reference_to_string key))
   | Positional_relation { heading; key; rows } ->
       Printf.sprintf "Positional_relation {%s} key {%s}[%s]"
         (String.concat ", " (List.map describe_heading_attribute heading))
@@ -744,12 +745,20 @@ let test_rejects_an_empty_row () =
 
 let test_parses_a_relation_of_named_rows () =
   check_parses_to "relation"
-    (Relation [ [ (bare "id", Int64 1L) ]; [ (bare "id", Int64 2L) ] ])
+    (Relation
+       {
+         rows = [ [ (bare "id", Int64 1L) ]; [ (bare "id", Int64 2L) ] ];
+         key = [];
+       })
     "[{id: 1}, {id: 2}]"
 
 let test_ignores_whitespace_inside_a_relation () =
   check_parses_to "spaced"
-    (Relation [ [ (bare "id", Int64 1L) ]; [ (bare "id", Int64 2L) ] ])
+    (Relation
+       {
+         rows = [ [ (bare "id", Int64 1L) ]; [ (bare "id", Int64 2L) ] ];
+         key = [];
+       })
     "[ {id: 1} ,{id: 2} ]"
 
 let test_reports_a_relation_element_that_is_not_a_row () =
@@ -868,6 +877,47 @@ let test_parses_a_uuid_in_braces () =
     (Row [ (bare "id", uuid text) ])
     (Printf.sprintf "{id: %s}" text);
   check_parses_to "row type" (Row_type [ (bare "id", Uuid) ]) "{id: uuid}"
+
+let test_parses_a_key_after_a_relation_type () =
+  check_parses_to "two attributes"
+    (Relation_type
+       {
+         attribute_types =
+           [ (bare "book_id", Int64); (bare "member_id", Int64) ];
+         key = [ bare "book_id"; bare "member_id" ];
+       })
+    "[{book_id: int64, member_id: int64}] key { book_id , member_id }"
+
+let test_parses_a_qualified_key_after_positional_rows () =
+  check_parses_to "qualified"
+    (Positional_relation
+       {
+         heading =
+           [
+             {
+               reference = { qualifier = Some "users"; name = "id" };
+               kind = None;
+             };
+           ];
+         key = [ { qualifier = Some "users"; name = "id" } ];
+         rows = [ [ Int64 1L ] ];
+       })
+    "{users.id}[(1)] key {users.id}"
+
+let test_rejects_a_second_key () =
+  check_rejects_with "second key" "a relation can have only one key"
+    "[{id: int64, email: string}] key {id} key {email}"
+
+let test_rejects_an_empty_key () =
+  check_rejects_with "empty key" "expected a name" "[{id: int64}] key {}"
+
+let test_rejects_a_key_with_no_braces () =
+  check_rejects_with "no braces" "expected `{`" "[{id: int64}] key id"
+
+let test_rejects_a_key_after_a_row () =
+  check_rejects_with "after a row" "a row can't have a key" "{id: 1} key {id}";
+  check_rejects_with "after a row type" "a row type can't have a key"
+    "{id: int64} key {id}"
 
 let test_rejects_a_key_in_a_row_type () =
   check_rejects_with "key in row type" "a row type can't have a key"
@@ -1237,6 +1287,18 @@ let () =
       ( "types",
         [
           Alcotest.test_case "parses a row type" `Quick test_parses_a_row_type;
+          Alcotest.test_case "parses a key after a relation type" `Quick
+            test_parses_a_key_after_a_relation_type;
+          Alcotest.test_case "parses a qualified key after positional rows"
+            `Quick test_parses_a_qualified_key_after_positional_rows;
+          Alcotest.test_case "rejects a second key" `Quick
+            test_rejects_a_second_key;
+          Alcotest.test_case "rejects an empty key" `Quick
+            test_rejects_an_empty_key;
+          Alcotest.test_case "rejects a key with no braces" `Quick
+            test_rejects_a_key_with_no_braces;
+          Alcotest.test_case "rejects a key after a row" `Quick
+            test_rejects_a_key_after_a_row;
           Alcotest.test_case "rejects a key in a row type" `Quick
             test_rejects_a_key_in_a_row_type;
           Alcotest.test_case "reports a value in a row type" `Quick

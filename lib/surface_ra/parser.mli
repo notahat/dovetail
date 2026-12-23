@@ -55,6 +55,13 @@
       [[{id: int64 key, name: string}]]. Its attributes may be marked [key].
       Brackets whose first braces start with a typed attribute hold a relation
       type, so [[{id: int64}, {id: 1}]] is an error.
+    - A key may follow the closing bracket of a relation or a relation type, as
+      in [{id, name}[(1, "Alice")] key {id}] or [[{id: int64}] key {id}]: [key],
+      then one or more comma-separated attribute names in braces. It means the
+      same as marking those attributes [key]. A second key is an error, as is a
+      key after a row or a row type. [key] isn't reserved, since only reserved
+      words can otherwise come after a bracket, so an attribute or table can be
+      called [key].
     - A default is a value, [??], then a second value, as in [phone ?? ""]. It
       binds tighter than a comparison, so [age ?? 0 > 18] compares the defaulted
       value, and chains to the right, so [a ?? b ?? c] means [a ?? (b ?? c)].

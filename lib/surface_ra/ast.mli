@@ -41,9 +41,13 @@ type t =
   | Row of attribute_value list
       (** A row literal, such as [{id: 1, name: "Alice"}]: one or more
           attributes, each with a constant value, in the order written. *)
-  | Relation of attribute_value list list
-      (** A relation literal with named rows, such as [[{id: 1}, {id: 2}]]: one
-          or more rows, in the order written. *)
+  | Relation of {
+      rows : attribute_value list list;
+      key : Row.attribute_reference list;
+    }
+      (** A relation literal with named rows, such as
+          [[{id: 1}, {id: 2}] key {id}]: one or more rows, in the order written.
+          [key] holds the key's attributes, as in {!Relation_type}. *)
   | Positional_relation of {
       heading : heading_attribute list;
       key : Row.attribute_reference list;
@@ -51,7 +55,7 @@ type t =
     }
       (** A relation literal with a heading and positional rows, such as
           [{id key, name}[(1, "Alice"), (2, "Bob")]]. Each row's values are in
-          the heading's order. [key] holds the attributes marked [key], as in
+          the heading's order. [key] holds the key's attributes, as in
           {!Relation_type}. *)
   | Row_type of attribute_type list
       (** A row type, such as [{id: int64, name: string}]: one or more
@@ -61,8 +65,9 @@ type t =
       key : Row.attribute_reference list;
     }
       (** A relation type, such as [[{id: int64 key, name: string}]]. [key]
-          holds the attributes marked [key], in the order written, and is empty
-          when none is marked. *)
+          holds the key's attributes, in the order written, and is empty when
+          the relation has no key. An attribute marked [key] and a [key {id}]
+          after the closing bracket mean the same. *)
   | As of { value : t; name : string }
       (** [value as name], giving [value] a new name, as in
           [project(books, year as published)] or [(users as u)]. Only a call's

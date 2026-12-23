@@ -642,19 +642,27 @@ let test_lowers_a_relation_inferring_its_type_from_the_first_row () =
        })
     (Lower.lower
        (Relation
-          [
-            [ (id, Int64 1L); (name, String "Alice") ];
-            [ (id, Int64 2L); (name, String "Bob") ];
-          ]))
+          {
+            rows =
+              [
+                [ (id, Int64 1L); (name, String "Alice") ];
+                [ (id, Int64 2L); (name, String "Bob") ];
+              ];
+            key = [];
+          }))
 
 let test_puts_each_rows_values_in_the_first_rows_order () =
   match
     Lower.lower
       (Relation
-         [
-           [ (id, Int64 1L); (name, String "Alice") ];
-           [ (name, String "Bob"); (id, Int64 2L) ];
-         ])
+         {
+           rows =
+             [
+               [ (id, Int64 1L); (name, String "Alice") ];
+               [ (name, String "Bob"); (id, Int64 2L) ];
+             ];
+           key = [];
+         })
   with
   | Relation_literal { rows; _ } ->
       Alcotest.(check bool)
@@ -667,25 +675,41 @@ let test_rejects_rows_with_different_attributes () =
     "relation literal: rows have different attributes: {id, name} and {id}"
   in
   check_lowering_fails "missing attribute" message
-    (Relation [ [ (id, Int64 1L); (name, String "Alice") ]; [ (id, Int64 2L) ] ]);
+    (Relation
+       {
+         rows =
+           [ [ (id, Int64 1L); (name, String "Alice") ]; [ (id, Int64 2L) ] ];
+         key = [];
+       });
   check_lowering_fails "different attribute"
     "relation literal: rows have different attributes: {id} and {users.id}"
     (Relation
-       [
-         [ (id, Int64 1L) ];
-         [ ({ qualifier = Some "users"; name = "id" }, Int64 2L) ];
-       ])
+       {
+         rows =
+           [
+             [ (id, Int64 1L) ];
+             [ ({ qualifier = Some "users"; name = "id" }, Int64 2L) ];
+           ];
+         key = [];
+       })
 
 let test_rejects_a_relation_with_a_repeated_attribute_in_a_row () =
   check_lowering_fails "repeated"
     "relation literal: attribute \"id\" appears twice"
-    (Relation [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ])
+    (Relation
+       {
+         rows = [ [ (id, Int64 1L) ]; [ (id, Int64 2L); (id, Int64 3L) ] ];
+         key = [];
+       })
 
 let test_rejects_a_relation_where_an_expression_is_expected () =
   check_lowering_fails "relation predicate"
     "restrict: expected a scalar, got a relation"
     (call "restrict"
-       [ positional users; positional (Relation [ [ (id, Int64 1L) ] ]) ])
+       [
+         positional users;
+         positional (Relation { rows = [ [ (id, Int64 1L) ] ]; key = [] });
+       ])
 
 let test_lowers_a_positional_relation_with_its_key_inferring_its_types () =
   Alcotest.check logical_testable "{id key, name}[(1, \"Alice\")]"
@@ -846,13 +870,15 @@ let test_rejects_an_untyped_attribute_with_only_none () =
 let test_a_row_form_attribute_with_none_is_optional () =
   Alcotest.(check (list string))
     "none first" [ "string?" ]
-    (lowered_types (Relation [ [ (name, None) ]; [ (name, String "Alice") ] ]))
+    (lowered_types
+       (Relation
+          { rows = [ [ (name, None) ]; [ (name, String "Alice") ] ]; key = [] }))
 
 let test_rejects_a_row_form_attribute_with_only_none () =
   check_lowering_fails "only none"
     "relation literal: \"name\" needs a type, since every value is none; write \
      the relation with a heading that gives one"
-    (Relation [ [ (name, None) ]; [ (name, None) ] ])
+    (Relation { rows = [ [ (name, None) ]; [ (name, None) ] ]; key = [] })
 
 let test_lowers_a_row_type_to_a_row_type_literal () =
   Alcotest.check logical_testable "{id: int64, name: string}"

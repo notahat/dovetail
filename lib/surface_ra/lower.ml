@@ -162,14 +162,42 @@ let attribute_kind_of_values (values : Scalar.value list) : Scalar.kind option =
 let values_at_position rows index =
   List.map (fun row -> List.nth row index) rows
 
-(* The relation literal with [rows]. Its attributes are the first row's, in
-   that row's order, each with the type its values give, as
+(* Fails if [key] names an attribute that isn't in [row_kind], or names one
+   twice. The error starts with [written_as], such as "relation type". *)
+let check_key ~written_as ~(row_kind : Row.kind)
+    (key : Row.attribute_reference list) =
+  let references = List.map Row.reference_of_attribute row_kind in
+  List.iter
+    (fun reference ->
+      if not (List.mem reference references) then
+        failwith
+          (Printf.sprintf "%s: unknown key attribute %S" written_as
+             (Row.attribute_reference_to_string reference)))
+    key;
+  match Plan.Repeats.find key with
+  | [] -> ()
+  | reference :: _ ->
+      failwith
+        (Printf.sprintf "%s: key attribute %S appears twice" written_as
+           (Row.attribute_reference_to_string reference))
+
+(* Builds a relation's kind from its attributes and its key. [key] is empty if
+   the user didn't write one. Fails if [check_key] rejects the key. *)
+let relation_kind ~written_as ~row_kind key : Relation.kind =
+  check_key ~written_as ~row_kind key;
+  let refinements : Relation.refinement list =
+    match key with [] -> [] | _ -> [ Key key ]
+  in
+  { row_kind; refinements }
+
+(* The relation literal with [rows] and [key]. Its attributes are the first
+   row's, in that row's order, each with the type its values give, as
    {!attribute_kind_of_values} says. Every other row must have the same
    attributes, in any order, and its values are put in the first row's
-   order. The relation has no key, since nothing marks one. Fails on rows
-   with different attributes, a repeated attribute within a row, or an
-   attribute whose every value is [none]. *)
-let lower_relation_literal (rows : Ast.attribute_value list list) :
+   order. Fails on rows with different attributes, a repeated attribute within a
+   row, an attribute whose every value is [none], or a key that
+   [check_key] rejects. *)
+let lower_relation_literal ~key (rows : Ast.attribute_value list list) :
     Plan.Logical.t =
   List.iter
     (check_row_for_repeated_attributes ~written_as:"relation literal")
@@ -190,25 +218,12 @@ let lower_relation_literal (rows : Ast.attribute_value list list) :
                   none; write the relation with a heading that gives one"
                  (Row.attribute_reference_to_string reference))
       in
+      let row_kind = List.mapi attribute_of_entry first_row in
       Relation_literal
         {
-          kind =
-            {
-              row_kind = List.mapi attribute_of_entry first_row;
-              refinements = [];
-            };
+          kind = relation_kind ~written_as:"relation literal" ~row_kind key;
           rows = ordered_rows;
         }
-
-(* The refinements for a relation whose key is [key_references], the
-   attributes marked [key]: none when no attribute is marked.
-
-   TODO(composite-key): several marked attributes make one composite key, to
-   match how the printer marks one. The design has no syntax for a composite
-   key. *)
-let key_refinements (key_references : Row.attribute_reference list) :
-    Relation.refinement list =
-  match key_references with [] -> [] | _ -> [ Key key_references ]
 
 (* The attribute of a positional relation literal's type for
    [heading_attribute], the heading's [index]th. Its type is the declared
@@ -243,9 +258,9 @@ let positional_attribute_with_kind ~rows index
 (* The relation literal with [heading], [key] and positional [rows], which
    may be empty. Each attribute's type is the declared one, or else the one
    its values give. Fails on a repeated attribute in the heading, a row whose
-   length differs from the heading's, or an untyped attribute whose values
-   give no type. Whether the values agree with the types is checked later,
-   by typecheck. *)
+   length differs from the heading's, an untyped attribute whose values give no
+   type, or a key that [check_key] rejects. Whether the values agree
+   with the types is checked later, by typecheck. *)
 let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
     Plan.Logical.t =
   let references =
@@ -264,15 +279,9 @@ let lower_positional_relation (heading : Ast.heading_attribute list) ~key rows :
            attribute_count value_count)
   in
   List.iter check_length rows;
+  let row_kind = List.mapi (positional_attribute_with_kind ~rows) heading in
   Relation_literal
-    {
-      kind =
-        {
-          row_kind = List.mapi (positional_attribute_with_kind ~rows) heading;
-          refinements = key_refinements key;
-        };
-      rows;
-    }
+    { kind = relation_kind ~written_as:"relation literal" ~row_kind key; rows }
 
 (* The attributes of a type with [attribute_types]. Fails, naming [written_as],
    on a repeated attribute. *)
@@ -286,11 +295,9 @@ let lower_row_type attribute_types : Plan.Logical.t =
   Row_type_literal (type_attributes ~written_as:"row type" attribute_types)
 
 let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
-  Relation_type_literal
-    {
-      row_kind = type_attributes ~written_as:"relation type" attribute_types;
-      refinements = key_refinements key;
-    }
+  let written_as = "relation type" in
+  let row_kind = type_attributes ~written_as attribute_types in
+  Relation_type_literal (relation_kind ~written_as ~row_kind key)
 
 (* Names the language gives a value of its own, which a table can't take. *)
 let built_in_names = [ "tables" ]
@@ -396,7 +403,7 @@ and lower_relation ~written_as (ast : Ast.t) : Plan.Logical.t =
       fail_expected ~written_as ~expected:"a relation" ast
   | Call { name; _ } -> failwith (Printf.sprintf "%s: unknown function" name)
   | Row attribute_values -> lower_row attribute_values
-  | Relation rows -> lower_relation_literal rows
+  | Relation { rows; key } -> lower_relation_literal ~key rows
   | Positional_relation { heading; key; rows } ->
       lower_positional_relation heading ~key rows
   | Row_type attribute_types -> lower_row_type attribute_types

@@ -6,6 +6,7 @@
   test_uuids
   test_uuid_keys
   test_generated_keys
+  test_keys_as_a_set
   test_dovetail
   test_documentation
   test_doctest)

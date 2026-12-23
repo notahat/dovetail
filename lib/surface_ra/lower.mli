@@ -50,14 +50,15 @@ val lower : Ast.t -> Plan.Logical.t
     - A row literal becomes a row literal plan, which typecheck rejects where an
       operator needs a relation.
     - A relation literal with named rows takes its attributes from its first
-      row, and has no declared key. The other rows may list the same attributes
-      in any order. Each attribute's type is that of its values across every
-      row: a [T], or a [T?] when some of them are [none].
+      row. The other rows may list the same attributes in any order. Each
+      attribute's type is that of its values across every row: a [T], or a [T?]
+      when some of them are [none].
     - A relation literal with a heading takes each attribute's type from the
       heading where one is given, and otherwise from its values, as for named
-      rows. Its key is the attributes marked [key], if any.
-    - A row type or relation type becomes a plan that yields that type. A
-      relation type's key is its attributes marked [key], if any.
+      rows.
+    - A row type or relation type becomes a plan that yields that type.
+    - A relation's key, or a relation type's, is the attributes it marks [key]
+      or names in [key {...}], if any.
 
     Raises [Failure] for:
     - a call to an unknown function;
@@ -68,6 +69,8 @@ val lower : Ast.t -> Plan.Logical.t
     - [type] of a [type] or of a type literal;
     - [create] with a built-in name such as [tables], or with more than one
       [generate:] or one that isn't a bare name;
+    - a key that names an attribute the relation doesn't have, or names one
+      twice;
     - a row, heading or type with an attribute written twice, a relation literal
       whose named rows have different attributes, a positional row whose length
       differs from its heading's, or an untyped attribute in an empty relation

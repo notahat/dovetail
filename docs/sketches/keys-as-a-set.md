@@ -76,9 +76,15 @@ parse error: a key goes after the closing bracket, as in `[...] key {id}`
 
 ### 3. `key` only follows a literal
 
-**It's part of writing a relation or a relation type,** not an operator, so
-`authors | project name key {name}` is an error. Claiming a key for a query's
-result would mean checking every row, which is a feature of its own.
+**It's part of writing a relation or a relation type,** not an operator, so this
+is an error:
+
+```
+authors | project name key {name}
+```
+
+Claiming a key for a query's result would mean checking every row, which is a
+feature of its own.
 
 `key` isn't a reserved word, as now. Nothing else can follow a closing bracket
 and start with a name, apart from words that are reserved already, so an
@@ -164,4 +170,9 @@ Then the review and retrospective, as the process describes.
 
 ## Notes for the retrospective
 
-None yet.
+- Step 1 was hard to review. Pete needed a walkthrough of the changes, and it
+  mixed new syntax with removing typecheck's checks, which could have been two
+  commits.
+- Two of Claude's comments were unclear in the same way: they opened with a noun
+  phrase and packed the special cases into one sentence. Starting with a verb,
+  and giving each fact its own sentence, read better.
