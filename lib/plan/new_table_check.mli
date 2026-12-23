@@ -15,5 +15,6 @@ val check : table_name:string -> Table_declaration.t -> Typecheck_error.t list
     attribute other than [int64] or [uuid]). Then come those in its generated
     attribute: one that isn't among the attributes, or isn't a [uuid].
 
-    Pre: the key names attributes of the table, each once, as each surface's
-    [Lower] guarantees. *)
+    Pre: the key names attributes of the table, each once. Each surface's
+    [Lower] guarantees it for a key the user wrote, and {!Plan_kind} for one
+    worked out from a query. *)

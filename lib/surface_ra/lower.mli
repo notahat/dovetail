@@ -11,7 +11,9 @@
     attributes, or a table name, such as [insert]'s [into:]. A bare name means a
     table in a relation position and an attribute in an expression position, and
     a table name must be a bare name. Whether a named table or attribute exists,
-    and whether an expression's types fit, are checked later, by typecheck. *)
+    and whether an expression's types fit, are checked later, by typecheck. A
+    key's attributes are the exception. The literal or type that has the key
+    also lists the attributes, so they're checked here. *)
 
 module Plan := Dovetail_plan
 

@@ -90,19 +90,17 @@ let lower_projection_item ~written_as (ast : Ast.t) : Plan.Projection.item =
       { reference = lower_attribute ~written_as value; new_name = Some name }
   | _ -> { reference = lower_attribute ~written_as ast; new_name = None }
 
-(* Fails on an attribute that appears twice in [attributes], qualifier and
+(* Fails on an attribute that appears twice in [references], qualifier and
    name alike. The message starts with [written_as], naming what holds the
    attributes. *)
-let rec check_for_repeated_attributes ~written_as
+let check_for_repeated_attributes ~written_as
     (references : Row.attribute_reference list) =
-  match references with
+  match Plan.Repeats.find references with
   | [] -> ()
-  | reference :: rest ->
-      if List.mem reference rest then
-        failwith
-          (Printf.sprintf "%s: attribute %S appears twice" written_as
-             (Row.attribute_reference_to_string reference));
-      check_for_repeated_attributes ~written_as rest
+  | reference :: _ ->
+      failwith
+        (Printf.sprintf "%s: attribute %S appears twice" written_as
+           (Row.attribute_reference_to_string reference))
 
 (* Fails, naming [written_as], on an attribute that appears twice in a row's
    [attribute_values]. *)
@@ -303,8 +301,9 @@ let lower_relation_type ~attribute_types ~key : Plan.Logical.t =
 let built_in_names = [ "tables" ]
 
 (* The name of the table [ast] refers to, for an operator such as [insert]
-   that changes a table. Only a bare name is a table name; anything else fails, naming [written_as] and what [ast] is instead. Whether the table
-   exists is checked later, by typecheck. *)
+   that changes a table. Only a bare name is a table name. Anything else fails,
+   naming [written_as] and what [ast] is instead. Whether the table exists is
+   checked later, by typecheck. *)
 let lower_table_name ~written_as (ast : Ast.t) =
   match ast with
   | Name table_name -> table_name

@@ -59,8 +59,10 @@ val key_attributes : kind -> (int * Row.attribute) list
     declared order, each with its zero-based position in the row. Empty when
     [kind] has no key.
 
-    Pre: every key attribute is one of [kind]'s attributes, which typechecking a
-    plan guarantees. A violation fails with [assert false]. *)
+    Pre: every key attribute is one of [kind]'s attributes. Whatever builds
+    [kind] guarantees it: a surface's [Lower] checks a key the user wrote, and
+    an operator that drops a key attribute drops the key. A violation fails with
+    [assert false]. *)
 
 val requalify_kind : qualifier:string -> kind -> (kind, string) result
 (** [requalify_kind ~qualifier kind] returns [kind] with every qualifier, in its

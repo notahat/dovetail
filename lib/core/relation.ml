@@ -38,7 +38,7 @@ let concatenated_kind left_row_kind right_row_kind =
 let find_key_attribute (row_kind : Row.kind) reference =
   let rec find position = function
     | [] ->
-        (* Typecheck rejects a key that names a missing attribute. *)
+        (* A kind's key only names the kind's own attributes. *)
         assert false
     | attribute :: _ when Row.reference_of_attribute attribute = reference ->
         (position, attribute)
