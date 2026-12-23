@@ -3,6 +3,13 @@
 open Dovetail_storage
 open Test_helpers
 
+let test_max_key_length_is_lmdb's_limit () =
+  with_temp_directory @@ fun directory ->
+  let environment = Lmdb.Env.create Lmdb.Rw directory in
+  let limit = Lmdb.Env.max_keysize environment in
+  Lmdb.Env.close environment;
+  Alcotest.(check int) "bytes" limit Engine.max_key_length
+
 let test_round_trip () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
@@ -248,6 +255,11 @@ let () =
             `Quick test_with_iter_seq_partial_consumption_is_safe;
           Alcotest.test_case "empty map yields an empty sequence" `Quick
             test_with_iter_seq_yields_empty_for_empty_map;
+        ] );
+      ( "max_key_length",
+        [
+          Alcotest.test_case "is LMDB's limit" `Quick
+            test_max_key_length_is_lmdb's_limit;
         ] );
       ( "abort",
         [

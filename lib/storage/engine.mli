@@ -76,8 +76,8 @@ val drop_map :
     inside a read-write transaction. *)
 
 val max_key_length : int
-(** The most bytes LMDB allows in a key. This is LMDB's default, which a build
-    of LMDB can change, but the one Dovetail uses doesn't. *)
+(** The most bytes LMDB allows in a key. LMDB only reports its limit for an open
+    environment. The limit is a constant here so that callers don't need one. *)
 
 val put :
   map -> [ `Read | `Write ] transaction -> key:string -> value:string -> unit

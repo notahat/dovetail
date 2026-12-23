@@ -134,8 +134,9 @@ subquery.
   which reorders each source row into the table's attribute order, fills in a
   generated attribute the source left out with a UUID from `Uuid_generator`, and
   calls `Table.insert`. A key **collision is detected by a read-before-write
-  probe** inside `Table.insert`, which returns `Error `Duplicate_key`;
-  `Row_writer` turns that into the user-facing error.
+  probe** inside `Table.insert`, which returns `Error `Duplicate_key`, and a key
+  too long for LMDB is `Error `Key_too_long`. `Row_writer` turns each into the
+  user-facing error.
 
 **8. Render.** `format_term` branches on surface for output style only: SQL
 prints a psql-style aligned table (`Sql_table.format`, does **not**

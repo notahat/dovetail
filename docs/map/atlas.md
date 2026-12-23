@@ -148,8 +148,8 @@ is a full cross-stage feature, not a parse-and-lower change.
 The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
-- **Keys.** The core type allows a key of several attributes, optional or not, but
-  **storage encodes a key of one required attribute only**
+- **Keys.** The core type allows a key of several attributes, optional or not,
+  but **storage encodes a key of one required attribute only**
   (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
   looks keys up in that case.
 - **No indexes.** Rows are stored in key order, which is how a key lookup

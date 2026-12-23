@@ -61,9 +61,9 @@ val eval_write :
     [Create_table] and [Drop_table]. Callers choose between the two with
     [Logical.required_access].
 
-    Fails as {!eval_read} does, and also raises [Failure] on a key collision in
-    an [Insert] or in a seeded [Create_table], as {!Eval_insert.evaluate} and
-    {!Eval_create_table.evaluate} say. A raise aborts the write transaction via
-    the standard exception path of {!Storage.Engine.with_write_transaction}, so
-    any earlier writes in it are discarded: multi-row inserts commit
-    all-or-nothing. *)
+    Fails as {!eval_read} does, and also raises [Failure] on a key collision, or
+    a key too long to store, in an [Insert] or a seeded [Create_table], as
+    {!Eval_insert.evaluate} and {!Eval_create_table.evaluate} say. A raise
+    aborts the write transaction via the standard exception path of
+    {!Storage.Engine.with_write_transaction}, so any earlier writes in it are
+    discarded: multi-row inserts commit all-or-nothing. *)

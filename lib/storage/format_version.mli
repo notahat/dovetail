@@ -9,10 +9,14 @@
     Call {!check_or_record} straight after opening an environment, before
     reading or creating any tables. {!Engine.open_environment} doesn't call it.
 
-    The version must change whenever the stored format does: when the key or row
-    encoding changes, or when the definition of {!Table_declaration.t},
-    {!Scalar.value} or any type they contain changes. Nothing detects a change
-    that was made without a new version.
+    The version must change whenever data already stored would be misread: when
+    the encoding of a key or row changes, or when the definition of
+    {!Table_declaration.t}, {!Scalar.value} or any type they contain changes.
+    Nothing detects a change that was made without a new version.
+
+    Storing something new, such as another type of key, doesn't need a new
+    version if the data already stored reads as before. An older Dovetail can't
+    read a table that uses the addition, though, and fails when it tries.
 
     Out of scope: converting data between versions, and detecting data written
     by another version of OCaml, which [Marshal] may not be able to read. *)

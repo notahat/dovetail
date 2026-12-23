@@ -379,6 +379,8 @@ let () =
             test_lookup_returns_the_row_with_that_key;
           Alcotest.test_case "returns None for a missing key" `Quick
             test_lookup_returns_none_for_a_missing_key;
+          Alcotest.test_case "returns None for a string too long to store"
+            `Quick test_looking_up_a_string_too_long_to_store_finds_nothing;
         ] );
       ( "create",
         [
@@ -399,9 +401,6 @@ let () =
             test_stores_the_longest_string_key;
           Alcotest.test_case "refuses a longer string key" `Quick
             test_refuses_a_longer_string_key;
-          Alcotest.test_case
-            "looking up a string too long to store finds nothing" `Quick
-            test_looking_up_a_string_too_long_to_store_finds_nothing;
           Alcotest.test_case "stores rows in key order" `Quick
             test_inserted_rows_are_stored_in_key_order;
           Alcotest.test_case "reports a duplicate key and keeps the original"

@@ -8,7 +8,8 @@
     The non-key cells' encoding is currently [Marshal]-based. The Marshal
     coupling to OCaml's runtime representation is accepted for now.
 
-    Changing either encoding needs a new version in {!Format_version}. *)
+    Changing how anything already stored is encoded needs a new version in
+    {!Format_version}. Adding an encoding for another type of key doesn't. *)
 
 open Dovetail_core
 

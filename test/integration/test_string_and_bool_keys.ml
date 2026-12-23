@@ -102,15 +102,24 @@ let test_joins_on_the_key () =
     "cities | join countries, on: country = countries.code | project city, name"
   in
   check_plan query ~operator:"Key_lookup_join(inner=countries";
-  check_query query ~result:"{city, name}[\n  (\"Dunedin\", \"New Zealand\")\n]"
+  check_query query ~result:"{city, name}[\n  (\"Dunedin\", \"New Zealand\")\n]";
+  let query =
+    "{id, choice}[(1, false)] | join answers, on: choice = answers.answer | \
+     project id, word"
+  in
+  check_plan query ~operator:"Key_lookup_join(inner=answers";
+  check_query query ~result:"{id, word}[\n  (1, \"no\")\n]"
 
 let test_sql_uses_the_key () =
   let lookup = "SELECT name FROM countries WHERE code = 'nz';" in
   check_plan ~surface:`Sql lookup ~operator:"Key_lookup(countries, key=\"nz\")";
   check_contains ~surface:`Sql lookup ~expected:"New Zealand";
-  check_plan ~surface:`Sql
-    "SELECT a.name FROM countries AS a JOIN countries AS b ON a.name = b.code;"
-    ~operator:"Key_lookup_join(inner=countries"
+  let join =
+    "SELECT b.name FROM countries AS a JOIN countries AS b ON a.code = b.code \
+     WHERE a.name = 'Australia';"
+  in
+  check_plan ~surface:`Sql join ~operator:"Key_lookup_join(inner=countries";
+  check_contains ~surface:`Sql join ~expected:" Australia \n(1 row)"
 
 let test_rejects_an_optional_key () =
   check_query "[{code: string?}] key {code} | create places"
