@@ -242,11 +242,33 @@ let lower_sql_query query =
   | Ok ast -> Surface_sql.Lower.lower ast
   | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
 
+(* Add [count] users with no orders, and ids from 101. *)
+let add_users environment count =
+  Storage.Engine.with_write_transaction environment (fun transaction ->
+      let users =
+        Option.get
+          (Storage.Table.find environment transaction ~table_name:"users")
+      in
+      List.iter
+        (fun position ->
+          let row : Row.value =
+            [|
+              Int64 (Int64.of_int (101 + position));
+              String "Extra";
+              String "extra@example.com";
+              Bool false;
+            |]
+          in
+          Result.get_ok (Storage.Table.insert users transaction row))
+        (List.init count Fun.id))
+
 (* Run the lowered plan [logical] through the rest of the read pipeline against
    the standard fixture, handing [continue] the term it evaluates to. The work
-   done is added to [work_counts], if given. *)
-let with_logical_term ?work_counts logical continue =
+   done is added to [work_counts], if given. The fixture has [extra_user_count]
+   more users than usual. *)
+let with_logical_term ?work_counts ?(extra_user_count = 0) logical continue =
   with_fixture_environment @@ fun environment ->
+  add_users environment extra_user_count;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let physical = prepare_or_fail environment transaction logical in
       Execution.Eval.eval_read ?work_counts environment transaction physical
@@ -262,14 +284,17 @@ let with_query_result query check_rows =
     (expect_relation (fun relation -> check_rows (List.of_seq relation.value)))
 
 (* Run [logical], read all its rows, and return the work that took. *)
-let count_logical_work logical =
+let count_logical_work ?extra_user_count logical =
   let work_counts = Execution.Work_counts.create () in
-  with_logical_term ~work_counts logical
+  with_logical_term ~work_counts ?extra_user_count logical
     (expect_relation (fun relation -> Seq.iter ignore relation.value));
   work_counts
 
-let count_query_work query = count_logical_work (lower_query query)
-let count_sql_query_work query = count_logical_work (lower_sql_query query)
+let count_query_work ?extra_user_count query =
+  count_logical_work ?extra_user_count (lower_query query)
+
+let count_sql_query_work ?extra_user_count query =
+  count_logical_work ?extra_user_count (lower_sql_query query)
 
 (* Run [query] and hand [check] what [extract] finds in the term it yields,
    failing the test, naming [expected], when [extract] finds nothing. *)

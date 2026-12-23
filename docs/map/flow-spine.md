@@ -93,10 +93,11 @@ before typecheck, so it doesn't show this. Then `Plan.Translate`
 a few rewrites turn a restrict on a table's key into a key lookup or a key range
 scan, and a restrict over a cross product into a join. Those rewrites
 are in `Plan.Key_access` and `Plan.Join_choice`, and each module's `.mli` gives
-their conditions.
+their conditions. `Join_choice` picks between joins with `Plan.Row_estimate`'s
+guesses.
 
 If you're looking for "query planning" or "optimization," it is all in these
-four modules. If a rewrite's condition doesn't match the plan's shape, the plan
+modules. If a rewrite's condition doesn't match the plan's shape, the plan
 falls through to the unoptimized operator (e.g. `Full_scan`).
 
 **7. Evaluate.** `Execution.Eval` is a CPS streaming tree-walker: it

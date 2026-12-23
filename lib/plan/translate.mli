@@ -6,9 +6,9 @@
     on), but the layer also hosts the rewrite rules that recognise patterns
     worth executing as something other than the literal translation: an equality
     on a key becomes [Key_lookup], limits on a key become [Key_range_scan], and
-    a restrict over a cross product becomes a join: a [Key_lookup_join] when the
-    join is on a key, a [Hash_join] when it has an equality between an attribute
-    of each side, and a [Nested_loop_join] otherwise.
+    a restrict over a cross product becomes a join: a [Key_lookup_join] or a
+    [Hash_join] when it has an equality between an attribute of each side, and a
+    [Nested_loop_join] otherwise.
 
     {!Key_access} holds the rules for reading a table by its key, and
     {!Join_choice} the ones for joins. This module walks the plan, applies them,

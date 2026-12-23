@@ -19,8 +19,10 @@ plan for `execution` to run.
 - **`Translate`**: picks a physical operator for each logical one. It uses
   `Key_access` to turn an equality on a key into a key lookup, and limits on a
   key into a key range scan, and `Join_choice` to choose how to run a join.
-  `Outer_references` finds the subqueries that can run once
-  rather than once per row.
+  `Outer_references` finds the subqueries that can run once rather than once
+  per row.
+- **`Row_estimate`**: guesses how many rows a plan reads and gives, from how many
+  each table has. `Join_choice` picks the join that reads the fewest.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,
   used by both plan languages; `Command_result_kind`, the fixed result types
   of `create`, `drop` and `tables`; and `Repeats`, for finding repeated items
@@ -33,8 +35,9 @@ translate), so callers don't wire them up themselves.
 
 - No syntax. Both surface languages lower to the same logical plan, so
   nothing here knows whether a query was written in RA or SQL.
-- No cost model. Translate matches plan shapes rather than comparing the
-  cost of alternatives, and it doesn't reorder a chain of joins.
+- Little costing. Only the kind of join depends on how many rows are likely to be
+  read. The other rewrites match plan shapes, nothing is known about the values
+  in a table, and a chain of joins isn't reordered.
 
 ## Where it sits
 

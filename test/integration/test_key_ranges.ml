@@ -87,8 +87,14 @@ let test_sql_reads_a_range () =
     "SELECT due FROM loans AS l WHERE l.book_id = 1;"
     ~operator:"Key_range_scan(loans, book_id=1)" ~rows_scanned:3
 
+(* With more books than loans, looking up each loan's book takes less work than
+   reading the books. *)
 let test_a_join_still_looks_rows_up_by_key () =
   with_library @@ fun environment ->
+  ignore
+    (run environment
+       "{id, title}[(5, \"Emma\"), (6, \"Emma\"), (7, \"Emma\"), (8, \
+        \"Emma\"), (9, \"Emma\")] | insert into: books");
   let query =
     "loans | join books, on: book_id = id | restrict id > 1 and book_id < 3 | \
      project title, member_id"

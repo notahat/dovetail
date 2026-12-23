@@ -9,11 +9,11 @@
     renamed side's key has its new qualifier. The side's own [Restrict] becomes
     the inner predicate, unless it holds a subquery that runs once per row or
     can become a [Key_lookup], which rule the side out. The join's predicate is
-    flattened into a conjunct list; the first key-equality conjunct is folded
-    into the key lookup join, and any remaining conjuncts become a wrapping
-    [Filter]. Every other shape (no matching key, any other side, no
-    key-equality conjunct) falls through to {!Physical.Hash_join} when there's
-    an equality between the sides, as [test_translate_hash_join] covers, and to
+    flattened into a conjunct list; a key-equality conjunct is folded into the
+    key lookup join, and any remaining conjuncts become a wrapping [Filter].
+    Every other shape (no matching key, any other side, no key-equality
+    conjunct) falls through to {!Physical.Hash_join} when there's an equality
+    between the sides, as [test_translate_hash_join] covers, and to
     {!Physical.Nested_loop_join} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
@@ -346,12 +346,13 @@ let test_ordering_predicate_falls_back () =
        })
     physical
 
-let test_multiple_key_equalities_pick_the_first_conjunct () =
+let test_multiple_key_equalities_prefer_the_right_side_as_the_inner () =
   (* Two key-equalities, each matching a *different* candidate:
      conjunct 0 (users.id = admins.level) matches the users candidate
      only; conjunct 1 (users.active = admins.id) matches the admins
-     candidate only. The "first in conjunct order wins" rule means
-     users is folded as inner; conjunct 1 stays in the residual. *)
+     candidate only. The tables have the same number of rows, so both cost
+     the same, and the right side is the inner. Conjunct 0 stays in the
+     residual. *)
   let users_id_equals_admins_level =
     expression_compare ~left:(Attribute_reference users_id_attribute)
       ~operator:Equal
@@ -389,17 +390,17 @@ let test_multiple_key_equalities_pick_the_first_conjunct () =
       ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
-    "first key-eq conjunct wins; later key-eq goes to residual"
+    "admins is the inner; the other key-eq goes to the residual"
     (Physical.Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"users"
+           key_lookup_join ~inner_table_name:"admins"
              ~outer_key_reference:
-               (qualified_row_attribute_reference ~qualifier:"admins"
-                  ~name:"level")
-             ~inner_position:`Left
-             (Full_scan { table_name = "admins" });
-         predicate = users_active_equals_admins_id;
+               (qualified_row_attribute_reference ~qualifier:"users"
+                  ~name:"active")
+             ~inner_position:`Right
+             (Full_scan { table_name = "users" });
+         predicate = users_id_equals_admins_level;
        })
     physical
 
@@ -1251,8 +1252,10 @@ let () =
           Alcotest.test_case "nested And tree flattens before partitioning"
             `Quick test_nested_and_tree_flattens_before_partitioning;
           Alcotest.test_case
-            "multiple key-eqs across different candidates: first conjunct wins"
-            `Quick test_multiple_key_equalities_pick_the_first_conjunct;
+            "multiple key-eqs across different candidates: the right side is \
+             the inner"
+            `Quick
+            test_multiple_key_equalities_prefer_the_right_side_as_the_inner;
           Alcotest.test_case
             "on-clause [and] and trailing [| restrict] produce the same plan"
             `Quick test_on_clause_and_trailing_restrict_produce_the_same_plan;

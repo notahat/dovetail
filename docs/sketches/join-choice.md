@@ -34,7 +34,8 @@ hash join reading one row**, so counting both as one row read is close enough.
 The mistakes aren't equally bad. Choosing lookups wrongly took at most 1.5 times
 as long, even against a table of 10 rows. Choosing a hash join wrongly took 10
 times as long, and the bigger the table read for nothing, the worse it gets. So a
-guess should lean towards lookups.
+guess should lean towards lookups: low for the rows a side gives, and high for the
+rows that reading a side takes.
 
 ## The rule
 
@@ -59,9 +60,11 @@ preference decides. A join with no equality is still a nested loop.
 - **A lookup by the whole key:** one row.
 - **A filter:** one row in ten for each condition joined by `and`, whatever the
   condition is. It's a guess, and deliberately a low one.
-- **A range scan:** the same guess for each limit, for both rows read and rows
-  given.
-- **A join:** as many rows as its larger side, before any filter above it.
+- **A range scan:** a third of the table read, however many limits it has. The
+  rows given follow the same guess as a filter.
+- **A hash join:** as many rows as its larger side, before any filter above it.
+- **A key lookup join:** as many rows as the side that's read, since each one
+  matches at most one row.
 - **A cross product:** the two sides multiplied.
 
 For the first bad case: the whole 100,000 rows would each be looked up, so that
@@ -117,6 +120,16 @@ The map (atlas, glossary, flow-spine), the plan library's README, and the backlo
 entry, which goes. The README and tutorial change only if an example's rows come out
 in a new order.
 
+## What changed while building it
+
+- **A range has its own guess for the rows it reads.** The sketch first used one
+  row in ten for each limit. But `id > 0` can be a whole table, so a hash join
+  looked cheap when it wasn't, and took up to four times as long as lookups.
+- **Which key to look up by, in a tie, isn't today's order any more.** Rows are
+  looked up in the right side. That made the code simpler, and costs the same.
+- **A hash join always holds its right side in memory**, so with the large table
+  on the right it gained nothing. Step 4 lets it hold either.
+
 ## The bets
 
 1. **`translate.ml` splits cleanly.** The parts share a few helpers, and joins
@@ -142,6 +155,8 @@ in a new order.
 2. **Count a table's rows**, and pass that to `Translate`. Nothing uses it yet.
 3. **Choose joins by the rows they read**, with `Row_estimate`, timings before and
    after, and the docs.
+4. **Let `Hash_join` hold either side in memory**, and hold the one expected to
+   give fewer rows. `--show-physical` shows which.
 
 Then the review and retrospective, as the process describes.
 

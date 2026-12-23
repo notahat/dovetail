@@ -1,0 +1,92 @@
+open Dovetail_core
+
+type t = { rows_read : float; rows_given : float }
+
+(* The fraction of a table read by a scan of a range of its key, however many
+   conditions limit the range. *)
+let read_by_range = 1. /. 3.
+
+(* The fraction of rows that meet [condition_count] conditions. *)
+let kept_by condition_count = 0.1 ** float_of_int condition_count
+
+(* The fraction of rows that meet [predicate]. *)
+let kept_by_predicate predicate =
+  kept_by (List.length (Expression.flatten_conjunction predicate))
+
+let count_range_conditions ({ equalities; limits } : Attribute_range.t) =
+  let limit_count =
+    match limits with
+    | None -> 0
+    | Some { lower; upper; _ } ->
+        List.length (Option.to_list lower) + List.length (Option.to_list upper)
+  in
+  List.length equalities + limit_count
+
+let count_table_rows ~find_row_count table_name =
+  match find_row_count table_name with
+  | Some row_count -> float_of_int row_count
+  | None ->
+      invalid_arg
+        (Printf.sprintf "Row_estimate.of_plan: unknown table %S" table_name)
+
+let rec of_plan ~find_row_count (plan : Physical.t) =
+  let of_plan = of_plan ~find_row_count in
+  match plan with
+  | Full_scan { table_name } ->
+      let row_count = count_table_rows ~find_row_count table_name in
+      { rows_read = row_count; rows_given = row_count }
+  | Key_range_scan { table_name; range } ->
+      let row_count = count_table_rows ~find_row_count table_name in
+      {
+        rows_read = row_count *. read_by_range;
+        rows_given = row_count *. kept_by (count_range_conditions range);
+      }
+  | Key_lookup _ -> { rows_read = 1.; rows_given = 1. }
+  | Filter { input; predicate } ->
+      let input = of_plan input in
+      {
+        input with
+        rows_given = input.rows_given *. kept_by_predicate predicate;
+      }
+  | Project { input; items = _ } | Requalify { input; qualifier = _ } ->
+      of_plan input
+  | Cross_product { left; right } ->
+      let left = of_plan left and right = of_plan right in
+      {
+        rows_read = left.rows_read +. right.rows_read;
+        rows_given = left.rows_given *. right.rows_given;
+      }
+  | Nested_loop_join { left; right; predicate } ->
+      let pairs = of_plan (Cross_product { left; right }) in
+      {
+        pairs with
+        rows_given = pairs.rows_given *. kept_by_predicate predicate;
+      }
+  | Hash_join { left; right; _ } ->
+      let left = of_plan left and right = of_plan right in
+      {
+        rows_read = left.rows_read +. right.rows_read;
+        rows_given = Float.max left.rows_given right.rows_given;
+      }
+  (* Each outer row is looked up once, and matches at most one row. *)
+  | Key_lookup_join { outer; inner_predicate; _ } ->
+      let outer = of_plan outer in
+      {
+        rows_read = outer.rows_read +. outer.rows_given;
+        rows_given =
+          (match inner_predicate with
+          | None -> outer.rows_given
+          | Some predicate -> outer.rows_given *. kept_by_predicate predicate);
+      }
+  | Relation_literal { rows; kind = _ } ->
+      { rows_read = 0.; rows_given = float_of_int (List.length rows) }
+  (* An insert's source can be a single row. *)
+  | Row_literal _ -> { rows_read = 0.; rows_given = 1. }
+  | Insert { source; table_name = _ } -> of_plan source
+  | Create_table { source; _ } -> { (of_plan source) with rows_given = 1. }
+  | Drop_table _ -> { rows_read = 0.; rows_given = 1. }
+  (* The number of tables isn't known here, but it's likely to be small. *)
+  | Tables -> { rows_read = 0.; rows_given = 1. }
+  (* None of these give rows. *)
+  | Expression _ | Relation_type_literal _ | Row_type_literal _ | Type_of _ ->
+      assert false

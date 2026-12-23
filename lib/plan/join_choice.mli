@@ -11,6 +11,11 @@
     A join with no such equality is {!Translate}'s to run, as a
     [Nested_loop_join].
 
+    When it can use more than one, it picks the one that {!Row_estimate} says
+    reads the fewest rows, counting each row looked up as one read. Lookups win
+    a tie. The estimate can be wrong, but every join gives the same rows, though
+    perhaps in a different order.
+
     The sides are read through their keys where they can be, as {!Key_access}
     describes, but only once the join is chosen, so that reading a range of a
     side never stops the join from looking rows up in it by key. *)
@@ -33,15 +38,12 @@ val choose :
     The join's rows have the left side's attributes first, whichever side is
     read first.
 
-    The join is a [Key_lookup_join] if a conjunct equates one side's
+    A [Key_lookup_join] is possible if a conjunct equates one side's
     single-attribute key, bare or qualified, with an attribute of the other
     side. The side with the key must be a [Full_scan], with at most a rename and
     then a filter over it, and the filter can't have a subquery that runs
-    [Once_per_row]. Otherwise it's a [Hash_join].
+    [Once_per_row]. A [Hash_join] is always possible.
 
-    [find_row_count] gives how many rows a table has. The choice doesn't use it
-    yet.
-
-    Raises [Invalid_argument], as {!Physical.relation_kind_of} does, if
-    [predicate] has an equality between two attributes and [find_table_kind]
-    doesn't know a table that one of the sides reads. *)
+    [find_row_count] gives how many rows a table has. Raises [Invalid_argument]
+    if [predicate] has an equality between two attributes, and [find_table_kind]
+    or [find_row_count] doesn't know a table that one of the sides reads. *)

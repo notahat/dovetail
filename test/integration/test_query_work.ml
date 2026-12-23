@@ -12,10 +12,15 @@ let check_work_counts ~rows_scanned ~key_lookups ~row_pairs
   Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups;
   Alcotest.(check int) "row pairs" row_pairs work_counts.row_pairs
 
-let check_query_work ~rows_scanned ~key_lookups ~row_pairs query =
+let check_query_work ?extra_user_count ~rows_scanned ~key_lookups ~row_pairs
+    query =
   check_work_counts ~rows_scanned ~key_lookups ~row_pairs
-    (count_query_work query)
+    (count_query_work ?extra_user_count query)
 
+(* [check_query_work], but with many more users than orders, so that looking up
+   each order's user takes less work than reading them all. *)
+let extra_user_count = 20
+let check_query_work_with_many_users = check_query_work ~extra_user_count
 let user_count = List.length expected_users_rows
 let order_count = List.length expected_orders_rows
 
@@ -24,15 +29,16 @@ let test_restrict_on_key_does_one_lookup () =
     "users | restrict id = 1 and active"
 
 let test_join_on_key_does_a_lookup_per_outer_row () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
-    ~row_pairs:0 "users | join orders, on: users.id = orders.user_id"
+  check_query_work_with_many_users ~rows_scanned:order_count
+    ~key_lookups:order_count ~row_pairs:0
+    "users | join orders, on: users.id = orders.user_id"
 
 (* A SQL join written with [WHERE] gets the same key lookup join as the RA [join]
    above, since both lower to a restrict over a cross product. *)
 let test_sql_join_in_where_on_key_does_a_lookup_per_outer_row () =
   check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0
-    (count_sql_query_work
+    (count_sql_query_work ~extra_user_count
        "SELECT * FROM users, orders WHERE users.id = orders.user_id")
 
 (* [JOIN ... ON] lowers to the same plan as the join in [WHERE] above, so it
@@ -40,7 +46,7 @@ let test_sql_join_in_where_on_key_does_a_lookup_per_outer_row () =
 let test_sql_join_on_key_does_a_lookup_per_outer_row () =
   check_work_counts ~rows_scanned:order_count ~key_lookups:order_count
     ~row_pairs:0
-    (count_sql_query_work
+    (count_sql_query_work ~extra_user_count
        "SELECT * FROM users JOIN orders ON users.id = orders.user_id")
 
 let test_join_without_key_considers_every_pair () =
@@ -53,14 +59,14 @@ let test_key_restrict_after_another_does_one_lookup () =
     "users | restrict active | restrict id = 1"
 
 let test_join_condition_after_another_restrict_uses_an_key_lookup_join () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
-    ~row_pairs:0
+  check_query_work_with_many_users ~rows_scanned:order_count
+    ~key_lookups:order_count ~row_pairs:0
     "users | cross orders | restrict users.active | restrict users.id = \
      orders.user_id"
 
 let test_join_with_a_filtered_inner_considers_no_pairs () =
-  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
-    ~row_pairs:0
+  check_query_work_with_many_users ~rows_scanned:order_count
+    ~key_lookups:order_count ~row_pairs:0
     "join (users | restrict id > 2), orders, on: users.id = orders.user_id"
 
 let test_join_prefers_an_unfiltered_inner () =
@@ -79,15 +85,15 @@ let test_join_with_one_inner_row_looks_it_up_once () =
 
 (* [exists] stops at the first order, so the subquery scans one row. *)
 let test_join_with_an_inner_filtered_by_exists_considers_no_pairs () =
-  check_query_work ~rows_scanned:(order_count + 1) ~key_lookups:order_count
-    ~row_pairs:0
+  check_query_work_with_many_users ~rows_scanned:(order_count + 1)
+    ~key_lookups:order_count ~row_pairs:0
     "join (users | restrict exists(orders)), orders, on: users.id = \
      orders.user_id"
 
 (* The first user looked up is Alice, whose id matches the first order. Bob's
    isn't among the values read so far, so a second run reads them all. *)
 let test_join_with_an_inner_filtered_by_in_considers_no_pairs () =
-  check_query_work
+  check_query_work_with_many_users
     ~rows_scanned:(order_count + 1 + order_count)
     ~key_lookups:order_count ~row_pairs:0
     "join (users | restrict id in (orders | project user_id)), orders, on: \
@@ -166,8 +172,8 @@ let test_a_correlated_subquery_still_runs_once_per_row () =
     "users | restrict exists(orders | restrict user_id = users.id)"
 
 let check_does_a_lookup_per_order query =
-  check_query_work ~rows_scanned:order_count ~key_lookups:order_count
-    ~row_pairs:0 query
+  check_query_work_with_many_users ~rows_scanned:order_count
+    ~key_lookups:order_count ~row_pairs:0 query
 
 let test_join_with_a_renamed_inner_considers_no_pairs () =
   check_does_a_lookup_per_order
@@ -201,8 +207,8 @@ let test_key_restrict_above_nested_joins_looks_up_one_row_per_table () =
 
 let test_conditions_above_nested_products_consider_no_pairs () =
   (* Each order is matched with a user by key, then with another. *)
-  check_query_work ~rows_scanned:order_count ~key_lookups:(2 * order_count)
-    ~row_pairs:0
+  check_query_work_with_many_users ~rows_scanned:order_count
+    ~key_lookups:(2 * order_count) ~row_pairs:0
     "users | cross orders | cross (users as m) | restrict users.id = \
      orders.user_id and orders.id = m.id"
 

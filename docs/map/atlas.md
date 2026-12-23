@@ -72,7 +72,8 @@ has the shapes `Plan.Translate` rewrites, then `Translate` picks physical
 operators: key lookups for `Restrict(Scan, key = K)`, key range scans for a
 restrict that limits the start of a key, and a join operator for
 `Restrict(Cross_product …)`. `Translate` walks the plan, `Plan.Key_access` holds
-the rewrites that use a key, and `Plan.Join_choice` picks the join. Each `.mli`
+the rewrites that use a key, and `Plan.Join_choice` picks the join, using
+`Plan.Row_estimate`'s guess at the rows each would read. Each `.mli`
 overview gives the conditions on its rewrites.
 
 ## Operators that do NOT exist

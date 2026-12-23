@@ -254,11 +254,15 @@ val with_query_result : string -> (Row.value list -> 'a) -> 'a
     environment, fixture population, and read transaction are all set up and
     torn down around the call. *)
 
-val count_query_work : string -> Execution.Work_counts.t
+val count_query_work :
+  ?extra_user_count:int -> string -> Execution.Work_counts.t
 (** [count_query_work query] runs [query] as {!with_query_result} does, reads
-    all its rows, and returns the work that took. *)
+    all its rows, and returns the work that took. The fixture has
+    [extra_user_count] more users than usual, with no orders; the default is
+    none. *)
 
-val count_sql_query_work : string -> Execution.Work_counts.t
+val count_sql_query_work :
+  ?extra_user_count:int -> string -> Execution.Work_counts.t
 (** [count_sql_query_work query] is {!count_query_work} for a SQL [query] rather
     than an RA one. *)
 

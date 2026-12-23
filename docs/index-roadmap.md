@@ -16,8 +16,8 @@ indexes.
   value order. Rows are stored with `Marshal`.
 - Translate uses the key for `Key_lookup` (every key attribute equals a literal),
   for `Key_range_scan` (literals for the first few, then limits on the next), and
-  for `Key_lookup_join` (a join equality on one side's key). Other equi-joins
-  become `Hash_join`.
+  for `Key_lookup_join` (a join equality on one side's key), if that's likely to
+  read fewer rows than a `Hash_join`. Other equi-joins become `Hash_join`.
 - A table can generate one `uuid` attribute, named by `create`'s `generate:`.
 - No indexes. A join looks rows up only by a key of one attribute.
 - Insert is the only write, so keeping an index current means insert and drop
