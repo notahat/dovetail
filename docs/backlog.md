@@ -64,6 +64,24 @@ since an LMDB read transaction sees only committed data.
 Raised by Pete in the design review of the slice that made `insert` return the
 rows it wrote.
 
+## Joins that use a key by its bare name
+
+A join uses a table's key however the condition names it. Today the condition
+has to qualify the key, as in this query. With a bare `code`, the join reads the
+whole of `countries` instead of looking up each row it needs. The result is the
+same, so nothing tells the user.
+
+```
+cities | join countries, on: country = countries.code
+```
+
+A bare name is the natural way to write it, now that a key can be a `string`
+with a name of its own rather than yet another `id`. Worth doing before keys of
+several attributes, which change the same matching in `Translate`.
+
+Raised in the design review of the slice that added string and bool keys, where
+Pete and Claude agreed it was the weakest part.
+
 ## Where a relation's key is written
 
 A key follows the closing bracket, as in `{id, name}[(1, "Alice")] key {id}`, so

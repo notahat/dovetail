@@ -48,6 +48,11 @@ names a table's settings before adding indexes.
    key equality, then index equality, then a range, then a full scan.
 8. **Several keys.** A second `key {...}`, enforced by an internal index.
    Covers what SQL calls unique constraints.
+9. **A better sort order for strings.** Strings sort by their bytes, so `"Z"`
+   comes before `"a"`, and `"é"` after `"z"`. Either LMDB is given a comparison
+   function, which every program opening the database would then need, or
+   strings are encoded so that their bytes already sort in the wanted order.
+   Matters most once there are range scans and indexes.
 
 Later, if ever: indexes that cover a query, indexes on expressions, partial
 indexes, and using an index's order for a sort once one exists.

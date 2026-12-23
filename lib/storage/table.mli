@@ -113,7 +113,10 @@ val create :
 
 val max_string_key_length : int
 (** The longest string that {!insert} can store as a key, in bytes. A string
-    with zero bytes in it reaches the limit sooner, since each counts twice. *)
+    with zero bytes in it reaches the limit sooner, since each counts twice.
+
+    A longer string isn't stored as a hash instead, because rows would then no
+    longer be in key order. *)
 
 val insert :
   t ->

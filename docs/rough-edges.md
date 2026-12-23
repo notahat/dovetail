@@ -100,6 +100,11 @@ it says otherwise. Remove an entry when it's fixed.
   `key {id}`, even when the source is a query, whose result can't be given a
   key. An example is `users | project name | create names`. A better error
   needs a way to give a query's result a key.
+- A long relation literal with a key is slow to check, since `Repeats` compares
+  every pair of rows: 8,000 rows take 0.75 seconds, and twice as many take four
+  times as long. Without a key, 100,000 rows take half a second.
+- A table name that's too long for LMDB gives LMDB's own error,
+  `MDB_BAD_VALSIZE`, rather than one that names the table.
 
 ## Code and docs
 
