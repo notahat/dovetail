@@ -116,6 +116,9 @@ and `x in (...)`, `x` is the value being defaulted or looked for.
 - Every module in `lib/` has both a `.ml` and a `.mli`. The `.mli` is the
   public-API documentation: a module-level overview at the top, and a
   header comment per `val`. Doc comments live in the `.mli` only.
+- Lead a function's comment with what it does, as in "Fails if a key comes
+  next" or "`[find items]` lists every repeat". Give each fact its own sentence,
+  rather than packing special cases into the first.
 - Don't reference slices or steps in code or comments — when something
   was added isn't relevant to someone reading the code. Describe current
   limitations or future directions in their own terms ("currently only

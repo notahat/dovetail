@@ -64,6 +64,18 @@ since an LMDB read transaction sees only committed data.
 Raised by Pete in the design review of the slice that made `insert` return the
 rows it wrote.
 
+## Where a relation's key is written
+
+A key follows the closing bracket, as in `{id, name}[(1, "Alice")] key {id}`, so
+in a printed relation it comes after all the rows. Pete isn't sure that's the
+right place, and wanted to use it for a while before deciding. This slice would
+settle it. The alternative is after the heading, as in
+`{id, name} key {id} [...]`, where a reader sees the key before the rows, but
+then the key sits in a different place in a type. Moving it changes the parser,
+the printer and written queries, but not stored tables.
+
+Raised by Pete in the design review of the slice that wrote keys as a set.
+
 ## More capable keys and indexes
 
 Keys beyond a single `int64` or `uuid` attribute, secondary indexes, and the
