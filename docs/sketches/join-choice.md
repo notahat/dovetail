@@ -212,3 +212,8 @@ keep better statistics.
   as whether a lookup costs the same as a row read, but it varies from run to run.
   The comparison that would have caught all three slowdowns was of work, between
   the old and new binaries, over random joins on tables of different sizes.
+- Pete was surprised by how complex it is to choose joins well, even in a simple
+  database.
+- Outcomes: `test/compare_work/`, a line about it in the working process, and two
+  backlog entries. No timing benchmarks, since timings were only needed to decide
+  what to count.

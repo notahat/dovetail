@@ -34,7 +34,9 @@ need.
 - `bin/` holds the executable.
 - `test/` mirrors `lib/` (`test/core/`, `test/storage/`, …), plus
   `test/helpers/` for shared test infrastructure and `test/integration/`
-  for end-to-end tests that cross library boundaries.
+  for end-to-end tests that cross library boundaries. `test/compare_work/`
+  is a program to run by hand: it compares the rows and work of two versions
+  of Dovetail on random joins.
 - `docs/` holds the user tutorial, this map in `docs/map/`, the project's
   standards in `docs/standards/`, the sketch of the slice in progress in
   `docs/sketches/`, and the candidate slices in `docs/backlog.md`.

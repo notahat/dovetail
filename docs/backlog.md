@@ -79,6 +79,29 @@ Best done just before a slice that changes one of these files.
 
 Raised by Pete in the slice that added range scans.
 
+## Looking rows up by a key of several attributes in a join
+
+Joining orders to their items finds each order's items by the start of the items'
+key, `order_id, line`, instead of reading every item. Today a join can only look
+rows up by a key of one attribute, so a table like this one is always read in
+full. `TODO(composite-key-join)` in `plan/join_choice.ml` marks the place.
+
+Raised by the slice that chooses how to run a join by the rows it reads.
+
+## Statistics about values
+
+A join is chosen from what the tables hold, instead of from fixed guesses. Today
+only a table's row count is known, so every `=` is guessed to keep one row in a
+hundred, and some joins do several times more work than they need to. Knowing how
+many different values an attribute has would replace that guess, and show that an
+attribute with few values is a poor one to join on.
+
+Best done after indexes, which need the same numbers to decide when an index is
+worth using.
+
+Raised by Pete in the design review of the slice that chooses how to run a join by
+the rows it reads.
+
 ## Where a relation's key is written
 
 A key follows the closing bracket, as in `{id, name}[(1, "Alice")] key {id}`, so

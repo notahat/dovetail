@@ -1,0 +1,11 @@
+(executable
+ (name compare_work)
+ (libraries test_helpers unix))
+
+; Build it with the tests, so that a change that breaks it is noticed.
+
+(rule
+ (alias runtest)
+ (deps compare_work.exe)
+ (action
+  (progn)))
