@@ -149,8 +149,9 @@ The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
 - **Keys.** A stored key can't have an optional attribute
-  (`Row_codec.check_key_shape`), though the core type allows one. The optimizer
-  only looks up a key of one attribute (`Translate`'s `find_lookup_key`).
+  (`Row_codec.check_key_shape`), though the core type allows one. A key of
+  several attributes is looked up only when a restrict gives them all a value,
+  and never by a join (`Translate`'s `keyed_scan` and `inner_candidate`).
 - **No indexes.** Rows are stored in key order, which is how a key lookup
   finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml

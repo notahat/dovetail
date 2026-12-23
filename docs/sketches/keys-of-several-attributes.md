@@ -110,3 +110,6 @@ Then the review and retrospective, as the process describes.
 - The wording first agreed for a key that's too long, "a key can be at most 511
   bytes", wasn't true of a string of 510 bytes, since each string takes two more
   when stored.
+- Pete: abbreviations that are part of the language or its libraries, such as
+  `snd`, are fine. The naming convention lists some exceptions, but doesn't say
+  this in general.

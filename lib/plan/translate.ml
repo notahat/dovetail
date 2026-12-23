@@ -17,14 +17,6 @@ let attribute_is_key ~table_qualifier ~key_name
   | None -> true
   | Some qualifier -> qualifier = table_qualifier
 
-(* If [kind] has a key storage can look up, by a [Key_lookup] or a
-   [Key_lookup_join], return the key attribute's name. That's a key of a
-   single attribute. Any other key, or none, yields [None]. *)
-let find_lookup_key (kind : Relation.kind) =
-  match Relation.key_attributes kind with
-  | [ (_position, { name; _ }) ] -> Some name
-  | _ -> None
-
 (* Recognise [predicate] as a key-equality with a literal and pull the
    literal out. [Typecheck] has made sure the literal is of the key's kind.
    Both [key = K] and [K = key] match. The attribute reference may be bare or
@@ -79,20 +71,46 @@ let lazy_row_kind ~find_table_kind plan =
   lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind
 
 (* A full scan of a table whose rows can be looked up by key: the table, its
-   new qualifier if it's renamed, and the key's name. *)
+   new qualifier if it's renamed, and the names of the key's attributes, in key
+   order. There's always at least one. *)
 type keyed_scan = {
   table_name : string;
   new_qualifier : string option;
-  key_name : string;
+  key_names : string list;
 }
 
 (* [plan] as a keyed scan, if it's a full scan, renamed or not, of a table
-   that [find_lookup_key] finds a key for. *)
+   that [find_table_kind] knows, and whose kind has a key. *)
 let keyed_scan ~find_table_kind plan =
   let* table_name, new_qualifier = scanned_table plan in
   let* kind = find_table_kind table_name in
-  let* key_name = find_lookup_key kind in
-  Some { table_name; new_qualifier; key_name }
+  match Relation.key_attributes kind with
+  | [] -> None
+  | key_attributes ->
+      let key_names =
+        List.map
+          (fun (_position, (attribute : Row.attribute)) -> attribute.name)
+          key_attributes
+      in
+      Some { table_name; new_qualifier; key_names }
+
+(* Find a literal for each of the key attributes [key_names] in [conjuncts].
+   Returns each name with its literal, in the order of [key_names], along with
+   the conjuncts that weren't used, or [None] if any attribute has no literal.
+   [table_qualifier] is as for [try_key_equality_literal]. *)
+let rec find_key_literals ~table_qualifier key_names conjuncts =
+  match key_names with
+  | [] -> Some ([], conjuncts)
+  | key_name :: other_names ->
+      let* literal, conjuncts =
+        find_first_conjunct
+          (try_key_equality_literal ~table_qualifier ~key_name)
+          conjuncts
+      in
+      let* other_literals, conjuncts =
+        find_key_literals ~table_qualifier other_names conjuncts
+      in
+      Some ((key_name, literal) :: other_literals, conjuncts)
 
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
@@ -118,25 +136,24 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
 
 (* Rewrite rule: restrict [input], already translated, with a [Key_lookup]
    when [input] is a full scan of a table, renamed or not, and [predicate]
-   contains an equality between the table's key and a literal. A renamed
-   table's lookup is wrapped in a [Requalify]. Any other conjuncts go in a
-   [Filter] above that, because they use the new qualifier. Returns [None]
+   contains an equality between each of the key's attributes and a literal. A
+   renamed table's lookup is wrapped in a [Requalify]. Any other conjuncts go in
+   a [Filter] above that, because they use the new qualifier. Returns [None]
    when any precondition fails (not a full scan, no kind from
-   [find_table_kind], no key that can be looked up, no key-equality
-   conjunct); the caller then filters [input] instead. [translate_predicate]
-   is as for [filter].
+   [find_table_kind], no key, no equality for one of the key's attributes); the
+   caller then filters [input] instead. [translate_predicate] is as for
+   [filter].
 
-   With two key-equalities, the first becomes the lookup and the other stays
-   in the [Filter], which checks it against the row found. That's correct
-   even when the two keys disagree. *)
+   With two equalities for one key attribute, the lookup uses the first and the
+   other stays in the [Filter], which checks it against the row found. That's
+   correct even when the two disagree. *)
 let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
-  let* ({ table_name; new_qualifier; key_name } : keyed_scan) =
+  let* ({ table_name; new_qualifier; key_names } : keyed_scan) =
     keyed_scan ~find_table_kind input
   in
   let table_qualifier = Option.value new_qualifier ~default:table_name in
   let* key, residual_conjuncts =
-    find_first_conjunct
-      (try_key_equality_literal ~table_qualifier ~key_name)
+    find_key_literals ~table_qualifier key_names
       (Expression.flatten_conjunction predicate)
   in
   let table_lookup = Physical.Key_lookup { table_name; key } in
@@ -182,8 +199,8 @@ let try_join_equality ~left_row_kind ~right_row_kind
   | _ -> None
 
 (* A side of a join that a key lookup join could use as its inner: a table with
-   a key that can be looked up, the qualifier that renames it, if there is
-   one, and the predicate that then filters it, if there is one. *)
+   a key of one attribute, the qualifier that renames it, if there is one, and
+   the predicate that then filters it, if there is one. *)
 type inner_candidate = {
   table_name : string;
   key_name : string;
@@ -207,11 +224,19 @@ let inner_candidate ~find_table_kind (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table_name; new_qualifier; key_name } : keyed_scan) =
+  let* ({ table_name; new_qualifier; key_names } : keyed_scan) =
     keyed_scan ~find_table_kind unfiltered_side
   in
-  Some
-    { table_name; key_name; inner_qualifier = new_qualifier; inner_predicate }
+  match key_names with
+  | [ key_name ] ->
+      Some
+        {
+          table_name;
+          key_name;
+          inner_qualifier = new_qualifier;
+          inner_predicate;
+        }
+  | _ -> None
 
 (* [candidate], unless a predicate filters it. *)
 let only_unfiltered candidate =

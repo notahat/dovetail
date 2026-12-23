@@ -68,7 +68,7 @@ let test_looks_a_row_up () =
   List.iter
     (fun query ->
       check_plan query
-        ~operator:(Printf.sprintf "Key_lookup(authors, key=%s)" terry);
+        ~operator:(Printf.sprintf "Key_lookup(authors, id=%s)" terry);
       check_query query ~result:"{name}[\n  (\"Terry\")\n]")
     [
       Printf.sprintf "authors | restrict id = %s | project name" terry;

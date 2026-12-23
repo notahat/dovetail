@@ -80,10 +80,10 @@ let test_rejects_a_key_too_long_to_store () =
 
 let test_looks_a_row_up () =
   let query = "countries | restrict code = \"nz\" | project name" in
-  check_plan query ~operator:"Key_lookup(countries, key=\"nz\")";
+  check_plan query ~operator:"Key_lookup(countries, code=\"nz\")";
   check_query query ~result:"{name}[\n  (\"New Zealand\")\n]";
   let query = "answers | restrict answer = false | project word" in
-  check_plan query ~operator:"Key_lookup(answers, key=false)";
+  check_plan query ~operator:"Key_lookup(answers, answer=false)";
   check_query query ~result:"{word}[\n  (\"no\")\n]"
 
 let test_looks_up_the_empty_string () =
@@ -142,7 +142,7 @@ let test_rejects_a_bare_name_that_is_not_from_one_side () =
 
 let test_sql_uses_the_key () =
   let lookup = "SELECT name FROM countries WHERE code = 'nz';" in
-  check_plan ~surface:`Sql lookup ~operator:"Key_lookup(countries, key=\"nz\")";
+  check_plan ~surface:`Sql lookup ~operator:"Key_lookup(countries, code=\"nz\")";
   check_contains ~surface:`Sql lookup ~expected:"New Zealand";
   let join =
     "SELECT b.name FROM countries AS a JOIN countries AS b ON a.code = b.code \

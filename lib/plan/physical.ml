@@ -25,7 +25,7 @@ type t =
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
-  | Key_lookup of { table_name : string; key : Scalar.value }
+  | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
   | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
   | Project of { input : t; items : Projection.t }
@@ -117,8 +117,11 @@ let rec format_at formatter indent plan =
       format_at formatter (indent + 1) outer;
       Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
   | Key_lookup { table_name; key } ->
-      Format.fprintf formatter "%sKey_lookup(%s, key=%a)@\n" prefix table_name
-        Scalar.format key
+      let describe_attribute (name, value) =
+        name ^ "=" ^ Scalar.to_string value
+      in
+      Format.fprintf formatter "%sKey_lookup(%s)@\n" prefix
+        (String.concat ", " (table_name :: List.map describe_attribute key))
   | Insert { table_name; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source

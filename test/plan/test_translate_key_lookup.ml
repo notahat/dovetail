@@ -64,7 +64,7 @@ let test_key_equality_literal_folds_to_key_lookup () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
     "Restrict(Scan, id = 5) -> Key_lookup(users, 5)"
-    (Physical.Key_lookup { table_name = "users"; key = Int64 5L })
+    (Physical.Key_lookup { table_name = "users"; key = [ ("id", Int64 5L) ] })
     physical
 
 let test_mirrored_key_equality_literal_folds () =
@@ -79,7 +79,7 @@ let test_mirrored_key_equality_literal_folds () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
     "Restrict(Scan, 5 = id) -> Key_lookup(users, 5)"
-    (Physical.Key_lookup { table_name = "users"; key = Int64 5L })
+    (Physical.Key_lookup { table_name = "users"; key = [ ("id", Int64 5L) ] })
     physical
 
 let test_qualified_key_attribute_folds () =
@@ -95,7 +95,7 @@ let test_qualified_key_attribute_folds () =
   let physical = Translate.translate ~find_table_kind:users_catalog logical in
   Alcotest.(check physical_testable)
     "Restrict(Scan, users.id = 5) -> Key_lookup(users, 5)"
-    (Physical.Key_lookup { table_name = "users"; key = Int64 5L })
+    (Physical.Key_lookup { table_name = "users"; key = [ ("id", Int64 5L) ] })
     physical
 
 let test_mis_qualified_key_attribute_does_not_fold () =
@@ -176,7 +176,9 @@ let test_key_equality_with_residual_conjunct_folds () =
     "Filter(active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
+         input =
+           Physical.Key_lookup
+             { table_name = "users"; key = [ ("id", Int64 5L) ] };
          predicate = expression_attribute_reference "active";
        })
     physical
@@ -195,7 +197,9 @@ let test_residual_then_key_equality_folds () =
     "Filter(active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
+         input =
+           Physical.Key_lookup
+             { table_name = "users"; key = [ ("id", Int64 5L) ] };
          predicate = expression_attribute_reference "active";
        })
     physical
@@ -215,7 +219,9 @@ let test_two_key_equalities_keep_first_and_drop_rest_into_residual () =
     "Filter(id = 7, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
+         input =
+           Physical.Key_lookup
+             { table_name = "users"; key = [ ("id", Int64 5L) ] };
          predicate = id_equals_int64_literal 7L;
        })
     physical
@@ -249,7 +255,9 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
     "Filter(name = \"Alice\" and active, Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
+         input =
+           Physical.Key_lookup
+             { table_name = "users"; key = [ ("id", Int64 5L) ] };
          predicate = expected_residual;
        })
     physical
@@ -284,7 +292,9 @@ let test_right_associative_nesting_flattens () =
     "Filter(active and name = \"Alice\", Key_lookup(users, 5))"
     (Physical.Filter
        {
-         input = Physical.Key_lookup { table_name = "users"; key = Int64 5L };
+         input =
+           Physical.Key_lookup
+             { table_name = "users"; key = [ ("id", Int64 5L) ] };
          predicate = expected_residual;
        })
     physical
@@ -324,31 +334,58 @@ let test_unknown_table_skips_folding () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_composite_key_does_not_fold () =
-  let kind : Relation.kind =
-    {
-      row_kind =
-        [
-          { name = "id"; kind = Int64; qualifier = Some "users" };
-          { name = "tenant"; kind = Int64; qualifier = Some "users" };
-        ];
-      refinements =
-        [
-          Key
-            [
-              { qualifier = Some "users"; name = "id" };
-              { qualifier = Some "users"; name = "tenant" };
-            ];
-        ];
-    }
+(* A [users] kind whose key is [tenant] and then [id], the reverse of the order
+   the table has them in. *)
+let users_by_tenant_kind : Relation.kind =
+  {
+    row_kind =
+      [
+        { name = "id"; kind = Int64; qualifier = Some "users" };
+        { name = "tenant"; kind = Int64; qualifier = Some "users" };
+      ];
+    refinements =
+      [
+        Key
+          [
+            { qualifier = Some "users"; name = "tenant" };
+            { qualifier = Some "users"; name = "id" };
+          ];
+      ];
+  }
+
+let test_several_key_attributes_fold_in_key_order () =
+  let tenant_equals_two =
+    expression_compare
+      ~left:(expression_attribute_reference "tenant")
+      ~operator:Equal
+      ~right:(expression_literal (Scalar.Int64 2L))
   in
-  let predicate = id_equals_int64_literal 5L in
-  let logical = scan_users_restricted_by predicate in
+  let predicate =
+    expression_and ~left:(id_equals_int64_literal 5L) ~right:tenant_equals_two
+  in
   let physical =
-    Translate.translate ~find_table_kind:(users_catalog_with kind) logical
+    Translate.translate
+      ~find_table_kind:(users_catalog_with users_by_tenant_kind)
+      (scan_users_restricted_by predicate)
   in
   Alcotest.(check physical_testable)
-    "stays as Filter(Full_scan) for composite keys"
+    "tenant, then id"
+    (Physical.Key_lookup
+       {
+         table_name = "users";
+         key = [ ("tenant", Int64 2L); ("id", Int64 5L) ];
+       })
+    physical
+
+let test_part_of_a_key_does_not_fold () =
+  let predicate = id_equals_int64_literal 5L in
+  let physical =
+    Translate.translate
+      ~find_table_kind:(users_catalog_with users_by_tenant_kind)
+      (scan_users_restricted_by predicate)
+  in
+  Alcotest.(check physical_testable)
+    "stays as Filter(Full_scan)"
     (Physical.Filter
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
@@ -372,7 +409,7 @@ let test_string_key_folds () =
   in
   Alcotest.(check physical_testable)
     "a lookup by the string"
-    (Physical.Key_lookup { table_name = "users"; key })
+    (Physical.Key_lookup { table_name = "users"; key = [ ("id", key) ] })
     physical
 
 let test_missing_key_does_not_fold () =
@@ -415,7 +452,7 @@ let qualified_id_equals_five qualifier =
 let renamed_lookup : Physical.t =
   Requalify
     {
-      input = Key_lookup { table_name = "users"; key = Int64 5L };
+      input = Key_lookup { table_name = "users"; key = [ ("id", Int64 5L) ] };
       qualifier = "u";
     }
 
@@ -473,7 +510,8 @@ let test_key_lookup_pipeline_yields_one_row () =
       let physical = Translate.translate ~find_table_kind logical in
       Alcotest.(check physical_testable)
         "translates through the real catalog to Key_lookup"
-        (Physical.Key_lookup { table_name = "users"; key = Int64 1L })
+        (Physical.Key_lookup
+           { table_name = "users"; key = [ ("id", Int64 1L) ] })
         physical;
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
@@ -538,8 +576,10 @@ let () =
             "catalog without the table skips folding (falls through to \
              Full_scan)"
             `Quick test_unknown_table_skips_folding;
-          Alcotest.test_case "composite key does not fold" `Quick
-            test_composite_key_does_not_fold;
+          Alcotest.test_case "several key attributes fold in key order" `Quick
+            test_several_key_attributes_fold_in_key_order;
+          Alcotest.test_case "part of a key does not fold" `Quick
+            test_part_of_a_key_does_not_fold;
           Alcotest.test_case "string key folds" `Quick test_string_key_folds;
           Alcotest.test_case "table with no key does not fold" `Quick
             test_missing_key_does_not_fold;

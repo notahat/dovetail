@@ -114,17 +114,16 @@ type t =
 
           The output has no declared key, matching [Nested_loop_join] and
           [Cross_product]. *)
-  | Key_lookup of { table_name : string; key : Scalar.value }
+  | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
       (** [Key_lookup { table_name; key }] fetches the single row in
           [table_name] whose key equals [key], via [Storage.Table.lookup]. The
           result is a relation with the table's full kind and either zero or one
           rows. Always cheaper than a [Full_scan] when the predicate fixes the
           key.
 
-          [key] is of the same kind as the table's key, because {!Typecheck}
-          makes the two sides of the predicate's equality agree.
-          TODO(composite-key): hold a value per attribute when a composite key
-          can be looked up. *)
+          [key] pairs the name of each of the key's attributes with its value,
+          in key order. Each value is of its attribute's kind, because
+          {!Typecheck} makes the two sides of the predicate's equality agree. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
           row of a relation or a single row, and yields the rows it wrote, as a
@@ -268,7 +267,7 @@ val format : Format.formatter -> t -> unit
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses
     ([Full_scan(table_name)], [Filter(predicate)], [Project(items)],
-    [Key_lookup(table_name, key=KEY)], [Nested_loop_join(predicate)],
+    [Key_lookup(table_name, name=VALUE)], [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=...)],
     [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,

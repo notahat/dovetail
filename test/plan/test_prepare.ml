@@ -40,7 +40,7 @@ let test_reads_table_kinds_from_the_catalog () =
       ~right:(expression_literal (Scalar.Int64 1L))
   in
   expect_physical_plan "a key equality becomes a key lookup"
-    (Key_lookup { table_name = "users"; key = Int64 1L })
+    (Key_lookup { table_name = "users"; key = [ ("id", Int64 1L) ] })
     (Prepare.prepare ~schema
        (Restrict
           { input = users; predicate = id_is_one; written_as = "restrict" }))

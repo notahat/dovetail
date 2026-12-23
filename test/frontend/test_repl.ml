@@ -141,7 +141,7 @@ let test_simplifies_the_plan_before_translating_it () =
       [ "users | restrict active | restrict id = 1" ]
   in
   check_contains "merged restricts use a key lookup" output
-    "Filter(active)\n  Key_lookup(users, key=1)\n"
+    "Filter(active)\n  Key_lookup(users, id=1)\n"
 
 let test_show_physical_prints_work_counts_after_results () =
   let output =

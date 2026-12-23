@@ -75,7 +75,8 @@ let rec eval_in :
         ~inner_table_name ~inner_qualifier ~inner_predicate ~outer_key_reference
         ~inner_position continue
   | Key_lookup { table_name; key } ->
-      Eval_key_lookup.evaluate context ~table_name ~key continue
+      Eval_key_lookup.evaluate context ~table_name
+        ~key_values:(List.map snd key) continue
   | Insert { table_name; source } ->
       Eval_insert.evaluate
         ~eval:(eval_in ~write_transaction)

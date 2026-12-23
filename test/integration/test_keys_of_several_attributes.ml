@@ -4,9 +4,9 @@ open Test_helpers
 module Frontend = Dovetail_frontend
 
 (* What [query] prints, run by itself against [environment]. *)
-let run environment query =
+let run ?(show_physical = false) environment query =
   with_captured_formatter @@ fun output ->
-  Frontend.Repl.run environment
+  Frontend.Repl.run ~show_physical environment
     ~read_line:(read_line_from_list ~output [ query ])
     ~output
 
@@ -102,24 +102,52 @@ let test_refuses_an_optional_attribute_in_the_key () =
       "error: create: \"loans\": key \"member_id\" is int64?; a stored key \
        can't be optional"
 
-let test_joins_on_the_whole_key () =
-  check_last
-    [
-      create_loans;
-      insert_loans;
-      "{book, member}[(1, 2), (2, 2)] | join loans, on: book = book_id and \
-       member = member_id | project book, member, due";
-    ]
-    ~result:"{book, member, due}[\n  (1, 2, \"June\")\n]"
+(* Check that [query], run on [loans], prints [result], and that its plan
+   includes [operator]. *)
+let check_loans query ~operator ~result =
+  check_last [ create_loans; insert_loans; query ] ~result;
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  List.iter
+    (fun query -> ignore (run environment query))
+    [ create_loans; insert_loans ];
+  let plan = run ~show_physical:true environment query in
+  if not (contains_substring plan operator) then
+    Alcotest.failf "%s: expected the plan to contain %S\n--- output ---\n%s"
+      query operator plan
 
-let test_restricts_on_the_whole_key () =
-  check_last
+let lookup = "Key_lookup(loans, book_id=1, member_id=2)"
+let found = "{due}[\n  (\"June\")\n]"
+
+let test_looks_up_the_whole_key () =
+  List.iter
+    (check_loans ~operator:lookup ~result:found)
     [
-      create_loans;
-      insert_loans;
-      "loans | restrict member_id = 2 and book_id = 1 | project due";
+      "loans | restrict book_id = 1 and member_id = 2 | project due";
+      "loans | restrict member_id = 2 and 1 = loans.book_id | project due";
+      "loans | restrict book_id = 1 | restrict member_id = 2 | project due";
+      "loans | restrict book_id = 1 and due = \"June\" and member_id = 2 | \
+       project due";
+      "(loans as l) | restrict l.book_id = 1 and member_id = 2 | project due";
     ]
-    ~result:"{due}[\n  (\"June\")\n]"
+
+let test_checks_a_key_attribute_given_two_values () =
+  check_loans
+    "loans | restrict book_id = 1 and member_id = 2 and book_id = 2 | project \
+     due"
+    ~operator:lookup ~result:"{due: string}[]"
+
+let test_reads_the_whole_table_for_part_of_the_key () =
+  check_loans "loans | restrict book_id = 1 | project due"
+    ~operator:"Full_scan(loans)"
+    ~result:"{due}[\n  (\"July\"),\n  (\"June\")\n]"
+
+let test_joins_on_the_whole_key () =
+  check_loans
+    "{book, member}[(1, 2), (2, 2)] | join loans, on: book = book_id and \
+     member = member_id | project book, member, due"
+    ~operator:"Hash_join(left_join=book, right_join=book_id)"
+    ~result:"{book, member, due}[\n  (1, 2, \"June\")\n]"
 
 let () =
   Alcotest.run "keys_of_several_attributes"
@@ -140,7 +168,11 @@ let () =
             test_refuses_an_optional_attribute_in_the_key;
           Alcotest.test_case "joins on the whole key" `Quick
             test_joins_on_the_whole_key;
-          Alcotest.test_case "restricts on the whole key" `Quick
-            test_restricts_on_the_whole_key;
+          Alcotest.test_case "looks up the whole key" `Quick
+            test_looks_up_the_whole_key;
+          Alcotest.test_case "checks a key attribute given two values" `Quick
+            test_checks_a_key_attribute_given_two_values;
+          Alcotest.test_case "reads the whole table for part of the key" `Quick
+            test_reads_the_whole_table_for_part_of_the_key;
         ] );
     ]
