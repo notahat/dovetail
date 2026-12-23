@@ -69,7 +69,8 @@ The execution modules that aren't operators, such as `Table_access`,
 
 **Optimizer:** `Plan.Simplify` rearranges the logical plan so that more of it
 has the shapes `Plan.Translate` rewrites, then `Translate` picks physical
-operators: key lookups for `Restrict(Scan, key = K)`, and a join operator for
+operators: key lookups for `Restrict(Scan, key = K)`, key range scans for a
+restrict that limits the start of a key, and a join operator for
 `Restrict(Cross_product …)`. The `.mli` overviews of both list their rewrites
 and the conditions on them.
 

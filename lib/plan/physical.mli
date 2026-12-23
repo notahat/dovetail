@@ -114,6 +114,14 @@ type t =
 
           The output has no declared key, matching [Nested_loop_join] and
           [Cross_product]. *)
+  | Key_range_scan of { table_name : string; range : Attribute_range.t }
+      (** [Key_range_scan { table_name; range }] reads only the rows of
+          [table_name] that are in [range], in key order, via
+          [Storage.Table.with_rows_in_range]. The result has the table's kind.
+
+          [range]'s attributes are the first of the table's key, in declared
+          order, and it has at least one. Each value is of its attribute's kind,
+          because {!Typecheck} makes the two sides of a comparison agree. *)
   | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
       (** [Key_lookup { table_name; key }] fetches the single row in
           [table_name] whose key equals [key], via [Storage.Table.lookup]. The
@@ -220,14 +228,14 @@ val relation_kind_of :
     {!Relation.kind} {!Eval} would hand its continuation, without opening any
     cursors or pulling any rows.
 
-    [find_table_kind] supplies the kind for the [Full_scan] / [Key_lookup] /
-    [Key_lookup_join] / [Insert] cases that reference a stored table; the other
-    operators compute their kind from their inputs alone. It's a function rather
-    than a {!Schema.t} because execution calls [relation_kind_of] inside a
-    transaction, where it looks each table up in storage as needed. Raises
-    [Invalid_argument] when [find_table_kind] has no kind for a referenced
-    table, or when a [Requalify] or an [inner_qualifier] would give two
-    attributes the same name.
+    [find_table_kind] supplies the kind for the [Full_scan] / [Key_range_scan] /
+    [Key_lookup] / [Key_lookup_join] / [Insert] cases that reference a stored
+    table; the other operators compute their kind from their inputs alone. It's
+    a function rather than a {!Schema.t} because execution calls
+    [relation_kind_of] inside a transaction, where it looks each table up in
+    storage as needed. Raises [Invalid_argument] when [find_table_kind] has no
+    kind for a referenced table, or when a [Requalify] or an [inner_qualifier]
+    would give two attributes the same name.
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
@@ -267,6 +275,7 @@ val format : Format.formatter -> t -> unit
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses
     ([Full_scan(table_name)], [Filter(predicate)], [Project(items)],
+    [Key_range_scan(table_name, name>=VALUE)],
     [Key_lookup(table_name, name=VALUE)], [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=...)],
     [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with

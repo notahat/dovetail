@@ -17,29 +17,34 @@ let attribute_is_key ~table_qualifier ~key_name
   | None -> true
   | Some qualifier -> qualifier = table_qualifier
 
-(* Recognise [predicate] as a key-equality with a literal and pull the
-   literal out. [Typecheck] has made sure the literal is of the key's kind.
-   Both [key = K] and [K = key] match. The attribute reference may be bare or
-   qualified with [table_qualifier]; any other qualifier is a non-match. *)
-let try_key_equality_literal ~table_qualifier ~key_name
-    (predicate : Logical.t Expression.t) =
-  match predicate with
+(* The operator that compares the same values as [operator] when they swap
+   sides: [5 < id] is [id > 5]. *)
+let swap_sides (operator : Expression.comparison_operator) :
+    Expression.comparison_operator =
+  match operator with
+  | Equal -> Equal
+  | Not_equal -> Not_equal
+  | Less -> Greater
+  | Less_equal -> Greater_equal
+  | Greater -> Less
+  | Greater_equal -> Less_equal
+
+(* Recognise [conjunct] as a comparison of the key attribute [key_name] with a
+   literal. Returns the operator and the literal, as if the attribute were
+   written first. [Typecheck] has made sure the literal is of the attribute's
+   kind. The attribute may be bare or qualified with [table_qualifier]; any
+   other qualifier is a non-match. *)
+let try_literal_comparison ~table_qualifier ~key_name
+    (conjunct : _ Expression.t) =
+  match conjunct with
   | Compare
-      {
-        left = Attribute_reference reference;
-        operator = Equal;
-        right = Literal key;
-      }
+      { left = Attribute_reference reference; operator; right = Literal value }
     when attribute_is_key ~table_qualifier ~key_name reference ->
-      Some key
+      Some (operator, value)
   | Compare
-      {
-        left = Literal key;
-        operator = Equal;
-        right = Attribute_reference reference;
-      }
+      { left = Literal value; operator; right = Attribute_reference reference }
     when attribute_is_key ~table_qualifier ~key_name reference ->
-      Some key
+      Some (swap_sides operator, value)
   | _ -> None
 
 (* Find the first of [conjuncts] that [try_match] recognises. Returns what
@@ -94,23 +99,53 @@ let keyed_scan ~find_table_kind plan =
       in
       Some { table_name; new_qualifier; key_names }
 
-(* Find a literal for each of the key attributes [key_names] in [conjuncts].
-   Returns each name with its literal, in the order of [key_names], along with
-   the conjuncts that weren't used, or [None] if any attribute has no literal.
-   [table_qualifier] is as for [try_key_equality_literal]. *)
-let rec find_key_literals ~table_qualifier key_names conjuncts =
+(* Find the range of rows that [conjuncts] ask for, among rows sorted by the
+   attributes [key_names], in that order. Takes an equality for each attribute
+   until one doesn't have any, and then limits on that one. Returns the range
+   along with the conjuncts it doesn't cover. If no conjunct limits the first of
+   [key_names], the range has no attributes, and covers every row. *)
+let rec find_range ~table_qualifier key_names conjuncts :
+    Attribute_range.t * _ Expression.t list =
   match key_names with
-  | [] -> Some ([], conjuncts)
-  | key_name :: other_names ->
-      let* literal, conjuncts =
+  | [] -> ({ equalities = []; limits = None }, conjuncts)
+  | key_name :: other_names -> (
+      let find_comparison operators conjuncts =
         find_first_conjunct
-          (try_key_equality_literal ~table_qualifier ~key_name)
+          (fun conjunct ->
+            let* operator, value =
+              try_literal_comparison ~table_qualifier ~key_name conjunct
+            in
+            if List.mem operator operators then Some (operator, value) else None)
           conjuncts
       in
-      let* other_literals, conjuncts =
-        find_key_literals ~table_qualifier other_names conjuncts
+      let find_limit ~included ~excluded conjuncts =
+        match find_comparison [ included; excluded ] conjuncts with
+        | None -> (None, conjuncts)
+        | Some ((operator, value), conjuncts) ->
+            let limit : Attribute_range.limit =
+              { value; is_included = operator = included }
+            in
+            (Some limit, conjuncts)
       in
-      Some ((key_name, literal) :: other_literals, conjuncts)
+      match find_comparison [ Expression.Equal ] conjuncts with
+      | Some ((_equal, value), conjuncts) ->
+          let range, conjuncts =
+            find_range ~table_qualifier other_names conjuncts
+          in
+          ( { range with equalities = (key_name, value) :: range.equalities },
+            conjuncts )
+      | None ->
+          let lower, conjuncts =
+            find_limit ~included:Greater_equal ~excluded:Greater conjuncts
+          in
+          let upper, conjuncts =
+            find_limit ~included:Less_equal ~excluded:Less conjuncts
+          in
+          let limits : Attribute_range.limits option =
+            if lower = None && upper = None then None
+            else Some { attribute_name = key_name; lower; upper }
+          in
+          ({ equalities = []; limits }, conjuncts))
 
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
@@ -134,6 +169,12 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
   | Some predicate ->
       filter ~translate_predicate ~find_table_kind predicate input
 
+(* [plan], renamed to have [new_qualifier] if there is one. *)
+let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
+  match new_qualifier with
+  | None -> plan
+  | Some qualifier -> Requalify { input = plan; qualifier }
+
 (* Rewrite rule: restrict [input], already translated, with a [Key_lookup]
    when [input] is a full scan of a table, renamed or not, and [predicate]
    contains an equality between each of the key's attributes and a literal. A
@@ -151,19 +192,49 @@ let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
   let* ({ table_name; new_qualifier; key_names } : keyed_scan) =
     keyed_scan ~find_table_kind input
   in
-  let table_qualifier = Option.value new_qualifier ~default:table_name in
-  let* key, residual_conjuncts =
-    find_key_literals ~table_qualifier key_names
+  let range, residual_conjuncts =
+    find_range
+      ~table_qualifier:(Option.value new_qualifier ~default:table_name)
+      key_names
       (Expression.flatten_conjunction predicate)
   in
-  let table_lookup = Physical.Key_lookup { table_name; key } in
-  let lookup =
-    match new_qualifier with
-    | None -> table_lookup
-    | Some qualifier -> Physical.Requalify { input = table_lookup; qualifier }
-  in
-  Some
-    (filter_by ~translate_predicate ~find_table_kind residual_conjuncts lookup)
+  if List.compare_lengths range.equalities key_names <> 0 then None
+  else
+    let lookup =
+      requalify ~new_qualifier
+        (Key_lookup { table_name; key = range.equalities })
+    in
+    Some
+      (filter_by ~translate_predicate ~find_table_kind residual_conjuncts lookup)
+
+(* Rewrite rule: read only a range of a table, if [plan] is a filter over a full
+   scan of one, renamed or not, and the filter limits the start of its key. Any
+   conjuncts the range doesn't cover stay in the [Filter]. Gives back any other
+   [plan] as it is.
+
+   A side of a join must not have this done to it until the join is chosen, or
+   the side couldn't be a key lookup join's inner. *)
+let use_key_range ~find_table_kind (plan : Physical.t) : Physical.t =
+  match plan with
+  | Filter { input; predicate } -> (
+      match keyed_scan ~find_table_kind input with
+      | None -> plan
+      | Some { table_name; new_qualifier; key_names } -> (
+          let range, residual_conjuncts =
+            find_range
+              ~table_qualifier:(Option.value new_qualifier ~default:table_name)
+              key_names
+              (Expression.flatten_conjunction predicate)
+          in
+          if Attribute_range.attribute_names range = [] then plan
+          else
+            let scan =
+              requalify ~new_qualifier (Key_range_scan { table_name; range })
+            in
+            match Expression.build_conjunction residual_conjuncts with
+            | None -> scan
+            | Some predicate -> Filter { input = scan; predicate }))
+  | _ -> plan
 
 (* True if [reference] names one of the attributes of a join side whose rows
    have [row_kind]. A qualified name for an enclosing row isn't one, and
@@ -347,7 +418,7 @@ let rewrite_key_lookup_join ~translate_predicate ~find_table_kind ~left ~right
       let join =
         Physical.Key_lookup_join
           {
-            outer;
+            outer = use_key_range ~find_table_kind outer;
             inner_table_name = table_name;
             inner_qualifier;
             inner_predicate;
@@ -377,7 +448,12 @@ let rewrite_hash_join ~translate_predicate ~find_table_kind ~left ~right
   | Some ((left_join_reference, right_join_reference), residual_conjuncts) ->
       let join =
         Physical.Hash_join
-          { left; right; left_join_reference; right_join_reference }
+          {
+            left = use_key_range ~find_table_kind left;
+            right = use_key_range ~find_table_kind right;
+            left_join_reference;
+            right_join_reference;
+          }
       in
       Some
         (filter_by ~translate_predicate ~find_table_kind residual_conjuncts join)
@@ -403,8 +479,8 @@ let translate_join ~translate_predicate ~find_table_kind ~left ~right ~predicate
           in
           Nested_loop_join
             {
-              left;
-              right;
+              left = use_key_range ~find_table_kind left;
+              right = use_key_range ~find_table_kind right;
               predicate =
                 translate_predicate ~row_kind:joined_row_kind predicate;
             })
@@ -438,14 +514,22 @@ let expand_projection ~find_table_kind input entries : Projection.t =
     entries
 
 let rec translate ~find_table_kind (plan : Logical.t) : Physical.t =
+  use_key_range ~find_table_kind
+    (translate_without_key_range ~find_table_kind plan)
+
+(* [plan] translated, but if it's a restrict that could read a range of a table,
+   it's left as a [Filter] over the [Full_scan]. A join's sides are translated
+   with this, so that it can choose how to use them first. *)
+and translate_without_key_range ~find_table_kind (plan : Logical.t) : Physical.t
+    =
   let translate_predicate = translate_predicate ~find_table_kind in
   match plan with
   | Scan { table_name } -> Full_scan { table_name }
   (* A join: must precede the general [Restrict] case below. *)
   | Restrict { input = Cross_product { left; right }; predicate } ->
       translate_join ~translate_predicate ~find_table_kind
-        ~left:(translate ~find_table_kind left)
-        ~right:(translate ~find_table_kind right)
+        ~left:(translate_without_key_range ~find_table_kind left)
+        ~right:(translate_without_key_range ~find_table_kind right)
         ~predicate
   (* Use a key lookup if [input] is a table and [predicate] gives its key;
      otherwise, filter [input]. *)

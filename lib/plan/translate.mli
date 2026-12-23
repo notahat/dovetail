@@ -5,10 +5,10 @@
     {!Physical.Full_scan}, [Logical.Restrict] becomes [Physical.Filter], and so
     on), but the layer also hosts the rewrite rules that recognise patterns
     worth executing as something other than the literal translation: an equality
-    on a key becomes [Key_lookup], and a restrict over a cross product becomes a
-    join: a [Key_lookup_join] when the join is on a key, a [Hash_join] when it
-    has an equality between an attribute of each side, and a [Nested_loop_join]
-    otherwise.
+    on a key becomes [Key_lookup], limits on a key become [Key_range_scan], and
+    a restrict over a cross product becomes a join: a [Key_lookup_join] when the
+    join is on a key, a [Hash_join] when it has an equality between an attribute
+    of each side, and a [Nested_loop_join] otherwise.
 
     These rules only match particular shapes of plan. {!Simplify} runs first,
     and rearranges the plan so that more of it has those shapes. *)
@@ -29,6 +29,13 @@ val translate :
     mean an enclosing row. [Restrict (Cross_product (L, R), pred)] becomes a
     join, as described below.
 
+    A restrict on [t] that doesn't give the whole key becomes a [Key_range_scan]
+    if it limits the start of the key: equalities with literals for the first
+    few attributes, in declared order, and then at most one lower and one upper
+    limit on the next. The conjuncts it doesn't use stay in a [Filter] above it.
+    The sides of a join become range scans only after the join is chosen, so a
+    range never stops a join from looking rows up by key.
+
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the
     checks on table existence and on an insert source's attributes and kinds, so
@@ -45,7 +52,7 @@ val translate :
     their patterns, and gives the row kinds that marking a subquery and choosing
     a join's attributes need. It has the same form {!Physical.relation_kind_of}
     takes, since translate passes it on. A callback returning [None] for every
-    name just stops the key-lookup rewrites firing. But a subquery with outer
+    name just stops the rewrites that use a key. But a subquery with outer
     references, or a join whose condition has an equality between two
     attributes, needs the kinds of the tables involved, so [translate] then
     raises [Invalid_argument] as {!Physical.relation_kind_of} does.

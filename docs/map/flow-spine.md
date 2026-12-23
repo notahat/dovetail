@@ -90,8 +90,8 @@ into user text.
 the shapes `Translate` recognises. `--show-logical` prints the plan from
 before typecheck, so it doesn't show this. Then `Plan.Translate`
 (`lib/plan/translate.mli`) chooses *how*: most operators map one-for-one, and
-a few rewrites turn a restrict on a table's key into a key lookup and a
-restrict over a cross product into a join. The two `.mli` overviews list the
+a few rewrites turn a restrict on a table's key into a key lookup or a
+key range scan, and a restrict over a cross product into a join. The two `.mli` overviews list the
 rewrites and their conditions.
 
 If you're looking for "query planning" or "optimization," it is all in these
@@ -127,10 +127,11 @@ subquery.
   `eval_sort.ml`), not a parse-and-lower change.
 - **Storage access** goes through `Storage.Table`
   (`lib/storage/table.mli`): `find`, then `with_rows` (cursor → decoded row
-  stream) or `lookup` (by key) to read, and `create` and `insert` to
-  write. `Table_access.find_table` and `lookup_row` wrap the reads for the
-  operators, and `lookup_row` and `Eval_full_scan` add to the query's
-  `Work_counts.t`. Writes go through `Row_writer.write_source_rows_into_table`,
+  stream), `with_rows_in_range` (the same for part of the key order) or `lookup`
+  (by key) to read, and `create` and `insert` to write.
+  `Table_access.find_table` and `lookup_row` wrap the reads for the operators,
+  and `lookup_row`, `Eval_full_scan` and `Eval_key_range_scan` add to the
+  query's `Work_counts.t`. Writes go through `Row_writer.write_source_rows_into_table`,
   which reorders each source row into the table's attribute order, fills in a
   generated attribute the source left out with a UUID from `Uuid_generator`, and
   calls `Table.insert`. A key **collision is detected by a read-before-write

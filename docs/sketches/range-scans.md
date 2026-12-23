@@ -114,3 +114,8 @@ and the lists of operators in the library READMEs.
 Then the review and retrospective, as the process describes.
 
 ## Notes for the retrospective
+
+- Pete: look at which files are getting big, and whether any are worth splitting
+  up. The biggest after step 2 are `surface_ra/parser.ml` (592 lines),
+  `plan/translate.ml` (584), `plan/typecheck.ml` (579) and `surface_ra/lower.ml`
+  (530). `translate.ml` grew by 84 in this slice.

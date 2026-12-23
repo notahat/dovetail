@@ -151,11 +151,6 @@ let test_checks_a_key_attribute_given_two_values () =
      due"
     ~operator:lookup ~result:"{due: string}[]"
 
-let test_reads_the_whole_table_for_part_of_the_key () =
-  check_loans "loans | restrict book_id = 1 | project due"
-    ~operator:"Full_scan(loans)"
-    ~result:"{due}[\n  (\"July\"),\n  (\"June\")\n]"
-
 let test_joins_on_the_whole_key () =
   check_loans
     "{book, member}[(1, 2), (2, 2)] | join loans, on: book = book_id and \
@@ -188,7 +183,5 @@ let () =
             test_looks_up_the_whole_key;
           Alcotest.test_case "checks a key attribute given two values" `Quick
             test_checks_a_key_attribute_given_two_values;
-          Alcotest.test_case "reads the whole table for part of the key" `Quick
-            test_reads_the_whole_table_for_part_of_the_key;
         ] );
     ]

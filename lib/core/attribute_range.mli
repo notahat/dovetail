@@ -35,3 +35,7 @@ type t = {
 val attribute_names : t -> string list
 (** [attribute_names range] is the bare names of the attributes [range] gives
     values or limits for, in order. *)
+
+val to_string : t -> string
+(** [to_string range] is [range] as a plan shows it, with values as RA writes
+    them, as in [book_id=1, member_id>=2, member_id<5]. *)

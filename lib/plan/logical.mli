@@ -24,7 +24,7 @@ type t =
   | Scan of { table_name : string; written_as : string }
       (** [Scan { table_name; _ }] reads every row of [table_name]. The logical
           operator carries no execution detail; it's the [Translate] layer's job
-          to pick a [Full_scan] or a [Key_lookup]. *)
+          to pick a [Full_scan], a [Key_range_scan] or a [Key_lookup]. *)
   | Restrict of { input : t; predicate : t Expression.t; written_as : string }
       (** [Restrict { input; predicate; _ }] keeps the rows of [input] for which
           [predicate] holds. The constructor name follows the relational-algebra

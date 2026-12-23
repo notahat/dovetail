@@ -147,21 +147,6 @@ let test_key_inequality_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_key_ordering_comparison_does_not_fold () =
-  let predicate =
-    expression_compare
-      ~left:(expression_attribute_reference "id")
-      ~operator:Less
-      ~right:(expression_literal (Scalar.Int64 5L))
-  in
-  let logical = scan_users_restricted_by predicate in
-  let physical = Translate.translate ~find_table_kind:users_catalog logical in
-  Alcotest.(check physical_testable)
-    "stays as Filter(Full_scan)"
-    (Physical.Filter
-       { input = Physical.Full_scan { table_name = "users" }; predicate })
-    physical
-
 let test_key_equality_with_residual_conjunct_folds () =
   (* [id = 5 and active] partitions: [id = 5] folds into the lookup,
      [active] stays as the Filter's predicate. *)
@@ -542,9 +527,6 @@ let () =
             `Quick test_non_key_attribute_equality_does_not_fold;
           Alcotest.test_case "inequality on the key attribute does not fold"
             `Quick test_key_inequality_does_not_fold;
-          Alcotest.test_case
-            "ordering comparison on the key attribute does not fold" `Quick
-            test_key_ordering_comparison_does_not_fold;
           Alcotest.test_case "conjunction with no key equality does not fold"
             `Quick test_conjunction_with_no_key_equality_does_not_fold;
         ] );

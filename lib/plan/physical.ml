@@ -25,6 +25,7 @@ type t =
       outer_key_reference : Row.attribute_reference;
       inner_position : [ `Left | `Right ];
     }
+  | Key_range_scan of { table_name : string; range : Attribute_range.t }
   | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
   | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
@@ -116,6 +117,9 @@ let rec format_at formatter indent plan =
         inner_predicate;
       format_at formatter (indent + 1) outer;
       Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
+  | Key_range_scan { table_name; range } ->
+      Format.fprintf formatter "%sKey_range_scan(%s, %s)@\n" prefix table_name
+        (Attribute_range.to_string range)
   | Key_lookup { table_name; key } ->
       let describe_attribute (name, value) =
         name ^ "=" ^ Scalar.to_string value
@@ -226,6 +230,7 @@ let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
   | Drop_table _ -> Command_result_kind.drop_table
   | Filter { input; _ } -> relation_kind_of ~find_table_kind input
   | Full_scan { table_name }
+  | Key_range_scan { table_name; range = _ }
   | Key_lookup { table_name; _ }
   | Insert { table_name; source = _ } ->
       lookup_table_kind ~find_table_kind table_name
@@ -278,9 +283,10 @@ let rec row_kind_of (plan : t) : Row.kind option =
                 (Printf.sprintf "Physical.term_kind_of: requalify: %s" detail))
         (row_kind_of input)
   | Create_table _ | Cross_product _ | Drop_table _ | Expression _ | Filter _
-  | Full_scan _ | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
-  | Nested_loop_join _ | Project _ | Relation_literal _
-  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_of _ ->
+  | Full_scan _ | Hash_join _ | Key_lookup_join _ | Key_range_scan _
+  | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
+  | Relation_literal _ | Relation_type_literal _ | Row_type_literal _ | Tables
+  | Type_of _ ->
       None
 
 (* The scalar kind of [expression], a whole query that is an expression. An
@@ -312,7 +318,7 @@ let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Create_table _ | Cross_product _ | Drop_table _ | Filter _ | Full_scan _
-  | Hash_join _ | Key_lookup_join _ | Key_lookup _ | Insert _
+  | Hash_join _ | Key_lookup_join _ | Key_range_scan _ | Key_lookup _ | Insert _
   | Nested_loop_join _ | Project _ | Relation_literal _ | Row_literal _ | Tables
   | Requalify _ -> (
       match row_kind_of plan with
