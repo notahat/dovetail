@@ -1,0 +1,148 @@
+# Choosing how to run a join by the rows it reads
+
+## What's better when it's done
+
+Dovetail runs each join in the way it expects to read the fewest rows, instead
+of by a fixed order of preference.
+
+## What happens today
+
+A join looks rows up by key whenever either side allows it. Otherwise it's a hash
+join if there's an equality between the sides, and a nested loop if there isn't.
+Sizes don't come into it, which goes wrong in two ways:
+
+- **Lookups when a hash join is faster.** Joining all of a 100,000-row table to a
+  20,000-row one takes 127 ms with lookups, and 85 ms with a hash join.
+- **Reading the wrong side.** `a | join b, on: a.id = b.id and a.name = "b" and
+  b.id < 3` reads all of `a`, when it could read two rows of `b` and look up
+  their matches in `a`.
+
+## What was measured
+
+Joining the first rows of a 100,000-row table to a 20,000-row one, by its key:
+
+- 10 rows: 1.7 ms with lookups, 18 ms with a hash join.
+- 1,000 rows: 3.8 ms and 18 ms.
+- 10,000 rows: 15 ms and 24 ms.
+- 30,000 rows: 41 ms and 38 ms.
+- 100,000 rows: 127 ms and 85 ms.
+
+So the two take the same time when the rows to look up are about as many as the
+rows in the table they'd be looked up in. **One lookup costs about as much as a
+hash join reading one row**, so counting both as one row read is close enough.
+
+The mistakes aren't equally bad. Choosing lookups wrongly took at most 1.5 times
+as long, even against a table of 10 rows. Choosing a hash join wrongly took 10
+times as long, and the bigger the table read for nothing, the worse it gets. So a
+guess should lean towards lookups.
+
+## The rule
+
+For each side of a join, two numbers matter:
+
+- **rows read**: how many rows are scanned to produce that side;
+- **rows given**: how many come out, after its filter.
+
+The ways to run the join then cost:
+
+- **look rows up in the right side:** the left's rows read, plus the left's rows
+  given, since each one is looked up;
+- **look rows up in the left side:** the same, the other way round;
+- **hash join:** the left's rows read, plus the right's.
+
+The lowest wins. In a tie, lookups win over a hash join, and then today's order of
+preference decides. A join with no equality is still a nested loop.
+
+## Estimating the rows
+
+- **A whole table:** exact, because LMDB keeps count.
+- **A lookup by the whole key:** one row.
+- **A filter:** one row in ten for each condition joined by `and`, whatever the
+  condition is. It's a guess, and deliberately a low one.
+- **A range scan:** the same guess for each limit, for both rows read and rows
+  given.
+- **A join:** as many rows as its larger side, before any filter above it.
+- **A cross product:** the two sides multiplied.
+
+For the first bad case: the whole 100,000 rows would each be looked up, so that
+costs 200,000 against a hash join's 120,000, and the hash join wins. With a filter
+on the large table, 10,000 lookups are fewer than 20,000 rows read, so lookups
+win. For the second, reading a range of `b` beats reading all of `a`.
+
+## The decisions
+
+1. **One guess for every condition**, not one for `=` and another for `<`.
+   Databases commonly use different guesses, but with no statistics they'd only
+   look more precise.
+2. **No statistics.** Nothing is kept about the values in a table, only how many
+   rows it has.
+3. **Nothing new to see**, apart from `--show-physical` showing different joins. It
+   doesn't show the estimates.
+4. **Not in this slice:** the order several joins run in, and lookups by a key of
+   several attributes, `TODO(composite-key-join)`.
+
+An alternative was to decide while the query runs: read one side until it has given
+more rows than the other table holds, and only then switch to a hash join. That
+needs no guesses, but the plan would no longer say what happens, and it can't help
+choose which side to read first. It could be added later, if guesses let us down.
+
+## Concepts and names
+
+- **`Row_estimate`:** the rows read and rows given for a plan. An estimate, never
+  relied on for a right answer.
+
+## Ownership
+
+- **`Table.row_count` (storage)** asks LMDB for the count, through `Engine`.
+- **`Prepare.prepare` (plan)** takes a new argument, `find_row_count`, that gives a
+  table's count by name. The schema stays as it is, because it describes the
+  database's shape, not its contents. It's a function so that only the tables in
+  joins are counted.
+- **`Translate` (plan)** is split into three:
+  - **`Key_access`** finds what a restrict asks of a table's key, and turns it into
+    a key lookup or a range scan;
+  - **`Join_choice`** chooses how to run a join;
+  - **`Translate`** walks the plan, and uses the other two.
+- **`Row_estimate` (plan)** works out the estimates from a physical plan.
+
+## What the user sees
+
+The same rows, with joins sometimes faster. Rows can come back in a different order
+from before, which was never promised. Since the choice depends on how many rows a
+table has, adding rows can change the order too.
+
+## Docs that will change
+
+The map (atlas, glossary, flow-spine), the plan library's README, and the backlog
+entry, which goes. The README and tutorial change only if an example's rows come out
+in a new order.
+
+## The bets
+
+1. **`translate.ml` splits cleanly.** The parts share a few helpers, and joins
+   translate subqueries through a function they're given. If the modules end up
+   needing each other, the split is in the wrong place. Step 1 tests this.
+2. **A lookup costs about the same as a row read**, on tables of other shapes and
+   sizes. Everything measured here fits in memory. If the database doesn't, lookups
+   jump around the file and would cost more. Step 3 times a few more shapes.
+3. **One guess in ten is good enough.** It shows up as wrong if a query we care
+   about gets slower than it is now. The likeliest is a range that matches very few
+   rows of a large table, joined to a table smaller than a tenth of it: it would
+   read that smaller table for nothing.
+4. **Only `Translate` and `Join_choice` pass `find_row_count` along.** If more
+   layers need it, the row counts and table kinds should be one type instead.
+5. **The tests don't depend on tiny tables.** Several expect key lookup joins on
+   tables of four or five rows, where a hash join now reads fewer. Those either
+   get more rows, or say what the new choice is. If many break, that will need a
+   look before going further.
+
+## The steps
+
+1. **Split `translate.ml`**, changing no behaviour. No test changes.
+2. **Count a table's rows**, and pass that to `Translate`. Nothing uses it yet.
+3. **Choose joins by the rows they read**, with `Row_estimate`, timings before and
+   after, and the docs.
+
+Then the review and retrospective, as the process describes.
+
+## Notes for the retrospective
