@@ -133,3 +133,5 @@ Then the review and retrospective, as the process describes.
   than their bytes, especially once there are other indexes. That could be a
   comparison function given to LMDB, or an encoding whose bytes already sort in
   the wanted order.
+- A table name that's too long gives LMDB's own error, `MDB_BAD_VALSIZE`. That's
+  older than this slice, and could be a rough edge.

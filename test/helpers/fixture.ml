@@ -61,7 +61,11 @@ let populate_table environment transaction ~table_name ~kind ~rows =
           | Ok () -> ()
           | Error `Duplicate_key ->
               failwith
-                (Printf.sprintf "Fixture: %S has a duplicate key" table_name))
+                (Printf.sprintf "Fixture: %S has a duplicate key" table_name)
+          | Error `Key_too_long ->
+              failwith
+                (Printf.sprintf "Fixture: %S has a key that's too long"
+                   table_name))
         rows
 
 let populate_if_empty environment =

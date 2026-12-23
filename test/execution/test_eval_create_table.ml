@@ -141,6 +141,34 @@ let test_seeds_a_table_from_a_qualified_scan () =
     "all five fixture user rows were copied" 5
     (List.length (stored_rows environment ~table_name:"users_copy"))
 
+let test_a_key_too_long_to_store_fails_and_creates_nothing () =
+  with_fixture_environment @@ fun environment ->
+  let countries_kind : Relation.kind =
+    {
+      row_kind = [ { name = "code"; kind = String; qualifier = None } ];
+      refinements = [ Key [ { qualifier = None; name = "code" } ] ];
+    }
+  in
+  let source : Plan.Physical.t =
+    Relation_literal
+      {
+        kind = countries_kind;
+        rows = [ [ String "nz" ]; [ String (String.make 510 'x') ] ];
+      }
+  in
+  Alcotest.check_raises "long key"
+    (Failure
+       "create: \"countries\": key \"code\" is too long; a string key can be \
+        at most 509 bytes") (fun () ->
+      check_creates ~table_name:"countries" environment
+        (Create_table
+           { generated_attribute = None; table_name = "countries"; source }));
+  Storage.Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check bool)
+        "no table" true
+        (Option.is_none
+           (Storage.Table.find environment transaction ~table_name:"countries")))
+
 (* The filter matches no users while [snapshot] doesn't exist, so the new
    table is empty only if the create reads its source before making it. *)
 let test_reads_its_source_before_creating_the_table () =
@@ -187,6 +215,8 @@ let () =
             test_seeds_a_table_from_a_relation;
           Alcotest.test_case "seeds a table from a qualified scan" `Quick
             test_seeds_a_table_from_a_qualified_scan;
+          Alcotest.test_case "a key too long to store fails and creates nothing"
+            `Quick test_a_key_too_long_to_store_fails_and_creates_nothing;
           Alcotest.test_case "reads its source before creating the table" `Quick
             test_reads_its_source_before_creating_the_table;
         ] );

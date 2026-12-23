@@ -111,17 +111,22 @@ val create :
     key is not a single attribute that isn't optional. Either way nothing is
     written. *)
 
+val max_string_key_length : int
+(** The longest string that {!insert} can store as a key, in bytes. A string
+    with zero bytes in it reaches the limit sooner, since each counts twice. *)
+
 val insert :
   t ->
   [ `Read | `Write ] Engine.transaction ->
   Row.value ->
-  (unit, [ `Duplicate_key ]) result
+  (unit, [ `Duplicate_key | `Key_too_long ]) result
 (** [insert table transaction row] stores [row], which must be in the table's
     attribute order. Returns [Error `Duplicate_key], and leaves the table
-    unchanged, when a row with the same key is already stored. Raises
-    [Invalid_argument] if [row] has a different number of values from the
-    table's attributes. The values' kinds aren't checked: [Plan.Typecheck] has
-    done that before any insert runs. *)
+    unchanged, when a row with the same key is already stored, and
+    [Error `Key_too_long] when the row's key is too long for storage to hold,
+    which only a string can be. Raises [Invalid_argument] if [row] has a
+    different number of values from the table's attributes. The values' kinds
+    aren't checked: [Plan.Typecheck] has done that before any insert runs. *)
 
 val drop :
   Engine.environment ->

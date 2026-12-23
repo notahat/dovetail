@@ -100,6 +100,7 @@ let insert_or_fail table transaction row =
   match Table.insert table transaction row with
   | Ok () -> ()
   | Error `Duplicate_key -> Alcotest.fail "unexpected duplicate key"
+  | Error `Key_too_long -> Alcotest.fail "unexpected long key"
 
 let test_create_makes_an_empty_table_with_that_kind () =
   with_temp_directory @@ fun directory ->
@@ -172,7 +173,8 @@ let test_create_rejects_an_unsupported_key_and_stores_nothing () =
         "no table recorded" []
         (Table.list_names environment transaction))
 
-let test_string_keys_are_stored_in_order_and_looked_up () =
+(* Run [body] with a new table whose only attribute is a string, its key. *)
+let with_countries_table body =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
   let countries_kind : Relation.kind =
@@ -181,12 +183,44 @@ let test_string_keys_are_stored_in_order_and_looked_up () =
       refinements = [ Key [ { qualifier = None; name = "code" } ] ];
     }
   in
-  let row code : Row.value = [| String code |] in
   Engine.with_write_transaction environment (fun transaction ->
-      let table =
-        Table.create environment transaction ~table_name:"countries"
-          (plain_declaration countries_kind)
-      in
+      body transaction
+        (Table.create environment transaction ~table_name:"countries"
+           (plain_declaration countries_kind)))
+
+let test_stores_the_longest_string_key () =
+  with_countries_table (fun transaction table ->
+      let longest = String.make Table.max_string_key_length 'x' in
+      let row : Row.value = [| String longest |] in
+      Alcotest.(check int) "bytes" 509 Table.max_string_key_length;
+      Alcotest.(check bool)
+        "inserts" true
+        (Table.insert table transaction row = Ok ());
+      Alcotest.(check row_list_testable)
+        "looks up" [ row ]
+        (Option.to_list (Table.lookup table transaction (String longest))))
+
+let test_refuses_a_longer_string_key () =
+  with_countries_table (fun transaction table ->
+      let too_long = String.make (Table.max_string_key_length + 1) 'x' in
+      Alcotest.(check bool)
+        "refused" true
+        (Table.insert table transaction [| String too_long |]
+        = Error `Key_too_long);
+      Alcotest.(check row_list_testable)
+        "nothing stored" []
+        (Table.with_rows table transaction List.of_seq))
+
+let test_looking_up_a_string_too_long_to_store_finds_nothing () =
+  with_countries_table (fun transaction table ->
+      Alcotest.(check row_list_testable)
+        "no row" []
+        (Option.to_list
+           (Table.lookup table transaction (String (String.make 5000 'x')))))
+
+let test_string_keys_are_stored_in_order_and_looked_up () =
+  let row code : Row.value = [| String code |] in
+  with_countries_table (fun transaction table ->
       List.iter
         (fun code ->
           Alcotest.(check bool)
@@ -361,6 +395,13 @@ let () =
         [
           Alcotest.test_case "stores string keys in order and looks them up"
             `Quick test_string_keys_are_stored_in_order_and_looked_up;
+          Alcotest.test_case "stores the longest string key" `Quick
+            test_stores_the_longest_string_key;
+          Alcotest.test_case "refuses a longer string key" `Quick
+            test_refuses_a_longer_string_key;
+          Alcotest.test_case
+            "looking up a string too long to store finds nothing" `Quick
+            test_looking_up_a_string_too_long_to_store_finds_nothing;
           Alcotest.test_case "stores rows in key order" `Quick
             test_inserted_rows_are_stored_in_key_order;
           Alcotest.test_case "reports a duplicate key and keeps the original"

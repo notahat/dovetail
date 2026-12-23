@@ -123,6 +123,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.mli`; nothing outside `Table` touches them |
 | Generating a value an insert leaves out | `Row_writer` fills it in; `Uuid_generator` (`execution/uuid_generator.mli`) makes it |
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with key k already exists` |
+| Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
 | Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key`, `encode_uuid_key` (`storage/encoding.mli`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 

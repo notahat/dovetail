@@ -52,6 +52,8 @@ let drop_map environment transaction ~name =
   | None ->
       invalid_arg (Printf.sprintf "Engine.drop_map: unknown subDB %S" name)
 
+let max_key_length = 511
+
 let put map transaction ~key ~value =
   Lmdb.Map.set map ~txn:transaction key value
 

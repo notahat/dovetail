@@ -3,11 +3,11 @@
     Turns a source relation's rows into rows of a target table: maps source
     attributes onto target attributes by bare name, ignoring qualifiers,
     generates the target's generated attribute if the source leaves it out,
-    inserts each row, and words the error for a key collision. Matching by bare
-    name relies on [Plan.Typecheck] having rejected a source that repeats a bare
-    name or whose attributes don't fit the target's. Out of scope: choosing or
-    provisioning the target table, and building the operators' result relations.
-*)
+    inserts each row, and words the errors for a key that storage refuses.
+    Matching by bare name relies on [Plan.Typecheck] having rejected a source
+    that repeats a bare name or whose attributes don't fit the target's. Out of
+    scope: choosing or provisioning the target table, and building the
+    operators' result relations. *)
 
 open Dovetail_core
 module Storage := Dovetail_storage
@@ -33,4 +33,7 @@ val write_source_rows_into_table :
     the order [source_relation] yields them. A collision raises
     [Failure "<error_prefix>: row with key <key> already exists"], with the key
     as RA writes it, as in
-    [insert: into "orders": row with key 1 already exists]. *)
+    [insert: into "orders": row with key 1 already exists]. A string key too
+    long to store raises [Failure], as in
+    [insert: into "countries": key "code" is too long; a string key can be at
+     most 509 bytes]. *)

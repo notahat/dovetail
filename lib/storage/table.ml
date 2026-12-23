@@ -95,15 +95,20 @@ let create environment transaction ~table_name
   write_catalog_entry environment transaction ~table_name declaration;
   { declaration; rows }
 
+let max_string_key_length =
+  Engine.max_key_length - String.length (Encoding.encode_string_key "")
+
 (* A row's key bytes are its key, so a stored value at those bytes
    means a row with the same key already exists. *)
 let insert table transaction row =
   let key, value = Row_codec.encode_row (kind table) row in
-  match Engine.get table.rows transaction ~key with
-  | Some _ -> Error `Duplicate_key
-  | None ->
-      Engine.put table.rows transaction ~key ~value;
-      Ok ()
+  if String.length key > Engine.max_key_length then Error `Key_too_long
+  else
+    match Engine.get table.rows transaction ~key with
+    | Some _ -> Error `Duplicate_key
+    | None ->
+        Engine.put table.rows transaction ~key ~value;
+        Ok ()
 
 let drop environment transaction ~table_name =
   match Engine.open_map environment transaction ~name:catalog_map_name with

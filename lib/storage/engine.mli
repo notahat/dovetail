@@ -1,9 +1,9 @@
 (** LMDB environment, transactions, and named byte-keyed maps.
 
-    [Engine] is the thin layer above the [lmdb] package that fixes a single shape
-    for the rest of dovetail to talk against: every key and every value is a
-    [string] of bytes. Encoding and decoding live above this layer. Kinds, rows,
-    and the catalog do not appear here.
+    [Engine] is the thin layer above the [lmdb] package that fixes a single
+    shape for the rest of dovetail to talk against: every key and every value is
+    a [string] of bytes. Encoding and decoding live above this layer. Kinds,
+    rows, and the catalog do not appear here.
 
     Transactions are scope-bound via {!with_read_transaction} and
     {!with_write_transaction}. A transaction is alive only inside its callback;
@@ -75,14 +75,22 @@ val drop_map :
     {!Table.drop}'s check that the table is in the catalog). Must be called
     inside a read-write transaction. *)
 
+val max_key_length : int
+(** The most bytes LMDB allows in a key. This is LMDB's default, which a build
+    of LMDB can change, but the one Dovetail uses doesn't. *)
+
 val put :
   map -> [ `Read | `Write ] transaction -> key:string -> value:string -> unit
 (** [put map transaction ~key ~value] writes [key]→[value], silently overwriting
-    any existing value at [key]. *)
+    any existing value at [key].
+
+    Pre: [key] isn't empty, and is no longer than {!max_key_length}. LMDB
+    rejects any other key, which raises [Failure] as for
+    {!with_write_transaction}. *)
 
 val get : map -> [> `Read ] transaction -> key:string -> string option
 (** [get map transaction ~key] returns [Some v] if [key] is bound, else [None].
-*)
+    A key longer than {!max_key_length} is never bound. *)
 
 val delete : map -> [ `Read | `Write ] transaction -> key:string -> unit
 (** [delete map transaction ~key] removes [key] from [map]. Raises

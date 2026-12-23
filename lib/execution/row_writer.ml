@@ -40,27 +40,31 @@ let build_target_row ~value_sources source_row =
          | Generated -> Scalar.Uuid (Uuid_generator.generate ()))
        value_sources)
 
-(* Extract a human-readable string for the key value of a row already
-   projected to [target_kind]'s attribute order. Used only to build the
-   key-collision error message. *)
-let key_value_text (target_kind : Relation.kind) target_row =
-  match Relation.key_attributes target_kind with
-  | [ (position, _attribute) ] -> Scalar.to_string target_row.(position)
-  (* TODO(composite-key): render multi-attribute keys once they are supported.
+(* Finds the key attribute of a stored table of [kind], and its position. *)
+let key_attribute (kind : Relation.kind) =
+  match Relation.key_attributes kind with
+  | [ key_attribute ] -> key_attribute
+  (* TODO(composite-key): word the errors for a key of several attributes.
      [Row_codec] refuses to create a table without a single-attribute key. *)
   | _ -> assert false
 
-(* Build the target row for one source row, insert it, failing on a key
-   collision, and return it as written. *)
+(* Build the target row for one source row, insert it, and return it as
+   written. Fails if storage refuses the row's key. *)
 let write_one_row ~error_prefix ~target_table ~write_transaction ~value_sources
     source_row =
   let target_row = build_target_row ~value_sources source_row in
+  let position, attribute = key_attribute (Storage.Table.kind target_table) in
   match Storage.Table.insert target_table write_transaction target_row with
   | Ok () -> target_row
   | Error `Duplicate_key ->
       failwith
         (Printf.sprintf "%s: row with key %s already exists" error_prefix
-           (key_value_text (Storage.Table.kind target_table) target_row))
+           (Scalar.to_string target_row.(position)))
+  | Error `Key_too_long ->
+      failwith
+        (Printf.sprintf
+           "%s: key %S is too long; a string key can be at most %d bytes"
+           error_prefix attribute.name Storage.Table.max_string_key_length)
 
 (* Write [source_relation]'s rows into [target_table]. Works out
    once where each attribute's value comes from, then puts each source row
