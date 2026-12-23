@@ -14,12 +14,12 @@ indexes.
 - Storage keeps rows in an LMDB subDB keyed by those attributes, one after
   another in the order the key is written, encoded so that byte order matches
   value order. Rows are stored with `Marshal`.
-- Translate uses the key for `Key_lookup` (every key attribute equals a literal)
-  and for `Key_lookup_join` (a join equality on one side's key). Other equi-joins
+- Translate uses the key for `Key_lookup` (every key attribute equals a literal),
+  for `Key_range_scan` (literals for the first few, then limits on the next), and
+  for `Key_lookup_join` (a join equality on one side's key). Other equi-joins
   become `Hash_join`.
 - A table can generate one `uuid` attribute, named by `create`'s `generate:`.
-- No range scans or indexes. A join looks rows up only by a key of one
-  attribute.
+- No indexes. A join looks rows up only by a key of one attribute.
 - Insert is the only write, so keeping an index current means insert and drop
   only.
 
@@ -29,29 +29,36 @@ indexes.
    key. Storage keys rows by all their attributes, with an empty value. Needs
    RA's derived relations to be sets first, or a type with no key would claim
    a key its rows break (see "Sets and bags" below).
-2. **Range scans on the key.** A `Key_range` physical operator that seeks a
-   cursor to a lower bound and stops at an upper one, for `<`, `<=`, `>`, `>=`
-   on the key, and for giving only the first attributes of a key of several.
-3. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
+2. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
    a way to drop one. Index definitions in the catalog; each index a
    subDB whose entries are the indexed attributes followed by the row's
    key. Insert maintains them; creating an index fills it; dropping a table
    drops its indexes. An `Index_scan` operator (equality or range) followed by
    key lookups; joins learn to probe an index. Shown in
    `--show-physical`, counted in `Work_counts`. Large.
-4. **Describing a table.** A way to see what `type` doesn't show: a table's
+
+   An index must never make an insert fail because a value is too long. LMDB
+   limits an entry to 511 bytes, as it does a key, so an entry can hold just the
+   start of a long value, and the row is then checked. A table with a very long
+   key leaves little room for the value.
+
+   Range scans on the key left pieces an index can use too: `Attribute_range`,
+   the code in `Translate` that finds one in a restrict, and the code in
+   `Row_codec` that turns one into bytes to start and stop at.
+3. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.
-5. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
+4. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
    the next number, which is easier to read and type than a UUID.
-6. **Choosing between indexes.** A fixed preference without statistics: whole
+5. **Choosing between indexes.** A fixed preference without statistics: whole
    key equality, then index equality, then a range, then a full scan.
-7. **Several keys.** A second `key {...}`, enforced by an internal index.
+6. **Several keys.** A second `key {...}`, enforced by an internal index.
    Covers what SQL calls unique constraints.
-8. **A better sort order for strings.** Strings sort by their bytes, so `"Z"`
+7. **A better sort order for strings.** Strings sort by their bytes, so `"Z"`
    comes before `"a"`, and `"é"` after `"z"`. Either LMDB is given a comparison
    function, which every program opening the database would then need, or
    strings are encoded so that their bytes already sort in the wanted order.
-   Matters most once there are range scans and indexes.
+   Changes what `<` means for strings along with the stored order, since a range
+   scan relies on the two agreeing.
 
 Later, if ever: indexes that cover a query, indexes on expressions, partial
 indexes, and using an index's order for a sort once one exists.

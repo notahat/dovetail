@@ -120,9 +120,12 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
 - **Every table needs a key,** of one or more attributes, none of them optional.
   A key can take up at most 511 bytes when stored, which matters only for long
   strings.
-- **Only a whole key makes a query fast.** Giving part of a key of several
-  attributes still reads the whole table, and so does joining on one. There are
-  no indexes.
+- **Only the key makes a query fast.** Giving the key a value or a range of
+  values, as in `id = 1` or `id > 100`, reads only the rows it needs. With a key
+  of several attributes, that works from the first one on: for a key
+  `{book_id, member_id}`, `book_id = 1` is fast, but `member_id = 1` reads the
+  whole table. Joining on a key of several attributes also reads both tables.
+  There are no indexes.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.
