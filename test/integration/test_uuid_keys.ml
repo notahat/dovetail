@@ -61,7 +61,8 @@ let test_rejects_a_repeated_key () =
     (Printf.sprintf "{id: %s, name: \"Other\"} | insert into: authors" terry)
     ~result:
       (Printf.sprintf
-         "error: insert: into \"authors\": row with key %s already exists" terry)
+         "error: insert: into \"authors\": row with id = %s already exists"
+         terry)
 
 let test_looks_a_row_up () =
   List.iter

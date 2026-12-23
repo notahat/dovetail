@@ -64,19 +64,19 @@ let test_scans_in_key_order () =
 let test_rejects_a_repeated_key () =
   check_query "{code: \"nz\", name: \"Other\"} | insert into: countries"
     ~result:
-      "error: insert: into \"countries\": row with key \"nz\" already exists";
+      "error: insert: into \"countries\": row with code = \"nz\" already exists";
   check_query
     {|{code, name}[("a\"b", "One"), ("a\"b", "Two")] | insert into: countries|}
     ~result:
-      {|error: insert: into "countries": row with key "a\"b" already exists|}
+      {|error: insert: into "countries": row with code = "a\"b" already exists|}
 
 let test_rejects_a_key_too_long_to_store () =
   check_query
     (Printf.sprintf "{code: \"%s\", name: \"Long\"} | insert into: countries"
        (String.make 510 'x'))
     ~result:
-      "error: insert: into \"countries\": key \"code\" is too long; a string \
-       key can be at most 509 bytes"
+      "error: insert: into \"countries\": key \"code\" is too long; a key can \
+       take up at most 511 bytes when stored"
 
 let test_looks_a_row_up () =
   let query = "countries | restrict code = \"nz\" | project name" in

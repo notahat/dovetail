@@ -200,7 +200,7 @@ let test_insert_with_existing_key_raises () =
         ]
   in
   Alcotest.check_raises "key collision"
-    (Failure "insert: into \"orders\": row with key 1 already exists")
+    (Failure "insert: into \"orders\": row with id = 1 already exists")
     (fun () ->
       Storage.Engine.with_write_transaction environment (fun transaction ->
           Eval.eval_write environment transaction mutation (fun _ -> ())));

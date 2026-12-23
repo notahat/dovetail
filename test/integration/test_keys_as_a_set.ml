@@ -38,7 +38,7 @@ let test_a_type_with_a_key_creates_a_table () =
       "[{id: int64, name: string}] key {id} | create authors";
       "{id, name}[(1, \"Ursula\"), (1, \"Terry\")] | insert into: authors";
     ]
-    ~result:"error: insert: into \"authors\": row with key 1 already exists"
+    ~result:"error: insert: into \"authors\": row with id = 1 already exists"
 
 let test_named_rows_with_a_key_create_a_table () =
   check_last
@@ -46,7 +46,7 @@ let test_named_rows_with_a_key_create_a_table () =
       "[{id: 1, name: \"Ursula\"}] key {id} | create authors";
       "{id: 1, name: \"Terry\"} | insert into: authors";
     ]
-    ~result:"error: insert: into \"authors\": row with key 1 already exists"
+    ~result:"error: insert: into \"authors\": row with id = 1 already exists"
 
 let test_the_rows_of_a_literal_follow_its_key () =
   check_last

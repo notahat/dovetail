@@ -40,31 +40,38 @@ let build_target_row ~value_sources source_row =
          | Generated -> Scalar.Uuid (Uuid_generator.generate ()))
        value_sources)
 
-(* Finds the key attribute of a stored table of [kind], and its position. *)
-let key_attribute (kind : Relation.kind) =
-  match Relation.key_attributes kind with
-  | [ key_attribute ] -> key_attribute
-  (* TODO(composite-key): word the errors for a key of several attributes.
-     [Row_codec] refuses to create a table without a single-attribute key. *)
-  | _ -> assert false
+(* [row]'s key in a table of [kind], as in [book_id = 1, member_id = 2]. *)
+let describe_key kind (row : Row.value) =
+  Relation.key_attributes kind
+  |> List.map (fun (position, (attribute : Row.attribute)) ->
+      attribute.name ^ " = " ^ Scalar.to_string row.(position))
+  |> String.concat ", "
+
+(* The names of the key attributes of [kind], as in ["book_id", "member_id"]. *)
+let describe_key_names kind =
+  Relation.key_attributes kind
+  |> List.map (fun (_position, (attribute : Row.attribute)) ->
+      Printf.sprintf "%S" attribute.name)
+  |> String.concat ", "
 
 (* Build the target row for one source row, insert it, and return it as
    written. Fails if storage refuses the row's key. *)
 let write_one_row ~error_prefix ~target_table ~write_transaction ~value_sources
     source_row =
   let target_row = build_target_row ~value_sources source_row in
-  let position, attribute = key_attribute (Storage.Table.kind target_table) in
+  let kind = Storage.Table.kind target_table in
   match Storage.Table.insert target_table write_transaction target_row with
   | Ok () -> target_row
   | Error `Duplicate_key ->
       failwith
-        (Printf.sprintf "%s: row with key %s already exists" error_prefix
-           (Scalar.to_string target_row.(position)))
+        (Printf.sprintf "%s: row with %s already exists" error_prefix
+           (describe_key kind target_row))
   | Error `Key_too_long ->
       failwith
         (Printf.sprintf
-           "%s: key %S is too long; a string key can be at most %d bytes"
-           error_prefix attribute.name Storage.Table.max_string_key_length)
+           "%s: key %s is too long; a key can take up at most %d bytes when \
+            stored"
+           error_prefix (describe_key_names kind) Storage.Engine.max_key_length)
 
 (* Write [source_relation]'s rows into [target_table]. Works out
    once where each attribute's value comes from, then puts each source row

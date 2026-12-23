@@ -1,31 +1,23 @@
 open Dovetail_core
 open Typecheck_error
 
-(* Check that storage can key a table of [kind]: by a single attribute, which
-   can't be optional. *)
+(* Check that storage can key a table of [kind]: none of its key's attributes
+   can be optional. *)
 let check_key_storable ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  match List.map snd (Relation.key_attributes kind) with
-  | [] | [ { kind = Int64 | String | Bool | Uuid; _ } ] -> []
-  | [ ({ kind = Optional _; _ } as attribute) ] ->
-      [
-        Create_table_optional_key
-          {
-            table_name;
-            attribute_name = Row.attribute_name_to_string attribute;
-            kind = attribute.kind;
-          };
-      ]
-  | attributes ->
-      (* TODO(composite-key): accept a composite key once storage can hold
-         one. *)
-      [
-        Create_table_composite_key
-          {
-            table_name;
-            attribute_names = List.map Row.attribute_name_to_string attributes;
-          };
-      ]
+  List.filter_map
+    (fun (_position, (attribute : Row.attribute)) ->
+      match attribute.kind with
+      | Int64 | String | Bool | Uuid -> None
+      | Optional _ ->
+          Some
+            (Create_table_optional_key
+               {
+                 table_name;
+                 attribute_name = Row.attribute_name_to_string attribute;
+                 kind = attribute.kind;
+               }))
+    (Relation.key_attributes kind)
 
 (* Errors in the kind of a new table, as [check] lists them. *)
 let check_kind ~table_name (kind : Relation.kind) : Typecheck_error.t list =

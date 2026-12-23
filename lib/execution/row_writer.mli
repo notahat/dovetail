@@ -31,9 +31,9 @@ val write_source_rows_into_table :
     a key collision. When the source leaves out the attribute [target_table]
     generates, each row gets a new value for it. Returns the rows as written, in
     the order [source_relation] yields them. A collision raises
-    [Failure "<error_prefix>: row with key <key> already exists"], with the key
-    as RA writes it, as in
-    [insert: into "orders": row with key 1 already exists]. A string key too
-    long to store raises [Failure], as in
-    [insert: into "countries": key "code" is too long; a string key can be at
-     most 509 bytes]. *)
+    [Failure "<error_prefix>: row with <key> already exists"], giving each key
+    attribute's value as RA writes it, as in
+    [insert: into "loans": row with book_id = 1, member_id = 2 already exists].
+    A key too long to store raises [Failure], as in
+    [insert: into "countries": key "code" is too long; a key can take up at most
+     511 bytes when stored]. *)

@@ -11,9 +11,9 @@ open Dovetail_core
 val check : table_name:string -> Table_declaration.t -> Typecheck_error.t list
 (** [check ~table_name declaration] reports every flaw in [declaration]. First
     come those in its kind: no attributes, two attributes with the same bare
-    name, no key, and a key storage can't hold (more than one attribute, or an
-    optional one). Then come those in its generated attribute: one that isn't
-    among the attributes, or isn't a [uuid].
+    name, no key, and each optional attribute in the key, which storage can't
+    hold. Then come those in its generated attribute: one that isn't among the
+    attributes, or isn't a [uuid].
 
     Pre: the key names attributes of the table, each once. Each surface's
     [Lower] guarantees it for a key the user wrote, and {!Plan_kind} for one

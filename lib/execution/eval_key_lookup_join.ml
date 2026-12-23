@@ -52,7 +52,7 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     match outer_row.(outer_key_position) with
     | (Scalar.Int64 _ | Scalar.String _ | Scalar.Bool _ | Scalar.Uuid _) as key
       -> (
-        match Table_access.lookup_row context inner_stored_table key with
+        match Table_access.lookup_row context inner_stored_table [ key ] with
         | Some inner_row when satisfies_inner_predicate inner_row ->
             Some (combine_rows ~inner_row ~outer_row)
         | Some _ | None -> None)

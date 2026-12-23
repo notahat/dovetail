@@ -21,9 +21,9 @@ val find_table : [> `Read ] Eval_context.t -> string -> Storage.Table.t
 val lookup_row :
   [> `Read ] Eval_context.t ->
   Storage.Table.t ->
-  Scalar.value ->
+  Scalar.value list ->
   Row.value option
-(** [lookup_row context table key] returns the row of [table] whose key is
-    [key], or [None] when there is no such row. Either way it adds one key
-    lookup to the context's work counts. [key] must be of the same kind as the
-    table's key, as for {!Storage.Table.lookup}. *)
+(** [lookup_row context table key_values] returns the row of [table] whose key
+    is [key_values], or [None] when there is no such row. Either way it adds one
+    key lookup to the context's work counts. [key_values] must fit the table's
+    key, as for {!Storage.Table.lookup}. *)

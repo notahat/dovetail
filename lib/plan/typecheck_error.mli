@@ -286,14 +286,6 @@ type t =
           Renders as
           [create: "<table_name>": expected a relation type, got a row type;
            wrap it in `[ ]`]. *)
-  | Create_table_composite_key of {
-      table_name : string;
-      attribute_names : string list;
-    }
-      (** The new table's key has more than one attribute, listed in key order.
-          Storage keys a table by a single attribute. Renders as
-          [create: "<table_name>": the key is "a", "b"; only a key of one
-           attribute is supported]. *)
   | Create_table_optional_key of {
       table_name : string;
       attribute_name : string;

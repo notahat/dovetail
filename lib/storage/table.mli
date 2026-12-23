@@ -87,12 +87,12 @@ val with_rows :
     cursor closes when [continue] returns or raises. *)
 
 val lookup :
-  t -> [> `Read ] Engine.transaction -> Scalar.value -> Row.value option
-(** [lookup table transaction key] returns the row whose key is [key], or [None]
-    when there is no such row.
+  t -> [> `Read ] Engine.transaction -> Scalar.value list -> Row.value option
+(** [lookup table transaction key_values] returns the row whose key is
+    [key_values], or [None] when there is no such row.
 
-    Pre: [key] is of the same kind as the table's key, as typechecking a plan
-    guarantees. *)
+    Pre: [key_values] has a value for each attribute of the table's key, in key
+    order and of its kind, as typechecking and translating a plan guarantee. *)
 
 val create :
   Engine.environment ->
@@ -107,16 +107,8 @@ val create :
     written.
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
-    that wants its own error for that checks {!find} first), or if its kind's
-    key is not a single attribute that isn't optional. Either way nothing is
-    written. *)
-
-val max_string_key_length : int
-(** The longest string that {!insert} can store as a key, in bytes. A string
-    with zero bytes in it reaches the limit sooner, since each counts twice.
-
-    A longer string isn't stored as a hash instead, because rows would then no
-    longer be in key order. *)
+    that wants its own error for that checks {!find} first), or if its kind has
+    no key or has an optional attribute in it. Either way nothing is written. *)
 
 val insert :
   t ->
@@ -126,10 +118,13 @@ val insert :
 (** [insert table transaction row] stores [row], which must be in the table's
     attribute order. Returns [Error `Duplicate_key], and leaves the table
     unchanged, when a row with the same key is already stored, and
-    [Error `Key_too_long] when the row's key is too long for storage to hold,
-    which only a string can be. Raises [Invalid_argument] if [row] has a
-    different number of values from the table's attributes. The values' kinds
-    aren't checked: [Plan.Typecheck] has done that before any insert runs. *)
+    [Error `Key_too_long] when the row's key, once encoded, is longer than
+    {!Engine.max_key_length}. Raises [Invalid_argument] if [row] has a different
+    number of values from the table's attributes. The values' kinds aren't
+    checked: [Plan.Typecheck] has done that before any insert runs.
+
+    A key that's too long isn't stored as a hash instead, because rows would
+    then no longer be in key order. *)
 
 val drop :
   Engine.environment ->

@@ -122,7 +122,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Schema snapshot for planning; table names | `Table.catalog_schema`; `Table.list_names` |
 | Table-metadata catalog (subDB `catalog`) and row subDBs (`table:<name>`) | private to `storage/table.mli`; nothing outside `Table` touches them |
 | Generating a value an insert leaves out | `Row_writer` fills it in; `Uuid_generator` (`execution/uuid_generator.mli`) makes it |
-| Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with key k already exists` |
+| Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with id = 1 already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
 | Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key` and the other key encodings (`storage/encoding.mli`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
@@ -148,10 +148,9 @@ is a full cross-stage feature, not a parse-and-lower change.
 The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
-- **Keys.** The core type allows a key of several attributes, optional or not,
-  but **storage encodes a key of one required attribute only**
-  (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
-  looks keys up in that case.
+- **Keys.** A stored key can't have an optional attribute
+  (`Row_codec.check_key_shape`), though the core type allows one. The optimizer
+  only looks up a key of one attribute (`Translate`'s `find_lookup_key`).
 - **No indexes.** Rows are stored in key order, which is how a key lookup
   finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml

@@ -2904,32 +2904,18 @@ let typecheck_create_errors (kind : Relation.kind) =
   | Ok _ -> []
   | Error errors -> errors
 
-let test_create_table_with_a_composite_key_reports_it () =
-  let kind =
-    {
-      widgets_kind with
-      refinements =
-        [ Key [ row_attribute_reference "id"; row_attribute_reference "name" ] ];
-    }
-  in
+let test_create_table_accepts_a_key_of_several_attributes () =
   Alcotest.(check error_list_testable)
-    "structured composite key"
-    [
-      Create_table_composite_key
-        { table_name = "widgets"; attribute_names = [ "id"; "name" ] };
-    ]
-    (typecheck_create_errors kind)
-
-let test_create_table_composite_key_renders_its_attributes () =
-  let error : Typecheck.error =
-    Create_table_composite_key
-      { table_name = "widgets"; attribute_names = [ "id"; "name" ] }
-  in
-  Alcotest.(check string)
-    "rendered composite key"
-    "create: \"widgets\": the key is \"id\", \"name\"; only a key of one \
-     attribute is supported"
-    (Typecheck.render error)
+    "no errors" []
+    (typecheck_create_errors
+       {
+         widgets_kind with
+         refinements =
+           [
+             Key
+               [ row_attribute_reference "id"; row_attribute_reference "name" ];
+           ];
+       })
 
 let test_create_table_accepts_a_key_of_any_required_type () =
   List.iter
@@ -3628,10 +3614,8 @@ let () =
             test_create_table_empty_with_empty_key_reports_structured_error;
           Alcotest.test_case "empty key renders with Create table prefix" `Quick
             test_create_table_empty_key_empty_renders_with_create_table_prefix;
-          Alcotest.test_case "composite key produces a structured error" `Quick
-            test_create_table_with_a_composite_key_reports_it;
-          Alcotest.test_case "composite key renders its attributes" `Quick
-            test_create_table_composite_key_renders_its_attributes;
+          Alcotest.test_case "accepts a key of several attributes" `Quick
+            test_create_table_accepts_a_key_of_several_attributes;
           Alcotest.test_case "accepts a key of any required type" `Quick
             test_create_table_accepts_a_key_of_any_required_type;
           Alcotest.test_case "reports an optional key" `Quick

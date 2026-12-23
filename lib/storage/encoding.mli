@@ -5,6 +5,11 @@
     the original values. There is an encoding for each required scalar type.
     None of them ever gives an empty key, which LMDB doesn't allow.
 
+    Each encoded value shows where it ends, so the encodings of several values
+    can be put one after another. They still compare as the values do, the first
+    value deciding before the second. A decoder reads one value from a given
+    position, and returns it with the position after it.
+
     The non-key cells' encoding is currently [Marshal]-based. The Marshal
     coupling to OCaml's runtime representation is accepted for now.
 
@@ -18,17 +23,19 @@ val encode_int64_key : int64 -> string
     lexicographic comparison of two encoded keys agrees with [Int64.compare] on
     the originals. *)
 
-val decode_int64_key : string -> int64
-(** Inverse of {!encode_int64_key}. Raises [Invalid_argument] if the input is
-    not exactly 8 bytes. *)
+val decode_int64_key : string -> position:int -> int64 * int
+(** [decode_int64_key bytes ~position] reads a value written by
+    {!encode_int64_key}. Raises [Invalid_argument] if fewer than 8 bytes are
+    left. *)
 
 val encode_uuid_key : Uuidm.t -> string
 (** Encode a UUID as its 16 bytes, so that lexicographic comparison of two
     encoded keys agrees with [Uuidm.compare] on the originals. *)
 
-val decode_uuid_key : string -> Uuidm.t
-(** Inverse of {!encode_uuid_key}. Raises [Invalid_argument] if the input is not
-    exactly 16 bytes. *)
+val decode_uuid_key : string -> position:int -> Uuidm.t * int
+(** [decode_uuid_key bytes ~position] reads a value written by
+    {!encode_uuid_key}. Raises [Invalid_argument] if fewer than 16 bytes are
+    left. *)
 
 val encode_string_key : string -> string
 (** Encode a string as its bytes and then a terminator, so that lexicographic
@@ -37,16 +44,18 @@ val encode_string_key : string -> string
     it. The encoding is two bytes longer than the string, and one longer again
     for each zero byte in it. *)
 
-val decode_string_key : string -> string
-(** Inverse of {!encode_string_key}. Raises [Invalid_argument] if the input
-    isn't one encoded string. *)
+val decode_string_key : string -> position:int -> string * int
+(** [decode_string_key bytes ~position] reads a value written by
+    {!encode_string_key}. Raises [Invalid_argument] if there isn't an encoded
+    string there. *)
 
 val encode_bool_key : bool -> string
 (** Encode a [bool] as one byte, with [false] sorting before [true]. *)
 
-val decode_bool_key : string -> bool
-(** Inverse of {!encode_bool_key}. Raises [Invalid_argument] if the input isn't
-    an encoded [bool]. *)
+val decode_bool_key : string -> position:int -> bool * int
+(** [decode_bool_key bytes ~position] reads a value written by
+    {!encode_bool_key}. Raises [Invalid_argument] if there isn't an encoded
+    [bool] there. *)
 
 val encode_non_key_cells : Scalar.value list -> string
 (** Encode a row's non-key cells, in attribute order, as bytes via [Marshal]:

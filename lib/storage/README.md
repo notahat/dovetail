@@ -21,8 +21,8 @@ rest of Dovetail tables and rows rather than bytes.
 - No errors worded for users, except an LMDB failure such as a full
   database, which reaches the REPL as an `Engine.with_transaction:` error. A
   caller that needs "unknown table" in its own words checks first.
-- Only keys of one attribute, which can't be optional, and no secondary indexes
-  or migrations. Declarations and row values are stored with OCaml's `Marshal`
+- No optional attributes in a key, no secondary indexes and no migrations.
+  Declarations and row values are stored with OCaml's `Marshal`
   for now, so the format is tied to the OCaml version, and any change to a
   stored type needs a new `Format_version`.
 

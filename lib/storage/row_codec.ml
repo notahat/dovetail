@@ -1,42 +1,66 @@
 open Dovetail_core
 
-(* TODO(composite-key): lift the single-attribute restriction once the binary
-   key encoding handles multi-attribute keys. The [Relation.split_row] /
-   [Relation.assemble_row] pair already supports composite keys; the
-   blocker is here. *)
-
 let check_key_shape (kind : Relation.kind) =
   match Relation.key_attributes kind with
-  | [ (_position, { kind = Int64 | String | Bool | Uuid; _ }) ] -> ()
-  | [ (_position, { kind = Optional _; _ }) ] ->
-      invalid_arg
-        "Row_codec.check_key_shape: an optional key attribute isn't supported"
-  | _ ->
-      invalid_arg
-        "Row_codec.check_key_shape: only single-attribute keys are supported"
+  | [] -> invalid_arg "Row_codec.check_key_shape: a stored table needs a key"
+  | key_attributes ->
+      List.iter
+        (fun (_position, (attribute : Row.attribute)) ->
+          match attribute.kind with
+          | Int64 | String | Bool | Uuid -> ()
+          | Optional _ ->
+              invalid_arg
+                "Row_codec.check_key_shape: an optional key attribute isn't \
+                 supported")
+        key_attributes
 
-let encode_key = function
-  | [ Scalar.Int64 key ] -> Encoding.encode_int64_key key
-  | [ Scalar.String key ] -> Encoding.encode_string_key key
-  | [ Scalar.Bool key ] -> Encoding.encode_bool_key key
-  | [ Scalar.Uuid key ] -> Encoding.encode_uuid_key key
-  | _ ->
-      invalid_arg
-        "Row_codec.encode_key: expected a single key value that isn't missing"
+let encode_key_value : Scalar.value -> string = function
+  | Int64 value -> Encoding.encode_int64_key value
+  | String value -> Encoding.encode_string_key value
+  | Bool value -> Encoding.encode_bool_key value
+  | Uuid value -> Encoding.encode_uuid_key value
+  | None -> invalid_arg "Row_codec.encode_key: a key value is missing"
+
+let encode_key key_values =
+  String.concat "" (List.map encode_key_value key_values)
+
+(* Read the key value of [kind] that starts at [position] in [key_bytes].
+   Returns it with the position after it. *)
+let decode_key_value (kind : Scalar.kind) key_bytes ~position :
+    Scalar.value * int =
+  match kind with
+  | Int64 ->
+      let value, next_position =
+        Encoding.decode_int64_key key_bytes ~position
+      in
+      (Int64 value, next_position)
+  | String ->
+      let value, next_position =
+        Encoding.decode_string_key key_bytes ~position
+      in
+      (String value, next_position)
+  | Bool ->
+      let value, next_position = Encoding.decode_bool_key key_bytes ~position in
+      (Bool value, next_position)
+  | Uuid ->
+      let value, next_position = Encoding.decode_uuid_key key_bytes ~position in
+      (Uuid value, next_position)
+  (* [check_key_shape] has rejected an optional key attribute. *)
+  | Optional _ -> assert false
 
 (* The inverse of [encode_key], for the key of [kind]. *)
-let decode_key kind key_bytes : Scalar.value list =
-  match Relation.key_attributes kind with
-  | [ (_position, { kind = Int64; _ }) ] ->
-      [ Int64 (Encoding.decode_int64_key key_bytes) ]
-  | [ (_position, { kind = String; _ }) ] ->
-      [ String (Encoding.decode_string_key key_bytes) ]
-  | [ (_position, { kind = Bool; _ }) ] ->
-      [ Bool (Encoding.decode_bool_key key_bytes) ]
-  | [ (_position, { kind = Uuid; _ }) ] ->
-      [ Uuid (Encoding.decode_uuid_key key_bytes) ]
-  (* [check_key_shape] has rejected every other key. *)
-  | _ -> assert false
+let decode_key kind key_bytes =
+  let _end_position, key_values =
+    List.fold_left_map
+      (fun position (_position, (attribute : Row.attribute)) ->
+        let value, next_position =
+          decode_key_value attribute.kind key_bytes ~position
+        in
+        (next_position, value))
+      0
+      (Relation.key_attributes kind)
+  in
+  key_values
 
 let decode_row kind (key_bytes, value_bytes) =
   let key_values = decode_key kind key_bytes in

@@ -22,7 +22,7 @@ Only `create` refuses it:
 - **A key that's too long** names its attributes. The limit is on the whole key,
   so two strings share it:
 
-      insert: into "places": key "country", "city" is too long; a key can be at most 511 bytes
+      insert: into "places": key "country", "city" is too long; a key can take up at most 511 bytes when stored
 
 - **A restrict that gives every key attribute a value is a key lookup.** The order
   they're written in doesn't matter. `--show-physical` shows the values by name:
@@ -105,3 +105,8 @@ Then the review and retrospective, as the process describes.
   nothing." Pete agreed to change it to: "A key's attributes are a set, so their
   order never changes a result or an error. A table does store its rows in the
   order the key is written, which decides which lookups can be fast."
+- Pete: a change like this cuts across many layers, so many things change
+  together. Should we do anything differently for this sort of change?
+- The wording first agreed for a key that's too long, "a key can be at most 511
+  bytes", wasn't true of a string of 510 bytes, since each string takes two more
+  when stored.

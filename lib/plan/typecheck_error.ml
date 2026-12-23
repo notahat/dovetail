@@ -100,10 +100,6 @@ type t =
     }
   | Create_table_no_key of { table_name : string }
   | Create_table_row_type_source of { table_name : string }
-  | Create_table_composite_key of {
-      table_name : string;
-      attribute_names : string list;
-    }
   | Create_table_optional_key of {
       table_name : string;
       attribute_name : string;
@@ -355,11 +351,6 @@ let render = function
       Printf.sprintf
         "create: %S: expected a relation type, got a row type; wrap it in `[ ]`"
         table_name
-  | Create_table_composite_key { table_name; attribute_names } ->
-      Printf.sprintf
-        "create: %S: the key is %s; only a key of one attribute is supported"
-        table_name
-        (String.concat ", " (List.map (Printf.sprintf "%S") attribute_names))
   | Create_table_optional_key { table_name; attribute_name; kind } ->
       Printf.sprintf "create: %S: key %S is %s; a stored key can't be optional"
         table_name attribute_name

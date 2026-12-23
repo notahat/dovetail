@@ -8,6 +8,7 @@
   test_string_and_bool_keys
   test_generated_keys
   test_keys_as_a_set
+  test_keys_of_several_attributes
   test_dovetail
   test_documentation
   test_doctest)

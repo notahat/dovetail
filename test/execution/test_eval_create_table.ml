@@ -158,8 +158,8 @@ let test_a_key_too_long_to_store_fails_and_creates_nothing () =
   in
   Alcotest.check_raises "long key"
     (Failure
-       "create: \"countries\": key \"code\" is too long; a string key can be \
-        at most 509 bytes") (fun () ->
+       "create: \"countries\": key \"code\" is too long; a key can take up at \
+        most 511 bytes when stored") (fun () ->
       check_creates ~table_name:"countries" environment
         (Create_table
            { generated_attribute = None; table_name = "countries"; source }));

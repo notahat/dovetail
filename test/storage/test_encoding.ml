@@ -10,10 +10,10 @@ let test_int64_key_round_trip () =
   List.iter
     (fun original ->
       let encoded = Encoding.encode_int64_key original in
-      let decoded = Encoding.decode_int64_key encoded in
-      Alcotest.(check int64)
+      let decoded = Encoding.decode_int64_key encoded ~position:0 in
+      Alcotest.(check (pair int64 int))
         (Printf.sprintf "%Ld round-trips" original)
-        original decoded)
+        (original, 8) decoded)
     inputs
 
 let test_int64_key_is_byte_comparable () =
@@ -42,10 +42,10 @@ let test_int64_key_is_eight_bytes () =
     "eight bytes" 8
     (String.length (Encoding.encode_int64_key 0L))
 
-let test_decode_int64_key_rejects_wrong_length () =
+let test_decode_int64_key_rejects_too_few_bytes () =
   Alcotest.check_raises "seven bytes"
-    (Invalid_argument "Encoding.decode_int64_key: expected 8 bytes, got 7")
-    (fun () -> ignore (Encoding.decode_int64_key "1234567"))
+    (Invalid_argument "Encoding.decode_int64_key: malformed key") (fun () ->
+      ignore (Encoding.decode_int64_key "12345678" ~position:1))
 
 let uuid text = Option.get (Uuidm.of_string text)
 
@@ -53,7 +53,8 @@ let test_uuid_key_round_trips () =
   let original = uuid "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f" in
   Alcotest.(check bool)
     "round-trips" true
-    (Encoding.decode_uuid_key (Encoding.encode_uuid_key original) = original)
+    (Encoding.decode_uuid_key (Encoding.encode_uuid_key original) ~position:0
+    = (original, 16))
 
 let test_uuid_key_is_byte_comparable () =
   let encode text = Encoding.encode_uuid_key (uuid text) in
@@ -64,10 +65,10 @@ let test_uuid_key_is_byte_comparable () =
        (encode "f0000000-0000-7000-8000-000000000000")
     < 0)
 
-let test_decode_uuid_key_rejects_wrong_length () =
+let test_decode_uuid_key_rejects_too_few_bytes () =
   Alcotest.check_raises "eight bytes"
-    (Invalid_argument "Encoding.decode_uuid_key: expected 16 bytes, got 8")
-    (fun () -> ignore (Encoding.decode_uuid_key "12345678"))
+    (Invalid_argument "Encoding.decode_uuid_key: malformed key") (fun () ->
+      ignore (Encoding.decode_uuid_key "12345678" ~position:0))
 
 (* Strings whose encodings could go wrong: empty, starting one another,
    holding the bytes the encoding uses itself, and beyond ASCII. *)
@@ -93,10 +94,11 @@ let awkward_strings =
 let test_string_key_round_trips () =
   List.iter
     (fun original ->
-      Alcotest.(check string)
+      let encoded = Encoding.encode_string_key original in
+      Alcotest.(check (pair string int))
         (Printf.sprintf "%S round-trips" original)
-        original
-        (Encoding.decode_string_key (Encoding.encode_string_key original)))
+        (original, String.length encoded)
+        (Encoding.decode_string_key encoded ~position:0))
     awkward_strings
 
 let test_string_key_is_byte_comparable () =
@@ -128,20 +130,21 @@ let test_decode_string_key_rejects_malformed_bytes () =
   let check_rejects description bytes =
     Alcotest.check_raises description
       (Invalid_argument "Encoding.decode_string_key: malformed key") (fun () ->
-        ignore (Encoding.decode_string_key bytes))
+        ignore (Encoding.decode_string_key bytes ~position:0))
   in
   check_rejects "no terminator" "nz";
   check_rejects "half a terminator" "nz\x00";
-  check_rejects "an unknown escape" "n\x00z\x00\x00";
-  check_rejects "bytes after the terminator" "nz\x00\x00a"
+  check_rejects "an unknown escape" "n\x00z\x00\x00"
 
 let test_bool_key_round_trips () =
   List.iter
     (fun original ->
-      Alcotest.(check bool)
+      Alcotest.(check (pair bool int))
         (Printf.sprintf "%b round-trips" original)
-        original
-        (Encoding.decode_bool_key (Encoding.encode_bool_key original)))
+        (original, 1)
+        (Encoding.decode_bool_key
+           (Encoding.encode_bool_key original)
+           ~position:0))
     [ false; true ]
 
 let test_bool_key_sorts_false_first () =
@@ -153,9 +156,13 @@ let test_bool_key_sorts_false_first () =
     < 0)
 
 let test_decode_bool_key_rejects_malformed_bytes () =
-  Alcotest.check_raises "neither 0 nor 1"
-    (Invalid_argument "Encoding.decode_bool_key: malformed key") (fun () ->
-      ignore (Encoding.decode_bool_key "\x02"))
+  let check_rejects description bytes =
+    Alcotest.check_raises description
+      (Invalid_argument "Encoding.decode_bool_key: malformed key") (fun () ->
+        ignore (Encoding.decode_bool_key bytes ~position:0))
+  in
+  check_rejects "neither 0 nor 1" "\x02";
+  check_rejects "no bytes" ""
 
 let test_row_value_round_trip () =
   let values : Scalar.value list =
@@ -181,16 +188,16 @@ let () =
             test_int64_key_is_byte_comparable;
           Alcotest.test_case "encoding is exactly eight bytes" `Quick
             test_int64_key_is_eight_bytes;
-          Alcotest.test_case "decoding rejects inputs of the wrong length"
-            `Quick test_decode_int64_key_rejects_wrong_length;
+          Alcotest.test_case "decoding rejects too few bytes" `Quick
+            test_decode_int64_key_rejects_too_few_bytes;
         ] );
       ( "uuid key",
         [
           Alcotest.test_case "round-trips" `Quick test_uuid_key_round_trips;
           Alcotest.test_case "encoded order matches the UUIDs' order" `Quick
             test_uuid_key_is_byte_comparable;
-          Alcotest.test_case "decoding rejects inputs of the wrong length"
-            `Quick test_decode_uuid_key_rejects_wrong_length;
+          Alcotest.test_case "decoding rejects too few bytes" `Quick
+            test_decode_uuid_key_rejects_too_few_bytes;
         ] );
       ( "string key",
         [

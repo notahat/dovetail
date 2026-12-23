@@ -165,7 +165,7 @@ let test_a_failed_second_insert_undoes_the_first () =
     (insert_order
    ^ " | project id | cross [{copy: 1}, {copy: 2}] | project id | insert into: \
       receipts")
-    ~result:"error: insert: into \"receipts\": row with key 9 already exists"
+    ~result:"error: insert: into \"receipts\": row with id = 9 already exists"
     ~is_order_written:false
 
 let () =

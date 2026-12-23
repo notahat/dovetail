@@ -78,8 +78,8 @@ let with_rows table transaction continue =
   Engine.with_iter_seq table.rows transaction (fun pairs ->
       continue (Seq.map (Row_codec.decode_row (kind table)) pairs))
 
-let lookup table transaction key =
-  let encoded_key = Row_codec.encode_key [ key ] in
+let lookup table transaction key_values =
+  let encoded_key = Row_codec.encode_key key_values in
   Engine.get table.rows transaction ~key:encoded_key
   |> Option.map (fun value_bytes ->
       Row_codec.decode_row (kind table) (encoded_key, value_bytes))
@@ -94,9 +94,6 @@ let create environment transaction ~table_name
   in
   write_catalog_entry environment transaction ~table_name declaration;
   { declaration; rows }
-
-let max_string_key_length =
-  Engine.max_key_length - String.length (Encoding.encode_string_key "")
 
 (* A row's key bytes are its key, so a stored value at those bytes
    means a row with the same key already exists. *)
