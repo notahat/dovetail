@@ -86,6 +86,19 @@ val with_rows :
     pulled. The sequence is one-shot and valid only while [continue] runs; the
     cursor closes when [continue] returns or raises. *)
 
+val with_rows_in_range :
+  t ->
+  [> `Read ] Engine.transaction ->
+  Attribute_range.t ->
+  (Row.value Seq.t -> 'a) ->
+  'a
+(** [with_rows_in_range table transaction range continue] is {!with_rows}, but
+    gives only the rows in [range], and doesn't read the others.
+
+    Pre: [range]'s values are of the kinds of their attributes, as typechecking
+    a plan guarantees. Raises [Invalid_argument] if [range]'s attributes aren't
+    the first of the table's key, in declared order. *)
+
 val lookup :
   t -> [> `Read ] Engine.transaction -> Scalar.value list -> Row.value option
 (** [lookup table transaction key_values] returns the row whose key is

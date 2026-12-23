@@ -44,6 +44,7 @@ database's shape, and `Expression` and `Term` crosscut.
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
 | What declares a table: its relation kind, plus what only a table has | `Table_declaration.t` (`core/table_declaration.mli`) |
+| Which rows to read, from rows sorted by some of their attributes | `Attribute_range.t` (`core/attribute_range.mli`) |
 | Schema: table name → declaration | `Schema.t` (`core/schema.mli`) |
 | What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.mli`) |
 | Width of UTF-8 text in characters, for lining up columns | `Text.display_width` (`core/text.mli`) |
@@ -125,6 +126,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with id = 1 already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
 | Rows stored in key order: the LMDB key is the encoded key (no index) | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
+| Reading only the rows in a range of the key | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend

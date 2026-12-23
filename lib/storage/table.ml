@@ -78,6 +78,32 @@ let with_rows table transaction continue =
   Engine.with_iter_seq table.rows transaction (fun pairs ->
       continue (Seq.map (Row_codec.decode_row (kind table)) pairs))
 
+(* The bare names of [table]'s key, in declared order. *)
+let key_names table =
+  List.map
+    (fun (reference : Row.attribute_reference) -> reference.name)
+    (Relation.key_references (kind table))
+
+let rec is_prefix names all_names =
+  match (names, all_names) with
+  | [], _ -> true
+  | name :: names, first_name :: other_names ->
+      name = first_name && is_prefix names other_names
+  | _ :: _, [] -> false
+
+let with_rows_in_range table transaction range continue =
+  let range_names = Attribute_range.attribute_names range in
+  (* A range on other attributes would give the wrong rows, rather than fail. *)
+  if not (is_prefix range_names (key_names table)) then
+    invalid_arg
+      (Printf.sprintf "Table.with_rows_in_range: the key doesn't start with %s"
+         (String.concat ", " range_names));
+  match Row_codec.encode_range range with
+  | None -> continue Seq.empty
+  | Some { start; stop } ->
+      Engine.with_iter_seq ~start ?stop table.rows transaction (fun pairs ->
+          continue (Seq.map (Row_codec.decode_row (kind table)) pairs))
+
 let lookup table transaction key_values =
   let value_count = List.length key_values in
   let attribute_count = List.length (Relation.key_references (kind table)) in

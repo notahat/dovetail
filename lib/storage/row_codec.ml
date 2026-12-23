@@ -24,6 +24,57 @@ let encode_key_value : Scalar.value -> string = function
 let encode_key key_values =
   String.concat "" (List.map encode_key_value key_values)
 
+type byte_range = { start : string; stop : string option }
+
+(* The first bytes that sort after every string starting with [prefix], or
+   [None] if no bytes do, because [prefix] is empty or all [0xff]. *)
+let find_bytes_after_prefix prefix =
+  let rec raise_byte position =
+    if position < 0 then None
+    else
+      match prefix.[position] with
+      | '\xff' -> raise_byte (position - 1)
+      | byte ->
+          Some
+            (String.sub prefix 0 position
+            ^ String.make 1 (Char.chr (Char.code byte + 1)))
+  in
+  raise_byte (String.length prefix - 1)
+
+(* Works out the bytes to start reading at, and the bytes to stop before, to get
+   the rows in a range.
+
+   For [book_id = 1 and member_id > 5], every key in the range starts with the
+   encoding of 1, the [prefix]. The start is just after the keys for member 5,
+   and the stop is just after the keys for book 1. *)
+let encode_range ({ equalities; limits } : Attribute_range.t) =
+  let prefix = encode_key (List.map snd equalities) in
+  let lower, upper =
+    match limits with
+    | None -> (None, None)
+    | Some { lower; upper; _ } -> (lower, upper)
+  in
+  (* A key can have more attributes after the limited one, so the keys with a
+     limit's value are all those starting with its bytes. Leaving that value out
+     of the start, or including it in the stop, means going past all of them. *)
+  let start =
+    match lower with
+    | None -> Some prefix
+    | Some { value; is_included } ->
+        let limit_bytes = prefix ^ encode_key_value value in
+        if is_included then Some limit_bytes
+        else find_bytes_after_prefix limit_bytes
+  in
+  let stop =
+    match upper with
+    | None -> find_bytes_after_prefix prefix
+    | Some { value; is_included } ->
+        let limit_bytes = prefix ^ encode_key_value value in
+        if is_included then find_bytes_after_prefix limit_bytes
+        else Some limit_bytes
+  in
+  Option.map (fun start -> { start; stop }) start
+
 (* Read the key value of [kind] that starts at [position] in [key_bytes].
    Returns it with the position after it. *)
 let decode_key_value (kind : Scalar.kind) key_bytes ~position :

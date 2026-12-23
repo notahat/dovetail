@@ -74,33 +74,38 @@ let delete map transaction ~key =
    sequence that pulls each pair lazily.
 
    The dispenser walks a three-state machine: [`Before_first] is the
-   initial state and triggers a [Cursor.first] on the first pull;
+   initial state, and the first pull moves the cursor to [start];
    [`Active] means at least one pair has been yielded and subsequent
-   pulls use [Cursor.next]; [`Exhausted] is terminal, reached when
-   either cursor call raises [Lmdb.Not_found], and pins [None] for the
+   pulls use [Cursor.next]; [`Exhausted] is terminal, reached at [stop] or
+   when either cursor call raises [Lmdb.Not_found], and pins [None] for the
    rest of the sequence. The lmdb package doesn't expose a cursor
    reset, so re-iteration is not supported -- once [`Exhausted], that's
    it. *)
-let with_iter_seq map transaction continue =
+let with_iter_seq ?(start = "") ?stop map transaction continue =
   let transaction = (transaction :> [ `Read ] Lmdb.Txn.t) in
+  let is_before_stop key =
+    match stop with None -> true | Some stop -> String.compare key stop < 0
+  in
   Lmdb.Cursor.go Lmdb.Ro ~txn:transaction map (fun cursor ->
       let state = ref `Before_first in
+      (* LMDB can't seek to an empty key. *)
+      let move_to_start () =
+        if start = "" then Lmdb.Cursor.first cursor
+        else Lmdb.Cursor.seek_range cursor start
+      in
+      let pull move =
+        match move () with
+        | (key, _value) as pair when is_before_stop key ->
+            state := `Active;
+            Some pair
+        | _ | (exception Lmdb.Not_found) ->
+            state := `Exhausted;
+            None
+      in
       let next_pair () =
         match !state with
         | `Exhausted -> None
-        | `Before_first -> (
-            match Lmdb.Cursor.first cursor with
-            | pair ->
-                state := `Active;
-                Some pair
-            | exception Lmdb.Not_found ->
-                state := `Exhausted;
-                None)
-        | `Active -> (
-            match Lmdb.Cursor.next cursor with
-            | pair -> Some pair
-            | exception Lmdb.Not_found ->
-                state := `Exhausted;
-                None)
+        | `Before_first -> pull move_to_start
+        | `Active -> pull (fun () -> Lmdb.Cursor.next cursor)
       in
       continue (Seq.of_dispenser next_pair))

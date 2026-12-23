@@ -27,6 +27,23 @@ val encode_key : Scalar.value list -> string
     as the key bytes {!encode_row} would write for a row with that key. Raises
     [Invalid_argument] if one of them is [None]. *)
 
+type byte_range = {
+  start : string;  (** Read from the first key at or after these bytes. *)
+  stop : string option;
+      (** Stop before the first key at or after these bytes. [None] means read
+          to the last key. *)
+}
+(** Which of a table's encoded keys to read. *)
+
+val encode_range : Attribute_range.t -> byte_range option
+(** [encode_range range] works out where to start and stop reading a table's
+    encoded keys, to get exactly the rows in [range]. Returns [None] if no key
+    could be in [range], as for an [int64] above the largest one.
+
+    Pre: [range]'s attributes are the first of the key's, in declared order, and
+    its values are of their kinds. Raises [Invalid_argument] if one of the
+    values is [None]. *)
+
 val decode_row : Relation.kind -> string * string -> Row.value
 (** [decode_row kind (key_bytes, value_bytes)] reconstructs a row in attribute
     order, drawing key attributes from [key_bytes] and the remaining attributes

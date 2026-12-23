@@ -67,6 +67,23 @@ let test_with_iter_seq_streams_in_key_order () =
     [ ("a", "1"); ("b", "2"); ("c", "3") ]
     pairs
 
+let test_with_iter_seq_reads_from_start_to_stop () =
+  with_streaming_fixture @@ fun transaction map ->
+  let check_keys description ?start ?stop expected =
+    Alcotest.(check (list string))
+      description expected
+      (Engine.with_iter_seq ?start ?stop map transaction (fun sequence ->
+           List.map fst (List.of_seq sequence)))
+  in
+  check_keys "includes the start" ~start:"b" [ "b"; "c" ];
+  check_keys "leaves out the stop" ~stop:"b" [ "a" ];
+  check_keys "between keys" ~start:"aa" ~stop:"bb" [ "b" ];
+  check_keys "an empty start" ~start:"" [ "a"; "b"; "c" ];
+  check_keys "past the end" ~start:"d" [];
+  check_keys "a stop before the start" ~start:"c" ~stop:"a" [];
+  check_keys "a start too long to store" ~start:(String.make 5000 'a')
+    [ "b"; "c" ]
+
 let test_with_iter_seq_is_one_shot () =
   with_streaming_fixture @@ fun transaction map ->
   Engine.with_iter_seq map transaction (fun sequence ->
@@ -249,6 +266,8 @@ let () =
         [
           Alcotest.test_case "streams pairs in key order" `Quick
             test_with_iter_seq_streams_in_key_order;
+          Alcotest.test_case "reads from the start to the stop" `Quick
+            test_with_iter_seq_reads_from_start_to_stop;
           Alcotest.test_case "re-iterating an exhausted sequence yields nothing"
             `Quick test_with_iter_seq_is_one_shot;
           Alcotest.test_case "partial consumption leaves the transaction usable"

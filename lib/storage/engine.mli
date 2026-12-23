@@ -98,10 +98,20 @@ val delete : map -> [ `Read | `Write ] transaction -> key:string -> unit
     there. Must be called inside a read-write transaction. *)
 
 val with_iter_seq :
-  map -> [> `Read ] transaction -> ((string * string) Seq.t -> 'a) -> 'a
-(** [with_iter_seq map transaction continue] opens a cursor over [map] and
-    invokes [continue] with a one-shot sequence that pulls key-value pairs in
-    key order directly from the live cursor.
+  ?start:string ->
+  ?stop:string ->
+  map ->
+  [> `Read ] transaction ->
+  ((string * string) Seq.t -> 'a) ->
+  'a
+(** [with_iter_seq ?start ?stop map transaction continue] opens a cursor over
+    [map] and invokes [continue] with a one-shot sequence that pulls key-value
+    pairs in key order directly from the live cursor.
+
+    The sequence begins with the first key at or after [start], and ends before
+    the first key at or after [stop]. Without them, it begins with the first key
+    and ends with the last. Neither has to be a key of [map], or short enough to
+    be one. Pairs outside the range aren't read, except the one that ends it.
 
     The sequence is only valid inside [continue]; using it after [continue]
     returns is undefined behaviour. The sequence is one-shot: once exhausted,

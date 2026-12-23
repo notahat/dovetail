@@ -357,6 +357,168 @@ let test_find_kind_returns_none_for_an_unknown_table () =
         "no such table" None
         (Table.find_kind environment transaction ~table_name:"never-created"))
 
+(* Every range whose first attributes equal the start of one of [keys], with
+   every combination of limits taken from [limit_values], a list of values for
+   each attribute. *)
+let all_ranges ~key_names ~limit_values ~keys : Attribute_range.t list =
+  let all_limits values : Attribute_range.limit option list =
+    None
+    :: List.concat_map
+         (fun value ->
+           [
+             Some { Attribute_range.value; is_included = true };
+             Some { Attribute_range.value; is_included = false };
+           ])
+         values
+  in
+  List.concat
+    (List.mapi
+       (fun position attribute_name ->
+         let first_names = List.take position key_names in
+         let first_values =
+           List.sort_uniq compare (List.map (List.take position) keys)
+         in
+         let limits = all_limits (List.nth limit_values position) in
+         List.concat_map
+           (fun values ->
+             List.concat_map
+               (fun lower ->
+                 List.map
+                   (fun upper : Attribute_range.t ->
+                     {
+                       equalities = List.combine first_names values;
+                       limits = Some { attribute_name; lower; upper };
+                     })
+                   limits)
+               limits)
+           first_values)
+       key_names)
+
+(* Whether the key [values] is in [range], by comparing values as a predicate
+   does. *)
+let is_in_range ({ equalities; limits } : Attribute_range.t) values =
+  let equality_count = List.length equalities in
+  let is_above value ({ value = limit; is_included } : Attribute_range.limit) =
+    if is_included then value >= limit else value > limit
+  in
+  let is_below value ({ value = limit; is_included } : Attribute_range.limit) =
+    if is_included then value <= limit else value < limit
+  in
+  List.map snd equalities = List.take equality_count values
+  &&
+  match limits with
+  | None -> true
+  | Some { lower; upper; _ } ->
+      let value = List.nth values equality_count in
+      Option.fold ~none:true ~some:(is_above value) lower
+      && Option.fold ~none:true ~some:(is_below value) upper
+
+(* Store a row for each combination of [stored_values], in a table whose key is
+   all its attributes, of [kinds]. Check that reading each range gives the rows
+   that filtering the whole table would. *)
+let check_ranges kinds ~stored_values ~limit_values =
+  let row_kind =
+    List.mapi
+      (fun position kind : Row.attribute ->
+        { name = Printf.sprintf "part_%d" position; kind; qualifier = None })
+      kinds
+  in
+  let key_names =
+    List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind
+  in
+  let kind : Relation.kind =
+    {
+      row_kind;
+      refinements =
+        [
+          Key
+            (List.map
+               (fun name : Row.attribute_reference ->
+                 { qualifier = None; name })
+               key_names);
+        ];
+    }
+  in
+  let keys =
+    List.fold_right
+      (fun values keys ->
+        List.concat_map
+          (fun value -> List.map (fun key -> value :: key) keys)
+          values)
+      stored_values [ [] ]
+  in
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let table =
+        Table.create environment transaction ~table_name:"parts"
+          (plain_declaration kind)
+      in
+      List.iter
+        (fun key -> insert_or_fail table transaction (Array.of_list key))
+        keys;
+      let sorted_keys = List.sort compare keys in
+      List.iter
+        (fun range ->
+          Alcotest.(check row_list_testable)
+            "the rows in the range"
+            (List.map Array.of_list
+               (List.filter (is_in_range range) sorted_keys))
+            (Table.with_rows_in_range table transaction range List.of_seq))
+        (all_ranges ~key_names ~limit_values ~keys))
+
+let strings values = List.map (fun value -> Scalar.String value) values
+let int64s values = List.map (fun value -> Scalar.Int64 value) values
+let uuid text = Scalar.Uuid (Option.get (Uuidm.of_string text))
+let smallest_uuid = uuid "00000000-0000-0000-0000-000000000000"
+let middle_uuid = uuid "0198c2f1-7a3b-7c1d-9e2f-4a5b6c7d8e9f"
+let largest_uuid = uuid "ffffffff-ffff-ffff-ffff-ffffffffffff"
+
+let test_a_range_gives_the_rows_a_filter_would () =
+  let awkward_strings =
+    strings [ ""; "a"; "a\x00"; "a\x00b"; "ab"; "b"; "\xff"; "\xff\xff" ]
+  in
+  let numbers = int64s [ Int64.min_int; -1L; 0L; 7L; Int64.max_int ] in
+  let more_strings = awkward_strings @ strings [ "\x00"; "aa"; "c" ] in
+  let more_numbers = numbers @ int64s [ -5L; 3L ] in
+  check_ranges [ String; Int64 ]
+    ~stored_values:[ awkward_strings; numbers ]
+    ~limit_values:[ more_strings; more_numbers ];
+  check_ranges [ Int64; String ]
+    ~stored_values:[ numbers; awkward_strings ]
+    ~limit_values:[ more_numbers; more_strings ];
+  let uuids = [ smallest_uuid; middle_uuid; largest_uuid ] in
+  check_ranges [ Bool; Uuid; Int64 ]
+    ~stored_values:[ [ Bool false; Bool true ]; uuids; numbers ]
+    ~limit_values:[ []; uuids; more_numbers ]
+
+let test_a_range_of_equalities_gives_their_rows () =
+  let range : Attribute_range.t =
+    { equalities = [ ("id", Int64 3L) ]; limits = None }
+  in
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check row_list_testable)
+        "row 3"
+        [ List.nth expected_users_rows 2 ]
+        (Table.with_rows_in_range
+           (find_users environment transaction)
+           transaction range List.of_seq))
+
+let test_a_range_must_be_on_the_start_of_the_key () =
+  let range : Attribute_range.t =
+    { equalities = [ ("name", String "Alice") ]; limits = None }
+  in
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.check_raises "not the key"
+        (Invalid_argument
+           "Table.with_rows_in_range: the key doesn't start with name")
+        (fun () ->
+          Table.with_rows_in_range
+            (find_users environment transaction)
+            transaction range ignore))
+
 let () =
   Alcotest.run "table"
     [
@@ -380,6 +542,15 @@ let () =
         [
           Alcotest.test_case "yields rows in key order" `Quick
             test_with_rows_yields_rows_in_key_order;
+        ] );
+      ( "with_rows_in_range",
+        [
+          Alcotest.test_case "gives the rows a filter would" `Quick
+            test_a_range_gives_the_rows_a_filter_would;
+          Alcotest.test_case "gives the rows with the values" `Quick
+            test_a_range_of_equalities_gives_their_rows;
+          Alcotest.test_case "must be on the start of the key" `Quick
+            test_a_range_must_be_on_the_start_of_the_key;
         ] );
       ( "lookup",
         [
