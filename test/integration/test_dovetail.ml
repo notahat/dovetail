@@ -234,7 +234,7 @@ let test_optional_attribute_shows_its_type () =
       ()
   in
   expect_stdout_contains stdout_text
-    [ "[{id: int64 key, name: string, phone: string?}]" ]
+    [ "[{id: int64, name: string, phone: string?}] key {id}" ]
 
 let test_optional_attribute_prints_its_type_in_the_heading () =
   with_temp_directory @@ fun environment_path ->
@@ -242,7 +242,7 @@ let test_optional_attribute_prints_its_type_in_the_heading () =
     run_binary ~environment_path ~stdin_text:(create_people ^ "people\n") ()
   in
   expect_stdout_contains stdout_text
-    [ "{id key, name, phone: string?}["; "\"555-1234\"" ]
+    [ "{id, name, phone: string?}["; "\"555-1234\"" ]
 
 let test_optional_attribute_compares_with_a_value () =
   with_temp_directory @@ fun environment_path ->

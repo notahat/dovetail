@@ -53,8 +53,8 @@ let test_scans_in_key_order () =
   check_query "authors"
     ~result:
       (Printf.sprintf
-         "{id key, name}[\n  (%s, \"Ursula\"),\n  (%s, \"Terry\")\n]" ursula
-         terry)
+         "{id, name}[\n  (%s, \"Ursula\"),\n  (%s, \"Terry\")\n] key {id}"
+         ursula terry)
 
 let test_rejects_a_repeated_key () =
   check_query

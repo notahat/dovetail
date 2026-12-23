@@ -383,16 +383,30 @@ let starts_value =
       else return ()
   | _ -> fail "expected a value"
 
+(* Fails if a key comes next. Used after a table's name, a call or a group,
+   since only a literal or a type can be given a key. Looks for [key] and an
+   opening brace, since [key] on its own may be a name. *)
+let reject_key_on_a_query =
+  Lexical.whitespace *> keyword "key" *> Lexical.whitespace *> char '{'
+  *> commit
+  *> fail "only a relation literal or type can be given a key"
+  <|> return ()
+
 (* Something starting with a name: a qualified name, a call, or a bare name.
    Spacing before a call's parenthesis doesn't matter here. A bare name
    followed by another value would be a call without parentheses, which can
    only start a query or a stage, so it is an error. [argument_expression]
-   parses each argument of a call. *)
+   parses each argument of a call.
+
+   Rejects a key on either side of the name. In [project name key {name}] the
+   key follows it. In [authors key {id}] the key comes before it, because
+   [authors] has already been read as a function and [key] as its argument. *)
 let named_value argument_expression =
-  name >>= fun first ->
+  reject_key_on_a_query *> name <* reject_key_on_a_query >>= fun first ->
   char '.' *> commit *> name
   >>| (fun name -> Ast.Qualified_name { qualifier = first; name })
   <|> ( Lexical.whitespace *> argument_list argument_expression
+      <* reject_key_on_a_query
       >>| fun arguments -> Ast.Call { name = first; arguments } )
   <|> take_while1 Lexical.is_whitespace
       *> starts_value *> commit
@@ -413,6 +427,7 @@ let value ~expression ~argument_expression =
   | Some '(' ->
       char '(' *> commit *> Lexical.whitespace *> expression
       >>= optionally_named <* Lexical.whitespace <* Lexical.expect ')'
+      <* reject_key_on_a_query
   | Some character when Lexical.is_letter character ->
       literal <|> named_value argument_expression
   | _ -> fail "expected a value"
@@ -521,6 +536,7 @@ let stage ~boolean_expression ~argument_expression =
   name >>= fun name ->
   argument_list argument_expression
   <* reject_operator_after_stage_call name
+  <* reject_key_on_a_query
   <|> arguments_without_parentheses boolean_expression
   <|> return []
   >>| fun arguments piped : Ast.t ->

@@ -25,23 +25,35 @@ let test_prints_rows_under_a_heading_of_names () =
     (relation id_and_name
        [ [ Int64 1L; String "Alice" ]; [ Int64 2L; String "Bob" ] ])
 
-let test_marks_the_key () =
-  check_prints "key" "{id key, name}[\n  (1, \"Alice\")\n]"
+let test_prints_the_key_after_the_rows () =
+  check_prints "key" "{id, name}[\n  (1, \"Alice\")\n] key {id}"
     (relation
        ~key:[ { qualifier = None; name = "id" } ]
        id_and_name
        [ [ Int64 1L; String "Alice" ] ])
 
 let test_prints_types_for_an_empty_relation () =
-  check_prints "empty" "{id: int64 key, name: string}[]"
+  check_prints "empty" "{id: int64, name: string}[] key {id}"
     (relation ~key:[ { qualifier = None; name = "id" } ] id_and_name [])
 
 let test_types_an_optional_attribute_in_the_heading () =
-  check_prints "optional" "{id key, phone: string?}[\n  (1, \"555\")\n]"
+  check_prints "optional" "{id, phone: string?}[\n  (1, \"555\")\n] key {id}"
     (relation
        ~key:[ { qualifier = None; name = "id" } ]
        [ attribute "id" Int64; attribute "phone" (Optional String) ]
        [ [ Int64 1L; String "555" ] ])
+
+let test_prints_a_key_of_several_attributes () =
+  check_prints "two attributes"
+    "{name, id}[\n  (\"Alice\", 1)\n] key {id, name}"
+    (relation
+       ~key:
+         [
+           { qualifier = None; name = "id" };
+           { qualifier = None; name = "name" };
+         ]
+       [ attribute "name" String; attribute "id" Int64 ]
+       [ [ String "Alice"; Int64 1L ] ])
 
 let test_prints_none_as_the_keyword () =
   check_prints "none" "{id, phone: string?}[\n  (1, none)\n]"
@@ -99,7 +111,7 @@ let relation_type ?(key = []) attributes : [ `Bag ] Term.t =
   Relation_kind { row_kind = attributes; refinements }
 
 let test_prints_a_relation_type_in_brackets () =
-  check_prints "relation type" "[{id: int64 key, name: string}]"
+  check_prints "relation type" "[{id: int64, name: string}] key {id}"
     (relation_type ~key:[ { qualifier = None; name = "id" } ] id_and_name)
 
 let test_qualifies_only_colliding_names_in_a_relation_type () =
@@ -111,8 +123,9 @@ let test_qualifies_only_colliding_names_in_a_relation_type () =
          attribute ~qualifier:"orders" "id" Int64;
        ])
 
-let test_marks_only_the_key_when_names_collide () =
-  check_prints "collision" "[{users.id: int64, orders.id: int64 key}]"
+let test_qualifies_the_key_when_names_collide () =
+  check_prints "collision"
+    "[{users.id: int64, orders.id: int64}] key {orders.id}"
     (relation_type
        ~key:[ { qualifier = Some "orders"; name = "id" } ]
        [
@@ -121,7 +134,7 @@ let test_marks_only_the_key_when_names_collide () =
        ])
 
 let test_prints_an_optional_type_in_a_relation_type () =
-  check_prints "optional" "[{id: int64 key, phone: string?}]"
+  check_prints "optional" "[{id: int64, phone: string?}] key {id}"
     (relation_type
        ~key:[ { qualifier = None; name = "id" } ]
        [ attribute "id" Int64; attribute "phone" (Optional String) ])
@@ -149,11 +162,14 @@ let () =
         [
           Alcotest.test_case "prints rows under a heading of names" `Quick
             test_prints_rows_under_a_heading_of_names;
-          Alcotest.test_case "marks the key" `Quick test_marks_the_key;
+          Alcotest.test_case "prints the key after the rows" `Quick
+            test_prints_the_key_after_the_rows;
           Alcotest.test_case "prints types for an empty relation" `Quick
             test_prints_types_for_an_empty_relation;
           Alcotest.test_case "types an optional attribute in the heading" `Quick
             test_types_an_optional_attribute_in_the_heading;
+          Alcotest.test_case "prints a key of several attributes" `Quick
+            test_prints_a_key_of_several_attributes;
           Alcotest.test_case "prints none as the keyword" `Quick
             test_prints_none_as_the_keyword;
           Alcotest.test_case "qualifies only names that collide" `Quick
@@ -178,8 +194,8 @@ let () =
             test_prints_a_relation_type_in_brackets;
           Alcotest.test_case "qualifies only colliding names in a relation type"
             `Quick test_qualifies_only_colliding_names_in_a_relation_type;
-          Alcotest.test_case "marks only the key when names collide" `Quick
-            test_marks_only_the_key_when_names_collide;
+          Alcotest.test_case "qualifies the key when names collide" `Quick
+            test_qualifies_the_key_when_names_collide;
           Alcotest.test_case "prints an optional type in a relation type" `Quick
             test_prints_an_optional_type_in_a_relation_type;
           Alcotest.test_case "prints a row type in braces" `Quick

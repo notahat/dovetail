@@ -139,7 +139,7 @@ let test_trailing_ellipsis_accepts_extra_actual_rows () =
   let markdown =
     {|```
 > users
-{id key, name, email, active}[
+{id, name, email, active}[
   (1, "Alice", "alice@example.com", true),
   (2, "Bob",   "bob@example.com",   false),
 ...
@@ -163,7 +163,7 @@ let test_ellipsis_only_recognised_on_its_own_line () =
   let markdown =
     {|```
 > users
-{id key, name, email, active}[
+{id, name, email, active}[
   (1, "Alice ...", "alice@example.com", true),
 ```
 |}
@@ -307,10 +307,10 @@ let does_generated_insert_verify ~first_uuid ~second_uuid =
   ("people")
 ]
 > {name}[("Ursula"), ("Terry")] | insert into: people
-{id key, name}[
+{id, name}[
   (%s, "Ursula"),
   (%s, "Terry")
-]
+] key {id}
 ```
 |}
       first_uuid second_uuid

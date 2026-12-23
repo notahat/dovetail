@@ -40,28 +40,31 @@ let test_stores_uuids () =
   check_query "badges"
     ~result:
       (Printf.sprintf
-         "{id key, code, old_code: uuid?}[\n  (1, %s, none),\n  (2, %s, %s)\n]"
+         "{id, code, old_code: uuid?}[\n\
+         \  (1, %s, none),\n\
+         \  (2, %s, %s)\n\
+          ] key {id}"
          early late early)
 
 let test_shows_the_type () =
   check_query "badges | type"
-    ~result:"[{id: int64 key, code: uuid, old_code: uuid?}]"
+    ~result:"[{id: int64, code: uuid, old_code: uuid?}] key {id}"
 
 let test_finds_a_row_by_uuid () =
   check_query
     (Printf.sprintf "badges | restrict code = %s | project id" late)
-    ~result:"{id key}[\n  (2)\n]"
+    ~result:"{id}[\n  (2)\n] key {id}"
 
 let test_ignores_case () =
   check_query
     (Printf.sprintf "badges | restrict code = %s | project id"
        (String.uppercase_ascii late))
-    ~result:"{id key}[\n  (2)\n]"
+    ~result:"{id}[\n  (2)\n] key {id}"
 
 let test_orders_uuids () =
   check_query
     (Printf.sprintf "badges | restrict code > %s | project id" early)
-    ~result:"{id key}[\n  (2)\n]"
+    ~result:"{id}[\n  (2)\n] key {id}"
 
 let test_does_not_compare_a_uuid_with_a_string () =
   check_query

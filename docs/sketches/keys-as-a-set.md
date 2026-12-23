@@ -83,6 +83,8 @@ is an error:
 authors | project name key {name}
 ```
 
+It says `only a relation literal or type can be given a key`.
+
 Claiming a key for a query's result would mean checking every row, which is a
 feature of its own.
 
@@ -150,7 +152,8 @@ format, so existing databases still open.
 
 1. **The key reads well after the rows.** If it doesn't once real results
    print that way, it moves to the heading. Step 2 tests this, and Pete looks at
-   real output before the docs and the old syntax change.
+   real output before the docs and the old syntax change. Pete looked, and kept it
+   after the rows.
 2. **`key` after a bracket never clashes with other syntax.** If it does, `key`
    becomes a reserved word. Step 1 tests this, including inside calls, before
    `as`, and with an attribute called `key`.

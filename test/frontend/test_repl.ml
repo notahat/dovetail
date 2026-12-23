@@ -36,7 +36,7 @@ let test_passes_the_surface_prompt_to_read_line () =
 
 let test_blank_line_separates_each_response_from_the_next_prompt () =
   let output = run_with_input [ "users | restrict id = 1"; "nonexistent" ] in
-  check_contains "after a result" output "]\n\n> ";
+  check_contains "after a result" output "] key {id}\n\n> ";
   Alcotest.(check bool)
     "after an error" true
     (String.ends_with ~suffix:"\n\n> " output)
@@ -148,7 +148,7 @@ let test_show_physical_prints_work_counts_after_results () =
     run_with_input ~show_physical:true [ "users | restrict active" ]
   in
   check_contains "counts follow the result" output
-    "]\n\n\
+    "] key {id}\n\n\
      == Work counts ==\n\
      rows scanned: 5, key lookups: 0, row pairs: 0\n\n\
      > "
@@ -358,13 +358,12 @@ let test_table_name_prints_all_five_rows () =
 let test_prints_a_relation_as_a_literal () =
   let output = run_with_input [ "users" ] in
   check_contains "relation literal" output
-    "{id key, name, email, active}[\n\
-    \  (1, \"Alice\", \"alice@example.com\", true),"
+    "{id, name, email, active}[\n  (1, \"Alice\", \"alice@example.com\", true),"
 
 let test_prints_an_empty_relation_with_types () =
   let output = run_with_input [ "users | restrict id > 99" ] in
   check_contains "empty relation" output
-    "{id: int64 key, name: string, email: string, active: bool}[]"
+    "{id: int64, name: string, email: string, active: bool}[] key {id}"
 
 let test_parse_error_continues_loop () =
   let output = run_with_input [ "1users"; "users" ] in
@@ -428,7 +427,7 @@ let run_with_reads inputs =
 let test_continues_a_query_after_a_trailing_pipe () =
   let output = run_with_input [ "users |"; "restrict id = 1" ] in
   check_contains "continued query" output
-    "> .. {id key, name, email, active}[\n  (1, \"Alice\""
+    "> .. {id, name, email, active}[\n  (1, \"Alice\""
 
 let test_continues_a_query_while_a_bracket_is_open () =
   let output = run_with_input [ "cross(users,"; ""; "orders)" ] in
@@ -443,8 +442,8 @@ let test_an_interrupt_drops_the_partial_query () =
   in
   Alcotest.(check string)
     "transcript"
-    "> .. > [{id: int64 key, user_id: int64, description: string, amount: \
-     int64}]\n\n\
+    "> .. > [{id: int64, user_id: int64, description: string, amount: int64}] \
+     key {id}\n\n\
      > "
     output
 
@@ -681,7 +680,7 @@ let test_runs_stages_without_parentheses () =
 
 let test_project_keeps_only_the_named_attributes () =
   let output = run_with_input [ "users | project name, users.id" ] in
-  check_contains "projected heading" output "{name, id key}[";
+  check_contains "projected heading" output "{name, id}[";
   check_contains "projected row" output "(\"Alice\", 1)";
   Alcotest.(check bool)
     "drops email" false
@@ -736,7 +735,7 @@ let test_prints_a_positional_relation_with_its_key () =
     run_with_input [ "{id key, name}[(1, \"Alice\"), (2, \"Bob\")]" ]
   in
   check_contains "positional relation" output
-    "{id key, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n]"
+    "{id, name}[\n  (1, \"Alice\"),\n  (2, \"Bob\")\n] key {id}"
 
 (* The text of the first result in a REPL session's [output]: everything
    between the first prompt and the blank line before the next. *)
@@ -785,13 +784,13 @@ let test_rejects_a_repeated_key_value () =
     "error: relation literal: more than one row has id = 1"
 
 let test_reads_back_a_type_with_a_qualified_key () =
-  let relation_type = "[{authors.id: int64, books.id: int64 key}]" in
+  let relation_type = "[{authors.id: int64, books.id: int64}] key {books.id}" in
   Alcotest.(check string)
     "round trip" relation_type
     (first_result (run_with_input [ relation_type ]))
 
 let test_reads_back_a_relation_with_a_qualified_key () =
-  let relation = "{a.id key, b.id}[\n  (1, 2)\n]" in
+  let relation = "{a.id, b.id}[\n  (1, 2)\n] key {a.id}" in
   Alcotest.(check string)
     "round trip" relation
     (first_result (run_with_input [ "{a.id key, b.id}[(1, 2)]" ]))
@@ -802,7 +801,7 @@ let test_checks_a_qualified_key_for_repeated_values () =
       [ "{a.id, b.id key}[(1, 2), (1, 3)]"; "{a.id, b.id key}[(1, 2), (3, 2)]" ]
   in
   check_contains "repeats outside the key are allowed" output
-    "{a.id, b.id key}[\n  (1, 2),\n  (1, 3)\n]";
+    "{a.id, b.id}[\n  (1, 2),\n  (1, 3)\n] key {b.id}";
   check_contains "repeated key" output
     "error: relation literal: more than one row has b.id = 2"
 
@@ -816,22 +815,22 @@ let test_project_keeps_a_qualified_key () =
   let output =
     run_with_input [ "{a.id, b.id key}[(1, 2)] | project b.id, a.id | type" ]
   in
-  check_contains "key kept" output "[{b.id: int64 key, a.id: int64}]"
+  check_contains "key kept" output "[{b.id: int64, a.id: int64}] key {b.id}"
 
 let test_as_keeps_the_key () =
   let output = run_with_input [ "(users as u) | project id | type" ] in
-  check_contains "key kept" output "[{id: int64 key}]"
+  check_contains "key kept" output "[{id: int64}] key {id}"
 
 let test_create_from_a_requalified_relation_keeps_the_key () =
   let output =
     run_with_input [ "(users as u) | create archive"; "archive | type" ]
   in
   check_contains "key kept" output
-    "[{id: int64 key, name: string, email: string, active: bool}]"
+    "[{id: int64, name: string, email: string, active: bool}] key {id}"
 
 (* The relation holding only order 9, as the REPL prints it. *)
 let pretzel_result =
-  "{id key, user_id, description, amount}[\n  (9, 1, \"Pretzel\", 4)\n]"
+  "{id, user_id, description, amount}[\n  (9, 1, \"Pretzel\", 4)\n] key {id}"
 
 (* The insert prints the row it wrote, and a later read in the same session
    sees it. *)
@@ -868,7 +867,7 @@ let test_insert_has_the_tables_type () =
       ]
   in
   check_contains "the table's type, with its key" output
-    "[{id: int64 key, name: string, email: string, active: bool}]"
+    "[{id: int64, name: string, email: string, active: bool}] key {id}"
 
 let test_insert_of_no_rows_gives_an_empty_relation () =
   let output =
@@ -878,7 +877,7 @@ let test_insert_of_no_rows_gives_an_empty_relation () =
         "users | restrict false | project id | insert into: archive";
       ]
   in
-  check_contains "empty, with the table's type" output "{id: int64 key}[]"
+  check_contains "empty, with the table's type" output "{id: int64}[] key {id}"
 
 let test_a_query_continues_after_an_insert () =
   let output =
@@ -973,7 +972,7 @@ let test_create_from_a_relation_copies_the_rows () =
       [ "{id key, name}[(1, \"Alice\")] | create archive"; "archive" ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
-  check_contains "copied row" output "{id key, name}[\n  (1, \"Alice\")\n]"
+  check_contains "copied row" output "{id, name}[\n  (1, \"Alice\")\n] key {id}"
 
 let test_create_from_a_table_copies_its_rows () =
   let output = run_with_input [ "users | create archive"; "archive" ] in
@@ -1012,14 +1011,14 @@ let test_project_of_one_attribute_spelled_two_ways_reports_error () =
 
 let test_project_renames_with_as () =
   let output = run_with_input [ "users | project id, name as full_name" ] in
-  check_contains "renamed heading" output
-    "{id key, full_name}[\n  (1, \"Alice\")"
+  check_contains "renamed heading" output "{id, full_name}[\n  (1, \"Alice\")"
 
 let test_renaming_the_key_attribute_renames_the_key () =
   let output =
     run_with_input [ "users | project id as user_id, name | type" ]
   in
-  check_contains "renamed key" output "[{user_id: int64 key, name: string}]"
+  check_contains "renamed key" output
+    "[{user_id: int64, name: string}] key {user_id}"
 
 let test_rename_onto_another_attribute_reports_error () =
   let output = run_with_input [ "users | project id, name as id" ] in
@@ -1028,14 +1027,15 @@ let test_rename_onto_another_attribute_reports_error () =
 
 let test_project_keeps_the_key () =
   let output = run_with_input [ "users | project id, name" ] in
-  check_contains "key marked" output "{id key, name}["
+  check_contains "heading" output "{id, name}[";
+  check_contains "key kept" output "] key {id}"
 
 let test_create_from_a_projection_that_keeps_the_key () =
   let output =
     run_with_input [ "users | project id, name | create archive"; "archive" ]
   in
   check_contains "create result" output "{created}[\n  (\"archive\")\n]";
-  check_contains "copied rows" output "{id key, name}[\n  (1, \"Alice\")"
+  check_contains "copied rows" output "{id, name}[\n  (1, \"Alice\")"
 
 let test_create_from_a_projection_without_the_key_reports_error () =
   let output = run_with_input [ "users | project name | create archive" ] in

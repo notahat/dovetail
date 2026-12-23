@@ -36,7 +36,8 @@ let check_contains label output expected =
    order if [is_order_written]. *)
 let check_query ?(is_order_written = true) query ~result =
   let orders_after =
-    if is_order_written then "{id key}[\n  (9)\n]" else "{id: int64 key}[]"
+    if is_order_written then "{id}[\n  (9)\n] key {id}"
+    else "{id: int64}[] key {id}"
   in
   Alcotest.(check string)
     query
@@ -46,28 +47,28 @@ let check_query ?(is_order_written = true) query ~result =
 let test_restrict_after_an_insert () =
   check_query
     (insert_order ^ " | restrict amount = 4 | project id")
-    ~result:"{id key}[\n  (9)\n]"
+    ~result:"{id}[\n  (9)\n] key {id}"
 
 (* A restrict on the key is a key lookup over a table. Over an insert it has to
    filter the rows written, not look the key up in the table. *)
 let test_restrict_on_the_key_after_an_insert () =
   check_query
     (insert_order ^ " | restrict id = 9 | project id")
-    ~result:"{id key}[\n  (9)\n]";
+    ~result:"{id}[\n  (9)\n] key {id}";
   check_query
     (insert_order ^ " | restrict id = 1 | project id")
-    ~result:"{id: int64 key}[]"
+    ~result:"{id: int64}[] key {id}"
 
 let test_restrict_that_keeps_nothing_still_inserts () =
   check_query
     (insert_order ^ " | project id | restrict false")
-    ~result:"{id: int64 key}[]"
+    ~result:"{id: int64}[] key {id}"
 
 (* [type] reports what a query would yield without running it. *)
 let test_type_does_not_insert () =
   check_query
     (insert_order ^ " | project id | type")
-    ~result:"[{id: int64 key}]" ~is_order_written:false
+    ~result:"[{id: int64}] key {id}" ~is_order_written:false
 
 (* One query for each side of each physical join, with the operator's name to
    check that the query still gets that join. *)
@@ -152,11 +153,11 @@ let test_insert_beside_an_empty_relation_still_inserts () =
 let test_an_insert_feeds_another () =
   check_query
     (insert_order ^ " | project id | insert into: receipts")
-    ~result:"{id key}[\n  (9)\n]";
+    ~result:"{id}[\n  (9)\n] key {id}";
   check_contains "the second table has the row"
     (run_queries
        [ insert_order ^ " | project id | insert into: receipts"; "receipts" ])
-    "\n\n> {id key}[\n  (9)\n]"
+    "\n\n> {id}[\n  (9)\n] key {id}"
 
 let test_a_failed_second_insert_undoes_the_first () =
   check_query

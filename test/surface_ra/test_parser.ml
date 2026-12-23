@@ -919,6 +919,18 @@ let test_rejects_a_key_after_a_row () =
   check_rejects_with "after a row type" "a row type can't have a key"
     "{id: int64} key {id}"
 
+let test_rejects_a_key_on_a_querys_result () =
+  let message = "only a relation literal or type can be given a key" in
+  check_rejects_with "after a table" message "authors key {id}";
+  check_rejects_with "after an argument" message
+    "authors | project name key {name}";
+  check_rejects_with "after a stage's parentheses" message
+    "authors | project(name) key {name}";
+  check_rejects_with "after a stage with no arguments" message
+    "authors | type key {name}";
+  check_rejects_with "after a call" message "cross(users, orders) key {id}";
+  check_rejects_with "after a group" message "(authors) key {id}"
+
 let test_rejects_a_key_in_a_row_type () =
   check_rejects_with "key in row type" "a row type can't have a key"
     "{id: int64 key}"
@@ -1299,6 +1311,8 @@ let () =
             test_rejects_a_key_with_no_braces;
           Alcotest.test_case "rejects a key after a row" `Quick
             test_rejects_a_key_after_a_row;
+          Alcotest.test_case "rejects a key on a query's result" `Quick
+            test_rejects_a_key_on_a_querys_result;
           Alcotest.test_case "rejects a key in a row type" `Quick
             test_rejects_a_key_in_a_row_type;
           Alcotest.test_case "reports a value in a row type" `Quick

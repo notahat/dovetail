@@ -40,7 +40,10 @@ let insert_two = "{name}[(\"Ursula\"), (\"Terry\")] | insert into: authors"
 let test_generates_a_key_for_each_row () =
   check_last [ insert_two ]
     ~result:
-      "{id key, name}[\n  (<uuid 1>, \"Ursula\"),\n  (<uuid 2>, \"Terry\")\n]"
+      "{id, name}[\n\
+      \  (<uuid 1>, \"Ursula\"),\n\
+      \  (<uuid 2>, \"Terry\")\n\
+       ] key {id}"
 
 let test_generates_version_7_uuids_in_order () =
   match run_queries [ insert_two; insert_two ] with
@@ -63,12 +66,14 @@ let test_returns_the_keys_it_stored () =
 let test_generates_a_key_for_a_row () =
   check_last
     [ "{name: \"Ursula\"} | insert into: authors" ]
-    ~result:"{id key, name}[\n  (<uuid 1>, \"Ursula\")\n]"
+    ~result:"{id, name}[\n  (<uuid 1>, \"Ursula\")\n] key {id}"
 
 let test_uses_a_key_that_is_given () =
   Alcotest.(check (list string))
     "Terry's own key"
-    [ Printf.sprintf "> {id key, name}[\n  (%s, \"Terry\")\n]\n\n> " terry ]
+    [
+      Printf.sprintf "> {id, name}[\n  (%s, \"Terry\")\n] key {id}\n\n> " terry;
+    ]
     (run_queries
        [
          Printf.sprintf "{id: %s, name: \"Terry\"} | insert into: authors" terry;
@@ -103,7 +108,7 @@ let test_a_generated_key_can_be_used_by_the_next_insert () =
        ]"
 
 let test_type_does_not_show_the_setting () =
-  check_last [ "authors | type" ] ~result:"[{id: uuid key, name: string}]"
+  check_last [ "authors | type" ] ~result:"[{id: uuid, name: string}] key {id}"
 
 let test_a_table_generates_nothing_unless_asked () =
   check_last
@@ -116,7 +121,7 @@ let test_an_attribute_that_is_not_the_key_can_be_generated () =
       "[{id: int64 key, token: uuid}] | create sessions, generate: token";
       "{id: 1} | insert into: sessions";
     ]
-    ~result:"{id key, token}[\n  (1, <uuid 1>)\n]"
+    ~result:"{id, token}[\n  (1, <uuid 1>)\n] key {id}"
 
 let test_a_table_created_with_rows_can_generate_keys () =
   check_last
@@ -125,7 +130,7 @@ let test_a_table_created_with_rows_can_generate_keys () =
         "{id key, name}[(%s, \"Terry\")] | create people, generate: id" terry;
       "{name: \"Ursula\"} | insert into: people";
     ]
-    ~result:"{id key, name}[\n  (<uuid 1>, \"Ursula\")\n]"
+    ~result:"{id, name}[\n  (<uuid 1>, \"Ursula\")\n] key {id}"
 
 let test_rejects_generating_an_unknown_attribute () =
   check_last

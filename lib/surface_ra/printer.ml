@@ -30,33 +30,35 @@ let attribute_name row_kind (attribute : Row.attribute) =
 let in_braces entries = "{" ^ String.concat ", " entries ^ "}"
 
 (* The attributes of [row_kind] in braces, each with its type when
-   [is_typed], and marked [key] when [key] refers to it. This is the
-   heading of a relation literal, or with types and no key, a row type.
+   [is_typed]. This is the heading of a relation literal or, with types, a
+   row type.
+
    An optional attribute always has its type, since a relation literal
    otherwise takes each type from its rows' values, which say a value may be
-   missing only when one is, and give no type when every value is.
-
-   TODO(composite-key): every attribute of a composite key is marked, which
-   reads as several keys. The design has no syntax for a composite key. *)
-let heading ~is_typed ~key row_kind =
+   missing only when one is, and give no type when every value is. *)
+let heading ~is_typed row_kind =
   let entry (attribute : Row.attribute) =
     let name = attribute_name row_kind attribute in
-    let typed =
-      match attribute.kind with
-      | Optional _ -> name ^ ": " ^ Scalar.kind_to_string attribute.kind
-      | _ when is_typed -> name ^ ": " ^ Scalar.kind_to_string attribute.kind
-      | _ -> name
-    in
-    if List.mem (Row.reference_of_attribute attribute) key then typed ^ " key"
-    else typed
+    match attribute.kind with
+    | Optional _ -> name ^ ": " ^ Scalar.kind_to_string attribute.kind
+    | _ when is_typed -> name ^ ": " ^ Scalar.kind_to_string attribute.kind
+    | _ -> name
   in
   in_braces (List.map entry row_kind)
 
-let relation_type_literal (kind : Relation.kind) =
-  let key = Relation.key_references kind in
-  "[" ^ heading ~is_typed:true ~key kind.row_kind ^ "]"
+(* What follows the closing bracket of a relation of [kind]: its key, as in
+   [ key {id}], or nothing if it has none. *)
+let key_suffix (kind : Relation.kind) =
+  match Relation.key_attributes kind with
+  | [] -> ""
+  | key_attributes ->
+      let key_name (_, attribute) = attribute_name kind.row_kind attribute in
+      " key " ^ in_braces (List.map key_name key_attributes)
 
-let row_type_literal row_kind = heading ~is_typed:true ~key:[] row_kind
+let relation_type_literal (kind : Relation.kind) =
+  "[" ^ heading ~is_typed:true kind.row_kind ^ "]" ^ key_suffix kind
+
+let row_type_literal row_kind = heading ~is_typed:true row_kind
 
 (* [row] as a row literal, naming each value's attribute. *)
 let row_literal (row : Row.t) =
@@ -94,18 +96,17 @@ let positional_row_lines ~column_count rows =
 (* [relation] as a positional relation literal, one row per line. An empty
    relation has no rows to show its types, so its heading gives them. *)
 let relation_literal (relation : _ Relation.t) =
-  let key = Relation.key_references relation.kind in
   let row_kind = relation.kind.row_kind in
   match List.of_seq relation.value with
-  | [] -> heading ~is_typed:true ~key row_kind ^ "[]"
+  | [] -> heading ~is_typed:true row_kind ^ "[]" ^ key_suffix relation.kind
   | rows ->
       let row_lines =
         positional_row_lines ~column_count:(List.length row_kind) rows
       in
-      heading ~is_typed:false ~key row_kind
+      heading ~is_typed:false row_kind
       ^ "[\n"
       ^ String.concat ",\n" row_lines
-      ^ "\n]"
+      ^ "\n]" ^ key_suffix relation.kind
 
 let format formatter (term : _ Term.t) =
   let text =

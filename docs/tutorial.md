@@ -61,11 +61,11 @@ several rows at once:
 
 ```
 > {id, name}[(1, "Ursula K. Le Guin"), (2, "Terry Pratchett"), (3, "Octavia E. Butler")] | insert into: authors
-{id key, name}[
+{id, name}[
   (1, "Ursula K. Le Guin"),
   (2, "Terry Pratchett"),
   (3, "Octavia E. Butler")
-]
+] key {id}
 ```
 
 `insert` gives back the rows it added, with the table's type. The
@@ -79,11 +79,11 @@ Naming a table on its own reads every row:
 
 ```
 > authors
-{id key, name}[
+{id, name}[
   (1, "Ursula K. Le Guin"),
   (2, "Terry Pratchett"),
   (3, "Octavia E. Butler")
-]
+] key {id}
 ```
 
 The result is printed in the same syntax you'd use to write it, so you could
@@ -113,13 +113,13 @@ still open, or a line ends with `|` or `,`, Dovetail keeps reading, showing a
 ..   (4, 2, "Going Postal",         2004),
 ..   (5, 3, "Kindred",              1979)
 .. ] | insert into: books
-{id key, author_id, title, year}[
+{id, author_id, title, year}[
   (1, 1, "A Wizard of Earthsea", 1968),
   (2, 1, "The Dispossessed",     1974),
   (3, 2, "Mort",                 1987),
   (4, 2, "Going Postal",         2004),
   (5, 3, "Kindred",              1979)
-]
+] key {id}
 ```
 
 ## Filter and pick attributes
@@ -152,7 +152,7 @@ any rows:
 
 ```
 > books | type
-[{id: int64 key, author_id: int64, title: string, year: int64}]
+[{id: int64, author_id: int64, title: string, year: int64}] key {id}
 ```
 
 That's the same relation type you created the table with.
@@ -208,7 +208,7 @@ Because one row has `none`, Dovetail gives `series` the type `string?`:
 
 ```
 > book_series | type
-[{id: int64 key, series: string?}]
+[{id: int64, series: string?}] key {id}
 ```
 
 An attribute without the `?` always has a value, so you never have to wonder
@@ -218,9 +218,9 @@ whether `title` might be missing.
 
 ```
 > book_series | restrict series = none
-{id key, series: string?}[
+{id, series: string?}[
   (5, none)
-]
+] key {id}
 ```
 
 Every condition is true or false. A missing series isn't `"Discworld"`, so
@@ -228,11 +228,11 @@ it's kept here, which isn't what SQL's `NULL` would do:
 
 ```
 > book_series | restrict series <> "Discworld"
-{id key, series: string?}[
+{id, series: string?}[
   (1, "Earthsea"),
   (2, "Hainish"),
   (5, none)
-]
+] key {id}
 ```
 
 The same goes for joins: joining on two optional attributes pairs a row whose
@@ -249,12 +249,12 @@ error: restrict: ordering operator `<` is not defined for string?; give a defaul
 
 ```
 > book_series | restrict series ?? "" < "F"
-{id key, series: string?}[
+{id, series: string?}[
   (1, "Earthsea"),
   (3, "Discworld"),
   (4, "Discworld"),
   (5, none)
-]
+] key {id}
 ```
 
 The default is only used for the comparison: `restrict` keeps rows as they
@@ -282,10 +282,10 @@ That's handy when one new row belongs to another, like a book and its author:
 ..     (7, "Ancillary Sword",   2014)
 ..   ] |
 ..   insert into: books
-{id key, author_id, title, year}[
+{id, author_id, title, year}[
   (6, 4, "Ancillary Justice", 2013),
   (7, 4, "Ancillary Sword",   2014)
-]
+] key {id}
 ```
 
 The first `insert` adds the author and passes the new row on. `project` keeps
@@ -313,10 +313,10 @@ Now leave `id` out when you insert, and each row gets a new one:
 
 ```
 > {name}[("Ada"), ("Grace")] | insert into: members
-{id key, name}[
+{id, name}[
   (01a27386-f4f2-7000-9e1d-cee4974cce22, "Ada"),
   (01a27386-f4f2-7001-bdff-4e5714f4829f, "Grace")
-]
+] key {id}
 ```
 
 Yours will be different: a UUID is a long number that's made up on the spot,
@@ -342,10 +342,10 @@ Here's a table of loans, and a new member who borrows two books straight away:
 ..   project id as member_id |
 ..   cross {book_id}[(3), (5)] |
 ..   insert into: loans
-{book_id key, member_id}[
+{book_id, member_id}[
   (3, 01a27387-0c5e-7000-a1f4-3b9d27e6c810),
   (5, 01a27387-0c5e-7000-a1f4-3b9d27e6c810)
-]
+] key {book_id}
 ```
 
 Both loans have Edsger's new `id`, though the query never mentions it. Join on
