@@ -1820,37 +1820,6 @@ let test_relation_literal_with_distinct_keys_passes () =
       Alcotest.failf "expected no errors, got %s"
         (String.concat "; " (List.map Typecheck.render errors))
 
-let test_relation_literal_with_an_unknown_key_attribute_reports_structured_error
-    () =
-  let plan : Logical.t =
-    Relation_literal
-      {
-        kind =
-          {
-            row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-            refinements = [ Key [ row_attribute_reference "bogus" ] ];
-          };
-        rows = [ [ Scalar.Int64 1L ] ];
-      }
-  in
-  let expected : Typecheck.error list =
-    [ Relation_literal_unknown_key_attribute { attribute_name = "bogus" } ]
-  in
-  match Typecheck.typecheck ~schema:empty_schema plan with
-  | Ok _ ->
-      Alcotest.fail "expected a Relation_literal_unknown_key_attribute error"
-  | Error errors ->
-      Alcotest.(check error_list_testable)
-        "structured unknown key attribute" expected errors
-
-let test_relation_literal_unknown_key_attribute_renders_the_attribute () =
-  let error : Typecheck.error =
-    Relation_literal_unknown_key_attribute { attribute_name = "bogus" }
-  in
-  Alcotest.(check string)
-    "rendered unknown key attribute"
-    "relation literal: unknown key attribute \"bogus\"" (Typecheck.render error)
-
 let test_requalify_over_scalar_input_reports_structured_error () =
   (* An [Expression] sits at the scalar rung. [Requalify] only makes sense
      on a relation or row input. *)
@@ -2817,9 +2786,7 @@ let widgets_kind : Relation.kind =
   }
 
 let test_create_table_empty_with_no_attributes_reports_structured_error () =
-  let kind : Relation.kind =
-    { row_kind = []; refinements = [ Key [ row_attribute_reference "id" ] ] }
-  in
+  let kind : Relation.kind = { row_kind = []; refinements = [] } in
   let plan : Logical.t =
     Create_table
       {
@@ -2829,7 +2796,10 @@ let test_create_table_empty_with_no_attributes_reports_structured_error () =
       }
   in
   let expected : Typecheck.error list =
-    [ Create_table_no_attributes { table_name = "widgets" } ]
+    [
+      Create_table_no_attributes { table_name = "widgets" };
+      Create_table_no_key { table_name = "widgets" };
+    ]
   in
   match Typecheck.typecheck ~schema:empty_schema plan with
   | Ok _ -> Alcotest.fail "expected a Create_table_no_attributes error"
@@ -2919,89 +2889,6 @@ let test_create_table_empty_key_empty_renders_with_create_table_prefix () =
   Alcotest.(check string)
     "rendered no key"
     "create: \"widgets\": the type has no key; mark one attribute `key`"
-    (Typecheck.render error)
-
-let test_create_table_empty_with_unknown_key_attribute_reports_structured_error
-    () =
-  let kind : Relation.kind =
-    {
-      row_kind = [ { name = "id"; kind = Int64; qualifier = None } ];
-      refinements = [ Key [ row_attribute_reference "missing" ] ];
-    }
-  in
-  let plan : Logical.t =
-    Create_table
-      {
-        generated_attribute = None;
-        table_name = "widgets";
-        source = Relation_type_literal kind;
-      }
-  in
-  let expected : Typecheck.error list =
-    [
-      Create_table_unknown_key_attribute
-        { table_name = "widgets"; attribute_name = "missing" };
-    ]
-  in
-  match Typecheck.typecheck ~schema:empty_schema plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_unknown_key_attribute error"
-  | Error errors ->
-      Alcotest.(check error_list_testable)
-        "structured unknown key attribute" expected errors
-
-let test_create_table_empty_key_unknown_attribute_renders_with_create_table_prefix
-    () =
-  let error : Typecheck.error =
-    Create_table_unknown_key_attribute
-      { table_name = "widgets"; attribute_name = "missing" }
-  in
-  Alcotest.(check string)
-    "rendered unknown key attribute"
-    "create: \"widgets\": unknown key attribute \"missing\""
-    (Typecheck.render error)
-
-let test_create_table_empty_with_duplicate_key_attribute_reports_structured_error
-    () =
-  let kind : Relation.kind =
-    {
-      row_kind =
-        [
-          { name = "id"; kind = Int64; qualifier = None };
-          { name = "name"; kind = String; qualifier = None };
-        ];
-      refinements =
-        [ Key [ row_attribute_reference "id"; row_attribute_reference "id" ] ];
-    }
-  in
-  let plan : Logical.t =
-    Create_table
-      {
-        generated_attribute = None;
-        table_name = "widgets";
-        source = Relation_type_literal kind;
-      }
-  in
-  let expected : Typecheck.error list =
-    [
-      Create_table_repeated_key_attribute
-        { table_name = "widgets"; attribute_name = "id" };
-    ]
-  in
-  match Typecheck.typecheck ~schema:empty_schema plan with
-  | Ok _ -> Alcotest.fail "expected a Create_table_repeated_key_attribute error"
-  | Error errors ->
-      Alcotest.(check error_list_testable)
-        "structured duplicate key attribute" expected errors
-
-let test_create_table_empty_key_duplicate_attribute_renders_with_create_table_prefix
-    () =
-  let error : Typecheck.error =
-    Create_table_repeated_key_attribute
-      { table_name = "widgets"; attribute_name = "id" }
-  in
-  Alcotest.(check string)
-    "rendered duplicate key attribute"
-    "create: \"widgets\": key attribute \"id\" appears twice"
     (Typecheck.render error)
 
 let typecheck_create_errors (kind : Relation.kind) =
@@ -3656,12 +3543,6 @@ let () =
             test_relation_literal_repeated_key_renders_the_key;
           Alcotest.test_case "distinct key values pass" `Quick
             test_relation_literal_with_distinct_keys_passes;
-          Alcotest.test_case
-            "an unknown key attribute produces a structured error" `Quick
-            test_relation_literal_with_an_unknown_key_attribute_reports_structured_error;
-          Alcotest.test_case
-            "an unknown key attribute error renders the attribute" `Quick
-            test_relation_literal_unknown_key_attribute_renders_the_attribute;
         ] );
       ( "operator-shape preconditions",
         [
@@ -3760,18 +3641,6 @@ let () =
             test_create_table_empty_with_empty_key_reports_structured_error;
           Alcotest.test_case "empty key renders with Create table prefix" `Quick
             test_create_table_empty_key_empty_renders_with_create_table_prefix;
-          Alcotest.test_case "unknown key attribute produces a structured error"
-            `Quick
-            test_create_table_empty_with_unknown_key_attribute_reports_structured_error;
-          Alcotest.test_case
-            "unknown key attribute renders with Create table prefix" `Quick
-            test_create_table_empty_key_unknown_attribute_renders_with_create_table_prefix;
-          Alcotest.test_case
-            "duplicate key attribute produces a structured error" `Quick
-            test_create_table_empty_with_duplicate_key_attribute_reports_structured_error;
-          Alcotest.test_case
-            "duplicate key attribute renders with Create table prefix" `Quick
-            test_create_table_empty_key_duplicate_attribute_renders_with_create_table_prefix;
           Alcotest.test_case "composite key produces a structured error" `Quick
             test_create_table_with_a_composite_key_reports_it;
           Alcotest.test_case "composite key renders its attributes" `Quick

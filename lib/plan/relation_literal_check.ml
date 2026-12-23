@@ -45,39 +45,21 @@ let check_cells ~(kind : Relation.kind) ~(rows : Scalar.value list list) :
        (fun row_index row -> check_row ~row_index ~row_kind:kind.row_kind row)
        rows)
 
-(* Errors in a [Relation_literal]'s key: each key attribute that isn't a
-   declared attribute, or else one error per key value that more than one row
-   has, in order of first repeat. A literal with no key has no key errors.
-
-   Precondition: every row has one value per declared attribute, as Lower
-   guarantees. *)
+(* One error per key value that more than one row of a [Relation_literal] has,
+   in order of first repeat. A literal with no key has no key errors. *)
 let check_key ~(kind : Relation.kind) ~(rows : Scalar.value list list) :
     Typecheck_error.t list =
-  let references = List.map Row.reference_of_attribute kind.row_kind in
-  let key_references = Relation.key_references kind in
-  let unknown_key_references =
-    List.filter
-      (fun reference -> not (List.mem reference references))
-      key_references
-  in
-  let key_of row =
-    let attribute_values = List.combine references row in
-    List.map
-      (fun reference -> (reference, List.assoc reference attribute_values))
-      key_references
-  in
-  match (key_references, unknown_key_references) with
-  | [], _ -> []
-  | _, [] ->
-      let repeated_keys =
-        Repeats.remove (Repeats.find (List.map key_of rows))
+  match Relation.key_attributes kind with
+  | [] -> []
+  | key_attributes ->
+      let key_of row =
+        List.map
+          (fun (position, attribute) ->
+            (Row.reference_of_attribute attribute, List.nth row position))
+          key_attributes
       in
-      List.map (fun key -> Relation_literal_repeated_key { key }) repeated_keys
-  | _, unknown ->
       List.map
-        (fun reference ->
-          Relation_literal_unknown_key_attribute
-            { attribute_name = Row.attribute_reference_to_string reference })
-        unknown
+        (fun key -> Relation_literal_repeated_key { key })
+        (Repeats.remove (Repeats.find (List.map key_of rows)))
 
 let check ~kind ~rows = check_cells ~kind ~rows @ check_key ~kind ~rows

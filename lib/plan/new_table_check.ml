@@ -2,57 +2,44 @@ open Dovetail_core
 open Typecheck_error
 
 (* Check that storage can key a table of [kind]: by a single [Int64] or
-   [Uuid] attribute, which can't be optional.
-   A key attribute named twice counts once, since that is reported as a
-   duplicate. An unknown key attribute is reported elsewhere, so its kind isn't
-   checked here. *)
+   [Uuid] attribute, which can't be optional. *)
 let check_key_storable ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
-  let references = Repeats.remove (Relation.key_references kind) in
-  match references with
-  | [] -> []
-  | [ reference ] -> (
-      match
-        List.find_opt
-          (fun attribute -> Row.reference_of_attribute attribute = reference)
-          kind.row_kind
-      with
-      | None | Some { kind = Int64 | Uuid; _ } -> []
-      | Some ({ kind = Optional _; _ } as attribute) ->
-          [
-            Create_table_optional_key
-              {
-                table_name;
-                attribute_name = Row.attribute_reference_to_string reference;
-                kind = attribute.kind;
-              };
-          ]
-      | Some attribute ->
-          [
-            Create_table_unsupported_key_kind
-              {
-                table_name;
-                attribute_name = Row.attribute_reference_to_string reference;
-                kind = attribute.kind;
-              };
-          ])
-  | references ->
+  match List.map snd (Relation.key_attributes kind) with
+  | [] | [ { kind = Int64 | Uuid; _ } ] -> []
+  | [ ({ kind = Optional _; _ } as attribute) ] ->
+      [
+        Create_table_optional_key
+          {
+            table_name;
+            attribute_name = Row.attribute_name_to_string attribute;
+            kind = attribute.kind;
+          };
+      ]
+  | [ ({ kind = String | Bool; _ } as attribute) ] ->
+      [
+        Create_table_unsupported_key_kind
+          {
+            table_name;
+            attribute_name = Row.attribute_name_to_string attribute;
+            kind = attribute.kind;
+          };
+      ]
+  | attributes ->
       (* TODO(composite-key): accept a composite key once storage can hold
          one. *)
       [
         Create_table_composite_key
           {
             table_name;
-            attribute_names =
-              List.map Row.attribute_reference_to_string references;
+            attribute_names = List.map Row.attribute_name_to_string attributes;
           };
       ]
 
 (* Errors in the kind of a new table, as [check] lists them. *)
 let check_kind ~table_name (kind : Relation.kind) : Typecheck_error.t list =
-  let references = List.map Row.reference_of_attribute kind.row_kind in
   let no_attributes_errors =
-    if references = [] then [ Create_table_no_attributes { table_name } ]
+    if kind.row_kind = [] then [ Create_table_no_attributes { table_name } ]
     else []
   in
   let repeated_attribute_errors =
@@ -61,40 +48,12 @@ let check_kind ~table_name (kind : Relation.kind) : Typecheck_error.t list =
         Create_table_repeated_attribute { table_name; attribute_name })
       (Row.repeated_bare_names kind.row_kind)
   in
-  let key_references = Relation.key_references kind in
   let no_key_errors =
-    if key_references = [] then [ Create_table_no_key { table_name } ] else []
-  in
-  (* Skip the key-membership check when the attribute list is empty: every key
-     attribute would trivially be "unknown", which is just noise atop the
-     no-attributes error. *)
-  let key_unknown_errors =
-    if references = [] then []
-    else
-      List.filter_map
-        (fun reference ->
-          if List.mem reference references then None
-          else
-            Some
-              (Create_table_unknown_key_attribute
-                 {
-                   table_name;
-                   attribute_name = Row.attribute_reference_to_string reference;
-                 }))
-        key_references
-  in
-  let key_duplicate_errors =
-    List.map
-      (fun reference ->
-        Create_table_repeated_key_attribute
-          {
-            table_name;
-            attribute_name = Row.attribute_reference_to_string reference;
-          })
-      (Repeats.find key_references)
+    if Relation.key_references kind = [] then
+      [ Create_table_no_key { table_name } ]
+    else []
   in
   no_attributes_errors @ repeated_attribute_errors @ no_key_errors
-  @ key_unknown_errors @ key_duplicate_errors
   @ check_key_storable ~table_name kind
 
 (* Check that the attribute a new table is to generate, if any, is one of

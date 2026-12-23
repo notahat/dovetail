@@ -251,10 +251,6 @@ type t =
           always names a real declared attribute. Renders as
           [relation literal: row <row_index>: attribute "<attribute_name>"
            expects <expected>, got <actual>]. *)
-  | Relation_literal_unknown_key_attribute of { attribute_name : string }
-      (** A [Relation_literal]'s declared key names [attribute_name], which
-          isn't one of its declared attributes. Renders as
-          [relation literal: unknown key attribute "<attribute_name>"]. *)
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
@@ -319,23 +315,6 @@ type t =
           Renders as
           [create: "<table_name>": key "<attribute_name>" is <kind>; a stored
            key can't be optional]. *)
-  | Create_table_unknown_key_attribute of {
-      table_name : string;
-      attribute_name : string;
-    }
-      (** The new table's key refinement names an attribute that does not appear
-          in its attribute list. [attribute_name] is the offending name. One
-          error per unknown attribute, in key order. Renders as
-          [create: "<table_name>": unknown key attribute "<attribute_name>"]. *)
-  | Create_table_repeated_key_attribute of {
-      table_name : string;
-      attribute_name : string;
-    }
-      (** The new table's key refinement names the same attribute twice.
-          [attribute_name] is the duplicated name. One error per duplicate
-          occurrence beyond the first. Renders as
-          [create: "<table_name>": key attribute "<attribute_name>" appears
-           twice]. *)
   | Create_table_unknown_generated_attribute of {
       table_name : string;
       attribute_name : string;

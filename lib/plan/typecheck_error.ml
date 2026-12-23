@@ -90,7 +90,6 @@ type t =
       expected : Scalar.kind;
       actual : Scalar.kind;
     }
-  | Relation_literal_unknown_key_attribute of { attribute_name : string }
   | Relation_literal_repeated_key of {
       key : (Row.attribute_reference * Scalar.value) list;
     }
@@ -114,14 +113,6 @@ type t =
       table_name : string;
       attribute_name : string;
       kind : Scalar.kind;
-    }
-  | Create_table_unknown_key_attribute of {
-      table_name : string;
-      attribute_name : string;
-    }
-  | Create_table_repeated_key_attribute of {
-      table_name : string;
-      attribute_name : string;
     }
   | Create_table_unknown_generated_attribute of {
       table_name : string;
@@ -349,8 +340,6 @@ let render = function
         row_index attribute_name
         (Scalar.kind_to_string expected)
         (Scalar.kind_to_string actual)
-  | Relation_literal_unknown_key_attribute { attribute_name } ->
-      Printf.sprintf "relation literal: unknown key attribute %S" attribute_name
   | Relation_literal_repeated_key { key } ->
       let describe_key_reference (reference, value) =
         Row.attribute_reference_to_string reference
@@ -385,12 +374,6 @@ let render = function
       Printf.sprintf "create: %S: key %S is %s; a stored key can't be optional"
         table_name attribute_name
         (Scalar.kind_to_string kind)
-  | Create_table_unknown_key_attribute { table_name; attribute_name } ->
-      Printf.sprintf "create: %S: unknown key attribute %S" table_name
-        attribute_name
-  | Create_table_repeated_key_attribute { table_name; attribute_name } ->
-      Printf.sprintf "create: %S: key attribute %S appears twice" table_name
-        attribute_name
   | Create_table_unknown_generated_attribute { table_name; attribute_name } ->
       Printf.sprintf "create: %S: unknown attribute %S to generate" table_name
         attribute_name
