@@ -1,8 +1,8 @@
 open Dovetail_core
 open Continuation_syntax
 
-(* The zero-based position of [join_reference] in [row_kind]. [Plan.Translate]
-   emits a hash join only when each join attribute is one of its own side's, so
+(* The zero-based position of [join_reference] in [row_kind]. [Plan.Join_choice]
+   builds a hash join only when each join attribute is one of its own side's, so
    the attribute is always found. *)
 let resolve_join_position row_kind join_reference =
   match Row.find_attribute row_kind join_reference with

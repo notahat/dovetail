@@ -54,9 +54,10 @@ let filtered table_name name : Physical.t =
 
 (* The kind of join chosen for [left] and [right] on [predicate], with the table
    that rows are looked up in, if there is one. *)
-let choose ~left ~right predicate =
+let choose ?(is_in_subquery = false) ~left ~right predicate =
   match
-    Join_choice.choose ~find_table_kind ~find_row_count ~left ~right predicate
+    Join_choice.choose ~find_table_kind ~find_row_count ~is_in_subquery ~left
+      ~right predicate
   with
   | Some (Key_lookup_join { inner_table_name; _ }, _) ->
       "look up in " ^ inner_table_name
@@ -65,8 +66,10 @@ let choose ~left ~right predicate =
       "hash join, building right"
   | Some _ | None -> "something else"
 
-let check_choice ~left ~right predicate expected =
-  Alcotest.(check string) "join" expected (choose ~left ~right predicate)
+let check_choice ?is_in_subquery ~left ~right predicate expected =
+  Alcotest.(check string)
+    "join" expected
+    (choose ?is_in_subquery ~left ~right predicate)
 
 let test_few_rows_are_looked_up () =
   check_choice ~left:(scan "small") ~right:(scan "medium")
@@ -131,6 +134,16 @@ let test_rows_are_looked_up_in_a_side_with_a_range () =
     (equate ("few_thousand", "other") ("medium", "id"))
     "look up in medium"
 
+let test_a_join_in_a_subquery_looks_rows_up () =
+  check_choice ~is_in_subquery:true ~left:(scan "large") ~right:(scan "medium")
+    (equate ("large", "other") ("medium", "id"))
+    "look up in medium"
+
+let test_a_join_in_a_subquery_with_no_key_uses_a_hash_join () =
+  check_choice ~is_in_subquery:true ~left:(scan "large") ~right:(scan "medium")
+    (equate ("large", "other") ("medium", "other"))
+    "hash join, building right"
+
 let () =
   Alcotest.run "join_choice"
     [
@@ -152,5 +165,9 @@ let () =
             test_the_side_with_a_range_is_read;
           Alcotest.test_case "rows are looked up in a side with a range" `Quick
             test_rows_are_looked_up_in_a_side_with_a_range;
+          Alcotest.test_case "a join in a subquery looks rows up" `Quick
+            test_a_join_in_a_subquery_looks_rows_up;
+          Alcotest.test_case "a join in a subquery with no key uses a hash join"
+            `Quick test_a_join_in_a_subquery_with_no_key_uses_a_hash_join;
         ] );
     ]

@@ -58,8 +58,8 @@ preference decides. A join with no equality is still a nested loop.
 
 - **A whole table:** exact, because LMDB keeps count.
 - **A lookup by the whole key:** one row.
-- **A filter:** one row in ten for each condition joined by `and`, whatever the
-  condition is. It's a guess, and deliberately a low one.
+- **A filter:** one row in a hundred for each `=` joined by `and`, and one in ten
+  for any other condition. They're guesses, and deliberately low ones.
 - **A range scan:** a third of the table read, however many limits it has. The
   rows given follow the same guess as a filter.
 - **A hash join:** as many rows as its larger side, before any filter above it.
@@ -74,9 +74,9 @@ win. For the second, reading a range of `b` beats reading all of `a`.
 
 ## The decisions
 
-1. **One guess for every condition**, not one for `=` and another for `<`.
-   Databases commonly use different guesses, but with no statistics they'd only
-   look more precise.
+1. **A lower guess for `=` than for other conditions.** The first design had one
+   guess for both, but the review found that it read all of a table to join it to
+   one order's lines.
 2. **No statistics.** Nothing is kept about the values in a table, only how many
    rows it has.
 3. **Nothing new to see**, apart from `--show-physical` showing different joins. It
@@ -160,4 +160,55 @@ in a new order.
 
 Then the review and retrospective, as the process describes.
 
+## Findings from the review
+
+A subagent read the slice, and compared 3,000 random queries in the old and new
+binaries. No query gave wrong rows, but some got much slower. All of these were
+reproduced.
+
+1. **A hash join uses the first equality written**, even when a later one is on a
+   key. Joining 100,000 orders to customers on `country` and then `customer_id`
+   pairs up 400 million rows: 25 seconds, up from 0.2. **Fix now:** use an equality
+   on either side's key if there is one, since that gives each row at most one
+   match.
+2. **A join in a subquery can lose its early stop.** `exists` and `in` stop at the
+   first match, and can run once per row, but a hash join reads a whole side before
+   it gives a row. One query went from 2 ms to 670 ms. **Fix now:** in a subquery,
+   look rows up whenever that's possible.
+3. **Fetching one order's lines and joining them to products reads every
+   product.** 1.6 ms became 15 ms. One in ten is much too high a guess for an
+   equality. **Fix now:** guess that an equality keeps one row in a hundred, and any
+   other condition one in ten.
+4. **`only` can now fail where it didn't.** A lookup join never evaluates its
+   inner's filter when there are no rows to look up, but a hash join does. So
+   whether a failing `only` is reached depends on how the join runs. **Rough edge.**
+5. **The build side can be the bigger one**, when a filter keeps more than guessed:
+   103 ms, up from 71. **No change**, except that `join_choice.mli` should say
+   "likely to have fewer rows".
+6. **Four comments in `execution` still say `Translate` builds the joins.**
+   **Fix now.**
+7. **`translate.mli` and `prepare.mli` don't say what happens if
+   `find_row_count` doesn't know a table.** **Fix now.**
+8. **`row_estimate.mli` doesn't say what it leaves out**: the pairs a join
+   considers, and that it assumes every row will be read. **Fix now.**
+9. **A large relation literal is slow to load**, and doubling its rows takes four
+   times as long: 1.3 s for 10,000 and 20 s for 40,000. It's older than this slice.
+   **No change:** it's already in `docs/rough-edges.md`.
+
+Pete's answer to the weakest-part question: the guesses. A better planner would
+keep better statistics.
+
 ## Notes for the retrospective
+
+- The timings behind the rule covered one join at a time, with one equality, and
+  read every row. The three slowdowns were all outside that: a second equality, a
+  subquery that stops early, and a very selective condition. The random queries
+  compared rows but not work, so they couldn't see any of them.
+- Bet 3 named the right risk, a range that matches very few rows, but took it to be
+  rare. It's the ordinary "one order's lines" query.
+- Pete: do we need to build some benchmarks, given how much timing this slice took?
+  Two kinds of check came up. Counting the work a query does is exact and quick, so
+  it can run as a test. Timing is needed to settle what the counts should mean, such
+  as whether a lookup costs the same as a row read, but it varies from run to run.
+  The comparison that would have caught all three slowdowns was of work, between
+  the old and new binaries, over random joins on tables of different sizes.

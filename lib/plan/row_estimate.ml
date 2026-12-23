@@ -6,21 +6,38 @@ type t = { rows_read : float; rows_given : float }
    conditions limit the range. *)
 let read_by_range = 1. /. 3.
 
-(* The fraction of rows that meet [condition_count] conditions. *)
-let kept_by condition_count = 0.1 ** float_of_int condition_count
+(* The fraction of rows that meet an equality, and that meet any other
+   condition. *)
+let kept_by_equality = 0.01
+let kept_by_other_condition = 0.1
+
+(* The fraction of rows that meet [equality_count] equalities and
+   [other_count] other conditions. *)
+let kept_by ~equality_count ~other_count =
+  (kept_by_equality ** float_of_int equality_count)
+  *. (kept_by_other_condition ** float_of_int other_count)
 
 (* The fraction of rows that meet [predicate]. *)
 let kept_by_predicate predicate =
-  kept_by (List.length (Expression.flatten_conjunction predicate))
+  let is_equality = function
+    | Expression.Compare { operator = Equal; _ } -> true
+    | _ -> false
+  in
+  let equalities, others =
+    List.partition is_equality (Expression.flatten_conjunction predicate)
+  in
+  kept_by ~equality_count:(List.length equalities)
+    ~other_count:(List.length others)
 
-let count_range_conditions ({ equalities; limits } : Attribute_range.t) =
+(* The fraction of rows that are in [range]. *)
+let kept_by_range ({ equalities; limits } : Attribute_range.t) =
   let limit_count =
     match limits with
     | None -> 0
     | Some { lower; upper; _ } ->
         List.length (Option.to_list lower) + List.length (Option.to_list upper)
   in
-  List.length equalities + limit_count
+  kept_by ~equality_count:(List.length equalities) ~other_count:limit_count
 
 let count_table_rows ~find_row_count table_name =
   match find_row_count table_name with
@@ -39,7 +56,7 @@ let rec of_plan ~find_row_count (plan : Physical.t) =
       let row_count = count_table_rows ~find_row_count table_name in
       {
         rows_read = row_count *. read_by_range;
-        rows_given = row_count *. kept_by (count_range_conditions range);
+        rows_given = row_count *. kept_by_range range;
       }
   | Key_lookup _ -> { rows_read = 1.; rows_given = 1. }
   | Filter { input; predicate } ->

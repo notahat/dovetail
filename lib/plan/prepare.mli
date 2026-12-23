@@ -21,5 +21,6 @@ val prepare :
     doesn't exist. The schema doesn't hold the counts, because it describes the
     database's shape and not its contents. Returns the typecheck errors, in the
     order {!Typecheck.typecheck} gives them, when [logical] doesn't typecheck.
-    Translate's [Invalid_argument] can't happen here, since [schema] gives the
-    kind of every table a plan that typechecked against it names. *)
+    Translate's [Invalid_argument] can't happen here, since [schema] and
+    [find_row_count] both know every table that a plan names once it has
+    typechecked against [schema]. *)

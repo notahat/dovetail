@@ -56,7 +56,10 @@ val translate :
     attributes, needs the kinds of the tables involved, so [translate] then
     raises [Invalid_argument] as {!Physical.relation_kind_of} does.
 
-    [find_row_count] gives how many rows a table has, for {!Join_choice}.
+    [find_row_count] gives how many rows a table has, for {!Join_choice}. If it
+    doesn't know a table that one of a join's sides reads, and the join's
+    condition has an equality between two attributes, [translate] raises
+    [Invalid_argument].
 
     Moving the parts of [pred] that use only one input down onto that input is
     {!Simplify}'s job. *)

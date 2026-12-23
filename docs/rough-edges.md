@@ -100,6 +100,10 @@ it says otherwise. Remove an entry when it's fixed.
 - A long relation literal with a key is slow to check, since `Repeats` compares
   every pair of rows: 8,000 rows take 0.75 seconds, and twice as many take four
   times as long. Without a key, 100,000 rows take half a second.
+- Whether a failing `only` is reached can depend on how a join runs. With `only`
+  in a filter on one side, a key lookup join runs it only once there's a row to
+  look up, but a hash join always does. So the same query can give no rows with
+  one, and "expected one row, got 0" with the other.
 - A table name that's too long for LMDB gives LMDB's own error,
   `MDB_BAD_VALSIZE`, rather than one that names the table.
 

@@ -4,27 +4,35 @@ open Dovetail_core
    that returns [None]. *)
 let ( let* ) = Option.bind
 
-(* The row kind of [plan]'s rows, worked out only when forced. *)
-let lazy_row_kind ~find_table_kind plan =
-  lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind
+(* The kind of [plan]'s relation, worked out only when forced. *)
+let lazy_kind ~find_table_kind plan =
+  lazy (Physical.relation_kind_of ~find_table_kind plan)
 
-(* True if [reference] names one of the attributes of a join side whose rows
-   have [row_kind]. A qualified name for an enclosing row isn't one, and
-   neither is an attribute of the join's other side. Forcing [row_kind] raises
+(* True if [reference] names one of the attributes of a join side of kind
+   [kind]. A qualified name for an enclosing row isn't one, and neither is an
+   attribute of the join's other side. Forcing [kind] raises
    [Invalid_argument] as [Physical.relation_kind_of] does if [find_table_kind]
    doesn't know a table the side reads. *)
-let has_attribute row_kind reference =
-  Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
+let has_attribute kind reference =
+  let ({ row_kind; _ } : Relation.kind) = Lazy.force kind in
+  Result.is_ok (Row.find_attribute row_kind reference)
+
+(* True if [reference], which names an attribute of a join side of kind [kind],
+   is the whole of that side's key. *)
+let is_whole_key kind (reference : Row.attribute_reference) =
+  match Relation.key_references (Lazy.force kind) with
+  | [ key_reference ] -> key_reference.name = reference.name
+  | _ -> false
 
 (* Recognise [conjunct] as an equality between an attribute of the left side,
-   whose rows have [left_row_kind], and an attribute of the right side, whose
-   rows have [right_row_kind], written either way round. Returns the left
-   side's attribute, then the right side's.
+   of kind [left_kind], and an attribute of the right side, of kind
+   [right_kind], written either way round. Returns the left side's attribute,
+   then the right side's.
 
-   Asking the row kinds, rather than comparing qualifiers, means a bare name
-   works too. Typecheck has rejected a bare name that both sides have. *)
-let try_join_equality ~left_row_kind ~right_row_kind
-    (conjunct : Logical.t Expression.t) =
+   Asking the kinds, rather than comparing qualifiers, means a bare name works
+   too. Typecheck has rejected a bare name that both sides have. *)
+let try_join_equality ~left_kind ~right_kind (conjunct : Logical.t Expression.t)
+    =
   match conjunct with
   | Compare
       {
@@ -32,11 +40,9 @@ let try_join_equality ~left_row_kind ~right_row_kind
         operator = Equal;
         right = Attribute_reference second;
       } ->
-      if
-        has_attribute left_row_kind first && has_attribute right_row_kind second
-      then Some (first, second)
-      else if
-        has_attribute left_row_kind second && has_attribute right_row_kind first
+      if has_attribute left_kind first && has_attribute right_kind second then
+        Some (first, second)
+      else if has_attribute left_kind second && has_attribute right_kind first
       then Some (second, first)
       else None
   | _ -> None
@@ -120,14 +126,26 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
   in
   Some (join, residual_conjuncts)
 
-(* A hash join of [left] and [right] on the first of [conjuncts] that
+(* A hash join of [left] and [right] on one of [conjuncts] that
    [try_join_equality] recognises, with the conjuncts that are left to check.
+   Uses the first one on either side's whole key, so that each row of the other
+   side has at most one match. If there isn't one, uses the first of any.
    Builds the side that's likely to give fewer rows, or the right if they give
    the same number. Returns [None] if [try_join_equality] recognises none. *)
-let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left
-    ~right conjuncts =
+let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
+    ~right_kind ~left ~right conjuncts =
+  let try_key_equality conjunct =
+    let* left_reference, right_reference = try_join_equality conjunct in
+    if
+      is_whole_key left_kind left_reference
+      || is_whole_key right_kind right_reference
+    then Some (left_reference, right_reference)
+    else None
+  in
   let* (left_join_reference, right_join_reference), residual_conjuncts =
-    Expression.find_first_conjunct try_join_equality conjuncts
+    match Expression.find_first_conjunct try_key_equality conjuncts with
+    | Some matched -> Some matched
+    | None -> Expression.find_first_conjunct try_join_equality conjuncts
   in
   let left = Key_access.use_key_range ~find_table_kind left in
   let right = Key_access.use_key_range ~find_table_kind right in
@@ -151,28 +169,33 @@ let choose_fewer_rows_read ~find_row_count first second =
   in
   if count_rows_read second < count_rows_read first then second else first
 
-let choose ~find_table_kind ~find_row_count ~left ~right predicate =
+let choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
+    predicate =
   let conjuncts = Expression.flatten_conjunction predicate in
-  let try_join_equality =
-    try_join_equality
-      ~left_row_kind:(lazy_row_kind ~find_table_kind left)
-      ~right_row_kind:(lazy_row_kind ~find_table_kind right)
-  in
+  let left_kind = lazy_kind ~find_table_kind left in
+  let right_kind = lazy_kind ~find_table_kind right in
+  let try_join_equality = try_join_equality ~left_kind ~right_kind in
   let try_key_lookup_join =
     try_key_lookup_join ~find_table_kind ~try_join_equality
   in
-  (* The first join wins a tie. Lookups come first, because wrongly looking rows
-     up costs less than wrongly reading a whole table. *)
-  let joins =
+  let key_lookup_joins =
     List.filter_map Fun.id
       [
         try_key_lookup_join ~outer:left ~inner:right ~inner_position:`Right
           conjuncts;
         try_key_lookup_join ~outer:right ~inner:left ~inner_position:`Left
           conjuncts;
-        try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left
-          ~right conjuncts;
       ]
+  in
+  let hash_join =
+    try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
+      ~right_kind ~left ~right conjuncts
+  in
+  (* The first join wins a tie. Lookups come first, because wrongly looking rows
+     up costs less than wrongly reading a whole table. *)
+  let joins =
+    if is_in_subquery && key_lookup_joins <> [] then key_lookup_joins
+    else key_lookup_joins @ Option.to_list hash_join
   in
   match joins with
   | [] -> None

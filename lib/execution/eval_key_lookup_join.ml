@@ -4,7 +4,7 @@ module Plan = Dovetail_plan
 open Continuation_syntax
 
 (* The zero-based position of [outer_key_reference] in an outer row.
-   [Plan.Translate] emits this join only when the attribute resolves in the
+   [Plan.Join_choice] builds this join only when the attribute resolves in the
    outer row kind, so it is always found. *)
 let resolve_outer_key_position outer_row_kind outer_key_reference =
   match Row.find_attribute outer_row_kind outer_key_reference with

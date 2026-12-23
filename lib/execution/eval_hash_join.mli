@@ -39,5 +39,5 @@ val evaluate :
     {!Scalar.value} describes.
 
     Pre: [left_join_reference] names exactly one attribute of [left]'s rows, and
-    [right_join_reference] one of [right]'s, as {!Plan.Translate} ensures when
+    [right_join_reference] one of [right]'s, as {!Plan.Join_choice} ensures when
     it builds the join. A reference that doesn't fails with [assert false]. *)

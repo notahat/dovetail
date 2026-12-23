@@ -36,6 +36,6 @@ val evaluate :
     [inner_position] orders the combined attributes: [`Left] inner-first,
     [`Right] outer-first. [outer_key_reference] must resolve to an attribute of
     [outer]'s rows of the same kind as the inner table's key, or that kind made
-    optional, and that key must be a single attribute. [Plan.Translate] and
+    optional, and that key must be a single attribute. [Plan.Join_choice] and
     [Plan.Typecheck] guarantee both. An outer row whose value there is [none]
     matches nothing, since a key is never missing, so it is dropped. *)

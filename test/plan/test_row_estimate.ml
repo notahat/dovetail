@@ -31,14 +31,14 @@ let test_a_key_lookup_gives_one_row () =
     (Key_lookup { table_name = "large"; key = [ ("id", Int64 1L) ] })
     ~rows_read:1. ~rows_given:1.
 
-let test_each_condition_keeps_a_tenth () =
+let test_conditions_keep_some_of_the_rows () =
   check_estimate
     (Filter
        {
          input = scan "large";
-         predicate = And (compare_id Greater 1L, compare_id Less 9L);
+         predicate = And (compare_id Equal 1L, compare_id Less 9L);
        })
-    ~rows_read:100_000. ~rows_given:1_000.
+    ~rows_read:100_000. ~rows_given:100.
 
 let test_a_range_reads_a_third_of_the_table () =
   check_estimate
@@ -57,7 +57,7 @@ let test_a_range_reads_a_third_of_the_table () =
                  };
            };
        })
-    ~rows_read:33_333.333 ~rows_given:100.
+    ~rows_read:33_333.333 ~rows_given:10.
 
 let join_reference name : Row.attribute_reference = { qualifier = None; name }
 
@@ -107,8 +107,8 @@ let () =
             test_a_full_scan_is_exact;
           Alcotest.test_case "a key lookup gives one row" `Quick
             test_a_key_lookup_gives_one_row;
-          Alcotest.test_case "each condition keeps a tenth" `Quick
-            test_each_condition_keeps_a_tenth;
+          Alcotest.test_case "conditions keep some of the rows" `Quick
+            test_conditions_keep_some_of_the_rows;
           Alcotest.test_case "a range reads a third of the table" `Quick
             test_a_range_reads_a_third_of_the_table;
           Alcotest.test_case "a hash join reads both sides" `Quick

@@ -10,6 +10,7 @@
   test_keys_as_a_set
   test_keys_of_several_attributes
   test_key_ranges
+  test_join_work
   test_dovetail
   test_documentation
   test_doctest)

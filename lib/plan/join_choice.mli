@@ -6,7 +6,9 @@
 
     - a [Key_lookup_join] looks up each row of one side, the outer, in the
       other, the inner, by the inner's key;
-    - a [Hash_join] reads both sides, holding the one with fewer rows in memory.
+    - a [Hash_join] reads both sides, holding the one likely to have fewer rows
+      in memory. It matches on a side's key if it can, because then each row has
+      at most one match.
 
     A join with no such equality is {!Translate}'s to run, as a
     [Nested_loop_join].
@@ -15,6 +17,11 @@
     reads the fewest rows, counting each row looked up as one read. Lookups win
     a tie. The estimate can be wrong, but every join gives the same rows, though
     perhaps in a different order.
+
+    In a subquery, it looks rows up by key whenever it can, whatever the
+    estimate. A subquery often stops at the first row it finds, and can run once
+    for every row of the query around it. A key lookup join gives its first row
+    straight away, but a hash join has to read a whole side first.
 
     The sides are read through their keys where they can be, as {!Key_access}
     describes, but only once the join is chosen, so that reading a range of a
@@ -25,14 +32,16 @@ open Dovetail_core
 val choose :
   find_table_kind:(string -> Relation.kind option) ->
   find_row_count:(string -> int option) ->
+  is_in_subquery:bool ->
   left:Physical.t ->
   right:Physical.t ->
   Logical.t Expression.t ->
   (Physical.t * Logical.t Expression.t list) option
-(** [choose ~find_table_kind ~find_row_count ~left ~right predicate] is a join
-    of [left] and [right] on one of the conjuncts of [predicate], with the other
-    conjuncts, which the caller must still check against the joined rows.
-    Returns [None] if no conjunct equates an attribute of each side.
+(** [choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
+     predicate] is a join of [left] and [right] on one of the conjuncts of
+    [predicate], with the other conjuncts, which the caller must still check
+    against the joined rows. Returns [None] if no conjunct equates an attribute
+    of each side.
 
     [left] and [right] must be translated, but not yet reading a range of a key.
     The join's rows have the left side's attributes first, whichever side is
