@@ -30,7 +30,7 @@ let expect_physical_plan label expected result =
 let test_translates_a_valid_plan () =
   expect_physical_plan "a scan becomes a full scan"
     (Full_scan { table_name = "users" })
-    (Prepare.prepare ~schema users)
+    (Prepare.prepare ~schema ~find_row_count:find_equal_row_count users)
 
 let test_reads_table_kinds_from_the_catalog () =
   let id_is_one =
@@ -41,13 +41,13 @@ let test_reads_table_kinds_from_the_catalog () =
   in
   expect_physical_plan "a key equality becomes a key lookup"
     (Key_lookup { table_name = "users"; key = [ ("id", Int64 1L) ] })
-    (Prepare.prepare ~schema
+    (Prepare.prepare ~schema ~find_row_count:find_equal_row_count
        (Restrict
           { input = users; predicate = id_is_one; written_as = "restrict" }))
 
 let test_returns_the_typecheck_errors_for_an_invalid_plan () =
   match
-    Prepare.prepare ~schema
+    Prepare.prepare ~schema ~find_row_count:find_equal_row_count
       (Scan { table_name = "missing"; written_as = "scan" })
   with
   | Ok _ -> Alcotest.fail "expected typecheck errors"

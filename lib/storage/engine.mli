@@ -97,6 +97,10 @@ val delete : map -> [ `Read | `Write ] transaction -> key:string -> unit
     [Invalid_argument] if [key] is not bound: a caller deletes a key it knows is
     there. Must be called inside a read-write transaction. *)
 
+val count_keys : map -> [> `Read ] transaction -> int
+(** [count_keys map transaction] returns how many keys [map] holds. LMDB keeps
+    the count, so this doesn't read the keys. *)
+
 val with_iter_seq :
   ?start:string ->
   ?stop:string ->

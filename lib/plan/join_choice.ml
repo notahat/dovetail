@@ -223,7 +223,7 @@ let rewrite_hash_join ~find_table_kind ~left ~right ~predicate =
 (* A key lookup join comes first because it doesn't read its inner table at all,
    and without table sizes there's no telling when a hash join would do less
    work. *)
-let choose ~find_table_kind ~left ~right predicate =
+let choose ~find_table_kind ~find_row_count:_ ~left ~right predicate =
   match rewrite_key_lookup_join ~find_table_kind ~left ~right ~predicate with
   | Some join -> Some join
   | None -> rewrite_hash_join ~find_table_kind ~left ~right ~predicate

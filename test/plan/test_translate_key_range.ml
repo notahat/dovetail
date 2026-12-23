@@ -47,7 +47,7 @@ let compare_attribute ?qualifier name operator value : _ Expression.t =
 let check_restrict ?(input = loans) description conjuncts expected =
   let predicate = Option.get (Expression.build_conjunction conjuncts) in
   Alcotest.check physical_testable description expected
-    (Translate.translate ~find_table_kind
+    (Translate.translate ~find_table_kind ~find_row_count:find_equal_row_count
        (Restrict { input; predicate; written_as = "restrict" }))
 
 let scan range : Physical.t = Key_range_scan { table_name = "loans"; range }

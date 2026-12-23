@@ -20,9 +20,12 @@
 open Dovetail_core
 
 val translate :
-  find_table_kind:(string -> Relation.kind option) -> Logical.t -> Physical.t
-(** [translate ~find_table_kind plan] rewrites [plan] into an equivalent
-    physical plan.
+  find_table_kind:(string -> Relation.kind option) ->
+  find_row_count:(string -> int option) ->
+  Logical.t ->
+  Physical.t
+(** [translate ~find_table_kind ~find_row_count plan] rewrites [plan] into an
+    equivalent physical plan.
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
@@ -52,6 +55,8 @@ val translate :
     references, or a join whose condition has an equality between two
     attributes, needs the kinds of the tables involved, so [translate] then
     raises [Invalid_argument] as {!Physical.relation_kind_of} does.
+
+    [find_row_count] gives how many rows a table has, for {!Join_choice}.
 
     Moving the parts of [pred] that use only one input down onto that input is
     {!Simplify}'s job. *)

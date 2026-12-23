@@ -206,8 +206,13 @@ let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
 let find_no_table_kind : string -> Relation.kind option =
  fun _table_name -> None
 
+let find_equal_row_count _table_name = Some 100
+
 let find_stored_table_kind environment transaction table_name =
   Storage.Table.find_kind environment transaction ~table_name
+
+let find_stored_row_count environment transaction table_name =
+  Storage.Table.find_row_count environment transaction ~table_name
 
 (* Parse and lower [query] with the RA surface, failing the running
    test on a parse error. *)
@@ -221,7 +226,11 @@ let lower_query query =
    rejects the plan. *)
 let prepare_or_fail environment transaction logical =
   let schema = Storage.Table.catalog_schema environment transaction in
-  match Plan.Prepare.prepare ~schema logical with
+  match
+    Plan.Prepare.prepare ~schema
+      ~find_row_count:(find_stored_row_count environment transaction)
+      logical
+  with
   | Ok physical -> physical
   | Error errors ->
       failwith (String.concat "\n" (List.map Plan.Typecheck.render errors))

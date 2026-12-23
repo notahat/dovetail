@@ -68,6 +68,16 @@ val find_kind :
     reads only the catalog, for a caller that needs a table's shape but not its
     rows. *)
 
+val find_row_count :
+  Engine.environment ->
+  [> `Read ] Engine.transaction ->
+  table_name:string ->
+  int option
+(** [find_row_count environment transaction ~table_name] returns how many rows
+    the table named [table_name] has, or [None] when the catalog has no such
+    table. It reads a count that LMDB keeps, not the rows, so it takes the same
+    short time for a table of any size. *)
+
 val list_names :
   Engine.environment -> [> `Read ] Engine.transaction -> string list
 (** [list_names environment transaction] returns the name of every table, in

@@ -225,6 +225,11 @@ val find_no_table_kind : string -> Relation.kind option
     never fire, and [Translate.translate] raises [Failure] on a subquery with
     outer references or a join whose condition equates two attributes. *)
 
+val find_equal_row_count : string -> int option
+(** A row count lookup that gives every table the same number of rows, whatever
+    its name. Use in [Translate]-level unit tests that aren't about how many
+    rows a table has. *)
+
 val find_stored_table_kind :
   Storage.Engine.environment ->
   [> `Read ] Storage.Engine.transaction ->
@@ -233,6 +238,14 @@ val find_stored_table_kind :
 (** [find_stored_table_kind environment transaction] returns a table-kind lookup
     bound to [environment] and [transaction], so that [Translate] sees the real
     fixture tables' kinds. *)
+
+val find_stored_row_count :
+  Storage.Engine.environment ->
+  [> `Read ] Storage.Engine.transaction ->
+  string ->
+  int option
+(** [find_stored_row_count environment transaction] is
+    {!find_stored_table_kind}, but looks up how many rows a table has. *)
 
 val with_query_result : string -> (Row.value list -> 'a) -> 'a
 (** [with_query_result query check_rows] runs [query] through the full parse /

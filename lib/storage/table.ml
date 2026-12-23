@@ -63,6 +63,10 @@ let find_kind environment transaction ~table_name =
   read_catalog_entry environment transaction ~table_name
   |> Option.map (fun (declaration : Table_declaration.t) -> declaration.kind)
 
+let find_row_count environment transaction ~table_name =
+  find environment transaction ~table_name
+  |> Option.map (fun table -> Engine.count_keys table.rows transaction)
+
 let list_names environment transaction =
   read_catalog_entries environment transaction |> List.map fst
 

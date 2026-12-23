@@ -357,6 +357,35 @@ let test_find_kind_returns_none_for_an_unknown_table () =
         "no such table" None
         (Table.find_kind environment transaction ~table_name:"never-created"))
 
+let test_find_row_count_counts_the_rows_stored () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check (option int))
+        "users"
+        (Some (List.length expected_users_rows))
+        (Table.find_row_count environment transaction ~table_name:"users"))
+
+let test_find_row_count_includes_rows_from_its_own_transaction () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_write_transaction environment (fun transaction ->
+      let users = find_users environment transaction in
+      let row : Row.value =
+        [| Int64 99L; String "New"; String "new@example.com"; Bool true |]
+      in
+      ignore (Table.insert users transaction row);
+      Alcotest.(check (option int))
+        "users"
+        (Some (List.length expected_users_rows + 1))
+        (Table.find_row_count environment transaction ~table_name:"users"))
+
+let test_find_row_count_returns_none_for_an_unknown_table () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      Alcotest.(check (option int))
+        "no such table" None
+        (Table.find_row_count environment transaction
+           ~table_name:"never-created"))
+
 (* Every range whose first attributes equal the start of one of [keys], with
    every combination of limits taken from [limit_values], a list of values for
    each attribute. *)
@@ -537,6 +566,15 @@ let () =
             test_find_kind_returns_the_kind_find_would;
           Alcotest.test_case "returns None for an unknown table" `Quick
             test_find_kind_returns_none_for_an_unknown_table;
+        ] );
+      ( "find_row_count",
+        [
+          Alcotest.test_case "counts the rows stored" `Quick
+            test_find_row_count_counts_the_rows_stored;
+          Alcotest.test_case "includes rows from its own transaction" `Quick
+            test_find_row_count_includes_rows_from_its_own_transaction;
+          Alcotest.test_case "returns None for an unknown table" `Quick
+            test_find_row_count_returns_none_for_an_unknown_table;
         ] );
       ( "with_rows",
         [

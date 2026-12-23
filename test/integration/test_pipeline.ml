@@ -780,7 +780,11 @@ let render_query_against_fixture query =
       in
       let logical = Surface_ra.Lower.lower ast in
       let find_table_kind = find_stored_table_kind environment transaction in
-      let physical = Plan.Translate.translate ~find_table_kind logical in
+      let physical =
+        Plan.Translate.translate ~find_table_kind
+          ~find_row_count:(find_stored_row_count environment transaction)
+          logical
+      in
       with_captured_formatter @@ fun formatter ->
       Execution.Eval.eval_read environment transaction physical (fun term ->
           format_term formatter term))

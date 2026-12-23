@@ -11,7 +11,8 @@ module Storage = Dovetail_storage
 let test_scan_lowers_to_full_scan () =
   let logical = Logical.Scan { table_name = "users"; written_as = "scan" } in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Scan -> Full_scan"
@@ -27,7 +28,10 @@ let test_pipeline_yields_fixture_rows () =
         Logical.Scan { table_name = "users"; written_as = "scan" }
       in
       let find_table_kind = find_stored_table_kind environment transaction in
-      let physical = Translate.translate ~find_table_kind logical in
+      let physical =
+        Translate.translate ~find_table_kind
+          ~find_row_count:find_equal_row_count logical
+      in
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
@@ -57,7 +61,8 @@ let test_restrict_translates_to_filter () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Restrict -> Filter wrapping Full_scan"
@@ -82,7 +87,10 @@ let test_restrict_pipeline_yields_filtered_rows () =
           }
       in
       let find_table_kind = find_stored_table_kind environment transaction in
-      let physical = Translate.translate ~find_table_kind logical in
+      let physical =
+        Translate.translate ~find_table_kind
+          ~find_row_count:find_equal_row_count logical
+      in
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
@@ -101,7 +109,8 @@ let test_project_translates_to_physical_project () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Project -> Project wrapping Full_scan"
@@ -126,7 +135,10 @@ let test_project_pipeline_yields_projected_rows () =
           }
       in
       let find_table_kind = find_stored_table_kind environment transaction in
-      let physical = Translate.translate ~find_table_kind logical in
+      let physical =
+        Translate.translate ~find_table_kind
+          ~find_row_count:find_equal_row_count logical
+      in
       Execution.Eval.eval_read environment transaction physical
         (expect_relation (fun relation ->
              let rows = List.of_seq relation.value in
@@ -152,7 +164,8 @@ let test_cross_product_translates_to_physical_cross_product () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Cross_product -> Physical.Cross_product wrapping Full_scans"
@@ -190,7 +203,8 @@ let test_restrict_over_cross_product_translates_to_nested_loop_join () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Restrict(Cross_product(...), pred) -> Nested_loop_join(..., pred)"
@@ -212,7 +226,8 @@ let test_standalone_restrict_does_not_trigger_join_rewrite () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Restrict over a non-Cross_product input still becomes Filter"
@@ -239,7 +254,8 @@ let test_relation_literal_translates_through () =
       { kind; rows = [ [ Scalar.Int64 7L; Scalar.String "Pretzel" ] ] }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Relation_literal -> Physical.Relation_literal with same payload"
@@ -252,7 +268,8 @@ let test_expression_translates_its_subqueries () =
     Expression (Only (Scan { table_name = "users"; written_as = "scan" }))
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "the subquery's scan becomes a full scan"
@@ -269,7 +286,8 @@ let test_row_literal_translates_through () =
   in
   let logical : Logical.t = Row_literal { attribute_values } in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Row_literal -> Physical.Row_literal with same attribute_values"
@@ -285,7 +303,8 @@ let test_requalify_translates_through () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Requalify translates to Physical.Requalify with the input \
@@ -307,7 +326,8 @@ let users_kind_no_qualifier : Relation.kind =
 let test_drop_table_translates_through () =
   let logical : Logical.t = Drop_table { table_name = "users" } in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Drop_table -> Physical.Drop_table"
@@ -324,15 +344,17 @@ let test_type_literals_translate_through () =
   Alcotest.(check physical_testable)
     "relation type" (Physical.Relation_type_literal relation_kind)
     (Translate.translate ~find_table_kind:find_no_table_kind
+       ~find_row_count:find_equal_row_count
        (Relation_type_literal relation_kind));
   Alcotest.(check physical_testable)
     "row type" (Physical.Row_type_literal row_kind)
     (Translate.translate ~find_table_kind:find_no_table_kind
-       (Row_type_literal row_kind))
+       ~find_row_count:find_equal_row_count (Row_type_literal row_kind))
 
 let test_tables_translates_through () =
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind Tables
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count Tables
   in
   Alcotest.(check physical_testable)
     "Logical.Tables -> Physical.Tables" Physical.Tables physical
@@ -347,7 +369,8 @@ let test_create_table_from_a_type_translates_through () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Create_table from a type -> Physical.Create_table, same type"
@@ -369,7 +392,8 @@ let test_create_table_recurses_into_source () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Logical.Create_table translates source via translate_relation"
@@ -391,7 +415,8 @@ let test_standalone_cross_product_does_not_trigger_join_rewrite () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind logical
+    Translate.translate ~find_table_kind:find_no_table_kind
+      ~find_row_count:find_equal_row_count logical
   in
   Alcotest.(check physical_testable)
     "Cross_product without an enclosing Restrict stays as Cross_product"
@@ -439,7 +464,8 @@ let test_project_expands_every_attribute_of_a_qualifier () =
            Projection.of_references
              (List.map Row.reference_of_attribute orders_kind.row_kind);
        })
-    (Translate.translate ~find_table_kind:orders_catalog logical)
+    (Translate.translate ~find_table_kind:orders_catalog
+       ~find_row_count:find_equal_row_count logical)
 
 (* Build a [Logical.t] that inserts a single-row literal into [table].
    [pairs] gives the attribute/value pairs in the order the test wants written;
@@ -471,7 +497,10 @@ let test_mutation_in_target_order_translates_through () =
           ("amount", Scalar.Int64 9L);
         ]
   in
-  let translated = Translate.translate ~find_table_kind:orders_catalog plan in
+  let translated =
+    Translate.translate ~find_table_kind:orders_catalog
+      ~find_row_count:find_equal_row_count plan
+  in
   let expected_kind : Relation.kind =
     {
       row_kind =
@@ -520,7 +549,10 @@ let test_mutation_in_permuted_order_translates_through () =
           ("id", Scalar.Int64 9L);
         ]
   in
-  let translated = Translate.translate ~find_table_kind:orders_catalog plan in
+  let translated =
+    Translate.translate ~find_table_kind:orders_catalog
+      ~find_row_count:find_equal_row_count plan
+  in
   match translated with
   | Physical.Insert { table_name; source = Relation_literal _ } ->
       Alcotest.(check string)

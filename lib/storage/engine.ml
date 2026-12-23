@@ -62,6 +62,8 @@ let get map transaction ~key =
   | value -> Some value
   | exception Lmdb.Not_found -> None
 
+let count_keys map transaction = (Lmdb.Map.stat ~txn:transaction map).entries
+
 (* The lmdb binding raises [Lmdb.Not_found] when the key is absent; that
    becomes a clear [Invalid_argument], as in [drop_map]. *)
 let delete map transaction ~key =

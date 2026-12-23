@@ -29,9 +29,11 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
 
 (* Join [left] and [right], the sides already translated, keeping the pairs that
    [predicate] holds for. [translate_predicate] is as for [filter]. *)
-let translate_join ~translate_predicate ~find_table_kind ~left ~right ~predicate
-    : Physical.t =
-  match Join_choice.choose ~find_table_kind ~left ~right predicate with
+let translate_join ~translate_predicate ~find_table_kind ~find_row_count ~left
+    ~right ~predicate : Physical.t =
+  match
+    Join_choice.choose ~find_table_kind ~find_row_count ~left ~right predicate
+  with
   | Some (join, residual_conjuncts) ->
       filter_by ~translate_predicate ~find_table_kind residual_conjuncts join
   | None ->
@@ -74,49 +76,60 @@ let expand_projection ~find_table_kind input entries : Projection.t =
           Projection.expand (Lazy.force input_row_kind) [ entry ])
     entries
 
-let rec translate ~find_table_kind (plan : Logical.t) : Physical.t =
+let rec translate ~find_table_kind ~find_row_count (plan : Logical.t) :
+    Physical.t =
   Key_access.use_key_range ~find_table_kind
-    (translate_without_key_range ~find_table_kind plan)
+    (translate_without_key_range ~find_table_kind ~find_row_count plan)
 
 (* [plan] translated, but if it's a restrict that could read a range of a table,
    it's left as a [Filter] over the [Full_scan]. A join's sides are translated
    with this, so that it can choose how to use them first. *)
-and translate_without_key_range ~find_table_kind (plan : Logical.t) : Physical.t
-    =
-  let translate_predicate = translate_predicate ~find_table_kind in
+and translate_without_key_range ~find_table_kind ~find_row_count
+    (plan : Logical.t) : Physical.t =
+  let translate_predicate =
+    translate_predicate ~find_table_kind ~find_row_count
+  in
   match plan with
   | Scan { table_name } -> Full_scan { table_name }
   (* A join: must precede the general [Restrict] case below. *)
   | Restrict { input = Cross_product { left; right }; predicate } ->
-      translate_join ~translate_predicate ~find_table_kind
-        ~left:(translate_without_key_range ~find_table_kind left)
-        ~right:(translate_without_key_range ~find_table_kind right)
+      translate_join ~translate_predicate ~find_table_kind ~find_row_count
+        ~left:
+          (translate_without_key_range ~find_table_kind ~find_row_count left)
+        ~right:
+          (translate_without_key_range ~find_table_kind ~find_row_count right)
         ~predicate
   (* Use a key lookup if [input] is a table and [predicate] gives its key;
      otherwise, filter [input]. *)
   | Restrict { input; predicate } -> (
-      let input = translate ~find_table_kind input in
+      let input = translate ~find_table_kind ~find_row_count input in
       match Key_access.use_key_lookup ~find_table_kind input predicate with
       | Some (lookup, residual_conjuncts) ->
           filter_by ~translate_predicate ~find_table_kind residual_conjuncts
             lookup
       | None -> filter ~translate_predicate ~find_table_kind predicate input)
   | Project { input; entries } ->
-      let input = translate ~find_table_kind input in
+      let input = translate ~find_table_kind ~find_row_count input in
       Project
         { input; items = expand_projection ~find_table_kind input entries }
   | Cross_product { left; right } ->
       Cross_product
         {
-          left = translate ~find_table_kind left;
-          right = translate ~find_table_kind right;
+          left = translate ~find_table_kind ~find_row_count left;
+          right = translate ~find_table_kind ~find_row_count right;
         }
   | Relation_literal { kind; rows } -> Relation_literal { kind; rows }
   | Insert { table_name; source } ->
-      Insert { table_name; source = translate ~find_table_kind source }
+      Insert
+        {
+          table_name;
+          source = translate ~find_table_kind ~find_row_count source;
+        }
   | Requalify { input; qualifier } ->
-      Requalify { input = translate ~find_table_kind input; qualifier }
-  | Type_of { input } -> Type_of { input = translate ~find_table_kind input }
+      Requalify
+        { input = translate ~find_table_kind ~find_row_count input; qualifier }
+  | Type_of { input } ->
+      Type_of { input = translate ~find_table_kind ~find_row_count input }
   | Expression expression ->
       (* A whole query that is an expression is read outside any row. *)
       Expression (translate_predicate ~row_kind:(lazy []) expression)
@@ -128,7 +141,7 @@ and translate_without_key_range ~find_table_kind (plan : Logical.t) : Physical.t
       Create_table
         {
           table_name;
-          source = translate ~find_table_kind source;
+          source = translate ~find_table_kind ~find_row_count source;
           generated_attribute;
         }
   | Tables -> Tables
@@ -136,9 +149,9 @@ and translate_without_key_range ~find_table_kind (plan : Logical.t) : Physical.t
 (* [predicate] with its subqueries translated, each marked with how often it
    needs to run when [predicate] is evaluated against rows of kind
    [row_kind]. *)
-and translate_predicate ~find_table_kind ~row_kind predicate =
+and translate_predicate ~find_table_kind ~find_row_count ~row_kind predicate =
   Expression.map_subqueries
     (fun subquery : Physical.subquery ->
-      let plan = translate ~find_table_kind subquery in
+      let plan = translate ~find_table_kind ~find_row_count subquery in
       { plan; runs = subquery_runs ~find_table_kind ~row_kind plan })
     predicate
