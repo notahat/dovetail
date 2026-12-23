@@ -6,7 +6,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* Build an [Key_lookup] over [table] with [key], evaluate it against the
+(* Build a [Key_lookup] over [table] with [key], evaluate it against the
    populated fixture, and return the resulting rows. *)
 let evaluate_key_lookup ~table_name ~key =
   with_temp_directory @@ fun directory ->

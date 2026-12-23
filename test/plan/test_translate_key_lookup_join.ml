@@ -8,7 +8,7 @@
     streaming the other side. The key can be named bare or qualified, and a
     renamed side's key has its new qualifier. The side's own [Restrict] becomes
     the inner predicate, unless it holds a subquery that runs once per row or
-    can become an [Key_lookup], which rule the side out. The join's predicate is
+    can become a [Key_lookup], which rule the side out. The join's predicate is
     flattened into a conjunct list; the first key-equality conjunct is folded
     into the key lookup join, and any remaining conjuncts become a wrapping
     [Filter]. Every other shape (no matching key, any other side, no

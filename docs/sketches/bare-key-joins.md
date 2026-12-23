@@ -65,6 +65,23 @@ table, a filtered one, SQL, and the two cases in bet 1.
 
 Then the review and retrospective, as the process describes.
 
+## Findings from the review
+
+1. **The test for a name from an enclosing row has no join in it.** The behaviour
+   is right, but the test doesn't show it. **Fix now.**
+2. **`names_key` compares a qualifier that can't differ,** since the attribute has
+   already been found on that side. Comparing the name is enough. **Fix now.**
+3. **`translate.mli` doesn't say which tables a key lookup join can look up:** a
+   whole table, with at most a rename and a filter. Nor does it say the key can
+   be bare. **Fix now.**
+4. **Two evaluator overviews don't mention hash joins:** `eval_key_lookup_join.mli`
+   and `eval_nested_loop_join.mli`. Older than this slice. **Fix now**, since
+   each is one sentence.
+5. **An overlong comment line in `translate.ml`, and "an [Key_lookup]" in two test
+   files.** Older than this slice. **Fix now.**
+6. **A join doesn't consider how many rows each side has,** so it uses key lookups
+   even when a hash join would be faster. **Backlog.**
+
 ## Notes for the retrospective
 
 - Bet 2 said no existing test would need to change, and one had to go. It joined

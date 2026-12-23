@@ -6,7 +6,7 @@
     outer sub-plan is evaluated through the [eval_relation] sub-plan evaluator
     handed in by {!Eval}, and the predicate's subqueries through
     [eval_subquery]. Out of scope: joins not keyed on the inner's key — those
-    are [Nested_loop_join]. *)
+    are [Hash_join] or [Nested_loop_join]. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

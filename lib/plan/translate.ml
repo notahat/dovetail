@@ -150,8 +150,9 @@ let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
 
 (* True if [reference] names one of the attributes of a join side whose rows
    have [row_kind]. A qualified name for an enclosing row isn't one, and
-   neither is an attribute of the join's other side. Forcing [row_kind] raises [Invalid_argument] as [Physical.relation_kind_of] does if [find_table_kind] doesn't know a table
-   the side reads. *)
+   neither is an attribute of the join's other side. Forcing [row_kind] raises
+   [Invalid_argument] as [Physical.relation_kind_of] does if [find_table_kind]
+   doesn't know a table the side reads. *)
 let has_attribute row_kind reference =
   Result.is_ok (Row.find_attribute (Lazy.force row_kind) reference)
 
@@ -229,13 +230,11 @@ type key_lookup_join_match = {
   inner_position : [ `Left | `Right ];
 }
 
-(* True if [reference], one of the attributes of [candidate]'s side, is the
-   candidate's key. *)
-let names_key candidate reference =
-  let table_qualifier =
-    Option.value candidate.inner_qualifier ~default:candidate.table_name
-  in
-  attribute_is_key ~table_qualifier ~key_name:candidate.key_name reference
+(* True if [reference] is [candidate]'s key. [reference] must already be known to
+   name an attribute of the candidate's side, so its qualifier, if it has one,
+   is the candidate's. *)
+let names_key candidate (reference : Row.attribute_reference) =
+  reference.name = candidate.key_name
 
 (* Match a single conjunct against the left/right candidates: it matches if
    it's an equality between the sides, and one of its attributes is its side's

@@ -128,14 +128,17 @@ let test_joins_on_a_bare_key () =
   check_plan ~surface:`Sql query ~operator:"Key_lookup_join(inner=countries";
   check_contains ~surface:`Sql query ~expected:" false  | Norway"
 
-(* A bare name that could mean two attributes never reaches the join. *)
-let test_rejects_a_bare_name_with_two_meanings () =
+(* A join can take a bare name to mean the one side that has it, because
+   typecheck rejects a bare name that both sides have, or that only an enclosing
+   row has. *)
+let test_rejects_a_bare_name_that_is_not_from_one_side () =
   check_query "(cities as a) | join (cities as b), on: a.country = city"
     ~result:"error: join: ambiguous: \"a.city\" or \"b.city\"";
-  check_query "cities | restrict exists (countries | restrict code = country)"
+  check_query
+    "cities | restrict exists (countries | join answers, on: code = country)"
     ~result:
-      "error: restrict: unknown attribute \"country\"; qualify it to refer to \
-       an enclosing row"
+      "error: join: unknown attribute \"country\"; qualify it to refer to an \
+       enclosing row"
 
 let test_sql_uses_the_key () =
   let lookup = "SELECT name FROM countries WHERE code = 'nz';" in
@@ -173,8 +176,8 @@ let () =
           Alcotest.test_case "joins on the key" `Quick test_joins_on_the_key;
           Alcotest.test_case "joins on a bare key" `Quick
             test_joins_on_a_bare_key;
-          Alcotest.test_case "rejects a bare name with two meanings" `Quick
-            test_rejects_a_bare_name_with_two_meanings;
+          Alcotest.test_case "rejects a bare name that isn't from one side"
+            `Quick test_rejects_a_bare_name_that_is_not_from_one_side;
           Alcotest.test_case "SQL uses the key" `Quick test_sql_uses_the_key;
           Alcotest.test_case "rejects an optional key" `Quick
             test_rejects_an_optional_key;

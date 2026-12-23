@@ -50,9 +50,11 @@ val translate :
     raises [Invalid_argument] as {!Physical.relation_kind_of} does.
 
     A join is a [Key_lookup_join] if a conjunct of [pred] equates one side's
-    single-attribute key with an attribute of the other side. Otherwise it's a
-    [Hash_join] if a conjunct equates an attribute of each side, and a
-    [Nested_loop_join] if none does. The conjunct a join uses is its join
-    condition; the other conjuncts go in a [Filter] above the join. Moving the
-    parts of [pred] that use only one input down onto that input is
-    {!Simplify}'s job. *)
+    single-attribute key, bare or qualified, with an attribute of the other
+    side. The side with the key must be a [Full_scan], with at most a rename and
+    then a filter over it, and the filter can't have a subquery that runs
+    [Once_per_row]. Otherwise the join is a [Hash_join] if a conjunct equates an
+    attribute of each side, and a [Nested_loop_join] if none does. The conjunct
+    a join uses is its join condition; the other conjuncts go in a [Filter]
+    above the join. Moving the parts of [pred] that use only one input down onto
+    that input is {!Simplify}'s job. *)
