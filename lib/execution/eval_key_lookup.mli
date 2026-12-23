@@ -14,7 +14,7 @@ val evaluate :
   'a
 (** [evaluate context ~table_name ~key_values continue] looks up the row of
     [table_name] whose key is [key_values], one value for each key attribute in
-    key order. It adds the lookup to the context's work counts, and hands
+    declared order. It adds the lookup to the context's work counts, and hands
     [continue] a [Term.Relation_value] whose [value] seq has one element (the
     row) or zero (no row at that key). The seq is a plain OCaml seq, not a live
     cursor, so it stays valid after [continue] returns. *)

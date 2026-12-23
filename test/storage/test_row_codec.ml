@@ -39,9 +39,6 @@ let test_decode_row_round_trips_a_users_row () =
   in
   Alcotest.(check bool) "row matches expected" true (row = expected)
 
-let test_check_key_shape_accepts_a_single_int64_key () =
-  Row_codec.check_key_shape users_kind
-
 (* A kind with a uuid key [id] and one non-key attribute. *)
 let badges_kind : Relation.kind =
   {
@@ -52,9 +49,6 @@ let badges_kind : Relation.kind =
       ];
     refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
-
-let test_check_key_shape_accepts_a_single_uuid_key () =
-  Row_codec.check_key_shape badges_kind
 
 let test_encode_row_round_trips_a_uuid_key () =
   let id =
@@ -72,10 +66,6 @@ let single_attribute_kind kind : Relation.kind =
     row_kind = [ { name = "id"; kind; qualifier = None } ];
     refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
-
-let test_check_key_shape_accepts_string_and_bool_keys () =
-  Row_codec.check_key_shape (single_attribute_kind String);
-  Row_codec.check_key_shape (single_attribute_kind Bool)
 
 let test_encode_row_round_trips_string_and_bool_keys () =
   let check_round_trips description kind (row : Row.value) =
@@ -108,7 +98,7 @@ let all_key_kind kinds : Relation.kind =
       ];
   }
 
-let test_check_key_shape_accepts_several_attributes () =
+let test_check_key_shape_accepts_every_required_type () =
   Row_codec.check_key_shape (all_key_kind [ String; Int64; Bool; Uuid ])
 
 let test_check_key_shape_rejects_an_optional_attribute () =
@@ -234,6 +224,18 @@ let test_encode_row_raises_for_wrong_arity_row () =
         (Row_codec.encode_row users_kind
            [| Scalar.Int64 7L; Scalar.String "Alice" |]))
 
+let test_decode_row_raises_for_bytes_after_the_key () =
+  let key_bytes, value_bytes =
+    Row_codec.encode_row (single_attribute_kind Int64) [| Int64 1L |]
+  in
+  Alcotest.check_raises "an extra byte"
+    (Invalid_argument "Row_codec.decode_row: bytes left over after the key")
+    (fun () ->
+      ignore
+        (Row_codec.decode_row
+           (single_attribute_kind Int64)
+           (key_bytes ^ "a", value_bytes)))
+
 let () =
   Alcotest.run "row_codec"
     [
@@ -241,19 +243,15 @@ let () =
         [
           Alcotest.test_case "reconstructs a row from key and value bytes"
             `Quick test_decode_row_round_trips_a_users_row;
+          Alcotest.test_case "raises for bytes after the key" `Quick
+            test_decode_row_raises_for_bytes_after_the_key;
         ] );
       ( "check_key_shape",
         [
-          Alcotest.test_case "accepts a single int64 key" `Quick
-            test_check_key_shape_accepts_a_single_int64_key;
-          Alcotest.test_case "accepts a single uuid key" `Quick
-            test_check_key_shape_accepts_a_single_uuid_key;
-          Alcotest.test_case "accepts several attributes" `Quick
-            test_check_key_shape_accepts_several_attributes;
+          Alcotest.test_case "accepts attributes of every required type" `Quick
+            test_check_key_shape_accepts_every_required_type;
           Alcotest.test_case "rejects no key" `Quick
             test_check_key_shape_rejects_no_key;
-          Alcotest.test_case "accepts string and bool keys" `Quick
-            test_check_key_shape_accepts_string_and_bool_keys;
           Alcotest.test_case "rejects an optional attribute" `Quick
             test_check_key_shape_rejects_an_optional_attribute;
         ] );

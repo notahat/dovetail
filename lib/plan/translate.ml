@@ -71,8 +71,8 @@ let lazy_row_kind ~find_table_kind plan =
   lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind
 
 (* A full scan of a table whose rows can be looked up by key: the table, its
-   new qualifier if it's renamed, and the names of the key's attributes, in key
-   order. There's always at least one. *)
+   new qualifier if it's renamed, and the names of the key's attributes, in
+   declared order. There's always at least one. *)
 type keyed_scan = {
   table_name : string;
   new_qualifier : string option;
@@ -236,6 +236,9 @@ let inner_candidate ~find_table_kind (side : Physical.t) =
           inner_qualifier = new_qualifier;
           inner_predicate;
         }
+  (* TODO(composite-key-join): look rows up by a key of several attributes, which
+     takes an equality for each one. Such a join is a [Hash_join] for now. The
+     common joins are to a table whose key is one attribute. *)
   | _ -> None
 
 (* [candidate], unless a predicate filters it. *)

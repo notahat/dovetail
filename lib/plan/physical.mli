@@ -81,9 +81,9 @@ type t =
       (** [Key_lookup_join { outer; inner_table_name; inner_qualifier;
            inner_predicate; outer_key_reference; inner_position }] streams
           [outer] and probes [inner_table_name]'s storage subDB once per outer
-          row by the value at [outer_key_reference], joining on the inner's key.
-          Per-row cost is O(log |inner|) rather than the O(|inner|) of a plain
-          nested-loop join.
+          row by the value at [outer_key_reference], joining on the inner's key,
+          which must be a single attribute. Per-row cost is O(log |inner|)
+          rather than the O(|inner|) of a plain nested-loop join.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
           inner's attributes, as [Requalify] does, both in the join's result and
@@ -122,7 +122,7 @@ type t =
           key.
 
           [key] pairs the name of each of the key's attributes with its value,
-          in key order. Each value is of its attribute's kind, because
+          in declared order. Each value is of its attribute's kind, because
           {!Typecheck} makes the two sides of the predicate's equality agree. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every

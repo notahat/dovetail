@@ -255,9 +255,9 @@ type t =
       key : (Row.attribute_reference * Scalar.value) list;
     }
       (** Two rows of a [Relation_literal] have the same key: each key attribute
-          paired with the shared value, in key order. One error per repeated key
-          value, however many rows share it. Not checked when the key names an
-          unknown attribute. Renders as
+          paired with the shared value, in declared order. One error per
+          repeated key value, however many rows share it. Not checked when the
+          key names an unknown attribute. Renders as
           [relation literal: more than one row has id = 1]. *)
   | Create_table_no_attributes of { table_name : string }
       (** The kind a create gives its new table, declared or taken from a seed

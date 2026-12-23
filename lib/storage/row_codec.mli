@@ -23,14 +23,15 @@ val check_key_shape : Relation.kind -> unit
     any other key, including no declared key. *)
 
 val encode_key : Scalar.value list -> string
-(** [encode_key key_values] encodes a key, given its values in key order, as the
-    key bytes {!encode_row} would write for a row with that key. Raises
+(** [encode_key key_values] encodes a key, given its values in declared order,
+    as the key bytes {!encode_row} would write for a row with that key. Raises
     [Invalid_argument] if one of them is [None]. *)
 
 val decode_row : Relation.kind -> string * string -> Row.value
 (** [decode_row kind (key_bytes, value_bytes)] reconstructs a row in attribute
     order, drawing key attributes from [key_bytes] and the remaining attributes
-    from [value_bytes]. [kind] must pass {!check_key_shape}. *)
+    from [value_bytes]. [kind] must pass {!check_key_shape}. Raises
+    [Invalid_argument] if [key_bytes] isn't one encoded key of [kind]. *)
 
 val encode_row : Relation.kind -> Row.value -> string * string
 (** [encode_row kind row] is the inverse of {!decode_row}: it splits [row] into

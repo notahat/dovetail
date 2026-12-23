@@ -50,7 +50,7 @@ let decode_key_value (kind : Scalar.kind) key_bytes ~position :
 
 (* The inverse of [encode_key], for the key of [kind]. *)
 let decode_key kind key_bytes =
-  let _end_position, key_values =
+  let end_position, key_values =
     List.fold_left_map
       (fun position (_position, (attribute : Row.attribute)) ->
         let value, next_position =
@@ -60,6 +60,8 @@ let decode_key kind key_bytes =
       0
       (Relation.key_attributes kind)
   in
+  if end_position <> String.length key_bytes then
+    invalid_arg "Row_codec.decode_row: bytes left over after the key";
   key_values
 
 let decode_row kind (key_bytes, value_bytes) =

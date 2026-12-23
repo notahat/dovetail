@@ -18,8 +18,8 @@
     Out of scope: user-facing errors. A caller that needs "unknown table" in its
     own words checks {!find} first.
 
-    Currently a table's key is a single attribute that isn't optional, the key
-    shape {!Row_codec} supports.
+    A table's key is one or more attributes, and currently none of them can be
+    optional, since {!Row_codec} can't encode a missing value in a key.
 
     Declarations and row values are stored with [Marshal], which is accepted for
     now. Two consequences follow:
@@ -91,8 +91,10 @@ val lookup :
 (** [lookup table transaction key_values] returns the row whose key is
     [key_values], or [None] when there is no such row.
 
-    Pre: [key_values] has a value for each attribute of the table's key, in key
-    order and of its kind, as typechecking and translating a plan guarantee. *)
+    Pre: [key_values] has a value for each attribute of the table's key, in
+    declared order and of its kind, as typechecking and translating a plan
+    guarantee. Raises [Invalid_argument] for the wrong number of values, but
+    doesn't check their order or kinds. *)
 
 val create :
   Engine.environment ->

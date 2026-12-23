@@ -92,14 +92,28 @@ let test_refuses_a_key_too_long_to_store () =
       "error: insert: into \"places\": key \"country\", \"city\" is too long; \
        a key can take up at most 511 bytes when stored"
 
-let test_refuses_an_optional_attribute_in_the_key () =
+let test_generates_part_of_a_key () =
   check_last
     [
-      "[{book_id: int64, member_id: int64?}] key {book_id, member_id} | create \
-       loans";
+      "[{shelf: int64, id: uuid, title: string}] key {shelf, id} | create \
+       copies, generate: id";
+      "{shelf, title}[(2, \"Mort\"), (1, \"Mort\"), (1, \"Mort\")] | insert \
+       into: copies";
+      "copies | project shelf, title";
     ]
     ~result:
-      "error: create: \"loans\": key \"member_id\" is int64?; a stored key \
+      "{shelf, title}[\n  (1, \"Mort\"),\n  (1, \"Mort\"),\n  (2, \"Mort\")\n]"
+
+let test_refuses_each_optional_attribute_in_the_key () =
+  check_last
+    [
+      "[{id: int64, book_id: int64?, member_id: int64?}] key {id, book_id, \
+       member_id} | create loans";
+    ]
+    ~result:
+      "error: create: \"loans\": key \"book_id\" is int64?; a stored key can't \
+       be optional\n\
+       error: create: \"loans\": key \"member_id\" is int64?; a stored key \
        can't be optional"
 
 (* Check that [query], run on [loans], prints [result], and that its plan
@@ -164,8 +178,10 @@ let () =
             test_two_strings_do_not_run_together;
           Alcotest.test_case "refuses a key too long to store" `Quick
             test_refuses_a_key_too_long_to_store;
-          Alcotest.test_case "refuses an optional attribute in the key" `Quick
-            test_refuses_an_optional_attribute_in_the_key;
+          Alcotest.test_case "generates part of a key" `Quick
+            test_generates_part_of_a_key;
+          Alcotest.test_case "refuses each optional attribute in the key" `Quick
+            test_refuses_each_optional_attribute_in_the_key;
           Alcotest.test_case "joins on the whole key" `Quick
             test_joins_on_the_whole_key;
           Alcotest.test_case "looks up the whole key" `Quick

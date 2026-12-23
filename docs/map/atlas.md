@@ -124,7 +124,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Generating a value an insert leaves out | `Row_writer` fills it in; `Uuid_generator` (`execution/uuid_generator.mli`) makes it |
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with id = 1 already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
-| Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key` and the other key encodings (`storage/encoding.mli`) |
+| Rows stored in key order: the LMDB key is the encoded key (no index) | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend
@@ -151,7 +151,8 @@ matters:
 - **Keys.** A stored key can't have an optional attribute
   (`Row_codec.check_key_shape`), though the core type allows one. A key of
   several attributes is looked up only when a restrict gives them all a value,
-  and never by a join (`Translate`'s `keyed_scan` and `inner_candidate`).
+  and never by a join (`Translate`'s `inner_candidate`,
+  `TODO(composite-key-join)`).
 - **No indexes.** Rows are stored in key order, which is how a key lookup
   finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml

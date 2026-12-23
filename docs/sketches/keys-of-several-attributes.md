@@ -99,6 +99,32 @@ about this.
 
 Then the review and retrospective, as the process describes.
 
+## Findings from the review
+
+No wrong rows, crashes or misleading errors.
+
+1. **Nothing says a `Key_lookup_join` needs an inner table with a key of one
+   attribute.** Given a longer key it would find no rows, silently. `Translate`
+   never builds one, but `physical.mli` and `eval_key_lookup_join.mli` should say
+   so. **Fix now.**
+2. **`table.mli`'s overview still says a key is a single attribute.** **Fix now.**
+3. **So does the header of `test_translate_key_lookup.ml`.** **Fix now.**
+4. **"Key order" means two things:** rows sorted by key, and values in the order
+   the key was written. Keep it for the first, and say "declared order" for the
+   second, as `Relation.key_attributes` does. **Fix now.**
+5. **The README doesn't say that a join on a key of several attributes reads the
+   whole table.** **Fix now.**
+6. **That limit has no tag in the code,** and its reason is only in this sketch.
+   **Fix now**, with a `TODO(composite-key-join)`.
+7. **`Row_codec` no longer notices bytes left over after a key.** The decoders
+   used to. One comparison brings the check back. **Fix now.**
+8. **Two behaviours have no test:** a generated attribute in a longer key, and an
+   error for each optional attribute. **Fix now.**
+9. **Three `check_key_shape` tests are covered by the new one** for a key of all
+   four types. **Fix now**, by removing them.
+10. **The atlas points only to `Encoding` for how rows are ordered.** `Row_codec`
+    puts the values together. **Fix now.**
+
 ## Notes for the retrospective
 
 - The data model says "A key's attributes are a set, so their order means
@@ -113,3 +139,6 @@ Then the review and retrospective, as the process describes.
 - Pete: abbreviations that are part of the language or its libraries, such as
   `snd`, are fine. The naming convention lists some exceptions, but doesn't say
   this in general.
+- Step 1 mixed work that changed no behaviour (decoders that take a position, a
+  `Table.lookup` that takes a list) with work that did (the new key, and new
+  wording for every key's errors). Together they touched 32 files.

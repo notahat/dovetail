@@ -163,6 +163,13 @@ the wrong stage's name finds nothing.
   key, and `Key_lookup_join` probes its inner table by key once per outer
   row. Neither uses an index: there are no user indexes yet
   (`docs/index-roadmap.md`).
+- **Key order vs declared order vs attribute order.** *Key order* is an order
+  of rows: sorted by their keys, as storage keeps them. The other two are orders
+  of attributes within a row. *Declared order* is the order a key's attributes
+  were written in, as in `key {member_id, book_id}` (`Relation.key_attributes`).
+  *Attribute order* is the order a relation's own attributes come in, which can
+  differ. Declared order decides key order: rows are sorted by the key's first
+  attribute, then its second.
 - **`written_as`.** How the user wrote an operator or function, such as
   `where` or `restrict` for one `Logical.Restrict`. Logical nodes carry it,
   and typecheck and lowering errors use it as their prefix, so an error names

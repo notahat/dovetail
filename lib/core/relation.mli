@@ -78,7 +78,7 @@ val concatenated_kind : Row.kind -> Row.kind -> kind
 
 val split_row : kind -> Row.value -> Scalar.value list * Scalar.value list
 (** [split_row kind row] returns [(key_values, non_key_values)], where
-    [key_values] are the values at the key attributes (in key order) and
+    [key_values] are the values at the key attributes (in declared order) and
     [non_key_values] are the values at the remaining attributes (in attribute
     order). Raises [Invalid_argument] if [row] does not have the right length
     for [kind]. *)

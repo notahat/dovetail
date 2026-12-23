@@ -121,7 +121,8 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   A key can take up at most 511 bytes when stored, which matters only for long
   strings.
 - **Only a whole key makes a query fast.** Giving part of a key of several
-  attributes still reads the whole table, and there are no indexes.
+  attributes still reads the whole table, and so does joining on one. There are
+  no indexes.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

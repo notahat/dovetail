@@ -57,6 +57,16 @@ let test_lookup_returns_none_for_a_missing_key () =
         "no row 99" []
         (Option.to_list (Table.lookup table transaction [ Scalar.Int64 99L ])))
 
+let test_lookup_raises_for_the_wrong_number_of_values () =
+  with_fixture_environment @@ fun environment ->
+  Engine.with_read_transaction environment (fun transaction ->
+      let table = find_users environment transaction in
+      Alcotest.check_raises "two values for a key of one attribute"
+        (Invalid_argument
+           "Table.lookup: got 2 value(s) for a key of 1 attribute(s)")
+        (fun () ->
+          ignore (Table.lookup table transaction [ Int64 3L; Int64 4L ])))
+
 let test_find_fails_when_the_rows_are_missing () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
@@ -377,6 +387,8 @@ let () =
             test_lookup_returns_the_row_with_that_key;
           Alcotest.test_case "returns None for a missing key" `Quick
             test_lookup_returns_none_for_a_missing_key;
+          Alcotest.test_case "raises for the wrong number of values" `Quick
+            test_lookup_raises_for_the_wrong_number_of_values;
           Alcotest.test_case "returns None for a string too long to store"
             `Quick test_looking_up_a_string_too_long_to_store_finds_nothing;
         ] );

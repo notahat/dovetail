@@ -1,10 +1,10 @@
 (** Tests for [Translate]'s [Key_lookup] rewrite.
 
     The rewrite folds [Restrict (Scan t, key = K)] into a single
-    {!Physical.Key_lookup} when the catalog says [t] has a single-attribute key
-    and one of the predicate's conjuncts is a key-equality with a literal. A
+    {!Physical.Key_lookup} when the catalog says [t] has a key, and the
+    predicate's conjuncts equate each of its attributes with a literal. A
     [Requalify] over the [Scan] stays, above the lookup, and its qualifier
-    replaces the table's name in the key-equality. Any other conjuncts go in a
+    replaces the table's name in those equalities. Any other conjuncts go in a
     [Filter] above both. Every other shape falls through to a [Filter] over the
     [Full_scan].
 

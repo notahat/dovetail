@@ -79,6 +79,15 @@ let with_rows table transaction continue =
       continue (Seq.map (Row_codec.decode_row (kind table)) pairs))
 
 let lookup table transaction key_values =
+  let value_count = List.length key_values in
+  let attribute_count = List.length (Relation.key_references (kind table)) in
+  (* A key with too few values would match no row, so the mistake would
+     otherwise look like a missing row. *)
+  if value_count <> attribute_count then
+    invalid_arg
+      (Printf.sprintf
+         "Table.lookup: got %d value(s) for a key of %d attribute(s)"
+         value_count attribute_count);
   let encoded_key = Row_codec.encode_key key_values in
   Engine.get table.rows transaction ~key:encoded_key
   |> Option.map (fun value_bytes ->

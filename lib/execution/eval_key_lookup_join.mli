@@ -1,12 +1,12 @@
 (** The physical [Key_lookup_join] operator.
 
     Streams the outer sub-plan and probes the inner table's storage once per
-    outer row, joining on the inner's key. An optional qualifier renames the
-    inner, and an optional predicate filters the inner rows the probes find. The
-    outer sub-plan is evaluated through the [eval_relation] sub-plan evaluator
-    handed in by {!Eval}, and the predicate's subqueries through
-    [eval_subquery]. Out of scope: joins not keyed on the inner's key — those
-    are [Hash_join] or [Nested_loop_join]. *)
+    outer row, joining on the inner's key, which must be a single attribute. An
+    optional qualifier renames the inner, and an optional predicate filters the
+    inner rows the probes find. The outer sub-plan is evaluated through the
+    [eval_relation] sub-plan evaluator handed in by {!Eval}, and the predicate's
+    subqueries through [eval_subquery]. Out of scope: joins not keyed on the
+    inner's key — those are [Hash_join] or [Nested_loop_join]. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan
@@ -36,6 +36,6 @@ val evaluate :
     [inner_position] orders the combined attributes: [`Left] inner-first,
     [`Right] outer-first. [outer_key_reference] must resolve to an attribute of
     [outer]'s rows of the same kind as the inner table's key, or that kind made
-    optional, which [Plan.Translate] and [Plan.Typecheck] guarantee. An outer
-    row whose value there is [none] matches nothing, since a key is never
-    missing, so it is dropped. *)
+    optional, and that key must be a single attribute. [Plan.Translate] and
+    [Plan.Typecheck] guarantee both. An outer row whose value there is [none]
+    matches nothing, since a key is never missing, so it is dropped. *)
