@@ -24,7 +24,10 @@ from the codebase.
    with one job, with dependencies flowing one way toward `core`. A reader
    should be able to sketch the architecture after ten minutes. Each
    exception the sketch needs is something they must memorise, so keep
-   exceptions few and name them in `layering.md`.
+   exceptions few and name them in `layering.md`. When an idea crosses several
+   libraries, give it a type of its own, as `Attribute_range` has, so the ones
+   that only pass it along don't need to know what's in it, or change when it
+   does.
 3. **Where does X live?** Placement follows the domain, so a reader can
    guess the file before searching. A module does what its name says and no
    more: a check named for `WHERE` that also checks `ON` misleads.

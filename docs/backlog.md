@@ -87,6 +87,26 @@ name, where Pete and Claude agreed it was the weakest part. The slice that added
 range scans came to the same answer: the weaknesses around how joins are chosen
 are growing, and indexes will add more choices.
 
+The first step is to split up `translate.ml`, changing no behaviour. About 250 of
+its 587 lines choose joins, and more finds what a restrict asks of a key. Each
+could be a module, leaving `Translate` to walk the plan. If indexes come before
+this slice, they should start with the split instead.
+
+## Splitting up the biggest files
+
+Two long files each hold a separate job that could be a module of its own, so a
+reader looking for either job would find it sooner:
+
+- `surface_ra/lower.ml` (530 lines): about 200 lines handle only row, relation
+  and type literals.
+- `plan/typecheck.ml` (579 lines): the check that a query doesn't depend on the
+  order its parts are evaluated in, about 85 lines, is separate from the rest.
+
+`surface_ra/parser.ml` is as long, but it's one grammar, read from top to bottom.
+Best done just before a slice that changes one of these files.
+
+Raised by Pete in the slice that added range scans.
+
 ## Where a relation's key is written
 
 A key follows the closing bracket, as in `{id, name}[(1, "Alice")] key {id}`, so
