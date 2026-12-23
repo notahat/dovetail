@@ -64,6 +64,21 @@ since an LMDB read transaction sees only committed data.
 Raised by Pete in the design review of the slice that made `insert` return the
 rows it wrote.
 
+## Choosing a join by the number of rows on each side
+
+A join runs the faster way for the sizes of its two sides. Today it looks rows
+up by key whenever it can, which is much faster when the other side has few
+rows, and slower when it has many. Joining 100,000 cities with 20,000 countries
+and keeping five rows takes 0.11 seconds with key lookups, and took 0.05 with a
+hash join.
+
+LMDB keeps a count of each table's entries, so a table's size should be cheap to
+get. Estimating how many rows a filter or another join leaves is harder. More
+worth doing once there are larger tables, or indexes, which add to the choices.
+
+Raised in the design review of the slice that let a join use a key by its bare
+name, where Pete and Claude agreed it was the weakest part.
+
 ## Where a relation's key is written
 
 A key follows the closing bracket, as in `{id, name}[(1, "Alice")] key {id}`, so
