@@ -17,9 +17,10 @@ plan for `execution` to run.
 - **`Simplify`**: rearranges a checked plan into an equivalent one that's
   easier to run fast, such as moving filters below joins.
 - **`Translate`**: picks a physical operator for each logical one. This is
-  where an equality on a key becomes a key lookup, and a filter over a cross
-  product becomes a join. `Outer_references` finds the subqueries that can
-  run once rather than once per row.
+  where an equality on a key becomes a key lookup, limits on a key become a
+  key range scan, and a filter over a cross product becomes a join.
+  `Outer_references` finds the subqueries that can run once
+  rather than once per row.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,
   used by both plan languages; `Command_result_kind`, the fixed result types
   of `create`, `drop` and `tables`; and `Repeats`, for finding repeated items

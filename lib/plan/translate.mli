@@ -32,9 +32,10 @@ val translate :
     A restrict on [t] that doesn't give the whole key becomes a [Key_range_scan]
     if it limits the start of the key: equalities with literals for the first
     few attributes, in declared order, and then at most one lower and one upper
-    limit on the next. The conjuncts it doesn't use stay in a [Filter] above it.
-    The sides of a join become range scans only after the join is chosen, so a
-    range never stops a join from looking rows up by key.
+    limit on the next. Of several limits on the same side, it uses the first
+    written, even if another is tighter. The conjuncts it doesn't use stay in a
+    [Filter] above it. The sides of a join become range scans only after the
+    join is chosen, so a range never stops a join from looking rows up by key.
 
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the

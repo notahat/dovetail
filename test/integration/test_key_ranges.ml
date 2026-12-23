@@ -122,6 +122,43 @@ let test_a_subquery_reads_a_range () =
   check_result environment query
     ~result:"{title}[\n  (\"Kindred\"),\n  (\"Emma\")\n]"
 
+(* [exists] stops at its first match, so the four books read 1, 2, 3 and 3
+   loans. *)
+let test_a_subquery_with_an_enclosing_row_reads_a_range () =
+  with_library @@ fun environment ->
+  let query =
+    "books | restrict exists (loans | restrict book_id = 1 and member_id = \
+     books.id) | project title"
+  in
+  check_plan environment query
+    ~operator:
+      "Filter(member_id = books.id)\n        Key_range_scan(loans, book_id=1)"
+    ~rows_scanned:13;
+  check_result environment query
+    ~result:"{title}[\n  (\"Mort\"),\n  (\"Kindred\"),\n  (\"Emma\")\n]"
+
+(* The first row inserted, [(2, 1)], is in the range being read, and after the
+   first row read. Reading it too would try to insert [(1, 2)] again, and
+   fail. *)
+let test_an_insert_does_not_read_its_own_rows () =
+  with_library @@ fun environment ->
+  ignore
+    (run environment
+       "{first, second}[(1, 2), (2, 9)] key {first, second} | create pairs");
+  let output =
+    run ~show_physical:true environment
+      "pairs | restrict first >= 1 | project (second as first), (first as \
+       second) | insert into: pairs"
+  in
+  List.iter
+    (fun expected ->
+      Alcotest.(check bool) expected true (contains_substring output expected))
+    [
+      "Key_range_scan(pairs, first>=1)";
+      "[\n  (2, 1),\n  (9, 2)\n]";
+      "rows scanned: 2,";
+    ]
+
 let () =
   Alcotest.run "key_ranges"
     [
@@ -144,5 +181,9 @@ let () =
             test_both_sides_of_another_join_read_ranges;
           Alcotest.test_case "a subquery reads a range" `Quick
             test_a_subquery_reads_a_range;
+          Alcotest.test_case "a subquery with an enclosing row reads a range"
+            `Quick test_a_subquery_with_an_enclosing_row_reads_a_range;
+          Alcotest.test_case "an insert does not read its own rows" `Quick
+            test_an_insert_does_not_read_its_own_rows;
         ] );
     ]

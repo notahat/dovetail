@@ -24,7 +24,8 @@ the wrong stage's name finds nothing.
   `Restrict(Cross_product …)` into a physical join operator. Grepping
   `logical.mli` for `Join` finds nothing — that's correct, not a bug.
 - **`Scan` is access-method-free.** Which physical operator it becomes
-  (`Full_scan`, `Key_range_scan` or `Key_lookup`) is decided by `Translate`, not the parser.
+  (`Full_scan`, `Key_range_scan` or `Key_lookup`) is decided by
+  `Translate`, not the parser.
 
 ## Same word, two different things
 
@@ -159,10 +160,10 @@ the wrong stage's name finds nothing.
   name.
 - **Key vs index.** A key is a rule (no two rows share it); an index is a
   structure for finding rows. Storage keeps rows in key order, which is how
-  the key is carried out, not an index. `Key_lookup` reads the one row with a given
-  key, `Key_range_scan` reads the rows in a range of the key, and `Key_lookup_join` probes its inner table by key once per outer
-  row. None of them uses an index: there are no user indexes yet
-  (`docs/index-roadmap.md`).
+  the key is carried out, not an index. `Key_lookup` reads the one row with a
+  given key, `Key_range_scan` reads the rows in a range of the key, and
+  `Key_lookup_join` probes its inner table by key once per outer row.
+  None of them uses an index: there are no user indexes yet (`docs/index-roadmap.md`).
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes

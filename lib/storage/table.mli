@@ -97,7 +97,8 @@ val with_rows_in_range :
 
     Pre: [range]'s values are of the kinds of their attributes, as typechecking
     a plan guarantees. Raises [Invalid_argument] if [range]'s attributes aren't
-    the first of the table's key, in declared order. *)
+    the first of the table's key, in declared order, or if one of its values is
+    [None]. *)
 
 val lookup :
   t -> [> `Read ] Engine.transaction -> Scalar.value list -> Row.value option

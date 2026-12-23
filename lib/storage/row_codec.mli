@@ -37,8 +37,10 @@ type byte_range = {
 
 val encode_range : Attribute_range.t -> byte_range option
 (** [encode_range range] works out where to start and stop reading a table's
-    encoded keys, to get exactly the rows in [range]. Returns [None] if no key
-    could be in [range], as for an [int64] above the largest one.
+    encoded keys, to get exactly the rows in [range]. Returns [None] if [range]
+    starts after every possible key, as for an [int64] above the largest one. If
+    [range]'s limits contradict each other, [stop] can come before [start], and
+    there is nothing to read.
 
     Pre: [range]'s attributes are the first of the key's, in declared order, and
     its values are of their kinds. Raises [Invalid_argument] if one of the

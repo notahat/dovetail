@@ -113,6 +113,34 @@ and the lists of operators in the library READMEs.
 
 Then the review and retrospective, as the process describes.
 
+## Findings from the review
+
+A subagent read the slice, and a behaviour pass compared 2,200 random queries
+read by range with the same ones read in full. No query gave wrong rows.
+
+1. **Joining two tables on both their keys can miss a range.** In
+   `a | join b, on: a.id = b.id and a.name = "b" and b.id < 3`, the right side is
+   always the one looked up by key, so `a` is read in full, though reading a
+   range of `b` would be much cheaper. It read `a` in full before this slice too.
+   **Backlog:** add it to "Choosing a join by the number of rows on each side".
+2. **Two limits on the same side: the first one written is used**, even if the
+   other is tighter, so `id > 0 and id > 5` reads from 0. Nothing says so.
+   **Fix now, in the docs only:** say so in `translate.mli` and `find_range`.
+3. **The code around `find_range` is written twice**, in `rewrite_key_lookup` and
+   `use_key_range`. **Fix now:** a shared helper.
+4. **`encode_range`'s comment is wrong about `None`.** `id > 3 and id < 2` can't
+   match a key either, but gives a range whose stop comes before its start.
+   **Fix now.** `with_rows_in_range` should also say that it raises if a value is
+   `none`.
+5. **The backlog still lists range scans.** **Fix now.**
+6. **Docs that are out of date or too strong:** the plan and execution READMEs
+   don't mention ranges, and the README says that joining on a key of several
+   attributes reads both tables, when a side with limits reads only a range.
+   Four edited paragraphs in the map need rewrapping. **Fix now.**
+7. **Missing tests:** an insert that reads a range of the table it writes to, and
+   a range in a subquery that also uses the enclosing row. Both work.
+   **Fix now.**
+
 ## Notes for the retrospective
 
 - Pete: look at which files are getting big, and whether any are worth splitting

@@ -76,8 +76,16 @@ LMDB keeps a count of each table's entries, so a table's size should be cheap to
 get. Estimating how many rows a filter or another join leaves is harder. More
 worth doing once there are larger tables, or indexes, which add to the choices.
 
+The choice should also count what a filter saves. When a join is on both tables'
+keys and both sides are filtered, the right side is always the one looked up by
+key. So `a | join b, on: a.id = b.id and a.name = "b" and b.id < 3` reads all of
+`a`, when reading a range of `b` would be much cheaper. That case needs no row
+counts, only a preference for the side that can read a range.
+
 Raised in the design review of the slice that let a join use a key by its bare
-name, where Pete and Claude agreed it was the weakest part.
+name, where Pete and Claude agreed it was the weakest part. The slice that added
+range scans came to the same answer: the weaknesses around how joins are chosen
+are growing, and indexes will add more choices.
 
 ## Where a relation's key is written
 
@@ -93,7 +101,7 @@ Raised by Pete in the design review of the slice that wrote keys as a set.
 
 ## More capable keys and indexes
 
-Range scans on a key, secondary indexes, and the planning that uses them.
+Secondary indexes, the planning that uses them, and keys that can do more.
 Probably several slices.
 
 Working notes: [`index-roadmap.md`](index-roadmap.md), a rough sketch of

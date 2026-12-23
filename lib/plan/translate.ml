@@ -101,9 +101,11 @@ let keyed_scan ~find_table_kind plan =
 
 (* Find the range of rows that [conjuncts] ask for, among rows sorted by the
    attributes [key_names], in that order. Takes an equality for each attribute
-   until one doesn't have any, and then limits on that one. Returns the range
-   along with the conjuncts it doesn't cover. If no conjunct limits the first of
-   [key_names], the range has no attributes, and covers every row. *)
+   until one doesn't have any, and then limits on that one. If there are several
+   equalities, or several limits on the same side, it uses the first one written,
+   even if a later limit is tighter. Returns the range along with the conjuncts it
+   doesn't cover. If no conjunct limits the first of [key_names], the range has
+   no attributes, and covers every row. *)
 let rec find_range ~table_qualifier key_names conjuncts :
     Attribute_range.t * _ Expression.t list =
   match key_names with
@@ -147,6 +149,20 @@ let rec find_range ~table_qualifier key_names conjuncts :
           in
           ({ equalities = []; limits }, conjuncts))
 
+(* The scan that [input] is, as [keyed_scan] gives it, with the range of its key
+   that [predicate] asks for, and the conjuncts the range doesn't cover, as
+   [find_range] gives them. *)
+let find_scan_range ~find_table_kind input predicate =
+  let* scan = keyed_scan ~find_table_kind input in
+  let range, residual_conjuncts =
+    find_range
+      ~table_qualifier:
+        (Option.value scan.new_qualifier ~default:scan.table_name)
+      scan.key_names
+      (Expression.flatten_conjunction predicate)
+  in
+  Some (scan, range, residual_conjuncts)
+
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
    against: [input]'s. *)
@@ -189,14 +205,8 @@ let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
    other stays in the [Filter], which checks it against the row found. That's
    correct even when the two disagree. *)
 let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
-  let* ({ table_name; new_qualifier; key_names } : keyed_scan) =
-    keyed_scan ~find_table_kind input
-  in
-  let range, residual_conjuncts =
-    find_range
-      ~table_qualifier:(Option.value new_qualifier ~default:table_name)
-      key_names
-      (Expression.flatten_conjunction predicate)
+  let* { table_name; new_qualifier; key_names }, range, residual_conjuncts =
+    find_scan_range ~find_table_kind input predicate
   in
   if List.compare_lengths range.equalities key_names <> 0 then None
   else
@@ -217,23 +227,16 @@ let rewrite_key_lookup ~translate_predicate ~find_table_kind ~input ~predicate =
 let use_key_range ~find_table_kind (plan : Physical.t) : Physical.t =
   match plan with
   | Filter { input; predicate } -> (
-      match keyed_scan ~find_table_kind input with
-      | None -> plan
-      | Some { table_name; new_qualifier; key_names } -> (
-          let range, residual_conjuncts =
-            find_range
-              ~table_qualifier:(Option.value new_qualifier ~default:table_name)
-              key_names
-              (Expression.flatten_conjunction predicate)
+      match find_scan_range ~find_table_kind input predicate with
+      | Some ({ table_name; new_qualifier; _ }, range, residual_conjuncts)
+        when Attribute_range.attribute_names range <> [] -> (
+          let scan =
+            requalify ~new_qualifier (Key_range_scan { table_name; range })
           in
-          if Attribute_range.attribute_names range = [] then plan
-          else
-            let scan =
-              requalify ~new_qualifier (Key_range_scan { table_name; range })
-            in
-            match Expression.build_conjunction residual_conjuncts with
-            | None -> scan
-            | Some predicate -> Filter { input = scan; predicate }))
+          match Expression.build_conjunction residual_conjuncts with
+          | None -> scan
+          | Some predicate -> Filter { input = scan; predicate })
+      | _ -> plan)
   | _ -> plan
 
 (* True if [reference] names one of the attributes of a join side whose rows
