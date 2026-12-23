@@ -1,0 +1,43 @@
+(** Choosing how to run a join that matches rows on an equality.
+
+    A join pairs up the rows of its two sides. When its condition equates an
+    attribute of one side with an attribute of the other, there are better ways
+    to run it than trying every pair, and this module picks one:
+
+    - a [Key_lookup_join] looks up each row of one side, the outer, in the
+      other, the inner, by the inner's key;
+    - a [Hash_join] reads both sides, and matches their rows in memory.
+
+    A join with no such equality is {!Translate}'s to run, as a
+    [Nested_loop_join].
+
+    The sides are read through their keys where they can be, as {!Key_access}
+    describes, but only once the join is chosen, so that reading a range of a
+    side never stops the join from looking rows up in it by key. *)
+
+open Dovetail_core
+
+val choose :
+  find_table_kind:(string -> Relation.kind option) ->
+  left:Physical.t ->
+  right:Physical.t ->
+  Logical.t Expression.t ->
+  (Physical.t * Logical.t Expression.t list) option
+(** [choose ~find_table_kind ~left ~right predicate] is a join of [left] and
+    [right] on one of the conjuncts of [predicate], with the other conjuncts,
+    which the caller must still check against the joined rows. Returns [None] if
+    no conjunct equates an attribute of each side.
+
+    [left] and [right] must be translated, but not yet reading a range of a key.
+    The join's rows have the left side's attributes first, whichever side is
+    read first.
+
+    The join is a [Key_lookup_join] if a conjunct equates one side's
+    single-attribute key, bare or qualified, with an attribute of the other
+    side. The side with the key must be a [Full_scan], with at most a rename and
+    then a filter over it, and the filter can't have a subquery that runs
+    [Once_per_row]. Otherwise it's a [Hash_join].
+
+    Raises [Invalid_argument], as {!Physical.relation_kind_of} does, if
+    [predicate] has an equality between two attributes and [find_table_kind]
+    doesn't know a table that one of the sides reads. *)

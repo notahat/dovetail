@@ -91,11 +91,12 @@ the shapes `Translate` recognises. `--show-logical` prints the plan from
 before typecheck, so it doesn't show this. Then `Plan.Translate`
 (`lib/plan/translate.mli`) chooses *how*: most operators map one-for-one, and
 a few rewrites turn a restrict on a table's key into a key lookup or a key range
-scan, and a restrict over a cross product into a join. The two `.mli` overviews
-list the rewrites and their conditions.
+scan, and a restrict over a cross product into a join. Those rewrites
+are in `Plan.Key_access` and `Plan.Join_choice`, and each module's `.mli` gives
+their conditions.
 
 If you're looking for "query planning" or "optimization," it is all in these
-two modules. If a rewrite's condition doesn't match the plan's shape, the plan
+four modules. If a rewrite's condition doesn't match the plan's shape, the plan
 falls through to the unoptimized operator (e.g. `Full_scan`).
 
 **7. Evaluate.** `Execution.Eval` is a CPS streaming tree-walker: it

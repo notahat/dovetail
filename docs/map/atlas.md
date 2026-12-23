@@ -71,8 +71,9 @@ The execution modules that aren't operators, such as `Table_access`,
 has the shapes `Plan.Translate` rewrites, then `Translate` picks physical
 operators: key lookups for `Restrict(Scan, key = K)`, key range scans for a
 restrict that limits the start of a key, and a join operator for
-`Restrict(Cross_product …)`. The `.mli` overviews of both list their rewrites
-and the conditions on them.
+`Restrict(Cross_product …)`. `Translate` walks the plan, `Plan.Key_access` holds
+the rewrites that use a key, and `Plan.Join_choice` picks the join. Each `.mli`
+overview gives the conditions on its rewrites.
 
 ## Operators that do NOT exist
 
@@ -154,7 +155,7 @@ matters:
 - **Keys.** A stored key can't have an optional attribute
   (`Row_codec.check_key_shape`), though the core type allows one. A key of
   several attributes is looked up only when a restrict gives them all a value,
-  and never by a join (`Translate`'s `inner_candidate`,
+  and never by a join (`Join_choice`'s `inner_candidate`,
   `TODO(composite-key-join)`).
 - **No indexes.** Rows are stored in key order, which is how a key lookup
   finds a row; that's the key, not an index (`docs/standards/data-model.md`).

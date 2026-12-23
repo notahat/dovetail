@@ -10,6 +10,10 @@
     join is on a key, a [Hash_join] when it has an equality between an attribute
     of each side, and a [Nested_loop_join] otherwise.
 
+    {!Key_access} holds the rules for reading a table by its key, and
+    {!Join_choice} the ones for joins. This module walks the plan, applies them,
+    and puts any conditions they didn't use in a [Filter] above.
+
     These rules only match particular shapes of plan. {!Simplify} runs first,
     and rearranges the plan so that more of it has those shapes. *)
 
@@ -22,20 +26,11 @@ val translate :
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
-    [Restrict (Scan t, key = K)] becomes a [Key_lookup]. A key of several
-    attributes needs an equality for each one, in any order. It also works when
-    [t] is renamed, giving a [Requalify] over the [Key_lookup]. The key must
-    then be bare or have the new qualifier: in a subquery, [t]'s own name can
-    mean an enclosing row. [Restrict (Cross_product (L, R), pred)] becomes a
-    join, as described below.
-
-    A restrict on [t] that doesn't give the whole key becomes a [Key_range_scan]
-    if it limits the start of the key: equalities with literals for the first
-    few attributes, in declared order, and then at most one lower and one upper
-    limit on the next. Of several limits on the same side, it uses the first
-    written, even if another is tighter. The conjuncts it doesn't use stay in a
-    [Filter] above it. The sides of a join become range scans only after the
-    join is chosen, so a range never stops a join from looking rows up by key.
+    [Restrict (Scan t, pred)] becomes a [Key_lookup] or a [Key_range_scan] if
+    [pred] says enough about [t]'s key, as {!Key_access} describes.
+    [Restrict (Cross_product (L, R), pred)] becomes a join: the one
+    {!Join_choice} picks, or a [Nested_loop_join] if it finds no equality
+    between the sides.
 
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the
@@ -58,12 +53,5 @@ val translate :
     attributes, needs the kinds of the tables involved, so [translate] then
     raises [Invalid_argument] as {!Physical.relation_kind_of} does.
 
-    A join is a [Key_lookup_join] if a conjunct of [pred] equates one side's
-    single-attribute key, bare or qualified, with an attribute of the other
-    side. The side with the key must be a [Full_scan], with at most a rename and
-    then a filter over it, and the filter can't have a subquery that runs
-    [Once_per_row]. Otherwise the join is a [Hash_join] if a conjunct equates an
-    attribute of each side, and a [Nested_loop_join] if none does. The conjunct
-    a join uses is its join condition; the other conjuncts go in a [Filter]
-    above the join. Moving the parts of [pred] that use only one input down onto
-    that input is {!Simplify}'s job. *)
+    Moving the parts of [pred] that use only one input down onto that input is
+    {!Simplify}'s job. *)

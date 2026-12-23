@@ -16,9 +16,9 @@ plan for `execution` to run.
   inserts, new tables and relation literals.
 - **`Simplify`**: rearranges a checked plan into an equivalent one that's
   easier to run fast, such as moving filters below joins.
-- **`Translate`**: picks a physical operator for each logical one. This is
-  where an equality on a key becomes a key lookup, limits on a key become a
-  key range scan, and a filter over a cross product becomes a join.
+- **`Translate`**: picks a physical operator for each logical one. It uses
+  `Key_access` to turn an equality on a key into a key lookup, and limits on a
+  key into a key range scan, and `Join_choice` to choose how to run a join.
   `Outer_references` finds the subqueries that can run once
   rather than once per row.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,

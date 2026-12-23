@@ -64,34 +64,6 @@ since an LMDB read transaction sees only committed data.
 Raised by Pete in the design review of the slice that made `insert` return the
 rows it wrote.
 
-## Choosing a join by the number of rows on each side
-
-A join runs the faster way for the sizes of its two sides. Today it looks rows
-up by key whenever it can, which is much faster when the other side has few
-rows, and slower when it has many. Joining 100,000 cities with 20,000 countries
-and keeping five rows takes 0.11 seconds with key lookups, and took 0.05 with a
-hash join.
-
-LMDB keeps a count of each table's entries, so a table's size should be cheap to
-get. Estimating how many rows a filter or another join leaves is harder. More
-worth doing once there are larger tables, or indexes, which add to the choices.
-
-The choice should also count what a filter saves. When a join is on both tables'
-keys and both sides are filtered, the right side is always the one looked up by
-key. So `a | join b, on: a.id = b.id and a.name = "b" and b.id < 3` reads all of
-`a`, when reading a range of `b` would be much cheaper. That case needs no row
-counts, only a preference for the side that can read a range.
-
-Raised in the design review of the slice that let a join use a key by its bare
-name, where Pete and Claude agreed it was the weakest part. The slice that added
-range scans came to the same answer: the weaknesses around how joins are chosen
-are growing, and indexes will add more choices.
-
-The first step is to split up `translate.ml`, changing no behaviour. About 250 of
-its 587 lines choose joins, and more finds what a restrict asks of a key. Each
-could be a module, leaving `Translate` to walk the plan. If indexes come before
-this slice, they should start with the split instead.
-
 ## Splitting up the biggest files
 
 Two long files each hold a separate job that could be a module of its own, so a

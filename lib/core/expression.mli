@@ -124,6 +124,16 @@ val build_conjunction : 'plan t list -> 'plan t option
     no conjuncts, so the caller can leave out the operator that would have held
     them. *)
 
+val find_first_conjunct :
+  ('plan t -> 'matched option) ->
+  'plan t list ->
+  ('matched * 'plan t list) option
+(** [find_first_conjunct try_match conjuncts] finds the first of [conjuncts]
+    that [try_match] recognises. Returns what [try_match] gave for it, with the
+    other conjuncts in their order, or [None] if it recognises none. A plan
+    rewrite uses this to take the conjunct that its operator covers, and leave
+    the rest for a filter. *)
+
 val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
     [expression] to [formatter]. Attribute references render in the dotted form

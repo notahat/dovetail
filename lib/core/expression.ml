@@ -84,6 +84,16 @@ let build_conjunction = function
   | first :: rest ->
       Some (List.fold_left (fun left right -> And (left, right)) first rest)
 
+let find_first_conjunct try_match conjuncts =
+  let rec walk before = function
+    | [] -> None
+    | conjunct :: after -> (
+        match try_match conjunct with
+        | Some matched -> Some (matched, List.rev_append before after)
+        | None -> walk (conjunct :: before) after)
+  in
+  walk [] conjuncts
+
 let render_operator = function
   | Equal -> "="
   | Not_equal -> "<>"
