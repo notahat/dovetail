@@ -145,6 +145,11 @@ let start_of_key = Lexical.whitespace *> keyword "key" *> commit
 (* Fails with [message] if a key comes next, somewhere it can't go. *)
 let reject_key message = start_of_key *> fail message <|> return ()
 
+(* Fails if a key comes next, inside a relation or relation type that isn't
+   finished yet. *)
+let reject_key_before_closing_bracket =
+  reject_key "a key goes after the closing bracket, as in `[...] key {id}`"
+
 (* One entry in braces, which may belong to a row, as [id: 1] does, or to a
    heading, as [id] and [id: int64] do. Which one isn't known until after the
    closing brace. *)
@@ -171,9 +176,8 @@ let brace_entry =
         | _ -> fail "expected `:`")
     | Value _ | Type _ -> return ()
   in
-  reject_key "a key goes after the closing bracket, as in `[...] key {id}`"
-  *> check_what_follows
-  >>| fun () -> { reference; annotation }
+  reject_key_before_closing_bracket *> check_what_follows >>| fun () ->
+  { reference; annotation }
 
 (* The six comparison operators. [<] and [>] look one character ahead, so
    [<=], [<>] and [>=] are never read as [<] or [>]. *)
@@ -319,10 +323,18 @@ let positional_rows =
 (* Something starting with braces: a row literal, as in [{id: 1}], a row
    type, as in [{id: int64}], or a positional relation literal, whose
    heading is directly followed by its rows in brackets, as in
-   [{id, name}[(1, "Alice"), (2, "Bob")]], then perhaps a key. *)
+   [{id, name}[(1, "Alice"), (2, "Bob")]], then perhaps a key.
+
+   Only a heading can have an attribute with neither a value nor a type, so a
+   key straight after one has been written before the rows. *)
 let braced_value =
   braces >>= fun entries ->
-  peek_char >>= function
+  let has_bare_attribute =
+    List.exists (fun entry -> entry.annotation = No_annotation) entries
+  in
+  (if has_bare_attribute then reject_key_before_closing_bracket else return ())
+  *> peek_char
+  >>= function
   | Some '[' ->
       heading entries >>= fun heading ->
       positional_rows >>= fun rows ->
@@ -339,7 +351,10 @@ let braced_value =
    key after the closing bracket. *)
 let bracketed_value =
   char '[' *> commit *> Lexical.whitespace *> braces >>= fun first_entries ->
-  let close = Lexical.whitespace *> Lexical.expect ']' in
+  let close =
+    reject_key_before_closing_bracket *> Lexical.whitespace
+    *> Lexical.expect ']'
+  in
   if starts_with_a_type first_entries then
     relation_attribute_types first_entries <* close >>= fun attribute_types ->
     relation_key >>| fun key -> Ast.Relation_type { attribute_types; key }
@@ -364,9 +379,9 @@ let starts_value =
       else return ()
   | _ -> fail "expected a value"
 
-(* Fails if a key comes next. Used after a table's name, a call or a group,
-   since only a literal or a type can be given a key. Looks for [key] and an
-   opening brace, since [key] on its own may be a name. *)
+(* Fails if a key comes next, where the only thing it could belong to is a
+   query. Looks for [key] and an opening brace, since [key] on its own may be a
+   name. *)
 let reject_key_on_a_query =
   Lexical.whitespace *> keyword "key" *> Lexical.whitespace *> char '{'
   *> commit
@@ -379,17 +394,16 @@ let reject_key_on_a_query =
    only start a query or a stage, so it is an error. [argument_expression]
    parses each argument of a call.
 
-   Rejects a key on either side of the name. In [project name key {name}] the
-   key follows it. In [authors key {id}] the key comes before it, because
-   [authors] has already been read as a function and [key] as its argument. *)
+   Checks for a key after a bare name, as in [project name key {name}], before
+   looking for another value, since [key] would be read as one. *)
 let named_value argument_expression =
-  reject_key_on_a_query *> name <* reject_key_on_a_query >>= fun first ->
+  name >>= fun first ->
   char '.' *> commit *> name
   >>| (fun name -> Ast.Qualified_name { qualifier = first; name })
   <|> ( Lexical.whitespace *> argument_list argument_expression
-      <* reject_key_on_a_query
       >>| fun arguments -> Ast.Call { name = first; arguments } )
-  <|> take_while1 Lexical.is_whitespace
+  <|> reject_key_on_a_query
+      *> take_while1 Lexical.is_whitespace
       *> starts_value *> commit
       *> fail "a call inside an argument needs parentheses"
   <|> return (Ast.Name first)
@@ -398,20 +412,26 @@ let named_value argument_expression =
    expression, or something starting with a name. Parentheses only group, so
    they leave no node, but the expression inside them may be named with
    [as], as in [(users as u)]. [expression] parses the expression inside
-   grouping parentheses, and [argument_expression] each argument of a call. *)
+   grouping parentheses, and [argument_expression] each argument of a call.
+
+   Relation literals and types read their own keys, so a key after any value is
+   on a query. So is a key where a value should start: in [authors key {id}],
+   [authors] has been read as a function, and [key] would be its argument. *)
 let value ~expression ~argument_expression =
   let literal = scalar >>| fun value -> Ast.Literal value in
-  peek_char >>= function
-  | Some ('"' | '-' | '0' .. '9') -> literal
-  | Some '{' -> braced_value
-  | Some '[' -> bracketed_value
-  | Some '(' ->
-      char '(' *> commit *> Lexical.whitespace *> expression
-      >>= optionally_named <* Lexical.whitespace <* Lexical.expect ')'
-      <* reject_key_on_a_query
-  | Some character when Lexical.is_letter character ->
-      literal <|> named_value argument_expression
-  | _ -> fail "expected a value"
+  let any_value =
+    peek_char >>= function
+    | Some ('"' | '-' | '0' .. '9') -> literal
+    | Some '{' -> braced_value
+    | Some '[' -> bracketed_value
+    | Some '(' ->
+        char '(' *> commit *> Lexical.whitespace *> expression
+        >>= optionally_named <* Lexical.whitespace <* Lexical.expect ')'
+    | Some character when Lexical.is_letter character ->
+        literal <|> named_value argument_expression
+    | _ -> fail "expected a value"
+  in
+  reject_key_on_a_query *> any_value <* reject_key_on_a_query
 
 (* A [value], optionally followed by [??] and a default, as in [phone ?? ""].
    Defaults chain to the right, so [a ?? b ?? c] means [a ?? (b ?? c)]. *)

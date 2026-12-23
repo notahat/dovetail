@@ -926,7 +926,13 @@ let test_rejects_a_key_on_a_querys_result () =
   check_rejects_with "after a stage with no arguments" message
     "authors | type key {name}";
   check_rejects_with "after a call" message "cross(users, orders) key {id}";
-  check_rejects_with "after a group" message "(authors) key {id}"
+  check_rejects_with "after a group" message "(authors) key {id}";
+  check_rejects_with "after a comparison" message
+    "authors | restrict id = 1 key {id}";
+  check_rejects_with "after a default" message
+    "authors | restrict active ?? true key {id}";
+  check_rejects_with "after a qualified name" message
+    "authors | project authors.name key {name}"
 
 let test_rejects_a_key_inside_the_braces () =
   let message =
@@ -935,6 +941,17 @@ let test_rejects_a_key_inside_the_braces () =
   check_rejects_with "in a type" message "[{id: int64 key, name: string}]";
   check_rejects_with "in a heading" message "{id key, name}[(1, \"Alice\")]";
   check_rejects_with "in a row" message "[{id: 1 key}]"
+
+let test_rejects_a_key_before_the_closing_bracket () =
+  let message =
+    "a key goes after the closing bracket, as in `[...] key {id}`"
+  in
+  check_rejects_with "before the rows" message
+    "{id, name} key {id} [(1, \"Alice\")]";
+  check_rejects_with "before typed rows" message "{id: int64, name} key {id}[]";
+  check_rejects_with "in a type's brackets" message "[{id: int64} key {id}]";
+  check_rejects_with "in a relation's brackets" message
+    "[{id: 1}, {id: 2} key {id}]"
 
 let test_reports_a_value_in_a_row_type () =
   check_rejects_with "value in row type" "expected a type for \"name\""
@@ -1314,6 +1331,8 @@ let () =
             test_rejects_a_key_on_a_querys_result;
           Alcotest.test_case "rejects a key inside the braces" `Quick
             test_rejects_a_key_inside_the_braces;
+          Alcotest.test_case "rejects a key before the closing bracket" `Quick
+            test_rejects_a_key_before_the_closing_bracket;
           Alcotest.test_case "reports a value in a row type" `Quick
             test_reports_a_value_in_a_row_type;
           Alcotest.test_case "parses a relation type" `Quick

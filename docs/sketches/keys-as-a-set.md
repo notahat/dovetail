@@ -188,3 +188,48 @@ Then the review and retrospective, as the process describes.
   and giving each fact its own sentence, read better.
 - The sketch missed that `create`'s error for a table with no key recommended
   the marker. A search for the marker in error messages would have found it.
+
+## Findings from the review
+
+Pete has agreed these dispositions.
+
+1. **A key on a query's result doesn't always get its own error.** After a
+   comparison, a literal or a qualified name, it's only an unexpected `k`. The
+   check is in four places and still misses these. *Fix now:* check once after
+   any value, and add the missing cases to the test.
+
+       users | restrict id = 1 key {id}
+       users | project users.name key {name}
+
+2. **Comments credit typecheck with checking a key's names,** in `relation.ml`
+   and `relation.mli`. Lowering does that now. `new_table_check.mli` credits
+   only lowering, but a key can also come from the query. *Fix now.*
+3. **`repeats.mli` describes a use that's gone,** and says only its own library
+   uses it. *Fix now.*
+4. **`lower.mli`'s overview says typecheck checks every name,** but lowering
+   checks a key's. *Fix now,* with the reason.
+5. **`lower.ml` finds repeated attributes in two ways,** and one's comment names
+   the wrong parameter. *Fix now:* use `Repeats.find` for both.
+6. **A comment in `lower.ml` runs to 144 characters.** It's older than this
+   slice. *Fix now,* since the file is being changed anyway.
+7. **A key before the rows gets an unhelpful error,** though it's a natural
+   mistake. *Fix now:* say that a key goes after the closing bracket.
+
+       {id, name} key {id} [(1, "a")]
+       [{id: int64} key {id}]
+
+8. **`create`'s error for a table with no key doesn't help after a query,**
+   since a query's result can't be given a key. *Rough edge:* the old wording had
+   the same problem, and a better one needs a way to give a query's result a key.
+
+       users | project name | create names
+
+9. **A key must repeat a qualifier the heading uses,** though a query can leave
+   it out when only one attribute has that name. *No change:* the error names the
+   attribute, and qualified headings are rarely typed by hand.
+
+       {x.a}[(1)] key {a}
+10. **The key may not belong after the rows.** Pete's answer to the weakest-part
+    question: he's unsure of it, and won't know until he has used it for a
+    while. *Backlog:* revisit after some use. Moving it later would change the
+    parser, the printer and written queries, but not stored tables.
