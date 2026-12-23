@@ -172,6 +172,37 @@ let test_create_rejects_an_unsupported_key_and_stores_nothing () =
         "no table recorded" []
         (Table.list_names environment transaction))
 
+let test_string_keys_are_stored_in_order_and_looked_up () =
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  let countries_kind : Relation.kind =
+    {
+      row_kind = [ { name = "code"; kind = String; qualifier = None } ];
+      refinements = [ Key [ { qualifier = None; name = "code" } ] ];
+    }
+  in
+  let row code : Row.value = [| String code |] in
+  Engine.with_write_transaction environment (fun transaction ->
+      let table =
+        Table.create environment transaction ~table_name:"countries"
+          (plain_declaration countries_kind)
+      in
+      List.iter
+        (fun code ->
+          Alcotest.(check bool)
+            (Printf.sprintf "inserts %S" code)
+            true
+            (Table.insert table transaction (row code) = Ok ()))
+        [ "nz"; ""; "au" ];
+      Alcotest.(check row_list_testable)
+        "in key order"
+        [ row ""; row "au"; row "nz" ]
+        (Table.with_rows table transaction List.of_seq);
+      Alcotest.(check row_list_testable)
+        "looks up the empty string"
+        [ row "" ]
+        (Option.to_list (Table.lookup table transaction (Scalar.String ""))))
+
 let test_inserted_rows_are_stored_in_key_order () =
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
@@ -328,6 +359,8 @@ let () =
         ] );
       ( "insert",
         [
+          Alcotest.test_case "stores string keys in order and looks them up"
+            `Quick test_string_keys_are_stored_in_order_and_looked_up;
           Alcotest.test_case "stores rows in key order" `Quick
             test_inserted_rows_are_stored_in_key_order;
           Alcotest.test_case "reports a duplicate key and keeps the original"

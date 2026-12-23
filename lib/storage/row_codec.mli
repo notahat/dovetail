@@ -8,23 +8,22 @@
     interpret the bytes). This module owns that composition, and is the only
     place that knows how a key is encoded.
 
-    Currently only handles a single int64 or uuid key attribute.
+    Currently only handles a key of one attribute, which can't be optional.
     {!check_key_shape} rejects any other key, and {!Table} calls it once when a
-    table is created, so the other functions assume a kind that passed it.
-    Composite keys and other key kinds will arrive alongside the hand-rolled
-    binary encoding. *)
+    table is created, so the other functions assume a kind that passed it. *)
 
 open Dovetail_core
 
 val check_key_shape : Relation.kind -> unit
-(** [check_key_shape kind] returns when [kind]'s key is a single [int64] or
-    [uuid] attribute, the only shapes this module can encode. Raises
+(** [check_key_shape kind] returns when [kind]'s key is a single attribute that
+    isn't optional, the only shape this module can encode. Raises
     [Invalid_argument] for any other key, including no declared key. *)
 
 val encode_key : Scalar.value list -> string
 (** [encode_key key_values] encodes a key, given its values in key order, as the
     key bytes {!encode_row} would write for a row with that key. Raises
-    [Invalid_argument] unless [key_values] is a single [Int64] or [Uuid]. *)
+    [Invalid_argument] unless [key_values] is a single value other than [None].
+*)
 
 val decode_row : Relation.kind -> string * string -> Row.value
 (** [decode_row kind (key_bytes, value_bytes)] reconstructs a row in attribute
@@ -38,4 +37,4 @@ val encode_row : Relation.kind -> Row.value -> string * string
     {!Engine.put}.
 
     Raises [Invalid_argument] if [row] is not the right length for [kind], or if
-    [kind]'s key is not a single [int64] or [uuid] attribute. *)
+    [kind]'s key is not a single attribute that isn't optional. *)

@@ -2,12 +2,11 @@
 
     Key encoding is hand-rolled and byte-comparable: comparing two encoded keys
     with [String.compare] (or [memcmp]) yields the same ordering as comparing
-    the original values. Only [int64] and [uuid] keys are currently supported;
-    further key types will arrive when needed.
+    the original values. There is an encoding for each required scalar type.
+    None of them ever gives an empty key, which LMDB doesn't allow.
 
     The non-key cells' encoding is currently [Marshal]-based. The Marshal
-    coupling to OCaml's runtime representation is accepted for now and will be
-    replaced with hand-rolled binary alongside composite-key encoding.
+    coupling to OCaml's runtime representation is accepted for now.
 
     Changing either encoding needs a new version in {!Format_version}. *)
 
@@ -29,6 +28,24 @@ val encode_uuid_key : Uuidm.t -> string
 val decode_uuid_key : string -> Uuidm.t
 (** Inverse of {!encode_uuid_key}. Raises [Invalid_argument] if the input is not
     exactly 16 bytes. *)
+
+val encode_string_key : string -> string
+(** Encode a string as its bytes and then a terminator, so that lexicographic
+    comparison of two encoded keys agrees with [String.compare] on the
+    originals. The terminator marks where the string ends, whatever bytes follow
+    it. The encoding is two bytes longer than the string, and one longer again
+    for each zero byte in it. *)
+
+val decode_string_key : string -> string
+(** Inverse of {!encode_string_key}. Raises [Invalid_argument] if the input
+    isn't one encoded string. *)
+
+val encode_bool_key : bool -> string
+(** Encode a [bool] as one byte, with [false] sorting before [true]. *)
+
+val decode_bool_key : string -> bool
+(** Inverse of {!encode_bool_key}. Raises [Invalid_argument] if the input isn't
+    an encoded [bool]. *)
 
 val encode_non_key_cells : Scalar.value list -> string
 (** Encode a row's non-key cells, in attribute order, as bytes via [Marshal]:

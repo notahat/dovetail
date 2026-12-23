@@ -31,6 +31,51 @@ let decode_uuid_key bytes =
         (Printf.sprintf "Encoding.decode_uuid_key: expected 16 bytes, got %d"
            (String.length bytes))
 
+(* A zero byte within the string is followed by 255, and the terminator is two
+   zero bytes. Zero is the lowest byte, so a string sorts before any longer
+   string it starts. Within a string, a zero followed by 255 still sorts after
+   the terminator. *)
+let encode_string_key value =
+  let buffer = Buffer.create (String.length value + 2) in
+  String.iter
+    (function
+      | '\x00' -> Buffer.add_string buffer "\x00\xff"
+      | character -> Buffer.add_char buffer character)
+    value;
+  Buffer.add_string buffer "\x00\x00";
+  Buffer.contents buffer
+
+let decode_string_key bytes =
+  let length = String.length bytes in
+  let fail_malformed () =
+    invalid_arg "Encoding.decode_string_key: malformed key"
+  in
+  let byte_at position =
+    if position < length then bytes.[position] else fail_malformed ()
+  in
+  let buffer = Buffer.create length in
+  let rec decode_from position =
+    match byte_at position with
+    | '\x00' -> (
+        match byte_at (position + 1) with
+        | '\x00' when position + 2 = length -> Buffer.contents buffer
+        | '\xff' ->
+            Buffer.add_char buffer '\x00';
+            decode_from (position + 2)
+        | _ -> fail_malformed ())
+    | character ->
+        Buffer.add_char buffer character;
+        decode_from (position + 1)
+  in
+  decode_from 0
+
+let encode_bool_key = function false -> "\x00" | true -> "\x01"
+
+let decode_bool_key = function
+  | "\x00" -> false
+  | "\x01" -> true
+  | _ -> invalid_arg "Encoding.decode_bool_key: malformed key"
+
 (* TODO(marshal-format): replace the Marshal round-trip with a hand-rolled
    encoding that does not depend on OCaml's runtime representation. *)
 let encode_non_key_cells values =

@@ -69,6 +69,94 @@ let test_decode_uuid_key_rejects_wrong_length () =
     (Invalid_argument "Encoding.decode_uuid_key: expected 16 bytes, got 8")
     (fun () -> ignore (Encoding.decode_uuid_key "12345678"))
 
+(* Strings whose encodings could go wrong: empty, starting one another,
+   holding the bytes the encoding uses itself, and beyond ASCII. *)
+let awkward_strings =
+  [
+    "";
+    "a";
+    "ab";
+    "b";
+    "Z";
+    "\x00";
+    "\x00\x00";
+    "\x00\xff";
+    "\x01";
+    "a\x00";
+    "a\x00b";
+    "a\x00\xff";
+    "a\x01";
+    "\xff";
+    "éclair";
+  ]
+
+let test_string_key_round_trips () =
+  List.iter
+    (fun original ->
+      Alcotest.(check string)
+        (Printf.sprintf "%S round-trips" original)
+        original
+        (Encoding.decode_string_key (Encoding.encode_string_key original)))
+    awkward_strings
+
+let test_string_key_is_byte_comparable () =
+  let sign_of_comparison left right =
+    Int.compare (String.compare left right) 0
+  in
+  List.iter
+    (fun left ->
+      List.iter
+        (fun right ->
+          Alcotest.(check int)
+            (Printf.sprintf "%S against %S" left right)
+            (sign_of_comparison left right)
+            (sign_of_comparison
+               (Encoding.encode_string_key left)
+               (Encoding.encode_string_key right)))
+        awkward_strings)
+    awkward_strings
+
+let test_string_key_ends_with_a_terminator () =
+  Alcotest.(check string)
+    "a plain string" "nz\x00\x00"
+    (Encoding.encode_string_key "nz");
+  Alcotest.(check string)
+    "an empty string" "\x00\x00"
+    (Encoding.encode_string_key "")
+
+let test_decode_string_key_rejects_malformed_bytes () =
+  let check_rejects description bytes =
+    Alcotest.check_raises description
+      (Invalid_argument "Encoding.decode_string_key: malformed key") (fun () ->
+        ignore (Encoding.decode_string_key bytes))
+  in
+  check_rejects "no terminator" "nz";
+  check_rejects "half a terminator" "nz\x00";
+  check_rejects "an unknown escape" "n\x00z\x00\x00";
+  check_rejects "bytes after the terminator" "nz\x00\x00a"
+
+let test_bool_key_round_trips () =
+  List.iter
+    (fun original ->
+      Alcotest.(check bool)
+        (Printf.sprintf "%b round-trips" original)
+        original
+        (Encoding.decode_bool_key (Encoding.encode_bool_key original)))
+    [ false; true ]
+
+let test_bool_key_sorts_false_first () =
+  Alcotest.(check bool)
+    "encoded false < encoded true" true
+    (String.compare
+       (Encoding.encode_bool_key false)
+       (Encoding.encode_bool_key true)
+    < 0)
+
+let test_decode_bool_key_rejects_malformed_bytes () =
+  Alcotest.check_raises "neither 0 nor 1"
+    (Invalid_argument "Encoding.decode_bool_key: malformed key") (fun () ->
+      ignore (Encoding.decode_bool_key "\x02"))
+
 let test_row_value_round_trip () =
   let values : Scalar.value list =
     [ Int64 42L; String "hello"; Bool true; Int64 (-1L); Bool false ]
@@ -103,6 +191,24 @@ let () =
             test_uuid_key_is_byte_comparable;
           Alcotest.test_case "decoding rejects inputs of the wrong length"
             `Quick test_decode_uuid_key_rejects_wrong_length;
+        ] );
+      ( "string key",
+        [
+          Alcotest.test_case "round-trips" `Quick test_string_key_round_trips;
+          Alcotest.test_case "encoded order matches the strings' order" `Quick
+            test_string_key_is_byte_comparable;
+          Alcotest.test_case "ends with a terminator" `Quick
+            test_string_key_ends_with_a_terminator;
+          Alcotest.test_case "decoding rejects malformed bytes" `Quick
+            test_decode_string_key_rejects_malformed_bytes;
+        ] );
+      ( "bool key",
+        [
+          Alcotest.test_case "round-trips" `Quick test_bool_key_round_trips;
+          Alcotest.test_case "false sorts before true" `Quick
+            test_bool_key_sorts_false_first;
+          Alcotest.test_case "decoding rejects malformed bytes" `Quick
+            test_decode_bool_key_rejects_malformed_bytes;
         ] );
       ( "non-key cells",
         [

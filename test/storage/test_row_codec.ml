@@ -88,29 +88,34 @@ let test_check_key_shape_rejects_a_composite_key () =
        "Row_codec.check_key_shape: only single-attribute keys are supported")
     (fun () -> Row_codec.check_key_shape composite_kind)
 
-let test_check_key_shape_rejects_a_string_key () =
-  let string_key_kind : Relation.kind =
-    {
-      row_kind = [ { name = "id"; kind = String; qualifier = None } ];
-      refinements = [ Key [ { qualifier = None; name = "id" } ] ];
-    }
+(* A kind whose only attribute is [id], its key, of [kind]. *)
+let single_attribute_kind kind : Relation.kind =
+  {
+    row_kind = [ { name = "id"; kind; qualifier = None } ];
+    refinements = [ Key [ { qualifier = None; name = "id" } ] ];
+  }
+
+let test_check_key_shape_accepts_string_and_bool_keys () =
+  Row_codec.check_key_shape (single_attribute_kind String);
+  Row_codec.check_key_shape (single_attribute_kind Bool)
+
+let test_encode_row_round_trips_string_and_bool_keys () =
+  let check_round_trips description kind (row : Row.value) =
+    Alcotest.(check bool)
+      description true
+      (Row_codec.decode_row kind (Row_codec.encode_row kind row) = row)
   in
-  Alcotest.check_raises "string key"
-    (Invalid_argument
-       "Row_codec.check_key_shape: only int64 and uuid key attributes are \
-        supported") (fun () -> Row_codec.check_key_shape string_key_kind)
+  check_round_trips "string"
+    (single_attribute_kind String)
+    [| Scalar.String "nz" |];
+  check_round_trips "bool" (single_attribute_kind Bool) [| Scalar.Bool true |]
 
 let test_check_key_shape_rejects_an_optional_int64_key () =
-  let optional_key_kind : Relation.kind =
-    {
-      row_kind = [ { name = "id"; kind = Optional Int64; qualifier = None } ];
-      refinements = [ Key [ { qualifier = None; name = "id" } ] ];
-    }
-  in
   Alcotest.check_raises "optional key"
     (Invalid_argument
-       "Row_codec.check_key_shape: only int64 and uuid key attributes are \
-        supported") (fun () -> Row_codec.check_key_shape optional_key_kind)
+       "Row_codec.check_key_shape: an optional key attribute isn't supported")
+    (fun () ->
+      Row_codec.check_key_shape (single_attribute_kind (Optional Int64)))
 
 let test_encode_key_matches_the_key_encode_row_writes () =
   let row : Row.value =
@@ -142,7 +147,7 @@ let test_encode_row_round_trips_through_decode_row () =
 let test_encode_row_raises_for_composite_key () =
   Alcotest.check_raises "composite key"
     (Invalid_argument
-       "Row_codec.encode_key: expected a single int64 or uuid key value")
+       "Row_codec.encode_key: expected a single key value that isn't missing")
     (fun () ->
       ignore
         (Row_codec.encode_row composite_kind
@@ -173,8 +178,8 @@ let () =
             test_check_key_shape_accepts_a_single_uuid_key;
           Alcotest.test_case "rejects a composite key" `Quick
             test_check_key_shape_rejects_a_composite_key;
-          Alcotest.test_case "rejects a string key" `Quick
-            test_check_key_shape_rejects_a_string_key;
+          Alcotest.test_case "accepts string and bool keys" `Quick
+            test_check_key_shape_accepts_string_and_bool_keys;
           Alcotest.test_case "rejects an optional int64 key" `Quick
             test_check_key_shape_rejects_an_optional_int64_key;
         ] );
@@ -189,6 +194,8 @@ let () =
             test_encode_row_round_trips_through_decode_row;
           Alcotest.test_case "round-trips a row with a uuid key" `Quick
             test_encode_row_round_trips_a_uuid_key;
+          Alcotest.test_case "round-trips rows with string and bool keys" `Quick
+            test_encode_row_round_trips_string_and_bool_keys;
           Alcotest.test_case "raises for a composite key" `Quick
             test_encode_row_raises_for_composite_key;
           Alcotest.test_case "raises when row length doesn't match kind" `Quick

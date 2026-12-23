@@ -7,27 +7,32 @@ open Dovetail_core
 
 let check_key_shape (kind : Relation.kind) =
   match Relation.key_attributes kind with
-  | [ (_position, { kind = Int64 | Uuid; _ }) ] -> ()
-  | [ (_position, { kind = String | Bool | Optional _; _ }) ] ->
+  | [ (_position, { kind = Int64 | String | Bool | Uuid; _ }) ] -> ()
+  | [ (_position, { kind = Optional _; _ }) ] ->
       invalid_arg
-        "Row_codec.check_key_shape: only int64 and uuid key attributes are \
-         supported"
+        "Row_codec.check_key_shape: an optional key attribute isn't supported"
   | _ ->
       invalid_arg
         "Row_codec.check_key_shape: only single-attribute keys are supported"
 
 let encode_key = function
   | [ Scalar.Int64 key ] -> Encoding.encode_int64_key key
+  | [ Scalar.String key ] -> Encoding.encode_string_key key
+  | [ Scalar.Bool key ] -> Encoding.encode_bool_key key
   | [ Scalar.Uuid key ] -> Encoding.encode_uuid_key key
   | _ ->
       invalid_arg
-        "Row_codec.encode_key: expected a single int64 or uuid key value"
+        "Row_codec.encode_key: expected a single key value that isn't missing"
 
 (* The inverse of [encode_key], for the key of [kind]. *)
 let decode_key kind key_bytes : Scalar.value list =
   match Relation.key_attributes kind with
   | [ (_position, { kind = Int64; _ }) ] ->
       [ Int64 (Encoding.decode_int64_key key_bytes) ]
+  | [ (_position, { kind = String; _ }) ] ->
+      [ String (Encoding.decode_string_key key_bytes) ]
+  | [ (_position, { kind = Bool; _ }) ] ->
+      [ Bool (Encoding.decode_bool_key key_bytes) ]
   | [ (_position, { kind = Uuid; _ }) ] ->
       [ Uuid (Encoding.decode_uuid_key key_bytes) ]
   (* [check_key_shape] has rejected every other key. *)

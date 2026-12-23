@@ -18,12 +18,11 @@
     Out of scope: user-facing errors. A caller that needs "unknown table" in its
     own words checks {!find} first.
 
-    Currently a table's key is a single [int64] or [uuid] attribute, the key
-    shapes {!Row_codec} supports.
+    Currently a table's key is a single attribute that isn't optional, the key
+    shape {!Row_codec} supports.
 
     Declarations and row values are stored with [Marshal], which is accepted for
-    now and will be revisited alongside composite-key encoding. Two consequences
-    follow:
+    now. Two consequences follow:
 
     - The on-disk bytes are tied to the OCaml version that wrote them. An
       environment written by one compiler is not guaranteed to read back under
@@ -109,7 +108,7 @@ val create :
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
     that wants its own error for that checks {!find} first), or if its kind's
-    key is not a single [int64] or [uuid] attribute. Either way nothing is
+    key is not a single attribute that isn't optional. Either way nothing is
     written. *)
 
 val insert :
