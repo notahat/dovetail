@@ -117,8 +117,11 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   can be optional (`string?`), with `none` for a missing value. No floats,
   dates, or text search. `none` equals itself, unlike SQL's `NULL`, and there
   are no outer joins.
-- **Keys are a single attribute,** which can't be optional. Every table needs a
-  key, and a `string` key can be at most 509 bytes.
+- **Every table needs a key,** of one or more attributes, none of them optional.
+  A key can take up at most 511 bytes when stored, which matters only for long
+  strings.
+- **Only a whole key makes a query fast.** Giving part of a key of several
+  attributes still reads the whole table, and there are no indexes.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

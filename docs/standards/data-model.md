@@ -94,7 +94,7 @@ rules.
 
 ## Where Dovetail differs today
 
-- Every table must declare exactly one key, of one attribute.
+- Every table must declare exactly one key.
 - There are no indexes. Storage keeps a table's rows in key order, which lets a
   key lookup find a row directly, but that's how the key is carried out, not an
   index.

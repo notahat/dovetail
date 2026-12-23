@@ -93,7 +93,7 @@ Raised by Pete in the design review of the slice that wrote keys as a set.
 
 ## More capable keys and indexes
 
-Keys of several attributes, secondary indexes, and the planning that uses them.
+Range scans on a key, secondary indexes, and the planning that uses them.
 Probably several slices.
 
 Working notes: [`index-roadmap.md`](index-roadmap.md), a rough sketch of

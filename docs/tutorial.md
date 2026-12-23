@@ -34,7 +34,7 @@ want to leave the REPL.
 
 A table needs a type: a name and type for each attribute (Dovetail's word for
 a column), and a key. The four attribute types are `int64`, `string`,
-`bool`, and `uuid`, and the key has to be a single attribute, of any of them.
+`bool`, and `uuid`, and any of them can be a key.
 
 You write the attributes as a row type in square brackets, which makes it a
 relation type, and name the key after it. Then pipe it into `create` with the
@@ -327,14 +327,17 @@ An insert can still give an `id`, which lets you copy rows from one table to
 another and keep their keys. The table only makes one when you leave it out.
 
 You rarely need to type a key, because `insert` passes the new ones along.
-Here's a table of loans, and a new member who borrows two books straight away:
+Here's a table of loans. Its key is two attributes together, since a member can
+borrow many books, and a book can go to many members:
 
 ```
-> [{book_id: int64, member_id: uuid}] key {book_id} | create loans
+> [{book_id: int64, member_id: uuid}] key {book_id, member_id} | create loans
 {created}[
   ("loans")
 ]
 ```
+
+Now a new member joins, and borrows two books straight away:
 
 ```
 > {name: "Edsger"} |
@@ -345,7 +348,7 @@ Here's a table of loans, and a new member who borrows two books straight away:
 {book_id, member_id}[
   (3, 01a27387-0c5e-7000-a1f4-3b9d27e6c810),
   (5, 01a27387-0c5e-7000-a1f4-3b9d27e6c810)
-] key {book_id}
+] key {book_id, member_id}
 ```
 
 Both loans have Edsger's new `id`, though the query never mentions it. Join on
@@ -357,6 +360,14 @@ it to see who has what:
   ("Edsger", "Mort"),
   ("Edsger", "Kindred")
 ]
+```
+
+A member can't borrow the same book twice, because that would repeat the whole
+key. Here's what happens if you add the first of those loans again:
+
+```
+> loans | restrict book_id = 3 | insert into: loans
+error: insert: into "loans": row with book_id = 3, member_id = 01a27387-0c5e-7000-a1f4-3b9d27e6c810 already exists
 ```
 
 ## Read it back as SQL
