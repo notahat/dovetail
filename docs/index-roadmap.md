@@ -4,12 +4,12 @@ Candidates for making keys and indexes more capable, following the model in
 [`data-model.md`](standards/data-model.md). Roughly in dependency order.
 
 The next slice here should close gaps between the model and the code, such as
-which types can be a key, rather than add ideas. Decide how a user sees and
+keys of several attributes, rather than add ideas. Decide how a user sees and
 names a table's settings before adding indexes.
 
 ## Where it stands
 
-- Every table needs exactly one key, a single `int64` or `uuid` attribute.
+- Every table needs exactly one key, a single attribute that isn't optional.
 - Storage keeps rows in an LMDB subDB keyed by that attribute, encoded so
   that byte order matches value order. Rows are stored with `Marshal`.
 - Translate uses the key for `Key_lookup` (key equals a literal) and for
@@ -22,38 +22,32 @@ names a table's settings before adding indexes.
 
 ## Candidates
 
-1. **Key encoding for every scalar type.** Byte-comparable encodings for
-   `string` and `bool`, with strings self-delimiting (escape `0x00`, end with a
-   terminator) so concatenated attributes still sort correctly. Composite keys
-   and indexes both need it. A new `Format_version`, so possibly the moment to
-   replace `Marshal` for rows too.
-2. **Keys of any type.** `string` and `bool` keys. Key lookups and key lookup
-   joins already take a key of either stored type.
-3. **Keys of several attributes.** `key {book_id, member_id}` is already how RA
+1. **Keys of several attributes.** `key {book_id, member_id}` is already how RA
    writes one, and a relation literal can have one. Tables would store it in the
-   order written.
-4. **Optional keys.** A type with no `key` clause has every attribute as its
+   order written, one encoded value after another. Each value's encoding already
+   shows where it ends.
+2. **Optional keys.** A type with no `key` clause has every attribute as its
    key. Storage keys rows by all their attributes, with an empty value. Needs
    RA's derived relations to be sets first, or a type with no key would claim
    a key its rows break (see "Sets and bags" below).
-5. **Range scans on the key.** A `Key_range` physical operator that seeks a
+3. **Range scans on the key.** A `Key_range` physical operator that seeks a
    cursor to a lower bound and stops at an upper one, for `<`, `<=`, `>`, `>=`
    on the key, and for fixing a prefix of a composite key.
-6. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
+4. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
    a way to drop one. Index definitions in the catalog; each index a
    subDB whose entries are the indexed attributes followed by the row's
    key. Insert maintains them; creating an index fills it; dropping a table
    drops its indexes. An `Index_scan` operator (equality or range) followed by
    key lookups; joins learn to probe an index. Shown in
    `--show-physical`, counted in `Work_counts`. Large.
-7. **Describing a table.** A way to see what `type` doesn't show: a table's
+5. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.
-8. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
+6. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
    the next number, which is easier to read and type than a UUID.
-9. **Choosing between indexes.** A fixed preference without statistics: whole
+7. **Choosing between indexes.** A fixed preference without statistics: whole
    key equality, then index equality, then a range, then a full scan.
-10. **Several keys.** A second `key {...}`, enforced by an internal index.
-    Covers what SQL calls unique constraints.
+8. **Several keys.** A second `key {...}`, enforced by an internal index.
+   Covers what SQL calls unique constraints.
 
 Later, if ever: indexes that cover a query, indexes on expressions, partial
 indexes, and using an index's order for a sort once one exists.

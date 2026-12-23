@@ -996,15 +996,6 @@ let test_create_without_a_key_reports_error () =
   check_contains "no key" output
     "error: create: \"archive\": a table needs a key, as in `[...] key {id}`"
 
-let test_create_with_a_string_key_reports_error () =
-  let output =
-    run_with_input [ "[{name: string}] key {name} | create archive"; "archive" ]
-  in
-  check_contains "string key" output
-    "error: create: \"archive\": key \"name\" is string; only an int64 or uuid \
-     key is supported";
-  check_contains "nothing created" output "unknown table \"archive\""
-
 let test_create_named_tables_reports_error () =
   let output = run_with_input [ "users | create tables" ] in
   check_contains "built-in name" output
@@ -1336,8 +1327,6 @@ let () =
             test_tables_lists_the_tables;
           Alcotest.test_case "tables composes with restrict" `Quick
             test_tables_composes_with_restrict;
-          Alcotest.test_case "create with a string key reports an error" `Quick
-            test_create_with_a_string_key_reports_error;
           Alcotest.test_case "create named tables reports an error" `Quick
             test_create_named_tables_reports_error;
           Alcotest.test_case "project keeps the key" `Quick

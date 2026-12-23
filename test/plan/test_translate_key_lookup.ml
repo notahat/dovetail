@@ -1,12 +1,12 @@
 (** Tests for [Translate]'s [Key_lookup] rewrite.
 
     The rewrite folds [Restrict (Scan t, key = K)] into a single
-    {!Physical.Key_lookup} when the catalog says [t] has a single-attribute
-    [Int64] key and one of the predicate's conjuncts is a key-equality with an
-    [Int64] literal. A [Requalify] over the [Scan] stays, above the lookup, and
-    its qualifier replaces the table's name in the key-equality. Any other
-    conjuncts go in a [Filter] above both. Every other shape falls through to a
-    [Filter] over the [Full_scan].
+    {!Physical.Key_lookup} when the catalog says [t] has a single-attribute key
+    and one of the predicate's conjuncts is a key-equality with a literal. A
+    [Requalify] over the [Scan] stays, above the lookup, and its qualifier
+    replaces the table's name in the key-equality. Any other conjuncts go in a
+    [Filter] above both. Every other shape falls through to a [Filter] over the
+    [Full_scan].
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; a single end-to-end pipeline test threads through the real
@@ -353,22 +353,26 @@ let test_composite_key_does_not_fold () =
        { input = Physical.Full_scan { table_name = "users" }; predicate })
     physical
 
-let test_string_key_does_not_fold () =
+let test_string_key_folds () =
   let kind : Relation.kind =
     {
       row_kind = [ { name = "id"; kind = String; qualifier = Some "users" } ];
       refinements = [ Key [ { qualifier = Some "users"; name = "id" } ] ];
     }
   in
-  let predicate = id_equals_int64_literal 5L in
-  let logical = scan_users_restricted_by predicate in
+  let key : Scalar.value = String "alice" in
+  let predicate =
+    expression_compare
+      ~left:(expression_attribute_reference "id")
+      ~operator:Equal ~right:(expression_literal key)
+  in
   let physical =
-    Translate.translate ~find_table_kind:(users_catalog_with kind) logical
+    Translate.translate ~find_table_kind:(users_catalog_with kind)
+      (scan_users_restricted_by predicate)
   in
   Alcotest.(check physical_testable)
-    "stays as Filter(Full_scan) for non-Int64 keys"
-    (Physical.Filter
-       { input = Physical.Full_scan { table_name = "users" }; predicate })
+    "a lookup by the string"
+    (Physical.Key_lookup { table_name = "users"; key })
     physical
 
 let test_missing_key_does_not_fold () =
@@ -536,8 +540,7 @@ let () =
             `Quick test_unknown_table_skips_folding;
           Alcotest.test_case "composite key does not fold" `Quick
             test_composite_key_does_not_fold;
-          Alcotest.test_case "non-Int64 key does not fold" `Quick
-            test_string_key_does_not_fold;
+          Alcotest.test_case "string key folds" `Quick test_string_key_folds;
           Alcotest.test_case "table with no key does not fold" `Quick
             test_missing_key_does_not_fold;
         ] );

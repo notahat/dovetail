@@ -5,6 +5,7 @@
   test_insert_in_a_query
   test_uuids
   test_uuid_keys
+  test_string_and_bool_keys
   test_generated_keys
   test_keys_as_a_set
   test_dovetail

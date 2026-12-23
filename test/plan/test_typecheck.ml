@@ -2931,31 +2931,18 @@ let test_create_table_composite_key_renders_its_attributes () =
      attribute is supported"
     (Typecheck.render error)
 
-let test_create_table_with_a_string_key_reports_its_type () =
-  let kind =
-    {
-      widgets_kind with
-      refinements = [ Key [ row_attribute_reference "name" ] ];
-    }
-  in
-  Alcotest.(check error_list_testable)
-    "structured key type"
-    [
-      Create_table_unsupported_key_kind
-        { table_name = "widgets"; attribute_name = "name"; kind = String };
-    ]
-    (typecheck_create_errors kind)
-
-let test_create_table_unsupported_key_kind_renders_the_type () =
-  let error : Typecheck.error =
-    Create_table_unsupported_key_kind
-      { table_name = "widgets"; attribute_name = "name"; kind = String }
-  in
-  Alcotest.(check string)
-    "rendered key type"
-    "create: \"widgets\": key \"name\" is string; only an int64 or uuid key is \
-     supported"
-    (Typecheck.render error)
+let test_create_table_accepts_a_key_of_any_required_type () =
+  List.iter
+    (fun kind ->
+      Alcotest.(check error_list_testable)
+        (Scalar.kind_to_string kind)
+        []
+        (typecheck_create_errors
+           {
+             row_kind = [ { name = "id"; kind; qualifier = None } ];
+             refinements = [ Key [ row_attribute_reference "id" ] ];
+           }))
+    [ Scalar.Int64; String; Bool; Uuid ]
 
 let test_create_table_with_an_optional_key_reports_it () =
   let kind =
@@ -3645,10 +3632,8 @@ let () =
             test_create_table_with_a_composite_key_reports_it;
           Alcotest.test_case "composite key renders its attributes" `Quick
             test_create_table_composite_key_renders_its_attributes;
-          Alcotest.test_case "string key produces a structured error" `Quick
-            test_create_table_with_a_string_key_reports_its_type;
-          Alcotest.test_case "unsupported key type renders the type" `Quick
-            test_create_table_unsupported_key_kind_renders_the_type;
+          Alcotest.test_case "accepts a key of any required type" `Quick
+            test_create_table_accepts_a_key_of_any_required_type;
           Alcotest.test_case "reports an optional key" `Quick
             test_create_table_with_an_optional_key_reports_it;
           Alcotest.test_case "renders an optional key" `Quick

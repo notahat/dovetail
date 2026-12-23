@@ -95,7 +95,7 @@ it says otherwise. Remove an entry when it's fixed.
   Larger than the rest.
 - A table can't have a key of several attributes (`TODO(composite-key)`). RA can
   write one, as in `key {book_id, member_id}`, and a relation literal can have
-  one, but storage supports only a single `int64` or `uuid` attribute.
+  one, but storage supports only a single attribute.
 - `create`'s error for a source with no key says to write one, as in
   `key {id}`, even when the source is a query, whose result can't be given a
   key. An example is `users | project name | create names`. A better error

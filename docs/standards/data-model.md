@@ -94,14 +94,13 @@ rules.
 
 ## Where Dovetail differs today
 
-- Every table must declare exactly one key, of one `int64` or `uuid`
-  attribute.
+- Every table must declare exactly one key, of one attribute.
 - There are no indexes. Storage keeps a table's rows in key order, which lets a
   key lookup find a row directly, but that's how the key is carried out, not an
   index.
 - A table can generate only one attribute, and it must be a `uuid`.
-- A stored key can't include an optional attribute, since storage keys are a
-  single `int64` or `uuid`. A derived relation's key can.
+- A stored key can't include an optional attribute, since storage has no way to
+  encode a missing value in a key. A derived relation's key can.
 - There are no outer joins, which would make the unmatched side's attributes
   optional.
 - The SQL surface doesn't lower `NULL`'s rules onto `none` yet. It refuses a

@@ -78,8 +78,8 @@ Raised by Pete in the design review of the slice that wrote keys as a set.
 
 ## More capable keys and indexes
 
-Keys beyond a single `int64` or `uuid` attribute, secondary indexes, and the
-planning that uses them. Probably several slices.
+Keys of several attributes, secondary indexes, and the planning that uses them.
+Probably several slices.
 
 Working notes: [`index-roadmap.md`](index-roadmap.md), a rough sketch of
 ideas, roughly in dependency order.

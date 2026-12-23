@@ -1,0 +1,138 @@
+(** End-to-end tests of tables keyed by a [string] or a [bool]: storing them,
+    looking rows up by key, and joining on the key, from both surfaces. *)
+
+open Test_helpers
+module Frontend = Dovetail_frontend
+
+(* What [query] prints on [surface], with its physical plan if
+   [show_physical]. It runs against [countries], keyed by a string, [cities],
+   whose [country] is missing for one city, and [answers], keyed by a bool. New
+   Zealand is inserted first, though its key sorts last. *)
+let run_query ?(show_physical = false) ?(surface = `Ra) query =
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  let run ~show_physical ~surface ~output lines =
+    Frontend.Repl.run ~show_physical ~surface environment
+      ~read_line:(read_line_from_list ~output lines)
+      ~output
+  in
+  let (_ : string) =
+    with_captured_formatter @@ fun output ->
+    run ~show_physical:false ~surface:`Ra ~output
+      [
+        "[{code: string, name: string}] key {code} | create countries";
+        "{code, name}[(\"nz\", \"New Zealand\"), (\"\", \"Nowhere\"), (\"au\", \
+         \"Australia\")] | insert into: countries";
+        "[{id: int64, country: string?, city: string}] key {id} | create cities";
+        "{id, country: string?, city}[(1, \"nz\", \"Dunedin\"), (2, none, \
+         \"Atlantis\")] | insert into: cities";
+        "{answer, word}[(true, \"yes\"), (false, \"no\")] key {answer} | \
+         create answers";
+      ]
+  in
+  with_captured_formatter @@ fun output ->
+  run ~show_physical ~surface ~output [ query ]
+
+let check_query query ~result =
+  Alcotest.(check string)
+    query
+    (Printf.sprintf "> %s\n\n> " result)
+    (run_query query)
+
+let check_contains ?surface ?show_physical query ~expected =
+  let output = run_query ?surface ?show_physical query in
+  if not (contains_substring output expected) then
+    Alcotest.failf "%s: expected output to contain %S\n--- output ---\n%s" query
+      expected output
+
+let check_plan ?surface query ~operator =
+  check_contains ?surface ~show_physical:true query ~expected:operator
+
+let test_scans_in_key_order () =
+  check_query "countries"
+    ~result:
+      "{code, name}[\n\
+      \  (\"\",   \"Nowhere\"),\n\
+      \  (\"au\", \"Australia\"),\n\
+      \  (\"nz\", \"New Zealand\")\n\
+       ] key {code}";
+  check_query "answers"
+    ~result:
+      "{answer, word}[\n  (false, \"no\"),\n  (true,  \"yes\")\n] key {answer}"
+
+let test_rejects_a_repeated_key () =
+  check_query "{code: \"nz\", name: \"Other\"} | insert into: countries"
+    ~result:
+      "error: insert: into \"countries\": row with key \"nz\" already exists"
+
+let test_rejects_a_key_too_long_to_store () =
+  check_query
+    (Printf.sprintf "{code: \"%s\", name: \"Long\"} | insert into: countries"
+       (String.make 510 'x'))
+    ~result:
+      "error: insert: into \"countries\": key \"code\" is too long; a string \
+       key can be at most 509 bytes"
+
+let test_looks_a_row_up () =
+  let query = "countries | restrict code = \"nz\" | project name" in
+  check_plan query ~operator:"Key_lookup(countries, key=\"nz\")";
+  check_query query ~result:"{name}[\n  (\"New Zealand\")\n]";
+  let query = "answers | restrict answer = false | project word" in
+  check_plan query ~operator:"Key_lookup(answers, key=false)";
+  check_query query ~result:"{word}[\n  (\"no\")\n]"
+
+let test_looks_up_the_empty_string () =
+  check_query "countries | restrict code = \"\" | project name"
+    ~result:"{name}[\n  (\"Nowhere\")\n]"
+
+let test_finds_nothing_for_an_unknown_key () =
+  List.iter
+    (fun code ->
+      check_query
+        (Printf.sprintf "countries | restrict code = \"%s\" | project name" code)
+        ~result:"{name: string}[]")
+    [ "fr"; "n"; String.make 600 'x' ]
+
+let test_joins_on_the_key () =
+  let query =
+    "cities | join countries, on: country = countries.code | project city, name"
+  in
+  check_plan query ~operator:"Key_lookup_join(inner=countries";
+  check_query query ~result:"{city, name}[\n  (\"Dunedin\", \"New Zealand\")\n]"
+
+let test_sql_uses_the_key () =
+  let lookup = "SELECT name FROM countries WHERE code = 'nz';" in
+  check_plan ~surface:`Sql lookup ~operator:"Key_lookup(countries, key=\"nz\")";
+  check_contains ~surface:`Sql lookup ~expected:"New Zealand";
+  check_plan ~surface:`Sql
+    "SELECT a.name FROM countries AS a JOIN countries AS b ON a.name = b.code;"
+    ~operator:"Key_lookup_join(inner=countries"
+
+let test_rejects_an_optional_key () =
+  check_query "[{code: string?}] key {code} | create places"
+    ~result:
+      "error: create: \"places\": key \"code\" is string?; a stored key can't \
+       be optional"
+
+let () =
+  Alcotest.run "string_and_bool_keys"
+    [
+      ( "string and bool keys",
+        [
+          Alcotest.test_case "scans in key order" `Quick test_scans_in_key_order;
+          Alcotest.test_case "rejects a repeated key" `Quick
+            test_rejects_a_repeated_key;
+          Alcotest.test_case "rejects a key too long to store" `Quick
+            test_rejects_a_key_too_long_to_store;
+          Alcotest.test_case "looks a row up by its key" `Quick
+            test_looks_a_row_up;
+          Alcotest.test_case "looks up the empty string" `Quick
+            test_looks_up_the_empty_string;
+          Alcotest.test_case "finds nothing for an unknown key" `Quick
+            test_finds_nothing_for_an_unknown_key;
+          Alcotest.test_case "joins on the key" `Quick test_joins_on_the_key;
+          Alcotest.test_case "SQL uses the key" `Quick test_sql_uses_the_key;
+          Alcotest.test_case "rejects an optional key" `Quick
+            test_rejects_an_optional_key;
+        ] );
+    ]

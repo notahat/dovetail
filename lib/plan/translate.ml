@@ -18,11 +18,11 @@ let attribute_is_key ~table_qualifier ~key_name
   | Some qualifier -> qualifier = table_qualifier
 
 (* If [kind] has a key storage can look up, by a [Key_lookup] or a
-   [Key_lookup_join], return the key attribute's name. That's a single
-   [Int64] or [Uuid] attribute. Any other key, or none, yields [None]. *)
+   [Key_lookup_join], return the key attribute's name. That's a key of a
+   single attribute. Any other key, or none, yields [None]. *)
 let find_lookup_key (kind : Relation.kind) =
   match Relation.key_attributes kind with
-  | [ (_position, { kind = Int64 | Uuid; name; _ }) ] -> Some name
+  | [ (_position, { name; _ }) ] -> Some name
   | _ -> None
 
 (* Recognise [predicate] as a key-equality with a literal and pull the

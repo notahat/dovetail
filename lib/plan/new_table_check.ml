@@ -1,24 +1,15 @@
 open Dovetail_core
 open Typecheck_error
 
-(* Check that storage can key a table of [kind]: by a single [Int64] or
-   [Uuid] attribute, which can't be optional. *)
+(* Check that storage can key a table of [kind]: by a single attribute, which
+   can't be optional. *)
 let check_key_storable ~table_name (kind : Relation.kind) :
     Typecheck_error.t list =
   match List.map snd (Relation.key_attributes kind) with
-  | [] | [ { kind = Int64 | Uuid; _ } ] -> []
+  | [] | [ { kind = Int64 | String | Bool | Uuid; _ } ] -> []
   | [ ({ kind = Optional _; _ } as attribute) ] ->
       [
         Create_table_optional_key
-          {
-            table_name;
-            attribute_name = Row.attribute_name_to_string attribute;
-            kind = attribute.kind;
-          };
-      ]
-  | [ ({ kind = String | Bool; _ } as attribute) ] ->
-      [
-        Create_table_unsupported_key_kind
           {
             table_name;
             attribute_name = Row.attribute_name_to_string attribute;

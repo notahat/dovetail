@@ -3,18 +3,18 @@
     The rewrite widens the existing
     [Restrict (Cross_product (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
-    kind has a single-attribute [Int64] key, and the predicate contains a
-    cross-side equality naming that key attribute on exactly one side, translate
-    emits a [Key_lookup_join] streaming the other side. A renamed side's key has
-    its new qualifier. The side's own [Restrict] becomes the inner predicate,
-    unless it holds a subquery that runs once per row or can become an
-    [Key_lookup], which rule the side out. The join's predicate is flattened
-    into a conjunct list; the first key-equality conjunct is folded into the key
-    lookup join, and any remaining conjuncts become a wrapping [Filter]. Every
-    other shape (no matching key, any other side, no key-equality conjunct)
-    falls through to {!Physical.Hash_join} when there's an equality between the
-    sides, as [test_translate_hash_join] covers, and to
-    {!Physical.Nested_loop_join} otherwise.
+    kind has a single-attribute key, and the predicate contains a cross-side
+    equality naming that key attribute on exactly one side, translate emits a
+    [Key_lookup_join] streaming the other side. A renamed side's key has its new
+    qualifier. The side's own [Restrict] becomes the inner predicate, unless it
+    holds a subquery that runs once per row or can become an [Key_lookup], which
+    rule the side out. The join's predicate is flattened into a conjunct list;
+    the first key-equality conjunct is folded into the key lookup join, and any
+    remaining conjuncts become a wrapping [Filter]. Every other shape (no
+    matching key, any other side, no key-equality conjunct) falls through to
+    {!Physical.Hash_join} when there's an equality between the sides, as
+    [test_translate_hash_join] covers, and to {!Physical.Nested_loop_join}
+    otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
     LMDB environment; pipeline-level integration tests live in

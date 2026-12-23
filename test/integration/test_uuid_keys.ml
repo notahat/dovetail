@@ -93,11 +93,7 @@ let test_joins_on_the_key () =
        authors.id | project title, name";
     ]
 
-let test_rejects_an_unsupported_key () =
-  check_query "[{id: string}] key {id} | create people"
-    ~result:
-      "error: create: \"people\": key \"id\" is string; only an int64 or uuid \
-       key is supported";
+let test_rejects_an_optional_key () =
   check_query "[{id: uuid?}] key {id} | create people"
     ~result:
       "error: create: \"people\": key \"id\" is uuid?; a stored key can't be \
@@ -116,7 +112,7 @@ let () =
           Alcotest.test_case "finds nothing for an unknown key" `Quick
             test_finds_nothing_for_an_unknown_key;
           Alcotest.test_case "joins on the key" `Quick test_joins_on_the_key;
-          Alcotest.test_case "rejects an unsupported key" `Quick
-            test_rejects_an_unsupported_key;
+          Alcotest.test_case "rejects an optional key" `Quick
+            test_rejects_an_optional_key;
         ] );
     ]

@@ -135,3 +135,7 @@ Then the review and retrospective, as the process describes.
   the wanted order.
 - A table name that's too long gives LMDB's own error, `MDB_BAD_VALSIZE`. That's
   older than this slice, and could be a rough edge.
+- A join uses a key only when its condition qualifies the key's name, as in
+  `countries.code`. With a bare `code` it's a hash join, with the same result.
+  That's older than this slice, but bare names are more likely now that keys can
+  have names other than `id`.

@@ -124,7 +124,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Generating a value an insert leaves out | `Row_writer` fills it in; `Uuid_generator` (`execution/uuid_generator.mli`) makes it |
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with key k already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
-| Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key`, `encode_uuid_key` (`storage/encoding.mli`) |
+| Rows stored in key order: the LMDB key is the encoded key (no index) | `Encoding.encode_int64_key` and the other key encodings (`storage/encoding.mli`) |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend
@@ -148,8 +148,8 @@ is a full cross-stage feature, not a parse-and-lower change.
 The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
-- **Keys.** The core type allows a multi-attribute key of any kind, but
-  **storage encodes a single-attribute `Int64` or `Uuid` key only**
+- **Keys.** The core type allows a key of several attributes, optional or not, but
+  **storage encodes a key of one required attribute only**
   (`Row_codec.check_key_shape`, `TODO(composite-key)`), and the optimizer only
   looks keys up in that case.
 - **No indexes.** Rows are stored in key order, which is how a key lookup

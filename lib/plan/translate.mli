@@ -50,9 +50,9 @@ val translate :
     raises [Invalid_argument] as {!Physical.relation_kind_of} does.
 
     A join is a [Key_lookup_join] if a conjunct of [pred] equates one side's
-    single-attribute [Int64] or [Uuid] key with an attribute of the other side.
-    Otherwise it's a [Hash_join] if a conjunct equates an attribute of each
-    side, and a [Nested_loop_join] if none does. The conjunct a join uses is its
-    join condition; the other conjuncts go in a [Filter] above the join. Moving
-    the parts of [pred] that use only one input down onto that input is
+    single-attribute key with an attribute of the other side. Otherwise it's a
+    [Hash_join] if a conjunct equates an attribute of each side, and a
+    [Nested_loop_join] if none does. The conjunct a join uses is its join
+    condition; the other conjuncts go in a [Filter] above the join. Moving the
+    parts of [pred] that use only one input down onto that input is
     {!Simplify}'s job. *)

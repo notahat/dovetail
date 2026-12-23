@@ -104,11 +104,6 @@ type t =
       table_name : string;
       attribute_names : string list;
     }
-  | Create_table_unsupported_key_kind of {
-      table_name : string;
-      attribute_name : string;
-      kind : Scalar.kind;
-    }
   | Create_table_optional_key of {
       table_name : string;
       attribute_name : string;
@@ -365,11 +360,6 @@ let render = function
         "create: %S: the key is %s; only a key of one attribute is supported"
         table_name
         (String.concat ", " (List.map (Printf.sprintf "%S") attribute_names))
-  | Create_table_unsupported_key_kind { table_name; attribute_name; kind } ->
-      Printf.sprintf
-        "create: %S: key %S is %s; only an int64 or uuid key is supported"
-        table_name attribute_name
-        (Scalar.kind_to_string kind)
   | Create_table_optional_key { table_name; attribute_name; kind } ->
       Printf.sprintf "create: %S: key %S is %s; a stored key can't be optional"
         table_name attribute_name
