@@ -32,6 +32,11 @@ let test_format_string_quotes_with_double_quotes () =
     "empty string renders as a bare quote pair" {|""|}
     (format_to_string (Scalar.String ""))
 
+let test_format_string_escapes_quotes_and_backslashes () =
+  Alcotest.(check string)
+    "escaped" {|"say \"hi\" \\ bye"|}
+    (format_to_string (Scalar.String {|say "hi" \ bye|}))
+
 let test_format_bool_renders_lowercase_keywords () =
   Alcotest.(check string)
     "true keyword" "true"
@@ -161,6 +166,8 @@ let () =
             test_format_int64_renders_bare_digits;
           Alcotest.test_case "String is wrapped in double quotes" `Quick
             test_format_string_quotes_with_double_quotes;
+          Alcotest.test_case "strings escape quotes and backslashes" `Quick
+            test_format_string_escapes_quotes_and_backslashes;
           Alcotest.test_case "Bool renders as the lowercase keyword" `Quick
             test_format_bool_renders_lowercase_keywords;
           Alcotest.test_case "none renders as the keyword" `Quick

@@ -1,25 +1,5 @@
 open Dovetail_core
 
-(* [text] as a string literal: in double quotes, with a backslash before each
-   double quote or backslash inside it. *)
-let string_literal text =
-  let buffer = Buffer.create (String.length text + 2) in
-  Buffer.add_char buffer '"';
-  String.iter
-    (fun character ->
-      if character = '"' || character = '\\' then Buffer.add_char buffer '\\';
-      Buffer.add_char buffer character)
-    text;
-  Buffer.add_char buffer '"';
-  Buffer.contents buffer
-
-let scalar_literal : Scalar.value -> string = function
-  | Int64 number -> Int64.to_string number
-  | Bool value -> Bool.to_string value
-  | String text -> string_literal text
-  | Uuid uuid -> Uuidm.to_string uuid
-  | None -> "none"
-
 (* [attribute]'s name as it prints in a heading of [row_kind]: bare, unless
    another attribute shares its bare name. *)
 let attribute_name row_kind (attribute : Row.attribute) =
@@ -63,7 +43,7 @@ let row_type_literal row_kind = heading ~is_typed:true row_kind
 (* [row] as a row literal, naming each value's attribute. *)
 let row_literal (row : Row.t) =
   let entry attribute value =
-    attribute_name row.kind attribute ^ ": " ^ scalar_literal value
+    attribute_name row.kind attribute ^ ": " ^ Scalar.to_string value
   in
   in_braces (List.map2 entry row.kind (Array.to_list row.value))
 
@@ -75,7 +55,7 @@ let pad width text = text ^ String.make (width - Text.display_width text) ' '
    carries its comma, and is padded to the widest such value in its column,
    so padding never follows the last value. *)
 let positional_row_lines ~column_count rows =
-  let cells = List.map (Array.map scalar_literal) rows in
+  let cells = List.map (Array.map Scalar.to_string) rows in
   let with_comma cell = cell ^ "," in
   let column_widths =
     Array.init column_count (fun column ->
@@ -115,7 +95,7 @@ let format formatter (term : _ Term.t) =
     | Relation_kind kind -> relation_type_literal kind
     | Row_value row -> row_literal row
     | Row_kind row_kind -> row_type_literal row_kind
-    | Scalar_value value -> scalar_literal value
+    | Scalar_value value -> Scalar.to_string value
     | Scalar_kind kind -> Scalar.kind_to_string kind
   in
   Format.pp_print_string formatter text

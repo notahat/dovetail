@@ -33,9 +33,22 @@ let rec kind_to_string : kind -> string = function
   | Uuid -> "uuid"
   | Optional kind -> kind_to_string kind ^ "?"
 
+(* [text] in double quotes, with a backslash before each double quote or
+   backslash inside it. *)
+let quote_string text =
+  let buffer = Buffer.create (String.length text + 2) in
+  Buffer.add_char buffer '"';
+  String.iter
+    (fun character ->
+      if character = '"' || character = '\\' then Buffer.add_char buffer '\\';
+      Buffer.add_char buffer character)
+    text;
+  Buffer.add_char buffer '"';
+  Buffer.contents buffer
+
 let format formatter = function
   | Int64 number -> Format.pp_print_string formatter (Int64.to_string number)
-  | String text -> Format.fprintf formatter "\"%s\"" text
+  | String text -> Format.pp_print_string formatter (quote_string text)
   | Bool true -> Format.pp_print_string formatter "true"
   | Bool false -> Format.pp_print_string formatter "false"
   | Uuid uuid -> Uuidm.pp formatter uuid

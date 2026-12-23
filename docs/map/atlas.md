@@ -138,7 +138,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Result rendering choice (SQL table vs RA literal) | `format_term` (private, `frontend/repl.ml`) |
 | RA result printer (output that pastes back as input) | `Surface_ra.Printer.format` |
 | SQL result table (does not round-trip) | `Sql_table.format` (`frontend/sql_table.mli`) |
-| Scalar text in plans and debug output | `Scalar.format` (does not escape quotes) |
+| Scalar text in RA results, plans and errors | `Scalar.format`, as RA literals |
 | Section titles with the `--show-*` flags | `Section_title.print` (`frontend/section_title.mli`) |
 | Parse error caret under the failing column | `Error_pointer.format` (`frontend/error_pointer.mli`) |
 | `--demo-data` seed script | `Demo_data` (`frontend/demo_data.mli`) |

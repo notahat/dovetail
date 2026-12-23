@@ -11,12 +11,10 @@
     constructor in a list or tuple with no surrounding type) needs an
     annotation.
 
-    {!format} renders a value for diagnostic output where its boundary needs to
-    be visible: printed plans, error messages and test failure diffs. It does
-    not escape quotes, so its output is not always valid input. Query results
-    print elsewhere: the RA printer ([Surface_ra.Printer]) writes literals that
-    paste back as input, and the SQL table ([Frontend.Sql_table]) shows strings
-    without quotes. *)
+    {!format} writes a value as an RA literal, which the RA parser reads back.
+    Query results on the RA surface, printed plans and error messages all use
+    it. The SQL table ([Frontend.Sql_table]) shows strings without quotes
+    instead. *)
 
 (** The static kind of a value, used in row and relation kinds to declare the
     type of an attribute. [Optional kind] is a [kind] whose value may be
@@ -84,13 +82,11 @@ val kind_to_string : kind -> string
     alike. *)
 
 val format : Format.formatter -> value -> unit
-(** [format formatter value] writes [value] to [formatter] in source-like form:
-    [Int64] as bare digits (with leading [-] for negatives), [String] wrapped in
-    double quotes with no escape processing, [Bool] as the lowercase keyword
-    [true] or [false], [Uuid] as bare lower-case hex digits and hyphens, and
-    [None] as the keyword [none]. A string containing a double quote or a
-    backslash does not round-trip: the RA parser reads backslash escapes for
-    both, but [format] writes the text unchanged. *)
+(** [format formatter value] writes [value] to [formatter] as an RA literal:
+    [Int64] as bare digits (with leading [-] for negatives), [String] in double
+    quotes with a backslash before each double quote or backslash inside it,
+    [Bool] as the lowercase keyword [true] or [false], [Uuid] as bare lower-case
+    hex digits and hyphens, and [None] as the keyword [none]. *)
 
 val to_string : value -> string
 (** [to_string value] is [Format.asprintf "%a" format value]. Convenience for

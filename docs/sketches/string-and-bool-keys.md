@@ -139,3 +139,43 @@ Then the review and retrospective, as the process describes.
   `countries.code`. With a bare `code` it's a hash join, with the same result.
   That's older than this slice, but bare names are more likely now that keys can
   have names other than `id`.
+
+## Findings from the review
+
+Pete has agreed these dispositions.
+
+1. **Errors don't escape a quote or backslash in a string.** A repeated key
+   gives this, though `row_writer.mli` says the key is shown as RA writes it:
+
+       error: insert: into "countries": row with key "a"b\c" already exists
+
+   `Scalar.format` leaves strings unescaped, so printed plans do the same. It's
+   older than this slice, but string keys make it easy to hit. *Fix now:* escape
+   strings in `Scalar.format`, and have the RA printer use it instead of
+   escaping them itself.
+2. **The rule for changing the format version contradicts this slice.** It says
+   any change to the key encoding needs a new version, and this slice's reason
+   for keeping the old one is only in this sketch. *Fix now:* say in
+   `format_version.mli` that a new kind of key doesn't need one, and why.
+3. **Three docs give a repeated key as the only way a write can fail:**
+   `eval_insert.mli`, `eval_create_table.mli` and `flow-spine.md`. *Fix now.*
+4. **No test joins on a `bool` key.** It works in the binary. *Fix now.*
+5. **The SQL join test only checks the plan,** and its query matches no rows.
+   *Fix now:* join on something that matches, and check the result.
+6. **LMDB's key limit is written into `Engine`,** though the binding can report
+   it. *Fix now:* keep the constant, since it needs no open database, and add a
+   test that it matches what LMDB reports.
+7. **Two small slips:** a line in the atlas is too long, and a lookup test is
+   listed under `insert`. *Fix now.*
+8. **A table name that's too long gives LMDB's raw error.** *Rough edge:* it's
+   older than this slice.
+9. **A join on a key's bare name doesn't use the key.** It reads the whole table
+   instead, with the same result. *Backlog,* to do soon: Pete and Claude both
+   think it's the weakest part of what was built. It needs `Translate` to work out
+   which side a bare name belongs to, and tests of its own.
+
+       cities | join countries, on: country = code
+10. **A long relation literal with a key is slow to check,** since `Repeats`
+    compares every pair of rows: 0.75 seconds for 8,000 rows, and four times
+    that for twice as many. Without a key, 100,000 rows take half a second.
+    Found while timing the fix for 1, and older than this slice. *Rough edge.*

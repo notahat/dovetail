@@ -128,7 +128,7 @@ val format : Format.formatter -> 'plan t -> unit
 (** [format formatter expression] writes a single-line, source-like rendering of
     [expression] to [formatter]. Attribute references render in the dotted form
     when qualified ([users.id]) and bare otherwise; string literals are
-    double-quoted (no escape handling); comparisons render as
+    double-quoted, as {!Scalar.format} writes them; comparisons render as
     [left <operator> right]. A subquery renders as [exists(...)],
     [value in (...)] or [only(...)], since [core] can't print a plan; plan
     printing shows the subquery's plan separately. The output is meant for
