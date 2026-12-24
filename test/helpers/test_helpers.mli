@@ -189,15 +189,14 @@ val key_lookup_join :
   ?inner_qualifier:string ->
   ?inner_predicate:Plan.Physical.expression ->
   inner_table_name:string ->
-  outer_key_reference:Row.attribute_reference ->
+  key:(string * Row.attribute_reference) list ->
   inner_position:[ `Left | `Right ] ->
   Plan.Physical.t ->
   Plan.Physical.t
-(** [key_lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name
-     ~outer_key_reference ~inner_position outer] is the
-    [Plan.Physical.Key_lookup_join] with those attributes. Tests build the node
-    through this function, so that adding a field to it doesn't mean editing all
-    of them. *)
+(** [key_lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name ~key
+     ~inner_position outer] is the [Plan.Physical.Key_lookup_join] with those
+    attributes. Tests build the node through this function, so that adding a
+    field to it doesn't mean editing all of them. *)
 
 val projection_entries :
   Row.attribute_reference list -> Plan.Projection.entry list

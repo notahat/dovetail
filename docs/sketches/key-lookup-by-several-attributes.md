@@ -131,3 +131,6 @@ anything this settles, and the backlog entry, which goes.
 Step 2 has the riskiest bets, but can't run without step 1.
 
 ## Notes for the retrospective
+
+- The conventions give `outer_key_reference` as an example of a record label, which
+  no longer exists. `left_join_reference` could replace it.

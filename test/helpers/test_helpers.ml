@@ -185,15 +185,15 @@ let expression_not operand : _ Expression.t = Not operand
 let physical_subquery plan : Plan.Physical.subquery =
   { plan; runs = Once_per_row }
 
-let key_lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name
-    ~outer_key_reference ~inner_position outer : Plan.Physical.t =
+let key_lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name ~key
+    ~inner_position outer : Plan.Physical.t =
   Key_lookup_join
     {
       outer;
       inner_table_name;
       inner_qualifier;
       inner_predicate;
-      outer_key_reference;
+      key;
       inner_position;
     }
 

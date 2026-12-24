@@ -123,7 +123,8 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
     "Restrict(Cross_product, users.id = orders.user_id) -> Key_lookup_join \
      streaming orders, probing users"
     (key_lookup_join ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+       ~key:[ ("id", orders_user_id_attribute) ]
+       ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
 
@@ -155,7 +156,8 @@ let test_mirrored_equality_folds_to_the_same_key_lookup_join () =
   Alcotest.(check physical_testable)
     "mirrored key equality produces the same key lookup join"
     (key_lookup_join ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+       ~key:[ ("id", orders_user_id_attribute) ]
+       ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
 
@@ -185,7 +187,8 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   Alcotest.(check physical_testable)
     "users on the right -> inner_position = Right"
     (key_lookup_join ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
+       ~key:[ ("id", orders_user_id_attribute) ]
+       ~inner_position:`Right
        (Full_scan { table_name = "orders" }))
     physical
 
@@ -220,7 +223,8 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
   Alcotest.(check physical_testable)
     "both qualify -> right (admins) is the inner"
     (key_lookup_join ~inner_table_name:"admins"
-       ~outer_key_reference:users_id_attribute ~inner_position:`Right
+       ~key:[ ("id", users_id_attribute) ]
+       ~inner_position:`Right
        (Full_scan { table_name = "users" }))
     physical
 
@@ -397,9 +401,12 @@ let test_multiple_key_equalities_prefer_the_right_side_as_the_inner () =
        {
          input =
            key_lookup_join ~inner_table_name:"admins"
-             ~outer_key_reference:
-               (qualified_row_attribute_reference ~qualifier:"users"
-                  ~name:"active")
+             ~key:
+               [
+                 ( "id",
+                   qualified_row_attribute_reference ~qualifier:"users"
+                     ~name:"active" );
+               ]
              ~inner_position:`Right
              (Full_scan { table_name = "users" });
          predicate = users_id_equals_admins_level;
@@ -450,7 +457,8 @@ let test_nested_and_tree_flattens_before_partitioning () =
        {
          input =
            key_lookup_join ~inner_table_name:"users"
-             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+             ~key:[ ("id", orders_user_id_attribute) ]
+             ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = expression_and ~left:r1 ~right:r2;
        })
@@ -490,7 +498,8 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
        {
          input =
            key_lookup_join ~inner_table_name:"users"
-             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+             ~key:[ ("id", orders_user_id_attribute) ]
+             ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = residual;
        })
@@ -530,7 +539,8 @@ let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
        {
          input =
            key_lookup_join ~inner_table_name:"users"
-             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+             ~key:[ ("id", orders_user_id_attribute) ]
+             ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = residual;
        })
@@ -739,7 +749,8 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
        {
          input =
            key_lookup_join ~inner_table_name:"users"
-             ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+             ~key:[ ("id", orders_user_id_attribute) ]
+             ~inner_position:`Left
              (Full_scan { table_name = "orders" });
          predicate = orders_id_equals_orders_user_id;
        })
@@ -788,7 +799,8 @@ let test_a_filtered_table_can_be_the_inner () =
   Alcotest.(check physical_testable)
     "the restrict becomes the inner predicate"
     (key_lookup_join ~inner_predicate:active ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+       ~key:[ ("id", orders_user_id_attribute) ]
+       ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
 
@@ -803,7 +815,8 @@ let test_both_sides_can_be_filtered () =
   Alcotest.(check physical_testable)
     "the outer's restrict stays a Filter"
     (key_lookup_join ~inner_predicate:active ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Right
+       ~key:[ ("id", orders_user_id_attribute) ]
+       ~inner_position:`Right
        (Filter
           {
             input = Full_scan { table_name = "orders" };
@@ -823,7 +836,8 @@ let test_an_unfiltered_inner_is_preferred () =
   Alcotest.(check physical_testable)
     "users is the inner, though admins is on the right"
     (key_lookup_join ~inner_table_name:"users"
-       ~outer_key_reference:admins_id_attribute ~inner_position:`Left
+       ~key:[ ("id", admins_id_attribute) ]
+       ~inner_position:`Left
        (Filter
           {
             input = Full_scan { table_name = "admins" };
@@ -861,7 +875,8 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
        {
          input =
            key_lookup_join ~inner_table_name:"users"
-             ~outer_key_reference:admins_level_attribute ~inner_position:`Left
+             ~key:[ ("id", admins_level_attribute) ]
+             ~inner_position:`Left
              (Filter
                 {
                   input = Full_scan { table_name = "admins" };
@@ -930,7 +945,8 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
     (key_lookup_join
        ~inner_predicate:
          (Exists { plan = Full_scan { table_name = "orders" }; runs = Once })
-       ~inner_table_name:"users" ~outer_key_reference:orders_user_id_attribute
+       ~inner_table_name:"users"
+       ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
@@ -1022,7 +1038,8 @@ let test_a_renamed_table_can_be_the_inner () =
   Alcotest.(check physical_testable)
     "the new name becomes the inner qualifier"
     (key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id_attribute ~inner_position:`Left
+       ~key:[ ("id", orders_user_id_attribute) ]
+       ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
 
@@ -1040,7 +1057,8 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
   Alcotest.(check physical_testable)
     "the join has both a qualifier and a predicate"
     (key_lookup_join ~inner_qualifier:"u" ~inner_predicate:u_active
-       ~inner_table_name:"users" ~outer_key_reference:orders_user_id_attribute
+       ~inner_table_name:"users"
+       ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
@@ -1058,7 +1076,8 @@ let test_a_self_join_uses_the_renamed_side () =
   Alcotest.(check physical_testable)
     "users streams, and u is looked up"
     (key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
-       ~outer_key_reference:users_id_attribute ~inner_position:`Right
+       ~key:[ ("id", users_id_attribute) ]
+       ~inner_position:`Right
        (Full_scan { table_name = "users" }))
     physical
 
@@ -1154,7 +1173,7 @@ let check_looks_countries_up ?inner_qualifier ?inner_predicate ~inner_position
     description
     (key_lookup_join ?inner_qualifier ?inner_predicate
        ~inner_table_name:"countries"
-       ~outer_key_reference:(row_attribute_reference "country")
+       ~key:[ ("code", row_attribute_reference "country") ]
        ~inner_position
        (Full_scan { table_name = "cities" }))
     (Translate.translate ~find_table_kind:countries_and_cities_catalog

@@ -110,7 +110,7 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     in
     if inner_reference.name = key_name then Some outer_reference else None
   in
-  let* outer_key_reference, residual_conjuncts =
+  let* outer_reference, residual_conjuncts =
     Expression.find_first_conjunct try_key_equality conjuncts
   in
   let join =
@@ -120,7 +120,7 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
         inner_table_name = table_name;
         inner_qualifier;
         inner_predicate;
-        outer_key_reference;
+        key = [ (key_name, outer_reference) ];
         inner_position;
       }
   in

@@ -97,8 +97,8 @@ the wrong stage's name finds nothing.
   relation. User errors call the scalar rung "a scalar", never
   "an expression".
 - **outer** — in `Key_lookup_join`, the *outer* side is the one it streams
-  (`outer`, `outer_key_reference`); for each outer row it *probes* the inner
-  table, looking up the row with that key. An *outer reference*
+  (`outer`); for each outer row it *probes* the inner
+  table, looking up the rows with that key, or that start of a key. An *outer reference*
   (`Outer_references`) is a name in a subquery that refers to an enclosing
   row, which decides whether the subquery runs once or once per row. The two
   are the textbook terms in their own settings and never meet.
@@ -140,7 +140,7 @@ the wrong stage's name finds nothing.
   qualifier. An *attribute reference* (`Row.attribute_reference`) is a name
   as written, qualified or bare, before it's resolved to an attribute; a
   local variable holding one is called `reference`, and a record label may
-  say which one (`outer_key_reference`). An *attribute value*
+  say which one (`left_join_reference`). An *attribute value*
   (`Ast.attribute_value`, `Row_literal`'s `attribute_values`) is a row
   literal's reference paired with its value. "Attribute" is the relational
   model's word; SQL's word is *column*, which the SQL surface keeps in its own

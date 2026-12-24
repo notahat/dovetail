@@ -131,8 +131,8 @@ subquery.
   (`lib/storage/table.mli`): `find`, then `with_rows` (cursor → decoded row
   stream), `with_rows_in_range` (the same for part of the key order) or `lookup`
   (by key) to read, and `create` and `insert` to write.
-  `Table_access.find_table` and `lookup_row` wrap the reads for the operators,
-  and `lookup_row`, `Eval_full_scan` and `Eval_key_range_scan` add to the
+  `Table_access` wraps the lookups for the operators, and it,
+  `Eval_full_scan` and `Eval_key_range_scan` add to the
   query's `Work_counts.t`. Writes go through
   `Row_writer.write_source_rows_into_table`, which reorders each source row into
   the table's attribute order, fills in a generated attribute the source left

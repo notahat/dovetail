@@ -23,7 +23,7 @@ type t =
       inner_table_name : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      outer_key_reference : Row.attribute_reference;
+      key : (string * Row.attribute_reference) list;
       inner_position : [ `Left | `Right ];
     }
   | Key_range_scan of { table_name : string; range : Attribute_range.t }
@@ -99,9 +99,12 @@ let rec format_at formatter indent plan =
         inner_table_name;
         inner_qualifier;
         inner_predicate;
-        outer_key_reference;
+        key;
         inner_position;
       } ->
+      let describe_key_attribute (name, outer_reference) =
+        name ^ "=" ^ Row.attribute_reference_to_string outer_reference
+      in
       let format_inner_qualifier formatter qualifier =
         Format.fprintf formatter ", inner_qualifier=%s" qualifier
       in
@@ -110,9 +113,9 @@ let rec format_at formatter indent plan =
           predicate
       in
       Format.fprintf formatter
-        "%sKey_lookup_join(inner=%s, outer_key=%s, inner_position=%s%a%a)@\n"
-        prefix inner_table_name
-        (Row.attribute_reference_to_string outer_key_reference)
+        "%sKey_lookup_join(inner=%s, %s, inner_position=%s%a%a)@\n" prefix
+        inner_table_name
+        (String.concat ", " (List.map describe_key_attribute key))
         (describe_side inner_position)
         (Format.pp_print_option format_inner_qualifier)
         inner_qualifier

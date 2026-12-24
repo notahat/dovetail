@@ -244,7 +244,8 @@ let test_an_key_lookup_join_is_still_preferred () =
   Alcotest.(check physical_testable)
     "a key lookup join probing users"
     (key_lookup_join ~inner_table_name:"users"
-       ~outer_key_reference:orders_user_id ~inner_position:`Left
+       ~key:[ ("id", orders_user_id) ]
+       ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     (Translate.translate ~find_table_kind:catalog
        ~find_row_count:find_equal_row_count

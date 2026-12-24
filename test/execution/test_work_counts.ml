@@ -51,9 +51,12 @@ let test_key_lookup_join_counts_a_lookup_per_outer_row () =
   let work_counts =
     count_work
       (key_lookup_join ~inner_table_name:"users"
-         ~outer_key_reference:
-           (qualified_row_attribute_reference ~qualifier:"orders"
-              ~name:"user_id")
+         ~key:
+           [
+             ( "id",
+               qualified_row_attribute_reference ~qualifier:"orders"
+                 ~name:"user_id" );
+           ]
          ~inner_position:`Left
          (Full_scan { table_name = "orders" }))
   in

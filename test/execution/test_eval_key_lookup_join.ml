@@ -49,7 +49,8 @@ let orders_id_attribute =
 
 let canonical_key_lookup_join_plan inner_position : Plan.Physical.t =
   key_lookup_join ~inner_table_name:"users"
-    ~outer_key_reference:orders_user_id_attribute ~inner_position
+    ~key:[ ("id", orders_user_id_attribute) ]
+    ~inner_position
     (Full_scan { table_name = "orders" })
 
 let test_key_lookup_join_left_yields_matched_pairs () =
@@ -122,7 +123,8 @@ let test_key_lookup_join_right_kind_has_outer_then_inner_attributes () =
 let test_key_lookup_join_drops_outer_rows_whose_probe_misses () =
   let plan : Plan.Physical.t =
     key_lookup_join ~inner_table_name:"users"
-      ~outer_key_reference:orders_id_attribute ~inner_position:`Left
+      ~key:[ ("id", orders_id_attribute) ]
+      ~inner_position:`Left
       (Full_scan { table_name = "orders" })
   in
   let _kind, rows = evaluate_against_fixture plan in
@@ -133,7 +135,8 @@ let test_key_lookup_join_drops_outer_rows_whose_probe_misses () =
 let filtered_key_lookup_join_plan ~inner_position inner_predicate :
     Plan.Physical.t =
   key_lookup_join ~inner_predicate ~inner_table_name:"users"
-    ~outer_key_reference:orders_user_id_attribute ~inner_position
+    ~key:[ ("id", orders_user_id_attribute) ]
+    ~inner_position
     (Full_scan { table_name = "orders" })
 
 let test_key_lookup_join_drops_rows_the_inner_predicate_rejects () =
@@ -238,7 +241,8 @@ let test_key_lookup_join_inner_predicate_sees_enclosing_rows () =
 (* The canonical join, with the probed users renamed to [u]. *)
 let renamed_key_lookup_join_plan ?inner_predicate () : Plan.Physical.t =
   key_lookup_join ~inner_qualifier:"u" ?inner_predicate
-    ~inner_table_name:"users" ~outer_key_reference:orders_user_id_attribute
+    ~inner_table_name:"users"
+    ~key:[ ("id", orders_user_id_attribute) ]
     ~inner_position:`Left
     (Full_scan { table_name = "orders" })
 
@@ -317,7 +321,7 @@ let test_key_lookup_join_probes_with_an_optional_outer_attribute () =
   in
   let plan =
     key_lookup_join ~inner_table_name:"users"
-      ~outer_key_reference:(row_attribute_reference "buyer")
+      ~key:[ ("id", row_attribute_reference "buyer") ]
       ~inner_position:`Right outer
   in
   let _kind, rows = evaluate_against_fixture plan in
@@ -341,11 +345,126 @@ let test_key_lookup_join_finds_nothing_for_a_none_probe () =
   in
   let plan =
     key_lookup_join ~inner_table_name:"users"
-      ~outer_key_reference:(row_attribute_reference "buyer")
+      ~key:[ ("id", row_attribute_reference "buyer") ]
       ~inner_position:`Right outer
   in
   let _kind, rows = evaluate_against_fixture plan in
   Alcotest.(check row_list_testable) "no match" [] rows
+
+(* A plan that creates [loans], with the key [book_id, member_id]. *)
+let create_loans : Plan.Physical.t =
+  let attribute name : Row.attribute =
+    { name; kind = Int64; qualifier = None }
+  in
+  let row book_id member_id days =
+    Scalar.[ Int64 book_id; Int64 member_id; Int64 days ]
+  in
+  Create_table
+    {
+      table_name = "loans";
+      source =
+        Relation_literal
+          {
+            kind =
+              {
+                row_kind =
+                  [
+                    attribute "book_id"; attribute "member_id"; attribute "days";
+                  ];
+                refinements =
+                  [
+                    Key
+                      [
+                        row_attribute_reference "book_id";
+                        row_attribute_reference "member_id";
+                      ];
+                  ];
+              };
+            rows =
+              [ row 1L 5L 10L; row 1L 6L 20L; row 2L 5L 30L; row 3L 5L 40L ];
+          };
+      generated_attribute = None;
+    }
+
+(* Join [outer_rows], of a wanted book and member, to [loans] by [key]. Check
+   the rows that come out, each shown as its five numbers, and the work. *)
+let check_loans_found ?inner_predicate ~key ~key_lookups ~rows_scanned
+    description outer_rows expected =
+  let optional_attribute name : Row.attribute =
+    { name; kind = Optional Int64; qualifier = None }
+  in
+  let outer : Plan.Physical.t =
+    Relation_literal
+      {
+        kind =
+          {
+            row_kind =
+              [ optional_attribute "book"; optional_attribute "member" ];
+            refinements = [];
+          };
+        rows = outer_rows;
+      }
+  in
+  let plan =
+    key_lookup_join ?inner_predicate ~inner_table_name:"loans" ~key
+      ~inner_position:`Right outer
+  in
+  let work_counts = Work_counts.create () in
+  let rows =
+    with_temp_directory @@ fun directory ->
+    with_environment directory @@ fun environment ->
+    Storage.Engine.with_write_transaction environment (fun transaction ->
+        Eval.eval_write ~work_counts:(Work_counts.create ()) environment
+          transaction create_loans ignore);
+    Storage.Engine.with_read_transaction environment (fun transaction ->
+        Eval.eval_read ~work_counts environment transaction plan
+          (expect_relation (fun relation -> List.of_seq relation.value)))
+  in
+  let expected =
+    List.map
+      (fun row ->
+        Array.of_list (List.map (fun number -> Scalar.Int64 number) row))
+      expected
+  in
+  Alcotest.(check row_list_testable) description expected rows;
+  Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups;
+  Alcotest.(check int) "rows scanned" rows_scanned work_counts.rows_scanned
+
+let by_book = [ ("book_id", row_attribute_reference "book") ]
+
+let by_book_and_member =
+  by_book @ [ ("member_id", row_attribute_reference "member") ]
+
+let test_the_start_of_the_key_finds_every_row_that_has_it () =
+  check_loans_found ~key:by_book ~key_lookups:3 ~rows_scanned:3
+    "each book's loans, in key order, and none for book 9"
+    [ [ Int64 2L; Int64 0L ]; [ Int64 9L; Int64 0L ]; [ Int64 1L; Int64 0L ] ]
+    [
+      [ 2L; 0L; 2L; 5L; 30L ]; [ 1L; 0L; 1L; 5L; 10L ]; [ 1L; 0L; 1L; 6L; 20L ];
+    ]
+
+let test_the_whole_of_a_key_of_several_attributes_finds_one_row () =
+  check_loans_found ~key:by_book_and_member ~key_lookups:2 ~rows_scanned:0
+    "book 1's loan to member 6"
+    [ [ Int64 1L; Int64 6L ]; [ Int64 2L; Int64 6L ] ]
+    [ [ 1L; 6L; 1L; 6L; 20L ] ]
+
+let test_a_none_for_any_key_attribute_finds_nothing () =
+  check_loans_found ~key:by_book_and_member ~key_lookups:0 ~rows_scanned:0
+    "no loans"
+    [ [ Int64 1L; None ]; [ None; Int64 5L ] ]
+    []
+
+let test_the_inner_predicate_filters_each_row_found () =
+  check_loans_found ~key:by_book ~key_lookups:1 ~rows_scanned:2
+    ~inner_predicate:
+      (expression_compare
+         ~left:(expression_attribute_reference "days")
+         ~operator:Greater
+         ~right:(expression_literal (Scalar.Int64 15L)))
+    "book 1's long loan"
+    [ [ Int64 1L; Int64 0L ] ]
+    [ [ 1L; 0L; 1L; 6L; 20L ] ]
 
 let () =
   Alcotest.run "eval_key_lookup_join"
@@ -372,6 +491,17 @@ let () =
             test_key_lookup_join_right_kind_has_outer_then_inner_attributes;
           Alcotest.test_case "outer rows with no matching inner row drop out"
             `Quick test_key_lookup_join_drops_outer_rows_whose_probe_misses;
+        ] );
+      ( "key of several attributes",
+        [
+          Alcotest.test_case "the start of the key finds every row that has it"
+            `Quick test_the_start_of_the_key_finds_every_row_that_has_it;
+          Alcotest.test_case "the whole key finds one row" `Quick
+            test_the_whole_of_a_key_of_several_attributes_finds_one_row;
+          Alcotest.test_case "a none for any key attribute finds nothing" `Quick
+            test_a_none_for_any_key_attribute_finds_nothing;
+          Alcotest.test_case "the inner predicate filters each row found" `Quick
+            test_the_inner_predicate_filters_each_row_found;
         ] );
       ( "inner predicate",
         [

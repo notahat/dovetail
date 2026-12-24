@@ -3,19 +3,19 @@ module Storage = Dovetail_storage
 module Plan = Dovetail_plan
 open Continuation_syntax
 
-(* The zero-based position of [outer_key_reference] in an outer row.
+(* The zero-based position of [outer_reference] in an outer row.
    [Plan.Join_choice] builds this join only when the attribute resolves in the
    outer row kind, so it is always found. *)
-let resolve_outer_key_position outer_row_kind outer_key_reference =
-  match Row.find_attribute outer_row_kind outer_key_reference with
+let resolve_outer_position outer_row_kind outer_reference =
+  match Row.find_attribute outer_row_kind outer_reference with
   | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
-    ~inner_table_name ~inner_qualifier ~inner_predicate ~outer_key_reference
-    ~inner_position continue =
+    ~inner_table_name ~inner_qualifier ~inner_predicate ~key ~inner_position
+    continue =
   let inner_stored_table = Table_access.find_table context inner_table_name in
   let table_row_kind = (Storage.Table.kind inner_stored_table).row_kind in
   let inner_row_kind =
@@ -33,8 +33,12 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context outer
   in
-  let outer_key_position =
-    resolve_outer_key_position outer_relation.kind.row_kind outer_key_reference
+  let key_positions =
+    List.map
+      (fun (name, outer_reference) ->
+        ( name,
+          resolve_outer_position outer_relation.kind.row_kind outer_reference ))
+      key
   in
   let combined_kind =
     match inner_position with
@@ -48,17 +52,22 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     | `Left -> Array.append inner_row outer_row
     | `Right -> Array.append outer_row inner_row
   in
-  let probe_outer_row outer_row =
-    match outer_row.(outer_key_position) with
-    | (Scalar.Int64 _ | Scalar.String _ | Scalar.Bool _ | Scalar.Uuid _) as key
-      -> (
-        match Table_access.lookup_row context inner_stored_table [ key ] with
-        | Some inner_row when satisfies_inner_predicate inner_row ->
-            Some (combine_rows ~inner_row ~outer_row)
-        | Some _ | None -> None)
+  let find_inner_rows (outer_row : Row.value) =
+    let key_values =
+      List.map
+        (fun (name, position) -> (name, outer_row.(position)))
+        key_positions
+    in
     (* A key is never missing, so a missing value matches no inner row. *)
-    | Scalar.None -> None
+    if List.exists (fun (_name, value) -> value = Scalar.None) key_values then
+      []
+    else Table_access.lookup_rows context inner_stored_table key_values
   in
-  let combined_value = Seq.filter_map probe_outer_row outer_relation.value in
+  let join_outer_row outer_row =
+    find_inner_rows outer_row |> List.to_seq
+    |> Seq.filter satisfies_inner_predicate
+    |> Seq.map (fun inner_row -> combine_rows ~inner_row ~outer_row)
+  in
+  let combined_value = Seq.concat_map join_outer_row outer_relation.value in
   continue
     (Term.Relation_value { kind = combined_kind; value = combined_value })

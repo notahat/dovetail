@@ -79,33 +79,35 @@ type t =
       inner_table_name : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      outer_key_reference : Row.attribute_reference;
+      key : (string * Row.attribute_reference) list;
       inner_position : [ `Left | `Right ];
     }
       (** [Key_lookup_join { outer; inner_table_name; inner_qualifier;
-           inner_predicate; outer_key_reference; inner_position }] streams
-          [outer] and probes [inner_table_name]'s storage subDB once per outer
-          row by the value at [outer_key_reference], joining on the inner's key,
-          which must be a single attribute. Per-row cost is O(log |inner|)
-          rather than the O(|inner|) of a plain nested-loop join.
+           inner_predicate; key; inner_position }] streams [outer], and for each
+          of its rows finds the rows of the table [inner_table_name] that [key]
+          asks for, without reading the others. An outer row is joined with each
+          row found, in key order, and dropped if there are none.
+
+          [key] pairs each attribute of the inner's key, by its bare name, with
+          the attribute of [outer] that gives its value. The attributes are the
+          first of the inner's key, in declared order, and there's at least one.
+          If they're the whole key, each lookup finds at most one row. Otherwise
+          it finds the rows whose key starts with those values, which are next
+          to each other in the table. An outer attribute has the kind of its key
+          attribute, or that made optional, because {!Typecheck} makes the two
+          sides of the join's equality agree.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
           inner's attributes, as [Requalify] does, both in the join's result and
           in the names [inner_predicate] uses. {!Typecheck} rejects a rename
           that would give two attributes the same name.
 
-          [inner_predicate], when there is one, filters the inner: a row the
-          probe finds joins only if the predicate holds for it. The predicate's
-          names resolve in the inner row alone, then in any enclosing rows,
-          never in the outer row. That's why it can't be a [Filter] above the
-          join: there, a bare name could be ambiguous, and a name meant for an
+          [inner_predicate], when there is one, filters the inner: a row that's
+          found joins only if the predicate holds for it. The predicate's names
+          resolve in the inner row alone, then in any enclosing rows, never in
+          the outer row. That's why it can't be a [Filter] above the join:
+          there, a bare name could be ambiguous, and a name meant for an
           enclosing row could match an attribute of [outer].
-
-          [outer_key_reference] names an attribute in [outer]'s row kind; its
-          per-row value is the key passed to [Storage.Table.lookup]. Its kind is
-          the inner's key kind, or that made optional, because {!Typecheck}
-          makes the two sides of the join's equality agree. An outer row whose
-          probe misses is dropped.
 
           [inner_position] records where the inner sat in the original logical
           [Cross_product]: [`Left] produces
@@ -282,7 +284,7 @@ val format : Format.formatter -> t -> unit
     [Key_range_scan(table_name, name>=VALUE)],
     [Key_lookup(table_name, name=VALUE)], [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=..., build_side=...)],
-    [Key_lookup_join(inner=..., outer_key=..., inner_position=...)], with
+    [Key_lookup_join(inner=..., name=ATTRIBUTE, inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
     with no parameters, such as [Cross_product], [Tables] and [Type_of], render

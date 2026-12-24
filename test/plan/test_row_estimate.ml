@@ -81,7 +81,7 @@ let test_a_key_lookup_join_looks_up_each_outer_row () =
          inner_table_name = "large";
          inner_qualifier = None;
          inner_predicate = Some (compare_id Less 9L);
-         outer_key_reference = join_reference "a";
+         key = [ ("id", join_reference "a") ];
          inner_position = `Right;
        })
     ~rows_read:20. ~rows_given:1.

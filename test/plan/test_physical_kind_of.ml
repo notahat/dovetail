@@ -146,8 +146,12 @@ let test_hash_join_concatenates_row_kinds () =
 let test_key_lookup_join_left_puts_inner_first () =
   let plan : Physical.t =
     key_lookup_join ~inner_table_name:"users"
-      ~outer_key_reference:
-        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
+      ~key:
+        [
+          ( "id",
+            qualified_row_attribute_reference ~qualifier:"orders"
+              ~name:"user_id" );
+        ]
       ~inner_position:`Left
       (Full_scan { table_name = "orders" })
   in
@@ -162,8 +166,12 @@ let test_key_lookup_join_left_puts_inner_first () =
 let test_key_lookup_join_right_puts_outer_first () =
   let plan : Physical.t =
     key_lookup_join ~inner_table_name:"users"
-      ~outer_key_reference:
-        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
+      ~key:
+        [
+          ( "id",
+            qualified_row_attribute_reference ~qualifier:"orders"
+              ~name:"user_id" );
+        ]
       ~inner_position:`Right
       (Full_scan { table_name = "orders" })
   in
@@ -178,8 +186,12 @@ let test_key_lookup_join_right_puts_outer_first () =
 let test_key_lookup_join_renames_only_the_inner () =
   let plan : Physical.t =
     key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
-      ~outer_key_reference:
-        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
+      ~key:
+        [
+          ( "id",
+            qualified_row_attribute_reference ~qualifier:"orders"
+              ~name:"user_id" );
+        ]
       ~inner_position:`Right
       (Full_scan { table_name = "orders" })
   in

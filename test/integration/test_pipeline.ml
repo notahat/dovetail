@@ -555,8 +555,12 @@ let test_key_lookup_join_renders_matched_pairs () =
      (user, order) pair the join should produce. *)
   let plan : Plan.Physical.t =
     key_lookup_join ~inner_table_name:"users"
-      ~outer_key_reference:
-        (qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id")
+      ~key:
+        [
+          ( "id",
+            qualified_row_attribute_reference ~qualifier:"orders"
+              ~name:"user_id" );
+        ]
       ~inner_position:`Left
       (Full_scan { table_name = "orders" })
   in

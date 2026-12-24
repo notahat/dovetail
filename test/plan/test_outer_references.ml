@@ -120,8 +120,12 @@ let key_lookup_join_into_users ?inner_qualifier inner_predicate : Physical.t =
       inner_table_name = "users";
       inner_qualifier;
       inner_predicate = Some inner_predicate;
-      outer_key_reference =
-        qualified_row_attribute_reference ~qualifier:"orders" ~name:"user_id";
+      key =
+        [
+          ( "id",
+            qualified_row_attribute_reference ~qualifier:"orders"
+              ~name:"user_id" );
+        ];
       inner_position = `Right;
     }
 

@@ -27,3 +27,18 @@ val lookup_row :
     is [key_values], or [None] when there is no such row. Either way it adds one
     key lookup to the context's work counts. [key_values] must fit the table's
     key, as for {!Storage.Table.lookup}. *)
+
+val lookup_rows :
+  [> `Read ] Eval_context.t ->
+  Storage.Table.t ->
+  (string * Scalar.value) list ->
+  Row.value list
+(** [lookup_rows context table key] returns the rows of [table] whose key has
+    the values in [key], in key order. It adds one key lookup to the context's
+    work counts. [key] can be just the start of the table's key, and then each
+    row found counts as a row scanned too.
+
+    The rows are read before this returns, so no cursor stays open.
+
+    Pre: [key] names the first attributes of the table's key, in declared order,
+    and at least one. Each value is of its attribute's kind, and not [None]. *)
