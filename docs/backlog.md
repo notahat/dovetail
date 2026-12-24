@@ -79,15 +79,6 @@ Best done just before a slice that changes one of these files.
 
 Raised by Pete in the slice that added range scans.
 
-## Looking rows up by a key of several attributes in a join
-
-Joining orders to their items finds each order's items by the start of the items'
-key, `order_id, line`, instead of reading every item. Today a join can only look
-rows up by a key of one attribute, so a table like this one is always read in
-full. `TODO(composite-key-join)` in `plan/join_choice.ml` marks the place.
-
-Raised by the slice that chooses how to run a join by the rows it reads.
-
 ## Statistics about values
 
 A join is chosen from what the tables hold, instead of from fixed guesses. Today
