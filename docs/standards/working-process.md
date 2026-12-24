@@ -201,7 +201,8 @@ Claude revises the sketch until Pete approves it.
    - a user-visible change has been run in the binary, with the output
      shown;
    - a change to how queries run has been compared with the version before
-     it, for rows and for work, with `test/compare_work/`;
+     it, for rows and for work, with `test/compare_work/`, adding tables or
+     queries for the new case if it has none;
    - the map is current: a step that touches the pipeline's wiring, a
      module or operator, or a dune dependency, or that brings in a
      confusable term, updates the matching doc, as "Keeping these current"

@@ -93,7 +93,7 @@ A relation's named, typed parts are *attributes*, the relational model's
 word, in code, user-facing strings and prose alike. Keep three concepts
 apart in names: an attribute (`Row.attribute`), an attribute reference
 (`Row.attribute_reference`, held in local variables called `reference`;
-a record label may say which one, as in `outer_key_reference`), and a
+a record label may say which one, as in `left_join_reference`), and a
 row literal's attribute value (`Ast.attribute_value`). The SQL surface
 says *column*, SQL's word, in its own code and tests and in the errors it
 raises itself, and its lowering maps that onto attributes. Errors from
@@ -174,7 +174,7 @@ and `x in (...)`, `x` is the value being defaulted or looked for.
   its header comment can name the invariant instead of a comment on
   the arm.
 - Mark a known limitation with a topic tag, such as
-  `(* TODO(composite-key-join) *)`, rather than prose alone. A searchable tag
+  `(* TODO(marshal-format) *)`, rather than prose alone. A searchable tag
   shortens the lift when the limitation is addressed. Name the topic,
   never a slice.
 

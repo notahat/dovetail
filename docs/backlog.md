@@ -87,6 +87,11 @@ hundred, and some joins do several times more work than they need to. Knowing ho
 many different values an attribute has would replace that guess, and show that an
 attribute with few values is a poor one to join on.
 
+It could also bring back some fast joins. Finding the items for a short list of
+order ids reads every item today, because rows are looked up by the start of a key
+only from another table's whole key. That rule guards against a start of a key that
+has few values, which statistics would show.
+
 Best done after indexes, which need the same numbers to decide when an index is
 worth using.
 
