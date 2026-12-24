@@ -130,7 +130,26 @@ anything this settles, and the backlog entry, which goes.
 
 Step 2 has the riskiest bets, but can't run without step 1.
 
+## What was found while building it
+
+- **Uneven rows cost little.** With 100,000 rows shared between 10 orders, the join
+  expected 10 rows and found them all: 135 ms, against 118 ms for a hash join. Looking
+  up from a whole key reads each row at most once, so a wrong guess can add only the
+  lookups.
+- **The worst case found is 1.8 times as long.** A filter expected to keep 1,000 of
+  100,000 orders kept them all, so every order's items were looked up: 304 ms, up
+  from 170.
+- **A key that starts with `country`** was no slower in a subquery, since a hash join
+  would read the whole table instead of a fifth of it.
+- **`Row_estimate` follows an attribute back to its table** through joins, renames
+  and filters, but not through a projection. After a `project` the guess is one row
+  in a hundred, which usually gives a hash join, as before.
+- **One query in 1,000 does much more work:** 356 rows, up from 10. It joins the
+  items of one order to a range of orders. The estimate takes any range scan to read
+  a third of its table, even one with an equality.
+
 ## Notes for the retrospective
 
 - The conventions give `outer_key_reference` as an example of a record label, which
   no longer exists. `left_join_reference` could replace it.
+  Their example of a topic tag, `TODO(composite-key-join)`, has gone too.

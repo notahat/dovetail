@@ -47,23 +47,24 @@ let try_join_equality ~left_kind ~right_kind (conjunct : Logical.t Expression.t)
       else None
   | _ -> None
 
-(* A side of a join that a key lookup join could use as its inner: a table with
-   a key of one attribute, the qualifier that renames it, if there is one, and
-   the predicate that then filters it, if there is one. *)
+(* A side of a join that a key lookup join could use as its inner: a table, the
+   names of its key's attributes in declared order, the qualifier that renames
+   it, if there is one, and the predicate that then filters it, if there is
+   one. *)
 type inner_candidate = {
   table_name : string;
-  key_name : string;
+  key_names : string list;
   inner_qualifier : string option;
   inner_predicate : Physical.expression option;
 }
 
-(* [side] as an inner candidate, if it's a full scan of a suitable table, with
-   at most a rename over that and a filter over both. Matching the translated
-   side rules out one whose restrict became a [Key_lookup]: it's cheaper to
-   look up that one row than to probe the table for every outer row. A filter
-   with a subquery that runs once per row is ruled out too: as an inner
-   predicate it would run once per probe that hits, which can be far more
-   often than once per row of the table. *)
+(* [side] as an inner candidate, if it's a full scan of a table, with at most a
+   rename over that and a filter over both. Matching the translated side rules
+   out one whose restrict became a [Key_lookup]: it's cheaper to look up that
+   one row than to probe the table for every outer row. A filter with a subquery
+   that runs once per row is ruled out too: as an inner predicate it would run
+   once per row found, which can be far more often than once per row of the
+   table. *)
 let inner_candidate ~find_table_kind (side : Physical.t) =
   let runs_once (subquery : Physical.subquery) = subquery.runs = Once in
   let unfiltered_side, inner_predicate =
@@ -76,32 +77,42 @@ let inner_candidate ~find_table_kind (side : Physical.t) =
   let* ({ table_name; new_qualifier; key_names } : Key_access.keyed_scan) =
     Key_access.keyed_scan ~find_table_kind unfiltered_side
   in
-  match key_names with
-  | [ key_name ] ->
-      Some
-        {
-          table_name;
-          key_name;
-          inner_qualifier = new_qualifier;
-          inner_predicate;
-        }
-  (* TODO(composite-key-join): look rows up by a key of several attributes, which
-     takes an equality for each one. Such a join is a [Hash_join] for now. The
-     common joins are to a table whose key is one attribute. *)
-  | _ -> None
+  Some
+    { table_name; key_names; inner_qualifier = new_qualifier; inner_predicate }
 
-(* A join that looks up each row of [outer] in [inner], by [inner]'s key, with
-   the conjuncts that are left to check. [inner_position] says which side of the
-   join [inner] is, and [try_join_equality] recognises an equality between the
-   sides, as the function above does. Returns [None] if rows can't be looked up
-   in [inner], or none of [conjuncts] equates its key with an attribute of
-   [outer]. *)
+(* Pairs as many of [key_names] as possible, from the first, with the outer
+   attributes that [conjuncts] equate them with, and gives the conjuncts that are
+   left. Stops at the first name with no equality, because rows are only next to
+   each other in a table if they have the same start of the key.
+   [try_key_equality key_name conjunct] gives the outer attribute if [conjunct]
+   is an equality for [key_name]. *)
+let rec match_start_of_key ~try_key_equality key_names conjuncts =
+  match key_names with
+  | [] -> ([], conjuncts)
+  | key_name :: other_names -> (
+      match
+        Expression.find_first_conjunct (try_key_equality key_name) conjuncts
+      with
+      | None -> ([], conjuncts)
+      | Some (outer_reference, conjuncts) ->
+          let key, conjuncts =
+            match_start_of_key ~try_key_equality other_names conjuncts
+          in
+          ((key_name, outer_reference) :: key, conjuncts))
+
+(* A join that finds the rows of [inner] for each row of [outer] by [inner]'s
+   key, or as much of the start of it as [conjuncts] give, with the conjuncts
+   that are left to check. [inner_position] says which side of the join [inner]
+   is, and [try_join_equality] recognises an equality between the sides, as the
+   function above does. Returns [None] if rows can't be looked up in [inner], or
+   none of [conjuncts] equates the first attribute of its key with an attribute
+   of [outer]. *)
 let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     ~inner_position conjuncts =
-  let* { table_name; key_name; inner_qualifier; inner_predicate } =
+  let* { table_name; key_names; inner_qualifier; inner_predicate } =
     inner_candidate ~find_table_kind inner
   in
-  let try_key_equality conjunct =
+  let try_key_equality key_name conjunct =
     let* left_reference, right_reference = try_join_equality conjunct in
     let outer_reference, (inner_reference : Row.attribute_reference) =
       match inner_position with
@@ -110,21 +121,21 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     in
     if inner_reference.name = key_name then Some outer_reference else None
   in
-  let* outer_reference, residual_conjuncts =
-    Expression.find_first_conjunct try_key_equality conjuncts
-  in
-  let join =
-    Physical.Key_lookup_join
-      {
-        outer = Key_access.use_key_range ~find_table_kind outer;
-        inner_table_name = table_name;
-        inner_qualifier;
-        inner_predicate;
-        key = [ (key_name, outer_reference) ];
-        inner_position;
-      }
-  in
-  Some (join, residual_conjuncts)
+  match match_start_of_key ~try_key_equality key_names conjuncts with
+  | [], _conjuncts -> None
+  | key, residual_conjuncts ->
+      let join =
+        Physical.Key_lookup_join
+          {
+            outer = Key_access.use_key_range ~find_table_kind outer;
+            inner_table_name = table_name;
+            inner_qualifier;
+            inner_predicate;
+            key;
+            inner_position;
+          }
+      in
+      Some (join, residual_conjuncts)
 
 (* A hash join of [left] and [right] on one of [conjuncts] that
    [try_join_equality] recognises, with the conjuncts that are left to check.
@@ -150,7 +161,7 @@ let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
   let left = Key_access.use_key_range ~find_table_kind left in
   let right = Key_access.use_key_range ~find_table_kind right in
   let count_rows_given side =
-    (Row_estimate.of_plan ~find_row_count side).rows_given
+    (Row_estimate.of_plan ~find_table_kind ~find_row_count side).rows_given
   in
   let build_side =
     if count_rows_given left < count_rows_given right then `Left else `Right
@@ -163,9 +174,9 @@ let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
 
 (* Of two joins that give the same rows, the one that reads fewer rows, or
    [first] if they read the same number. *)
-let choose_fewer_rows_read ~find_row_count first second =
+let choose_fewer_rows_read ~find_table_kind ~find_row_count first second =
   let count_rows_read (join, _residual_conjuncts) =
-    (Row_estimate.of_plan ~find_row_count join).rows_read
+    (Row_estimate.of_plan ~find_table_kind ~find_row_count join).rows_read
   in
   if count_rows_read second < count_rows_read first then second else first
 
@@ -201,4 +212,6 @@ let choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
   | [] -> None
   | first :: others ->
       Some
-        (List.fold_left (choose_fewer_rows_read ~find_row_count) first others)
+        (List.fold_left
+           (choose_fewer_rows_read ~find_table_kind ~find_row_count)
+           first others)

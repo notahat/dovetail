@@ -72,6 +72,23 @@ let test_a_few_rows_found_by_the_start_of_a_key_are_looked_up () =
     "items | join products, on: product_id = products.id and order_id = 7"
     "rows scanned: 5, key lookups: 5, row pairs: 0"
 
+(* Three orders of five items each. A hash join would read all 1,000 items. *)
+let test_the_items_of_a_few_orders_are_found_by_the_start_of_their_key () =
+  check_work
+    "orders | restrict id < 3 | join items, on: orders.id = items.order_id"
+    "rows scanned: 18, key lookups: 3, row pairs: 0"
+
+let test_a_whole_key_of_several_attributes_is_looked_up () =
+  check_work
+    "orders | restrict id < 3 | join items, on: country = line and orders.id = \
+     items.order_id"
+    "rows scanned: 3, key lookups: 3, row pairs: 0"
+
+(* An order's items are found, but each line's are spread through the table. *)
+let test_the_end_of_a_key_is_not_looked_up () =
+  check_work "orders | restrict id < 3 | join items, on: country = line"
+    "rows scanned: 1003, key lookups: 0, row pairs: 600"
+
 let () =
   Alcotest.run "join_work"
     [
@@ -84,5 +101,16 @@ let () =
           Alcotest.test_case
             "a few rows found by the start of a key are looked up" `Quick
             test_a_few_rows_found_by_the_start_of_a_key_are_looked_up;
+        ] );
+      ( "keys of several attributes",
+        [
+          Alcotest.test_case
+            "the items of a few orders are found by the start of their key"
+            `Quick
+            test_the_items_of_a_few_orders_are_found_by_the_start_of_their_key;
+          Alcotest.test_case "a whole key is looked up" `Quick
+            test_a_whole_key_of_several_attributes_is_looked_up;
+          Alcotest.test_case "the end of a key is not looked up" `Quick
+            test_the_end_of_a_key_is_not_looked_up;
         ] );
     ]

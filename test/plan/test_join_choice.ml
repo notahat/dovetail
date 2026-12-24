@@ -4,7 +4,9 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-(* A table named [table_name], keyed by [id], with an [other] attribute. *)
+(* A table named [table_name], keyed by [id], with an [other] attribute.
+   [items] is keyed by [large_id] and then [id] instead, so that each row of
+   [large] has some items. *)
 let find_table_kind table_name : Relation.kind option =
   let qualifier = Some table_name in
   Some
@@ -13,11 +15,20 @@ let find_table_kind table_name : Relation.kind option =
         [
           { name = "id"; kind = Int64; qualifier };
           { name = "other"; kind = Int64; qualifier };
+          { name = "large_id"; kind = Int64; qualifier };
         ];
-      refinements = [ Key [ { qualifier; name = "id" } ] ];
+      refinements =
+        [
+          (match table_name with
+          | "items" ->
+              Key
+                [ { qualifier; name = "large_id" }; { qualifier; name = "id" } ]
+          | _ -> Key [ { qualifier; name = "id" } ]);
+        ];
     }
 
 let find_row_count = function
+  | "items" -> Some 300_000
   | "large" -> Some 100_000
   | "medium" -> Some 20_000
   | "also_medium" -> Some 20_000
@@ -134,6 +145,23 @@ let test_rows_are_looked_up_in_a_side_with_a_range () =
     (equate ("few_thousand", "other") ("medium", "id"))
     "look up in medium"
 
+let test_the_items_of_some_rows_are_looked_up () =
+  check_choice ~left:(filtered "large" "other") ~right:(scan "items")
+    (equate ("large", "id") ("items", "large_id"))
+    "look up in items"
+
+let test_the_items_of_every_row_are_read_in_full () =
+  check_choice ~left:(scan "large") ~right:(scan "items")
+    (equate ("large", "id") ("items", "large_id"))
+    "hash join, building left"
+
+(* In a subquery, rows are looked up whenever they can be. *)
+let test_the_end_of_a_key_uses_a_hash_join () =
+  check_choice ~is_in_subquery:true ~left:(filtered "large" "other")
+    ~right:(scan "items")
+    (equate ("large", "other") ("items", "id"))
+    "hash join, building left"
+
 let test_a_join_in_a_subquery_looks_rows_up () =
   check_choice ~is_in_subquery:true ~left:(scan "large") ~right:(scan "medium")
     (equate ("large", "other") ("medium", "id"))
@@ -165,6 +193,12 @@ let () =
             test_the_side_with_a_range_is_read;
           Alcotest.test_case "rows are looked up in a side with a range" `Quick
             test_rows_are_looked_up_in_a_side_with_a_range;
+          Alcotest.test_case "the items of some rows are looked up" `Quick
+            test_the_items_of_some_rows_are_looked_up;
+          Alcotest.test_case "the items of every row are read in full" `Quick
+            test_the_items_of_every_row_are_read_in_full;
+          Alcotest.test_case "the end of a key uses a hash join" `Quick
+            test_the_end_of_a_key_uses_a_hash_join;
           Alcotest.test_case "a join in a subquery looks rows up" `Quick
             test_a_join_in_a_subquery_looks_rows_up;
           Alcotest.test_case "a join in a subquery with no key uses a hash join"

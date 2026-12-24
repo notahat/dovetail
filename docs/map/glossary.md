@@ -162,7 +162,8 @@ the wrong stage's name finds nothing.
   structure for finding rows. Storage keeps rows in key order, which is how
   the key is carried out, not an index. `Key_lookup` reads the one row with a
   given key, `Key_range_scan` reads the rows in a range of the key, and
-  `Key_lookup_join` probes its inner table by key once per outer row.
+  `Key_lookup_join` probes its inner table by key, or the start of the key, once
+  per outer row.
   None of them uses an index: there are no user indexes yet (`docs/index-roadmap.md`).
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
@@ -179,7 +180,7 @@ the wrong stage's name finds nothing.
   `insert: into "orders"`.
 - **Build side vs outer.** A `Hash_join`'s *build side* is the one it holds in
   memory, and it streams the other. A `Key_lookup_join`'s *outer* is the side it
-  streams, and it holds neither.
+  streams, and it holds neither, apart from one outer row's matches.
 - **Join attribute vs key.** A `Hash_join` matches rows on one attribute from
   each side, its join attributes (`left_join_reference`,
   `right_join_reference`), which need not be either side's key. A

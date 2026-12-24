@@ -5,7 +5,7 @@
     to run it than trying every pair, and this module picks one:
 
     - a [Key_lookup_join] looks up each row of one side, the outer, in the
-      other, the inner, by the inner's key;
+      other, the inner, by the inner's key or the start of it;
     - a [Hash_join] reads both sides, holding the one likely to have fewer rows
       in memory. It matches on a side's key if it can, because then each row has
       at most one match.
@@ -14,9 +14,10 @@
     [Nested_loop_join].
 
     When it can use more than one, it picks the one that {!Row_estimate} says
-    reads the fewest rows, counting each row looked up as one read. Lookups win
-    a tie. The estimate can be wrong, but every join gives the same rows, though
-    perhaps in a different order.
+    reads the fewest rows, counting each lookup as one read, as well as the rows
+    it finds by the start of a key. Lookups win a tie. The estimate can be
+    wrong, but every join gives the same rows, though perhaps in a different
+    order.
 
     In a subquery, it looks rows up by key whenever it can, whatever the
     estimate. A subquery often stops at the first row it finds, and can run once
@@ -47,11 +48,12 @@ val choose :
     The join's rows have the left side's attributes first, whichever side is
     read first.
 
-    A [Key_lookup_join] is possible if a conjunct equates one side's
-    single-attribute key, bare or qualified, with an attribute of the other
-    side. The side with the key must be a [Full_scan], with at most a rename and
-    then a filter over it, and the filter can't have a subquery that runs
-    [Once_per_row]. A [Hash_join] is always possible.
+    A [Key_lookup_join] is possible if a conjunct equates the first attribute of
+    one side's key, bare or qualified, with an attribute of the other side. It
+    uses as many of the key's attributes after that, in declared order, as have
+    a conjunct like it. The side with the key must be a [Full_scan], with at
+    most a rename and then a filter over it, and the filter can't have a
+    subquery that runs [Once_per_row]. A [Hash_join] is always possible.
 
     [find_row_count] gives how many rows a table has. Raises [Invalid_argument]
     if [predicate] has an equality between two attributes, and [find_table_kind]

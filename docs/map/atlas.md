@@ -155,10 +155,10 @@ The single Ctrl-F target for "can't do / not built yet." Layered where it
 matters:
 
 - **Keys.** A stored key can't have an optional attribute
-  (`Row_codec.check_key_shape`), though the core type allows one. A key of
-  several attributes is looked up only when a restrict gives them all a value,
-  and never by a join (`Join_choice`'s `inner_candidate`,
-  `TODO(composite-key-join)`).
+  (`Row_codec.check_key_shape`), though the core type allows one. A restrict
+  needs a value for every attribute of a key to use a `Key_lookup`, and a join
+  needs an equality for at least the first (`Join_choice`'s
+  `match_start_of_key`).
 - **No indexes.** Rows are stored in key order, which is how a key lookup
   finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml

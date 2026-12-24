@@ -16,8 +16,8 @@
     per cursor. A nested loop join or cross product streams its left input, and
     holds all of its right input in memory, because it reads it once per left
     row. A hash join holds one input, its build side, in a hash table, and
-    streams the other. A key lookup join streams its outer input and holds
-    nothing: it looks up each inner row as it needs it. *)
+    streams the other. A key lookup join streams its outer input, and holds only
+    the inner rows that match the current outer row. *)
 
 open Dovetail_core
 module Storage := Dovetail_storage

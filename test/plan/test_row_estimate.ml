@@ -6,7 +6,29 @@ open Dovetail_core
 let find_row_count = function
   | "large" -> Some 100_000
   | "small" -> Some 10
+  | "orders" -> Some 1_000
+  | "items" -> Some 5_000
   | _ -> None
+
+(* [orders] has the key [id], [items] has [order_id, line], and every other
+   table has [id]. All of them have an [other] attribute. *)
+let find_table_kind table_name : Relation.kind option =
+  let qualifier = Some table_name in
+  let key_names =
+    match table_name with "items" -> [ "order_id"; "line" ] | _ -> [ "id" ]
+  in
+  let attribute name : Row.attribute = { name; kind = Int64; qualifier } in
+  Some
+    {
+      row_kind = List.map attribute (key_names @ [ "other" ]);
+      refinements =
+        [
+          Key
+            (List.map
+               (fun name : Row.attribute_reference -> { qualifier; name })
+               key_names);
+        ];
+    }
 
 let scan table_name : Physical.t = Full_scan { table_name }
 
@@ -19,7 +41,7 @@ let compare_id operator value : _ Expression.t =
     }
 
 let check_estimate plan ~rows_read ~rows_given =
-  let estimate = Row_estimate.of_plan ~find_row_count plan in
+  let estimate = Row_estimate.of_plan ~find_table_kind ~find_row_count plan in
   Alcotest.(check (float 0.001)) "rows read" rows_read estimate.rows_read;
   Alcotest.(check (float 0.001)) "rows given" rows_given estimate.rows_given
 
@@ -86,6 +108,70 @@ let test_a_key_lookup_join_looks_up_each_outer_row () =
        })
     ~rows_read:20. ~rows_given:1.
 
+let qualified qualifier name : Row.attribute_reference =
+  { qualifier = Some qualifier; name }
+
+(* Look up the items of each row of [outer] by [key]. *)
+let find_items ~outer key : Physical.t =
+  Key_lookup_join
+    {
+      outer;
+      inner_table_name = "items";
+      inner_qualifier = None;
+      inner_predicate = None;
+      key;
+      inner_position = `Right;
+    }
+
+let lookup_order : Physical.t =
+  Key_lookup { table_name = "orders"; key = [ ("id", Int64 1L) ] }
+
+(* Five items to an order, and one for the lookup. *)
+let test_an_order_has_the_average_number_of_items () =
+  check_estimate
+    (find_items ~outer:lookup_order [ ("order_id", qualified "orders" "id") ])
+    ~rows_read:7. ~rows_given:5.
+
+let test_a_renamed_order_has_the_average_number_of_items () =
+  check_estimate
+    (find_items
+       ~outer:(Requalify { input = lookup_order; qualifier = "o" })
+       [ ("order_id", qualified "o" "id") ])
+    ~rows_read:7. ~rows_given:5.
+
+(* The order comes from the inner of another lookup, so 20 rows are read
+   before any items: 10, and then a lookup for each. *)
+let test_a_joined_order_has_the_average_number_of_items () =
+  let small_with_orders : Physical.t =
+    Key_lookup_join
+      {
+        outer = scan "small";
+        inner_table_name = "orders";
+        inner_qualifier = Some "o";
+        inner_predicate = None;
+        key = [ ("id", qualified "small" "other") ];
+        inner_position = `Right;
+      }
+  in
+  check_estimate
+    (find_items ~outer:small_with_orders [ ("order_id", qualified "o" "id") ])
+    ~rows_read:80. ~rows_given:50.
+
+let test_a_lookup_from_no_key_finds_one_row_in_a_hundred () =
+  check_estimate
+    (find_items ~outer:lookup_order
+       [ ("order_id", qualified "orders" "other") ])
+    ~rows_read:52. ~rows_given:50.
+
+let test_a_whole_key_of_several_attributes_finds_one_row () =
+  check_estimate
+    (find_items ~outer:lookup_order
+       [
+         ("order_id", qualified "orders" "id");
+         ("line", qualified "orders" "other");
+       ])
+    ~rows_read:2. ~rows_given:1.
+
 let test_a_literal_is_not_read () =
   check_estimate
     (Relation_literal
@@ -115,6 +201,16 @@ let () =
             test_a_hash_join_reads_both_sides;
           Alcotest.test_case "a key lookup join looks up each outer row" `Quick
             test_a_key_lookup_join_looks_up_each_outer_row;
+          Alcotest.test_case "an order has the average number of items" `Quick
+            test_an_order_has_the_average_number_of_items;
+          Alcotest.test_case "a renamed order has the average number of items"
+            `Quick test_a_renamed_order_has_the_average_number_of_items;
+          Alcotest.test_case "a joined order has the average number of items"
+            `Quick test_a_joined_order_has_the_average_number_of_items;
+          Alcotest.test_case "a lookup from no key finds one row in a hundred"
+            `Quick test_a_lookup_from_no_key_finds_one_row_in_a_hundred;
+          Alcotest.test_case "a whole key of several attributes finds one row"
+            `Quick test_a_whole_key_of_several_attributes_finds_one_row;
           Alcotest.test_case "a literal is not read" `Quick
             test_a_literal_is_not_read;
           Alcotest.test_case "an inserted row gives one row" `Quick
