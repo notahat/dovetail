@@ -54,6 +54,11 @@ val key_references : kind -> Row.attribute_reference list
     is present. Unlike {!key_attributes}, it doesn't need the attributes to
     exist. *)
 
+val key_names : kind -> string list
+(** [key_names kind] is {!key_references} without the qualifiers. A stored
+    table's attributes all have the same qualifier, so there the bare names are
+    enough. *)
+
 val key_attributes : kind -> (int * Row.attribute) list
 (** [key_attributes kind] returns the attributes that make up [kind]'s key, in
     declared order, each with its zero-based position in the row. Empty when

@@ -73,7 +73,8 @@ operators: key lookups for `Restrict(Scan, key = K)`, key range scans for a
 restrict that limits the start of a key, and a join operator for
 `Restrict(Cross_product …)`. `Translate` walks the plan, `Plan.Key_access` holds
 the rewrites that use a key, and `Plan.Join_choice` picks the join, using
-`Plan.Row_estimate`'s guess at the rows each would read. Each `.mli`
+`Plan.Row_estimate`'s guess at the rows each would read, and
+`Plan.Key_origin` to tell which table some attributes are the key of. Each `.mli`
 overview gives the conditions on its rewrites.
 
 ## Operators that do NOT exist
@@ -157,8 +158,8 @@ matters:
 - **Keys.** A stored key can't have an optional attribute
   (`Row_codec.check_key_shape`), though the core type allows one. A restrict
   needs a value for every attribute of a key to use a `Key_lookup`, and a join
-  needs an equality for at least the first (`Join_choice`'s
-  `match_start_of_key`).
+  needs an equality for at least the first, from the whole key of another
+  table unless it has them all (`Join_choice`).
 - **No indexes.** Rows are stored in key order, which is how a key lookup
   finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml

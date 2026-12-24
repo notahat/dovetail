@@ -10,21 +10,16 @@
     - any other condition keeps one row in ten;
     - a range of a table's key takes reading a third of the table;
     - a hash join gives as many rows as its larger side does;
-    - a lookup by the start of a table's key finds one row in a hundred for each
-      attribute it uses.
+    - a lookup by the start of a key, such as finding the items of each order by
+      [order_id], finds as many items as there are for each order in the table.
+      That's the real average, but some orders can have far more than others.
 
-    There's a better guess for a lookup that uses the whole key of another
-    table, such as finding the items of each order by [order_id]. Each item
-    belongs to at most one order, so an order has as many items as there are
-    items for each order in the table, on average. Some orders can have far more
-    than others, though.
-
-    The first three of the list lean towards the mistake that costs less. If a
-    join wrongly looks rows up by key, it takes up to about twice as long as a
-    hash join. If it wrongly reads a side in full, it can take any number of
-    times as long as looking up the few rows it needed. So the guesses are low
-    for the rows a side gives, since each one is looked up, and high for the
-    rows that reading a side takes.
+    The first three lean towards the mistake that costs less. If a join wrongly
+    looks rows up by key, it takes up to about twice as long as a hash join. If
+    it wrongly reads a side in full, it can take any number of times as long as
+    looking up the few rows it needed. So the guesses are low for the rows a
+    side gives, since each one is looked up, and high for the rows that reading
+    a side takes.
 
     Some work isn't counted, so {!Join_choice} has to allow for it: the pairs of
     rows a join considers, and the rows that subqueries read. The estimate also
@@ -52,4 +47,5 @@ val of_plan :
     it has. Raises [Invalid_argument] if [find_row_count] doesn't know a table
     that [plan] reads.
 
-    Pre: [plan] gives a relation or a row. *)
+    Pre: [plan] gives a relation or a row. A [Key_lookup_join] in it that uses
+    only the start of a key is one that {!Join_choice} would make. *)

@@ -116,20 +116,19 @@ let test_refuses_each_optional_attribute_in_the_key () =
        error: create: \"loans\": key \"member_id\" is int64?; a stored key \
        can't be optional"
 
-(* Check that [query], run on [loans], prints [result], and that its plan
-   includes [operator]. *)
-let check_loans query ~operator ~result =
-  check_last [ create_loans; insert_loans; query ] ~result;
+(* Check that [query], run after the queries in [setup], prints [result], and
+   that its plan includes [operator]. *)
+let check_plan_and_result ~setup query ~operator ~result =
+  check_last (setup @ [ query ]) ~result;
   with_temp_directory @@ fun directory ->
   with_environment directory @@ fun environment ->
-  List.iter
-    (fun query -> ignore (run environment query))
-    [ create_loans; insert_loans ];
+  List.iter (fun query -> ignore (run environment query)) setup;
   let plan = run ~show_physical:true environment query in
   if not (contains_substring plan operator) then
     Alcotest.failf "%s: expected the plan to contain %S\n--- output ---\n%s"
       query operator plan
 
+let check_loans = check_plan_and_result ~setup:[ create_loans; insert_loans ]
 let lookup = "Key_lookup(loans, book_id=1, member_id=2)"
 let found = "{due}[\n  (\"June\")\n]"
 
@@ -158,6 +157,40 @@ let test_joins_on_the_whole_key () =
     ~operator:"Key_lookup_join(inner=loans, book_id=book, member_id=member, "
     ~result:"{book, member, due}[\n  (1, 2, \"June\")\n]"
 
+(* Join readings, whose key is [site, sensor, day], to a table of sites. *)
+let check_readings query ~operator ~result =
+  check_plan_and_result
+    ~setup:
+      [
+        "{id, sensor, day}[(1, 7, 3), (2, 8, 4)] key {id} | create sites";
+        "{site, sensor, day, value}[(1, 7, 3, 10), (1, 7, 4, 20), (1, 8, 3, \
+         30), (2, 7, 3, 40)] key {site, sensor, day} | create readings";
+      ]
+    query ~operator ~result
+
+let test_a_join_stops_at_a_gap_in_the_key () =
+  check_readings
+    "sites | restrict id = 1 | join (readings as r), on: id = r.site and \
+     sites.day = r.day | project value"
+    ~operator:"Key_lookup_join(inner=readings, site=id, "
+    ~result:"{value}[\n  (10),\n  (30)\n]"
+
+let test_a_join_checks_a_second_equality_for_a_key_attribute () =
+  check_readings
+    "sites | restrict id = 1 | join (readings as r), on: id = r.site and \
+     sites.sensor = r.site | project value"
+    ~operator:"Key_lookup_join(inner=readings, site=id, "
+    ~result:"{value: int64}[]"
+
+let test_a_renamed_table_on_the_left_is_looked_up () =
+  check_readings
+    "(readings as r) | join sites, on: id = r.site and sites.sensor = r.sensor \
+     and id = 1 | project value, id"
+    ~operator:
+      "Key_lookup_join(inner=readings, site=id, sensor=sites.sensor, \
+       inner_position=Left, inner_qualifier=r"
+    ~result:"{value, id}[\n  (10, 1),\n  (20, 1)\n]"
+
 let () =
   Alcotest.run "keys_of_several_attributes"
     [
@@ -179,6 +212,13 @@ let () =
             test_refuses_each_optional_attribute_in_the_key;
           Alcotest.test_case "joins on the whole key" `Quick
             test_joins_on_the_whole_key;
+          Alcotest.test_case "a join stops at a gap in the key" `Quick
+            test_a_join_stops_at_a_gap_in_the_key;
+          Alcotest.test_case
+            "a join checks a second equality for a key attribute" `Quick
+            test_a_join_checks_a_second_equality_for_a_key_attribute;
+          Alcotest.test_case "a renamed table on the left is looked up" `Quick
+            test_a_renamed_table_on_the_left_is_looked_up;
           Alcotest.test_case "looks up the whole key" `Quick
             test_looks_up_the_whole_key;
           Alcotest.test_case "checks a key attribute given two values" `Quick

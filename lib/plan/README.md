@@ -21,6 +21,8 @@ plan for `execution` to run.
   key into a key range scan, and `Join_choice` to choose how to run a join.
   `Outer_references` finds the subqueries that can run once rather than once
   per row.
+- **`Key_origin`**: finds the table that some of a plan's attributes are the key
+  of, which tells `Join_choice` and `Row_estimate` how far to trust a lookup.
 - **`Row_estimate`**: guesses how many rows a plan reads and gives, from how many
   each table has. `Join_choice` picks the join that reads the fewest.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,

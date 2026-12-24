@@ -124,8 +124,8 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   values, as in `id = 1` or `id > 100`, reads only the rows it needs. With a key
   of several attributes, that works from the first one on: for a key
   `{book_id, member_id}`, `book_id = 1` is fast, but `member_id = 1` reads the
-  whole table. Joins don't use a key of several attributes to find matching
-  rows. There are no indexes.
+  whole table. It works the same way in a join. There are no
+  indexes.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

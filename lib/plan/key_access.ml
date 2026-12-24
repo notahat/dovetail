@@ -65,15 +65,9 @@ type keyed_scan = {
 let keyed_scan ~find_table_kind plan =
   let* table_name, new_qualifier = scanned_table plan in
   let* kind = find_table_kind table_name in
-  match Relation.key_attributes kind with
+  match Relation.key_names kind with
   | [] -> None
-  | key_attributes ->
-      let key_names =
-        List.map
-          (fun (_position, (attribute : Row.attribute)) -> attribute.name)
-          key_attributes
-      in
-      Some { table_name; new_qualifier; key_names }
+  | key_names -> Some { table_name; new_qualifier; key_names }
 
 (* Find the range of rows that [conjuncts] ask for, among rows sorted by the
    attributes [key_names], in that order. Takes an equality for each attribute

@@ -20,9 +20,7 @@ let has_attribute kind reference =
 (* True if [reference], which names an attribute of a join side of kind [kind],
    is the whole of that side's key. *)
 let is_whole_key kind (reference : Row.attribute_reference) =
-  match Relation.key_references (Lazy.force kind) with
-  | [ key_reference ] -> key_reference.name = reference.name
-  | _ -> false
+  Relation.key_names (Lazy.force kind) = [ reference.name ]
 
 (* Recognise [conjunct] as an equality between an attribute of the left side,
    of kind [left_kind], and an attribute of the right side, of kind
@@ -104,9 +102,10 @@ let rec match_start_of_key ~try_key_equality key_names conjuncts =
    key, or as much of the start of it as [conjuncts] give, with the conjuncts
    that are left to check. [inner_position] says which side of the join [inner]
    is, and [try_join_equality] recognises an equality between the sides, as the
-   function above does. Returns [None] if rows can't be looked up in [inner], or
+   function above does. Returns [None] if rows can't be looked up in [inner], if
    none of [conjuncts] equates the first attribute of its key with an attribute
-   of [outer]. *)
+   of [outer], or if the lookups could keep finding the same rows, as this
+   module's overview explains. *)
 let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     ~inner_position conjuncts =
   let* { table_name; key_names; inner_qualifier; inner_predicate } =
@@ -121,21 +120,28 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     in
     if inner_reference.name = key_name then Some outer_reference else None
   in
-  match match_start_of_key ~try_key_equality key_names conjuncts with
-  | [], _conjuncts -> None
-  | key, residual_conjuncts ->
-      let join =
-        Physical.Key_lookup_join
-          {
-            outer = Key_access.use_key_range ~find_table_kind outer;
-            inner_table_name = table_name;
-            inner_qualifier;
-            inner_predicate;
-            key;
-            inner_position;
-          }
-      in
-      Some (join, residual_conjuncts)
+  let key, residual_conjuncts =
+    match_start_of_key ~try_key_equality key_names conjuncts
+  in
+  let is_whole_inner_key = List.compare_lengths key key_names = 0 in
+  let is_whole_outer_key () =
+    Key_origin.find_table_keyed_by ~find_table_kind outer (List.map snd key)
+    |> Option.is_some
+  in
+  if key <> [] && (is_whole_inner_key || is_whole_outer_key ()) then
+    let join =
+      Physical.Key_lookup_join
+        {
+          outer = Key_access.use_key_range ~find_table_kind outer;
+          inner_table_name = table_name;
+          inner_qualifier;
+          inner_predicate;
+          key;
+          inner_position;
+        }
+    in
+    Some (join, residual_conjuncts)
+  else None
 
 (* A hash join of [left] and [right] on one of [conjuncts] that
    [try_join_equality] recognises, with the conjuncts that are left to check.

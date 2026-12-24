@@ -64,6 +64,13 @@ let tables =
       key = "id";
       attributes = [ ("id", 30); ("category", 7); ("supplier", 2) ];
     };
+    (* A lookup by the start of this key finds a fifth of the table. *)
+    {
+      table_name = "deliveries";
+      row_count = 500;
+      key = "country, number";
+      attributes = [ ("country", 5); ("number", 500); ("customer_id", 100) ];
+    };
   ]
 
 (* The equalities to join on, each between attributes of two tables. Some are on
@@ -79,6 +86,11 @@ let equalities =
     (("items", "product_id"), ("customers", "referrer"));
     (("customers", "referrer"), ("products", "id"));
     (("customers", "country"), ("products", "category"));
+    (("deliveries", "country"), ("customers", "country"));
+    (("deliveries", "country"), ("orders", "country"));
+    (("deliveries", "customer_id"), ("customers", "id"));
+    (("deliveries", "number"), ("orders", "id"));
+    (("deliveries", "country"), ("products", "id"));
   ]
 
 (* A query that creates [table] and fills it with rows. *)
@@ -159,7 +171,7 @@ let rec make_query () =
               enclosing.table_name (make_condition enclosing) join
               (fst (pick_attribute left))
               (fst (pick_attribute enclosing)))
-  (* There are four tables. *)
+  (* There are more than three tables. *)
   | _ -> assert false
 
 (* {1 Running queries} *)

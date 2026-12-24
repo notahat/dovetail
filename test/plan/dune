@@ -10,6 +10,7 @@
   test_simplify
   test_translate
   test_join_choice
+  test_key_origin
   test_row_estimate
   test_translate_key_lookup
   test_translate_key_range

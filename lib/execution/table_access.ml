@@ -13,8 +13,8 @@ let lookup_row ({ transaction; work_counts; _ } : _ Eval_context.t) table
   Storage.Table.lookup table transaction key_values
 
 let lookup_rows (context : _ Eval_context.t) table key =
-  let key_references = Relation.key_references (Storage.Table.kind table) in
-  if List.compare_lengths key key_references = 0 then
+  let key_names = Relation.key_names (Storage.Table.kind table) in
+  if List.compare_lengths key key_names = 0 then
     Option.to_list (lookup_row context table (List.map snd key))
   else (
     Work_counts.record_key_lookup context.work_counts;

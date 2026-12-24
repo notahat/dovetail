@@ -157,12 +157,6 @@ let test_a_joined_order_has_the_average_number_of_items () =
     (find_items ~outer:small_with_orders [ ("order_id", qualified "o" "id") ])
     ~rows_read:80. ~rows_given:50.
 
-let test_a_lookup_from_no_key_finds_one_row_in_a_hundred () =
-  check_estimate
-    (find_items ~outer:lookup_order
-       [ ("order_id", qualified "orders" "other") ])
-    ~rows_read:52. ~rows_given:50.
-
 let test_a_whole_key_of_several_attributes_finds_one_row () =
   check_estimate
     (find_items ~outer:lookup_order
@@ -207,8 +201,6 @@ let () =
             `Quick test_a_renamed_order_has_the_average_number_of_items;
           Alcotest.test_case "a joined order has the average number of items"
             `Quick test_a_joined_order_has_the_average_number_of_items;
-          Alcotest.test_case "a lookup from no key finds one row in a hundred"
-            `Quick test_a_lookup_from_no_key_finds_one_row_in_a_hundred;
           Alcotest.test_case "a whole key of several attributes finds one row"
             `Quick test_a_whole_key_of_several_attributes_finds_one_row;
           Alcotest.test_case "a literal is not read" `Quick

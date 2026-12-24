@@ -19,10 +19,17 @@
     wrong, but every join gives the same rows, though perhaps in a different
     order.
 
+    It looks rows up by just the start of a key only from the whole key of
+    another table, as in [orders.id = items.order_id]. Each item then matches at
+    most one order. Without that, many rows of the outer could look up the same
+    rows again and again: with the key [tenant, seq] and only one tenant, every
+    lookup by [tenant] would read the whole table.
+
     In a subquery, it looks rows up by key whenever it can, whatever the
     estimate. A subquery often stops at the first row it finds, and can run once
-    for every row of the query around it. A key lookup join gives its first row
-    straight away, but a hash join has to read a whole side first.
+    for every row of the query around it. A key lookup join reads only the
+    matches of one outer row at a time, but a hash join has to read a whole side
+    before it gives a row.
 
     The sides are read through their keys where they can be, as {!Key_access}
     describes, but only once the join is chosen, so that reading a range of a
@@ -51,9 +58,11 @@ val choose :
     A [Key_lookup_join] is possible if a conjunct equates the first attribute of
     one side's key, bare or qualified, with an attribute of the other side. It
     uses as many of the key's attributes after that, in declared order, as have
-    a conjunct like it. The side with the key must be a [Full_scan], with at
-    most a rename and then a filter over it, and the filter can't have a
-    subquery that runs [Once_per_row]. A [Hash_join] is always possible.
+    a conjunct like it. If they aren't the whole key, the attributes they're
+    equated with must be the whole key of a table, as {!Key_origin} finds it.
+    The side with the key must be a [Full_scan], with at most a rename and then
+    a filter over it, and the filter can't have a subquery that runs
+    [Once_per_row]. A [Hash_join] is always possible.
 
     [find_row_count] gives how many rows a table has. Raises [Invalid_argument]
     if [predicate] has an equality between two attributes, and [find_table_kind]

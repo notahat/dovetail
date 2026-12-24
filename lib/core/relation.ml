@@ -11,6 +11,11 @@ let key_references (kind : kind) =
   List.find_map (function Key keys -> Some keys) kind.refinements
   |> Option.value ~default:[]
 
+let key_names kind =
+  List.map
+    (fun (reference : Row.attribute_reference) -> reference.name)
+    (key_references kind)
+
 (* [refinement] with the qualifier of every attribute it names replaced by
    [qualifier]. *)
 let requalify_refinement ~qualifier (Key references) =

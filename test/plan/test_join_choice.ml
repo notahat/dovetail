@@ -155,6 +155,22 @@ let test_the_items_of_every_row_are_read_in_full () =
     (equate ("large", "id") ("items", "large_id"))
     "hash join, building left"
 
+(* [large_id] could have so few values that each lookup finds most of [items],
+   and [other] isn't a key, so [small] could look up the same rows many times. *)
+let test_the_start_of_a_key_is_not_looked_up_from_a_non_key () =
+  let left = scan "small" and right = scan "items" in
+  let equality = equate ("small", "other") ("items", "large_id") in
+  check_choice ~left ~right equality "hash join, building left";
+  check_choice ~is_in_subquery:true ~left ~right equality
+    "hash join, building left"
+
+let test_a_whole_key_is_looked_up_from_a_non_key () =
+  check_choice ~left:(scan "small") ~right:(scan "items")
+    (And
+       ( equate ("small", "other") ("items", "large_id"),
+         equate ("small", "other") ("items", "id") ))
+    "look up in items"
+
 (* In a subquery, rows are looked up whenever they can be. *)
 let test_the_end_of_a_key_uses_a_hash_join () =
   check_choice ~is_in_subquery:true ~left:(filtered "large" "other")
@@ -197,6 +213,11 @@ let () =
             test_the_items_of_some_rows_are_looked_up;
           Alcotest.test_case "the items of every row are read in full" `Quick
             test_the_items_of_every_row_are_read_in_full;
+          Alcotest.test_case
+            "the start of a key is not looked up from a non-key" `Quick
+            test_the_start_of_a_key_is_not_looked_up_from_a_non_key;
+          Alcotest.test_case "a whole key is looked up from a non-key" `Quick
+            test_a_whole_key_is_looked_up_from_a_non_key;
           Alcotest.test_case "the end of a key uses a hash join" `Quick
             test_the_end_of_a_key_uses_a_hash_join;
           Alcotest.test_case "a join in a subquery looks rows up" `Quick

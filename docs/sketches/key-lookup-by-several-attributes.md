@@ -67,13 +67,16 @@ say that each order has 3,000 items. So:
   one table divided by the rows in the other. Each item belongs to at most one
   order, so 300,000 items and 100,000 orders is 3 items each. That's an average, but
   it comes from real counts.
-- **Otherwise:** the usual guess of one row in a hundred for each attribute.
 
-The second is the ordinary case, a table joined to the rows that belong to it.
+The second is the ordinary case, a table joined to the rows that belong to it. By the
+start of a key from anything else, rows aren't looked up at all. The first design did
+that too, guessing one row in a hundred, until the review found it could read a table
+again for every outer row.
 
 ## Concepts and names
 
-No new concepts. "The start of the key" already has this meaning for range scans.
+**`Key_origin`** (plan) finds the table that some of a plan's attributes are the key
+of. Otherwise there are no new concepts. "The start of the key" already has this meaning for range scans.
 
 ## Ownership
 
@@ -147,6 +150,36 @@ Step 2 has the riskiest bets, but can't run without step 1.
 - **One query in 1,000 does much more work:** 356 rows, up from 10. It joins the
   items of one order to a range of orders. The estimate takes any range scan to read
   a third of its table, even one with an equality.
+
+## Findings from the review
+
+A subagent read the slice and compared about 2,100 random queries in the old and new
+binaries. No query gave wrong rows, but some got far slower. The slowdowns below were
+reproduced.
+
+1. **Looking up by a start of a key that has few values can read the table again for
+   every outer row.** In an `exists`, 22 ms became 42 seconds. Outside one, joining 80
+   teams to 20,000 events by `tenant` went from 15 ms to 1.4 seconds. **Fix now,
+   changing the design:** look up by the start of a key only from the whole key of
+   another table. Tried in a scratch copy: both go back to their old times, and
+   `compare_work` still finds 81 queries doing much less work.
+2. **`Row_estimate`'s overview says a wrong lookup takes at most about twice as long.**
+   Finding 1 made that false, and its fix makes it true again. **Fix now** by the same
+   change.
+3. **A range that starts with an equality is taken to read a third of its table**, so
+   joining one order's items to a range of orders can pick the slower join: 1.6 ms
+   became 45. The cost is at most about one read of the table. **No change:** it's what
+   the backlog's statistics entry is for.
+4. **The README still says joins can't use a key of several attributes.** **Fix now.**
+5. **The conventions use two names that have gone**, `outer_key_reference` and
+   `TODO(composite-key-join)`. **Retrospective.**
+6. **Missing tests:** a first key attribute with few values, two equalities on one key
+   attribute, a gap in a key of three, and a renamed inner on the left. **Fix now**,
+   and give `compare_work` a table whose key starts with few values.
+7. **`Work_counts.key_lookups` doesn't say that lookups by the start of a key count
+   too.** **Fix now.**
+8. **The names of a table's key are worked out in three places.** **Fix now** with one
+   function in `Relation`.
 
 ## Notes for the retrospective
 

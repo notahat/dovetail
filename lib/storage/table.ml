@@ -82,12 +82,6 @@ let with_rows table transaction continue =
   Engine.with_iter_seq table.rows transaction (fun pairs ->
       continue (Seq.map (Row_codec.decode_row (kind table)) pairs))
 
-(* The bare names of [table]'s key, in declared order. *)
-let key_names table =
-  List.map
-    (fun (reference : Row.attribute_reference) -> reference.name)
-    (Relation.key_references (kind table))
-
 let rec is_prefix names all_names =
   match (names, all_names) with
   | [], _ -> true
@@ -98,7 +92,7 @@ let rec is_prefix names all_names =
 let with_rows_in_range table transaction range continue =
   let range_names = Attribute_range.attribute_names range in
   (* A range on other attributes would give the wrong rows, rather than fail. *)
-  if not (is_prefix range_names (key_names table)) then
+  if not (is_prefix range_names (Relation.key_names (kind table))) then
     invalid_arg
       (Printf.sprintf "Table.with_rows_in_range: the key doesn't start with %s"
          (String.concat ", " range_names));
@@ -110,7 +104,7 @@ let with_rows_in_range table transaction range continue =
 
 let lookup table transaction key_values =
   let value_count = List.length key_values in
-  let attribute_count = List.length (Relation.key_references (kind table)) in
+  let attribute_count = List.length (Relation.key_names (kind table)) in
   (* A key with too few values would match no row, so the mistake would
      otherwise look like a missing row. *)
   if value_count <> attribute_count then
