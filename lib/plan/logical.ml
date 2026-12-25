@@ -33,8 +33,8 @@ let access_max left right =
   match (left, right) with `Write, _ | _, `Write -> `Write | _ -> `Read
 
 (* Walks a plan and reports the strongest transaction access any operator
-   in it needs. [Insert], [Create_table], [Create_index] and [Drop_table] write; every other
-   operator threads its inputs' access through unchanged. *)
+   in it needs. [Insert], [Create_table], [Create_index] and [Drop_table]
+   write; every other operator threads its inputs' access through unchanged. *)
 let rec required_access = function
   | Scan _ -> `Read
   | Restrict { input; _ } -> required_access input

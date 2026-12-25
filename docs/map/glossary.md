@@ -236,7 +236,7 @@ run the plan:
 ## LMDB terms
 
 - **subDB** — an LMDB named subDB (their term). Each table's rows live
-  in subDB `table:<name>` (named privately inside `Table`); table metadata
-  lives in subDB `catalog`.
+  in subDB `table:<name>` and each of its indexes in `index:<name>:<attribute>`
+  (named privately inside `Table`); table metadata lives in subDB `catalog`.
 - **map** — `Engine.map` is an open handle to one subDB
   (`Lmdb.Map.t`), not an OCaml `Map`.

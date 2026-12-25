@@ -6,6 +6,9 @@ type t = { rows_read : float; rows_given : float }
    conditions limit the range. *)
 let read_by_range = 1. /. 3.
 
+(* The fraction of a table read by an index scan. *)
+let read_by_index = 1. /. 3.
+
 (* The fraction of rows that meet an equality, and that meet any other
    condition. *)
 let kept_by_equality = 0.01
@@ -78,10 +81,11 @@ let rec of_plan ~find_table (plan : Physical.t) =
       }
   | Key_lookup _ -> { rows_read = 1.; rows_given = 1. }
   | Index_scan { table_name; _ } ->
-      let rows_found =
-        count_table_rows ~find_table table_name *. kept_by_equality
-      in
-      { rows_read = rows_found; rows_given = rows_found }
+      let row_count = count_table_rows ~find_table table_name in
+      {
+        rows_read = row_count *. read_by_index;
+        rows_given = row_count *. kept_by_equality;
+      }
   | Filter { input; predicate } ->
       let input = of_plan input in
       {

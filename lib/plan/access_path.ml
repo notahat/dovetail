@@ -180,26 +180,20 @@ let use_index ~find_table ({ table_name; _ } as scan) predicate =
 
 (* A way to read only some of the rows of the scan [input], with the conjuncts of
    [predicate] that are left to check, or [None] if it has to be read in full.
-   An equality on the start of the key comes first, then one on an index, then
-   limits on the key alone. *)
+   Uses an index only if [predicate] doesn't limit the start of the key. *)
 let find_narrower_scan ~find_table input predicate =
   let* scan, range, residual_conjuncts =
     find_scan_range
       ~find_table_kind:(Table_summary.find_kind find_table)
       input predicate
   in
-  let range_scan =
-    if Attribute_range.attribute_names range = [] then None
+  let* narrower_scan, residual_conjuncts =
+    if Attribute_range.attribute_names range = [] then
+      use_index ~find_table scan predicate
     else
       Some
         ( Physical.Key_range_scan { table_name = scan.table_name; range },
           residual_conjuncts )
-  in
-  let index_scan () = use_index ~find_table scan predicate in
-  let* narrower_scan, residual_conjuncts =
-    if range.equalities <> [] then range_scan
-    else
-      match index_scan () with Some found -> Some found | None -> range_scan
   in
   Some
     ( requalify ~new_qualifier:scan.new_qualifier narrower_scan,

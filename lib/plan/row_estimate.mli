@@ -6,9 +6,10 @@
     How many rows a table has is exact, because storage keeps count. But nothing
     is known about the values in them, so the rest is guessed:
 
-    - an equality keeps one row in a hundred, and an index reads only those;
+    - an equality keeps one row in a hundred;
     - any other condition keeps one row in ten;
-    - a range of a table's key takes reading a third of the table;
+    - a range of a table's key takes reading a third of the table, and so does
+      finding rows through an index;
     - a hash join gives as many rows as its larger side does;
     - a lookup by the start of a key, such as finding the items of each order by
       [order_id], finds as many items as there are for each order in the table.

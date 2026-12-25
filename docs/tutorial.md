@@ -401,7 +401,8 @@ look for `Index_scan` in the plan.
 Dovetail keeps the index up to date when you insert, which makes each insert a
 little slower, so index only what you search by. An index helps when you give the
 attribute a value with `=`, and does most when few rows have that value. It
-doesn't help with `<` or `>`, or with matching up the rows of a join.
+doesn't help with `<` or `>`, with matching up the rows of a join, or when the
+condition also limits the key, as in `id > 2 and author_id = 2`.
 
 ## Read it back as SQL
 

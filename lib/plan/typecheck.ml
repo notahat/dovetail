@@ -535,8 +535,8 @@ let rec find_table_uses (plan : Logical.t) =
 and find_table_uses_in_subqueries expression =
   List.concat_map find_table_uses (Expression.subqueries expression)
 
-(* The errors for each insert, create, index and drop in [plan] whose table the query
-   also uses elsewhere, in a way whose outcome would depend on which ran first,
+(* The errors for each insert, create, index and drop in [plan] whose table the
+   query also uses elsewhere, in a way whose outcome would depend on which ran first,
    possibly with repeats. [elsewhere] is the uses the query makes outside
    [plan]. An insert's own source isn't elsewhere, since all of it is read
    before any row is written. Subqueries aren't searched for writes, since

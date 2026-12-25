@@ -6,7 +6,7 @@ open Dovetail_core
 
 (* A table named [table_name], keyed by [id], with an [other] attribute.
    [items] is keyed by [large_id] and then [id] instead, so that each row of
-   [large] has some items. *)
+   [large] has some items. [indexed] has an index on [other]. *)
 let find_table_kind table_name : Relation.kind option =
   let qualifier = Some table_name in
   Some
@@ -29,7 +29,7 @@ let find_table_kind table_name : Relation.kind option =
 
 let find_row_count = function
   | "items" -> Some 300_000
-  | "large" -> Some 100_000
+  | "large" | "indexed" -> Some 100_000
   | "medium" -> Some 20_000
   | "also_medium" -> Some 20_000
   | "few_thousand" -> Some 3_000
@@ -50,8 +50,14 @@ let equate (left_table, left_name) (right_table, right_name) : _ Expression.t =
 let find_table table_name =
   match (find_table_kind table_name, find_row_count table_name) with
   | Some kind, Some row_count ->
+      let indexed_attributes =
+        if table_name = "indexed" then [ "other" ] else []
+      in
       Some
-        ({ declaration = plain_declaration kind; row_count = lazy row_count }
+        ({
+           declaration = { (plain_declaration kind) with indexed_attributes };
+           row_count = lazy row_count;
+         }
           : Table_summary.t)
   | _ -> None
 
@@ -111,6 +117,14 @@ let test_a_filter_leaves_few_enough_to_look_up () =
   check_choice ~left:(filtered "large" "other") ~right:(scan "medium")
     (equate ("large", "other") ("medium", "id"))
     "look up in medium"
+
+(* Many rows could have the value, so finding them all through the index could
+   take far more reads than looking up the few that are wanted. *)
+let test_an_index_on_the_inner_side_leaves_it_looked_up () =
+  check_choice ~left:(scan "few_thousand")
+    ~right:(filtered "indexed" "other")
+    (equate ("few_thousand", "other") ("indexed", "id"))
+    "look up in indexed"
 
 let test_a_tie_looks_rows_up () =
   check_choice ~left:(scan "medium") ~right:(scan "also_medium")
@@ -208,6 +222,8 @@ let () =
             `Quick test_a_hash_join_builds_the_side_with_fewer_rows;
           Alcotest.test_case "a filter leaves few enough to look up" `Quick
             test_a_filter_leaves_few_enough_to_look_up;
+          Alcotest.test_case "an index on the inner side leaves it looked up"
+            `Quick test_an_index_on_the_inner_side_leaves_it_looked_up;
           Alcotest.test_case "a tie looks rows up" `Quick
             test_a_tie_looks_rows_up;
           Alcotest.test_case "the side with fewer rows is read" `Quick

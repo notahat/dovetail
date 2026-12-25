@@ -104,8 +104,15 @@ it says otherwise. Remove an entry when it's fixed.
   in a filter on one side, a key lookup join runs it only once there's a row to
   look up, but a hash join always does. So the same query can give no rows with
   one, and "expected one row, got 0" with the other.
+- An index can decide whether a failing `only` is reached too. In
+  `orders | restrict only(settings | project code) = 1 and customer_id = 5000`,
+  an index on `customer_id` that finds no orders means the `only` never runs. A
+  key lookup can hide an error in the same way.
 - A table name that's too long for LMDB gives LMDB's own error,
-  `MDB_BAD_VALSIZE`, rather than one that names the table.
+  `MDB_BAD_VALSIZE`, rather than one that names the table. So does an index whose
+  table and attribute names are too long together, at about 500 characters.
+- `restrict active` doesn't use an index on `active`, though `restrict active =
+  true` does. A key that's a `bool` has the same problem.
 
 ## Code and docs
 

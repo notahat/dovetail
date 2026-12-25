@@ -65,6 +65,10 @@ storing the row itself.
 
 ## The rule
 
+(Changed after the review: the third and fourth below swapped places. As written
+here, an index could replace a narrow range of the key and be any number of times
+slower. See the findings.)
+
 **An equality beats a limit, and the key beats an index.** For a restrict on one
 table, it uses the first of these that it can:
 
@@ -193,3 +197,39 @@ to review, since key range scans already took the same path.
   found the last two hard to tell apart in step 1. Could one value describing the
   database's tables replace all three? Decide once we've seen what indexes need. We
   talked about letting `plan` depend on `storage` instead, and decided against it.
+
+## Findings from the review
+
+A subagent reviewed the slice, and a behaviour pass tried every new error and edge
+case. No query gave wrong rows, in 2,000 random queries of the subagent's and 1,500
+earlier ones. Each finding marked confirmed was reproduced.
+
+1. **An index can replace a much faster key range.** Confirmed. With an index on
+   `status`, `orders | restrict id > 49995 and status = 1` goes from 4 rows read to
+   45,000. In a subquery that runs once per row it was 6 ms against 33 seconds. The
+   rule's worst case, "3.3 times a full read", only holds if the query was reading the
+   whole table before. *Fix now:* put limits on the key before an index, so an index
+   only ever replaces reading the whole table. The cost is that `id > 5 and
+   customer_id = 7` won't use the index.
+2. **An index can switch a join from key lookups to a hash join that reads far more.**
+   Confirmed: 2,000 reads became 46,000. The estimate says an index scan reads one row
+   in a hundred, but guesses of rows read are meant to lean high. *Fix now:* guess a
+   third of the table, as for a key range.
+3. **An index can hide an error, or bring one out.** Confirmed, both ways. An
+   `only(...)` that fails is never run if the index finds no rows. Key lookups already
+   do the same. *Rough edge:* extend the entry on failing `only`s, and say in the data
+   model's list of differences that an index can do this.
+4. **`typecheck.mli` doesn't mention that a query can't use a table it indexes.**
+   *Fix now.*
+5. **Stale comments:** `Table.find`, `Physical.Drop_table` and the glossary's subDB
+   entry don't mention index subDBs. *Fix now.*
+6. **A very long table name and attribute name together give LMDB's own error** from
+   `index`. Confirmed. *Rough edge:* extend the entry on long table names.
+7. **Comments over 80 characters** in three files. *Fix now.*
+8. **`restrict active` doesn't use an index on `active`, though `restrict active =
+   true` does.** From the behaviour pass. *Rough edge.*
+9. **The random tests compare rows but not work,** so they couldn't have caught 1 or 2.
+   `compare_work` did show 1, as the one query that did much more work, and Claude
+   dismissed it because it went from only 6 reads to 17. *Fix now:* tests for 1 and 2.
+   *Retrospective:* a query listed by `compare_work` needs an explanation, and a check
+   of how it grows on a bigger table.

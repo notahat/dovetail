@@ -90,11 +90,11 @@ let test_a_range_reads_a_third_of_the_table () =
        })
     ~rows_read:33_333.333 ~rows_given:10.
 
-let test_an_index_reads_only_the_rows_it_gives () =
+let test_an_index_reads_a_third_of_the_table () =
   check_estimate
     (Index_scan
        { table_name = "large"; attribute_name = "first"; value = Int64 1L })
-    ~rows_read:1_000. ~rows_given:1_000.
+    ~rows_read:33_333.333 ~rows_given:1_000.
 
 let join_reference name : Row.attribute_reference = { qualifier = None; name }
 
@@ -206,8 +206,8 @@ let () =
             test_conditions_keep_some_of_the_rows;
           Alcotest.test_case "a range reads a third of the table" `Quick
             test_a_range_reads_a_third_of_the_table;
-          Alcotest.test_case "an index reads only the rows it gives" `Quick
-            test_an_index_reads_only_the_rows_it_gives;
+          Alcotest.test_case "an index reads a third of the table" `Quick
+            test_an_index_reads_a_third_of_the_table;
           Alcotest.test_case "a hash join reads both sides" `Quick
             test_a_hash_join_reads_both_sides;
           Alcotest.test_case "a key lookup join looks up each outer row" `Quick

@@ -32,8 +32,9 @@ type t =
           one of the join operators instead. *)
   | Drop_table of { table_name : string }
       (** [Drop_table { table_name }] removes [table_name] from the catalog and
-          deletes its storage subDB, all in the active write transaction.
-          {!relation_kind_of} reports a one-row [(dropped : string)] result. *)
+          deletes the subDBs of its rows and indexes, all in the active write
+          transaction. {!relation_kind_of} reports a one-row
+          [(dropped : string)] result. *)
   | Create_index of { table_name : string; attribute_name : string }
       (** [Create_index { table_name; attribute_name }] makes an index on one
           attribute of a table, with an entry for every row it has, all in the

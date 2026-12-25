@@ -2,8 +2,8 @@
 
     A restrict over a full scan, renamed or not, becomes an [Index_scan] when it
     has an equality between an indexed attribute and a literal, unless it also
-    has one on the start of the table's key. Any other conjuncts stay in a
-    [Filter] above. *)
+    says anything that limits the start of the table's key. Any other conjuncts
+    stay in a [Filter] above. *)
 
 open Dovetail_plan
 open Test_helpers
@@ -150,11 +150,28 @@ let test_an_equality_on_the_key_beats_the_index () =
           })
        (equals "branch" 3L))
 
-let test_the_index_beats_limits_on_the_key () =
-  let limit = compare_attribute "book_id" Greater (Int64 1L) in
+(* The index could find far more rows than the limit lets through, and nothing
+   says whether it would. *)
+let test_limits_on_the_key_beat_the_index () =
   check_restrict "limit on the key"
-    [ limit; equals "branch" 3L ]
-    (filter (index_scan "branch" (Int64 3L)) limit)
+    [ equals "branch" 3L; compare_attribute "book_id" Greater (Int64 1L) ]
+    (filter
+       (Key_range_scan
+          {
+            table_name = "loans";
+            range =
+              {
+                equalities = [];
+                limits =
+                  Some
+                    {
+                      attribute_name = "book_id";
+                      lower = Some { value = Int64 1L; is_included = false };
+                      upper = None;
+                    };
+              };
+          })
+       (equals "branch" 3L))
 
 let test_other_restricts_do_not_use_the_index () =
   let filtered_scan = filter (Full_scan { table_name = "loans" }) in
@@ -222,8 +239,8 @@ let () =
             test_uses_the_first_equality_written;
           Alcotest.test_case "an equality on the key beats the index" `Quick
             test_an_equality_on_the_key_beats_the_index;
-          Alcotest.test_case "the index beats limits on the key" `Quick
-            test_the_index_beats_limits_on_the_key;
+          Alcotest.test_case "limits on the key beat the index" `Quick
+            test_limits_on_the_key_beat_the_index;
           Alcotest.test_case "other restricts don't use the index" `Quick
             test_other_restricts_do_not_use_the_index;
           Alcotest.test_case "a side of a join uses the index" `Quick

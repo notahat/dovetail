@@ -101,6 +101,8 @@ rules.
   or to remove one without dropping the table. Storage also keeps a table's rows
   in key order, which lets a key lookup find a row directly, but that's how the key
   is carried out, not an index.
+- An index can change whether a query fails, if it means that an `only(...)` that
+  would fail never runs, or runs when it otherwise wouldn't.
 - A table can generate only one attribute, and it must be a `uuid`.
 - A stored key can't include an optional attribute, since storage has no way to
   encode a missing value in a key. A derived relation's key can.

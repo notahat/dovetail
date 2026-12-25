@@ -57,8 +57,8 @@ val find :
   t option
 (** [find environment transaction ~table_name] returns the table named
     [table_name], or [None] when the catalog has no such table. Raises [Failure]
-    when the catalog has the table but its rows subDB is missing, which means
-    storage has been corrupted. *)
+    when the catalog has the table but the subDB for its rows or one of its
+    indexes is missing, which means storage has been corrupted. *)
 
 val declaration : t -> Table_declaration.t
 (** [declaration table] is the table's declaration, as recorded in the catalog.

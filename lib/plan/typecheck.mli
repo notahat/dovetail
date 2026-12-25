@@ -22,10 +22,10 @@
     One check looks at the whole query rather than one operator. The order a
     query's parts run in is the plan's choice, so a query whose outcome would
     depend on it is rejected: it can't read a table it inserts into, use a table
-    it drops, or create a table twice. An insert's own source may read the
-    table, since all of it is read before any row is written. The check doesn't
-    cover [tables], which may or may not list a table the same query creates or
-    drops.
+    it drops or indexes, or create a table twice. An insert's own source may
+    read the table, since all of it is read before any row is written. The check
+    doesn't cover [tables], which may or may not list a table the same query
+    creates or drops.
 
     These are errors, rather than queries with a promised order, because an
     order would constrain every plan for the sake of a few queries. The other

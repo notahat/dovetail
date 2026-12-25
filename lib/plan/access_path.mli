@@ -6,18 +6,21 @@
 
     - a literal for every attribute of the key: there's at most one row to look
       up;
-    - literals for the first attributes of the key: the rows are next to each
-      other in key order, so the rest of the table can be skipped;
+    - literals for the first attributes of the key, or limits on the first, as
+      in [id > 100], or both: the rows are next to each other in key order, so
+      the rest of the table can be skipped;
     - a literal for an attribute that has an index: the index says which rows
-      have it;
-    - only limits on the first attribute of the key, as in [id > 100]: the rows
-      are again next to each other, but there are likely to be more of them.
+      have it.
 
-    It uses an index whenever it can, without asking how many rows have the
-    value. Reading a row through an index takes longer than reading it in a
+    Nothing says how many rows have a value, so an index could find most of the
+    table. Reading a row through an index takes longer than reading it in a
     scan, so an index only pays when it finds less than about a third of the
-    table. But at worst it takes about three times as long as a full scan, and
-    at best it saves nearly all of one.
+    table, and at worst takes about three times as long as a full scan. That's
+    why the key comes first. An index then only ever replaces a full scan, so
+    adding one can't make a restrict much slower. If it could replace a range of
+    the key with a few rows in it, there would be no limit to how much slower.
+    The cost is that [id > 5 and customer_id = 7] reads most of the table, even
+    with an index on [customer_id].
 
     It works on physical plans that read a table in full: a [Full_scan], or a
     [Requalify] over one if the table is renamed. In a renamed table's restrict,
