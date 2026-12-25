@@ -4,14 +4,13 @@ open Dovetail_core
    that returns [None]. *)
 let ( let* ) = Option.bind
 
-(* Match an attribute reference against the scanned table's key attribute.
-   [table_qualifier] is the qualifier the table's attributes have: its new
-   one if it's renamed, or its name if not. A bare reference matches if its
-   name is the key attribute's name; a qualified one must also have
-   [table_qualifier]. *)
-let attribute_is_key ~table_qualifier ~key_name
+(* Whether [reference] is to the scanned table's attribute [attribute_name].
+   [table_qualifier] is the qualifier the table's attributes have: its new one
+   if it's renamed, or its name if not. A bare reference needs only the right
+   name; a qualified one must also have [table_qualifier]. *)
+let is_table_attribute ~table_qualifier ~attribute_name
     (reference : Row.attribute_reference) =
-  reference.name = key_name
+  reference.name = attribute_name
   &&
   match reference.qualifier with
   | None -> true
@@ -29,21 +28,21 @@ let swap_sides (operator : Expression.comparison_operator) :
   | Greater -> Less
   | Greater_equal -> Less_equal
 
-(* Recognise [conjunct] as a comparison of the key attribute [key_name] with a
+(* Recognise [conjunct] as a comparison of the attribute [attribute_name] with a
    literal. Returns the operator and the literal, as if the attribute were
    written first. [Typecheck] has made sure the literal is of the attribute's
    kind. The attribute may be bare or qualified with [table_qualifier]; any
    other qualifier is a non-match. *)
-let try_literal_comparison ~table_qualifier ~key_name
+let try_literal_comparison ~table_qualifier ~attribute_name
     (conjunct : _ Expression.t) =
   match conjunct with
   | Compare
       { left = Attribute_reference reference; operator; right = Literal value }
-    when attribute_is_key ~table_qualifier ~key_name reference ->
+    when is_table_attribute ~table_qualifier ~attribute_name reference ->
       Some (operator, value)
   | Compare
       { left = Literal value; operator; right = Attribute_reference reference }
-    when attribute_is_key ~table_qualifier ~key_name reference ->
+    when is_table_attribute ~table_qualifier ~attribute_name reference ->
       Some (swap_sides operator, value)
   | _ -> None
 
@@ -85,7 +84,8 @@ let rec find_range ~table_qualifier key_names conjuncts :
         Expression.find_first_conjunct
           (fun conjunct ->
             let* operator, value =
-              try_literal_comparison ~table_qualifier ~key_name conjunct
+              try_literal_comparison ~table_qualifier ~attribute_name:key_name
+                conjunct
             in
             if List.mem operator operators then Some (operator, value) else None)
           conjuncts
@@ -119,19 +119,33 @@ let rec find_range ~table_qualifier key_names conjuncts :
           in
           ({ equalities = []; limits }, conjuncts))
 
+(* The qualifier that the attributes of [scan]'s table have. *)
+let table_qualifier { table_name; new_qualifier; _ } =
+  Option.value new_qualifier ~default:table_name
+
 (* The scan that [input] is, as [keyed_scan] gives it, with the range of its key
    that [predicate] asks for, and the conjuncts the range doesn't cover, as
    [find_range] gives them. *)
 let find_scan_range ~find_table_kind input predicate =
   let* scan = keyed_scan ~find_table_kind input in
   let range, residual_conjuncts =
-    find_range
-      ~table_qualifier:
-        (Option.value scan.new_qualifier ~default:scan.table_name)
-      scan.key_names
+    find_range ~table_qualifier:(table_qualifier scan) scan.key_names
       (Expression.flatten_conjunction predicate)
   in
   Some (scan, range, residual_conjuncts)
+
+(* The first of [conjuncts] that's an equality between one of
+   [indexed_attributes] and a literal, as the attribute's name and the value,
+   with the other conjuncts. *)
+let find_index_equality ~table_qualifier indexed_attributes conjuncts =
+  let try_equality conjunct attribute_name =
+    match try_literal_comparison ~table_qualifier ~attribute_name conjunct with
+    | Some (Equal, value) -> Some (attribute_name, value)
+    | Some _ | None -> None
+  in
+  Expression.find_first_conjunct
+    (fun conjunct -> List.find_map (try_equality conjunct) indexed_attributes)
+    conjuncts
 
 (* [plan], renamed to have [new_qualifier] if there is one. *)
 let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
@@ -151,17 +165,53 @@ let use_key_lookup ~find_table_kind input predicate =
     in
     Some (lookup, residual_conjuncts)
 
-let use_key_range ~find_table_kind (plan : Physical.t) : Physical.t =
+(* An [Index_scan] for the rows of [scan]'s table that [predicate] asks for, with
+   the conjuncts it doesn't cover, if [find_index_equality] finds one. *)
+let use_index ~find_table ({ table_name; _ } as scan) predicate =
+  let* { declaration; _ } : Table_summary.t = find_table table_name in
+  let* (attribute_name, value), residual_conjuncts =
+    find_index_equality ~table_qualifier:(table_qualifier scan)
+      declaration.indexed_attributes
+      (Expression.flatten_conjunction predicate)
+  in
+  Some
+    ( Physical.Index_scan { table_name; attribute_name; value },
+      residual_conjuncts )
+
+(* A way to read only some of the rows of the scan [input], with the conjuncts of
+   [predicate] that are left to check, or [None] if it has to be read in full.
+   An equality on the start of the key comes first, then one on an index, then
+   limits on the key alone. *)
+let find_narrower_scan ~find_table input predicate =
+  let* scan, range, residual_conjuncts =
+    find_scan_range
+      ~find_table_kind:(Table_summary.find_kind find_table)
+      input predicate
+  in
+  let range_scan =
+    if Attribute_range.attribute_names range = [] then None
+    else
+      Some
+        ( Physical.Key_range_scan { table_name = scan.table_name; range },
+          residual_conjuncts )
+  in
+  let index_scan () = use_index ~find_table scan predicate in
+  let* narrower_scan, residual_conjuncts =
+    if range.equalities <> [] then range_scan
+    else
+      match index_scan () with Some found -> Some found | None -> range_scan
+  in
+  Some
+    ( requalify ~new_qualifier:scan.new_qualifier narrower_scan,
+      residual_conjuncts )
+
+let narrow_scan ~find_table (plan : Physical.t) : Physical.t =
   match plan with
   | Filter { input; predicate } -> (
-      match find_scan_range ~find_table_kind input predicate with
-      | Some ({ table_name; new_qualifier; _ }, range, residual_conjuncts)
-        when Attribute_range.attribute_names range <> [] -> (
-          let scan =
-            requalify ~new_qualifier (Key_range_scan { table_name; range })
-          in
+      match find_narrower_scan ~find_table input predicate with
+      | None -> plan
+      | Some (scan, residual_conjuncts) -> (
           match Expression.build_conjunction residual_conjuncts with
           | None -> scan
-          | Some predicate -> Filter { input = scan; predicate })
-      | _ -> plan)
+          | Some predicate -> Filter { input = scan; predicate }))
   | _ -> plan

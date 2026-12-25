@@ -1,0 +1,232 @@
+(** Tests for [Translate]'s [Index_scan] rewrite.
+
+    A restrict over a full scan, renamed or not, becomes an [Index_scan] when it
+    has an equality between an indexed attribute and a literal, unless it also
+    has one on the start of the table's key. Any other conjuncts stay in a
+    [Filter] above. *)
+
+open Dovetail_plan
+open Test_helpers
+open Dovetail_core
+
+(* [loans] is keyed by [book_id] and then [member_id], and has indexes on
+   [member_id], [branch] and [note]. [members] has no index. *)
+let find_table table_name : Table_summary.t option =
+  let make_table names_and_kinds ~key ~indexed_attributes : Table_summary.t =
+    let qualifier = Some table_name in
+    {
+      declaration =
+        {
+          kind =
+            {
+              row_kind =
+                List.map
+                  (fun (name, kind) : Row.attribute ->
+                    { name; kind; qualifier })
+                  names_and_kinds;
+              refinements =
+                [
+                  Key
+                    (List.map
+                       (fun name : Row.attribute_reference ->
+                         { qualifier; name })
+                       key);
+                ];
+            };
+          generated_attribute = None;
+          indexed_attributes;
+        };
+      row_count = lazy 100;
+    }
+  in
+  match table_name with
+  | "loans" ->
+      Some
+        (make_table
+           [
+             ("book_id", Scalar.Int64);
+             ("member_id", Int64);
+             ("branch", Int64);
+             ("days", Int64);
+             ("note", Optional String);
+           ]
+           ~key:[ "book_id"; "member_id" ]
+           ~indexed_attributes:[ "member_id"; "branch"; "note" ])
+  | "members" ->
+      Some
+        (make_table
+           [ ("id", Scalar.Int64); ("age", Int64) ]
+           ~key:[ "id" ] ~indexed_attributes:[])
+  | _ -> None
+
+let scan table_name : Logical.t = Scan { table_name; written_as = "scan" }
+let translate plan = Translate.translate ~find_table plan
+
+let compare_attribute ?qualifier name operator value : _ Expression.t =
+  Compare
+    {
+      left = Attribute_reference { qualifier; name };
+      operator;
+      right = Literal value;
+    }
+
+let equals ?qualifier name value =
+  compare_attribute ?qualifier name Equal (Scalar.Int64 value)
+
+let restrict input conjuncts : Logical.t =
+  Restrict
+    {
+      input;
+      predicate = Option.get (Expression.build_conjunction conjuncts);
+      written_as = "restrict";
+    }
+
+let check_restrict ?(input = scan "loans") description conjuncts expected =
+  Alcotest.check physical_testable description expected
+    (translate (restrict input conjuncts))
+
+let index_scan attribute_name value : Physical.t =
+  Index_scan { table_name = "loans"; attribute_name; value }
+
+let filter input predicate : Physical.t = Filter { input; predicate }
+
+let test_an_equality_uses_the_index () =
+  check_restrict "bare" [ equals "branch" 3L ] (index_scan "branch" (Int64 3L));
+  check_restrict "qualified"
+    [ equals ~qualifier:"loans" "branch" 3L ]
+    (index_scan "branch" (Int64 3L));
+  check_restrict "literal first"
+    [
+      Compare
+        {
+          left = Literal (Int64 3L);
+          operator = Equal;
+          right = Attribute_reference { qualifier = None; name = "branch" };
+        };
+    ]
+    (index_scan "branch" (Int64 3L));
+  check_restrict "missing value"
+    [ compare_attribute "note" Equal None ]
+    (index_scan "note" None)
+
+let test_a_renamed_table_uses_the_index () =
+  check_restrict
+    ~input:(Requalify { input = scan "loans"; qualifier = "l" })
+    "renamed"
+    [ equals ~qualifier:"l" "branch" 3L ]
+    (Requalify { input = index_scan "branch" (Int64 3L); qualifier = "l" })
+
+let test_other_conditions_stay_in_a_filter () =
+  let days = compare_attribute "days" Less (Int64 9L) in
+  check_restrict "other attribute"
+    [ days; equals "branch" 3L ]
+    (filter (index_scan "branch" (Int64 3L)) days)
+
+let test_uses_the_first_equality_written () =
+  check_restrict "branch first"
+    [ equals "branch" 3L; equals "member_id" 4L ]
+    (filter (index_scan "branch" (Int64 3L)) (equals "member_id" 4L));
+  check_restrict "member first"
+    [ equals "member_id" 4L; equals "branch" 3L ]
+    (filter (index_scan "member_id" (Int64 4L)) (equals "branch" 3L))
+
+let test_an_equality_on_the_key_beats_the_index () =
+  check_restrict "whole key"
+    [ equals "branch" 3L; equals "book_id" 1L; equals "member_id" 2L ]
+    (filter
+       (Key_lookup
+          {
+            table_name = "loans";
+            key = [ ("book_id", Int64 1L); ("member_id", Int64 2L) ];
+          })
+       (equals "branch" 3L));
+  check_restrict "start of the key"
+    [ equals "branch" 3L; equals "book_id" 1L ]
+    (filter
+       (Key_range_scan
+          {
+            table_name = "loans";
+            range = { equalities = [ ("book_id", Int64 1L) ]; limits = None };
+          })
+       (equals "branch" 3L))
+
+let test_the_index_beats_limits_on_the_key () =
+  let limit = compare_attribute "book_id" Greater (Int64 1L) in
+  check_restrict "limit on the key"
+    [ limit; equals "branch" 3L ]
+    (filter (index_scan "branch" (Int64 3L)) limit)
+
+let test_other_restricts_do_not_use_the_index () =
+  let filtered_scan = filter (Full_scan { table_name = "loans" }) in
+  check_restrict "a limit"
+    [ compare_attribute "branch" Less (Int64 3L) ]
+    (filtered_scan (compare_attribute "branch" Less (Int64 3L)));
+  check_restrict "an attribute with no index"
+    [ equals "days" 3L ]
+    (filtered_scan (equals "days" 3L));
+  check_restrict "either of two values"
+    [ Or (equals "branch" 3L, equals "branch" 4L) ]
+    (filtered_scan (Or (equals "branch" 3L, equals "branch" 4L)))
+
+(* [loans] joined with [members] on [members]' key, with [loans] restricted to
+   a branch. *)
+let test_a_side_of_a_join_uses_the_index () =
+  let member_id : Row.attribute_reference =
+    { qualifier = Some "loans"; name = "member_id" }
+  in
+  let plan : Logical.t =
+    Restrict
+      {
+        input =
+          Cross_product
+            {
+              left = restrict (scan "loans") [ equals "branch" 3L ];
+              right = scan "members";
+              written_as = "join";
+            };
+        predicate =
+          Compare
+            {
+              left = Attribute_reference member_id;
+              operator = Equal;
+              right =
+                Attribute_reference { qualifier = Some "members"; name = "id" };
+            };
+        written_as = "join";
+      }
+  in
+  Alcotest.check physical_testable "outer read through the index"
+    (Key_lookup_join
+       {
+         outer = index_scan "branch" (Int64 3L);
+         inner_table_name = "members";
+         inner_qualifier = None;
+         inner_predicate = None;
+         key = [ ("id", member_id) ];
+         inner_position = `Right;
+       })
+    (translate plan)
+
+let () =
+  Alcotest.run "translate_index_scan"
+    [
+      ( "index scan",
+        [
+          Alcotest.test_case "an equality uses the index" `Quick
+            test_an_equality_uses_the_index;
+          Alcotest.test_case "a renamed table uses the index" `Quick
+            test_a_renamed_table_uses_the_index;
+          Alcotest.test_case "other conditions stay in a filter" `Quick
+            test_other_conditions_stay_in_a_filter;
+          Alcotest.test_case "uses the first equality written" `Quick
+            test_uses_the_first_equality_written;
+          Alcotest.test_case "an equality on the key beats the index" `Quick
+            test_an_equality_on_the_key_beats_the_index;
+          Alcotest.test_case "the index beats limits on the key" `Quick
+            test_the_index_beats_limits_on_the_key;
+          Alcotest.test_case "other restricts don't use the index" `Quick
+            test_other_restricts_do_not_use_the_index;
+          Alcotest.test_case "a side of a join uses the index" `Quick
+            test_a_side_of_a_join_uses_the_index;
+        ] );
+    ]

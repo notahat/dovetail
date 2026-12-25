@@ -14,6 +14,7 @@
   test_row_estimate
   test_translate_key_lookup
   test_translate_key_range
+  test_translate_index_scan
   test_translate_key_lookup_join
   test_translate_hash_join
   test_translate_subquery_runs

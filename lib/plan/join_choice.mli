@@ -31,9 +31,9 @@
     matches of one outer row at a time, but a hash join has to read a whole side
     before it gives a row.
 
-    The sides are read through their keys where they can be, as {!Access_path}
-    describes, but only once the join is chosen, so that reading a range of a
-    side never stops the join from looking rows up in it by key. *)
+    The sides are read through a key or an index where they can be, as
+    {!Access_path} describes, but only once the join is chosen, so that reading
+    part of a side never stops the join from looking rows up in it by key. *)
 
 open Dovetail_core
 
@@ -49,9 +49,9 @@ val choose :
     conjuncts, which the caller must still check against the joined rows.
     Returns [None] if no conjunct equates an attribute of each side.
 
-    [left] and [right] must be translated, but not yet reading a range of a key.
-    The join's rows have the left side's attributes first, whichever side is
-    read first.
+    [left] and [right] must be translated, but not yet reading only part of a
+    table. The join's rows have the left side's attributes first, whichever side
+    is read first.
 
     A [Key_lookup_join] is possible if a conjunct equates the first attribute of
     one side's key, bare or qualified, with an attribute of the other side. It

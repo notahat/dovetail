@@ -35,6 +35,7 @@ type table = {
   row_count : int;
   key : string;
   attributes : (string * int) list;
+  indexed_attributes : string list;
 }
 
 (* The sizes differ, so that it matters how a join is run. *)
@@ -45,24 +46,28 @@ let tables =
       row_count = 400;
       key = "id";
       attributes = [ ("id", 400); ("customer_id", 100); ("country", 5) ];
+      indexed_attributes = [ "customer_id"; "country" ];
     };
     {
       table_name = "customers";
       row_count = 100;
       key = "id";
       attributes = [ ("id", 100); ("country", 5); ("referrer", 30) ];
+      indexed_attributes = [ "referrer" ];
     };
     {
       table_name = "items";
       row_count = 600;
       key = "order_id, line";
       attributes = [ ("order_id", 120); ("line", 5); ("product_id", 30) ];
+      indexed_attributes = [ "product_id" ];
     };
     {
       table_name = "products";
       row_count = 30;
       key = "id";
       attributes = [ ("id", 30); ("category", 7); ("supplier", 2) ];
+      indexed_attributes = [ "supplier" ];
     };
     (* A lookup by the start of this key finds a fifth of the table. *)
     {
@@ -70,6 +75,7 @@ let tables =
       row_count = 500;
       key = "country, number";
       attributes = [ ("country", 5); ("number", 500); ("customer_id", 100) ];
+      indexed_attributes = [];
     };
   ]
 
@@ -109,6 +115,12 @@ let make_create_query table =
     (String.concat ", " (List.map fst table.attributes))
     (String.concat ", " (List.init table.row_count make_row))
     table.key table.table_name
+
+(* The queries that make [table]'s indexes. *)
+let make_index_queries table =
+  List.map
+    (Printf.sprintf "index %s, on: %s" table.table_name)
+    table.indexed_attributes
 
 let pick choices = List.nth choices (Random.int (List.length choices))
 
@@ -237,7 +249,10 @@ let work_ratio { before; after; _ } =
 let compare_versions ~before_binary ~after_binary =
   Test_helpers.with_temp_directory @@ fun directory ->
   let queries = List.init query_count (fun _ -> make_query ()) in
-  let create_queries = List.map make_create_query tables in
+  let create_queries =
+    List.map make_create_query tables
+    @ List.concat_map make_index_queries tables
+  in
   ignore (run_queries ~binary:before_binary ~directory create_queries);
   let before = run_queries ~binary:before_binary ~directory queries in
   let after = run_queries ~binary:after_binary ~directory queries in

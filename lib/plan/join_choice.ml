@@ -106,8 +106,9 @@ let rec match_start_of_key ~try_key_equality key_names conjuncts =
    none of [conjuncts] equates the first attribute of its key with an attribute
    of [outer], or if the lookups could keep finding the same rows, as this
    module's overview explains. *)
-let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
+let try_key_lookup_join ~find_table ~try_join_equality ~outer ~inner
     ~inner_position conjuncts =
+  let find_table_kind = Table_summary.find_kind find_table in
   let* { table_name; key_names; inner_qualifier; inner_predicate } =
     inner_candidate ~find_table_kind inner
   in
@@ -132,7 +133,7 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     let join =
       Physical.Key_lookup_join
         {
-          outer = Access_path.use_key_range ~find_table_kind outer;
+          outer = Access_path.narrow_scan ~find_table outer;
           inner_table_name = table_name;
           inner_qualifier;
           inner_predicate;
@@ -151,7 +152,6 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
    the same number. Returns [None] if [try_join_equality] recognises none. *)
 let try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
     ~right conjuncts =
-  let find_table_kind = Table_summary.find_kind find_table in
   let try_key_equality conjunct =
     let* left_reference, right_reference = try_join_equality conjunct in
     if
@@ -165,8 +165,8 @@ let try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
     | Some matched -> Some matched
     | None -> Expression.find_first_conjunct try_join_equality conjuncts
   in
-  let left = Access_path.use_key_range ~find_table_kind left in
-  let right = Access_path.use_key_range ~find_table_kind right in
+  let left = Access_path.narrow_scan ~find_table left in
+  let right = Access_path.narrow_scan ~find_table right in
   let count_rows_given side =
     (Row_estimate.of_plan ~find_table side).rows_given
   in
@@ -194,7 +194,7 @@ let choose ~find_table ~is_in_subquery ~left ~right predicate =
   let right_kind = lazy_kind ~find_table_kind right in
   let try_join_equality = try_join_equality ~left_kind ~right_kind in
   let try_key_lookup_join =
-    try_key_lookup_join ~find_table_kind ~try_join_equality
+    try_key_lookup_join ~find_table ~try_join_equality
   in
   let key_lookup_joins =
     List.filter_map Fun.id

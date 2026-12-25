@@ -5,14 +5,15 @@
     {!Physical.Full_scan}, [Logical.Restrict] becomes [Physical.Filter], and so
     on), but the layer also hosts the rewrite rules that recognise patterns
     worth executing as something other than the literal translation: an equality
-    on a key becomes [Key_lookup], limits on a key become [Key_range_scan], and
-    a restrict over a cross product becomes a join: a [Key_lookup_join] or a
-    [Hash_join] when it has an equality between an attribute of each side, and a
-    [Nested_loop_join] otherwise.
+    on a key becomes [Key_lookup], limits on a key become [Key_range_scan], an
+    equality on an indexed attribute becomes [Index_scan], and a restrict over a
+    cross product becomes a join: a [Key_lookup_join] or a [Hash_join] when it
+    has an equality between an attribute of each side, and a [Nested_loop_join]
+    otherwise.
 
-    {!Access_path} holds the rules for reading a table by its key, and
-    {!Join_choice} the ones for joins. This module walks the plan, applies them,
-    and puts any conditions they didn't use in a [Filter] above.
+    {!Access_path} holds the rules for reading a table by its key or an index,
+    and {!Join_choice} the ones for joins. This module walks the plan, applies
+    them, and puts any conditions they didn't use in a [Filter] above.
 
     These rules only match particular shapes of plan. {!Simplify} runs first,
     and rearranges the plan so that more of it has those shapes. *)
@@ -24,11 +25,11 @@ val translate :
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
-    [Restrict (Scan t, pred)] becomes a [Key_lookup] or a [Key_range_scan] if
-    [pred] says enough about [t]'s key, as {!Access_path} describes.
-    [Restrict (Cross_product (L, R), pred)] becomes a join: the one
-    {!Join_choice} picks, or a [Nested_loop_join] if it finds no equality
-    between the sides.
+    [Restrict (Scan t, pred)] becomes a [Key_lookup], a [Key_range_scan] or an
+    [Index_scan] if [pred] says enough about [t]'s key or an indexed attribute,
+    as {!Access_path} describes. [Restrict (Cross_product (L, R), pred)] becomes
+    a join: the one {!Join_choice} picks, or a [Nested_loop_join] if it finds no
+    equality between the sides.
 
     [Insert], [Create_table] and the other write operators translate
     structurally. [plan] must already have passed {!Typecheck}, which owns the
@@ -42,13 +43,13 @@ val translate :
     a whole query that is an expression is evaluated outside any row, so it's
     always [Once].
 
-    [find_table] gives the rewrites a table's key, so they can recognise their
-    patterns, and how many rows it has, for {!Join_choice}. It also gives the
-    row kinds that marking a subquery and choosing a join's attributes need. If
-    it knows no tables, that just stops the rewrites that use a key. But a
-    subquery with outer references, or a join whose condition has an equality
-    between two attributes, needs the tables involved, so [translate] then
-    raises [Invalid_argument].
+    [find_table] gives the rewrites a table's key and indexes, so they can
+    recognise their patterns, and how many rows it has, for {!Join_choice}. It
+    also gives the row kinds that marking a subquery and choosing a join's
+    attributes need. If it knows no tables, that just stops the rewrites that
+    use a key or an index. But a subquery with outer references, or a join whose
+    condition has an equality between two attributes, needs the tables involved,
+    so [translate] then raises [Invalid_argument].
 
     Moving the parts of [pred] that use only one input down onto that input is
     {!Simplify}'s job. *)

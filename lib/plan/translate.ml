@@ -50,8 +50,8 @@ let translate_join ~translate_predicate { find_table; is_in_subquery } ~left
       in
       Nested_loop_join
         {
-          left = Access_path.use_key_range ~find_table_kind left;
-          right = Access_path.use_key_range ~find_table_kind right;
+          left = Access_path.narrow_scan ~find_table left;
+          right = Access_path.narrow_scan ~find_table right;
           predicate = translate_predicate ~row_kind:joined_row_kind predicate;
         }
 
@@ -86,14 +86,13 @@ let expand_projection ~find_table_kind input entries : Projection.t =
 
 (* [plan] translated, as a whole query or as part of one. *)
 let rec translate_plan context (plan : Logical.t) : Physical.t =
-  Access_path.use_key_range
-    ~find_table_kind:(Table_summary.find_kind context.find_table)
-    (translate_without_key_range context plan)
+  Access_path.narrow_scan ~find_table:context.find_table
+    (translate_without_narrowing context plan)
 
-(* [plan] translated, but if it's a restrict that could read a range of a table,
-   it's left as a [Filter] over the [Full_scan]. A join's sides are translated
-   with this, so that it can choose how to use them first. *)
-and translate_without_key_range context (plan : Logical.t) : Physical.t =
+(* [plan] translated, but if it's a restrict that could read only part of a
+   table, it's left as a [Filter] over the [Full_scan]. A join's sides are
+   translated with this, so that it can choose how to use them first. *)
+and translate_without_narrowing context (plan : Logical.t) : Physical.t =
   let find_table_kind = Table_summary.find_kind context.find_table in
   let translate_predicate = translate_predicate context in
   match plan with
@@ -101,8 +100,8 @@ and translate_without_key_range context (plan : Logical.t) : Physical.t =
   (* A join: must precede the general [Restrict] case below. *)
   | Restrict { input = Cross_product { left; right }; predicate } ->
       translate_join ~translate_predicate context
-        ~left:(translate_without_key_range context left)
-        ~right:(translate_without_key_range context right)
+        ~left:(translate_without_narrowing context left)
+        ~right:(translate_without_narrowing context right)
         ~predicate
   (* Use a key lookup if [input] is a table and [predicate] gives its key;
      otherwise, filter [input]. *)

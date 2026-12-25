@@ -14,7 +14,7 @@ the wrong stage's name finds nothing.
 |---|---|---|---|
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
-| Base-table read | a table name | `Scan` | `Full_scan`, `Key_range_scan` *or* `Key_lookup` |
+| Base-table read | a table name | `Scan` | `Full_scan`, `Key_range_scan`, `Key_lookup` *or* `Index_scan` |
 | Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Key_lookup_join` / `Hash_join` |
 
 - **RA `select` is projection, not selection.** Textbook relational algebra
@@ -24,7 +24,7 @@ the wrong stage's name finds nothing.
   `Restrict(Cross_product …)` into a physical join operator. Grepping
   `logical.mli` for `Join` finds nothing — that's correct, not a bug.
 - **`Scan` is access-method-free.** Which physical operator it becomes
-  (`Full_scan`, `Key_range_scan` or `Key_lookup`) is decided by
+  (`Full_scan`, `Key_range_scan`, `Key_lookup` or `Index_scan`) is decided by
   `Translate`, not the parser.
 
 ## Same word, two different things
@@ -165,7 +165,7 @@ the wrong stage's name finds nothing.
   `Key_lookup_join` probes its inner table by key, or the start of the key, once
   per outer row.
   None of them uses an index. RA's `index` makes one, and `Index_scan` reads
-  the rows with one value through it, but `Translate` never picks that yet.
+  the rows with one value through it.
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes
