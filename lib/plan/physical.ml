@@ -29,6 +29,11 @@ type t =
     }
   | Key_range_scan of { table_name : string; range : Attribute_range.t }
   | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
+  | Index_scan of {
+      table_name : string;
+      attribute_name : string;
+      value : Scalar.value;
+    }
   | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
   | Project of { input : t; items : Projection.t }
@@ -136,6 +141,9 @@ let rec format_at formatter indent plan =
       in
       Format.fprintf formatter "%sKey_lookup(%s)@\n" prefix
         (String.concat ", " (table_name :: List.map describe_attribute key))
+  | Index_scan { table_name; attribute_name; value } ->
+      Format.fprintf formatter "%sIndex_scan(%s, %s=%a)@\n" prefix table_name
+        attribute_name Scalar.format value
   | Insert { table_name; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
@@ -243,6 +251,7 @@ let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
   | Full_scan { table_name }
   | Key_range_scan { table_name; range = _ }
   | Key_lookup { table_name; _ }
+  | Index_scan { table_name; _ }
   | Insert { table_name; source = _ } ->
       lookup_table_kind ~find_table_kind table_name
   | Key_lookup_join
@@ -295,9 +304,9 @@ let rec row_kind_of (plan : t) : Row.kind option =
         (row_kind_of input)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _
   | Expression _ | Filter _ | Full_scan _ | Hash_join _ | Key_lookup_join _
-  | Key_range_scan _ | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
-  | Relation_literal _ | Relation_type_literal _ | Row_type_literal _ | Tables
-  | Type_of _ ->
+  | Key_range_scan _ | Key_lookup _ | Index_scan _ | Insert _
+  | Nested_loop_join _ | Project _ | Relation_literal _
+  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_of _ ->
       None
 
 (* The scalar kind of [expression], a whole query that is an expression. An
@@ -329,8 +338,8 @@ let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _ | Filter _
-  | Full_scan _ | Hash_join _ | Key_lookup_join _ | Key_range_scan _
-  | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
+  | Full_scan _ | Hash_join _ | Index_scan _ | Key_lookup_join _
+  | Key_range_scan _ | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
   | Relation_literal _ | Row_literal _ | Tables | Requalify _ -> (
       match row_kind_of plan with
       | Some row_kind -> Row row_kind

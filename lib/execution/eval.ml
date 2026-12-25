@@ -83,6 +83,9 @@ let rec eval_in :
   | Key_lookup { table_name; key } ->
       Eval_key_lookup.evaluate context ~table_name
         ~key_values:(List.map snd key) continue
+  | Index_scan { table_name; attribute_name; value } ->
+      Eval_index_scan.evaluate context ~table_name ~attribute_name ~value
+        continue
   | Insert { table_name; source } ->
       Eval_insert.evaluate
         ~eval:(eval_in ~write_transaction)

@@ -6,7 +6,7 @@
     How many rows a table has is exact, because storage keeps count. But nothing
     is known about the values in them, so the rest is guessed:
 
-    - an equality keeps one row in a hundred;
+    - an equality keeps one row in a hundred, and an index reads only those;
     - any other condition keeps one row in ten;
     - a range of a table's key takes reading a third of the table;
     - a hash join gives as many rows as its larger side does;

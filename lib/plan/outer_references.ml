@@ -48,9 +48,9 @@ let rec references_in_plan ~find_table_kind (plan : Physical.t) =
   | Expression expression ->
       (* A whole-query expression is evaluated with no row in scope. *)
       references_in_expression ~find_table_kind ~row_kind:(lazy []) expression
-  | Create_index _ | Drop_table _ | Full_scan _ | Key_range_scan _
-  | Key_lookup _ | Relation_literal _ | Relation_type_literal _ | Row_literal _
-  | Row_type_literal _ | Tables ->
+  | Create_index _ | Drop_table _ | Full_scan _ | Index_scan _
+  | Key_range_scan _ | Key_lookup _ | Relation_literal _
+  | Relation_type_literal _ | Row_literal _ | Row_type_literal _ | Tables ->
       []
 
 (* The qualified names in [expression], and its subqueries' outer references,

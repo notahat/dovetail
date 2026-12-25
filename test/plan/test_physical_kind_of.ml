@@ -48,6 +48,16 @@ let test_full_scan_unknown_table_raises () =
     (fun () ->
       ignore (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan))
 
+let test_index_scan_returns_table_kind () =
+  let plan : Physical.t =
+    Index_scan
+      { table_name = "users"; attribute_name = "name"; value = String "Alice" }
+  in
+  Alcotest.(check relation_kind_testable)
+    "the table's kind"
+    (Option.get (fixture_catalog "users"))
+    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+
 let test_key_lookup_returns_table_kind () =
   let plan : Physical.t =
     Key_lookup { table_name = "users"; key = [ ("id", Int64 1L) ] }
@@ -486,6 +496,8 @@ let () =
             test_full_scan_unknown_table_raises;
           Alcotest.test_case "Key_lookup carries the table's catalog kind"
             `Quick test_key_lookup_returns_table_kind;
+          Alcotest.test_case "Index_scan returns the table's kind" `Quick
+            test_index_scan_returns_table_kind;
           Alcotest.test_case "Filter preserves the input kind" `Quick
             test_filter_passes_through_input_kind;
           Alcotest.test_case "Project narrows to the named attributes" `Quick

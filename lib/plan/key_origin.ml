@@ -35,7 +35,8 @@ let rec find_table_keyed_by ~find_table_kind (plan : Physical.t) references =
   match plan with
   | Full_scan { table_name }
   | Key_range_scan { table_name; range = _ }
-  | Key_lookup { table_name; key = _ } -> (
+  | Key_lookup { table_name; key = _ }
+  | Index_scan { table_name; _ } -> (
       match find_table_kind table_name with
       | Some kind when has_whole_key kind references -> Some table_name
       | Some _ | None -> None)

@@ -21,7 +21,8 @@ type t = private {
   mutable key_lookups : int;
       (** Lookups by key, whether or not they find a row. A lookup by the start
           of a key is one lookup, and each row it finds is also a row scanned.
-      *)
+          An index scan looks up each row it finds, so it counts one lookup for
+          each. *)
   mutable row_pairs : int;
       (** Pairs of rows a join or cross product considers, whether or not the
           join keeps them. A nested loop join considers every pair. A hash join

@@ -77,6 +77,11 @@ let rec of_plan ~find_table (plan : Physical.t) =
         rows_given = row_count *. kept_by_range range;
       }
   | Key_lookup _ -> { rows_read = 1.; rows_given = 1. }
+  | Index_scan { table_name; _ } ->
+      let rows_found =
+        count_table_rows ~find_table table_name *. kept_by_equality
+      in
+      { rows_read = rows_found; rows_given = rows_found }
   | Filter { input; predicate } ->
       let input = of_plan input in
       {

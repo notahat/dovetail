@@ -143,6 +143,21 @@ type t =
           [key] pairs the name of each of the key's attributes with its value,
           in declared order. Each value is of its attribute's kind, because
           {!Typecheck} makes the two sides of the predicate's equality agree. *)
+  | Index_scan of {
+      table_name : string;
+      attribute_name : string;
+      value : Scalar.value;
+    }
+      (** [Index_scan { table_name; attribute_name; value }] reads only the rows
+          of [table_name] whose [attribute_name] is [value], through the index
+          on that attribute, via [Storage.Table.with_rows_by_index]. A [value]
+          of [None] asks for the rows where it's missing. The result has the
+          table's kind. Its rows come in key order, unless their keys are too
+          long to fit in an index entry whole.
+
+          The attribute has an index. [value] is of the attribute's kind, or is
+          [None] if the attribute is optional, because {!Typecheck} makes the
+          two sides of the predicate's equality agree. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
           row of a relation or a single row, and yields the rows it wrote, as a
@@ -240,13 +255,13 @@ val relation_kind_of :
     cursors or pulling any rows.
 
     [find_table_kind] supplies the kind for the [Full_scan] / [Key_range_scan] /
-    [Key_lookup] / [Key_lookup_join] / [Insert] cases that reference a stored
-    table; the other operators compute their kind from their inputs alone. It's
-    a function rather than a {!Schema.t} because execution calls
-    [relation_kind_of] inside a transaction, where it looks each table up in
-    storage as needed. Raises [Invalid_argument] when [find_table_kind] has no
-    kind for a referenced table, or when a [Requalify] or an [inner_qualifier]
-    would give two attributes the same name.
+    [Key_lookup] / [Index_scan] / [Key_lookup_join] / [Insert] cases that
+    reference a stored table; the other operators compute their kind from their
+    inputs alone. It's a function rather than a {!Schema.t} because execution
+    calls [relation_kind_of] inside a transaction, where it looks each table up
+    in storage as needed. Raises [Invalid_argument] when [find_table_kind] has
+    no kind for a referenced table, or when a [Requalify] or an
+    [inner_qualifier] would give two attributes the same name.
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
@@ -287,7 +302,8 @@ val format : Format.formatter -> t -> unit
     by its distinguishing parameters inside parentheses
     ([Full_scan(table_name)], [Filter(predicate)], [Project(items)],
     [Key_range_scan(table_name, name>=VALUE)],
-    [Key_lookup(table_name, name=VALUE)], [Nested_loop_join(predicate)],
+    [Key_lookup(table_name, name=VALUE)], [Index_scan(table_name, name=VALUE)],
+    [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=..., build_side=...)],
     [Key_lookup_join(inner=..., name=ATTRIBUTE, inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,

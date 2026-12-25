@@ -164,8 +164,8 @@ the wrong stage's name finds nothing.
   given key, `Key_range_scan` reads the rows in a range of the key, and
   `Key_lookup_join` probes its inner table by key, or the start of the key, once
   per outer row.
-  None of them uses an index. RA's `index` makes one, but no query reads through
-  one yet.
+  None of them uses an index. RA's `index` makes one, and `Index_scan` reads
+  the rows with one value through it, but `Translate` never picks that yet.
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes
