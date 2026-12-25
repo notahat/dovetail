@@ -132,6 +132,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Rows stored in key order: the LMDB key is the encoded key (no index) | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
 | How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t` |
 | Reading only the rows in a range of the key | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at |
+| An index entry's bytes, and the range of entries for a value | `Index_codec` (`storage/index_codec.mli`); nothing keeps an index yet |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend

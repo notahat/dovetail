@@ -13,6 +13,8 @@ rest of Dovetail tables and rows rather than bytes.
   either, so the two always agree. Start here.
 - **`Encoding`** and **`Row_codec`**: turning keys and rows into bytes and
   back. Keys encode so that comparing their bytes compares their values.
+- **`Index_codec`**: turning an attribute's value and a row's key into an
+  entry of an index. Nothing keeps an index yet.
 - **`Format_version`**: the version of the on-disk format each environment
   records, so data written in another format is rejected rather than misread.
 

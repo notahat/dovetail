@@ -33,7 +33,12 @@ type byte_range = {
       (** Stop before the first key at or after these bytes. [None] means read
           to the last key. *)
 }
-(** Which of a table's encoded keys to read. *)
+(** Which of a table's encoded keys, or an index's entries, to read. *)
+
+val find_bytes_after_prefix : string -> string option
+(** [find_bytes_after_prefix prefix] is the first bytes that sort after
+    everything starting with [prefix], for use as a {!byte_range}'s [stop].
+    Returns [None] if nothing does, because [prefix] is empty or all [0xff]. *)
 
 val encode_range : Attribute_range.t -> byte_range option
 (** [encode_range range] works out where to start and stop reading a table's

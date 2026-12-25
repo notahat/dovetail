@@ -3,6 +3,7 @@
   test_engine
   test_encoding
   test_row_codec
+  test_index_codec
   test_table
   test_format_version)
  (libraries

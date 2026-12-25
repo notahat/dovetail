@@ -26,8 +26,6 @@ let encode_key key_values =
 
 type byte_range = { start : string; stop : string option }
 
-(* The first bytes that sort after every string starting with [prefix], or
-   [None] if no bytes do, because [prefix] is empty or all [0xff]. *)
 let find_bytes_after_prefix prefix =
   let rec raise_byte position =
     if position < 0 then None
