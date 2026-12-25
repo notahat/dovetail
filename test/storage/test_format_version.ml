@@ -81,7 +81,7 @@ let test_a_declaration_is_stored_as_this_version_stores_it () =
   in
   Alcotest.(check string)
     "stored declaration bytes"
-    "8495a6be000000290000000f0000002b00000029a0a0a0b022696440902777696467657473a0b0256c6162656c9041040640a090a0a0040a040b404040"
+    "8495a6be0000002a0000000f0000002c0000002ab0a0a0b022696440902777696467657473a0b0256c6162656c9041040640a090a0a0040a040b40404040"
     (hex_of (stored_declaration_bytes (plain_declaration kind)))
 
 let () =

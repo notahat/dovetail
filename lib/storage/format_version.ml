@@ -1,4 +1,4 @@
-let current_version = "2"
+let current_version = "3"
 
 (* The subDB holding the version, and the version's key in it. Every
    version of Dovetail must be able to find the version, so these names and

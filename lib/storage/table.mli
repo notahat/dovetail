@@ -1,13 +1,22 @@
-(** A stored table: its catalog entry and the subDB that holds its rows.
+(** A stored table: its catalog entry, and the subDBs that hold its rows and
+    indexes.
 
-    A table lives in two places in storage: its declaration in the catalog (one
-    subDB mapping every table name to its declaration, named [catalog]), and its
-    rows in a subDB of their own, named [table:<table_name>] and keyed by
-    encoded key. Those names are part of the stored format: changing them needs
-    a new version in {!Format_version}. This module is the only code that reads
-    or writes either, so every catalog entry has a rows subDB and every rows
-    subDB has a catalog entry. Callers deal in tables and rows rather than in
-    subDB names, byte encodings and map handles. {!find_kind}, {!list_names} and
+    A table lives in three places in storage:
+
+    - its declaration, in the catalog, which is one subDB, named [catalog],
+      mapping every table name to its declaration;
+    - its rows, in a subDB of their own, named [table:<table_name>] and keyed by
+      encoded key;
+    - its indexes, each in a subDB of its own, named
+      [index:<table_name>:<attribute_name>], with an entry for each row, as
+      {!Index_codec} describes.
+
+    Those names are part of the stored format: changing them needs a new version
+    in {!Format_version}. This module is the only code that reads or writes any
+    of them, so they always agree: every table has a rows subDB, every attribute
+    its declaration says is indexed has an index subDB, and every row has an
+    entry in each. Callers deal in tables and rows rather than in subDB names,
+    byte encodings and map handles. {!find_kind}, {!list_names} and
     {!catalog_schema} answer questions about tables as a whole from the catalog,
     without touching any rows.
 
@@ -120,6 +129,22 @@ val lookup :
     guarantee. Raises [Invalid_argument] for the wrong number of values, but
     doesn't check their order or kinds. *)
 
+val with_rows_by_index :
+  t ->
+  [> `Read ] Engine.transaction ->
+  attribute_name:string ->
+  Scalar.value ->
+  (Row.value Seq.t -> 'a) ->
+  'a
+(** [with_rows_by_index table transaction ~attribute_name value continue] is
+    {!with_rows}, but gives only the rows whose [attribute_name] is [value], and
+    finds them through the attribute's index instead of reading the others. A
+    [value] of [None] finds the rows where it's missing. The rows are in key
+    order, unless their keys are too long to fit in an index entry whole.
+
+    Pre: [value] fits the attribute's kind, as typechecking a plan guarantees.
+    Raises [Invalid_argument] if [attribute_name] has no index. *)
+
 val create :
   Engine.environment ->
   [ `Read | `Write ] Engine.transaction ->
@@ -132,9 +157,28 @@ val create :
     failure in between aborts the enclosing write transaction with neither half
     written.
 
+    Pre: [declaration] lists no indexes. {!create_index} adds them.
+
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
     that wants its own error for that checks {!find} first), or if its kind has
     no key or has an optional attribute in it. Either way nothing is written. *)
+
+val create_index :
+  Engine.environment ->
+  [ `Read | `Write ] Engine.transaction ->
+  table_name:string ->
+  attribute_name:string ->
+  unit
+(** [create_index environment transaction ~table_name ~attribute_name] makes an
+    index on the attribute, with an entry for every row already in the table,
+    and adds it to the table's declaration. From then on, {!insert} keeps it up
+    to date. Any handle on the table found earlier in the transaction must not
+    be used afterwards, since rows inserted with it would be missing from the
+    index.
+
+    Raises [Invalid_argument] if there's no such table or attribute, or if the
+    attribute already has an index. A caller that wants its own error for those
+    checks first. *)
 
 val insert :
   t ->
@@ -149,6 +193,9 @@ val insert :
     number of values from the table's attributes. The values' kinds aren't
     checked: [Plan.Typecheck] has done that before any insert runs.
 
+    A stored row also gets an entry in each of the table's indexes. No value is
+    too long for one.
+
     A key that's too long isn't stored as a hash instead, because rows would
     then no longer be in key order. *)
 
@@ -158,8 +205,8 @@ val drop :
   table_name:string ->
   unit
 (** [drop environment transaction ~table_name] removes the table named
-    [table_name] and all its rows. Any handle on it found earlier in the
-    transaction must not be used afterwards.
+    [table_name], all its rows and its indexes. Any handle on it found earlier
+    in the transaction must not be used afterwards.
 
     Raises [Invalid_argument] if the catalog has no [table_name]; a caller that
     wants its own error for that checks {!find} first. *)

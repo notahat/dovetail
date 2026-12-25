@@ -252,7 +252,11 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
         | Relation new_table_kind | Kind (Relation new_table_kind) ->
             if source_errors = [] then
               New_table_check.check ~table_name
-                { kind = new_table_kind; generated_attribute }
+                {
+                  kind = new_table_kind;
+                  generated_attribute;
+                  indexed_attributes = [];
+                }
             else []
         | Kind (Row _) -> [ Create_table_row_type_source { table_name } ]
         | (Scalar _ | Row _ | Kind _) as source_kind ->

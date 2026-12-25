@@ -139,6 +139,7 @@ let test_create_saves_the_whole_declaration () =
             @ [ { name = "token"; kind = Uuid; qualifier = Some "widgets" } ];
         };
       generated_attribute = Some "token";
+      indexed_attributes = [];
     }
   in
   with_environment directory (fun environment ->

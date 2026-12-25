@@ -10,7 +10,7 @@
     reading or creating any tables. {!Engine.open_environment} doesn't call it.
 
     The version must change whenever data already stored would be misread: when
-    the encoding of a key or row changes, or when the definition of
+    the encoding of a key, row or index entry changes, or when the definition of
     {!Table_declaration.t}, {!Scalar.value} or any type they contain changes.
     Nothing detects a change that was made without a new version.
 

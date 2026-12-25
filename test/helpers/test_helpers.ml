@@ -53,7 +53,7 @@ let with_demo_seeded_environment body =
   body environment
 
 let plain_declaration kind : Table_declaration.t =
-  { kind; generated_attribute = None }
+  { kind; generated_attribute = None; indexed_attributes = [] }
 
 let schema_of_kinds kinds : Schema.t =
   {

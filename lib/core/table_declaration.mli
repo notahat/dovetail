@@ -3,9 +3,9 @@
 
     A relation is a value, described in full by its {!Relation.kind}. A table is
     a named place that holds a relation, and has settings a relation can't have,
-    such as an attribute it generates. Keeping those here rather than in the
-    kind means a query over a table carries nothing about them, and [type]
-    doesn't show them. [docs/standards/data-model.md] has the reasoning.
+    such as an attribute it generates, or its indexes. Keeping those here rather
+    than in the kind means a query over a table carries nothing about them, and
+    [type] doesn't show them. [docs/standards/data-model.md] has the reasoning.
 
     The declaration says which attribute is generated, not how: the attribute's
     kind decides that. A [Uuid] gets a version 7 UUID, and a kind generated in
@@ -24,6 +24,10 @@ type t = {
           new row that doesn't give one, or [None] if it generates nothing. A
           bare name is enough, since a table's attributes never share one. Pre:
           it names one of [kind]'s attributes, of kind [Uuid]. *)
+  indexed_attributes : string list;
+      (** The bare names of the attributes that have an index, in the order the
+          indexes were made. Pre: each names one of [kind]'s attributes, and
+          appears once. *)
 }
 (** Storage saves declarations, so changing this type, or any type it contains,
     needs a new version in storage's [Format_version]. *)

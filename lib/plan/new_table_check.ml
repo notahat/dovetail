@@ -64,6 +64,6 @@ let check_generated_attribute ~table_name ~generated_attribute
               { table_name; attribute_name; kind };
           ])
 
-let check ~table_name ({ kind; generated_attribute } : Table_declaration.t) =
+let check ~table_name ({ kind; generated_attribute; _ } : Table_declaration.t) =
   check_kind ~table_name kind
   @ check_generated_attribute ~table_name ~generated_attribute kind.row_kind

@@ -53,7 +53,7 @@ let populate_table environment transaction ~table_name ~kind ~rows =
   | None ->
       let table =
         Storage.Table.create environment transaction ~table_name
-          { kind; generated_attribute = None }
+          { kind; generated_attribute = None; indexed_attributes = [] }
       in
       List.iter
         (fun row ->
