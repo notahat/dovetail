@@ -31,7 +31,7 @@
     matches of one outer row at a time, but a hash join has to read a whole side
     before it gives a row.
 
-    The sides are read through their keys where they can be, as {!Key_access}
+    The sides are read through their keys where they can be, as {!Access_path}
     describes, but only once the join is chosen, so that reading a range of a
     side never stops the join from looking rows up in it by key. *)
 

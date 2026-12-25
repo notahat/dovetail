@@ -71,7 +71,7 @@ The execution modules that aren't operators, such as `Table_access`,
 has the shapes `Plan.Translate` rewrites, then `Translate` picks physical
 operators: key lookups for `Restrict(Scan, key = K)`, key range scans for a
 restrict that limits the start of a key, and a join operator for
-`Restrict(Cross_product …)`. `Translate` walks the plan, `Plan.Key_access` holds
+`Restrict(Cross_product …)`. `Translate` walks the plan, `Plan.Access_path` holds
 the rewrites that use a key, and `Plan.Join_choice` picks the join, using
 `Plan.Row_estimate`'s guess at the rows each would read, and
 `Plan.Key_origin` to tell which table some attributes are the key of. Each `.mli`

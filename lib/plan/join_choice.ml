@@ -72,8 +72,8 @@ let inner_candidate ~find_table_kind (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table_name; new_qualifier; key_names } : Key_access.keyed_scan) =
-    Key_access.keyed_scan ~find_table_kind unfiltered_side
+  let* ({ table_name; new_qualifier; key_names } : Access_path.keyed_scan) =
+    Access_path.keyed_scan ~find_table_kind unfiltered_side
   in
   Some
     { table_name; key_names; inner_qualifier = new_qualifier; inner_predicate }
@@ -132,7 +132,7 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
     let join =
       Physical.Key_lookup_join
         {
-          outer = Key_access.use_key_range ~find_table_kind outer;
+          outer = Access_path.use_key_range ~find_table_kind outer;
           inner_table_name = table_name;
           inner_qualifier;
           inner_predicate;
@@ -165,8 +165,8 @@ let try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
     | Some matched -> Some matched
     | None -> Expression.find_first_conjunct try_join_equality conjuncts
   in
-  let left = Key_access.use_key_range ~find_table_kind left in
-  let right = Key_access.use_key_range ~find_table_kind right in
+  let left = Access_path.use_key_range ~find_table_kind left in
+  let right = Access_path.use_key_range ~find_table_kind right in
   let count_rows_given side =
     (Row_estimate.of_plan ~find_table side).rows_given
   in

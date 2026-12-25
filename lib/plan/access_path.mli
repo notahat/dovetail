@@ -1,4 +1,5 @@
-(** Reading a table through its key instead of in full.
+(** Choosing a table's access path: the way its rows are read. That's through
+    its key where possible, instead of in full.
 
     A restrict over a table often says something about the table's key. If it
     gives every attribute of the key a literal, there's at most one row to look

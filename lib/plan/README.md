@@ -17,7 +17,7 @@ plan for `execution` to run.
 - **`Simplify`**: rearranges a checked plan into an equivalent one that's
   easier to run fast, such as moving filters below joins.
 - **`Translate`**: picks a physical operator for each logical one. It uses
-  `Key_access` to turn an equality on a key into a key lookup, and limits on a
+  `Access_path` to turn an equality on a key into a key lookup, and limits on a
   key into a key range scan, and `Join_choice` to choose how to run a join.
   `Outer_references` finds the subqueries that can run once rather than once
   per row.

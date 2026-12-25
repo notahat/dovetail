@@ -44,7 +44,7 @@ indexes.
    key leaves little room for the value.
 
    Range scans on the key left pieces an index can use too: `Attribute_range`,
-   the code in `Key_access` that finds one in a restrict, and the code in
+   the code in `Access_path` that finds one in a restrict, and the code in
    `Row_codec` that turns one into bytes to start and stop at.
 3. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.

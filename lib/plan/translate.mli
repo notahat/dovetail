@@ -10,7 +10,7 @@
     [Hash_join] when it has an equality between an attribute of each side, and a
     [Nested_loop_join] otherwise.
 
-    {!Key_access} holds the rules for reading a table by its key, and
+    {!Access_path} holds the rules for reading a table by its key, and
     {!Join_choice} the ones for joins. This module walks the plan, applies them,
     and puts any conditions they didn't use in a [Filter] above.
 
@@ -25,7 +25,7 @@ val translate :
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
     [Restrict (Scan t, pred)] becomes a [Key_lookup] or a [Key_range_scan] if
-    [pred] says enough about [t]'s key, as {!Key_access} describes.
+    [pred] says enough about [t]'s key, as {!Access_path} describes.
     [Restrict (Cross_product (L, R), pred)] becomes a join: the one
     {!Join_choice} picks, or a [Nested_loop_join] if it finds no equality
     between the sides.

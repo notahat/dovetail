@@ -50,8 +50,8 @@ let translate_join ~translate_predicate { find_table; is_in_subquery } ~left
       in
       Nested_loop_join
         {
-          left = Key_access.use_key_range ~find_table_kind left;
-          right = Key_access.use_key_range ~find_table_kind right;
+          left = Access_path.use_key_range ~find_table_kind left;
+          right = Access_path.use_key_range ~find_table_kind right;
           predicate = translate_predicate ~row_kind:joined_row_kind predicate;
         }
 
@@ -86,7 +86,7 @@ let expand_projection ~find_table_kind input entries : Projection.t =
 
 (* [plan] translated, as a whole query or as part of one. *)
 let rec translate_plan context (plan : Logical.t) : Physical.t =
-  Key_access.use_key_range
+  Access_path.use_key_range
     ~find_table_kind:(Table_summary.find_kind context.find_table)
     (translate_without_key_range context plan)
 
@@ -108,7 +108,7 @@ and translate_without_key_range context (plan : Logical.t) : Physical.t =
      otherwise, filter [input]. *)
   | Restrict { input; predicate } -> (
       let input = translate_plan context input in
-      match Key_access.use_key_lookup ~find_table_kind input predicate with
+      match Access_path.use_key_lookup ~find_table_kind input predicate with
       | Some (lookup, residual_conjuncts) ->
           filter_by ~translate_predicate ~find_table_kind residual_conjuncts
             lookup
