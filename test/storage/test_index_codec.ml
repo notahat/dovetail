@@ -5,9 +5,19 @@ open Dovetail_core
 
 let encode_id id = Encoding.encode_int64_key (Int64.of_int id)
 
-(* The positions in [row_values] that an index on them finds for [value]. Each
-   row's position is its key. *)
-let find_rows kind row_values value =
+(* The index entry of each row, for rows with [row_values] in the indexed
+   attribute. Each row's position is its key. *)
+let encode_entries kind row_values =
+  List.mapi
+    (fun id row_value ->
+      let entry_bytes, _key_bytes =
+        Index_codec.encode_entry kind row_value ~key_bytes:(encode_id id)
+      in
+      entry_bytes)
+    row_values
+
+(* The positions in [entries] of the rows that the index finds for [value]. *)
+let find_rows kind entries value =
   let ({ start; stop } : Row_codec.byte_range) =
     Index_codec.encode_range kind value
   in
@@ -15,21 +25,19 @@ let find_rows kind row_values value =
     entry_bytes >= start
     && match stop with None -> true | Some stop -> entry_bytes < stop
   in
-  List.mapi
-    (fun id row_value ->
-      (id, Index_codec.encode_entry kind row_value ~key_bytes:(encode_id id)))
-    row_values
-  |> List.filter_map (fun (id, (entry_bytes, _key_bytes)) ->
+  List.mapi (fun id entry_bytes -> (id, entry_bytes)) entries
+  |> List.filter_map (fun (id, entry_bytes) ->
       if is_in_range entry_bytes then Some id else None)
 
 (* Checks that looking for each of [values] finds only the row that has it. *)
 let check_found_alone kind values =
+  let entries = encode_entries kind values in
   List.iteri
     (fun id value ->
       Alcotest.(check (list int))
         (Printf.sprintf "rows found for value %d" id)
         [ id ]
-        (find_rows kind values value))
+        (find_rows kind entries value))
     values
 
 let uuid text = Scalar.Uuid (Option.get (Uuidm.of_string text))
@@ -57,16 +65,21 @@ let test_finds_uuids () =
 let test_finds_every_row_with_a_value () =
   Alcotest.(check (list int))
     "rows found" [ 0; 2 ]
-    (find_rows Int64 [ Int64 7L; Int64 8L; Int64 7L ] (Int64 7L))
+    (find_rows Int64
+       (encode_entries Int64 [ Int64 7L; Int64 8L; Int64 7L ])
+       (Int64 7L))
 
 let test_finds_missing_values () =
-  let row_values = [ Scalar.None; String ""; String "555"; None ] in
+  let entries =
+    encode_entries (Optional String)
+      [ Scalar.None; String ""; String "555"; None ]
+  in
   Alcotest.(check (list int))
     "rows with no value" [ 0; 3 ]
-    (find_rows (Optional String) row_values None);
+    (find_rows (Optional String) entries None);
   Alcotest.(check (list int))
     "rows with a value" [ 2 ]
-    (find_rows (Optional String) row_values (String "555"))
+    (find_rows (Optional String) entries (String "555"))
 
 let test_rejects_a_missing_value_for_a_required_attribute () =
   match Index_codec.encode_range String None with
