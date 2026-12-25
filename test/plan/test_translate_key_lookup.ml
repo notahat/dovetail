@@ -62,8 +62,7 @@ let scan_users_restricted_by predicate : Logical.t =
 let test_key_equality_literal_folds_to_key_lookup () =
   let logical = scan_users_restricted_by (id_equals_int64_literal 5L) in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Restrict(Scan, id = 5) -> Key_lookup(users, 5)"
@@ -80,8 +79,7 @@ let test_mirrored_key_equality_literal_folds () =
          ~right:(expression_attribute_reference "id"))
   in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Restrict(Scan, 5 = id) -> Key_lookup(users, 5)"
@@ -99,8 +97,7 @@ let test_qualified_key_attribute_folds () =
          ~right:(expression_literal (Scalar.Int64 5L)))
   in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Restrict(Scan, users.id = 5) -> Key_lookup(users, 5)"
@@ -120,8 +117,7 @@ let test_mis_qualified_key_attribute_does_not_fold () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "stays as Filter(Full_scan)"
@@ -138,8 +134,7 @@ let test_non_key_attribute_equality_does_not_fold () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "stays as Filter(Full_scan)"
@@ -156,8 +151,7 @@ let test_key_inequality_does_not_fold () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "stays as Filter(Full_scan)"
@@ -175,8 +169,7 @@ let test_key_equality_with_residual_conjunct_folds () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Filter(active, Key_lookup(users, 5))"
@@ -199,8 +192,7 @@ let test_residual_then_key_equality_folds () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Filter(active, Key_lookup(users, 5))"
@@ -224,8 +216,7 @@ let test_two_key_equalities_keep_first_and_drop_rest_into_residual () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Filter(id = 7, Key_lookup(users, 5))"
@@ -259,8 +250,7 @@ let test_three_way_conjunction_rebuilds_two_conjunct_residual () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   let expected_residual =
     expression_and ~left:name_equals_alice
@@ -298,8 +288,7 @@ let test_right_associative_nesting_flattens () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   let expected_residual =
     expression_and
@@ -332,8 +321,7 @@ let test_conjunction_with_no_key_equality_does_not_fold () =
   in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "stays as Filter(Full_scan)"
@@ -346,10 +334,7 @@ let test_unknown_table_skips_folding () =
      layer will produce its existing "unknown table" failure later. *)
   let predicate = id_equals_int64_literal 5L in
   let logical = scan_users_restricted_by predicate in
-  let physical =
-    Translate.translate ~find_table_kind:find_no_table_kind
-      ~find_row_count:find_equal_row_count logical
-  in
+  let physical = Translate.translate ~find_table:find_no_table logical in
   Alcotest.(check physical_testable)
     "stays as Filter(Full_scan) when catalog returns None"
     (Physical.Filter
@@ -387,8 +372,8 @@ let test_several_key_attributes_fold_in_key_order () =
   in
   let physical =
     Translate.translate
-      ~find_table_kind:(users_catalog_with users_by_tenant_kind)
-      ~find_row_count:find_equal_row_count
+      ~find_table:
+        (find_table_with_kind (users_catalog_with users_by_tenant_kind))
       (scan_users_restricted_by predicate)
   in
   Alcotest.(check physical_testable)
@@ -404,8 +389,8 @@ let test_part_of_a_key_does_not_fold () =
   let predicate = id_equals_int64_literal 5L in
   let physical =
     Translate.translate
-      ~find_table_kind:(users_catalog_with users_by_tenant_kind)
-      ~find_row_count:find_equal_row_count
+      ~find_table:
+        (find_table_with_kind (users_catalog_with users_by_tenant_kind))
       (scan_users_restricted_by predicate)
   in
   Alcotest.(check physical_testable)
@@ -428,8 +413,8 @@ let test_string_key_folds () =
       ~operator:Equal ~right:(expression_literal key)
   in
   let physical =
-    Translate.translate ~find_table_kind:(users_catalog_with kind)
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind (users_catalog_with kind))
       (scan_users_restricted_by predicate)
   in
   Alcotest.(check physical_testable)
@@ -447,8 +432,9 @@ let test_missing_key_does_not_fold () =
   let predicate = id_equals_int64_literal 5L in
   let logical = scan_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:(users_catalog_with kind)
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind (users_catalog_with kind))
+      logical
   in
   Alcotest.(check physical_testable)
     "stays as Filter(Full_scan) for tables with no key"
@@ -485,8 +471,7 @@ let renamed_lookup : Physical.t =
 let test_renamed_table's_key_folds () =
   let logical = renamed_users_restricted_by (qualified_id_equals_five "u") in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "the lookup goes below the rename" renamed_lookup physical
@@ -494,8 +479,7 @@ let test_renamed_table's_key_folds () =
 let test_renamed_table's_bare_key_folds () =
   let logical = renamed_users_restricted_by (id_equals_int64_literal 5L) in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "a bare id is the renamed table's key" renamed_lookup physical
@@ -510,8 +494,7 @@ let test_renamed_table's_other_conjuncts_stay_above_the_rename () =
       (expression_and ~left:u_active ~right:(qualified_id_equals_five "u"))
   in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "Filter(u.active, Requalify(u, Key_lookup(users, 5)))"
@@ -524,8 +507,7 @@ let test_renamed_table's_old_name_does_not_fold () =
   let predicate = qualified_id_equals_five "users" in
   let logical = renamed_users_restricted_by predicate in
   let physical =
-    Translate.translate ~find_table_kind:users_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate ~find_table:(find_table_with_kind users_catalog) logical
   in
   Alcotest.(check physical_testable)
     "stays as Filter(Requalify(Full_scan))"
@@ -544,11 +526,8 @@ let test_key_lookup_pipeline_yields_one_row () =
   Fixture.populate_if_empty environment;
   Storage.Engine.with_read_transaction environment (fun transaction ->
       let logical = scan_users_restricted_by (id_equals_int64_literal 1L) in
-      let find_table_kind = find_stored_table_kind environment transaction in
-      let physical =
-        Translate.translate ~find_table_kind
-          ~find_row_count:find_equal_row_count logical
-      in
+      let find_table = find_stored_table environment transaction in
+      let physical = Translate.translate ~find_table logical in
       Alcotest.(check physical_testable)
         "translates through the real catalog to Key_lookup"
         (Physical.Key_lookup

@@ -27,22 +27,20 @@ let filter_by ~translate_predicate ~find_table_kind conjuncts input =
   | Some predicate ->
       filter ~translate_predicate ~find_table_kind predicate input
 
-(* What translating any part of a query needs to know. The first two are
-   [translate]'s arguments. *)
+(* What translating any part of a query needs to know. [find_table] is
+   [translate]'s argument. *)
 type context = {
-  find_table_kind : string -> Relation.kind option;
-  find_row_count : string -> int option;
+  find_table : string -> Table_summary.t option;
   is_in_subquery : bool;
 }
 
 (* Join [left] and [right], the sides already translated, keeping the pairs that
    [predicate] holds for. [translate_predicate] is as for [filter]. *)
-let translate_join ~translate_predicate
-    { find_table_kind; find_row_count; is_in_subquery } ~left ~right ~predicate
-    : Physical.t =
+let translate_join ~translate_predicate { find_table; is_in_subquery } ~left
+    ~right ~predicate : Physical.t =
+  let find_table_kind = Table_summary.find_kind find_table in
   match
-    Join_choice.choose ~find_table_kind ~find_row_count ~is_in_subquery ~left
-      ~right predicate
+    Join_choice.choose ~find_table ~is_in_subquery ~left ~right predicate
   with
   | Some (join, residual_conjuncts) ->
       filter_by ~translate_predicate ~find_table_kind residual_conjuncts join
@@ -88,14 +86,15 @@ let expand_projection ~find_table_kind input entries : Projection.t =
 
 (* [plan] translated, as a whole query or as part of one. *)
 let rec translate_plan context (plan : Logical.t) : Physical.t =
-  Key_access.use_key_range ~find_table_kind:context.find_table_kind
+  Key_access.use_key_range
+    ~find_table_kind:(Table_summary.find_kind context.find_table)
     (translate_without_key_range context plan)
 
 (* [plan] translated, but if it's a restrict that could read a range of a table,
    it's left as a [Filter] over the [Full_scan]. A join's sides are translated
    with this, so that it can choose how to use them first. *)
 and translate_without_key_range context (plan : Logical.t) : Physical.t =
-  let find_table_kind = context.find_table_kind in
+  let find_table_kind = Table_summary.find_kind context.find_table in
   let translate_predicate = translate_predicate context in
   match plan with
   | Scan { table_name } -> Full_scan { table_name }
@@ -158,11 +157,11 @@ and translate_predicate context ~row_kind predicate =
       {
         plan;
         runs =
-          subquery_runs ~find_table_kind:context.find_table_kind ~row_kind plan;
+          subquery_runs
+            ~find_table_kind:(Table_summary.find_kind context.find_table)
+            ~row_kind plan;
       })
     predicate
 
-let translate ~find_table_kind ~find_row_count plan =
-  translate_plan
-    { find_table_kind; find_row_count; is_in_subquery = false }
-    plan
+let translate ~find_table plan =
+  translate_plan { find_table; is_in_subquery = false } plan

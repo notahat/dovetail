@@ -38,18 +38,16 @@
 open Dovetail_core
 
 val choose :
-  find_table_kind:(string -> Relation.kind option) ->
-  find_row_count:(string -> int option) ->
+  find_table:(string -> Table_summary.t option) ->
   is_in_subquery:bool ->
   left:Physical.t ->
   right:Physical.t ->
   Logical.t Expression.t ->
   (Physical.t * Logical.t Expression.t list) option
-(** [choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
-     predicate] is a join of [left] and [right] on one of the conjuncts of
-    [predicate], with the other conjuncts, which the caller must still check
-    against the joined rows. Returns [None] if no conjunct equates an attribute
-    of each side.
+(** [choose ~find_table ~is_in_subquery ~left ~right predicate] is a join of
+    [left] and [right] on one of the conjuncts of [predicate], with the other
+    conjuncts, which the caller must still check against the joined rows.
+    Returns [None] if no conjunct equates an attribute of each side.
 
     [left] and [right] must be translated, but not yet reading a range of a key.
     The join's rows have the left side's attributes first, whichever side is
@@ -64,6 +62,6 @@ val choose :
     a filter over it, and the filter can't have a subquery that runs
     [Once_per_row]. A [Hash_join] is always possible.
 
-    [find_row_count] gives how many rows a table has. Raises [Invalid_argument]
-    if [predicate] has an equality between two attributes, and [find_table_kind]
-    or [find_row_count] doesn't know a table that one of the sides reads. *)
+    Raises [Invalid_argument] if [predicate] has an equality between two
+    attributes, and [find_table] doesn't know a table that one of the sides
+    reads. *)

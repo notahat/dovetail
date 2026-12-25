@@ -203,16 +203,27 @@ let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
   | Term.Row_value _ | Term.Row_kind _ ->
       Alcotest.fail "expected a relation value but got a different term arm"
 
-let find_no_table_kind : string -> Relation.kind option =
- fun _table_name -> None
-
+let find_no_table _table_name = None
 let find_equal_row_count _table_name = Some 100
 
-let find_stored_table_kind environment transaction table_name =
-  Storage.Table.find_kind environment transaction ~table_name
+let find_table_with_kind find_table_kind table_name =
+  find_table_kind table_name
+  |> Option.map (fun kind : Plan.Table_summary.t ->
+      { declaration = plain_declaration kind; row_count = lazy 100 })
 
 let find_stored_row_count environment transaction table_name =
   Storage.Table.find_row_count environment transaction ~table_name
+
+let find_stored_table environment transaction table_name =
+  Storage.Table.find environment transaction ~table_name
+  |> Option.map (fun table : Plan.Table_summary.t ->
+      {
+        declaration = Storage.Table.declaration table;
+        row_count =
+          lazy
+            (Option.get
+               (find_stored_row_count environment transaction table_name));
+      })
 
 (* Parse and lower [query] with the RA surface, failing the running
    test on a parse error. *)

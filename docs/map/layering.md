@@ -39,8 +39,9 @@ design decisions you must not violate:
   frontend takes a snapshot of the catalog (`Table.catalog_schema`) and hands it
   to `Prepare.prepare`. Consequence: planning is pure and testable with
   no environment open — *don't* reach for `Storage` from inside `plan`;
-  thread the data through `~schema`, or `~find_table_kind` where a
-  lookup function is wanted, instead.
+  thread the data through `~schema`, or `~find_table` where a lookup
+  function is wanted, instead. It gives a `Table_summary.t`: a table's
+  declaration and its row count.
 - **`storage` can't see `plan`.** It speaks only `core` types (it stores a
   `Table_declaration.t`); it knows nothing about logical/physical plans.
 - **`surface_ra` / `surface_sql` can't see `storage` or `execution`.**

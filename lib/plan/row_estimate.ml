@@ -39,9 +39,10 @@ let kept_by_range ({ equalities; limits } : Attribute_range.t) =
   in
   kept_by ~equality_count:(List.length equalities) ~other_count:limit_count
 
-let count_table_rows ~find_row_count table_name =
-  match find_row_count table_name with
-  | Some row_count -> float_of_int row_count
+let count_table_rows ~find_table table_name =
+  match find_table table_name with
+  | Some ({ row_count; _ } : Table_summary.t) ->
+      float_of_int (Lazy.force row_count)
   | None ->
       invalid_arg
         (Printf.sprintf "Row_estimate.of_plan: unknown table %S" table_name)
@@ -50,11 +51,12 @@ let count_table_rows ~find_row_count table_name =
    [key] is only the start of the table's key. Each inner row has at most one
    match in the table that [key] is the whole key of, so on average a row of that
    table has as many as there are inner rows for each of its rows. *)
-let count_rows_found ~find_table_kind ~find_row_count ~outer ~inner_table_name
-    key =
-  let count_table_rows = count_table_rows ~find_row_count in
+let count_rows_found ~find_table ~outer ~inner_table_name key =
+  let count_table_rows = count_table_rows ~find_table in
   match
-    Key_origin.find_table_keyed_by ~find_table_kind outer (List.map snd key)
+    Key_origin.find_table_keyed_by
+      ~find_table_kind:(Table_summary.find_kind find_table)
+      outer (List.map snd key)
   with
   | Some table_name ->
       count_table_rows inner_table_name
@@ -62,14 +64,14 @@ let count_rows_found ~find_table_kind ~find_row_count ~outer ~inner_table_name
   (* [Join_choice] doesn't make such a join. *)
   | None -> assert false
 
-let rec of_plan ~find_table_kind ~find_row_count (plan : Physical.t) =
-  let of_plan = of_plan ~find_table_kind ~find_row_count in
+let rec of_plan ~find_table (plan : Physical.t) =
+  let of_plan = of_plan ~find_table in
   match plan with
   | Full_scan { table_name } ->
-      let row_count = count_table_rows ~find_row_count table_name in
+      let row_count = count_table_rows ~find_table table_name in
       { rows_read = row_count; rows_given = row_count }
   | Key_range_scan { table_name; range } ->
-      let row_count = count_table_rows ~find_row_count table_name in
+      let row_count = count_table_rows ~find_table table_name in
       {
         rows_read = row_count *. read_by_range;
         rows_given = row_count *. kept_by_range range;
@@ -103,7 +105,8 @@ let rec of_plan ~find_table_kind ~find_row_count (plan : Physical.t) =
       }
   | Key_lookup_join { outer; inner_table_name; inner_predicate; key; _ } ->
       let is_whole_key =
-        Option.map Relation.key_names (find_table_kind inner_table_name)
+        Option.map Relation.key_names
+          (Table_summary.find_kind find_table inner_table_name)
         = Some (List.map fst key)
       in
       (* A lookup by the whole key finds at most one row, and reading that is
@@ -112,8 +115,7 @@ let rec of_plan ~find_table_kind ~find_row_count (plan : Physical.t) =
         if is_whole_key then (1., 1.)
         else
           let row_count =
-            count_rows_found ~find_table_kind ~find_row_count ~outer
-              ~inner_table_name key
+            count_rows_found ~find_table ~outer ~inner_table_name key
           in
           (row_count, 1. +. row_count)
       in

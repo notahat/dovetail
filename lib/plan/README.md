@@ -23,6 +23,8 @@ plan for `execution` to run.
   per row.
 - **`Key_origin`**: finds the table that some of a plan's attributes are the key
   of, which tells `Join_choice` and `Row_estimate` how far to trust a lookup.
+- **`Table_summary`**: what planning is told about a stored table: its
+  declaration and how many rows it has.
 - **`Row_estimate`**: guesses how many rows a plan reads and gives, from how many
   each table has. `Join_choice` picks the join that reads the fewest.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,

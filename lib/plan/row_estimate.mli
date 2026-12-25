@@ -25,8 +25,6 @@
     rows a join considers, and the rows that subqueries read. The estimate also
     takes every row to be wanted, though a query may stop early. *)
 
-open Dovetail_core
-
 type t = {
   rows_read : float;
       (** How many rows are read from tables. A row looked up by key counts the
@@ -35,17 +33,12 @@ type t = {
   rows_given : float;  (** How many rows come out. *)
 }
 
-val of_plan :
-  find_table_kind:(string -> Relation.kind option) ->
-  find_row_count:(string -> int option) ->
-  Physical.t ->
-  t
-(** [of_plan ~find_table_kind ~find_row_count plan] estimates the rows that
-    [plan] reads and gives, if every row is wanted.
+val of_plan : find_table:(string -> Table_summary.t option) -> Physical.t -> t
+(** [of_plan ~find_table plan] estimates the rows that [plan] reads and gives,
+    if every row is wanted.
 
-    [find_table_kind] gives a table's kind, and [find_row_count] how many rows
-    it has. Raises [Invalid_argument] if [find_row_count] doesn't know a table
-    that [plan] reads.
+    Raises [Invalid_argument] if [find_table] doesn't know a table that [plan]
+    reads.
 
     Pre: [plan] gives a relation or a row. A [Key_lookup_join] in it that uses
     only the start of a key is one that {!Join_choice} would make. *)

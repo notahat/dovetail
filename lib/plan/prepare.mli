@@ -17,10 +17,10 @@ val prepare :
 (** [prepare ~schema ~find_row_count logical] typechecks [logical] against
     [schema], then simplifies and translates it. [schema] must be a snapshot
     taken in the transaction the physical plan will run in, and [find_row_count]
-    must give how many rows a table has in that transaction, or [None] if it
-    doesn't exist. The schema doesn't hold the counts, because it describes the
-    database's shape and not its contents. Returns the typecheck errors, in the
-    order {!Typecheck.typecheck} gives them, when [logical] doesn't typecheck.
-    Translate's [Invalid_argument] can't happen here, since [schema] and
-    [find_row_count] both know every table that a plan names once it has
-    typechecked against [schema]. *)
+    must give how many rows each of its tables has in that transaction, or this
+    raises [Invalid_argument]. The schema doesn't hold the counts, because it
+    describes the database's shape and not its contents. Returns the typecheck
+    errors, in the order {!Typecheck.typecheck} gives them, when [logical]
+    doesn't typecheck. Translate's [Invalid_argument] can't happen here, since
+    [schema] has every table that a plan names once it has typechecked against
+    it. *)

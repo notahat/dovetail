@@ -1,6 +1,7 @@
 (** Tests for [Row_estimate]. *)
 
 open Dovetail_plan
+open Test_helpers
 open Dovetail_core
 
 let find_row_count = function
@@ -30,6 +31,14 @@ let find_table_kind table_name : Relation.kind option =
         ];
     }
 
+let find_table table_name =
+  match (find_table_kind table_name, find_row_count table_name) with
+  | Some kind, Some row_count ->
+      Some
+        ({ declaration = plain_declaration kind; row_count = lazy row_count }
+          : Table_summary.t)
+  | _ -> None
+
 let scan table_name : Physical.t = Full_scan { table_name }
 
 let compare_id operator value : _ Expression.t =
@@ -41,7 +50,7 @@ let compare_id operator value : _ Expression.t =
     }
 
 let check_estimate plan ~rows_read ~rows_given =
-  let estimate = Row_estimate.of_plan ~find_table_kind ~find_row_count plan in
+  let estimate = Row_estimate.of_plan ~find_table plan in
   Alcotest.(check (float 0.001)) "rows read" rows_read estimate.rows_read;
   Alcotest.(check (float 0.001)) "rows given" rows_given estimate.rows_given
 

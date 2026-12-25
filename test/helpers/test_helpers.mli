@@ -218,33 +218,32 @@ val expect_relation :
     arm. Wraps an existing relation-shaped callback for use against
     [Eval.eval_read], which hands its continuation a [Term.t]. *)
 
-val find_no_table_kind : string -> Relation.kind option
-(** A table-kind lookup that knows about no tables. Use in [Translate]-level
-    unit tests whose plans need no table's kind: with it the key-lookup rewrites
-    never fire, and [Translate.translate] raises [Failure] on a subquery with
-    outer references or a join whose condition equates two attributes. *)
+val find_no_table : string -> Plan.Table_summary.t option
+(** A table lookup that knows about no tables. Use in [Translate]-level unit
+    tests whose plans don't depend on a table's kind: with it the rewrites that
+    use a key never fire, and [Translate.translate] raises [Invalid_argument] on
+    a subquery with outer references or a join whose condition equates two
+    attributes. *)
 
 val find_equal_row_count : string -> int option
 (** A row count lookup that gives every table the same number of rows, whatever
-    its name. Use in [Translate]-level unit tests that aren't about how many
-    rows a table has. *)
+    its name. Use in tests that aren't about how many rows a table has. *)
 
-val find_stored_table_kind :
+val find_table_with_kind :
+  (string -> Relation.kind option) -> string -> Plan.Table_summary.t option
+(** [find_table_with_kind find_table_kind] is a table lookup that gives plain
+    tables of the kinds [find_table_kind] knows, all with the same number of
+    rows. Use in [Translate]-level unit tests that aren't about how many rows a
+    table has. *)
+
+val find_stored_table :
   Storage.Engine.environment ->
   [> `Read ] Storage.Engine.transaction ->
   string ->
-  Relation.kind option
-(** [find_stored_table_kind environment transaction] returns a table-kind lookup
-    bound to [environment] and [transaction], so that [Translate] sees the real
-    fixture tables' kinds. *)
-
-val find_stored_row_count :
-  Storage.Engine.environment ->
-  [> `Read ] Storage.Engine.transaction ->
-  string ->
-  int option
-(** [find_stored_row_count environment transaction] is
-    {!find_stored_table_kind}, but looks up how many rows a table has. *)
+  Plan.Table_summary.t option
+(** [find_stored_table environment transaction] is a table lookup that reads the
+    tables in [environment], so that [Translate] sees the real fixture tables.
+*)
 
 val with_query_result : string -> (Row.value list -> 'a) -> 'a
 (** [with_query_result query check_rows] runs [query] through the full parse /

@@ -783,12 +783,8 @@ let render_query_against_fixture query =
         | Error { message; _ } -> Alcotest.failf "parse failed: %s" message
       in
       let logical = Surface_ra.Lower.lower ast in
-      let find_table_kind = find_stored_table_kind environment transaction in
-      let physical =
-        Plan.Translate.translate ~find_table_kind
-          ~find_row_count:(find_stored_row_count environment transaction)
-          logical
-      in
+      let find_table = find_stored_table environment transaction in
+      let physical = Plan.Translate.translate ~find_table logical in
       with_captured_formatter @@ fun formatter ->
       Execution.Eval.eval_read environment transaction physical (fun term ->
           format_term formatter term))

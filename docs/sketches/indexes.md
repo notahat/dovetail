@@ -182,3 +182,9 @@ scan does, isn't tested until step 7. That's a risk worth taking for steps small
 to review, since key range scans already took the same path.
 
 ## Notes for the retrospective
+
+- **Planning is told about tables in three forms:** `schema` for typecheck and simplify,
+  `find_table` for choosing operators, and `find_table_kind` for working out types. Pete
+  found the last two hard to tell apart in step 1. Could one value describing the
+  database's tables replace all three? Decide once we've seen what indexes need. We
+  talked about letting `plan` depend on `storage` instead, and decided against it.

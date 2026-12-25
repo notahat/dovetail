@@ -149,8 +149,9 @@ let try_key_lookup_join ~find_table_kind ~try_join_equality ~outer ~inner
    side has at most one match. If there isn't one, uses the first of any.
    Builds the side that's likely to give fewer rows, or the right if they give
    the same number. Returns [None] if [try_join_equality] recognises none. *)
-let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
-    ~right_kind ~left ~right conjuncts =
+let try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
+    ~right conjuncts =
+  let find_table_kind = Table_summary.find_kind find_table in
   let try_key_equality conjunct =
     let* left_reference, right_reference = try_join_equality conjunct in
     if
@@ -167,7 +168,7 @@ let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
   let left = Key_access.use_key_range ~find_table_kind left in
   let right = Key_access.use_key_range ~find_table_kind right in
   let count_rows_given side =
-    (Row_estimate.of_plan ~find_table_kind ~find_row_count side).rows_given
+    (Row_estimate.of_plan ~find_table side).rows_given
   in
   let build_side =
     if count_rows_given left < count_rows_given right then `Left else `Right
@@ -180,14 +181,14 @@ let try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
 
 (* Of two joins that give the same rows, the one that reads fewer rows, or
    [first] if they read the same number. *)
-let choose_fewer_rows_read ~find_table_kind ~find_row_count first second =
+let choose_fewer_rows_read ~find_table first second =
   let count_rows_read (join, _residual_conjuncts) =
-    (Row_estimate.of_plan ~find_table_kind ~find_row_count join).rows_read
+    (Row_estimate.of_plan ~find_table join).rows_read
   in
   if count_rows_read second < count_rows_read first then second else first
 
-let choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
-    predicate =
+let choose ~find_table ~is_in_subquery ~left ~right predicate =
+  let find_table_kind = Table_summary.find_kind find_table in
   let conjuncts = Expression.flatten_conjunction predicate in
   let left_kind = lazy_kind ~find_table_kind left in
   let right_kind = lazy_kind ~find_table_kind right in
@@ -205,8 +206,8 @@ let choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
       ]
   in
   let hash_join =
-    try_hash_join ~find_table_kind ~find_row_count ~try_join_equality ~left_kind
-      ~right_kind ~left ~right conjuncts
+    try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
+      ~right conjuncts
   in
   (* The first join wins a tie. Lookups come first, because wrongly looking rows
      up costs less than wrongly reading a whole table. *)
@@ -217,7 +218,4 @@ let choose ~find_table_kind ~find_row_count ~is_in_subquery ~left ~right
   match joins with
   | [] -> None
   | first :: others ->
-      Some
-        (List.fold_left
-           (choose_fewer_rows_read ~find_table_kind ~find_row_count)
-           first others)
+      Some (List.fold_left (choose_fewer_rows_read ~find_table) first others)

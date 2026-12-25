@@ -130,7 +130,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with id = 1 already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
 | Rows stored in key order: the LMDB key is the encoded key (no index) | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
-| How many rows a table has, without reading them | `Table.find_row_count` |
+| How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t` |
 | Reading only the rows in a range of the key | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 

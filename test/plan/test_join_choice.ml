@@ -47,6 +47,14 @@ let equate (left_table, left_name) (right_table, right_name) : _ Expression.t =
       right = attribute right_table right_name;
     }
 
+let find_table table_name =
+  match (find_table_kind table_name, find_row_count table_name) with
+  | Some kind, Some row_count ->
+      Some
+        ({ declaration = plain_declaration kind; row_count = lazy row_count }
+          : Table_summary.t)
+  | _ -> None
+
 let scan table_name : Physical.t = Full_scan { table_name }
 
 (* [table_name] filtered by [name = 1]. *)
@@ -67,8 +75,7 @@ let filtered table_name name : Physical.t =
    that rows are looked up in, if there is one. *)
 let choose ?(is_in_subquery = false) ~left ~right predicate =
   match
-    Join_choice.choose ~find_table_kind ~find_row_count ~is_in_subquery ~left
-      ~right predicate
+    Join_choice.choose ~find_table ~is_in_subquery ~left ~right predicate
   with
   | Some (Key_lookup_join { inner_table_name; _ }, _) ->
       "look up in " ^ inner_table_name

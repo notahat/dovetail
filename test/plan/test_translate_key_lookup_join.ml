@@ -116,8 +116,9 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
      the Cross_product, so inner_position = Left -- output attributes are
      users.* then orders.* . *)
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count users_join_orders_on_key_equality
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      users_join_orders_on_key_equality
   in
   Alcotest.(check physical_testable)
     "Restrict(Cross_product, users.id = orders.user_id) -> Key_lookup_join \
@@ -150,8 +151,9 @@ let test_mirrored_equality_folds_to_the_same_key_lookup_join () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "mirrored key equality produces the same key lookup join"
@@ -181,8 +183,9 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "users on the right -> inner_position = Right"
@@ -217,8 +220,9 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_admins_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_admins_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "both qualify -> right (admins) is the inner"
@@ -254,8 +258,9 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "users wrapped in Project -> Hash_join"
@@ -302,8 +307,9 @@ let test_equality_on_non_key_attributes_falls_back () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "non-key equality -> Hash_join"
@@ -339,8 +345,9 @@ let test_ordering_predicate_falls_back () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "non-Equal predicate -> Nested_loop_join fallback"
@@ -392,8 +399,9 @@ let test_multiple_key_equalities_prefer_the_right_side_as_the_inner () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_admins_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_admins_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "admins is the inner; the other key-eq goes to the residual"
@@ -448,8 +456,9 @@ let test_nested_and_tree_flattens_before_partitioning () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "nested And tree flattens; residual rebuilt left-associatively"
@@ -489,8 +498,9 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "reversed conjunct order folds to the same Filter(residual, INLJ)"
@@ -530,8 +540,9 @@ let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "key-eq + residual -> Filter(residual, Key_lookup_join(...))"
@@ -599,12 +610,14 @@ let test_on_clause_and_trailing_restrict_produce_the_same_plan () =
       }
   in
   let from_on_clause =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count on_clause_form
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      on_clause_form
   in
   let from_trailing_restrict =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count trailing_restrict_form
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      trailing_restrict_form
   in
   Alcotest.(check physical_testable)
     "on-clause [and] and trailing [| restrict] yield the same plan"
@@ -649,8 +662,9 @@ let test_conjunction_with_no_key_equality_falls_back () =
       }
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count logical
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
+      logical
   in
   Alcotest.(check physical_testable)
     "conjunction with no key-eq -> Filter over a Hash_join"
@@ -694,8 +708,8 @@ let test_an_equality_within_the_inner_side_falls_back () =
   (* [orders.id = orders.user_id] names orders' key, but the other attribute is
      orders' too, so the outer side has nothing to probe with. *)
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (users_cross_orders_where orders_id_equals_orders_user_id)
   in
   Alcotest.(check physical_testable)
@@ -721,8 +735,8 @@ let test_an_equality_with_an_enclosing_row_falls_back () =
            ~name:"order_id")
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (users_cross_orders_where predicate)
   in
   Alcotest.(check physical_testable)
@@ -737,8 +751,8 @@ let test_an_equality_with_an_enclosing_row_falls_back () =
 
 let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (users_cross_orders_where
          (expression_and ~left:orders_id_equals_orders_user_id
             ~right:users_id_equals_orders_user_id))
@@ -792,8 +806,8 @@ let users_id_equals_admins_id =
 
 let test_a_filtered_table_can_be_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id (restrict active users) orders)
   in
   Alcotest.(check physical_testable)
@@ -806,8 +820,8 @@ let test_a_filtered_table_can_be_the_inner () =
 
 let test_both_sides_can_be_filtered () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id
          (restrict amount_over_five orders)
          (restrict active users))
@@ -828,8 +842,8 @@ let test_both_sides_can_be_filtered () =
    only the users whose admins pass the restrict. *)
 let test_an_unfiltered_inner_is_preferred () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_admins_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_admins_catalog)
       (join_on users_id_equals_admins_id users
          (restrict level_over_three admins))
   in
@@ -861,8 +875,8 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
       ~operator:Equal ~right:(Attribute_reference admins_level_attribute)
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_admins_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_admins_catalog)
       (join_on
          (expression_and ~left:users_name_equals_admins_id
             ~right:users_id_equals_admins_level)
@@ -888,8 +902,8 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
 
 let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id
          (restrict id_equals_one users)
          orders)
@@ -908,8 +922,8 @@ let test_a_side_that_becomes_a_key_lookup_is_not_the_inner () =
 
 let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id
          (restrict (expression_and ~left:id_equals_one ~right:active) users)
          orders)
@@ -934,8 +948,8 @@ let test_a_side_that_becomes_a_filtered_key_lookup_is_not_the_inner () =
 
 let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id
          (restrict (Exists orders) users)
          orders)
@@ -987,8 +1001,8 @@ let hash_join_with_filtered_users predicate : Physical.t =
 
 let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id
          (restrict users_have_an_order users)
          orders)
@@ -1001,8 +1015,8 @@ let test_a_side_filtered_by_a_subquery_that_runs_per_row_is_not_the_inner () =
 let test_a_side_filtered_by_subqueries_that_run_once_and_per_row_is_not_the_inner
     () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id
          (restrict
             (expression_and ~left:(Exists orders) ~right:users_have_an_order)
@@ -1031,8 +1045,8 @@ let u_id_equals_orders_user_id =
 
 let test_a_renamed_table_can_be_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on u_id_equals_orders_user_id (rename "u" users) orders)
   in
   Alcotest.(check physical_testable)
@@ -1048,8 +1062,8 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
     expression_qualified_attribute_reference ~qualifier:"u" ~name:"active"
   in
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on u_id_equals_orders_user_id
          (restrict u_active (rename "u" users))
          orders)
@@ -1066,8 +1080,8 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
 (* Both sides are [users], so only the qualifiers tell them apart. *)
 let test_a_self_join_uses_the_renamed_side () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on
          (expression_compare ~left:(Attribute_reference users_id_attribute)
             ~operator:Equal ~right:(Attribute_reference u_id_attribute))
@@ -1085,8 +1099,8 @@ let test_a_self_join_uses_the_renamed_side () =
    renamed table's key. *)
 let test_a_renamed_table's_old_name_is_not_its_key () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on users_id_equals_orders_user_id (rename "u" users) orders)
   in
   Alcotest.(check physical_testable)
@@ -1103,8 +1117,8 @@ let test_a_renamed_table's_old_name_is_not_its_key () =
 
 let test_a_renamed_side_that_becomes_a_key_lookup_is_not_the_inner () =
   let physical =
-    Translate.translate ~find_table_kind:users_and_orders_catalog
-      ~find_row_count:find_equal_row_count
+    Translate.translate
+      ~find_table:(find_table_with_kind users_and_orders_catalog)
       (join_on u_id_equals_orders_user_id
          (restrict id_equals_one (rename "u" users))
          orders)
@@ -1176,8 +1190,8 @@ let check_looks_countries_up ?inner_qualifier ?inner_predicate ~inner_position
        ~key:[ ("code", row_attribute_reference "country") ]
        ~inner_position
        (Full_scan { table_name = "cities" }))
-    (Translate.translate ~find_table_kind:countries_and_cities_catalog
-       ~find_row_count:find_equal_row_count
+    (Translate.translate
+       ~find_table:(find_table_with_kind countries_and_cities_catalog)
        (join_on country_equals_code left right))
 
 let test_a_bare_name_can_be_the_key_of_either_side () =
