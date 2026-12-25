@@ -199,6 +199,23 @@ let check_project ~written_as ~(input_kind : Relation.kind) entries : error list
       let result_kind = Projection.result_kind input_kind items in
       check_duplicate_attributes ~written_as result_kind.row_kind
 
+(* Errors in making an index: its table and attribute must exist, and the
+   attribute must not have an index already. *)
+let check_create_index ~schema ~table_name ~attribute_name : error list =
+  match Schema.find_declaration schema table_name with
+  | None -> [ Create_index_unknown_table { table_name } ]
+  | Some { kind; indexed_attributes; _ } ->
+      let is_attribute =
+        List.exists
+          (fun (attribute : Row.attribute) -> attribute.name = attribute_name)
+          kind.row_kind
+      in
+      if not is_attribute then
+        [ Create_index_unknown_attribute { table_name; attribute_name } ]
+      else if List.mem attribute_name indexed_attributes then
+        [ Create_index_already_exists { table_name; attribute_name } ]
+      else []
+
 (* Post-order walk: gather errors from each subtree, then add any errors
    contributed by the operator itself. [enclosing] holds the row kinds around
    [plan], innermost first, when [plan] is a subquery; names in [plan]'s
@@ -236,6 +253,8 @@ let rec collect_errors ~(schema : Schema.t) ~enclosing (plan : Logical.t) :
   | Drop_table { table_name } ->
       if Option.is_some (Schema.find_kind schema table_name) then []
       else [ Drop_table_unknown_table { table_name } ]
+  | Create_index { table_name; attribute_name } ->
+      check_create_index ~schema ~table_name ~attribute_name
   | Type_of { input } -> collect_errors ~schema ~enclosing input
   | Create_table { table_name; source; generated_attribute } ->
       let source_errors = collect_errors ~schema ~enclosing source in
@@ -486,6 +505,7 @@ type table_use =
   | Read of string
   | Insert_into of string
   | Create of string
+  | Index of string
   | Drop of string
 
 (* Every use [plan] makes of a table, in its subqueries too, possibly with
@@ -497,6 +517,7 @@ let rec find_table_uses (plan : Logical.t) =
       Insert_into table_name :: find_table_uses source
   | Create_table { table_name; source; _ } ->
       Create table_name :: find_table_uses source
+  | Create_index { table_name; _ } -> [ Index table_name ]
   | Drop_table { table_name } -> [ Drop table_name ]
   | Restrict { input; predicate; _ } ->
       find_table_uses input @ find_table_uses_in_subqueries predicate
@@ -514,18 +535,31 @@ let rec find_table_uses (plan : Logical.t) =
 and find_table_uses_in_subqueries expression =
   List.concat_map find_table_uses (Expression.subqueries expression)
 
-(* The errors for each insert, create and drop in [plan] whose table the query
+(* The errors for each insert, create, index and drop in [plan] whose table the query
    also uses elsewhere, in a way whose outcome would depend on which ran first,
    possibly with repeats. [elsewhere] is the uses the query makes outside
    [plan]. An insert's own source isn't elsewhere, since all of it is read
    before any row is written. Subqueries aren't searched for writes, since
-   [check_subquery] rejects any they hold. Inserting into or dropping a table
-   the schema doesn't have is reported by [collect_errors], as is creating a
-   table the schema does have, so all three are skipped here. *)
+   [check_subquery] rejects any they hold. Inserting into, indexing or
+   dropping a table the schema doesn't have is reported by [collect_errors], as
+   is creating a table the schema does have, so all four are skipped here. *)
 let rec check_order_dependence ~schema ~elsewhere (plan : Logical.t) :
     error list =
   let is_known table_name =
     Option.is_some (Schema.find_kind schema table_name)
+  in
+  (* Whether the query uses a table elsewhere that [plan] indexes or drops. *)
+  let is_used_elsewhere table_name =
+    let is_same_table = function
+      | Read other_name
+      | Insert_into other_name
+      | Index other_name
+      | Drop other_name ->
+          other_name = table_name
+      (* Creating a table that exists has an error of its own. *)
+      | Create _ -> false
+    in
+    is_known table_name && List.exists is_same_table elsewhere
   in
   match plan with
   | Insert { table_name; source } ->
@@ -548,14 +582,12 @@ let rec check_order_dependence ~schema ~elsewhere (plan : Logical.t) :
       then Create_table_used_elsewhere { table_name } :: source_errors
       else source_errors
   | Drop_table { table_name } ->
-      let is_same_table = function
-        | Read other_name | Insert_into other_name | Drop other_name ->
-            other_name = table_name
-        (* Creating a table that exists has an error of its own. *)
-        | Create _ -> false
-      in
-      if is_known table_name && List.exists is_same_table elsewhere then
+      if is_used_elsewhere table_name then
         [ Drop_table_used_elsewhere { table_name } ]
+      else []
+  | Create_index { table_name; _ } ->
+      if is_used_elsewhere table_name then
+        [ Create_index_used_elsewhere { table_name } ]
       else []
   | Cross_product { left; right; _ } ->
       check_order_dependence ~schema

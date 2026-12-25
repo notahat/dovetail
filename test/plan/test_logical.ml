@@ -311,6 +311,22 @@ let test_drop_table_requires_write_access () =
     "Drop_table requires Write access" true
     (Logical.required_access plan = `Write)
 
+let test_create_index_requires_write_access () =
+  let plan : Logical.t =
+    Create_index { table_name = "users"; attribute_name = "name" }
+  in
+  Alcotest.(check bool)
+    "Create_index requires Write access" true
+    (Logical.required_access plan = `Write)
+
+let test_create_index_renders_with_its_table_and_attribute () =
+  let plan : Logical.t =
+    Create_index { table_name = "users"; attribute_name = "name" }
+  in
+  Alcotest.(check string)
+    "Create_index on a single line" "Create_index(users, name)\n"
+    (format_to_string plan)
+
 let test_create_table_from_a_type_requires_write_access () =
   let plan : Logical.t =
     Create_table
@@ -473,6 +489,8 @@ let () =
             test_row_literal_requires_read_access;
           Alcotest.test_case "Requalify required_access passes through input"
             `Quick test_requalify_required_access_passes_through;
+          Alcotest.test_case "Create_index requires Write access" `Quick
+            test_create_index_requires_write_access;
           Alcotest.test_case "Drop_table requires Write access" `Quick
             test_drop_table_requires_write_access;
           Alcotest.test_case "Create_table from a type requires Write access"
@@ -513,6 +531,8 @@ let () =
             `Quick test_row_literal_renders_attributes;
           Alcotest.test_case "Requalify renders header with indented input"
             `Quick test_requalify_renders_header_with_indented_input;
+          Alcotest.test_case "Create_index renders with its table and attribute"
+            `Quick test_create_index_renders_with_its_table_and_attribute;
           Alcotest.test_case "Drop_table renders with table name" `Quick
             test_drop_table_renders_with_table_name;
           Alcotest.test_case "Create_table names its generated attribute" `Quick

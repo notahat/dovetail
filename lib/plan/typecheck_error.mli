@@ -191,11 +191,35 @@ type t =
       (** A [Drop_table] names a table that does not exist in the schema.
           Renders as [drop: "<table_name>": unknown table]. *)
   | Drop_table_used_elsewhere of { table_name : string }
-      (** A query drops [table_name] and also reads it, inserts into it or drops
-          it again. Whether the table is still there for the other use depends
-          on the plan chosen, so it's rejected. Renders as
+      (** A query drops [table_name] and also reads it, inserts into it, indexes
+          it or drops it again. Whether the table is still there for the other
+          use depends on the plan chosen, so it's rejected. Renders as
           [drop: "<table_name>": the rest of the query can't use "<table_name>"].
       *)
+  | Create_index_unknown_table of { table_name : string }
+      (** A [Create_index] names a table that does not exist in the schema.
+          Renders as [index: "<table_name>": unknown table]. *)
+  | Create_index_unknown_attribute of {
+      table_name : string;
+      attribute_name : string;
+    }
+      (** A [Create_index] names an attribute that its table doesn't have.
+          Renders as
+          [index: "<table_name>": unknown attribute "<attribute_name>"]. *)
+  | Create_index_already_exists of {
+      table_name : string;
+      attribute_name : string;
+    }
+      (** A [Create_index] names an attribute that has an index. Renders as
+          [index: "<table_name>": already has an index on "<attribute_name>"].
+      *)
+  | Create_index_used_elsewhere of { table_name : string }
+      (** A query makes an index on a table that it also uses in another way. An
+          insert that found the table before the index was made would leave its
+          rows out of the index. Other uses are rejected too, which keeps the
+          rule the same as for a drop. Renders as
+          [index: "<table_name>": the rest of the query can't use
+           "<table_name>"]. *)
   | Create_table_already_exists of { table_name : string }
       (** A [Create_table] names a table that already exists in the schema.
           Reported alongside any errors in the new table's kind. Renders as
@@ -358,11 +382,11 @@ type t =
           it, such as [exists]. The renderer turns it into
           [<written_as>: expected a relation, got <actual>]. *)
   | Subquery_writes of { written_as : string }
-      (** A subquery inserts, creates or drops a table. Subqueries are
-          read-only, since one may run once per row of its operator's input, and
-          how often it runs mustn't change the result. [written_as] is the
+      (** A subquery inserts into, creates, indexes or drops a table. Subqueries
+          are read-only, since one may run once per row of its operator's input,
+          and how often it runs mustn't change the result. [written_as] is the
           function that holds it, such as [exists]. The renderer turns it into
-          [<written_as>: a subquery can't insert, create or drop]. *)
+          [<written_as>: a subquery can't insert, create, index or drop]. *)
   | Subquery_attribute_count of { written_as : string; count : int }
       (** A subquery that must give one value per row, such as an [in]'s, has
           [count] attributes rather than one. [written_as] is the function that

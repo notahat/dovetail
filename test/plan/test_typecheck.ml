@@ -865,6 +865,88 @@ let test_drop_table_used_elsewhere_renders_with_drop_prefix () =
     "drop: \"orders\": the rest of the query can't use \"orders\""
     (Typecheck.render (Drop_table_used_elsewhere { table_name = "orders" }))
 
+(* [insert_schema], but with an index on each of [indexed_attributes] of
+   [orders]. *)
+let schema_with_order_indexes indexed_attributes : Schema.t =
+  {
+    tables =
+      List.map
+        (fun (table_name, (declaration : Table_declaration.t)) ->
+          if table_name = "orders" then
+            (table_name, { declaration with indexed_attributes })
+          else (table_name, declaration))
+        insert_schema.tables;
+  }
+
+let index table_name attribute_name : Logical.t =
+  Create_index { table_name; attribute_name }
+
+let check_index_errors description ?(indexed_attributes = []) plan expected =
+  Alcotest.(check error_list_testable)
+    description expected
+    (typecheck_errors
+       ~schema:(schema_with_order_indexes indexed_attributes)
+       plan)
+
+let test_an_index_needs_a_table_and_an_attribute () =
+  check_index_errors "valid" (index "orders" "id") [];
+  check_index_errors "unknown table" (index "ghost" "id")
+    [ Create_index_unknown_table { table_name = "ghost" } ];
+  check_index_errors "unknown attribute" (index "orders" "ghost")
+    [
+      Create_index_unknown_attribute
+        { table_name = "orders"; attribute_name = "ghost" };
+    ]
+
+let test_an_attribute_has_at_most_one_index () =
+  check_index_errors "already indexed" ~indexed_attributes:[ "id" ]
+    (index "orders" "id")
+    [
+      Create_index_already_exists
+        { table_name = "orders"; attribute_name = "id" };
+    ];
+  check_index_errors "another attribute indexed"
+    ~indexed_attributes:[ "user_id" ] (index "orders" "id") []
+
+let test_a_query_can't_use_a_table_it_indexes () =
+  let index_orders = index "orders" "id" in
+  List.iter
+    (fun (description, plan) ->
+      check_index_errors description plan
+        [ Create_index_used_elsewhere { table_name = "orders" } ])
+    [
+      ("read on the left", cross (scan "orders") index_orders);
+      ("read on the right", cross index_orders (scan "orders"));
+      ( "read in a subquery",
+        restrict_where_exists ~subquery:(scan "orders") index_orders );
+      ("inserted into", cross an_order index_orders);
+      ("indexed twice", cross index_orders (renamed index_orders));
+    ];
+  check_index_errors "dropped"
+    (cross index_orders (Drop_table { table_name = "orders" }))
+    [
+      Create_index_used_elsewhere { table_name = "orders" };
+      Drop_table_used_elsewhere { table_name = "orders" };
+    ];
+  check_index_errors "another table" (cross (scan "users") index_orders) []
+
+let test_index_errors_render_with_index_prefix () =
+  List.iter
+    (fun (expected, error) ->
+      Alcotest.(check string) expected expected (Typecheck.render error))
+    [
+      ( {|index: "ghost": unknown table|},
+        Typecheck_error.Create_index_unknown_table { table_name = "ghost" } );
+      ( {|index: "orders": unknown attribute "ghost"|},
+        Create_index_unknown_attribute
+          { table_name = "orders"; attribute_name = "ghost" } );
+      ( {|index: "orders": already has an index on "id"|},
+        Create_index_already_exists
+          { table_name = "orders"; attribute_name = "id" } );
+      ( {|index: "orders": the rest of the query can't use "orders"|},
+        Create_index_used_elsewhere { table_name = "orders" } );
+    ]
+
 let test_a_query_can't_create_a_table_twice () =
   let create_widgets : Logical.t =
     Create_table
@@ -2447,7 +2529,7 @@ let test_exists_over_a_drop_reports_a_write () =
 let test_exists_subquery_writes_renders_with_exists_prefix () =
   Alcotest.(check string)
     "rendered exists write error"
-    "exists: a subquery can't insert, create or drop"
+    "exists: a subquery can't insert, create, index or drop"
     (Typecheck.render (Subquery_writes { written_as = "exists" }))
 
 (* [users | restrict <value> in (subquery)]. *)
@@ -3307,6 +3389,14 @@ let () =
           Alcotest.test_case
             "Drop table-used-elsewhere renders with drop prefix" `Quick
             test_drop_table_used_elsewhere_renders_with_drop_prefix;
+          Alcotest.test_case "an index needs a table and an attribute" `Quick
+            test_an_index_needs_a_table_and_an_attribute;
+          Alcotest.test_case "an attribute has at most one index" `Quick
+            test_an_attribute_has_at_most_one_index;
+          Alcotest.test_case "a query can't use a table it indexes" `Quick
+            test_a_query_can't_use_a_table_it_indexes;
+          Alcotest.test_case "index errors render with index prefix" `Quick
+            test_index_errors_render_with_index_prefix;
           Alcotest.test_case "a query can't create a table twice" `Quick
             test_a_query_can't_create_a_table_twice;
           Alcotest.test_case "a query can create two tables" `Quick

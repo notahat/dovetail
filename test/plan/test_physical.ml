@@ -344,6 +344,14 @@ let users_kind : Relation.kind =
     refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
 
+let test_create_index_renders_with_its_table_and_attribute () =
+  let plan : Physical.t =
+    Create_index { table_name = "users"; attribute_name = "name" }
+  in
+  Alcotest.(check string)
+    "Create_index on a single line" "Create_index(users, name)\n"
+    (format_to_string plan)
+
 let test_drop_table_renders_with_table_name () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
   Alcotest.(check string)
@@ -461,6 +469,8 @@ let () =
             `Quick test_requalify_renders_header_with_indented_input;
           Alcotest.test_case "nested indentation compounds across levels" `Quick
             test_nested_indentation_compounds;
+          Alcotest.test_case "Create_index renders with its table and attribute"
+            `Quick test_create_index_renders_with_its_table_and_attribute;
           Alcotest.test_case "Drop_table renders with table name" `Quick
             test_drop_table_renders_with_table_name;
           Alcotest.test_case "Create_table names its generated attribute" `Quick

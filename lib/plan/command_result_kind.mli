@@ -1,5 +1,5 @@
-(** The fixed relation kinds that commands report: [create] and [drop], which
-    change the database, and [tables], which lists it.
+(** The fixed relation kinds that commands report: [create], [index] and [drop],
+    which change the database, and [tables], which lists it.
 
     Each hands back a small relation whose shape doesn't depend on its input.
     [insert] isn't here, since it yields the rows it wrote, under its table's
@@ -14,6 +14,10 @@ open Dovetail_core
 
 val create_table : Relation.kind
 (** One [created : string] attribute: the name of the table just created. *)
+
+val create_index : Relation.kind
+(** The attributes [table : string] and [attribute : string]: the table that was
+    given an index, and the attribute the index is on. *)
 
 val drop_table : Relation.kind
 (** One [dropped : string] attribute: the name of the table just dropped. *)

@@ -559,7 +559,7 @@ let test_exists_asks_to_qualify_an_enclosing_attribute () =
 let test_exists_rejects_a_subquery_that_writes () =
   let output = run_with_input [ "users | restrict exists(drop(orders))" ] in
   check_contains "write in a subquery" output
-    "error: exists: a subquery can't insert, create or drop"
+    "error: exists: a subquery can't insert, create, index or drop"
 
 let test_in_keeps_rows_whose_value_is_in_the_subquery () =
   let output =

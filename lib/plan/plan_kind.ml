@@ -51,6 +51,7 @@ let rec term_kind_of ~(schema : Schema.t) (plan : Logical.t) : Term.kind =
                ~default:row_kind)
       | Scalar _ | Kind _ -> Relation empty_relation_kind)
   | Drop_table _ -> Relation Command_result_kind.drop_table
+  | Create_index _ -> Relation Command_result_kind.create_index
   | Create_table _ -> Relation Command_result_kind.create_table
   | Tables -> Relation Command_result_kind.tables
   (* An expression whose kind is unknown, or a bare [none], has an error of

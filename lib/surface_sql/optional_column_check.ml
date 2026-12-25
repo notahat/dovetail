@@ -47,8 +47,8 @@ let rec check ~schema (plan : Plan.Logical.t) =
       check ~schema input;
       let input_kind = Plan.Plan_kind.relation_kind_of ~schema input in
       check_predicate ~schema ~written_as input_kind.row_kind predicate
-  | Relation_literal _ | Insert _ | Type_of _ | Expression _ | Drop_table _
-  | Create_table _ | Row_literal _ | Relation_type_literal _
+  | Relation_literal _ | Insert _ | Type_of _ | Expression _ | Create_index _
+  | Drop_table _ | Create_table _ | Row_literal _ | Relation_type_literal _
   | Row_type_literal _ | Tables ->
       (* SQL's lowering produces only the operators above. *)
       assert false

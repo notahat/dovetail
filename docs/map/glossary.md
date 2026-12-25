@@ -39,9 +39,9 @@ the wrong stage's name finds nothing.
 - **declaration vs kind** — a table's *kind* (`Relation.kind`) is the type of
   relation it holds. Its *declaration* (`Table_declaration.t`,
   `core/table_declaration.mli`) is that plus what only a table has, such as an
-  attribute it generates. `type` shows only the kind.
+  attribute it generates, or its indexes. `type` shows only the kind.
 - **table** — `Storage.Table.t` is a stored table: its catalog entry plus the
-  subDB holding its rows. A *table name* (`table_name : string`) is what plans
+  subDBs holding its rows and its indexes. A *table name* (`table_name : string`) is what plans
   and operators carry until they ask storage for the table.
 - **`kind`** — the code's word for a type, on a ladder: `Scalar.kind` is a
   value's type, `Row.kind` a row's (its attributes), and `Relation.kind` a
@@ -164,7 +164,8 @@ the wrong stage's name finds nothing.
   given key, `Key_range_scan` reads the rows in a range of the key, and
   `Key_lookup_join` probes its inner table by key, or the start of the key, once
   per outer row.
-  None of them uses an index: there are no user indexes yet (`docs/index-roadmap.md`).
+  None of them uses an index. RA's `index` makes one, but no query reads through
+  one yet.
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes

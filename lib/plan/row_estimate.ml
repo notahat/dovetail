@@ -134,7 +134,7 @@ let rec of_plan ~find_table (plan : Physical.t) =
   | Row_literal _ -> { rows_read = 0.; rows_given = 1. }
   | Insert { source; table_name = _ } -> of_plan source
   | Create_table { source; _ } -> { (of_plan source) with rows_given = 1. }
-  | Drop_table _ -> { rows_read = 0.; rows_given = 1. }
+  | Create_index _ | Drop_table _ -> { rows_read = 0.; rows_given = 1. }
   (* The number of tables isn't known here, but it's likely to be small. *)
   | Tables -> { rows_read = 0.; rows_given = 1. }
   (* None of these give rows. *)

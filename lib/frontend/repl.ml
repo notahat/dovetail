@@ -123,7 +123,7 @@ let print_result session transaction ~evaluate logical_plan =
 (* Run a single parsed query against the session's database and pretty-print
    the result to its output. The plan's required access picks the transaction
    kind and the evaluator that goes with it (read when nothing writes, write
-   when an [Insert], [Create_table] or [Drop_table] appears anywhere in the
+   when an [Insert], [Create_table], [Create_index] or [Drop_table] appears anywhere in the
    tree); translation happens inside the chosen transaction so the catalog
    lookup shares scope with evaluation. *)
 let evaluate_and_print session logical_plan =

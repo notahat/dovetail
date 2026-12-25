@@ -157,6 +157,6 @@ let rec simplify ~schema (plan : Logical.t) : Logical.t =
   | Create_table { table_name; source; generated_attribute } ->
       Create_table
         { table_name; source = simplify ~schema source; generated_attribute }
-  | Scan _ | Relation_literal _ | Drop_table _ | Row_literal _
+  | Scan _ | Relation_literal _ | Create_index _ | Drop_table _ | Row_literal _
   | Relation_type_literal _ | Row_type_literal _ | Tables ->
       plan

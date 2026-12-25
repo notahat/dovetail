@@ -31,9 +31,14 @@ index too, so `restrict phone = none` is as fast as `restrict phone = "555"`.
 
 **Errors:**
 
-    index: unknown table "ordrs"
-    index: "orders" has no attribute "customer"
-    index: "orders" already has an index on "customer_id"
+    index: "ordrs": unknown table
+    index: "orders": unknown attribute "customer"
+    index: "orders": already has an index on "customer_id"
+    index: "orders": the rest of the query can't use "orders"
+
+(Changed in step 5. The first three had been worded differently from the same errors
+for `create` and `drop`. The last wasn't in the sketch: an insert in the same query
+could miss the new index, so `index` follows the rule `drop` has.)
 
 **SQL** has no way to make an index, since it has no `CREATE TABLE` either. Its
 queries do use indexes, because both surfaces share the planner.
@@ -117,7 +122,7 @@ order.
   removes it in `drop`, and reads rows through it. A new module,
   `Index_codec`, turns a value and a key into an entry, as `Row_codec` does for rows.
 - **`Access_path` (plan)** carries out the rule.
-- **`Eval_index_scan` and `Eval_index` (execution)** run the new operators.
+- **`Eval_index_scan` and `Eval_create_index` (execution)** run the new operators.
 
 **Planning needs a third fact about tables.** It's given `find_table_kind` and
 `find_row_count` separately, and we agreed to join them when a third came up. Its

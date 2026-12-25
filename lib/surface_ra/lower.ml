@@ -310,16 +310,25 @@ let lower_table_name ~written_as (ast : Ast.t) =
   | As _ -> reject_as ~written_as
   | _ -> fail_expected ~written_as ~expected:"a table name" ast
 
+(* The name of the attribute [ast] refers to, for an operator such as [create]
+   that takes one of a single table's attributes, after [label]. There's no other
+   table to tell apart, so only a bare name will do. *)
+let lower_attribute_name ~written_as ~label (ast : Ast.t) =
+  match ast with
+  | Name attribute_name -> attribute_name
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "%s: expected an attribute name without a table after `%s:`"
+           written_as label)
+
 (* The attribute that [create]'s [generate:] arguments name, or [None] if there
-   are none. A new table's attributes have no qualifier to use yet, so only a
-   bare name will do. *)
+   are none. *)
 let lower_generated_attribute (arguments : Ast.argument list) =
   match arguments with
   | [] -> None
-  | [ { value = Name attribute_name; _ } ] -> Some attribute_name
-  | [ _ ] ->
-      failwith
-        "create: expected an attribute name without a table after `generate:`"
+  | [ { value; _ } ] ->
+      Some (lower_attribute_name ~written_as:"create" ~label:"generate" value)
   | _ -> failwith "create: only one attribute can be generated"
 
 (* The expression [ast] means in an expression position, such as [restrict]'s
@@ -397,6 +406,7 @@ and lower_relation ~written_as (ast : Ast.t) : Plan.Logical.t =
   | Call { name = "type"; arguments } -> lower_type arguments
   | Call { name = "insert"; arguments } -> lower_insert arguments
   | Call { name = "create"; arguments } -> lower_create arguments
+  | Call { name = "index"; arguments } -> lower_index arguments
   | Call { name = "drop"; arguments } -> lower_drop arguments
   | Call { name = "exists" | "only"; _ } ->
       fail_expected ~written_as ~expected:"a relation" ast
@@ -522,6 +532,17 @@ and lower_create (arguments : Ast.argument list) : Plan.Logical.t =
       source = lower_relation ~written_as:"create" source;
       generated_attribute = lower_generated_attribute generate_arguments;
     }
+
+and lower_index (arguments : Ast.argument list) : Plan.Logical.t =
+  match arguments with
+  | [ { label = None; value = target }; { label = Some "on"; value } ] ->
+      Create_index
+        {
+          table_name = lower_table_name ~written_as:"index" target;
+          attribute_name =
+            lower_attribute_name ~written_as:"index" ~label:"on" value;
+        }
+  | _ -> failwith "index: expected `index(table, on: attribute)`"
 
 and lower_drop arguments : Plan.Logical.t =
   let target = one_argument ~written_as:"drop" arguments in

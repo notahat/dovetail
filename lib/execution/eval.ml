@@ -49,6 +49,9 @@ let rec eval_in :
   | Cross_product { left; right } ->
       Eval_nested_loop_join.evaluate ~eval_relation ~eval_subquery context ~left
         ~right ~predicate:None continue
+  | Create_index { table_name; attribute_name } ->
+      Eval_create_index.evaluate (require_write_context ()) ~table_name
+        ~attribute_name continue
   | Drop_table { table_name } ->
       Eval_drop_table.evaluate (require_write_context ()) ~table_name continue
   | Expression expression ->

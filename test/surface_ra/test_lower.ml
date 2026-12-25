@@ -593,6 +593,34 @@ let test_rejects_drop_with_two_arguments () =
   check_lowering_fails "two arguments" "drop: expected 1 argument, got 2"
     (call "drop" [ positional users; positional orders ])
 
+let test_lowers_index_to_a_create_index () =
+  Alcotest.check logical_testable "index(users, on: name)"
+    (Create_index { table_name = "users"; attribute_name = "name" })
+    (Lower.lower (call "index" [ positional users; named "on" (Name "name") ]))
+
+let test_rejects_index_of_a_relation_expression () =
+  check_lowering_fails "relation target"
+    "index: expected a table name, got a relation"
+    (call "index"
+       [
+         positional (call "cross" [ positional users; positional orders ]);
+         named "on" (Name "name");
+       ])
+
+let test_rejects_index_on_something_other_than_a_name () =
+  check_lowering_fails "a qualified name"
+    "index: expected an attribute name without a table after `on:`"
+    (call "index"
+       [
+         positional users;
+         named "on" (Qualified_name { qualifier = "users"; name = "name" });
+       ])
+
+let test_rejects_index_without_an_attribute () =
+  check_lowering_fails "no attribute"
+    "index: expected `index(table, on: attribute)`"
+    (call "index" [ positional users ])
+
 let test_lowers_a_row_to_a_row_literal () =
   let attribute_values : (Row.attribute_reference * Scalar.value) list =
     [
@@ -1157,6 +1185,14 @@ let () =
             test_lowers_drop_to_a_drop_table;
           Alcotest.test_case "rejects drop of a relation expression" `Quick
             test_rejects_drop_of_a_relation_expression;
+          Alcotest.test_case "lowers index to a create index" `Quick
+            test_lowers_index_to_a_create_index;
+          Alcotest.test_case "rejects index of a relation expression" `Quick
+            test_rejects_index_of_a_relation_expression;
+          Alcotest.test_case "rejects index on something other than a name"
+            `Quick test_rejects_index_on_something_other_than_a_name;
+          Alcotest.test_case "rejects index without an attribute" `Quick
+            test_rejects_index_without_an_attribute;
           Alcotest.test_case "rejects drop with two arguments" `Quick
             test_rejects_drop_with_two_arguments;
         ] );

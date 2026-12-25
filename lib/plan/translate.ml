@@ -136,6 +136,8 @@ and translate_without_key_range context (plan : Logical.t) : Physical.t =
   | Relation_type_literal kind -> Relation_type_literal kind
   | Row_type_literal row_kind -> Row_type_literal row_kind
   | Drop_table { table_name } -> Drop_table { table_name }
+  | Create_index { table_name; attribute_name } ->
+      Create_index { table_name; attribute_name }
   | Create_table { table_name; source; generated_attribute } ->
       Create_table
         {

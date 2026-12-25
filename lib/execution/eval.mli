@@ -40,9 +40,9 @@ val eval_read :
     lazily, that includes work done while [continue] consumes the result.
 
     [plan] must not write: it must be one that [Logical.required_access] reports
-    as [`Read]. A plan holding [Insert], [Create_table] or [Drop_table] goes to
-    {!eval_write} instead; reaching one of those here is an internal invariant
-    violation ([assert false]).
+    as [`Read]. A plan holding [Insert], [Create_table], [Create_index] or
+    [Drop_table] goes to {!eval_write} instead; reaching one of those here is an
+    internal invariant violation ([assert false]).
 
     [plan] must have passed [Plan.Typecheck]. The operators trust it: an unknown
     table, an unresolved attribute or a wrong-shaped input is a broken invariant
@@ -59,8 +59,8 @@ val eval_write :
   'a
 (** [eval_write environment transaction plan continue] runs [plan] like
     {!eval_read}, but in a write transaction, so [plan] may hold [Insert],
-    [Create_table] and [Drop_table]. Callers choose between the two with
-    [Logical.required_access].
+    [Create_table], [Create_index] and [Drop_table]. Callers choose between the
+    two with [Logical.required_access].
 
     Fails as {!eval_read} does, and also raises [Failure] on a key collision, or
     a key too long to store, in an [Insert] or a seeded [Create_table], as

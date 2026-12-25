@@ -42,6 +42,8 @@ val lower : Ast.t -> Plan.Logical.t
       relation and empty for a relation type, and yields the name of [t].
       [create(r, t, generate: a)] also has [t] generate a value for its
       attribute [a] when an insert leaves it out.
+    - [index(t, on: a)] makes an index on the attribute [a] of the table [t],
+      and yields both names.
     - [drop(t)] removes the table [t], and yields its name.
     - [r as q] gives every attribute of [r] the qualifier [q].
     - In an expression, [exists(r)] is true when [r] has any rows, [x in r] when
@@ -71,6 +73,7 @@ val lower : Ast.t -> Plan.Logical.t
     - [type] of a [type] or of a type literal;
     - [create] with a built-in name such as [tables], or with more than one
       [generate:] or one that isn't a bare name;
+    - [index] with an [on:] that isn't a bare name;
     - a key that names an attribute the relation doesn't have, or names one
       twice;
     - a row, heading or type with an attribute written twice, a relation literal

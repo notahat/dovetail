@@ -284,6 +284,16 @@ let users_kind_no_qualifier : Relation.kind =
     refinements = [ Key [ { qualifier = None; name = "id" } ] ];
   }
 
+let test_create_index_translates_through () =
+  let physical =
+    Translate.translate ~find_table:find_no_table
+      (Create_index { table_name = "users"; attribute_name = "name" })
+  in
+  Alcotest.(check physical_testable)
+    "Logical.Create_index -> Physical.Create_index"
+    (Create_index { table_name = "users"; attribute_name = "name" })
+    physical
+
 let test_drop_table_translates_through () =
   let logical : Logical.t = Drop_table { table_name = "users" } in
   let physical = Translate.translate ~find_table:find_no_table logical in
@@ -565,6 +575,8 @@ let () =
         ] );
       ( "create / drop table",
         [
+          Alcotest.test_case "translates Logical.Create_index through unchanged"
+            `Quick test_create_index_translates_through;
           Alcotest.test_case "translates Logical.Drop_table through unchanged"
             `Quick test_drop_table_translates_through;
           Alcotest.test_case

@@ -100,6 +100,12 @@ type t =
           its storage. A leaf operator with no input. Reports [`Write] from
           {!required_access}. Yields a one-row relation whose one attribute,
           [dropped], holds [table_name]. *)
+  | Create_index of { table_name : string; attribute_name : string }
+      (** [Create_index { table_name; attribute_name }] makes an index on one
+          attribute of a table, with an entry for every row it has. A leaf
+          operator with no input. Reports [`Write] from {!required_access}.
+          Yields a one-row relation whose attributes, [table] and [attribute],
+          hold the two names. *)
   | Create_table of {
       table_name : string;
       source : t;
@@ -144,8 +150,8 @@ type t =
 val required_access : t -> [ `Read | `Write ]
 (** [required_access plan] walks [plan] and returns the strongest transaction
     permission any operator in the tree needs: [`Write] if it has an [Insert],
-    [Create_table] or [Drop_table] anywhere, and [`Read] otherwise. The REPL
-    uses the result to choose between
+    [Create_table], [Create_index] or [Drop_table] anywhere, and [`Read]
+    otherwise. The REPL uses the result to choose between
     {!Dovetail_storage.Engine.with_read_transaction} and
     {!Dovetail_storage.Engine.with_write_transaction} before translation, so a
     read-only query isn't unnecessarily serialised against LMDB's writer lock.

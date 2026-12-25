@@ -159,9 +159,9 @@ plans, result and counts each get a section title (`Section_title.print`).
   SQL's `Optional_column_check` before typecheck; otherwise from `Logical.t`
   onward the path is identical. A bug "below" lowering is
   surface-independent — don't look in `surface_*` for it.
-- **DDL/DML** (RA's `create`, `drop` and `insert`) ride the same eight
+- **DDL/DML** (RA's `create`, `index`, `drop` and `insert`) ride the same eight
   stages; they differ only in being `` `Write`` (stage 4). `insert` yields the
-  rows it wrote, and `create` and `drop` a small status relation (e.g.
+  rows it wrote, and `create`, `index` and `drop` a small status relation (e.g.
   `created : string`), through the same render path as queried rows.
 
 ## Boundary

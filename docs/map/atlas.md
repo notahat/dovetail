@@ -109,13 +109,14 @@ is a full cross-stage feature, not a parse-and-lower change.
 | An error's prefix naming what the user wrote | `written_as` on `Logical` operators, set by each surface's lowering |
 | Insert shape checks | `Insert_check.check` (`plan/insert_check.mli`) |
 | Relation-literal cells and key | `Relation_literal_check.check` (`plan/relation_literal_check.mli`) |
+| A new index's table and attribute | `check_create_index`, private to `Typecheck` |
 | A new table's kind and generated attribute | `New_table_check.check` (`plan/new_table_check.mli`) |
 | SQL's `users.*` in a plan, and expanding it | `Projection.entry`'s `Every_attribute_of`, `Projection.expand` (`plan/projection.mli`) |
 | Static kind of a logical plan | `Plan_kind.term_kind_of`, `Plan_kind.relation_kind_of`, `Plan_kind.rung_of` (`plan/plan_kind.mli`) |
 | Static kind of a physical plan | `Plan.Physical.relation_kind_of` (relations), `Plan.Physical.term_kind_of` (any term; what `type` reports) |
 | Read vs write transaction a plan needs | `Plan.Logical.required_access` |
 | A subquery's outer references, and how often it runs | `Plan.Outer_references.find`; `Physical.subquery`'s `runs` |
-| Fixed result kinds of create/drop/tables | `Plan.Command_result_kind` (`plan/command_result_kind.mli`) |
+| Fixed result kinds of create/index/drop/tables | `Plan.Command_result_kind` (`plan/command_result_kind.mli`) |
 
 ## Storage
 
@@ -133,7 +134,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t` |
 | Reading only the rows in a range of the key | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at |
 | An index entry's bytes, and the range of entries for a value | `Index_codec` (`storage/index_codec.mli`) |
-| Making an index, and reading rows through it | `Table.create_index` and `Table.with_rows_by_index`; `Table.insert` keeps it up to date. No query can reach them yet |
+| Making an index, and reading rows through it | `Table.create_index` and `Table.with_rows_by_index`; `Table.insert` keeps it up to date. RA's `index` makes one, through `Create_index`, but no query reads through one yet |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend
@@ -162,8 +163,8 @@ matters:
   needs a value for every attribute of a key to use a `Key_lookup`, and a join
   needs an equality for at least the first, from the whole key of another
   table unless it has them all (`Join_choice`).
-- **No operator uses an index.** Storage can keep one, but no query can make or
-  read one yet. Rows are stored in key order, which is how a key lookup finds a
+- **No operator uses an index.** RA's `index` makes one, but no query reads
+  through one yet. Rows are stored in key order, which is how a key lookup finds a
   row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration

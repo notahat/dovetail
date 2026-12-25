@@ -53,6 +53,6 @@ let rec find_table_keyed_by ~find_table_kind (plan : Physical.t) references =
       | Some qualifier ->
           find_in_either outer (Requalify { input = inner; qualifier }))
   | Project _ | Insert _ | Relation_literal _ | Row_literal _ | Create_table _
-  | Drop_table _ | Tables | Expression _ | Relation_type_literal _
-  | Row_type_literal _ | Type_of _ ->
+  | Create_index _ | Drop_table _ | Tables | Expression _
+  | Relation_type_literal _ | Row_type_literal _ | Type_of _ ->
       None

@@ -15,6 +15,7 @@ type t =
   | Type_of of { input : t }
   | Expression of t Expression.t
   | Drop_table of { table_name : string }
+  | Create_index of { table_name : string; attribute_name : string }
   | Create_table of {
       table_name : string;
       source : t;
@@ -32,7 +33,7 @@ let access_max left right =
   match (left, right) with `Write, _ | _, `Write -> `Write | _ -> `Read
 
 (* Walks a plan and reports the strongest transaction access any operator
-   in it needs. [Insert], [Create_table] and [Drop_table] write; every other
+   in it needs. [Insert], [Create_table], [Create_index] and [Drop_table] write; every other
    operator threads its inputs' access through unchanged. *)
 let rec required_access = function
   | Scan _ -> `Read
@@ -47,7 +48,7 @@ let rec required_access = function
   | Expression _ -> `Read
   | Row_literal _ -> `Read
   | Relation_type_literal _ | Row_type_literal _ -> `Read
-  | Drop_table _ -> `Write
+  | Create_index _ | Drop_table _ -> `Write
   | Create_table { source; _ } -> access_max `Write (required_access source)
   | Tables -> `Read
 
@@ -114,6 +115,9 @@ let rec format_at formatter indent plan =
   | Row_type_literal row_kind ->
       Format.fprintf formatter "%sRow_type_literal(attributes=%s)@\n" prefix
         (attribute_names row_kind)
+  | Create_index { table_name; attribute_name } ->
+      Format.fprintf formatter "%sCreate_index(%s, %s)@\n" prefix table_name
+        attribute_name
   | Drop_table { table_name } ->
       Format.fprintf formatter "%sDrop_table(%s)@\n" prefix table_name
   | Create_table { table_name; source; generated_attribute } ->

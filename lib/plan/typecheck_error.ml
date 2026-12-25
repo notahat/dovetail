@@ -69,6 +69,16 @@ type t =
   | Insert_table_read_elsewhere of { table_name : string }
   | Drop_table_unknown_table of { table_name : string }
   | Drop_table_used_elsewhere of { table_name : string }
+  | Create_index_unknown_table of { table_name : string }
+  | Create_index_unknown_attribute of {
+      table_name : string;
+      attribute_name : string;
+    }
+  | Create_index_already_exists of {
+      table_name : string;
+      attribute_name : string;
+    }
+  | Create_index_used_elsewhere of { table_name : string }
   | Create_table_already_exists of { table_name : string }
   | Create_table_used_elsewhere of { table_name : string }
   | Projection_repeated_attribute of {
@@ -310,6 +320,16 @@ let render = function
   | Drop_table_used_elsewhere { table_name } ->
       Printf.sprintf "drop: %S: the rest of the query can't use %S" table_name
         table_name
+  | Create_index_unknown_table { table_name } ->
+      Printf.sprintf "index: %S: unknown table" table_name
+  | Create_index_unknown_attribute { table_name; attribute_name } ->
+      Printf.sprintf "index: %S: unknown attribute %S" table_name attribute_name
+  | Create_index_already_exists { table_name; attribute_name } ->
+      Printf.sprintf "index: %S: already has an index on %S" table_name
+        attribute_name
+  | Create_index_used_elsewhere { table_name } ->
+      Printf.sprintf "index: %S: the rest of the query can't use %S" table_name
+        table_name
   | Create_table_already_exists { table_name } ->
       Printf.sprintf "create: %S: table already exists" table_name
   | Create_table_used_elsewhere { table_name } ->
@@ -381,7 +401,8 @@ let render = function
   | Subquery_wrong_rung { written_as; actual } ->
       written_as ^ ": " ^ render_relation_expected actual
   | Subquery_writes { written_as } ->
-      Printf.sprintf "%s: a subquery can't insert, create or drop" written_as
+      Printf.sprintf "%s: a subquery can't insert, create, index or drop"
+        written_as
   | Subquery_attribute_count { written_as; count } ->
       Printf.sprintf "%s: expected a subquery with one attribute, got %d"
         written_as count

@@ -29,7 +29,7 @@ plan for `execution` to run.
   each table has. `Join_choice` picks the join that reads the fewest.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,
   used by both plan languages; `Command_result_kind`, the fixed result types
-  of `create`, `drop` and `tables`; and `Repeats`, for finding repeated items
+  of `create`, `index`, `drop` and `tables`; and `Repeats`, for finding repeated items
   in a list.
 
 `Prepare` runs the three in order (typecheck, then simplify, then

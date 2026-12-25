@@ -267,6 +267,22 @@ let drop_table_result_kind : Relation.kind =
     refinements = [];
   }
 
+let test_create_index_returns_table_and_attribute_kind () =
+  let plan : Physical.t =
+    Create_index { table_name = "users"; attribute_name = "name" }
+  in
+  Alcotest.(check relation_kind_testable)
+    "Create_index reports the table and the attribute"
+    {
+      row_kind =
+        [
+          { name = "table"; kind = String; qualifier = None };
+          { name = "attribute"; kind = String; qualifier = None };
+        ];
+      refinements = [];
+    }
+    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+
 let test_drop_table_returns_dropped_kind () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
   Alcotest.(check relation_kind_testable)
@@ -503,6 +519,8 @@ let () =
             test_requalify_replaces_the_qualifier_of_the_input_kind;
           Alcotest.test_case "Requalify raises on a bare-name collision" `Quick
             test_requalify_rejects_collision_on_bare_name;
+          Alcotest.test_case "Create_index reports the table and the attribute"
+            `Quick test_create_index_returns_table_and_attribute_kind;
           Alcotest.test_case
             "Drop_table reports a one-attribute (dropped : string) result"
             `Quick test_drop_table_returns_dropped_kind;
