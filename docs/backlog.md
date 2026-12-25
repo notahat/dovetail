@@ -92,8 +92,7 @@ order ids reads every item today, because rows are looked up by the start of a k
 only from another table's whole key. That rule guards against a start of a key that
 has few values, which statistics would show.
 
-Best done after indexes, which need the same numbers to decide when an index is
-worth using.
+Indexes need the same numbers, to decide when one is worth using.
 
 Raised by Pete in the design review of the slice that chooses how to run a join by
 the rows it reads.
@@ -112,8 +111,8 @@ Raised by Pete in the design review of the slice that wrote keys as a set.
 
 ## More capable keys and indexes
 
-Secondary indexes, the planning that uses them, and keys that can do more.
-Probably several slices.
+More uses for indexes, such as in joins and for ranges of values, and keys that can
+do more. Probably several slices.
 
 Working notes: [`index-roadmap.md`](index-roadmap.md), a rough sketch of
 ideas, roughly in dependency order.

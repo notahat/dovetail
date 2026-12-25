@@ -97,9 +97,10 @@ rules.
 ## Where Dovetail differs today
 
 - Every table must declare exactly one key.
-- There are no indexes. Storage keeps a table's rows in key order, which lets a
-  key lookup find a row directly, but that's how the key is carried out, not an
-  index.
+- An index is on one attribute only, and there's no way to list a table's indexes,
+  or to remove one without dropping the table. Storage also keeps a table's rows
+  in key order, which lets a key lookup find a row directly, but that's how the key
+  is carried out, not an index.
 - A table can generate only one attribute, and it must be a `uuid`.
 - A stored key can't include an optional attribute, since storage has no way to
   encode a missing value in a key. A derived relation's key can.

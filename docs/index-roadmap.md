@@ -3,9 +3,8 @@
 Candidates for making keys and indexes more capable, following the model in
 [`data-model.md`](standards/data-model.md). Roughly in dependency order.
 
-The next slice here should close gaps between the model and the code rather than
-add ideas. Decide how a user sees and names a table's settings before adding
-indexes.
+Listing indexes and removing them should come next, since a user can make an index
+but can't see it or undo it.
 
 ## Where it stands
 
@@ -20,7 +19,9 @@ indexes.
   of it from the other side's whole key), if that's likely to read fewer rows than
   a `Hash_join`. Other equi-joins become `Hash_join`.
 - A table can generate one `uuid` attribute, named by `create`'s `generate:`.
-- No indexes.
+- A table can have an index on any one attribute, made with RA's `index`. A
+  restrict that gives the attribute a literal reads through it (`Index_scan`).
+  Nothing shows a table's indexes, and only dropping the table removes one.
 - Insert is the only write, so keeping an index current means insert and drop
   only.
 
@@ -30,28 +31,26 @@ indexes.
    key. Storage keys rows by all their attributes, with an empty value. Needs
    RA's derived relations to be sets first, or a type with no key would claim
    a key its rows break (see "Sets and bags" below).
-2. **Indexes.** `create index` in RA (and `CREATE INDEX` if SQL gets DDL), and
-   a way to drop one. Index definitions in the catalog; each index a
-   subDB whose entries are the indexed attributes followed by the row's
-   key. Insert maintains them; creating an index fills it; dropping a table
-   drops its indexes. An `Index_scan` operator (equality or range) followed by
-   key lookups; joins learn to probe an index. Shown in
-   `--show-physical`, counted in `Work_counts`. Large.
-
-   An index must never make an insert fail because a value is too long. LMDB
-   limits an entry to 511 bytes, as it does a key, so an entry can hold just the
-   start of a long value, and the row is then checked. A table with a very long
-   key leaves little room for the value.
-
-   Range scans on the key left pieces an index can use too: `Attribute_range`,
-   the code in `Access_path` that finds one in a restrict, and the code in
-   `Row_codec` that turns one into bytes to start and stop at.
+2. **More uses for indexes.** Each is a slice of its own:
+   - `indexes`, a list like `tables`, and `unindex orders, on: customer_id` to
+     remove one. `drop orders, index: customer_id` was ruled out, because leaving
+     off the end of it would drop the table.
+   - Limits on an indexed attribute, as in `year > 1980`. Entries are in order of
+     value, except among long values that start the same.
+   - Joins that look rows up through an index.
+   - Indexes on several attributes. Every value has to share the half of an entry
+     that a value gets now, and the declaration's list of indexes changes, which
+     needs a new format version.
+   - `CREATE INDEX`, if SQL gets DDL.
 3. **Describing a table.** A way to see what `type` doesn't show: a table's
    indexes and generated attributes.
 4. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
    the next number, which is easier to read and type than a UUID.
-5. **Choosing between indexes.** A fixed preference without statistics: whole
-   key equality, then index equality, then a range, then a full scan.
+5. **Choosing between indexes.** `Access_path` has a fixed preference: the whole
+   key, an equality on the start of the key, the first equality on an index, then
+   limits on the key. Statistics would let it pick the index that finds the
+   fewest rows, and pass over one that finds more than about a third of the
+   table.
 6. **Several keys.** A second `key {...}`, enforced by an internal index.
    Covers what SQL calls unique constraints.
 7. **A better sort order for strings.** Strings sort by their bytes, so `"Z"`

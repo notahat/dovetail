@@ -2,8 +2,8 @@
 
 This walks through the whole journey from an empty database: creating a table,
 putting rows in, querying them back, filtering, joining two tables, handling
-missing values, letting a table make its own keys, and reading results out as
-SQL. By the end you'll know enough to explore on your own.
+missing values, letting a table make its own keys, making a search faster with an
+index, and reading results out as SQL. By the end you'll know enough to explore on your own.
 
 We'll build a tiny library: a table of `authors` and a table of `books`.
 
@@ -370,6 +370,39 @@ key. Here's what happens if you add the first of those loans again:
 error: insert: into "loans": row with book_id = 3, member_id = 01a27387-0c5e-7000-a1f4-3b9d27e6c810 already exists
 ```
 
+## Make a search faster
+
+Looking a book up by its `id` is fast however many books there are, because `id`
+is the key. Looking for an author's books isn't: Dovetail reads every book to find
+them. If you'll do that often, make an index on the attribute you search by:
+
+```
+> index books, on: author_id
+{table, attribute}[
+  ("books", "author_id")
+]
+```
+
+Now the same search reads only that author's books:
+
+```
+> books | restrict author_id = 2
+{id, author_id, title, year}[
+  (3, 2, "Mort",         1987),
+  (4, 2, "Going Postal", 2004)
+] key {id}
+```
+
+An index never changes what a query gives you, so you don't have to mention it.
+With seven books you won't notice the difference, but with thousands you would.
+To see whether a query uses an index, start Dovetail with `--show-physical`, and
+look for `Index_scan` in the plan.
+
+Dovetail keeps the index up to date when you insert, which makes each insert a
+little slower, so index only what you search by. An index helps when you give the
+attribute a value with `=`, and does most when few rows have that value. It
+doesn't help with `<` or `>`, or with matching up the rows of a join.
+
 ## Read it back as SQL
 
 Dovetail also has a SQL surface, but it's **experimental and very incomplete**:
@@ -454,7 +487,7 @@ create or modify data.
 
 ## Tidy up
 
-`drop` removes a table and everything in it:
+`drop` removes a table, everything in it, and its indexes:
 
 ```
 > drop books
@@ -494,7 +527,8 @@ create or modify data.
 ## Where to go next
 
 That's the whole loop: creating, loading, querying, filtering, joining,
-handling missing values, generating keys, and dropping tables. You now know the
+handling missing values, generating keys, making an index, and dropping tables.
+You now know the
 core of working with Dovetail.
 
 For the boundaries of what Dovetail can do (the operators and types it

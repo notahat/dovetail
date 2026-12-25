@@ -84,8 +84,8 @@ one.
 
 The [tutorial](docs/tutorial.md) walks through the whole journey from
 an empty database: creating a table, putting rows in, querying them back,
-filtering, joining two tables, handling missing values, generating keys, and
-reading results out as SQL.
+filtering, joining two tables, handling missing values, generating keys, making an
+index, and reading results out as SQL.
 
 To read the code, start with
 [`docs/map/README.md`](docs/map/README.md): it routes you to an atlas of
@@ -120,12 +120,15 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
 - **Every table needs a key,** of one or more attributes, none of them optional.
   A key can take up at most 511 bytes when stored, which matters only for long
   strings.
-- **Only the key makes a query fast.** Giving the key a value or a range of
-  values, as in `id = 1` or `id > 100`, reads only the rows it needs. With a key
-  of several attributes, that works from the first one on: for a key
-  `{book_id, member_id}`, `book_id = 1` is fast, but `member_id = 1` reads the
-  whole table. It works the same way in a join. There are no
-  indexes.
+- **Only the key and simple indexes make a query fast.** Giving the key a value
+  or a range of values, as in `id = 1` or `id > 100`, reads only the rows it
+  needs. With a key of several attributes, that works from the first one on: for a
+  key `{book_id, member_id}`, `book_id = 1` is fast, but `member_id = 1` reads the
+  whole table. It works the same way in a join. For any other attribute, you can
+  make an index, as in `index books, on: author_id`, and then `author_id = 1` is
+  fast too. An index is on one attribute, and isn't used for a range of values or
+  to match up the rows of a join. The only way to remove one is to drop its
+  table.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.
