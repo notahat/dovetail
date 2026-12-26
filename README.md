@@ -129,8 +129,9 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   fast too. An index also makes it fast to join a few authors to their
   books, matching the index with the authors' key. When a condition could use
   several indexes, or the key, Dovetail counts what each would find, and uses the
-  one that reads least. An index is on one attribute, and isn't used for a range
-  of values. The only way to remove one is to drop its table.
+  one that reads least. If an index would find most of the table, it usually reads
+  the whole table instead. An index is on one attribute, and isn't used for a
+  range of values. The only way to remove one is to drop its table.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

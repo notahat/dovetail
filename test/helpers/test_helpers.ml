@@ -217,7 +217,7 @@ let find_table_with_kind find_table_kind table_name =
       {
         declaration = plain_declaration kind;
         row_count = lazy 100;
-        find_fewest_reads = pick_first_candidate;
+        find_index_with_fewest_reads = pick_first_candidate;
       })
 
 let find_stored_table environment transaction =

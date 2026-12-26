@@ -164,7 +164,7 @@ let use_key_lookup ~find_table input predicate =
    [predicate] asks that index to find. Returns [None] if it should be read in
    full. This module's overview says how it chooses. *)
 let choose_index ~find_table ~is_in_subquery scan predicate =
-  let* ({ row_count; find_fewest_reads; _ } : Table_summary.t) =
+  let* ({ row_count; find_index_with_fewest_reads; _ } : Table_summary.t) =
     find_table scan.table_name
   in
   let make_candidate index =
@@ -172,16 +172,20 @@ let choose_index ~find_table ~is_in_subquery scan predicate =
     if Attribute_range.attribute_names range = [] then None
     else Some (index, range)
   in
-  let is_never_worse_than_full_scan (index, _range) =
+  let is_used_rather_than_full_scan (index, _range) =
     is_in_subquery || Index.holds_rows index
   in
   match List.filter_map make_candidate scan.indexes with
   | [] -> None
-  | [ candidate ] when is_never_worse_than_full_scan candidate -> Some candidate
+  | [ candidate ] when is_used_rather_than_full_scan candidate -> Some candidate
   | candidates -> (
-      match find_fewest_reads ~limit:(Lazy.force row_count - 1) candidates with
+      match
+        find_index_with_fewest_reads
+          ~limit:(Lazy.force row_count - 1)
+          candidates
+      with
       | Some candidate -> Some candidate
-      | None -> List.find_opt is_never_worse_than_full_scan candidates)
+      | None -> List.find_opt is_used_rather_than_full_scan candidates)
 
 (* A way to read only some of the rows of the scan [input], with the conjuncts of
    [predicate] that are left to check, or [None] if it should be read in full. *)

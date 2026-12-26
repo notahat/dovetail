@@ -8,6 +8,36 @@ sketch is written in `docs/sketches/`.
 Small known problems that get fixed in passing, rather than chosen as
 slices, are in [`rough-edges.md`](rough-edges.md) instead.
 
+## Finding plans that are worse than they need to be
+
+A bad choice of plan shows up in a test, instead of waiting for a reviewer to think of
+it. For each of many queries, a tool runs every plan that could have been chosen, and
+reports the queries where another plan would have done far less work.
+`test/compare_work/` compares a version only with the one before it, so it can't find a
+choice that was always bad. It also counts reads and not planning time, which can now
+take longer than the query.
+
+This comes before anything else that gives the planner more to choose from. The slice
+that chose how to read a table by counting matches had its biggest problems found by
+reviewers, all where joins, subqueries and different kinds of index meet.
+
+Raised by Pete in the design review of that slice.
+
+## Comparing every plan in one way
+
+A reader can see why a plan is chosen from one comparison, instead of a set of rules
+that affect each other. `Join_choice` compares some plans by how many rows they read,
+and settles the rest by rules: lookups always win in a subquery, and an index made with
+`index` only replaces reading a table in full.
+
+The idea is for each way to read or join to say roughly how many reads it takes to give
+its first row, and to give them all. A subquery under `exists` would compare the first
+number, and anything else the second. Some rules will have to stay, because they guard
+against guesses about values that can be far wrong. The tool in "Finding plans that are
+worse than they need to be" would show which can go, so that comes first.
+
+Raised by the same design review.
+
 ## Seeing and removing indexes
 
 A user can see which indexes there are, and remove one without dropping its table.

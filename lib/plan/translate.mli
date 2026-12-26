@@ -43,12 +43,15 @@ val translate :
     always [Once].
 
     [find_table] gives the rewrites a table's key and indexes, so they can
-    recognise their patterns, and how many rows it has, for {!Join_choice}. It
-    also gives the row kinds that marking a subquery and choosing a join's
-    attributes need. If it knows no tables, that just stops the rewrites that
-    use a key or an index. But a subquery with outer references, or a join whose
-    condition has an equality between two attributes, needs the tables involved,
-    so [translate] then raises [Invalid_argument].
+    recognise their patterns. It also gives how many rows the table has, and
+    which index takes the fewest reads, so that {!Access_path} and
+    {!Join_choice} can choose how to read and join tables. Finding that out
+    searches the indexes, so translating can take longer the more rows a table
+    has. It also gives the row kinds that marking a subquery and choosing a
+    join's attributes need. If it knows no tables, that just stops the rewrites
+    that use a key or an index. But a subquery with outer references, or a join
+    whose condition has an equality between two attributes, needs the tables
+    involved, so [translate] then raises [Invalid_argument].
 
     Moving the parts of [pred] that use only one input down onto that input is
     {!Simplify}'s job. *)

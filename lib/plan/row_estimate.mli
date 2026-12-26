@@ -4,7 +4,9 @@
     so a plan must never rely on one to give the right rows.
 
     How many rows a table has is exact, because storage keeps count. But nothing
-    is known about the values in them, so the rest is guessed:
+    is known about most values in them, so the rest is guessed. {!Access_path}
+    can find out how many rows an index finds, but doesn't pass that on to here.
+    The guesses are:
 
     - an equality keeps one row in a hundred;
     - any other condition keeps one row in ten;

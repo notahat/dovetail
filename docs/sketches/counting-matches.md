@@ -62,7 +62,7 @@ whichever is used.) `Join_choice` already treats subqueries like this.
   `count_matches` that means the average for each outer row, so that gets a new name.
 - **`Index.reads_per_match`**, in `core`: 1 if the index holds the rows, and otherwise 2.
   `Row_estimate` has this privately now. Moving it gives storage and planning one answer.
-- **`Table.find_fewest_reads`**, in storage. Given some indexes, each with a range, and a
+- **`Table.find_index_with_fewest_reads`**, in storage. Given some indexes, each with a range, and a
   limit, it gives the one that needs the fewest reads, or `None` if they all need more than
   the limit:
 
@@ -73,7 +73,7 @@ whichever is used.) `Join_choice` already treats subqueries like this.
       (Index.t * Attribute_range.t) option
 
   It walks the indexes' entries without decoding rows.
-- **`Table_summary.find_fewest_reads`**, in planning: the same function for one table,
+- **`Table_summary.find_index_with_fewest_reads`**, in planning: the same function for one table,
   without the first two arguments. A summary already has the table's row count.
 
 ## Ownership
@@ -175,7 +175,7 @@ every row is wanted, and the rule for subqueries protects them when it isn't.
 3. **Move `reads_per_match` to `Index`,** and rename `Row_estimate`'s `count_matches`.
 4. **Find the range with the fewest reads in storage,** with timings for bets 1 and 2.
 5. **Hand that to planning.** First make stored tables' summaries in one place, then add
-   `find_fewest_reads` to them. Nothing uses it yet.
+   `find_index_with_fewest_reads` to them. Nothing uses it yet.
 6. **Choose between a table's indexes with it.** The full read isn't a candidate yet, so
    subqueries need nothing special.
 7. **Read in full when that needs fewer reads,** except in a subquery.
@@ -213,7 +213,44 @@ So counting adds about 10% when there's one index, which I hadn't timed before. 
 reading break even nearer 60% than 50% here. The main gain is for joins: with 90% of 20,000
 orders `recent`, joining one user to theirs went from 18,001 lookups to 22.
 
+## What the reviews found
+
+Dispositions are Claude's proposals until Pete has gone through them. Timings are on 200,000
+rows. Nothing gave wrong results.
+
+1. **Fix now.** A join in a subquery still can't look rows up through one index if another
+   finds most of the table. Whether a side "would be read in full" is worked out with the
+   subquery rule, which always says no. An `exists` over such a join did 120,001 lookups in
+   108 ms, where the same join outside does 2 in 17 ms. It was as slow before the slice.
+2. **Fix now.** No automated test covers the gain for joins. Undoing it in a copy left every
+   test passing.
+3. **Fix now.** A join with no equality counts each side's matches twice, in `Join_choice` and
+   again in `Translate`. Step 2 left that because narrowing was cheap then. Planning one took
+   1 ms before, and takes 25 ms now.
+4. **Rough edge.** `exists` with several usable indexes counts first, though it often needs one
+   row: 1 ms before, 45 ms now. Without counting, it could read most of a table when one of
+   the conditions is rarely true.
+5. **Fix now, wording only.** The reason given for the subquery rule only fits `exists`. `in`
+   can read every row the index finds, which can take up to about twice as long as a full
+   scan. When I timed one at 60%, the two took about the same.
+6. **Fix now.** Stale docs: two places in `lib/plan/README.md`, and one each in
+   `translate.mli`, `row_estimate.mli` and `README.md`. Step 8's search missed them.
+7. **Fix now.** `Table.find_index_with_fewest_reads` has no test for a range that can't have rows, or for
+   an empty table.
+8. **Fix now.** `find_index_with_fewest_reads` gives an index, and its name doesn't say so. Rename it
+   `find_index_with_fewest_reads`. In `advance_walks`, the winner comes back as an `Error`,
+   which reads backwards.
+
 ## Notes for the retrospective
+
+- Pete asked whether finding big things in every review means this is getting too hard to
+  reason about. Nearly all of them were where joins, subqueries and kinds of index meet, which
+  the planner handles with rules that affect each other. The first two backlog entries come
+  from this, and go before limits on every index.
+- Step 2 left joins with no equality narrowing their sides twice, because it was free then.
+  Steps 6 and 7 made it cost something, and nothing prompted another look.
+- Step 8's search for stale docs missed five places, in files it had open.
+- `compare_work` counts reads and not planning time, so it couldn't show findings 3 and 4.
 
 - A subagent reviewed the first draft of this sketch, and built a prototype to do it. It
   found three things that would have gone wrong in the code: `exists` over an index that

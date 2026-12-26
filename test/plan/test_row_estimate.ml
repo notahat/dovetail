@@ -38,7 +38,7 @@ let find_table table_name =
         ({
            declaration = plain_declaration kind;
            row_count = lazy row_count;
-           find_fewest_reads = pick_first_candidate;
+           find_index_with_fewest_reads = pick_first_candidate;
          }
           : Table_summary.t)
   | _ -> None

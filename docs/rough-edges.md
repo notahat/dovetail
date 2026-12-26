@@ -120,6 +120,10 @@ it says otherwise. Remove an entry when it's fixed.
   Counting copies each entry's bytes and then ignores them, which for the key's
   index means the whole row, so a way to step through entries without copying
   could help.
+- An `exists` over a table with several usable indexes searches them before it
+  runs, though it often needs only one row. With 200,000 rows, one that took 1 ms
+  without searching takes 45 ms. Without the search, it could read most of the
+  table when one of its conditions is rarely true.
 - An index can decide whether a failing `only` is reached too. In
   `orders | restrict only(settings | project code) = 1 and customer_id = 5000`,
   an index on `customer_id` that finds no orders means the `only` never runs. A

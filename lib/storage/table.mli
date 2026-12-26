@@ -116,16 +116,16 @@ val with_rows_in_range :
     raises it if [index] doesn't hold the rows and [range] is anything but one
     value, which is all that such an index can currently find. *)
 
-val find_fewest_reads :
+val find_index_with_fewest_reads :
   t ->
   [> `Read ] Engine.transaction ->
   limit:int ->
   (Index.t * Attribute_range.t) list ->
   (Index.t * Attribute_range.t) option
-(** [find_fewest_reads table transaction ~limit candidates] is the candidate
-    that takes the fewest reads to find the rows in its range through its index,
-    as {!Index.reads_per_match} counts them. The first in the list wins a tie.
-    Returns [None] if they all take more than [limit] reads.
+(** [find_index_with_fewest_reads table transaction ~limit candidates] is the
+    candidate that takes the fewest reads to find the rows in its range through
+    its index, as {!Index.reads_per_match} counts them. The first in the list
+    wins a tie. Returns [None] if they all take more than [limit] reads.
 
     This walks through the indexes' entries side by side, and stops when the
     first runs out or the limit is reached. So the time it takes depends on the

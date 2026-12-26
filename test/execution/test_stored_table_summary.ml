@@ -42,7 +42,8 @@ let test_finds_which_index_takes_the_fewest_reads () =
   in
   Alcotest.(check bool)
     "the key's" true
-    (summary.find_fewest_reads ~limit:100 [ is_active; has_id ] = Some has_id)
+    (summary.find_index_with_fewest_reads ~limit:100 [ is_active; has_id ]
+    = Some has_id)
 
 let test_gives_nothing_for_an_unknown_table () =
   with_summary "ghosts" @@ fun summary ->

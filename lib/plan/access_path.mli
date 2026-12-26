@@ -25,6 +25,11 @@
     takes fewer reads, that's the key's, or else the one made first. [exists]
     stops at the first row, which an index finds at once even if it finds most
     of the table. A full scan might read most of the table before reaching one.
+    The rule is the same for [in] and [only], which can want every row. They can
+    then take up to about twice as long as with a full scan.
+
+    Searching several indexes happens in a subquery too, even one that then
+    needs only a row.
 
     It works on physical plans that read a table in full: a [Full_scan], or a
     [Requalify] over one if the table is renamed. In a renamed table's restrict,

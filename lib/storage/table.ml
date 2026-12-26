@@ -219,19 +219,27 @@ type walk = {
   entries_left : (string * string) Seq.t;
 }
 
+(* What moving some walks on finds: a candidate whose entries have run out, or the
+   walks from where they are now. *)
+type progress =
+  | Ran_out of (Index.t * Attribute_range.t)
+  | Continuing of walk list
+
 (* Move each of [walks] on by an entry if it's due one after [reads] reads, or
    give the candidate of the first that has none left. *)
 let rec advance_walks ~reads walks =
   match walks with
-  | [] -> Ok []
+  | [] -> Continuing []
   | walk :: other_walks -> (
       let advance_others walk =
-        Result.map (List.cons walk) (advance_walks ~reads other_walks)
+        match advance_walks ~reads other_walks with
+        | Ran_out candidate -> Ran_out candidate
+        | Continuing other_walks -> Continuing (walk :: other_walks)
       in
       if reads mod walk.reads_per_match <> 0 then advance_others walk
       else
         match walk.entries_left () with
-        | Nil -> Error walk.candidate
+        | Nil -> Ran_out walk.candidate
         | Cons (_entry, entries_left) ->
             advance_others { walk with entries_left })
 
@@ -241,18 +249,18 @@ let rec find_shortest_walk ~reads ~limit walks =
   if reads > limit then None
   else
     match advance_walks ~reads walks with
-    | Error candidate -> Some candidate
-    | Ok walks -> find_shortest_walk ~reads:(reads + 1) ~limit walks
+    | Ran_out candidate -> Some candidate
+    | Continuing walks -> find_shortest_walk ~reads:(reads + 1) ~limit walks
 
-let find_fewest_reads table transaction ~limit candidates =
+let find_index_with_fewest_reads table transaction ~limit candidates =
   (* Each walk's cursor is only open inside its callback, so they're nested. *)
   let rec with_walks candidates continue =
     match candidates with
     | [] -> continue []
     | ((index, range) as candidate) :: other_candidates ->
         let search =
-          make_search ~function_name:"find_fewest_reads" table transaction index
-            range
+          make_search ~function_name:"find_index_with_fewest_reads" table
+            transaction index range
         in
         with_entries transaction search (fun entries_left ->
             let reads_per_match = Index.reads_per_match index in

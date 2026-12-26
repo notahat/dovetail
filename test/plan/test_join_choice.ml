@@ -59,7 +59,7 @@ let find_table table_name =
         | "indexed_items" -> [ "other" ]
         | _ -> []
       in
-      let find_fewest_reads =
+      let find_index_with_fewest_reads =
         match table_name with
         | "unselective" -> fun ~limit:_ _candidates -> None
         | _ -> pick_first_candidate
@@ -68,7 +68,7 @@ let find_table table_name =
         ({
            declaration = { (plain_declaration kind) with indexed_attributes };
            row_count = lazy row_count;
-           find_fewest_reads;
+           find_index_with_fewest_reads;
          }
           : Table_summary.t)
   | _ -> None
@@ -296,7 +296,7 @@ let test_no_index_is_searched_without_an_equality () =
     |> Option.map (fun summary : Table_summary.t ->
         {
           summary with
-          find_fewest_reads =
+          find_index_with_fewest_reads =
             (fun ~limit:_ _candidates -> Alcotest.fail "searched an index");
         })
   in

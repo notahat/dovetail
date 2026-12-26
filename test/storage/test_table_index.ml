@@ -229,7 +229,7 @@ let check_fewest_reads ?(limit = 100) description candidates expected =
   insert environment transaction [ ada; bob; cyd; dee ];
   List.iter (create_index environment transaction) [ "phone"; "age" ];
   let found =
-    Table.find_fewest_reads
+    Table.find_index_with_fewest_reads
       (find_people environment transaction)
       transaction ~limit candidates
   in
@@ -269,14 +269,39 @@ let test_nothing_wins_past_the_limit () =
   check_fewest_reads ~limit:3 "past the limit" [ phone_555; age_36 ] None;
   check_fewest_reads "no candidates" ~limit:3 [] None
 
+(* No [name] is both after "x" and before "b". *)
+let test_a_range_that_can_have_no_rows_wins () =
+  let impossible : Index.t * Attribute_range.t =
+    ( key_index [ "name" ],
+      {
+        equalities = [];
+        limits =
+          Some
+            {
+              attribute_name = "name";
+              lower = Some { value = String "x"; is_included = false };
+              upper = Some { value = String "b"; is_included = false };
+            };
+      } )
+  in
+  check_fewest_reads ~limit:0 "impossible" [ age_20; impossible ] (Some 1)
+
+(* A caller that only wants fewer reads than an empty table has rows gives a
+   limit below zero. *)
+let test_nothing_takes_fewer_than_no_reads () =
+  check_fewest_reads ~limit:(-1) "no matches"
+    [ equal_to "age" (Int64 99L) ]
+    None
+
 let test_rejects_an_index_the_table_does_not_have () =
   with_write_transaction @@ fun environment transaction ->
   create_people environment transaction;
   Alcotest.check_raises "no index"
     (Invalid_argument
-       "Table.find_fewest_reads: the index on phone doesn't exist") (fun () ->
+       "Table.find_index_with_fewest_reads: the index on phone doesn't exist")
+    (fun () ->
       ignore
-        (Table.find_fewest_reads
+        (Table.find_index_with_fewest_reads
            (find_people environment transaction)
            transaction ~limit:9 [ phone_555 ]))
 
@@ -312,7 +337,7 @@ let () =
           Alcotest.test_case "drops the table's indexes" `Quick
             test_dropping_a_table_drops_its_indexes;
         ] );
-      ( "find_fewest_reads",
+      ( "find_index_with_fewest_reads",
         [
           Alcotest.test_case "picks the index with fewest matches" `Quick
             test_picks_the_index_with_fewest_matches;
@@ -324,6 +349,10 @@ let () =
             test_the_first_wins_a_tie;
           Alcotest.test_case "nothing wins past the limit" `Quick
             test_nothing_wins_past_the_limit;
+          Alcotest.test_case "a range that can have no rows wins" `Quick
+            test_a_range_that_can_have_no_rows_wins;
+          Alcotest.test_case "nothing takes fewer than no reads" `Quick
+            test_nothing_takes_fewer_than_no_reads;
           Alcotest.test_case "rejects an index the table doesn't have" `Quick
             test_rejects_an_index_the_table_does_not_have;
         ] );

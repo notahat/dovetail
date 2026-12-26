@@ -11,9 +11,9 @@ open Dovetail_core
 
 (* [loans] is keyed by [book_id] and then [member_id], and has indexes made on
    [member_id], [branch] and [note], in that order. [members] has no index.
-   [find_fewest_reads] is what choosing between a table's indexes asks. *)
-let find_table ?(find_fewest_reads = pick_first_candidate) table_name :
-    Table_summary.t option =
+   [find_index_with_fewest_reads] is what choosing between a table's indexes asks. *)
+let find_table ?(find_index_with_fewest_reads = pick_first_candidate) table_name
+    : Table_summary.t option =
   let make_table names_and_kinds ~key ~indexed_attributes : Table_summary.t =
     let qualifier = Some table_name in
     {
@@ -39,7 +39,7 @@ let find_table ?(find_fewest_reads = pick_first_candidate) table_name :
           indexed_attributes;
         };
       row_count = lazy 100;
-      find_fewest_reads;
+      find_index_with_fewest_reads;
     }
   in
   match table_name with
@@ -64,8 +64,10 @@ let find_table ?(find_fewest_reads = pick_first_candidate) table_name :
 
 let scan table_name : Logical.t = Scan { table_name; written_as = "scan" }
 
-let translate ?find_fewest_reads plan =
-  Translate.translate ~find_table:(find_table ?find_fewest_reads) plan
+let translate ?find_index_with_fewest_reads plan =
+  Translate.translate
+    ~find_table:(find_table ?find_index_with_fewest_reads)
+    plan
 
 let compare_attribute ?qualifier name operator value : _ Expression.t =
   Compare
@@ -86,10 +88,10 @@ let restrict input conjuncts : Logical.t =
       written_as = "restrict";
     }
 
-let check_restrict ?(input = scan "loans") ?find_fewest_reads description
-    conjuncts expected =
+let check_restrict ?(input = scan "loans") ?find_index_with_fewest_reads
+    description conjuncts expected =
   Alcotest.check physical_testable description expected
-    (translate ?find_fewest_reads (restrict input conjuncts))
+    (translate ?find_index_with_fewest_reads (restrict input conjuncts))
 
 let index_scan attribute_name value : Physical.t =
   Index_scan
@@ -163,7 +165,7 @@ let test_uses_the_index_that_takes_the_fewest_reads () =
   in
   let check_picking place expected_scan first_left second_left =
     check_restrict
-      ~find_fewest_reads:(fun ~limit:_ candidates ->
+      ~find_index_with_fewest_reads:(fun ~limit:_ candidates ->
         List.nth_opt candidates place)
       (Printf.sprintf "candidate %d" place)
       conjuncts
@@ -186,15 +188,16 @@ let first_takes reads ~limit candidates =
 
 (* [loans] has 100 rows. *)
 let test_reads_in_full_unless_an_index_takes_fewer_reads () =
-  check_restrict ~find_fewest_reads:(first_takes 99) "fewer"
+  check_restrict ~find_index_with_fewest_reads:(first_takes 99) "fewer"
     [ equals "branch" 3L ]
     (index_scan "branch" (Int64 3L));
-  check_restrict ~find_fewest_reads:(first_takes 100) "as many"
+  check_restrict ~find_index_with_fewest_reads:(first_takes 100) "as many"
     [ equals "branch" 3L ]
     (filter (Full_scan { table_name = "loans" }) (equals "branch" 3L))
 
 let test_uses_the_key's_index_rather_than_reading_in_full () =
-  check_restrict ~find_fewest_reads:(first_takes 100) "nothing takes fewer"
+  check_restrict ~find_index_with_fewest_reads:(first_takes 100)
+    "nothing takes fewer"
     [ equals "branch" 3L; is_after_book_1 ]
     (filter (key_index_scan after_book_1) (equals "branch" 3L))
 
@@ -205,7 +208,7 @@ let test_a_subquery_never_reads_in_full_instead_of_an_index () =
       (filter
          (Full_scan { table_name = "members" })
          (Exists { plan = expected_plan; runs = Once }))
-      (translate ~find_fewest_reads:(first_takes 200)
+      (translate ~find_index_with_fewest_reads:(first_takes 200)
          (restrict (scan "members") [ Exists subquery ]))
   in
   check "one index" [ equals "branch" 3L ] (index_scan "branch" (Int64 3L));
@@ -216,12 +219,13 @@ let test_a_subquery_never_reads_in_full_instead_of_an_index () =
 (* Finding which takes the fewest reads takes time, so it mustn't happen when
    there's nothing to choose between. *)
 let test_does_not_search_when_there_is_no_choice () =
-  let find_fewest_reads ~limit:_ _candidates =
+  let find_index_with_fewest_reads ~limit:_ _candidates =
     Alcotest.fail "searched the indexes"
   in
-  check_restrict ~find_fewest_reads "the key's index" [ is_after_book_1 ]
+  check_restrict ~find_index_with_fewest_reads "the key's index"
+    [ is_after_book_1 ]
     (key_index_scan after_book_1);
-  check_restrict ~find_fewest_reads "whole key"
+  check_restrict ~find_index_with_fewest_reads "whole key"
     [ equals "branch" 3L; equals "book_id" 1L; equals "member_id" 2L ]
     (filter
        (Key_lookup

@@ -27,7 +27,8 @@ plan for `execution` to run.
   of, and whether they're still a key of its rows, which tells `Join_choice` and
   `Row_estimate` how far to trust a lookup.
 - **`Table_summary`**: what planning is told about a stored table: its
-  declaration and how many rows it has.
+  declaration, how many rows it has, and which of its indexes takes the fewest
+  reads to search.
 - **`Row_estimate`**: guesses how many rows a plan reads and gives, from how many
   each table has. `Join_choice` picks the join that reads the fewest.
 - **Shared pieces**: `Projection`, the list of attributes a project keeps,
@@ -42,9 +43,10 @@ translate), so callers don't wire them up themselves.
 
 - No syntax. Both surface languages lower to the same logical plan, so
   nothing here knows whether a query was written in RA or SQL.
-- Little costing. Only the kind of join depends on how many rows are likely to be
-  read. The other rewrites match plan shapes, nothing is known about the values
-  in a table, and a chain of joins isn't reordered.
+- Little costing. How to read a table depends on how many rows each of its
+  indexes really finds, and the kind of join on a guess at how many rows are
+  likely to be read. The other rewrites match plan shapes, and a chain of joins
+  isn't reordered.
 
 ## Where it sits
 

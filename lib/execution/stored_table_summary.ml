@@ -15,11 +15,12 @@ let find ~schema environment transaction table_name =
           lazy
             (expect_stored
                (Storage.Table.find_row_count environment transaction ~table_name));
-        find_fewest_reads =
+        find_index_with_fewest_reads =
           (fun ~limit candidates ->
             let table =
               expect_stored
                 (Storage.Table.find environment transaction ~table_name)
             in
-            Storage.Table.find_fewest_reads table transaction ~limit candidates);
+            Storage.Table.find_index_with_fewest_reads table transaction ~limit
+              candidates);
       })
