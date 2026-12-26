@@ -1,0 +1,194 @@
+# Less to read and keep up to date
+
+## What's better when it's done
+
+Someone new, or a new Claude session, has less to read before they can work, and changing
+one module makes fewer docs wrong.
+
+## Why
+
+`CLAUDE.md`, the README, `docs/` and the library READMEs come to about 26,000 words. Every
+session loads 6,800 words of instructions, and 2,900 of those are `working-process.md`.
+
+The last slice shows what the repetition costs. Eleven docs and `.mli` files now talk about
+which index takes the fewest reads. Its docs step changed nine files, and still missed five
+stale passages. Pete raised this in its retrospective, out of concern about
+growing complexity.
+
+## What gets cut
+
+One test decides, for a passage in any doc or `.mli` overview:
+
+> If another file's behaviour changed, but not its name or its job, would this passage be
+> wrong?
+
+If so, the passage goes, or shrinks to the other file's name and job. So "`Join_choice`
+picks how to run a join" stays, and how it picks goes.
+
+A module can still say what it relies on from another, because that's part of its own
+design. `Join_choice` depends on what `Key_origin` promises, for example. If a passage that
+fails the test holds a fact or a reason found nowhere else, that moves to the file it's
+about.
+
+The test doesn't apply to `decisions.md`. Many of its entries are reasons about how other
+files behave, which is what it's for.
+
+This is principle 12, "Route; don't restate", made easier to apply.
+
+## What changes in each doc
+
+The word counts are what I expect the test to leave, not targets to hit.
+
+- **`flow-spine.md`, 1,440 to 650.** Keeps the functions to read first, the table of
+  stages, what runs inside the transaction, and where SQL and RA part. Most of the stage
+  notes go, since they describe the modules that the table already names.
+- **`atlas.md`, 1,840 to 1,250.** Keeps the tables of where things are, and "Operators that
+  do NOT exist". The optimizer paragraph and "Limits & absences" go.
+- **`glossary.md`, 2,310 to 1,600.** Keeps the terms that mislead. "Stage verbs" goes, as do
+  entries that explain a type rather than tell two things apart. `kind` and `type` are
+  explained twice here and again in `conventions.md`, so one short entry stays.
+- **`layering.md`, 860 to 700.** Keeps the graph, and what each library can't see. The
+  section on aliases goes, since it only points at the conventions.
+- **`docs/map/README.md`, 790 to 600.** "Keeping these current" gets shorter, because fewer
+  changes affect the map.
+- **The eight library READMEs, 2,440 to 1,500.** Each module gets a line saying what it's
+  for. The lists of which libraries use which go, since `layering.md` has them.
+- **`README.md`, 1,080 to 950.** Its limits say what you can't do, and leave how an index is
+  chosen to the tutorial.
+- **`data-model.md` and `index-roadmap.md`, 1,700 to 1,300.** Limits that the README gives
+  go, and so does the roadmap's "Where it stands".
+- **`working-process.md`, 2,940 to 1,450.** See below.
+- **`.mli` overviews.** I've only skimmed these. The clearest cases are `Translate`, which
+  retells `Access_path` and `Join_choice`, and `Eval`, which says what each join holds in
+  memory. I expect to cut far less here than in the docs, and not to touch the long
+  overviews of a module's own behaviour, such as `Parser`'s grammar.
+
+That's about 5,500 words from the docs, a fifth of them. A session would load about 5,300
+words of instructions instead of 6,800.
+
+### One home for limits
+
+What Dovetail can't do yet is listed in the README, the data model, the atlas and the
+roadmap. The README's "What's not here yet" becomes the only list. Two others stay, because
+they answer something else:
+
+- the atlas's missing operators, which stop a reader searching the code for them, with a
+  link to the README for the other limits;
+- the data model's gaps that the README doesn't give, such as derived relations that hold
+  duplicates.
+
+Two things that only the atlas says move before its list goes. The README gains that
+expressions have no arithmetic, function calls, `LIKE` or `IS NULL`. The `core` README gains
+that there are no equality functions, because the code relies on OCaml's own `=`.
+
+### `working-process.md`
+
+These stay: what a slice, a step and agreed design are, where each kind of knowledge lives,
+what a sketch covers, the numbered steps, the stop signals, and the dispositions for
+findings.
+
+These stay too, but shorter:
+
+- the "weakest part" question, which Pete asks of the plan and of what was built;
+- how a reviewer is briefed;
+- what's checked before a step is done;
+- "When it's too much at once";
+- the retrospective's questions.
+
+These go:
+
+- "The process at a glance", which repeats the sections below it;
+- most of the reasons, leaving a clause where a rule looks odd without one;
+- the paragraph on broad reviews, which the backlog's "A defined broad review" covers;
+- "Open questions".
+
+## The one addition
+
+A sketch lists **the rules it adds and removes**. If it only adds, Pete and Claude talk about
+that before starting.
+
+A **rule** is something a person has to remember to predict what Dovetail does, or to work on
+it: a condition in how a plan is chosen, an exception in the language, a convention, or a
+step in the process. A new operator isn't a rule, but "except in a subquery" is.
+
+## Rules this slice adds and removes
+
+Adds:
+
+- a sketch lists its rules, as above;
+- limits go only in the README, apart from the two exceptions above.
+
+Removes:
+
+- update the atlas, the flow spine or a library README when a module's behaviour changes,
+  but not its name or job;
+- update the limits in four places;
+- keep the process's summary in step with its sections.
+
+## What the user sees
+
+Nothing changes in Dovetail. The README's limits get shorter.
+
+## Not in this slice
+
+- **Deciding what loads in every session.** That stays in the backlog, in "Each piece of
+  knowledge lives in one place". This slice does much of the rest of that entry, so step 9
+  cuts the entry down to what's left.
+- **Shortening the conventions, the tutorial, the backlog or the rough edges.** They mostly
+  don't describe other files.
+- **Changing any code.** Only comments change in `lib/`.
+
+## The bets
+
+1. **The cut passages weren't helping anyone find things.** A subagent with no context
+   answers the questions below from the repo, before and after. It's wrong if the second
+   one gets an answer wrong that the first got right, or has to read an `.ml` where the
+   first didn't. Then the passage it needed comes back. One run of each is weak evidence,
+   so it can show a problem but can't prove there isn't one.
+2. **The process works without most of its reasons.** This slice can't test that. It's wrong
+   if a later slice skips or misreads a rule because its reason has gone. Then that reason
+   comes back, as a clause.
+3. **The cuts are where docs go stale.** Of the last slice's five missed passages, three
+   would be gone: two in `lib/plan/README.md` and one in `translate.mli`. The other two, in
+   `row_estimate.mli` and `README.md`, were about their own subject, and could still go
+   stale.
+
+## Questions for the subagent
+
+1. How does a query get from typed text to result rows, in each surface?
+2. When does a join look rows up through an index made with `index`?
+3. Where is a repeated key rejected, and what does the user see?
+4. Can Dovetail sort rows, or remove an index?
+5. Why can't planning read storage, and how does it learn a table's row count?
+6. What would I touch to add an operator, or a scalar type?
+
+It lists the files it opened, any contradictions it found, and each time it needed an `.ml`.
+
+## The steps
+
+1. **Ask the questions of the repo as it is,** and record the answers here.
+2. **Cut `flow-spine.md` and `lib/plan/README.md`.** They repeat the most, so they show
+   whether the test for cutting works before it's used everywhere.
+3. **Cut the glossary.**
+4. **Cut the atlas, `layering.md` and the map's README,** except for the atlas's "Limits &
+   absences".
+5. **Cut the other seven library READMEs.**
+6. **Give limits one home,** in the README, data model, atlas and roadmap. This step removes
+   the atlas's "Limits & absences", once what only it says has moved.
+7. **Cut the `.mli` overviews.** If it's too much to read in one sitting, `plan` gets a step
+   of its own.
+8. **Halve `working-process.md`,** and add the rules list to what a sketch covers.
+9. **Ask the questions again,** put back anything that was needed, and cut down the backlog
+   entry.
+
+There's no behaviour to test first. The documentation tests check the inline queries and
+sessions that are left. After each step I search for links to the headings it removed.
+
+The process says standards change only at a retrospective. Step 8 is an exception, since the
+last retrospective asked for it, and Pete agreed to it with this sketch. The slice follows
+the process as it was at the start until it closes, including its review and retrospective.
+The shorter version applies from the next slice.
+
+## Notes for the retrospective
+
+- Should principle 12 use this sketch's test for what to cut?

@@ -8,27 +8,10 @@ sketch is written in `docs/sketches/`.
 Small known problems that get fixed in passing, rather than chosen as
 slices, are in [`rough-edges.md`](rough-edges.md) instead.
 
-## Less to read and keep up to date
-
-Someone new, or a new Claude session, has less to read before they can work, and less of
-it is wrong. This slice mostly deletes:
-
-- **Docs that say what another file does.** The docs are about 22,000 words, and most of
-  the stale passages found in the slice that counted matches were one file describing
-  another. The principles already say "route; don't restate", so cut the places that
-  don't, in the map, the library READMEs and the `.mli` overviews.
-- **`working-process.md`.** It's 2,900 of the 6,800 words of instructions that every
-  session loads. Halve it, keeping the steps and cutting the explanations.
-- **One addition: a sketch lists the rules it adds and removes.** If it only adds, Pete
-  and Claude talk about that before starting.
-
-It comes first, then "Finding plans that are worse than they need to be", then "Comparing
-every plan in one way". No new planner features until those are done. If the last one
-doesn't leave noticeably fewer rules, stop and rethink. Each slice starts in a new
-session, which also tests whether the repo holds everything a session needs.
-
-Raised by Pete in the retrospective of the slice that counted matches, out of concern
-about growing complexity.
+The first two entries come next, in that order, with no new planner features until both are
+done. If the second doesn't leave noticeably fewer rules, stop and rethink. Each slice
+starts in a new session, which also tests whether the repo holds everything a session
+needs.
 
 ## Finding plans that are worse than they need to be
 
