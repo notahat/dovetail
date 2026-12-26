@@ -392,3 +392,17 @@ So far:
 - The first sketch for choosing joins said why it didn't switch while the query runs. I can't find
   that reason in today's repo, so it was probably lost when the sketch was removed. A newcomer
   then proposed the same thing.
+
+## What the retrospective decided
+
+Pete agreed to these:
+
+1. **Don't repeat this experiment,** and drop the two tasks held back. `decisions.md` says so.
+2. **Newcomer checks use a `Plan` subagent,** which `working-process.md` now says.
+3. **Backlog entries say when a solution is unchecked.** The backlog's introduction says so.
+4. **No newcomer design for each planner slice.** It would be another step, on weak evidence.
+5. **"Where Dovetail differs today" in `data-model.md` can change in a step,** because it describes
+   the code.
+6. **Before an experiment, ask what each result would change.** Nobody asked that here, and it
+   might have shown in the sketch that this one wasn't worth its cost. It's in Claude's memory, not
+   the process.

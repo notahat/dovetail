@@ -41,3 +41,8 @@ belongs in that module's `.mli` overview instead.
   yet". There are two exceptions, for readers who'd look elsewhere: the atlas's
   "Operators that do NOT exist", and the ways that the data model says Dovetail
   breaks its ideas.
+- We don't run more experiments on how well the docs guide a newcomer's designs.
+  Six runs cost about two million tokens. They found nearly all the docs and still
+  made mistakes, and nothing they showed would prevent one. Commit `e07c039` has
+  the method and results, in `docs/sketches/newcomers-make-decisions.md`. A real
+  session that goes wrong because of the docs would be a reason to look again.

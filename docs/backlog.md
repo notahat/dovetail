@@ -3,7 +3,9 @@
 Candidate slices, for choosing what to do next. Each entry says what's
 better when it's done, and why it's worth doing. An entry is not a plan:
 it gets its design when it becomes a slice, and leaves this list when its
-sketch is written in `docs/sketches/`.
+sketch is written in `docs/sketches/`. If an entry suggests a solution that
+nobody has checked, it says so, because whoever designs the slice will tend to
+believe it.
 
 Small known problems that get fixed in passing, rather than chosen as
 slices, are in [`rough-edges.md`](rough-edges.md) instead.
