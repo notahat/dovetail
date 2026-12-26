@@ -51,8 +51,10 @@ The counting stops when the best index is found, however many rows the others ma
 **In a subquery, steps 4 and 5 never choose a full read.** `exists` stops at the first match,
 so an index that matches most of the table can still give a row at once. An example is
 `exists(orders | restrict late = 1)` when the late orders come last: 2 lookups through the
-index, against 20,000 rows read in full. With one index it's used without counting, and
-with several the first to run out is. `Join_choice` already treats subqueries like this.
+index, against 20,000 rows read in full. With one index it's used without counting. With
+several it counts as usual, and uses the first if none takes fewer reads than a full read. (The
+sketch had it count on until one ran out. Step 7 dropped that, because `exists` stops early
+whichever is used.) `Join_choice` already treats subqueries like this.
 
 ## Concepts and names
 
@@ -197,6 +199,19 @@ that the best one finds:
 So bet 1 holds for one or two indexes, at up to 40%, though I'd expected about 25%. It fails
 for three, at 56%. Bet 2 holds: a match through an index took 1.7 to 2 times as long as a row
 in a full scan.
+
+## What step 7's timings showed
+
+On 200,000 rows, for a restrict that an index could help, before the slice and now:
+
+- the index finds every row: 168 ms, now 120 ms, in full;
+- it finds 60%: 105 ms, now 118 ms, in full;
+- it finds 40%: 71 ms, now 79 ms, through the index;
+- it finds 10%: 21 ms, now 23 ms, through the index.
+
+So counting adds about 10% when there's one index, which I hadn't timed before. The two ways of
+reading break even nearer 60% than 50% here. The main gain is for joins: with 90% of 20,000
+orders `recent`, joining one user to theirs went from 18,001 lookups to 22.
 
 ## Notes for the retrospective
 

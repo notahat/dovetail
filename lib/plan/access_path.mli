@@ -10,15 +10,21 @@
       limits on the first, as in [id > 100], or both;
     - an index made with [index] can use a literal for its attribute.
 
-    If several could be used, this module picks the one that takes the fewest
-    reads. Only the values in the table can say which that is, so it asks
-    {!Table_summary}, which searches the indexes to find out. So
-    [id > 5 and customer_id = 7] uses an index on [customer_id] if few orders
-    have that customer, and the key's if few have such an [id].
+    This module picks the index that takes the fewest reads, or a full scan if
+    no index takes fewer reads than the table has rows. Only the values in the
+    table can say how many an index takes, so it asks {!Table_summary}, which
+    searches the indexes to find out. So [id > 5 and customer_id = 7] uses an
+    index on [customer_id] if few orders have that customer, and the key's if
+    few have such an [id].
 
-    If only one could be used, it's used without asking. The key's index never
-    reads more than the whole table. One made with [index] can take up to about
-    twice as long as a full scan, if it finds most of the table.
+    The key's index never takes more reads than a full scan. So if it's the only
+    one that could be used, it's used without asking, and it's used rather than
+    a full scan.
+
+    In a subquery, an index is always used rather than a full scan. If none
+    takes fewer reads, that's the key's, or else the one made first. [exists]
+    stops at the first row, which an index finds at once even if it finds most
+    of the table. A full scan might read most of the table before reaching one.
 
     It works on physical plans that read a table in full: a [Full_scan], or a
     [Requalify] over one if the table is renamed. In a renamed table's restrict,
@@ -78,19 +84,23 @@ val use_key_lookup :
     other is left to check. That's correct even when the two disagree. *)
 
 val narrow_scan :
-  find_table:(string -> Table_summary.t option) -> Physical.t -> Physical.t
-(** [narrow_scan ~find_table plan] is [plan] reading only some of its table's
-    rows, through its key or an index, if [plan] is a [Filter] over a
-    replaceable scan that allows it. Any other [plan] is given back as it is.
-    The conjuncts that the narrower scan doesn't use stay in a [Filter] above
-    it.
+  find_table:(string -> Table_summary.t option) ->
+  is_in_subquery:bool ->
+  Physical.t ->
+  Physical.t
+(** [narrow_scan ~find_table ~is_in_subquery plan] is [plan] reading only some
+    of its table's rows, through its key or an index, if [plan] is a [Filter]
+    over a replaceable scan, and an index is worth using. Any other [plan] is
+    given back as it is. [is_in_subquery] is whether [plan] is part of a
+    subquery. The conjuncts that the narrower scan doesn't use stay in a
+    [Filter] above it.
 
     The [Index_scan] this makes uses equalities with literals for the first few
     attributes of an index, in order. If the index can find limits, it then uses
     at most one lower and one upper limit on the next. Of several limits on the
     same side, it uses the first written, even if another is tighter. If several
-    indexes could be used, it uses the one that takes the fewest reads. If two
-    take the same, it uses the key's, or else the one made first.
+    indexes could be used, the overview says how it picks one. If two take the
+    same number of reads, it uses the key's, or else the one made first.
 
     This doesn't make a [Key_lookup], which {!use_key_lookup} does.
 

@@ -180,15 +180,45 @@ let test_uses_the_index_that_takes_the_fewest_reads () =
     (index_scan "branch" (Int64 3L))
     is_after_book_1 (equals "member_id" 4L)
 
-(* Finding which takes the fewest reads takes time, so it mustn't happen when
-   there's nothing to choose between. *)
-let test_does_not_compare_a_single_index () =
-  let find_fewest_reads ~limit:_ _candidates =
-    Alcotest.fail "compared the indexes"
-  in
-  check_restrict ~find_fewest_reads "one index"
+(* Finds that the first candidate takes [reads] reads, and any others more. *)
+let first_takes reads ~limit candidates =
+  if reads <= limit then List.nth_opt candidates 0 else None
+
+(* [loans] has 100 rows. *)
+let test_reads_in_full_unless_an_index_takes_fewer_reads () =
+  check_restrict ~find_fewest_reads:(first_takes 99) "fewer"
     [ equals "branch" 3L ]
     (index_scan "branch" (Int64 3L));
+  check_restrict ~find_fewest_reads:(first_takes 100) "as many"
+    [ equals "branch" 3L ]
+    (filter (Full_scan { table_name = "loans" }) (equals "branch" 3L))
+
+let test_uses_the_key's_index_rather_than_reading_in_full () =
+  check_restrict ~find_fewest_reads:(first_takes 100) "nothing takes fewer"
+    [ equals "branch" 3L; is_after_book_1 ]
+    (filter (key_index_scan after_book_1) (equals "branch" 3L))
+
+let test_a_subquery_never_reads_in_full_instead_of_an_index () =
+  let check description conjuncts expected_plan =
+    let subquery = restrict (scan "loans") conjuncts in
+    Alcotest.check physical_testable description
+      (filter
+         (Full_scan { table_name = "members" })
+         (Exists { plan = expected_plan; runs = Once }))
+      (translate ~find_fewest_reads:(first_takes 200)
+         (restrict (scan "members") [ Exists subquery ]))
+  in
+  check "one index" [ equals "branch" 3L ] (index_scan "branch" (Int64 3L));
+  check "the first of two indexes"
+    [ equals "branch" 3L; equals "member_id" 4L ]
+    (filter (index_scan "member_id" (Int64 4L)) (equals "branch" 3L))
+
+(* Finding which takes the fewest reads takes time, so it mustn't happen when
+   there's nothing to choose between. *)
+let test_does_not_search_when_there_is_no_choice () =
+  let find_fewest_reads ~limit:_ _candidates =
+    Alcotest.fail "searched the indexes"
+  in
   check_restrict ~find_fewest_reads "the key's index" [ is_after_book_1 ]
     (key_index_scan after_book_1);
   check_restrict ~find_fewest_reads "whole key"
@@ -284,8 +314,15 @@ let () =
             test_other_conditions_stay_in_a_filter;
           Alcotest.test_case "uses the index that takes the fewest reads" `Quick
             test_uses_the_index_that_takes_the_fewest_reads;
-          Alcotest.test_case "doesn't compare a single index" `Quick
-            test_does_not_compare_a_single_index;
+          Alcotest.test_case "reads in full unless an index takes fewer reads"
+            `Quick test_reads_in_full_unless_an_index_takes_fewer_reads;
+          Alcotest.test_case "uses the key's index rather than reading in full"
+            `Quick test_uses_the_key's_index_rather_than_reading_in_full;
+          Alcotest.test_case
+            "a subquery never reads in full instead of an index" `Quick
+            test_a_subquery_never_reads_in_full_instead_of_an_index;
+          Alcotest.test_case "doesn't search when there is no choice" `Quick
+            test_does_not_search_when_there_is_no_choice;
           Alcotest.test_case
             "compares the key's index first and then the oldest" `Quick
             test_compares_the_key's_index_first_and_then_the_oldest;

@@ -152,7 +152,8 @@ let with_loans body =
   List.iter (run_command environment)
     [
       "{id, member, note}[(1, \"ada\", \"late\"), (2, \"bob\", none), (3, \
-       \"ada\", none), (4, \"cyd\", \"lost\")] key {id} | create loans";
+       \"ada\", none), (4, \"cyd\", \"lost\"), (5, \"dan\", \"torn\"), (6, \
+       \"eve\", \"kept\")] key {id} | create loans";
       "index loans, on: member";
       "index loans, on: note";
     ];
@@ -179,12 +180,28 @@ let test_a_restrict_uses_the_index_that_takes_the_fewest_reads () =
   check_plan environment "loans | restrict id < 2 and member = \"ada\""
     [ "Index_scan(loans, key id<2)"; "rows scanned: 1, key lookups: 0," ]
 
+(* Reading the three open loans through the index takes more reads than reading
+   all four, but the first of them is enough for [exists]. *)
+let test_an_index_that_finds_most_rows_is_only_used_in_a_subquery () =
+  with_temp_directory @@ fun directory ->
+  with_environment directory @@ fun environment ->
+  List.iter (run_command environment)
+    [
+      "{id, open}[(1, false), (2, true), (3, true), (4, true)] key {id} | \
+       create loans";
+      "index loans, on: open";
+    ];
+  check_plan environment "loans | restrict open = true"
+    [ "Full_scan(loans)"; "rows scanned: 4, key lookups: 0," ];
+  check_plan environment "exists(loans | restrict open = true)"
+    [ "Index_scan(loans, index open=true)"; "rows scanned: 0, key lookups: 1," ]
+
 let test_a_new_row_is_found_through_the_index () =
   with_loans @@ fun environment ->
   run_command environment
-    "{id: 5, member: \"ada\", note: \"new\"} | insert into: loans";
+    "{id: 7, member: \"ada\", note: \"new\"} | insert into: loans";
   check_plan environment "loans | restrict member = \"ada\""
-    [ "(5, \"ada\", \"new\")"; "key lookups: 3," ]
+    [ "(7, \"ada\", \"new\")"; "key lookups: 3," ]
 
 let test_sql_uses_the_index () =
   with_loans @@ fun environment ->
@@ -237,6 +254,9 @@ let () =
           Alcotest.test_case
             "a restrict uses the index that takes the fewest reads" `Quick
             test_a_restrict_uses_the_index_that_takes_the_fewest_reads;
+          Alcotest.test_case
+            "an index that finds most rows is only used in a subquery" `Quick
+            test_an_index_that_finds_most_rows_is_only_used_in_a_subquery;
           Alcotest.test_case "a new row is found through the index" `Quick
             test_a_new_row_is_found_through_the_index;
           Alcotest.test_case "SQL uses the index" `Quick test_sql_uses_the_index;

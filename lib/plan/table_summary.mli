@@ -12,7 +12,7 @@ open Dovetail_core
 type t = {
   declaration : Table_declaration.t;
   row_count : int Lazy.t;
-      (** Counted only if it's needed, since only choosing between joins needs
+      (** Counted only if it's needed, since many queries are planned without
           it. *)
   find_fewest_reads :
     limit:int ->

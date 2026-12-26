@@ -48,8 +48,8 @@ let translate_join ~translate_predicate { find_table; is_in_subquery } ~left
       in
       Nested_loop_join
         {
-          left = Access_path.narrow_scan ~find_table left;
-          right = Access_path.narrow_scan ~find_table right;
+          left = Access_path.narrow_scan ~find_table ~is_in_subquery left;
+          right = Access_path.narrow_scan ~find_table ~is_in_subquery right;
           predicate = translate_predicate ~row_kind:joined_row_kind predicate;
         }
 
@@ -85,6 +85,7 @@ let expand_projection ~find_table input entries : Projection.t =
 (* [plan] translated, as a whole query or as part of one. *)
 let rec translate_plan context (plan : Logical.t) : Physical.t =
   Access_path.narrow_scan ~find_table:context.find_table
+    ~is_in_subquery:context.is_in_subquery
     (translate_without_narrowing context plan)
 
 (* [plan] translated, but if it's a restrict that could read only part of a

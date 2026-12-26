@@ -13,10 +13,10 @@ type side = {
   kind : Relation.kind Lazy.t;
 }
 
-let make_side ~find_table plan =
+let make_side ~find_table ~is_in_subquery plan =
   {
     plan;
-    narrowed = Access_path.narrow_scan ~find_table plan;
+    narrowed = Access_path.narrow_scan ~find_table ~is_in_subquery plan;
     kind = lazy (Physical.relation_kind_of ~find_table plan);
   }
 
@@ -212,8 +212,8 @@ let choose_fewer_rows_read ~find_table first second =
 
 let choose ~find_table ~is_in_subquery ~left ~right predicate =
   let conjuncts = Expression.flatten_conjunction predicate in
-  let left = make_side ~find_table left in
-  let right = make_side ~find_table right in
+  let left = make_side ~find_table ~is_in_subquery left in
+  let right = make_side ~find_table ~is_in_subquery right in
   let try_join_equality = try_join_equality ~left ~right in
   let find_lookup_joins = find_lookup_joins ~find_table ~try_join_equality in
   let lookup_joins =

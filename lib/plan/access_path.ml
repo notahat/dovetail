@@ -161,10 +161,10 @@ let use_key_lookup ~find_table input predicate =
   List.find_map try_index scan.indexes
 
 (* Which of [scan]'s indexes to read it through, with the range of rows that
-   [predicate] asks that index to find. Returns [None] if [predicate] says
-   nothing that an index could use. *)
-let choose_index ~find_table scan predicate =
-  let* ({ find_fewest_reads; _ } : Table_summary.t) =
+   [predicate] asks that index to find. Returns [None] if it should be read in
+   full. This module's overview says how it chooses. *)
+let choose_index ~find_table ~is_in_subquery scan predicate =
+  let* ({ row_count; find_fewest_reads; _ } : Table_summary.t) =
     find_table scan.table_name
   in
   let make_candidate index =
@@ -172,26 +172,32 @@ let choose_index ~find_table scan predicate =
     if Attribute_range.attribute_names range = [] then None
     else Some (index, range)
   in
+  let is_never_worse_than_full_scan (index, _range) =
+    is_in_subquery || Index.holds_rows index
+  in
   match List.filter_map make_candidate scan.indexes with
   | [] -> None
-  | [ candidate ] -> Some candidate
-  | candidates -> find_fewest_reads ~limit:max_int candidates
+  | [ candidate ] when is_never_worse_than_full_scan candidate -> Some candidate
+  | candidates -> (
+      match find_fewest_reads ~limit:(Lazy.force row_count - 1) candidates with
+      | Some candidate -> Some candidate
+      | None -> List.find_opt is_never_worse_than_full_scan candidates)
 
 (* A way to read only some of the rows of the scan [input], with the conjuncts of
-   [predicate] that are left to check, or [None] if it has to be read in full. *)
-let find_narrower_scan ~find_table input predicate =
+   [predicate] that are left to check, or [None] if it should be read in full. *)
+let find_narrower_scan ~find_table ~is_in_subquery input predicate =
   let* scan = replaceable_scan ~find_table input in
-  let* index, range = choose_index ~find_table scan predicate in
+  let* index, range = choose_index ~find_table ~is_in_subquery scan predicate in
   let _range, residual_conjuncts = find_index_range scan index predicate in
   Some
     ( requalify ~new_qualifier:scan.new_qualifier
         (Index_scan { table_name = scan.table_name; index; range }),
       residual_conjuncts )
 
-let narrow_scan ~find_table (plan : Physical.t) : Physical.t =
+let narrow_scan ~find_table ~is_in_subquery (plan : Physical.t) : Physical.t =
   match plan with
   | Filter { input; predicate } -> (
-      match find_narrower_scan ~find_table input predicate with
+      match find_narrower_scan ~find_table ~is_in_subquery input predicate with
       | None -> plan
       | Some (scan, residual_conjuncts) -> (
           match Expression.build_conjunction residual_conjuncts with
