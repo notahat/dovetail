@@ -124,13 +124,15 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   optional. A key can take up at most 511 bytes when stored, which matters only
   for long strings.
 - **A table can generate only one attribute's values,** and it must be a `uuid`.
-- **Only the key and simple indexes make a query fast.** A key of several
-  attributes helps only from the first one on: with a key `{book_id, member_id}`,
-  `book_id = 1` is fast, but `member_id = 1` reads the whole table. An index you
-  make is on one attribute, and isn't used for a range of values. In a join, it's
-  used only to match another table's whole key. There's no way to list a table's
-  indexes, or to remove one without dropping the table. The
-  [tutorial](docs/tutorial.md) shows how to make one, and when it's used.
+- **Only the key and simple indexes make a query fast.** Giving the key a value
+  or a range of values, as in `id = 1` or `id > 100`, reads only the rows it
+  needs. A key of several attributes helps only from the first one on: with a
+  key `{book_id, member_id}`, `book_id = 1` is fast, but `member_id = 1` reads
+  the whole table. An index you make is on one attribute, and isn't used for a
+  range of values. In a join, it's used only to match another table's whole
+  key. There's no way to list a table's indexes, or to remove one without
+  dropping the table. The [tutorial](docs/tutorial.md) shows how to make one,
+  and when it's used.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

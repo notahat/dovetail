@@ -83,6 +83,9 @@ Scalars, rows and relations each pair a `kind`, the static shape, with a `value`
 - `Cross_product` runs in `eval_nested_loop_join.ml`;
 - `Relation_type_literal` and `Row_type_literal` run in `eval.ml`.
 
+The helpers that evaluators share are listed in
+[`lib/execution/README.md`](../../lib/execution/README.md).
+
 | Concept | Symbol (file) |
 |---|---|
 | Evaluating an expression, including subqueries | `Eval_expression` (`execution/eval_expression.mli`) |

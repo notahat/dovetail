@@ -249,6 +249,44 @@ four map docs, where the first run found two in `flow-spine.md`.
 "Each piece of knowledge lives in one place" in the backlog is now "Choosing what each session
 loads", which is the part this slice didn't do.
 
+## What the review found
+
+I checked each finding against the code, and confirmed them all. Pete agreed to the
+dispositions.
+
+1. **Fix now.** No doc for users says that a range of a key is fast, as in `id > 100`. Step 6
+   cut it from the README on the grounds that the tutorial covered it, and it doesn't. The
+   README should say it again in a clause.
+2. **Fix now.** Rewriting `translate.mli` in step 7 added an `open Dovetail_core` that nothing
+   uses. Step 7's report said that only comments changed, which was wrong.
+3. **Fix now.** Halving `working-process.md` dropped rules as well as reasons. Put back, in a
+   clause each:
+   - a sketch with more than a handful of new concepts or decisions is two slices;
+   - Claude still reports decisions made inside an `.ml`;
+   - the reviewing subagent asks the newcomer's questions;
+   - a finding that recurs becomes a check where it can;
+   - a backlog entry says why it's there.
+4. **No change.** The other rules that were dropped or loosened there: the prompts for Pete's
+   design review and for reviewing a step's code, the list of steps that need no failing test,
+   and saying that `compare_work` checks rows, which it does anyway.
+5. **Fix now.** "Keeping these current" says to update a library's README when its dependencies
+   change, but the READMEs no longer list them. The atlas should also say that
+   `lib/execution/README.md` lists the helpers it leaves out.
+6. **Fix now.** The map says `compare_work` compares work, and leaves out that it fails if any
+   query gives different rows.
+7. **Fix now.** `physical.mli` and `logical.mli` still say that `Type_of` or a type literal is
+   only at a plan's root. A `create` can take either, as in `users | type | create t2`. That's
+   older than the slice, but it's the mistake that step 7 half fixed.
+8. **Retrospective.** Pete's answer to what's weakest: we want different sessions to pick up
+   the right context, but have no clear way of knowing what to add, cut or keep, and there may
+   be no great way as the codebase grows. Reading a few files doesn't put anyone, agent or
+   human, in a position to make good decisions. Claude's suggestions to settle there:
+   - rely more on having fewer rules, on tests and tools that catch mistakes, and on Pete's
+     review of the sketch, and expect less of the docs;
+   - add to the docs only when a session went wrong for lack of something that no test could
+     have caught;
+   - in the next slice, note what the session lacked, and what it read that didn't help.
+
 ## Notes for the retrospective
 
 - Should principle 12 use this sketch's test for what to cut?
@@ -257,3 +295,8 @@ loads", which is the part this slice didn't do.
 - The order of parameters that every operator's `evaluate` takes is a rule, but it's in
   `lib/execution/README.md`. Should it be in the conventions?
 - `Logical` and `Physical` describe many operators in nearly the same words.
+- Step 7's report said that only comments changed. The check was which files changed, and not
+  which lines, so it missed an `open`.
+- Step 6 cut a fact because "the tutorial explains it", without looking for that fact there.
+- Halving `working-process.md` was described as cutting reasons, but it cut rules too. Comparing
+  the two versions rule by rule, as the reviewer did, would have shown that.

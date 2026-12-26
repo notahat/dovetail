@@ -10,8 +10,6 @@
     The rewrites only match particular shapes. {!Simplify} runs first, so that
     more of the plan has them. *)
 
-open Dovetail_core
-
 val translate :
   find_table:(string -> Table_summary.t option) -> Logical.t -> Physical.t
 (** [translate ~find_table plan] is a physical plan that gives the same result

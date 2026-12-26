@@ -79,11 +79,11 @@ type t =
       (** [Type_of { input }] yields [input]'s type rather than its value: a
           scalar kind for an [Expression], a row kind for a row literal
           (possibly requalified), and a relation kind for anything else. {!Eval}
-          works the kind out statically, without opening any cursors. The node
-          sits at a plan's root only. [Lower] rejects a [type] whose input is
-          already a type: another [type], a row type literal or a relation type
-          literal. {!required_access} recurses into [input], so a [Type_of] over
-          a read-only sub-plan stays read-only. *)
+          works the kind out statically, without opening any cursors. It's a
+          whole query, or the source of a [Create_table]. [Lower] rejects a
+          [type] whose input is already a type: another [type], a row type
+          literal or a relation type literal. {!required_access} recurses into
+          [input], so a [Type_of] over a read-only sub-plan stays read-only. *)
   | Expression of t Expression.t
       (** [Expression expression] is a whole query that is an expression, such
           as [1], [1 = 1] or [only(r)], yielding the expression's value.

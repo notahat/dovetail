@@ -30,7 +30,8 @@ need.
 - `bin/` holds the executable.
 - `test/` mirrors `lib/`. It also has `test/helpers/`, for what tests share,
   `test/integration/`, for end-to-end tests, and `test/compare_work/`, a
-  program to run by hand that compares the work two versions of Dovetail do.
+  program to run by hand that checks two versions of Dovetail give the same
+  rows, and compares the work they do.
 - `docs/` holds the tutorial, this map, the standards, the backlog and, in
   `docs/sketches/`, the design of the slice in progress.
 
@@ -55,8 +56,10 @@ need one, but these do:
 | When you… | Update |
 |---|---|
 | Change the stages a query goes through, or their order | `flow-spine.md` |
-| Add, rename, move or remove a module or a type | `atlas.md`, and the library's `README.md` |
+| Add, rename, move or remove a module | the library's `README.md`, and `atlas.md` unless it's a helper within the library |
+| Add, rename, move or remove a type that's in the atlas | `atlas.md` |
 | Add a relational operator | `atlas.md`, whose "Operators that do NOT exist" may now be wrong |
-| Change what a library is for, or what it depends on | `layering.md`, and the library's `README.md` |
+| Change what a library depends on | `layering.md` |
+| Change what a library is for | the library's `README.md` |
 | Add a term that's easily confused with another | `glossary.md` |
 | Add, move or remove one of these docs | this page |

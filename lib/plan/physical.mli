@@ -169,9 +169,9 @@ type t =
           {!Eval} uses [kind] directly. *)
   | Relation_type_literal of Relation.kind
       (** [Relation_type_literal kind] yields [kind] itself, as a
-          {!Term.Relation_kind}, with no storage or cursors. Sits at a plan's
-          root only; {!relation_kind_of} has no relation kind to give for it,
-          since its result is a type. *)
+          {!Term.Relation_kind}, with no storage or cursors. It's a whole query,
+          or the source of a [Create_table]. {!relation_kind_of} has no relation
+          kind to give for it, since its result is a type. *)
   | Row_literal of {
       attribute_values : (Row.attribute_reference * Scalar.value) list;
     }
@@ -188,8 +188,7 @@ type t =
           corresponding {!Row.kind} directly. *)
   | Row_type_literal of Row.kind
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
-          {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's
-          root only. *)
+          {!Term.Row_kind}. It's always a whole query. *)
   | Tables
       (** [Tables] yields a one-attribute [(name: string)] relation listing
           every table in the database, in byte order of their names.
@@ -200,7 +199,7 @@ type t =
           scalar kind for an [Expression], a row kind for a row literal
           (possibly requalified), and otherwise the relation kind
           {!relation_kind_of} gives. {!Eval} works the kind out without opening
-          any cursors. The node sits at the root of a plan only;
+          any cursors. It's a whole query, or the source of a [Create_table].
           {!relation_kind_of} must not be called on a [Type_of] directly, since
           the operator's evaluation result is a kind, not a relation. *)
   | Requalify of { input : t; qualifier : string }

@@ -12,16 +12,18 @@ A design change interrupts it at any point.
 - A **slice** is one coherent change, such as a user-visible capability built
   through every layer it needs. You can say in one sentence, without "and",
   what's better when it's done, and Pete can approve its design in one sitting.
-  It takes a session or two, and ends in a state worth pushing. Purely
-  mechanical work is a step in another slice.
+  More than a handful of new concepts or decisions makes it two slices. It
+  takes a session or two, and ends in a state worth pushing. Purely mechanical
+  work is a step in another slice.
 - A **step** is one commit in a slice, with tests passing. It's small enough
   for Pete to read in one short sitting. One that touches several layers can
   usually be split by layer.
 - **Agreed design** is everything in the sketch, and anything else visible
   outside a module: what its `.mli` exports, dependencies between libraries,
-  what users see, the stored format, and the vocabulary a reader must learn. Pete agrees to it before code depends on it. Decisions
-  inside the `.ml` are Claude's to make, and Pete judges them in review. When
-  it's unclear, treat a decision as agreed design.
+  what users see, the stored format, and the vocabulary a reader must learn.
+  Pete agrees to it before code depends on it. Decisions inside the `.ml` are
+  Claude's to make and report, and Pete judges them in review. When it's
+  unclear, treat a decision as agreed design.
 - A **rule** is something a person has to remember to predict what Dovetail
   does, or to work on it: a condition in how a plan is chosen, an exception in
   the language, a convention, or a step in this process.
@@ -134,11 +136,11 @@ remaining steps.
 After the last step:
 
 1. **A subagent reviews what changed**, for two things: can a new reader follow
-   it from the docs and `.mli` files alone, and does it keep to
-   `codebase-principles.md` and `conventions.md`? It's given the slice's diff
-   and the areas it touched, the principles, and `decisions.md`. It isn't given
-   Claude's view of the code, because a reviewer told where the weak spots are
-   tends to agree.
+   it from the docs and `.mli` files alone, asking the newcomer's questions in
+   `codebase-principles.md`, and does it keep to `codebase-principles.md` and
+   `conventions.md`? It's given the slice's diff and the areas it touched, the
+   principles, and `decisions.md`. It isn't given Claude's view of the code,
+   because a reviewer told where the weak spots are tends to agree.
 2. **Claude runs a behaviour pass** if users see a change: every new error and
    edge case, in the binary.
 3. **Claude checks each finding against the code**, and says which it
@@ -153,7 +155,7 @@ After the last step:
    disposition for each, and Pete goes through the list once:
    - **Fix now**: a small step in this slice.
    - **Retrospective**: a lesson or decision about how we work.
-   - **Backlog**: too big for this slice.
+   - **Backlog**: too big for this slice. The entry says why it's worth doing.
    - **Rough edge**: real, but older than this slice.
    - **No change**, with the reason.
 
@@ -171,9 +173,9 @@ Expect this to produce as much work as a step or two.
    - Which principles did the slice strain, or show to be unclear or wrong?
    - What in this process helped, and what got in the way?
 
-   Prefer a test or compiler check to a rule in prose, which drifts. Remove a
-   rule that isn't preventing anything. Record a decision that later reviews
-   might reopen in `decisions.md`.
+   A finding that recurs becomes a test or compiler check where it can, because
+   a rule in prose drifts. Remove a rule that isn't preventing anything. Record
+   a decision that later reviews might reopen in `decisions.md`.
 2. **Check every finding landed**: in a commit, a doc, the backlog or
    `docs/rough-edges.md`.
 3. **Remove the sketch**, once its reasoning is in the homes above.
