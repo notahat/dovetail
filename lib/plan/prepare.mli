@@ -11,16 +11,15 @@ open Dovetail_core
 
 val prepare :
   schema:Schema.t ->
-  find_row_count:(string -> int option) ->
+  find_table:(string -> Table_summary.t option) ->
   Logical.t ->
   (Physical.t, Typecheck.error list) result
-(** [prepare ~schema ~find_row_count logical] typechecks [logical] against
-    [schema], then simplifies and translates it. [schema] must be a snapshot
-    taken in the transaction the physical plan will run in, and [find_row_count]
-    must give how many rows each of its tables has in that transaction, or this
-    raises [Invalid_argument]. The schema doesn't hold the counts, because it
-    describes the database's shape and not its contents. Returns the typecheck
-    errors, in the order {!Typecheck.typecheck} gives them, when [logical]
-    doesn't typecheck. Translate's [Invalid_argument] can't happen here, since
-    [schema] has every table that a plan names once it has typechecked against
-    it. *)
+(** [prepare ~schema ~find_table logical] typechecks [logical] against [schema],
+    then simplifies and translates it. [schema] must be a snapshot taken in the
+    transaction the physical plan will run in, and [find_table] must find each
+    of its tables as it is in that transaction. [schema] can't give the
+    summaries itself, because it describes the database's shape and not its
+    contents. Returns the typecheck errors, in the order {!Typecheck.typecheck}
+    gives them, when [logical] doesn't typecheck. Translate's [Invalid_argument]
+    can't happen here, since [find_table] knows every table that a plan names
+    once it has typechecked against [schema]. *)

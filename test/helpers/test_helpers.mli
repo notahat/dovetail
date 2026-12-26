@@ -234,10 +234,6 @@ val find_no_table : string -> Plan.Table_summary.t option
     a subquery with outer references or a join whose condition equates two
     attributes. *)
 
-val find_equal_row_count : string -> int option
-(** A row count lookup that gives every table the same number of rows, whatever
-    its name. Use in tests that aren't about how many rows a table has. *)
-
 val find_table_with_kind :
   (string -> Relation.kind option) -> string -> Plan.Table_summary.t option
 (** [find_table_with_kind find_table_kind] is a table lookup that gives plain
@@ -250,9 +246,8 @@ val find_stored_table :
   [> `Read ] Storage.Engine.transaction ->
   string ->
   Plan.Table_summary.t option
-(** [find_stored_table environment transaction] is a table lookup that reads the
-    tables in [environment], so that [Translate] sees the real fixture tables.
-*)
+(** [find_stored_table environment transaction] is a table lookup for the tables
+    in [environment] now, so that [Translate] sees the real fixture tables. *)
 
 val with_query_result : string -> (Row.value list -> 'a) -> 'a
 (** [with_query_result query check_rows] runs [query] through the full parse /

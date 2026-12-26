@@ -78,9 +78,13 @@ with several the first to run out is. `Join_choice` already treats subqueries li
 
 - **Storage** finds which range needs the fewest reads. That's a fact about what it holds.
 - **`Access_path`** decides what to compare, the limit, and what to do with the answer.
-- **Planning still can't see storage.** `Prepare.prepare` is handed the function, as it is
-  for row counts. The REPL, `Eval_type_of` and the test helpers make table summaries too,
-  so each supplies it. A made-up summary in a test uses a default that picks the first.
+- **Planning still can't see storage.** `Prepare.prepare` is handed `find_table`, the function
+  that finds a table's summary. `Stored_table_summary` in `execution` makes summaries from
+  storage, for the REPL, `Eval_type_of` and the test helpers. A made-up summary in a test
+  uses a default that picks the first candidate.
+
+  This changed in step 5. `Prepare` was going to take a second function, beside the one for
+  row counts, and the three callers would each have had their own code to supply it.
 - **`Access_path.narrow_scan`** gets `~is_in_subquery`, which `Join_choice` and `Translate`
   already know.
 
@@ -168,7 +172,8 @@ every row is wanted, and the rule for subqueries protects them when it isn't.
    several times, which would count it several times. Nothing changes in what it does.
 3. **Move `reads_per_match` to `Index`,** and rename `Row_estimate`'s `count_matches`.
 4. **Find the range with the fewest reads in storage,** with timings for bets 1 and 2.
-5. **Hand that to planning,** through `Prepare` and `Table_summary`. Nothing uses it yet.
+5. **Hand that to planning.** First make stored tables' summaries in one place, then add
+   `find_fewest_reads` to them. Nothing uses it yet.
 6. **Choose between a table's indexes with it.** The full read isn't a candidate yet, so
    subqueries need nothing special.
 7. **Read in full when that needs fewer reads,** except in a subquery.

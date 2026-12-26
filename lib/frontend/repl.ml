@@ -77,10 +77,10 @@ let prepare_in session transaction logical_plan =
   if surface = `Sql then
     Surface_sql.Optional_column_check.check ~schema logical_plan;
   let physical_plan =
-    let find_row_count table_name =
-      Storage.Table.find_row_count environment transaction ~table_name
+    let find_table =
+      Execution.Stored_table_summary.find ~schema environment transaction
     in
-    match Plan.Prepare.prepare ~schema ~find_row_count logical_plan with
+    match Plan.Prepare.prepare ~schema ~find_table logical_plan with
     | Ok plan -> plan
     | Error errors -> raise (Typecheck_failed errors)
   in

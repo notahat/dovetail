@@ -30,6 +30,8 @@ the database and through each operator.
   values as it reads them.
 - **`Table_access`** and **`Row_writer`**: reading and writing a table's rows
   through `storage`.
+- **`Stored_table_summary`**: tells planning about the tables in storage, which
+  it can't see.
 - **`Uuid_generator`**: makes the UUIDs a table generates for new rows, from
   the clock and random numbers.
 - **`Eval_context`** and **`Work_counts`**: the state shared by one run of a

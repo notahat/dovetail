@@ -133,7 +133,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with id = 1 already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
 | A key's index, which holds the rows in key order: the LMDB key is the encoded key | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
-| How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t` |
+| How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t`, from `Stored_table_summary.find` (`execution/stored_table_summary.mli`) |
 | Reading only some rows, through an index | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at for the key's index, and `Index_codec.encode_range` for the others |
 | An index entry's bytes, and the range of entries for a value | `Index_codec` (`storage/index_codec.mli`) |
 | Making an index | `Table.create_index`; `Table.insert` keeps it up to date. RA's `index` makes one, through `Create_index`; `Index_scan` and a `Lookup_join` by index read through one |
