@@ -189,6 +189,42 @@ last retrospective asked for it, and Pete agreed to it with this sketch. The sli
 the process as it was at the start until it closes, including its review and retrospective.
 The shorter version applies from the next slice.
 
+## What step 1 found
+
+The subagent had a copy of the repo without this sketch. It was told to start at
+`docs/map/README.md`, use only the copy, not run anything or read the git history, open an
+`.ml` only if the docs and `.mli` files didn't answer, and predict where each answer was
+before looking. Step 9 uses the same brief.
+
+It answered all six questions, and needed an `.ml` only for the last:
+
+1. **Text to rows:** from `flow-spine.md`, checked in `repl.mli` and `prepare.mli`.
+2. **Joins through an index:** from `join_choice.mli` and `key_origin.mli`. It noted that the
+   summaries in the atlas, glossary and roadmap leave out a condition: no two outer rows can
+   have the same key.
+3. **Repeated keys:** `Table.insert`, worded by `Row_writer`, or `Relation_literal_check` for
+   a literal with a key. It opened eleven files for this, the most of any question.
+4. **Sorting, and removing an index:** neither, from the atlas's missing operators and its
+   "Limits & absences".
+5. **Planning and storage:** from `layering.md`, `table_summary.mli` and
+   `stored_table_summary.mli`.
+6. **Adding an operator or a scalar type:** from `layering.md` and `scalar.mli`. It searched
+   the `.ml` files to see what the compiler wouldn't point out.
+
+It found these problems, which I've confirmed. The steps that cut those files fix them:
+
+- **Step 2.** `flow-spine.md` says a result is in practice always a relation, but it can be a
+  scalar, a row or a type. It also says `Table_access` wraps `create` and `insert`, but it
+  wraps the reads.
+- **Step 4.** `layering.md`'s list of what the compiler won't find leaves out reading a new
+  scalar type's literals, in both parsers.
+- **Steps 5 and 7.** The storage README, `table.mli` and `table_declaration.mli` say any change
+  to a stored type needs a new format version. `scalar.mli` and `format_version.mli` allow
+  for changes that leave stored data readable.
+- **Step 7.** The SQL `lower.mli` says a join becomes a key lookup or a hash join, where it
+  means a lookup join. `logical.mli` and `physical.mli` say a row literal is only at a plan's
+  root, but it can be the source of an insert.
+
 ## Notes for the retrospective
 
 - Should principle 12 use this sketch's test for what to cut?
