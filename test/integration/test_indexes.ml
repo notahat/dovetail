@@ -81,7 +81,7 @@ let random_conditions table_name =
 
 let random_query () =
   let orders = "orders | restrict " ^ random_conditions "orders" in
-  match Random.int 5 with
+  match Random.int 6 with
   | 0 -> orders
   | 1 -> "customers | restrict " ^ random_conditions "customers"
   | 2 ->
@@ -89,6 +89,11 @@ let random_query () =
         "%s | join customers, on: customer_id = customers.id and %s" orders
         (random_condition "customers")
   | 3 ->
+      Printf.sprintf
+        "customers | restrict %s | join (%s), on: customers.id = customer_id"
+        (random_conditions "customers")
+        (pick [ "orders"; "orders | restrict status <> 2"; orders ])
+  | 4 ->
       Printf.sprintf
         "customers | restrict exists(%s and orders.customer_id = customers.id)"
         orders
@@ -120,12 +125,16 @@ let test_queries_give_the_same_rows_with_indexes () =
         (result_lines environment query))
     queries results_before;
   (* The test would pass for the wrong reason if no query used an index. *)
-  let uses_an_index query =
-    contains_substring (run ~show_physical:true environment query) "Index_scan"
+  let plans = List.map (run ~show_physical:true environment) queries in
+  let count_plans_with text =
+    List.length (List.filter (fun plan -> contains_substring plan text) plans)
   in
   Alcotest.(check bool)
-    "many queries use an index" true
-    (List.length (List.filter uses_an_index queries) > 200)
+    "many scans use an index" true
+    (count_plans_with "Index_scan" > 150);
+  Alcotest.(check bool)
+    "many joins use an index" true
+    (count_plans_with "Lookup_join(inner=orders, index" > 50)
 
 let check_plan ?surface environment query expected =
   let output = run ~show_physical:true ?surface environment query in
@@ -167,6 +176,39 @@ let test_sql_uses_the_index () =
     "SELECT id FROM loans WHERE member = 'ada'"
     [ "Index_scan(loans, member=\"ada\")"; "key lookups: 2," ]
 
+(* One lookup finds ada, one searches the index, and two find ada's loans. *)
+let test_a_join_reads_only_the_rows_that_match () =
+  with_loans @@ fun environment ->
+  run_command environment
+    "{name}[(\"ada\"), (\"bob\"), (\"cyd\")] key {name} | create members";
+  let expected =
+    [
+      "Lookup_join(inner=loans, index member=";
+      "rows scanned: 0, key lookups: 4,";
+    ]
+  in
+  check_plan environment
+    "members | restrict name = \"ada\" | join loans, on: name = member" expected;
+  check_plan ~surface:`Sql environment
+    "SELECT id FROM members JOIN loans ON name = member WHERE name = 'ada'"
+    expected
+
+(* Both sides have a condition. The index on [note] finds the one loan that could
+   match, so the join mustn't look up every member's loans instead. *)
+let test_a_join_reads_a_few_rows_found_by_another_index () =
+  with_loans @@ fun environment ->
+  run_command environment
+    "{name, active}[(\"ada\", true), (\"bob\", true), (\"cyd\", true)] key \
+     {name} | create members";
+  check_plan environment
+    "members | restrict active = true | join (loans | restrict note = \
+     \"lost\"), on: name = member"
+    [
+      "Lookup_join(inner=members, key name=member";
+      "Index_scan(loans, note=\"lost\")";
+      "rows scanned: 0, key lookups: 2,";
+    ]
+
 let () =
   Alcotest.run "indexes"
     [
@@ -179,5 +221,9 @@ let () =
           Alcotest.test_case "a new row is found through the index" `Quick
             test_a_new_row_is_found_through_the_index;
           Alcotest.test_case "SQL uses the index" `Quick test_sql_uses_the_index;
+          Alcotest.test_case "a join reads only the rows that match" `Quick
+            test_a_join_reads_only_the_rows_that_match;
+          Alcotest.test_case "a join reads a few rows found by another index"
+            `Quick test_a_join_reads_a_few_rows_found_by_another_index;
         ] );
     ]

@@ -45,6 +45,18 @@ That's what keeps a wrong choice cheap. Unless the outer side repeats its users,
 is found twice, so the worst case is finding every order once, at about twice the time of
 a hash join. Without the rule, many rows could look up the same orders again and again.
 
+**Only in a table that would otherwise be read in full.** If a condition on `orders` lets
+its key or an index narrow it, the join doesn't use an index on `orders`. This was added
+in step 7. The paragraph above compares with a hash join that reads all of `orders`, but
+`orders | restrict batch = 77` could be reading 10 rows through another index. The planner
+can't tell, and replacing that took one query from 20 reads to 109,000. It's the rule
+scans already have: an index only ever replaces a full scan.
+
+What it gives up is a join where the condition's index finds most of the table, as in
+`orders | restrict status = 1` when nearly every order matches. That reads as much as it
+did before this slice. Counting the matches in the index while planning would fix it, and
+is in the backlog.
+
 **When to use one.** The planner compares how many rows each join is likely to read, as
 it does now. Two things are new:
 
@@ -116,6 +128,8 @@ and `execution` READMEs.
 
 1. **The average is a good enough guess.** It's wrong when a few users have most of the
    orders. The cost is limited to about twice the time of a hash join.
+   *Turned out wrong in step 7*: the plan being replaced isn't always a hash join. The
+   rule about tables read in full makes it true again.
 2. **An index can stand in for the start of a key.** The safety rule and the estimate were
    made for keys. It's wrong if `Join_choice` needs a special case for indexes beyond
    finding them.
@@ -144,4 +158,11 @@ Bet 2 isn't tested until step 7, which is late. The measurements ran the join fo
 so what's left to find out is only whether choosing it is as simple as it looks.
 
 ## Notes for the retrospective
+
+- Bet 1 compared the new join only with a hash join, when it could also replace a scan
+  that reads a few rows. Slice 10's review found the same mistake for scans. A sketch that
+  adds a way to run something should ask what it could replace, and what the cheapest of
+  those reads.
+- `compare_work` showed it as three small queries, 6 reads to 80 at most. Explaining them,
+  as the process now asks, led to the big case.
 

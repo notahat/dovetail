@@ -6,7 +6,7 @@ open Dovetail_core
 
 (* A table named [table_name], keyed by [id], with an [other] attribute.
    [items] is keyed by [large_id] and then [id] instead, so that each row of
-   [large] has some items. [indexed] has an index on [other]. *)
+   [large] has some items. [indexed] has indexes on [other] and [large_id]. *)
 let find_table_kind table_name : Relation.kind option =
   let qualifier = Some table_name in
   Some
@@ -51,7 +51,7 @@ let find_table table_name =
   match (find_table_kind table_name, find_row_count table_name) with
   | Some kind, Some row_count ->
       let indexed_attributes =
-        if table_name = "indexed" then [ "other" ] else []
+        if table_name = "indexed" then [ "other"; "large_id" ] else []
       in
       Some
         ({
@@ -78,13 +78,20 @@ let filtered table_name name : Physical.t =
     }
 
 (* The kind of join chosen for [left] and [right] on [predicate], with the table
-   that rows are looked up in, if there is one. *)
+   that rows are looked up in, if there is one, and the attribute whose index
+   finds them, if that's how. *)
 let choose ?(is_in_subquery = false) ~left ~right predicate =
   match
     Join_choice.choose ~find_table ~is_in_subquery ~left ~right predicate
   with
-  | Some (Lookup_join { inner_table_name; _ }, _) ->
+  | Some (Lookup_join { inner_table_name; lookup = By_key _; _ }, _) ->
       "look up in " ^ inner_table_name
+  | Some
+      ( Lookup_join
+          { inner_table_name; lookup = By_index { attribute_name; _ }; _ },
+        _ ) ->
+      Printf.sprintf "look up in %s by index on %s" inner_table_name
+        attribute_name
   | Some (Hash_join { build_side = `Left; _ }, _) -> "hash join, building left"
   | Some (Hash_join { build_side = `Right; _ }, _) ->
       "hash join, building right"
@@ -139,15 +146,15 @@ let test_the_side_with_fewer_rows_is_read () =
     (equate ("small", "id") ("medium", "id"))
     "look up in medium"
 
-(* [medium] limited to a range of its key by [operator] and [value]. *)
-let medium_range operator value : Physical.t =
+(* [table_name] limited to a range of its key by [operator] and [value]. *)
+let key_range table_name operator value : Physical.t =
   Filter
     {
-      input = scan "medium";
+      input = scan table_name;
       predicate =
         Compare
           {
-            left = attribute "medium" "id";
+            left = attribute table_name "id";
             operator;
             right = Literal (Int64 value);
           };
@@ -156,13 +163,14 @@ let medium_range operator value : Physical.t =
 let test_the_side_with_a_range_is_read () =
   check_choice
     ~left:(filtered "also_medium" "other")
-    ~right:(medium_range Less 3L)
+    ~right:(key_range "medium" Less 3L)
     (equate ("also_medium", "id") ("medium", "id"))
     "look up in also_medium"
 
 (* A range could be most of its table, so reading it isn't taken to be cheap. *)
 let test_rows_are_looked_up_in_a_side_with_a_range () =
-  check_choice ~left:(scan "few_thousand") ~right:(medium_range Greater 0L)
+  check_choice ~left:(scan "few_thousand")
+    ~right:(key_range "medium" Greater 0L)
     (equate ("few_thousand", "other") ("medium", "id"))
     "look up in medium"
 
@@ -209,6 +217,113 @@ let test_a_join_in_a_subquery_with_no_key_uses_a_hash_join () =
     (equate ("large", "other") ("medium", "other"))
     "hash join, building right"
 
+(* About 200 rows of [medium] have five matches each. *)
+let test_the_matches_of_some_rows_are_found_through_an_index () =
+  let equality = equate ("medium", "id") ("indexed", "other") in
+  check_choice
+    ~left:(filtered "medium" "other")
+    ~right:(scan "indexed") equality "look up in indexed by index on other";
+  check_choice ~left:(scan "indexed")
+    ~right:(filtered "medium" "other")
+    equality "look up in indexed by index on other"
+
+let test_the_matches_of_every_row_use_a_hash_join () =
+  check_choice ~left:(scan "medium") ~right:(scan "indexed")
+    (equate ("medium", "id") ("indexed", "other"))
+    "hash join, building left"
+
+(* Many rows of [medium] could have the same [other], and look up the same rows
+   again and again. *)
+let test_an_index_is_not_used_from_a_non_key () =
+  let left = filtered "medium" "large_id" and right = scan "indexed" in
+  let equality = equate ("medium", "other") ("indexed", "other") in
+  check_choice ~left ~right equality "hash join, building left";
+  check_choice ~is_in_subquery:true ~left ~right equality
+    "hash join, building left"
+
+let test_a_whole_key_is_used_before_an_index () =
+  check_choice
+    ~left:(filtered "medium" "other")
+    ~right:(scan "indexed")
+    (And
+       ( equate ("medium", "id") ("indexed", "other"),
+         equate ("medium", "other") ("indexed", "id") ))
+    "look up in indexed"
+
+(* Another index or the key could leave far fewer rows of [indexed] to read than
+   looking up the matches of every row that the guess says [medium] gives. *)
+let test_an_index_is_not_used_in_a_side_that_can_be_narrowed () =
+  let left = filtered "medium" "other" in
+  let equality = equate ("medium", "id") ("indexed", "other") in
+  let check ?is_in_subquery right =
+    check_choice ?is_in_subquery ~left ~right equality "look up in medium"
+  in
+  check (filtered "indexed" "large_id");
+  check (key_range "indexed" Less 3L);
+  check ~is_in_subquery:true (filtered "indexed" "large_id")
+
+(* A filter that no index helps with still leaves the table to read in full. *)
+let test_an_index_is_used_in_a_side_with_another_filter () =
+  let right : Physical.t =
+    Filter
+      {
+        input = scan "indexed";
+        predicate =
+          Compare
+            {
+              left = attribute "indexed" "large_id";
+              operator = Greater;
+              right = Literal (Int64 1L);
+            };
+      }
+  in
+  check_choice
+    ~left:(filtered "medium" "other")
+    ~right
+    (equate ("medium", "id") ("indexed", "other"))
+    "look up in indexed by index on other"
+
+(* Rows can't be looked up in the left side, since it's a join already. Outside a
+   subquery, it gives too many rows to look up the matches of each. *)
+let test_a_join_in_a_subquery_uses_an_index () =
+  let left : Physical.t =
+    Lookup_join
+      {
+        outer = scan "medium";
+        inner_table_name = "small";
+        inner_qualifier = None;
+        inner_predicate = None;
+        lookup =
+          By_key [ ("id", { qualifier = Some "medium"; name = "other" }) ];
+        inner_position = `Right;
+      }
+  in
+  let right = scan "indexed" in
+  let equality = equate ("medium", "id") ("indexed", "other") in
+  check_choice ~left ~right equality "hash join, building left";
+  check_choice ~is_in_subquery:true ~left ~right equality
+    "look up in indexed by index on other"
+
+(* The first equality is on [other] too, but not from a key. It's left for the
+   caller to check. *)
+let test_an_index_uses_the_equality_with_a_key () =
+  let non_key_equality = equate ("medium", "other") ("indexed", "other") in
+  match
+    Join_choice.choose ~find_table ~is_in_subquery:false
+      ~left:(filtered "medium" "large_id")
+      ~right:(scan "indexed")
+      (And (non_key_equality, equate ("medium", "id") ("indexed", "other")))
+  with
+  | Some (Lookup_join { lookup = By_index { outer_reference; _ }; _ }, residual)
+    ->
+      Alcotest.(check string)
+        "outer attribute" "medium.id"
+        (Row.attribute_reference_to_string outer_reference);
+      Alcotest.(check bool)
+        "left to check" true
+        (residual = [ non_key_equality ])
+  | _ -> Alcotest.fail "expected a lookup through an index"
+
 let () =
   Alcotest.run "join_choice"
     [
@@ -247,5 +362,24 @@ let () =
             test_a_join_in_a_subquery_looks_rows_up;
           Alcotest.test_case "a join in a subquery with no key uses a hash join"
             `Quick test_a_join_in_a_subquery_with_no_key_uses_a_hash_join;
+        ] );
+      ( "indexes",
+        [
+          Alcotest.test_case "the matches of some rows are found through one"
+            `Quick test_the_matches_of_some_rows_are_found_through_an_index;
+          Alcotest.test_case "the matches of every row use a hash join" `Quick
+            test_the_matches_of_every_row_use_a_hash_join;
+          Alcotest.test_case "one is not used from a non-key" `Quick
+            test_an_index_is_not_used_from_a_non_key;
+          Alcotest.test_case "a whole key is used first" `Quick
+            test_a_whole_key_is_used_before_an_index;
+          Alcotest.test_case "one is not used in a side that can be narrowed"
+            `Quick test_an_index_is_not_used_in_a_side_that_can_be_narrowed;
+          Alcotest.test_case "one is used in a side with another filter" `Quick
+            test_an_index_is_used_in_a_side_with_another_filter;
+          Alcotest.test_case "a join in a subquery uses one" `Quick
+            test_a_join_in_a_subquery_uses_an_index;
+          Alcotest.test_case "the equality with a key is the one used" `Quick
+            test_an_index_uses_the_equality_with_a_key;
         ] );
     ]
