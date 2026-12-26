@@ -77,17 +77,20 @@ standards in `docs/standards/`.
 
 ## A defined broad review
 
-The working process mentions broad reviews, where several reviewers each
-read the whole codebase for one concern, but doesn't say what one covers,
-how its reviewers are briefed, how often it runs, or how its findings are
-sorted. Three rounds of broad review taught us most of the answers: brief
-each reviewer with the standards and the decisions not to reopen, check
-claims before acting, and expect returns to fall with each round. This
-slice would write that down so a broad review can be run the same way
-each time.
+Now and then, several reviewers each read the whole codebase for one concern, as a
+health check. Nothing says what one covers, how its reviewers are briefed, how often it
+runs, or how its findings are sorted. Three rounds taught us most of the answers:
 
-Raised by Pete in the design review of the slice that grouped the
-standards in `docs/standards/`.
+- brief each reviewer with the standards and the decisions not to reopen;
+- check claims before acting;
+- look at the kind of finding rather than the count, because a reviewer asked to find
+  problems always finds some;
+- expect returns to fall with each round.
+
+This slice would write that down, so a broad review can be run the same way each time.
+
+Raised by Pete in the design review of the slice that grouped the standards in
+`docs/standards/`.
 
 ## UUID literals in SQL
 
