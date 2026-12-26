@@ -70,8 +70,7 @@ with several the first to run out is. `Join_choice` already treats subqueries li
       (Index.t * Attribute_range.t) list ->
       (Index.t * Attribute_range.t) option
 
-  It walks the indexes' entries without decoding rows. For a long value that was cut short
-  it can count a few too many, which is fine for choosing.
+  It walks the indexes' entries without decoding rows.
 - **`Table_summary.find_fewest_reads`**, in planning: the same function for one table,
   without the first two arguments. A summary already has the table's row count.
 
@@ -177,6 +176,22 @@ every row is wanted, and the rule for subqueries protects them when it isn't.
 
 Step 4 tests the riskiest bet, before planning depends on it. Steps 6 and 7 are each compared
 with the version before the slice, for rows and work, and timed on a large table.
+
+## What step 4's timings showed
+
+On a million rows, finding which index needs the fewest reads, against reading the rows
+that the best one finds:
+
+- one index, 100,000 matches: 13 ms to choose, 98 ms to read;
+- two, the best with 100,000: 39 ms to choose, 98 ms to read;
+- three, the best with 100,000: 55 ms to choose, 98 ms to read;
+- one or two, the best with 100: 0.01 to 0.04 ms to choose, 0.09 ms to read;
+- one index that matches 600,000, so the table is read in full: 67 ms to choose, 496 ms to
+  read.
+
+So bet 1 holds for one or two indexes, at up to 40%, though I'd expected about 25%. It fails
+for three, at 56%. Bet 2 holds: a match through an index took 1.7 to 2 times as long as a row
+in a full scan.
 
 ## Notes for the retrospective
 

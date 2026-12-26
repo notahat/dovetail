@@ -131,37 +131,50 @@ let rec is_prefix names all_names =
 
 let decode_row table = Row_codec.decode_row (kind table)
 
-(* The rows in [range] of the table's key. *)
-let with_rows_in_key_range table transaction range continue =
-  match Row_codec.encode_range range with
-  | None -> continue Seq.empty
-  | Some { start; stop } ->
-      Engine.with_iter_seq ~start ?stop table.rows transaction (fun pairs ->
-          continue (Seq.map (decode_row table) pairs))
+(* How to search one of a table's indexes for the rows in a range. *)
+type search = {
+  map : Engine.map; (* The subDB that holds the index's entries. *)
+  byte_range : Row_codec.byte_range option;
+      (* The entries to read, or [None] if there can't be any. *)
+  read_row : string * string -> Row.value option;
+      (* The row that an entry is for, or [None] if it isn't in the range after
+         all. *)
+}
 
-(* The rows with [value] for the attribute of [index]. *)
-let with_rows_with_value table transaction { position; attribute; entries }
-    value continue =
-  let { start; stop } : Row_codec.byte_range =
-    Index_codec.encode_range attribute.kind value
-  in
+(* How to search the key's index, which holds the rows, for those in [range]. *)
+let search_key table range =
+  {
+    map = table.rows;
+    byte_range = Row_codec.encode_range range;
+    read_row = (fun entry -> Some (decode_row table entry));
+  }
+
+(* How to search [index] for the rows with [value] for its attribute. *)
+let search_index table transaction { position; attribute; entries } value =
   let read_row (_entry_bytes, key_bytes) =
     match Engine.get table.rows transaction ~key:key_bytes with
-    | Some value_bytes -> decode_row table (key_bytes, value_bytes)
+    | Some value_bytes ->
+        let row : Row.value = decode_row table (key_bytes, value_bytes) in
+        (* An entry holds only the start of a long value, so the row's own value
+           has to be checked. *)
+        if row.(position) = value then Some row else None
     (* Every index entry is for a stored row. *)
     | None -> assert false
   in
-  (* An entry holds only the start of a long value, so the row's own value has to
-     be checked. *)
-  let has_value (row : Row.value) = row.(position) = value in
-  Engine.with_iter_seq ~start ?stop entries transaction (fun pairs ->
-      continue (Seq.filter has_value (Seq.map read_row pairs)))
+  {
+    map = entries;
+    byte_range = Some (Index_codec.encode_range attribute.kind value);
+    read_row;
+  }
 
-let with_rows_in_range table transaction (index : Index.t)
-    (range : Attribute_range.t) continue =
+(* How to search [index] for the rows in [range]. Raises [Invalid_argument] as
+   {!with_rows_in_range} does, naming [function_name] as the function that was
+   called. *)
+let make_search ~function_name table transaction (index : Index.t)
+    (range : Attribute_range.t) =
   let reject message =
     invalid_arg
-      (Printf.sprintf "Table.with_rows_in_range: the index on %s %s"
+      (Printf.sprintf "Table.%s: the index on %s %s" function_name
          (String.concat ", " index.attribute_names)
          message)
   in
@@ -171,8 +184,7 @@ let with_rows_in_range table transaction (index : Index.t)
   (* A range on other attributes would give the wrong rows, rather than fail. *)
   if not (is_prefix range_names index.attribute_names) then
     reject ("doesn't start with " ^ String.concat ", " range_names);
-  if Index.holds_rows index then
-    with_rows_in_key_range table transaction range continue
+  if Index.holds_rows index then search_key table range
   else
     match range with
     | { equalities = [ (attribute_name, value) ]; limits = None } ->
@@ -181,8 +193,75 @@ let with_rows_in_range table transaction (index : Index.t)
             (fun index -> index.attribute.name = attribute_name)
             table.indexes
         in
-        with_rows_with_value table transaction index value continue
+        search_index table transaction index value
     | _ -> reject "can only find one value"
+
+(* The entries that [search] reads, passed to [continue]. *)
+let with_entries transaction { map; byte_range; _ } continue =
+  match byte_range with
+  | None -> continue Seq.empty
+  | Some { start; stop } ->
+      Engine.with_iter_seq ~start ?stop map transaction continue
+
+let with_rows_in_range table transaction index range continue =
+  let search =
+    make_search ~function_name:"with_rows_in_range" table transaction index
+      range
+  in
+  with_entries transaction search (fun entries ->
+      continue (Seq.filter_map search.read_row entries))
+
+(* A walk through the entries that an index has for a range, to find out how
+   many there are. *)
+type walk = {
+  candidate : Index.t * Attribute_range.t;
+  reads_per_match : int;
+  entries_left : (string * string) Seq.t;
+}
+
+(* Move each of [walks] on by an entry if it's due one after [reads] reads, or
+   give the candidate of the first that has none left. *)
+let rec advance_walks ~reads walks =
+  match walks with
+  | [] -> Ok []
+  | walk :: other_walks -> (
+      let advance_others walk =
+        Result.map (List.cons walk) (advance_walks ~reads other_walks)
+      in
+      if reads mod walk.reads_per_match <> 0 then advance_others walk
+      else
+        match walk.entries_left () with
+        | Nil -> Error walk.candidate
+        | Cons (_entry, entries_left) ->
+            advance_others { walk with entries_left })
+
+(* The candidate of the first of [walks] to run out of entries, if one does
+   within [limit] reads. [reads] is how many each has used so far. *)
+let rec find_shortest_walk ~reads ~limit walks =
+  if reads > limit then None
+  else
+    match advance_walks ~reads walks with
+    | Error candidate -> Some candidate
+    | Ok walks -> find_shortest_walk ~reads:(reads + 1) ~limit walks
+
+let find_fewest_reads table transaction ~limit candidates =
+  (* Each walk's cursor is only open inside its callback, so they're nested. *)
+  let rec with_walks candidates continue =
+    match candidates with
+    | [] -> continue []
+    | ((index, range) as candidate) :: other_candidates ->
+        let search =
+          make_search ~function_name:"find_fewest_reads" table transaction index
+            range
+        in
+        with_entries transaction search (fun entries_left ->
+            let reads_per_match = Index.reads_per_match index in
+            with_walks other_candidates (fun walks ->
+                continue ({ candidate; reads_per_match; entries_left } :: walks)))
+  in
+  match candidates with
+  | [] -> None
+  | _ :: _ -> with_walks candidates (find_shortest_walk ~reads:0 ~limit)
 
 let lookup table transaction key_values =
   let value_count = List.length key_values in

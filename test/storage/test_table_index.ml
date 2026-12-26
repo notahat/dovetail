@@ -201,6 +201,85 @@ let test_rejects_a_search_for_limits () =
         }
         ignore)
 
+(* {1 Finding the range that needs the fewest reads} *)
+
+let equal_to attribute_name value : Index.t * Attribute_range.t =
+  ( index_on attribute_name,
+    { equalities = [ (attribute_name, value) ]; limits = None } )
+
+(* The people whose name is at least [name], through the key's index. *)
+let named_from name : Index.t * Attribute_range.t =
+  ( key_index [ "name" ],
+    {
+      equalities = [];
+      limits =
+        Some
+          {
+            attribute_name = "name";
+            lower = Some { value = String name; is_included = true };
+            upper = None;
+          };
+    } )
+
+(* Check which of [candidates] needs the fewest reads, giving its place in the
+   list. Two people have the phone number 555, two are 36, and one is 20. *)
+let check_fewest_reads ?(limit = 100) description candidates expected =
+  with_write_transaction @@ fun environment transaction ->
+  create_people environment transaction;
+  insert environment transaction [ ada; bob; cyd; dee ];
+  List.iter (create_index environment transaction) [ "phone"; "age" ];
+  let found =
+    Table.find_fewest_reads
+      (find_people environment transaction)
+      transaction ~limit candidates
+  in
+  Alcotest.(check (option int))
+    description expected
+    (Option.map
+       (fun candidate ->
+         Option.get (List.find_index (( = ) candidate) candidates))
+       found)
+
+let phone_555 = equal_to "phone" (String "555")
+let age_20 = equal_to "age" (Int64 20L)
+let age_36 = equal_to "age" (Int64 36L)
+
+let test_picks_the_index_with_fewest_matches () =
+  check_fewest_reads "last" [ named_from "a"; phone_555; age_20 ] (Some 2);
+  check_fewest_reads "first" [ age_20; phone_555; named_from "a" ] (Some 0)
+
+(* Three people through the key take three reads, and two through another index
+   take four. *)
+let test_a_match_in_the_key's_index_takes_half_the_reads () =
+  check_fewest_reads "key" [ phone_555; named_from "bob" ] (Some 1);
+  check_fewest_reads "other" [ named_from "bob"; age_20 ] (Some 1)
+
+let test_an_index_with_no_matches_wins () =
+  check_fewest_reads "no matches"
+    [ age_20; equal_to "age" (Int64 99L) ]
+    (Some 1)
+
+let test_the_first_wins_a_tie () =
+  check_fewest_reads "two matches each" [ phone_555; age_36 ] (Some 0);
+  check_fewest_reads "the other way round" [ age_36; phone_555 ] (Some 0);
+  check_fewest_reads "two reads each" [ age_20; named_from "cyd" ] (Some 0)
+
+let test_nothing_wins_past_the_limit () =
+  check_fewest_reads ~limit:4 "at the limit" [ phone_555 ] (Some 0);
+  check_fewest_reads ~limit:3 "past the limit" [ phone_555; age_36 ] None;
+  check_fewest_reads "no candidates" ~limit:3 [] None
+
+let test_rejects_an_index_the_table_does_not_have () =
+  with_write_transaction @@ fun environment transaction ->
+  create_people environment transaction;
+  Alcotest.check_raises "no index"
+    (Invalid_argument
+       "Table.find_fewest_reads: the index on phone doesn't exist") (fun () ->
+      ignore
+        (Table.find_fewest_reads
+           (find_people environment transaction)
+           transaction ~limit:9 [ phone_555 ]))
+
 let () =
   Alcotest.run "table_index"
     [
@@ -232,5 +311,20 @@ let () =
         [
           Alcotest.test_case "drops the table's indexes" `Quick
             test_dropping_a_table_drops_its_indexes;
+        ] );
+      ( "find_fewest_reads",
+        [
+          Alcotest.test_case "picks the index with fewest matches" `Quick
+            test_picks_the_index_with_fewest_matches;
+          Alcotest.test_case "a match in the key's index takes half the reads"
+            `Quick test_a_match_in_the_key's_index_takes_half_the_reads;
+          Alcotest.test_case "an index with no matches wins" `Quick
+            test_an_index_with_no_matches_wins;
+          Alcotest.test_case "the first wins a tie" `Quick
+            test_the_first_wins_a_tie;
+          Alcotest.test_case "nothing wins past the limit" `Quick
+            test_nothing_wins_past_the_limit;
+          Alcotest.test_case "rejects an index the table doesn't have" `Quick
+            test_rejects_an_index_the_table_does_not_have;
         ] );
     ]

@@ -114,6 +114,12 @@ it says otherwise. Remove an entry when it's fixed.
   the first match, but the join reads every row that matches one outer row before
   it gives any of them, whether it finds them by the start of a key or through an
   index. One user with most of the orders makes that slow.
+- Choosing between three or more indexes can add half as much time again to a
+  query. On a million rows, when the best index matched 100,000, it took 55 ms to
+  choose between three and 98 ms to read the rows. With two, it took 39 ms.
+  Counting copies each entry's bytes and then ignores them, which for the key's
+  index means the whole row, so a way to step through entries without copying
+  could help.
 - An index can decide whether a failing `only` is reached too. In
   `orders | restrict only(settings | project code) = 1 and customer_id = 5000`,
   an index on `customer_id` that finds no orders means the `only` never runs. A
