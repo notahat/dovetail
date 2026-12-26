@@ -50,15 +50,18 @@ a relation has "no declared key".
 
 ### Indexes
 
-An index asks for searches on some attributes to be fast. Adding or dropping one
-never changes a result or an error, only how long things take.
+An index finds a table's rows by the values of some of their attributes, without
+reading the others. Adding or dropping one never changes a result or an error,
+only how long things take.
+
+A table's key comes with an index, which holds the rows themselves, in the order
+the key is written. The key is the rule, and its index makes the rule quick to
+check and the rows quick to find. It goes only when the key does. A user can ask
+for more indexes, on other attributes.
 
 Indexes belong to tables, not relations. They're structures over stored rows,
 and a derived relation or a literal has nothing to index. So they're kept in
 the catalog, not in the relation's type, and `type` doesn't show them.
-
-The implementation may use an index of its own to enforce a key, but that's
-how a rule is carried out, not a user's index.
 
 ### Generated values
 
@@ -97,10 +100,8 @@ rules.
 ## Where Dovetail differs today
 
 - Every table must declare exactly one key.
-- An index is on one attribute only, and there's no way to list a table's indexes,
-  or to remove one without dropping the table. Storage also keeps a table's rows
-  in key order, which lets a key lookup find a row directly, but that's how the key
-  is carried out, not an index.
+- An index made with `index` is on one attribute only. There's no way to list a
+  table's indexes, or to remove one without dropping the table.
 - An index can change whether a query fails, if it means that an `only(...)` that
   would fail never runs, or runs when it otherwise wouldn't.
 - A table can generate only one attribute, and it must be a `uuid`.

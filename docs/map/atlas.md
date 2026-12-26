@@ -131,7 +131,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | Generating a value an insert leaves out | `Row_writer` fills it in; `Uuid_generator` (`execution/uuid_generator.mli`) makes it |
 | Rejecting a row whose key is already taken | `Table.insert` returns `` Error `Duplicate_key ``; `Row_writer.write_source_rows_into_table` turns it into `insert: into "t": row with id = 1 already exists` |
 | Rejecting a row whose key is too long to store | `Table.insert` returns `` Error `Key_too_long ``, since LMDB limits a key's length (`Engine.max_key_length`); `Row_writer` words the error |
-| Rows stored in key order: the LMDB key is the encoded key (no index) | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
+| A key's index, which holds the rows in key order: the LMDB key is the encoded key | `Row_codec.encode_key` puts a key's values together; `Encoding` encodes each one |
 | How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t` |
 | Reading only the rows in a range of the key | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at |
 | An index entry's bytes, and the range of entries for a value | `Index_codec` (`storage/index_codec.mli`) |
@@ -164,12 +164,12 @@ matters:
   needs a value for every attribute of a key to use a `Key_lookup`, and a join
   needs an equality for at least the first, from the whole key of another
   table unless it has them all (`Join_choice`).
-- **An index is used only for an equality,** with a literal, or in a join with
-  another table's whole key. Either way it's only on a table that would
-  otherwise be read in full. There's no range scan of an index, no index on
+- **An index made with `index` is used only for an equality,** with a literal,
+  or in a join with another table's whole key. Either way it's only on a table
+  that would otherwise be read in full. There's no range scan of one, none on
   several attributes, and no way to list indexes or to remove one without
-  dropping its table. Rows are stored in key order, which is how a key lookup
-  finds a row; that's the key, not an index (`docs/standards/data-model.md`).
+  dropping its table. A key has an index too, which holds the rows, and can be
+  searched by a range (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
   (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change
