@@ -1,6 +1,7 @@
 (** Tests for [Key_origin]. *)
 
 open Dovetail_plan
+open Test_helpers
 open Dovetail_core
 
 (* [orders] has the key [id], and [items] has [order_id, line]. *)
@@ -32,7 +33,9 @@ let bare name : Row.attribute_reference = { qualifier = None; name }
 let check_table plan references expected =
   Alcotest.(check (option string))
     "table" expected
-    (Key_origin.find_table_keyed_by ~find_table_kind plan references)
+    (Key_origin.find_table_keyed_by
+       ~find_table:(find_table_with_kind find_table_kind)
+       plan references)
 
 let test_finds_a_table_by_its_key () =
   check_table orders [ reference "orders" "id" ] (Some "orders");

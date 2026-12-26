@@ -56,11 +56,7 @@ let count_table_rows ~find_table table_name =
    table has as many as there are inner rows for each of its rows. *)
 let count_rows_found ~find_table ~outer ~inner_table_name key =
   let count_table_rows = count_table_rows ~find_table in
-  match
-    Key_origin.find_table_keyed_by
-      ~find_table_kind:(Table_summary.find_kind find_table)
-      outer (List.map snd key)
-  with
+  match Key_origin.find_table_keyed_by ~find_table outer (List.map snd key) with
   | Some table_name ->
       count_table_rows inner_table_name
       /. Float.max 1. (count_table_rows table_name)

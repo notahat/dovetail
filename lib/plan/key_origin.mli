@@ -12,14 +12,14 @@
 open Dovetail_core
 
 val find_table_keyed_by :
-  find_table_kind:(string -> Relation.kind option) ->
+  find_table:(string -> Table_summary.t option) ->
   Physical.t ->
   Row.attribute_reference list ->
   string option
-(** [find_table_keyed_by ~find_table_kind plan references] is the name of a
-    table that [plan] reads, whose whole key is among the attributes that
-    [references] name in [plan]'s rows. A table that's read twice, under two
-    names, counts as two: half of the key from each isn't a key.
+(** [find_table_keyed_by ~find_table plan references] is the name of a table
+    that [plan] reads, whose whole key is among the attributes that [references]
+    name in [plan]'s rows. A table that's read twice, under two names, counts as
+    two: half of the key from each isn't a key.
 
     It sees through joins, renames and filters. It doesn't see through a
     projection, which could have renamed the attributes, so it returns [None]

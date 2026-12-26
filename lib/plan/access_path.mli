@@ -42,20 +42,20 @@ type keyed_scan = {
 (** A full scan of a table whose rows can be looked up by key. *)
 
 val keyed_scan :
-  find_table_kind:(string -> Relation.kind option) ->
+  find_table:(string -> Table_summary.t option) ->
   Physical.t ->
   keyed_scan option
-(** [keyed_scan ~find_table_kind plan] is [plan] as a keyed scan, if it's a full
-    scan, renamed or not, of a table that [find_table_kind] knows. *)
+(** [keyed_scan ~find_table plan] is [plan] as a keyed scan, if it's a full
+    scan, renamed or not, of a table that [find_table] knows. *)
 
 val use_key_lookup :
-  find_table_kind:(string -> Relation.kind option) ->
+  find_table:(string -> Table_summary.t option) ->
   Physical.t ->
   'plan Expression.t ->
   (Physical.t * 'plan Expression.t list) option
-(** [use_key_lookup ~find_table_kind input predicate] is a [Key_lookup] for the
-    row of [input] that [predicate] asks for, with the conjuncts of [predicate]
-    that the caller must still check. A renamed table's lookup is wrapped in a
+(** [use_key_lookup ~find_table input predicate] is a [Key_lookup] for the row
+    of [input] that [predicate] asks for, with the conjuncts of [predicate] that
+    the caller must still check. A renamed table's lookup is wrapped in a
     [Requalify].
 
     Returns [None] unless [input] is a keyed scan, and [predicate] has an

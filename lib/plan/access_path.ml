@@ -61,10 +61,10 @@ type keyed_scan = {
   key_names : string list;
 }
 
-let keyed_scan ~find_table_kind plan =
+let keyed_scan ~find_table plan =
   let* table_name, new_qualifier = scanned_table plan in
-  let* kind = find_table_kind table_name in
-  match Relation.key_names kind with
+  let* { declaration; _ } : Table_summary.t = find_table table_name in
+  match Relation.key_names declaration.kind with
   | [] -> None
   | key_names -> Some { table_name; new_qualifier; key_names }
 
@@ -126,8 +126,8 @@ let table_qualifier { table_name; new_qualifier; _ } =
 (* The scan that [input] is, as [keyed_scan] gives it, with the range of its key
    that [predicate] asks for, and the conjuncts the range doesn't cover, as
    [find_range] gives them. *)
-let find_scan_range ~find_table_kind input predicate =
-  let* scan = keyed_scan ~find_table_kind input in
+let find_scan_range ~find_table input predicate =
+  let* scan = keyed_scan ~find_table input in
   let range, residual_conjuncts =
     find_range ~table_qualifier:(table_qualifier scan) scan.key_names
       (Expression.flatten_conjunction predicate)
@@ -153,9 +153,9 @@ let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
   | None -> plan
   | Some qualifier -> Requalify { input = plan; qualifier }
 
-let use_key_lookup ~find_table_kind input predicate =
+let use_key_lookup ~find_table input predicate =
   let* { table_name; new_qualifier; key_names }, range, residual_conjuncts =
-    find_scan_range ~find_table_kind input predicate
+    find_scan_range ~find_table input predicate
   in
   if List.compare_lengths range.equalities key_names <> 0 then None
   else
@@ -183,9 +183,7 @@ let use_index ~find_table ({ table_name; _ } as scan) predicate =
    Uses an index only if [predicate] doesn't limit the start of the key. *)
 let find_narrower_scan ~find_table input predicate =
   let* scan, range, residual_conjuncts =
-    find_scan_range
-      ~find_table_kind:(Table_summary.find_kind find_table)
-      input predicate
+    find_scan_range ~find_table input predicate
   in
   let* narrower_scan, residual_conjuncts =
     if Attribute_range.attribute_names range = [] then

@@ -63,7 +63,7 @@ type inner_candidate = {
    that runs once per row is ruled out too: as an inner predicate it would run
    once per row found, which can be far more often than once per row of the
    table. *)
-let inner_candidate ~find_table_kind (side : Physical.t) =
+let inner_candidate ~find_table (side : Physical.t) =
   let runs_once (subquery : Physical.subquery) = subquery.runs = Once in
   let unfiltered_side, inner_predicate =
     match side with
@@ -73,7 +73,7 @@ let inner_candidate ~find_table_kind (side : Physical.t) =
     | _ -> (side, None)
   in
   let* ({ table_name; new_qualifier; key_names } : Access_path.keyed_scan) =
-    Access_path.keyed_scan ~find_table_kind unfiltered_side
+    Access_path.keyed_scan ~find_table unfiltered_side
   in
   Some
     { table_name; key_names; inner_qualifier = new_qualifier; inner_predicate }
@@ -108,9 +108,8 @@ let rec match_start_of_key ~try_key_equality key_names conjuncts =
    module's overview explains. *)
 let try_key_lookup_join ~find_table ~try_join_equality ~outer ~inner
     ~inner_position conjuncts =
-  let find_table_kind = Table_summary.find_kind find_table in
   let* { table_name; key_names; inner_qualifier; inner_predicate } =
-    inner_candidate ~find_table_kind inner
+    inner_candidate ~find_table inner
   in
   let try_key_equality key_name conjunct =
     let* left_reference, right_reference = try_join_equality conjunct in
@@ -126,7 +125,7 @@ let try_key_lookup_join ~find_table ~try_join_equality ~outer ~inner
   in
   let is_whole_inner_key = List.compare_lengths key key_names = 0 in
   let is_whole_outer_key () =
-    Key_origin.find_table_keyed_by ~find_table_kind outer (List.map snd key)
+    Key_origin.find_table_keyed_by ~find_table outer (List.map snd key)
     |> Option.is_some
   in
   if key <> [] && (is_whole_inner_key || is_whole_outer_key ()) then

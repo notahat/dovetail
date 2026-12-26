@@ -107,7 +107,10 @@ and translate_without_narrowing context (plan : Logical.t) : Physical.t =
      otherwise, filter [input]. *)
   | Restrict { input; predicate } -> (
       let input = translate_plan context input in
-      match Access_path.use_key_lookup ~find_table_kind input predicate with
+      match
+        Access_path.use_key_lookup ~find_table:context.find_table input
+          predicate
+      with
       | Some (lookup, residual_conjuncts) ->
           filter_by ~translate_predicate ~find_table_kind residual_conjuncts
             lookup

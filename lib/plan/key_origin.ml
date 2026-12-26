@@ -25,8 +25,8 @@ let undo_rename ~qualifier references =
   |> List.map (fun (reference : Row.attribute_reference) ->
       { reference with qualifier = None })
 
-let rec find_table_keyed_by ~find_table_kind (plan : Physical.t) references =
-  let find_table_keyed_by = find_table_keyed_by ~find_table_kind in
+let rec find_table_keyed_by ~find_table (plan : Physical.t) references =
+  let find_table_keyed_by = find_table_keyed_by ~find_table in
   let find_in_either left right =
     match find_table_keyed_by left references with
     | Some table_name -> Some table_name
@@ -37,8 +37,10 @@ let rec find_table_keyed_by ~find_table_kind (plan : Physical.t) references =
   | Key_range_scan { table_name; range = _ }
   | Key_lookup { table_name; key = _ }
   | Index_scan { table_name; _ } -> (
-      match find_table_kind table_name with
-      | Some kind when has_whole_key kind references -> Some table_name
+      match (find_table table_name : Table_summary.t option) with
+      | Some { declaration; _ } when has_whole_key declaration.kind references
+        ->
+          Some table_name
       | Some _ | None -> None)
   | Filter { input; predicate = _ } -> find_table_keyed_by input references
   | Requalify { input; qualifier } ->
