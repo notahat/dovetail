@@ -100,14 +100,14 @@ after a few errors readers stop trusting the rest of it.
 
 ## Checking
 
-Give an agent with no prior context (a `Plan` subagent, as
-[`working-process.md`](working-process.md) explains) a copy of the repo without
-its git history, and have it answer the newcomer's questions above from that
-alone. Ask it to write down a prediction before each search, and to report
-wrong predictions, contradictions between docs and code, and every time it had
-to read an `.ml` to learn how to use a module. Those reports are the list of
-things to fix. Do this now and then, and both before and after a slice that
-changes many docs, to see what was cut too far.
+Give an agent with no prior context a copy of the repo without its git history,
+and have it answer the newcomer's questions above from that alone. Use a `Plan`
+subagent, because most other kinds start with this repo's instructions and
+recent commits. Ask it to write down a prediction before each search, and to
+report wrong predictions, contradictions between docs and code, and every time
+it had to read an `.ml` to learn how to use a module. Those reports are the
+list of things to fix. Do this now and then, and both before and after a slice
+that changes many docs, to see what was cut too far.
 
 A slice that makes decisions about direction or patterns also asks a newcomer to
 carry on with them, as [`working-process.md`](working-process.md) describes.

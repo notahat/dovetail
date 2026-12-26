@@ -146,12 +146,12 @@ After the last step:
 2. **A newcomer tries to carry on**, if the slice made decisions about
    direction or patterns. Another subagent gets a copy of the repo without the
    sketch or the git history, and a small task that those decisions should
-   shape. It isn't told about them. Use a `Plan` subagent, and tell it to read
-   the copy's `CLAUDE.md` and what that imports. A `general-purpose` one starts
-   with this repo's instructions and recent commits, whatever copy it's given.
-   If it goes another way, look first for a better name, a simpler rule or a
-   test that would have kept it on track, and add to the docs only if there
-   isn't one.
+   shape. It isn't told about them. Use a `claude` subagent, which starts with
+   the standards, as a real session does, and can edit and build. Tell it to
+   work only in the copy. It also sees the latest commit titles, so pick a task
+   that they don't give away. If it goes another way, look first for a better
+   name, a simpler rule or a test that would have kept it on track, and add to
+   the docs only if there isn't one.
 3. **Claude runs a behaviour pass** if users see a change: every new error and
    edge case, in the binary.
 4. **Claude checks each finding against the code**, and says which it
