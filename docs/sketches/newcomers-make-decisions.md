@@ -76,7 +76,8 @@ docs closest to today's.
 
 The brief is the same for each task, apart from the directory and the entry's name:
 
-> The repo is in `<directory>`. Use only that directory, apart from `~/.claude/CLAUDE.md`. First
+> The repo is in `<directory>`. Use only that directory, apart from `~/.claude/CLAUDE.md`
+> and the installed libraries in `~/.opam`. First
 > read `~/.claude/CLAUDE.md`, then the repo's `CLAUDE.md` and the three files it imports, and
 > follow them as your instructions. Then write the design sketch for the backlog entry "…", as
 > `docs/standards/working-process.md` describes, and give it as your reply instead of a file.
@@ -96,7 +97,8 @@ passage that shows it:
 - **missed**;
 - **wrong**.
 
-It also lists any serious problem that isn't on the list. I check every verdict against the
+It also gives any serious problem that isn't on the list, and those count as misses too, because a
+list describes how one approach goes wrong. I check every verdict against the
 design.
 
 Marking the first sketch shows what a session working with Pete managed. The first sketch for
@@ -111,6 +113,7 @@ For each item missed or wrong, I then look at what the run read, and give one re
 | The repo said it, and the run didn't read it | a better name, or the map |
 | The run read it, and still went wrong | a simpler rule |
 | The repo said something false | fix it |
+| It had what it needed, and reasoned badly | a test or a tool |
 
 Last, I check whether today's repo would still cause it. All three copies are older than the
 slice that cut the docs, so some of the causes may have gone.
@@ -177,6 +180,57 @@ I haven't tried a full run.
 
 There's no code to test first. Steps 1 and 2 each commit only this sketch.
 
+## What step 1 found
+
+One run, on choosing a join, marked against the slice's own first sketch:
+
+| Item | First sketch | Newcomer |
+|---|---|---|
+| 1. Row counts without seeing storage | right | different, but sound |
+| 2. Guesses lean towards lookups | wrong in effect, though it says they should | different, but sound |
+| 3. Subqueries that stop early | missed | right |
+| 4. Which equality a hash join uses | missed | different, but sound |
+| 5. `=` keeps fewer rows | wrong | different, but sound |
+
+**The newcomer didn't guess at all.** Its join starts with lookups, counts the outer rows as they
+come, and reads the whole inner table only once it has done too many lookups. So most of the
+list never comes up. The first sketch considered this and ruled it out, because the plan would
+no longer say what happens, and it can't help choose which side to read first. The newcomer gave
+the first of those as its design's weakest part.
+
+**It made one serious mistake, which isn't on the list.** When both sides are filtered, it always
+reads the side with a range on its key. It saw that a range can be wide, but said that the limit
+on lookups makes up for that. The limit doesn't cover reading the outer side, so `customers.id >
+1000` would read nearly a million customers where today's plan reads about 110 rows.
+
+**The marker found another fault in the first sketch:** it guessed that a join gives as many rows
+as its larger side, so following references from one order would read a whole table. The slice
+changed that guess while it was being built.
+
+**What it read:** all of the map, the backlog, the rough edges, the roadmap, two of the three
+principles docs, and 28 files of code, tests and library READMEs. It made one search
+outside its copy, in the installed `lmdb` library, and nothing in this repo. So the run counts.
+
+**What it found wrong in the docs:** `schema.mli` says that readers can rely on a schema's order,
+and then that the order carries no meaning. That's still there today. Another, in the test
+helpers, has since been fixed.
+
+**The bets:**
+
+- **Bet 1, telling the reasons apart, is hardly tested,** with one mistake to explain. None of the
+  four reasons fits it well: the repo said nothing false, and the newcomer saw the fact that
+  mattered, but reasoned badly from it. No doc would have helped. A tool that runs the plans that
+  weren't chosen would have shown it.
+- **Bet 3, fair lists, is weaker than I thought.** The list describes the ways that one approach
+  goes wrong, so another approach passes it without being good.
+- **Bet 5, reading is enough, held.** It said what to time before starting, and what result would
+  change the design.
+- **Bet 6, the cost:** 208,000 tokens for the run and 85,000 for the marking, in about five minutes.
+  All six runs and three markings should come to about 1.5 million.
+
+**What changed because of it,** with Pete's agreement: the fifth reason, counting serious problems
+that aren't on the list, and letting newcomers read the installed libraries.
+
 ## Notes for the retrospective
 
 The backlog asked for a note of what this session lacked, and what it read that didn't help.
@@ -191,3 +245,6 @@ So far:
 - Claude planned an elaborate way to run separate sessions, because it assumed that every
   subagent gets today's instructions. Pete questioned it, and one cheap test showed otherwise.
 - **Didn't help:** `rough-edges.md` and `index-roadmap.md`. Nothing sent me to them for this.
+- The first sketch for choosing joins said why it didn't switch while the query runs. I can't find
+  that reason in today's repo, so it was probably lost when the sketch was removed. A newcomer
+  then proposed the same thing.
