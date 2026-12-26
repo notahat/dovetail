@@ -9,8 +9,8 @@ open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
-(* [loans] is keyed by [book_id] and then [member_id], and has indexes on
-   [member_id], [branch] and [note]. [members] has no index. *)
+(* [loans] is keyed by [book_id] and then [member_id], and has indexes made on
+   [member_id], [branch] and [note], in that order. [members] has no index. *)
 let find_table table_name : Table_summary.t option =
   let make_table names_and_kinds ~key ~indexed_attributes : Table_summary.t =
     let qualifier = Some table_name in
@@ -122,13 +122,22 @@ let test_other_conditions_stay_in_a_filter () =
     [ days; equals "branch" 3L ]
     (filter (index_scan "branch" (Int64 3L)) days)
 
-let test_uses_the_first_equality_written () =
-  check_restrict "branch first"
-    [ equals "branch" 3L; equals "member_id" 4L ]
-    (filter (index_scan "branch" (Int64 3L)) (equals "member_id" 4L));
-  check_restrict "member first"
+(* [loans]' index on [member_id] was made before its index on [branch]. *)
+let test_uses_the_index_made_first () =
+  let expected =
+    filter (index_scan "member_id" (Int64 4L)) (equals "branch" 3L)
+  in
+  check_restrict "its equality written first"
     [ equals "member_id" 4L; equals "branch" 3L ]
-    (filter (index_scan "member_id" (Int64 4L)) (equals "branch" 3L))
+    expected;
+  check_restrict "its equality written second"
+    [ equals "branch" 3L; equals "member_id" 4L ]
+    expected
+
+let test_uses_the_first_equality_for_one_index () =
+  check_restrict "two values"
+    [ equals "branch" 3L; equals "branch" 4L ]
+    (filter (index_scan "branch" (Int64 3L)) (equals "branch" 4L))
 
 let test_an_equality_on_the_key_beats_the_index () =
   check_restrict "whole key"
@@ -235,8 +244,10 @@ let () =
             test_a_renamed_table_uses_the_index;
           Alcotest.test_case "other conditions stay in a filter" `Quick
             test_other_conditions_stay_in_a_filter;
-          Alcotest.test_case "uses the first equality written" `Quick
-            test_uses_the_first_equality_written;
+          Alcotest.test_case "uses the index made first" `Quick
+            test_uses_the_index_made_first;
+          Alcotest.test_case "uses the first equality for one index" `Quick
+            test_uses_the_first_equality_for_one_index;
           Alcotest.test_case "an equality on the key beats the index" `Quick
             test_an_equality_on_the_key_beats_the_index;
           Alcotest.test_case "limits on the key beat the index" `Quick

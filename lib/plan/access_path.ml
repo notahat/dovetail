@@ -134,18 +134,22 @@ let find_scan_range ~find_table input predicate =
   in
   Some (scan, range, residual_conjuncts)
 
-(* The first of [conjuncts] that's an equality between one of
-   [indexed_attributes] and a literal, as the attribute's name and the value,
-   with the other conjuncts. *)
+(* An equality in [conjuncts] between one of [indexed_attributes] and a literal, as
+   the attribute's name and the value, with the other conjuncts. It's for the
+   first of [indexed_attributes] that has one, and it's the first one written for
+   that attribute. *)
 let find_index_equality ~table_qualifier indexed_attributes conjuncts =
-  let try_equality conjunct attribute_name =
-    match try_literal_comparison ~table_qualifier ~attribute_name conjunct with
-    | Some (Equal, value) -> Some (attribute_name, value)
-    | Some _ | None -> None
+  let find_equality attribute_name =
+    Expression.find_first_conjunct
+      (fun conjunct ->
+        match
+          try_literal_comparison ~table_qualifier ~attribute_name conjunct
+        with
+        | Some (Equal, value) -> Some (attribute_name, value)
+        | Some _ | None -> None)
+      conjuncts
   in
-  Expression.find_first_conjunct
-    (fun conjunct -> List.find_map (try_equality conjunct) indexed_attributes)
-    conjuncts
+  List.find_map find_equality indexed_attributes
 
 (* [plan], renamed to have [new_qualifier] if there is one. *)
 let requalify ~new_qualifier (plan : Physical.t) : Physical.t =

@@ -76,7 +76,7 @@ val narrow_scan :
     first written, even if another is tighter.
 
     An [Index_scan] uses one equality with a literal. If several attributes with
-    an index have one, it uses the first written.
+    an index have one, it uses the index that was made first.
 
     This doesn't make a [Key_lookup], which {!use_key_lookup} does.
 
