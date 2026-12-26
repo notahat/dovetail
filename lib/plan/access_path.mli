@@ -35,10 +35,8 @@ open Dovetail_core
 type keyed_scan = {
   table_name : string;
   new_qualifier : string option;  (** The table's new name, if it's renamed. *)
-  key_names : string list;
-      (** The names of the key's attributes, in declared order. There's always
-          at least one. *)
-  indexes : Index.t list;  (** The table's indexes, its key's first. *)
+  indexes : Index.t list;
+      (** The table's indexes, its key's first. There's always at least one. *)
 }
 (** A full scan of a table whose rows can be looked up by key. *)
 
@@ -48,6 +46,22 @@ val keyed_scan :
   keyed_scan option
 (** [keyed_scan ~find_table plan] is [plan] as a keyed scan, if it's a full
     scan, renamed or not, of a table that [find_table] knows. *)
+
+val match_start_of_index :
+  try_equality:(string -> 'plan Expression.t -> 'value option) ->
+  Index.t ->
+  'plan Expression.t list ->
+  (string * 'value) list * 'plan Expression.t list
+(** [match_start_of_index ~try_equality index conjuncts] pairs as many of
+    [index]'s attributes as possible, from the first, with the values that
+    [conjuncts] say they equal, and gives the conjuncts that are left. It stops
+    at the first attribute with no equality, because an index can't find rows by
+    the attributes after that. With several equalities for one attribute, it
+    uses the first written.
+
+    [try_equality name conjunct] gives the value if [conjunct] is an equality
+    for the attribute [name]. For a restrict that's a literal, and for a join
+    it's an attribute of the other side. *)
 
 val use_key_lookup :
   find_table:(string -> Table_summary.t option) ->

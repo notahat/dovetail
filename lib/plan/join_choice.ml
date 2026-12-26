@@ -45,14 +45,14 @@ let try_join_equality ~left_kind ~right_kind (conjunct : Logical.t Expression.t)
       else None
   | _ -> None
 
-(* A side of a join that a lookup join could use as its inner: a table, the
-   names of its key's attributes in declared order, the names of the attributes
-   whose indexes the join could use, the qualifier that renames it, if there is
-   one, and the predicate that then filters it, if there is one. *)
+(* A side of a join that a lookup join could use as its inner: a table, its
+   indexes, whether {!Access_path} would read all of it, the qualifier that
+   renames it, if there is one, and the predicate that then filters it, if there
+   is one. *)
 type inner_candidate = {
   table_name : string;
-  key_names : string list;
-  indexed_attributes : string list;
+  indexes : Index.t list;
+  is_read_in_full : bool;
   inner_qualifier : string option;
   inner_predicate : Physical.expression option;
 }
@@ -63,10 +63,7 @@ type inner_candidate = {
    one row than to probe the table for every outer row. A filter with a subquery
    that runs once per row is ruled out too: as an inner predicate it would run
    once per row found, which can be far more often than once per row of the
-   table.
-
-   The join can't use an index on a side that {!Access_path} would read only part
-   of. This module's overview says why. *)
+   table. *)
 let inner_candidate ~find_table (side : Physical.t) =
   let runs_once (subquery : Physical.subquery) = subquery.runs = Once in
   let unfiltered_side, inner_predicate =
@@ -76,81 +73,66 @@ let inner_candidate ~find_table (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table_name; new_qualifier; key_names; _ } : Access_path.keyed_scan) =
+  let* ({ table_name; new_qualifier; indexes } : Access_path.keyed_scan) =
     Access_path.keyed_scan ~find_table unfiltered_side
   in
-  let* { declaration; _ } : Table_summary.t = find_table table_name in
-  let is_read_in_full = Access_path.narrow_scan ~find_table side = side in
   Some
     {
       table_name;
-      key_names;
-      indexed_attributes =
-        (if is_read_in_full then declaration.indexed_attributes else []);
+      indexes;
+      is_read_in_full = Access_path.narrow_scan ~find_table side = side;
       inner_qualifier = new_qualifier;
       inner_predicate;
     }
 
-(* Pairs as many of [key_names] as possible, from the first, with the outer
-   attributes that [conjuncts] equate them with, and gives the conjuncts that are
-   left. Stops at the first name with no equality, because rows are only next to
-   each other in a table if they have the same start of the key.
-   [try_equality key_name conjunct] gives the outer attribute if [conjunct] is an
-   equality for [key_name]. *)
-let rec match_start_of_key ~try_equality key_names conjuncts =
-  match key_names with
-  | [] -> ([], conjuncts)
-  | key_name :: other_names -> (
-      match
-        Expression.find_first_conjunct (try_equality key_name) conjuncts
-      with
-      | None -> ([], conjuncts)
-      | Some (outer_reference, conjuncts) ->
-          let key, conjuncts =
-            match_start_of_key ~try_equality other_names conjuncts
-          in
-          ((key_name, outer_reference) :: key, conjuncts))
+(* The lookup that finds rows through [index], given the outer attribute that each
+   of [matches]' attributes equals. *)
+let make_lookup (index : Index.t) matches : Physical.lookup =
+  if index.is_for_key then By_key matches
+  else
+    match matches with
+    | [ (attribute_name, outer_reference) ] ->
+        By_index { attribute_name; outer_reference }
+    (* An index that isn't the key's has one attribute. *)
+    | _ -> assert false
 
 (* The ways to look up the rows of an inner table that match a row of [outer],
-   each with the conjuncts that are left to check. That's by the inner's key, or
-   as much of the start of it as [conjuncts] give. Only if that isn't possible,
-   it's by each of the inner's indexes that they give a value for.
-   [try_equality attribute_name conjunct] gives the outer attribute if [conjunct]
-   is an equality for the inner's [attribute_name].
+   each with the conjuncts that are left to check. [try_equality attribute_name
+   conjunct] gives the outer attribute if [conjunct] is an equality for the
+   inner's [attribute_name].
 
-   Leaves out a way that could keep finding the same rows, as this module's
-   overview explains. *)
+   Leaves out a way that could keep finding the same rows, or that could replace
+   reading only a few, as this module's overview explains. *)
 let find_lookups ~find_table ~try_equality ~outer
-    { key_names; indexed_attributes; _ } conjuncts =
-  let key_lookup =
-    let key, residual_conjuncts =
-      match_start_of_key ~try_equality key_names conjuncts
-    in
-    let is_whole_inner_key = List.compare_lengths key key_names = 0 in
-    let is_whole_outer_key =
-      Option.is_some
-        (Key_origin.find_table_keyed_by ~find_table outer (List.map snd key))
-    in
-    if key <> [] && (is_whole_inner_key || is_whole_outer_key) then
-      Some (Physical.By_key key, residual_conjuncts)
-    else None
-  in
-  let find_index_lookup attribute_name =
-    let try_unrepeated_equality conjunct =
+    { indexes; is_read_in_full; _ } conjuncts =
+  let find_lookup (index : Index.t) =
+    (* Only the key's index is used from an attribute that the outer repeats. *)
+    let try_equality attribute_name conjunct =
       let* outer_reference = try_equality attribute_name conjunct in
-      if Key_origin.is_key_of_rows ~find_table outer [ outer_reference ] then
-        Some outer_reference
+      if
+        index.is_for_key
+        || Key_origin.is_key_of_rows ~find_table outer [ outer_reference ]
+      then Some outer_reference
       else None
     in
-    let* outer_reference, residual_conjuncts =
-      Expression.find_first_conjunct try_unrepeated_equality conjuncts
+    let matches, residual_conjuncts =
+      Access_path.match_start_of_index ~try_equality index conjuncts
     in
-    Some
-      (Physical.By_index { attribute_name; outer_reference }, residual_conjuncts)
+    let names, outer_references = List.split matches in
+    let is_whole_outer_key =
+      Option.is_some
+        (Key_origin.find_table_keyed_by ~find_table outer outer_references)
+    in
+    if names <> [] && (Index.finds_one_row index names || is_whole_outer_key)
+    then Some (make_lookup index matches, residual_conjuncts)
+    else None
   in
-  match key_lookup with
-  | Some key_lookup -> [ key_lookup ]
-  | None -> List.filter_map find_index_lookup indexed_attributes
+  let key_indexes, other_indexes =
+    List.partition (fun (index : Index.t) -> index.is_for_key) indexes
+  in
+  match List.filter_map find_lookup key_indexes with
+  | [] when is_read_in_full -> List.filter_map find_lookup other_indexes
+  | key_lookups -> key_lookups
 
 (* The joins that look rows up in [inner] for each row of [outer], each with the
    conjuncts that are left to check. [inner_position] says which side of the

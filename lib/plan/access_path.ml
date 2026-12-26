@@ -58,7 +58,6 @@ let scanned_table (plan : Physical.t) =
 type keyed_scan = {
   table_name : string;
   new_qualifier : string option;
-  key_names : string list;
   indexes : Index.t list;
 }
 
@@ -67,76 +66,79 @@ let keyed_scan ~find_table plan =
   let* { declaration; _ } : Table_summary.t = find_table table_name in
   match Relation.key_names declaration.kind with
   | [] -> None
-  | key_names ->
+  | _ :: _ ->
       let indexes = Table_declaration.indexes declaration in
-      Some { table_name; new_qualifier; key_names; indexes }
+      Some { table_name; new_qualifier; indexes }
 
-(* Find the range of rows that [conjuncts] ask for, among rows sorted by
-   [attribute_names], in that order. Takes an equality for each attribute until
-   one doesn't have any, and then limits on that one if [with_limits] is true. If
-   there are several equalities, or several limits on the same side, it uses the
-   first one written, even if a later limit is tighter. Returns the range along
-   with the conjuncts it doesn't cover. If no conjunct says anything about the
-   first of [attribute_names], the range has no attributes, and covers every
-   row. *)
-let rec find_range ~table_qualifier ~with_limits attribute_names conjuncts :
-    Attribute_range.t * _ Expression.t list =
-  match attribute_names with
-  | [] -> ({ equalities = []; limits = None }, conjuncts)
-  | attribute_name :: other_names -> (
-      let find_comparison operators conjuncts =
-        Expression.find_first_conjunct
-          (fun conjunct ->
-            let* operator, value =
-              try_literal_comparison ~table_qualifier ~attribute_name conjunct
-            in
-            if List.mem operator operators then Some (operator, value) else None)
-          conjuncts
-      in
-      let find_limit ~included ~excluded conjuncts =
-        match find_comparison [ included; excluded ] conjuncts with
-        | None -> (None, conjuncts)
-        | Some ((operator, value), conjuncts) ->
-            let limit : Attribute_range.limit =
-              { value; is_included = operator = included }
-            in
-            (Some limit, conjuncts)
-      in
-      match find_comparison [ Expression.Equal ] conjuncts with
-      | Some ((_equal, value), conjuncts) ->
-          let range, conjuncts =
-            find_range ~table_qualifier ~with_limits other_names conjuncts
-          in
-          ( {
-              range with
-              equalities = (attribute_name, value) :: range.equalities;
-            },
-            conjuncts )
-      | None when with_limits ->
-          let lower, conjuncts =
-            find_limit ~included:Greater_equal ~excluded:Greater conjuncts
-          in
-          let upper, conjuncts =
-            find_limit ~included:Less_equal ~excluded:Less conjuncts
-          in
-          let limits : Attribute_range.limits option =
-            if lower = None && upper = None then None
-            else Some { attribute_name; lower; upper }
-          in
-          ({ equalities = []; limits }, conjuncts)
-      | None -> ({ equalities = []; limits = None }, conjuncts))
+let match_start_of_index ~try_equality (index : Index.t) conjuncts =
+  let rec match_names names conjuncts =
+    match names with
+    | [] -> ([], conjuncts)
+    | name :: other_names -> (
+        match Expression.find_first_conjunct (try_equality name) conjuncts with
+        | None -> ([], conjuncts)
+        | Some (value, conjuncts) ->
+            let matches, conjuncts = match_names other_names conjuncts in
+            ((name, value) :: matches, conjuncts))
+  in
+  match_names index.attribute_names conjuncts
 
-(* The qualifier that the attributes of [scan]'s table have. *)
-let table_qualifier { table_name; new_qualifier; _ } =
-  Option.value new_qualifier ~default:table_name
+(* The limits that [conjuncts] put on the attribute [attribute_name], if they do,
+   and the other conjuncts. If there are several on the same side, it uses the
+   first one written, even if a later one is tighter. [try_comparison name
+   conjunct] is what {!try_literal_comparison} gives. *)
+let find_limits ~try_comparison attribute_name conjuncts =
+  let find_limit ~included ~excluded conjuncts =
+    let try_limit conjunct =
+      let* operator, value = try_comparison attribute_name conjunct in
+      if operator = included || operator = excluded then
+        Some
+          ({ value; is_included = operator = included } : Attribute_range.limit)
+      else None
+    in
+    match Expression.find_first_conjunct try_limit conjuncts with
+    | None -> (None, conjuncts)
+    | Some (limit, conjuncts) -> (Some limit, conjuncts)
+  in
+  let lower, conjuncts =
+    find_limit ~included:Expression.Greater_equal ~excluded:Greater conjuncts
+  in
+  let upper, conjuncts =
+    find_limit ~included:Less_equal ~excluded:Less conjuncts
+  in
+  let limits : Attribute_range.limits option =
+    if lower = None && upper = None then None
+    else Some { attribute_name; lower; upper }
+  in
+  (limits, conjuncts)
 
 (* The range of rows that [predicate] asks [index] of [scan]'s table to find, and
-   the conjuncts it doesn't cover, as [find_range] gives them. *)
-let find_index_range scan (index : Index.t) predicate =
-  find_range ~table_qualifier:(table_qualifier scan)
-    ~with_limits:(Index.can_find_limits index)
-    index.attribute_names
-    (Expression.flatten_conjunction predicate)
+   the conjuncts it doesn't cover. Takes equalities for as many attributes as
+   {!match_start_of_index} does, and then limits on the next, if the index can
+   find them. If [predicate] says nothing about the index's first attribute, the
+   range has no attributes, and covers every row. *)
+let find_index_range { table_name; new_qualifier; _ } (index : Index.t)
+    predicate : Attribute_range.t * _ Expression.t list =
+  let table_qualifier = Option.value new_qualifier ~default:table_name in
+  let try_comparison attribute_name conjunct =
+    try_literal_comparison ~table_qualifier ~attribute_name conjunct
+  in
+  let try_equality attribute_name conjunct =
+    match try_comparison attribute_name conjunct with
+    | Some (Expression.Equal, value) -> Some value
+    | Some _ | None -> None
+  in
+  let equalities, conjuncts =
+    match_start_of_index ~try_equality index
+      (Expression.flatten_conjunction predicate)
+  in
+  let limits, conjuncts =
+    match List.drop (List.length equalities) index.attribute_names with
+    | next_name :: _ when Index.can_find_limits index ->
+        find_limits ~try_comparison next_name conjuncts
+    | _ -> (None, conjuncts)
+  in
+  ({ equalities; limits }, conjuncts)
 
 (* [plan], renamed to have [new_qualifier] if there is one. *)
 let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
