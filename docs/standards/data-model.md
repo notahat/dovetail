@@ -99,17 +99,10 @@ rules.
 
 ## Where Dovetail differs today
 
-- Every table must declare exactly one key.
-- An index made with `index` is on one attribute only. There's no way to list a
-  table's indexes, or to remove one without dropping the table.
+The README's ["What's not here yet"](../../README.md#whats-not-here-yet) lists what
+Dovetail can't do. It also breaks these ideas in two ways:
+
 - An index can change whether a query fails, if it means that an `only(...)` that
   would fail never runs, or runs when it otherwise wouldn't.
-- A table can generate only one attribute, and it must be a `uuid`.
-- A stored key can't include an optional attribute, since storage has no way to
-  encode a missing value in a key. A derived relation's key can.
-- There are no outer joins, which would make the unmatched side's attributes
-  optional.
-- The SQL surface doesn't lower `NULL`'s rules onto `none` yet. It refuses a
-  `WHERE` or `ON` condition that uses an optional column instead.
 - Projection and relation literals can produce duplicate rows, so derived
   relations aren't always sets.

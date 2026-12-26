@@ -117,21 +117,20 @@ Dovetail deliberately stops well short of a full database. The bigger gaps:
   can be optional (`string?`), with `none` for a missing value. No floats,
   dates, or text search. `none` equals itself, unlike SQL's `NULL`, and there
   are no outer joins.
-- **Every table needs a key,** of one or more attributes, none of them optional.
-  A key can take up at most 511 bytes when stored, which matters only for long
-  strings.
-- **Only the key and simple indexes make a query fast.** Giving the key a value
-  or a range of values, as in `id = 1` or `id > 100`, reads only the rows it
-  needs. With a key of several attributes, that works from the first one on: for a
-  key `{book_id, member_id}`, `book_id = 1` is fast, but `member_id = 1` reads the
-  whole table. It works the same way in a join. For any other attribute, you can
-  make an index, as in `index books, on: author_id`, and then `author_id = 1` is
-  fast too. An index also makes it fast to join a few authors to their
-  books, matching the index with the authors' key. When a condition could use
-  several indexes, or the key, Dovetail counts what each would find, and uses the
-  one that reads least. If an index would find most of the table, it usually reads
-  the whole table instead. An index is on one attribute, and isn't used for a
-  range of values. The only way to remove one is to drop its table.
+- **Expressions are basic.** They can compare values, combine conditions with
+  `and`, `or` and `not`, and in RA give a default with `??`. There's no
+  arithmetic, function calls, `LIKE` or `IS NULL`.
+- **Every table needs exactly one key,** of one or more attributes, none of them
+  optional. A key can take up at most 511 bytes when stored, which matters only
+  for long strings.
+- **A table can generate only one attribute's values,** and it must be a `uuid`.
+- **Only the key and simple indexes make a query fast.** A key of several
+  attributes helps only from the first one on: with a key `{book_id, member_id}`,
+  `book_id = 1` is fast, but `member_id = 1` reads the whole table. An index you
+  make is on one attribute, and isn't used for a range of values. In a join, it's
+  used only to match another table's whole key. There's no way to list a table's
+  indexes, or to remove one without dropping the table. The
+  [tutorial](docs/tutorial.md) shows how to make one, and when it's used.
 - **The SQL surface is experimental and very incomplete.** It does read-only
   `SELECT ... FROM ... WHERE`, where `FROM` can list several tables, with
   aliases, joined by `JOIN ... ON`, `CROSS JOIN` or a condition in `WHERE`.

@@ -55,6 +55,8 @@ A sketch was written and then put aside for joins that use indexes. What it sett
 - `unindex orders, on: customer_id` removes one, and gives back the same row as
   `index` does. Its errors match `index`'s, with
   `unindex: "orders": has no index on "customer_id"` for one that isn't there.
+  `drop orders, index: customer_id` was ruled out, because leaving off the end of
+  it would drop the table.
 - In the code they're `Indexes` and `Drop_index`. Listing needs nothing new in
   storage, and the stored format doesn't change.
 

@@ -93,5 +93,5 @@ something for every constructor have no `_` arm (`docs/standards/conventions.md`
 - how a new scalar kind's literals are written, in each surface's `Parser`;
 - whether a new scalar kind needs a new format version, which `scalar.mli`
   explains;
-- the docs: the README, the tutorial, and the atlas's "Operators that do NOT
-  exist" and "Limits & absences".
+- the docs: the README, with its limits, the tutorial, and the atlas's
+  "Operators that do NOT exist".

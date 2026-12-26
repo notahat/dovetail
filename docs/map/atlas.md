@@ -135,33 +135,5 @@ Neither plan type has any of these, so don't search for them:
 
 Adding one takes changes at every stage, not only to a language.
 
-## Limits & absences
-
-The single Ctrl-F target for "can't do / not built yet." Layered where it
-matters:
-
-- **Keys.** A stored key can't have an optional attribute
-  (`Row_codec.check_key_shape`), though the core type allows one. A restrict
-  needs a value for every attribute of a key to use a `Key_lookup`, and a join
-  needs an equality for at least the first, from the whole key of another
-  table unless it has them all (`Join_choice`).
-- **An index made with `index` is used only for an equality,** with a literal,
-  or in a join with another table's whole key. A join uses one only on a table
-  that would otherwise be read in full. There's no range scan of one, none on
-  several attributes, and no way to list indexes or to remove one without
-  dropping its table. A key has an index too, which holds the rows, and can be
-  searched by a range (`docs/standards/data-model.md`).
-- **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
-  runtime version, which isn't checked, with no migration
-  (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change
-  needs a new format version, and `storage/format_version.mli` says what
-  that involves.
-- **Scalars:** only `Int64`/`String`/`Bool`/`Uuid`, each of which may be optional. No
-  float, date or blob.
-- **Expressions:** comparison, boolean, `??` and the subquery forms
-  `exists(...)`, `in (...)` and `only(...)` (RA only; SQL has no subqueries or
-  `??`). No arithmetic, function calls, `LIKE` or `IS NULL`.
-- **No equality/compare functions in core**: it relies on OCaml structural `=`.
-- **REPL:** one surface fixed at launch, with no mode switch. Line editing and
-  history apply only when stdin is a terminal (`choose_reader` in
-  `bin/main.ml`).
+The README's ["What's not here yet"](../../README.md#whats-not-here-yet) has Dovetail's
+other limits.

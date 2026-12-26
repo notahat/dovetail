@@ -3,31 +3,8 @@
 Candidates for making keys and indexes more capable, following the model in
 [`data-model.md`](standards/data-model.md). Roughly in dependency order.
 
-Listing indexes and removing them should come next, since a user can make an index
-but can't see it or undo it.
-
-## Where it stands
-
-- Every table needs exactly one key, of one or more attributes, none of them
-  optional.
-- Storage keeps rows in an LMDB subDB keyed by those attributes, one after
-  another in the order the key is written, encoded so that byte order matches
-  value order. Rows are stored with `Marshal`.
-- Translate uses the key for `Key_lookup` (every key attribute equals a literal),
-  for `Index_scan` (literals for the first few, then limits on the next), and
-  for `Lookup_join` (join equalities on one side's whole key, or on the start
-  of it from the other side's whole key), if that's likely to read fewer rows than
-  a `Hash_join`. Other equi-joins become `Hash_join`.
-- A table can generate one `uuid` attribute, named by `create`'s `generate:`.
-- A table can have an index on any one attribute, made with RA's `index`. A
-  restrict that gives the attribute a literal reads through it (`Index_scan`) if
-  that takes fewer reads than the table's other indexes, or than reading it in
-  full. A join that matches the attribute with another table's whole key looks rows
-  up through it (`Lookup_join`) if that's likely to read fewer rows, and the table
-  would otherwise be read in full.
-  Nothing shows a table's indexes, and only dropping the table removes one.
-- Insert is the only write, so keeping an index current means insert and drop
-  only.
+For what keys and indexes can do now, see the README's
+["What's not here yet"](../README.md#whats-not-here-yet) and the tutorial.
 
 ## Candidates
 
@@ -36,9 +13,8 @@ but can't see it or undo it.
    RA's derived relations to be sets first, or a type with no key would claim
    a key its rows break (see "Sets and bags" below).
 2. **More uses for indexes.** Each is a slice of its own:
-   - `indexes`, a list like `tables`, and `unindex orders, on: customer_id` to
-     remove one. `drop orders, index: customer_id` was ruled out, because leaving
-     off the end of it would drop the table.
+   - Listing indexes and removing them, which is
+     [in the backlog](backlog.md#seeing-and-removing-indexes).
    - Limits on an indexed attribute, as in `year > 1980`. Entries are in order of
      value, except among long values that start the same.
    - Values from the query around a subquery, as in `exists(orders | restrict

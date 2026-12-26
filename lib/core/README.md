@@ -21,6 +21,7 @@ same thing, its type lives here.
 - No query syntax or plans. Expressions hold subquery plans, but the plans
   themselves belong to `plan`.
 - No evaluation. Expressions are evaluated by `execution`.
+- No equality functions. The code relies on OCaml's own `=`.
 
 Other libraries open this one (`open Dovetail_core`) rather than prefixing its
 names.
