@@ -179,6 +179,34 @@ differences. But the first two are asked in three and four places, and the bet s
 several places would mean it was wrong. I think they're fine: each place does something
 different with the answer, and none repeats another's logic.
 
+## Findings from the review
+
+A subagent read the slice fresh, and I ran a behaviour pass. Neither found a bug: rows,
+plans, counts and errors were all as they should be, including for a database made before
+the slice. I checked each finding below against the code, and all of them are true.
+
+1. **`Index.finds_one_row` is used to mean more than it says.** Its doc promises at most
+   one row, but `use_key_lookup` and `Table_access.lookup_rows` take it to mean that the
+   values are the key the rows are stored by. Nothing goes wrong today. If a table could
+   have two keys, the second one's values would be looked up as if they were the first's.
+   *Fix now:* rename it `Index.is_whole_key` and say that. `use_key_lookup` keeps trying
+   each index, since only the key's can pass.
+2. **"Index" still leaves out the key's in some comments,** and four sentences are false
+   because of it: in `row_estimate.mli` ("a row that a join finds through an index counts
+   as two"), `table.mli` ("lists no indexes", and `create_index` failing if the attribute
+   "already has an index") and storage's README ("no index on more than one attribute").
+   `join_choice.mli` uses the old meaning throughout. *Fix now:* say "an index made with
+   `index`" where that's what is meant, here and in the glossary's "subDB" entry.
+3. **`index.mli` says callers don't ask whether an index is the key's,** but `Join_choice`
+   does, twice. *Fix now:* say that joins treat the key's index differently, and point to
+   `Join_choice`, which gives the reasons.
+4. **`Access_path.keyed_scan` is named for what it used to hold.** It's now a full scan
+   with the indexes that could replace it. *Fix now:* rename it `replaceable_scan`, and
+   drop its check for a table with no key if no test needs it, since storage never has
+   one.
+5. **The private `type index` in `table.ml` leaves out the key's index.** *Fix now:* with
+   2, say so in its comment.
+
 ## Notes for the retrospective
 
 - Printing which index a plan uses is a sixth place to ask, though the sketch showed the
