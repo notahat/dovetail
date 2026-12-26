@@ -13,7 +13,8 @@
 
     Only reads of a table's rows on behalf of the plan count as reads. Reading
     the catalog doesn't, and neither does checking for a duplicate key during a
-    write. *)
+    write. Searching indexes to choose a plan doesn't either, because it's done
+    before the plan runs. *)
 
 type t = private {
   mutable rows_scanned : int;

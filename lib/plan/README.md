@@ -18,10 +18,11 @@ plan for `execution` to run.
   easier to run fast, such as moving filters below joins.
 - **`Translate`**: picks a physical operator for each logical one. It uses
   `Access_path` to turn an equality on a key into a key lookup, and limits on a
-  key or an equality on an indexed attribute into an index scan. It uses
-  `Join_choice` to choose how to run a join, and matches a condition to a table's
-  indexes in the same way for both. `Outer_references` finds the subqueries that
-  can run once rather than once per row.
+  key or an equality on an indexed attribute into an index scan, through
+  whichever index takes the fewest reads. It uses `Join_choice` to choose how to
+  run a join, and matches a condition to a table's indexes in the same way for
+  both. `Outer_references` finds the subqueries that can run once rather than
+  once per row.
 - **`Key_origin`**: finds the table that some of a plan's attributes are the key
   of, and whether they're still a key of its rows, which tells `Join_choice` and
   `Row_estimate` how far to trust a lookup.

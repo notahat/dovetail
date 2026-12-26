@@ -94,7 +94,9 @@ few rewrites turn a restrict on a table's whole key into a key lookup, one on th
 start of a key or an indexed attribute into an index scan, and one over a cross
 product into a join, which can look rows up through any index.
 Those rewrites are in `Plan.Access_path` and `Plan.Join_choice`, and each
-module's `.mli` gives their conditions. `Join_choice` picks between joins with
+module's `.mli` gives their conditions. `Access_path` picks between a table's
+indexes, and reading it in full, by asking storage how many reads each takes,
+through its `Plan.Table_summary`. `Join_choice` picks between joins with
 `Plan.Row_estimate`'s guesses.
 
 If you're looking for "query planning" or "optimization," it is all in these

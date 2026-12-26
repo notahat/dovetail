@@ -416,10 +416,16 @@ key instead.
 Dovetail keeps the index up to date when you insert, which makes each insert a
 little slower, so index only what you search by. An index helps when you give the
 attribute a value with `=`, and does most when few rows have that value. It
-doesn't help with `<` or `>`, or when the condition also limits the key, as in
-`id > 2 and author_id = 2`. A join uses one to match the key of the other table, as
-`authors.id` is here, and only when it's likely to need less than about half of the
-rows. Otherwise it's quicker to read them all.
+doesn't help with `<` or `>`.
+
+You don't have to choose which index a query uses. If the condition could use
+several, or the key as well, as in `id > 2 and author_id = 2`, Dovetail counts the
+rows that each would find, and uses the one that reads least. If an index would find
+more than about half of the table, it usually reads the whole table instead, because
+that's quicker. So the same query can use an index for one value and not for another.
+
+A join uses an index to match the key of the other table, as `authors.id` is here,
+and only when it's likely to need less than about half of the rows.
 
 ## Read it back as SQL
 

@@ -36,15 +36,15 @@
     every login.
 
     So another index finds each row at most once, and it only ever replaces
-    reading the inner in full, as it does in {!Access_path}. A wrong estimate
-    then costs little: finding every row of a table through one takes about
-    twice as long as reading the table in full for a hash join. The join doesn't
-    look rows up in the inner through another index if it could look them up by
-    key, or if the inner has a condition that lets {!Access_path} read only part
-    of it. Either could take reading only a few rows, and the estimate can't
-    tell, so there would be no limit to how much slower the join could be. The
-    cost is that some joins read most of a table through one index when a
-    different one would have found a few rows.
+    reading the inner in full. A wrong estimate then costs little: finding every
+    row of a table through one takes about twice as long as reading the table in
+    full for a hash join. The join doesn't look rows up in the inner through
+    another index if it could look them up by key, or if {!Access_path} would
+    read only part of the inner. Either could take reading only a few rows, and
+    the estimate can't tell, so there would be no limit to how much slower the
+    join could be. The cost is that some joins read most of a table through the
+    key's index, or up to half through another, when a different one would have
+    found a few rows.
 
     In a subquery, it looks rows up whenever it can, whatever the estimate. A
     subquery often stops at the first row it finds, and can run once for every

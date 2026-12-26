@@ -74,7 +74,8 @@ operators: key lookups for `Restrict(Scan, key = K)`, index scans for a restrict
 that limits the start of a key or has an equality on an attribute with an index,
 and a join operator for `Restrict(Cross_product …)`.
 `Translate` walks the plan, `Plan.Access_path` holds the rewrites that use a key
-or an index, and `Plan.Join_choice` picks the join, using
+or an index, picking the one that takes the fewest reads, and `Plan.Join_choice`
+picks the join, using
 `Plan.Row_estimate`'s guess at the rows each would read, and
 `Plan.Key_origin` to tell which table some attributes are the key of. Each `.mli`
 overview gives the conditions on its rewrites.

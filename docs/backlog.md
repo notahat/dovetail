@@ -107,26 +107,24 @@ order ids reads every item today, because rows are looked up by the start of a k
 only from another table's whole key. That rule guards against a start of a key that
 has few values, which statistics would show.
 
-Indexes need the same numbers, to decide when one is worth using.
-
 Raised by Pete in the design review of the slice that chooses how to run a join by
 the rows it reads.
 
-## Counting an index's matches while planning
+## Using counted matches in joins
 
-A query with a condition on an indexed attribute is planned from how many rows
-really match, instead of a guess that it's a third of the table. The index
-could be searched for the value before choosing, stopping at some limit so that
-planning stays quick.
+A join is planned from how many rows a condition really finds, when an index has
+counted them. A restrict already chooses how to read its table by counting, but the
+count is then thrown away. `Row_estimate` still guesses that an index scan reads a
+third of its table, and gives far fewer rows than that. Using the count for both
+would change which joins are chosen.
 
-That would let a join use one index of a table when another finds most of it, as
-in one user's orders with `status = 1` when nearly every order matches. Today a
-join never uses an index on a table that a condition already narrows, because
-the planner can't tell 10 rows from 90,000. It would also let a restrict pass
-over an index that finds most of the table. It doesn't help with a condition on
-an attribute that has no index, which "Statistics about values" would.
+It might also let a join look rows up through one index of a table when a condition
+uses another that finds much of it. Today a join never uses an index on a table that a condition
+already narrows. Counting alone doesn't make that safe, because the number of rows on
+the other side can still be a guess. A condition on an attribute that has no index
+needs "Statistics about values".
 
-Raised by the slice that made joins look rows up through an index.
+Raised by the slice that chose how to read a table by counting matches.
 
 ## Where a relation's key is written
 
