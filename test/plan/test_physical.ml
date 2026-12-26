@@ -196,13 +196,15 @@ let test_lookup_join_renders_its_index () =
         inner_qualifier = None;
         inner_predicate = None;
         lookup =
-          By_index
-            {
-              attribute_name = "member_id";
-              outer_reference =
-                qualified_row_attribute_reference ~qualifier:"orders"
-                  ~name:"user_id";
-            };
+          {
+            index = index_on "member_id";
+            equalities =
+              [
+                ( "member_id",
+                  qualified_row_attribute_reference ~qualifier:"orders"
+                    ~name:"user_id" );
+              ];
+          };
         inner_position = `Right;
       }
   in

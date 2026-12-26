@@ -214,26 +214,21 @@ type t =
           raises [Invalid_argument] on it, and evaluation assumes it never
           happens. *)
 
+and lookup = {
+  index : Index.t;  (** One of the inner's indexes, which finds the rows. *)
+  equalities : (string * Row.attribute_reference) list;
+      (** The first attributes of [index], in order, by their bare names, each
+          with the attribute of the outer that gives its value. There's at least
+          one. *)
+}
 (** How a [Lookup_join] finds the rows of its inner table that match a row of
-    its outer. *)
-and lookup =
-  | By_key of (string * Row.attribute_reference) list
-      (** Each pair is an attribute of the inner's key, by its bare name, and
-          the attribute of the outer that gives its value. The key attributes
-          are the first of the inner's key, in declared order, and there's at
-          least one. If they're the whole key, each lookup finds at most one
-          row. Otherwise it finds the rows whose key starts with those values,
-          which are next to each other in the table. An outer attribute has the
-          kind of its key attribute, or that made optional, because {!Typecheck}
-          makes the two sides of the join's equality agree. *)
-  | By_index of {
-      attribute_name : string;
-      outer_reference : Row.attribute_reference;
-    }
-      (** Finds the rows whose [attribute_name], one of the inner's attributes
-          that has an index, equals the outer attribute [outer_reference]. The
-          outer attribute is a table's whole key, so its value is never missing.
-      *)
+    its outer.
+
+    The two attributes of an equality have the same kind, except that either can
+    be optional, because {!Typecheck} makes the two sides of the join's equality
+    agree. But they're never both optional: a key's attributes aren't, and
+    through any other index the outer attribute is a table's whole key. So an
+    outer row with a missing value matches no rows. *)
 
 and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)

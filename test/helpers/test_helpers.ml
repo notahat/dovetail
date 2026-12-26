@@ -185,6 +185,11 @@ let expression_not operand : _ Expression.t = Not operand
 let physical_subquery plan : Plan.Physical.subquery =
   { plan; runs = Once_per_row }
 
+let key_index attribute_names : Index.t = { attribute_names; is_for_key = true }
+
+let index_on attribute_name : Index.t =
+  { attribute_names = [ attribute_name ]; is_for_key = false }
+
 let lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name ~key
     ~inner_position outer : Plan.Physical.t =
   Lookup_join
@@ -193,7 +198,7 @@ let lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name ~key
       inner_table_name;
       inner_qualifier;
       inner_predicate;
-      lookup = By_key key;
+      lookup = { index = key_index (List.map fst key); equalities = key };
       inner_position;
     }
 

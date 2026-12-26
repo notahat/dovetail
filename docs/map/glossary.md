@@ -165,8 +165,7 @@ the wrong stage's name finds nothing.
   one of the others: `Key_lookup` reads the one row with a given key, and
   `Index_scan` reads a range of rows through any index, and prints `key` or
   `index` to say which. `Lookup_join` probes its inner table once per outer row,
-  and its `lookup` says whether that's by key, or the start of the key, or
-  through an index.
+  and its `lookup` says which index to use, printed in the same way.
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes

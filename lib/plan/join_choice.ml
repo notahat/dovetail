@@ -85,17 +85,6 @@ let inner_candidate ~find_table (side : Physical.t) =
       inner_predicate;
     }
 
-(* The lookup that finds rows through [index], given the outer attribute that each
-   of [matches]' attributes equals. *)
-let make_lookup (index : Index.t) matches : Physical.lookup =
-  if index.is_for_key then By_key matches
-  else
-    match matches with
-    | [ (attribute_name, outer_reference) ] ->
-        By_index { attribute_name; outer_reference }
-    (* An index that isn't the key's has one attribute. *)
-    | _ -> assert false
-
 (* The ways to look up the rows of an inner table that match a row of [outer],
    each with the conjuncts that are left to check. [try_equality attribute_name
    conjunct] gives the outer attribute if [conjunct] is an equality for the
@@ -115,16 +104,16 @@ let find_lookups ~find_table ~try_equality ~outer
       then Some outer_reference
       else None
     in
-    let matches, residual_conjuncts =
+    let equalities, residual_conjuncts =
       Access_path.match_start_of_index ~try_equality index conjuncts
     in
-    let names, outer_references = List.split matches in
+    let names, outer_references = List.split equalities in
     let is_whole_outer_key =
       Option.is_some
         (Key_origin.find_table_keyed_by ~find_table outer outer_references)
     in
     if names <> [] && (Index.finds_one_row index names || is_whole_outer_key)
-    then Some (make_lookup index matches, residual_conjuncts)
+    then Some (({ index; equalities } : Physical.lookup), residual_conjuncts)
     else None
   in
   let key_indexes, other_indexes =

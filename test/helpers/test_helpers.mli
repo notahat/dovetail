@@ -185,6 +185,14 @@ val physical_subquery : Plan.Physical.t -> Plan.Physical.subquery
 (** [physical_subquery plan] is [plan] as a subquery that runs once per row, for
     a test that builds a physical [exists], [in] or [only] by hand. *)
 
+val key_index : string list -> Index.t
+(** [key_index attribute_names] is the index that comes with a key of
+    [attribute_names]. *)
+
+val index_on : string -> Index.t
+(** [index_on attribute_name] is an index made with [index] on [attribute_name].
+*)
+
 val lookup_join :
   ?inner_qualifier:string ->
   ?inner_predicate:Plan.Physical.expression ->
@@ -195,8 +203,9 @@ val lookup_join :
   Plan.Physical.t
 (** [lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name ~key
      ~inner_position outer] is the [Plan.Physical.Lookup_join] with those
-    attributes. Tests build the node through this function, so that adding a
-    field to it doesn't mean editing all of them. *)
+    attributes. [key] gives a value for the inner's whole key. Tests build the
+    node through this function, so that adding a field to it doesn't mean
+    editing all of them. *)
 
 val projection_entries :
   Row.attribute_reference list -> Plan.Projection.entry list

@@ -46,12 +46,10 @@ type t =
   | Type_of of { input : t }
   | Requalify of { input : t; qualifier : string }
 
-and lookup =
-  | By_key of (string * Row.attribute_reference) list
-  | By_index of {
-      attribute_name : string;
-      outer_reference : Row.attribute_reference;
-    }
+and lookup = {
+  index : Index.t;
+  equalities : (string * Row.attribute_reference) list;
+}
 
 and expression = subquery Expression.t
 and subquery = { plan : t; runs : runs }
@@ -70,14 +68,12 @@ let describe_index (index : Index.t) =
 let describe_side = function `Left -> "Left" | `Right -> "Right"
 
 (* How a lookup join finds its rows, for a plan's one-line form. *)
-let describe_lookup lookup =
-  let describe_match (name, outer_reference) =
+let describe_lookup { index; equalities } =
+  let describe_equality (name, outer_reference) =
     name ^ "=" ^ Row.attribute_reference_to_string outer_reference
   in
-  match lookup with
-  | By_key key -> "key " ^ String.concat ", " (List.map describe_match key)
-  | By_index { attribute_name; outer_reference } ->
-      "index " ^ describe_match (attribute_name, outer_reference)
+  describe_index index ^ " "
+  ^ String.concat ", " (List.map describe_equality equalities)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into

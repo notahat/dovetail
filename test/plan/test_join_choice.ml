@@ -88,14 +88,18 @@ let choose ?(is_in_subquery = false) ~left ~right predicate =
   match
     Join_choice.choose ~find_table ~is_in_subquery ~left ~right predicate
   with
-  | Some (Lookup_join { inner_table_name; lookup = By_key _; _ }, _) ->
-      "look up in " ^ inner_table_name
   | Some
       ( Lookup_join
-          { inner_table_name; lookup = By_index { attribute_name; _ }; _ },
+          {
+            inner_table_name;
+            lookup = { index = { is_for_key = true; _ }; _ };
+            _;
+          },
         _ ) ->
+      "look up in " ^ inner_table_name
+  | Some (Lookup_join { inner_table_name; lookup = { index; _ }; _ }, _) ->
       Printf.sprintf "look up in %s by index on %s" inner_table_name
-        attribute_name
+        (String.concat ", " index.attribute_names)
   | Some (Hash_join { build_side = `Left; _ }, _) -> "hash join, building left"
   | Some (Hash_join { build_side = `Right; _ }, _) ->
       "hash join, building right"
@@ -293,7 +297,12 @@ let test_an_index_is_not_used_from_a_repeated_key () =
         inner_table_name = "medium";
         inner_qualifier = None;
         inner_predicate = None;
-        lookup = By_key [ ("id", { qualifier = Some "large"; name = "other" }) ];
+        lookup =
+          {
+            index = key_index [ "id" ];
+            equalities =
+              [ ("id", { qualifier = Some "large"; name = "other" }) ];
+          };
         inner_position = `Right;
       }
   in
@@ -335,7 +344,11 @@ let test_a_join_in_a_subquery_uses_an_index () =
         inner_qualifier = None;
         inner_predicate = None;
         lookup =
-          By_key [ ("id", { qualifier = Some "medium"; name = "other" }) ];
+          {
+            index = key_index [ "id" ];
+            equalities =
+              [ ("id", { qualifier = Some "medium"; name = "other" }) ];
+          };
         inner_position = `Right;
       }
   in
@@ -355,8 +368,9 @@ let test_an_index_uses_the_equality_with_a_key () =
       ~right:(scan "indexed")
       (And (non_key_equality, equate ("medium", "id") ("indexed", "other")))
   with
-  | Some (Lookup_join { lookup = By_index { outer_reference; _ }; _ }, residual)
-    ->
+  | Some
+      ( Lookup_join { lookup = { equalities = [ (_, outer_reference) ]; _ }; _ },
+        residual ) ->
       Alcotest.(check string)
         "outer attribute" "medium.id"
         (Row.attribute_reference_to_string outer_reference);

@@ -123,7 +123,11 @@ let test_a_lookup_join_looks_up_each_outer_row () =
          inner_table_name = "large";
          inner_qualifier = None;
          inner_predicate = Some (compare_id Less 9L);
-         lookup = By_key [ ("id", join_reference "a") ];
+         lookup =
+           {
+             index = key_index [ "id" ];
+             equalities = [ ("id", join_reference "a") ];
+           };
          inner_position = `Right;
        })
     ~rows_read:20. ~rows_given:1.
@@ -143,6 +147,10 @@ let find_items ~outer lookup : Physical.t =
       inner_position = `Right;
     }
 
+(* Look the items up by their key, or the start of it. *)
+let by_item_key equalities : Physical.lookup =
+  { index = key_index [ "order_id"; "line" ]; equalities }
+
 let lookup_order : Physical.t =
   Key_lookup { table_name = "orders"; key = [ ("id", Int64 1L) ] }
 
@@ -150,14 +158,14 @@ let lookup_order : Physical.t =
 let test_an_order_has_the_average_number_of_items () =
   check_estimate
     (find_items ~outer:lookup_order
-       (By_key [ ("order_id", qualified "orders" "id") ]))
+       (by_item_key [ ("order_id", qualified "orders" "id") ]))
     ~rows_read:7. ~rows_given:5.
 
 let test_a_renamed_order_has_the_average_number_of_items () =
   check_estimate
     (find_items
        ~outer:(Requalify { input = lookup_order; qualifier = "o" })
-       (By_key [ ("order_id", qualified "o" "id") ]))
+       (by_item_key [ ("order_id", qualified "o" "id") ]))
     ~rows_read:7. ~rows_given:5.
 
 (* The order comes from the inner of another lookup, so 20 rows are read
@@ -170,19 +178,23 @@ let test_a_joined_order_has_the_average_number_of_items () =
         inner_table_name = "orders";
         inner_qualifier = Some "o";
         inner_predicate = None;
-        lookup = By_key [ ("id", qualified "small" "other") ];
+        lookup =
+          {
+            index = key_index [ "id" ];
+            equalities = [ ("id", qualified "small" "other") ];
+          };
         inner_position = `Right;
       }
   in
   check_estimate
     (find_items ~outer:small_with_orders
-       (By_key [ ("order_id", qualified "o" "id") ]))
+       (by_item_key [ ("order_id", qualified "o" "id") ]))
     ~rows_read:80. ~rows_given:50.
 
 let test_a_whole_key_of_several_attributes_finds_one_row () =
   check_estimate
     (find_items ~outer:lookup_order
-       (By_key
+       (by_item_key
           [
             ("order_id", qualified "orders" "id");
             ("line", qualified "orders" "other");
@@ -194,11 +206,10 @@ let test_a_whole_key_of_several_attributes_finds_one_row () =
 let test_a_row_found_through_an_index_counts_as_two_reads () =
   check_estimate
     (find_items ~outer:lookup_order
-       (By_index
-          {
-            attribute_name = "other";
-            outer_reference = qualified "orders" "id";
-          }))
+       {
+         index = index_on "other";
+         equalities = [ ("other", qualified "orders" "id") ];
+       })
     ~rows_read:12. ~rows_given:5.
 
 let test_a_literal_is_not_read () =

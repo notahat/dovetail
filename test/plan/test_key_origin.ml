@@ -100,6 +100,14 @@ let look_up ?inner_qualifier ~outer inner_table_name lookup : Physical.t =
       inner_position = `Right;
     }
 
+(* The items whose [order_id] is each row of [outer]'s [outer_reference]. *)
+let find_items ~outer outer_reference =
+  look_up ~outer "items"
+    {
+      index = key_index [ "order_id"; "line" ];
+      equalities = [ ("order_id", outer_reference) ];
+    }
+
 let test_a_table's_key_is_a_key_of_its_rows () =
   check_is_key orders [ order_id ] true;
   check_is_key customers [ customer_id ] true;
@@ -112,15 +120,16 @@ let test_a_hash_join_repeats_the_side_matched_on_a_key () =
 let test_a_lookup_by_a_whole_key_does_not_repeat_the_outer () =
   let plan =
     look_up ~outer:orders ~inner_qualifier:"customers" "orders"
-      (By_key [ ("id", reference "orders" "customer_id") ])
+      {
+        index = key_index [ "id" ];
+        equalities = [ ("id", reference "orders" "customer_id") ];
+      }
   in
   check_is_key plan [ order_id ] true;
   check_is_key plan [ customer_id ] false
 
 let test_a_lookup_by_the_start_of_a_key_repeats_the_outer () =
-  let plan =
-    look_up ~outer:orders "items" (By_key [ ("order_id", order_id) ])
-  in
+  let plan = find_items ~outer:orders order_id in
   check_is_key plan [ order_id ] false;
   check_is_key plan
     [ reference "items" "order_id"; reference "items" "line" ]
@@ -129,8 +138,10 @@ let test_a_lookup_by_the_start_of_a_key_repeats_the_outer () =
 let test_a_lookup_through_an_index_repeats_the_outer () =
   let plan =
     look_up ~outer:customers "orders"
-      (By_index
-         { attribute_name = "customer_id"; outer_reference = customer_id })
+      {
+        index = index_on "customer_id";
+        equalities = [ ("customer_id", customer_id) ];
+      }
   in
   check_is_key plan [ customer_id ] false;
   check_is_key plan [ order_id ] true
@@ -138,9 +149,7 @@ let test_a_lookup_through_an_index_repeats_the_outer () =
 (* The orders are repeated by the first join, though each item is found once for
    each. *)
 let test_a_repeated_outer_repeats_what_it_finds () =
-  let items_of outer =
-    look_up ~outer "items" (By_key [ ("order_id", customer_id) ])
-  in
+  let items_of outer = find_items ~outer customer_id in
   let item_key = [ reference "items" "order_id"; reference "items" "line" ] in
   check_is_key (items_of customers) item_key true;
   check_is_key (items_of customers_with_orders) item_key false

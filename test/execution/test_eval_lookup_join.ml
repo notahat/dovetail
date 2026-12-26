@@ -439,18 +439,18 @@ let check_loans_found ?inner_predicate ~lookup ~key_lookups ~rows_scanned
   Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups;
   Alcotest.(check int) "rows scanned" rows_scanned work_counts.rows_scanned
 
-let book_key = [ ("book_id", row_attribute_reference "book") ]
-let by_book : Plan.Physical.lookup = By_key book_key
+let loans_key_index = key_index [ "book_id"; "member_id" ]
+let book_equality = [ ("book_id", row_attribute_reference "book") ]
+let member_equality = [ ("member_id", row_attribute_reference "member") ]
+
+let by_book : Plan.Physical.lookup =
+  { index = loans_key_index; equalities = book_equality }
 
 let by_book_and_member : Plan.Physical.lookup =
-  By_key (book_key @ [ ("member_id", row_attribute_reference "member") ])
+  { index = loans_key_index; equalities = book_equality @ member_equality }
 
 let by_member : Plan.Physical.lookup =
-  By_index
-    {
-      attribute_name = "member_id";
-      outer_reference = row_attribute_reference "member";
-    }
+  { index = index_on "member_id"; equalities = member_equality }
 
 (* Loans that last longer than [days]. *)
 let is_longer_than days =

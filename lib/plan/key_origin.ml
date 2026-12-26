@@ -68,11 +68,8 @@ let lookup_references (lookup : Physical.lookup) =
   let inner_reference name : Row.attribute_reference =
     { qualifier = None; name }
   in
-  match lookup with
-  | By_key key ->
-      (List.map snd key, List.map (fun (name, _) -> inner_reference name) key)
-  | By_index { attribute_name; outer_reference } ->
-      ([ outer_reference ], [ inner_reference attribute_name ])
+  let names, outer_references = List.split lookup.equalities in
+  (outer_references, List.map inner_reference names)
 
 let rec is_key_of_rows ~find_table (plan : Physical.t) references =
   let is_key_of_rows = is_key_of_rows ~find_table in

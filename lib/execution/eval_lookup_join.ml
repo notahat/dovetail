@@ -12,40 +12,22 @@ let resolve_outer_position outer_row_kind outer_reference =
   | Error _ -> assert false
 
 (* A function that finds the rows of [inner_stored_table] that match an outer
-   row of kind [outer_row_kind], in the way [lookup] says. *)
+   row of kind [outer_row_kind], in the way that the lookup says. *)
 let make_row_finder context inner_stored_table ~outer_row_kind
-    (lookup : Plan.Physical.lookup) =
-  match lookup with
-  | By_key key ->
-      let index =
-        Table_declaration.key_index
-          (Storage.Table.declaration inner_stored_table)
-      in
-      let key_positions =
-        List.map
-          (fun (name, outer_reference) ->
-            (name, resolve_outer_position outer_row_kind outer_reference))
-          key
-      in
-      fun (outer_row : Row.value) ->
-        let key_values =
-          List.map
-            (fun (name, position) -> (name, outer_row.(position)))
-            key_positions
-        in
-        (* A key is never missing, so a missing value matches no inner row. *)
-        if List.exists (fun (_name, value) -> value = Scalar.None) key_values
-        then []
-        else
-          Table_access.lookup_rows context inner_stored_table index key_values
-  | By_index { attribute_name; outer_reference } ->
-      let index : Index.t =
-        { attribute_names = [ attribute_name ]; is_for_key = false }
-      in
-      let position = resolve_outer_position outer_row_kind outer_reference in
-      fun outer_row ->
-        Table_access.lookup_rows context inner_stored_table index
-          [ (attribute_name, outer_row.(position)) ]
+    ({ index; equalities } : Plan.Physical.lookup) =
+  let positions =
+    List.map
+      (fun (name, outer_reference) ->
+        (name, resolve_outer_position outer_row_kind outer_reference))
+      equalities
+  in
+  fun (outer_row : Row.value) ->
+    let values =
+      List.map (fun (name, position) -> (name, outer_row.(position))) positions
+    in
+    (* A missing value matches no row, as [Plan.Physical.lookup] explains. *)
+    if List.exists (fun (_name, value) -> value = Scalar.None) values then []
+    else Table_access.lookup_rows context inner_stored_table index values
 
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)

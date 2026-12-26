@@ -6,11 +6,11 @@ type t = { rows_read : float; rows_given : float }
    its range. *)
 let read_by_index_scan = 1. /. 3.
 
-(* How many reads it takes a join to find a row through an index: one of the
-   index's entry, and one of the row itself. Timings of joins agree: looking rows
-   up through an index takes as long as a hash join when about half of the
-   table's rows match. *)
-let reads_per_index_match = 2.
+(* How many reads it takes a join to find a row through [index]. If the index
+   doesn't hold the rows, that's one of its entry, and one of the row itself.
+   Timings of joins agree: looking rows up through such an index takes as long as
+   a hash join when about half of the table's rows match. *)
+let reads_per_match index = if Index.holds_rows index then 1. else 2.
 
 (* The fraction of rows that meet an equality, and that meet any other
    condition. *)
@@ -70,26 +70,18 @@ let count_matches ~find_table ~outer ~inner_table_name outer_references =
 (* What it takes to look up the matches of one row of [outer] in
    [inner_table_name], and how many there are. *)
 let estimate_lookup ~find_table ~outer ~inner_table_name
-    (lookup : Physical.lookup) =
-  let count_matches = count_matches ~find_table ~outer ~inner_table_name in
-  let is_whole_key key =
-    match (find_table inner_table_name : Table_summary.t option) with
-    | Some { declaration; _ } ->
-        Relation.key_names declaration.kind = List.map fst key
-    | None -> false
-  in
-  match lookup with
-  (* This finds at most one row, and reading that is part of the lookup. *)
-  | By_key key when is_whole_key key -> { rows_read = 1.; rows_given = 1. }
-  | By_key key ->
-      let match_count = count_matches (List.map snd key) in
-      { rows_read = 1. +. match_count; rows_given = match_count }
-  | By_index { outer_reference; attribute_name = _ } ->
-      let match_count = count_matches [ outer_reference ] in
-      {
-        rows_read = 1. +. (match_count *. reads_per_index_match);
-        rows_given = match_count;
-      }
+    ({ index; equalities } : Physical.lookup) =
+  let names, outer_references = List.split equalities in
+  (* Reading the one row is part of the lookup. *)
+  if Index.finds_one_row index names then { rows_read = 1.; rows_given = 1. }
+  else
+    let match_count =
+      count_matches ~find_table ~outer ~inner_table_name outer_references
+    in
+    {
+      rows_read = 1. +. (match_count *. reads_per_match index);
+      rows_given = match_count;
+    }
 
 let rec of_plan ~find_table (plan : Physical.t) =
   let of_plan = of_plan ~find_table in
