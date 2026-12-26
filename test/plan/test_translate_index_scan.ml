@@ -37,6 +37,7 @@ let find_table table_name : Table_summary.t option =
           indexed_attributes;
         };
       row_count = lazy 100;
+      find_fewest_reads = pick_first_candidate;
     }
   in
   match table_name with

@@ -209,11 +209,16 @@ let expect_relation callback : [ `Set | `Bag ] Term.t -> 'a = function
       Alcotest.fail "expected a relation value but got a different term arm"
 
 let find_no_table _table_name = None
+let pick_first_candidate ~limit:_ candidates = List.nth_opt candidates 0
 
 let find_table_with_kind find_table_kind table_name =
   find_table_kind table_name
   |> Option.map (fun kind : Plan.Table_summary.t ->
-      { declaration = plain_declaration kind; row_count = lazy 100 })
+      {
+        declaration = plain_declaration kind;
+        row_count = lazy 100;
+        find_fewest_reads = pick_first_candidate;
+      })
 
 let find_stored_table environment transaction =
   let schema = Storage.Table.catalog_schema environment transaction in

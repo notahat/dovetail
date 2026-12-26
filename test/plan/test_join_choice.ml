@@ -61,6 +61,7 @@ let find_table table_name =
         ({
            declaration = { (plain_declaration kind) with indexed_attributes };
            row_count = lazy row_count;
+           find_fewest_reads = pick_first_candidate;
          }
           : Table_summary.t)
   | _ -> None

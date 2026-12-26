@@ -234,6 +234,14 @@ val find_no_table : string -> Plan.Table_summary.t option
     a subquery with outer references or a join whose condition equates two
     attributes. *)
 
+val pick_first_candidate :
+  limit:int ->
+  (Index.t * Attribute_range.t) list ->
+  (Index.t * Attribute_range.t) option
+(** [pick_first_candidate ~limit candidates] is the first of [candidates]. Use
+    as the [find_fewest_reads] of a made-up table summary, in tests that aren't
+    about how many rows an index finds. *)
+
 val find_table_with_kind :
   (string -> Relation.kind option) -> string -> Plan.Table_summary.t option
 (** [find_table_with_kind find_table_kind] is a table lookup that gives plain

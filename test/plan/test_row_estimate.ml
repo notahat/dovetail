@@ -35,7 +35,11 @@ let find_table table_name =
   match (find_table_kind table_name, find_row_count table_name) with
   | Some kind, Some row_count ->
       Some
-        ({ declaration = plain_declaration kind; row_count = lazy row_count }
+        ({
+           declaration = plain_declaration kind;
+           row_count = lazy row_count;
+           find_fewest_reads = pick_first_candidate;
+         }
           : Table_summary.t)
   | _ -> None
 

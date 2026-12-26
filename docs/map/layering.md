@@ -41,7 +41,8 @@ design decisions you must not violate:
   no environment open — *don't* reach for `Storage` from inside `plan`;
   thread the data through `~schema`, or `~find_table` where a lookup
   function is wanted, instead. It gives a `Table_summary.t`: a table's
-  declaration and its row count.
+  declaration, its row count, and a function that finds which of its indexes
+  takes the fewest reads to search.
 - **`storage` can't see `plan`.** It speaks only `core` types (it stores a
   `Table_declaration.t`); it knows nothing about logical/physical plans.
 - **`surface_ra` / `surface_sql` can't see `storage` or `execution`.**
