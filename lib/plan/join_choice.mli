@@ -28,12 +28,13 @@
     as reading the table in full for a hash join.
 
     So an index only ever replaces reading the inner in full, as it does in
-    {!Access_path}, and a wrong estimate costs little. If the inner has a
-    condition that lets {!Access_path} read only part of it, the join doesn't
-    look rows up in it through an index. That part could be a few rows, and the
-    estimate can't tell, so there would be no limit to how much slower the join
-    could be. The cost is that some joins read most of a table through one index
-    when another would have found a few rows.
+    {!Access_path}, and a wrong estimate costs little. The join doesn't look
+    rows up in the inner through an index if it could look them up by key, or if
+    the inner has a condition that lets {!Access_path} read only part of it.
+    Either could take reading only a few rows, and the estimate can't tell, so
+    there would be no limit to how much slower the join could be. The cost is
+    that some joins read most of a table through one index when another would
+    have found a few rows.
 
     In a subquery, it looks rows up whenever it can, whatever the estimate. A
     subquery often stops at the first row it finds, and can run once for every
@@ -69,11 +70,11 @@ val choose :
     have a conjunct like it. If they aren't the whole key, the attributes
     they're equated with must be the whole key of a table, as {!Key_origin}
     finds it. A [Lookup_join] through an index is possible if a conjunct equates
-    the indexed attribute with the whole key of a table, and {!Access_path}
-    wouldn't read only part of the side. The side with the key or the index must
-    be a [Full_scan], with at most a rename and then a filter over it, and the
-    filter can't have a subquery that runs [Once_per_row]. A [Hash_join] is
-    always possible.
+    the indexed attribute with the whole key of a table, one by key isn't
+    possible, and {!Access_path} wouldn't read only part of the side. The side
+    with the key or the index must be a [Full_scan], with at most a rename and
+    then a filter over it, and the filter can't have a subquery that runs
+    [Once_per_row]. A [Hash_join] is always possible.
 
     Raises [Invalid_argument] if [predicate] has an equality between two
     attributes, and [find_table] doesn't know a table that one of the sides

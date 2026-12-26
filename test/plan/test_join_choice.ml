@@ -6,7 +6,8 @@ open Dovetail_core
 
 (* A table named [table_name], keyed by [id], with an [other] attribute.
    [items] is keyed by [large_id] and then [id] instead, so that each row of
-   [large] has some items. [indexed] has indexes on [other] and [large_id]. *)
+   [large] has some items. [indexed] has indexes on [other] and [large_id], and
+   [indexed_items] is like [items], with an index on [other]. *)
 let find_table_kind table_name : Relation.kind option =
   let qualifier = Some table_name in
   Some
@@ -20,7 +21,7 @@ let find_table_kind table_name : Relation.kind option =
       refinements =
         [
           (match table_name with
-          | "items" ->
+          | "items" | "indexed_items" ->
               Key
                 [ { qualifier; name = "large_id" }; { qualifier; name = "id" } ]
           | _ -> Key [ { qualifier; name = "id" } ]);
@@ -28,7 +29,7 @@ let find_table_kind table_name : Relation.kind option =
     }
 
 let find_row_count = function
-  | "items" -> Some 300_000
+  | "items" | "indexed_items" -> Some 300_000
   | "large" | "indexed" -> Some 100_000
   | "medium" -> Some 20_000
   | "also_medium" -> Some 20_000
@@ -51,7 +52,10 @@ let find_table table_name =
   match (find_table_kind table_name, find_row_count table_name) with
   | Some kind, Some row_count ->
       let indexed_attributes =
-        if table_name = "indexed" then [ "other"; "large_id" ] else []
+        match table_name with
+        | "indexed" -> [ "other"; "large_id" ]
+        | "indexed_items" -> [ "other" ]
+        | _ -> []
       in
       Some
         ({
@@ -262,6 +266,23 @@ let test_an_index_is_not_used_in_a_side_that_can_be_narrowed () =
   check (key_range "indexed" Less 3L);
   check ~is_in_subquery:true (filtered "indexed" "large_id")
 
+(* Each row of [small] has more items than each row of [large], so the index is
+   likely to find fewer. But the averages can be far from true of the rows that
+   are looked up. *)
+let test_the_start_of_a_key_is_used_before_an_index () =
+  let left : Physical.t =
+    Cross_product
+      { left = filtered "small" "other"; right = filtered "large" "other" }
+  in
+  let predicate : _ Expression.t =
+    And
+      ( equate ("large", "id") ("indexed_items", "other"),
+        equate ("small", "id") ("indexed_items", "large_id") )
+  in
+  let right = scan "indexed_items" in
+  check_choice ~is_in_subquery:true ~left ~right predicate
+    "look up in indexed_items"
+
 (* A filter that no index helps with still leaves the table to read in full. *)
 let test_an_index_is_used_in_a_side_with_another_filter () =
   let right : Physical.t =
@@ -373,6 +394,8 @@ let () =
             test_an_index_is_not_used_from_a_non_key;
           Alcotest.test_case "a whole key is used first" `Quick
             test_a_whole_key_is_used_before_an_index;
+          Alcotest.test_case "the start of a key is used first" `Quick
+            test_the_start_of_a_key_is_used_before_an_index;
           Alcotest.test_case "one is not used in a side that can be narrowed"
             `Quick test_an_index_is_not_used_in_a_side_that_can_be_narrowed;
           Alcotest.test_case "one is used in a side with another filter" `Quick

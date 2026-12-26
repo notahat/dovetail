@@ -112,10 +112,11 @@ let rec match_start_of_key ~try_equality key_names conjuncts =
           ((key_name, outer_reference) :: key, conjuncts))
 
 (* The ways to look up the rows of an inner table that match a row of [outer],
-   each with the conjuncts that are left to check: by the inner's key, or as much
-   of the start of it as [conjuncts] give, and then by each of its indexes that
-   they give a value for. [try_equality attribute_name conjunct] gives the outer
-   attribute if [conjunct] is an equality for the inner's [attribute_name].
+   each with the conjuncts that are left to check. That's by the inner's key, or
+   as much of the start of it as [conjuncts] give. Only if that isn't possible,
+   it's by each of the inner's indexes that they give a value for.
+   [try_equality attribute_name conjunct] gives the outer attribute if [conjunct]
+   is an equality for the inner's [attribute_name].
 
    Leaves out a way that could keep finding the same rows, as this module's
    overview explains. *)
@@ -145,8 +146,9 @@ let find_lookups ~find_table ~try_equality ~outer
     Some
       (Physical.By_index { attribute_name; outer_reference }, residual_conjuncts)
   in
-  Option.to_list key_lookup
-  @ List.filter_map find_index_lookup indexed_attributes
+  match key_lookup with
+  | Some key_lookup -> [ key_lookup ]
+  | None -> List.filter_map find_index_lookup indexed_attributes
 
 (* The joins that look rows up in [inner] for each row of [outer], each with the
    conjuncts that are left to check. [inner_position] says which side of the

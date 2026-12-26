@@ -67,8 +67,9 @@ it does now. Two things are new:
   number of users. That's how it's done for the start of a key today, and it's the true
   average.
 
-**If a key and an index would both do,** the one likely to read fewer rows wins, and the
-key wins a tie. In a subquery a lookup is always chosen over a hash join, as now.
+**If a key and an index would both do,** the key wins, even if it's only the start of the
+key. This first went to the one likely to read fewer rows, but the review found that the
+averages can be far from true, as finding 1 below says. In a subquery a lookup is always chosen over a hash join, as now.
 
 ## Concepts and names
 
