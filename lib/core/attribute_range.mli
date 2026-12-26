@@ -6,9 +6,9 @@
     so is [book_id = 1 and member_id > 5]. [member_id = 5] isn't, because its
     rows are spread through all the books.
 
-    A range says nothing about what sorts the rows. For a stored table it's the
-    table's key, in declared order. Whoever makes a range must take its
-    attributes from the start of that order, without gaps. *)
+    A range says nothing about what sorts the rows. For a stored table it's one
+    of the table's indexes, as {!Index} describes. Whoever makes a range must
+    take its attributes from the start of that order, without gaps. *)
 
 type limit = {
   value : Scalar.value;  (** Never [None], which has no place in an order. *)

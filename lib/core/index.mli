@@ -1,0 +1,36 @@
+(** A way to find a table's rows by the values of some of their attributes,
+    without reading the others.
+
+    An index sorts a table's rows by its attributes, in order. That puts rows
+    with the same values for the first few attributes next to each other, so it
+    can find them from those values alone. An index on [tenant] and then
+    [number] can find a tenant's rows, but not the rows with one number. An
+    {!Attribute_range} says which rows to find.
+
+    A table's key comes with an index, and [index] makes others. They're used in
+    the same way, except where a function here says they differ. A caller asks
+    about the difference it cares about, such as whether an index can find
+    limits, and not whether the index is the key's.
+
+    This says what an index can do, not where it's stored, which is storage's
+    [Table]. {!Table_declaration.indexes} gives the indexes a table has. *)
+
+type t = {
+  attribute_names : string list;
+      (** The bare names of the attributes it sorts by, in order. There's at
+          least one. *)
+  is_for_key : bool;
+      (** Whether it's the index that comes with the table's key. *)
+}
+
+val can_find_limits : t -> bool
+(** [can_find_limits index] is whether [index] can find the rows with a value
+    above or below some limit, as in [id > 100], as well as those with a given
+    value. Currently, only a key's index can. *)
+
+val finds_one_row : t -> string list -> bool
+(** [finds_one_row index names] is whether [index] finds at most one row, given
+    a value for each of [names]. It's true for a key's index, given all of the
+    key's attributes, because a key's values never repeat.
+
+    Pre: [names] are the first of the index's attributes, in order. *)

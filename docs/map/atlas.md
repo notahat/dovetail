@@ -44,6 +44,7 @@ database's shape, and `Expression` and `Term` crosscut.
 | Lazy row stream with its kind | `Relation.t` |
 | Split/assemble a row by key vs non-key | `Relation.split_row` / `assemble_row` |
 | What declares a table: its relation kind, plus what only a table has | `Table_declaration.t` (`core/table_declaration.mli`) |
+| A way to find a table's rows, by its key or another index | `Index.t` (`core/index.mli`); `Table_declaration.indexes` lists a table's |
 | Which rows to read, from rows sorted by some of their attributes | `Attribute_range.t` (`core/attribute_range.mli`) |
 | Schema: table name → declaration | `Schema.t` (`core/schema.mli`) |
 | What a query yields: a scalar, row, relation or type | `Term.t` (`core/term.mli`) |

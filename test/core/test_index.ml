@@ -1,0 +1,33 @@
+(** Tests for [Index]. *)
+
+open Dovetail_core
+
+let key_index : Index.t =
+  { attribute_names = [ "tenant"; "number" ]; is_for_key = true }
+
+let other_index : Index.t =
+  { attribute_names = [ "person" ]; is_for_key = false }
+
+let check_bool = Alcotest.(check bool)
+
+let test_only_a_key's_index_finds_limits () =
+  check_bool "key's" true (Index.can_find_limits key_index);
+  check_bool "other" false (Index.can_find_limits other_index)
+
+let test_only_a_whole_key_finds_one_row () =
+  check_bool "whole key" true
+    (Index.finds_one_row key_index [ "tenant"; "number" ]);
+  check_bool "start of key" false (Index.finds_one_row key_index [ "tenant" ]);
+  check_bool "other index" false (Index.finds_one_row other_index [ "person" ])
+
+let () =
+  Alcotest.run "index"
+    [
+      ( "index",
+        [
+          Alcotest.test_case "only a key's index finds limits" `Quick
+            test_only_a_key's_index_finds_limits;
+          Alcotest.test_case "only a whole key finds one row" `Quick
+            test_only_a_whole_key_finds_one_row;
+        ] );
+    ]

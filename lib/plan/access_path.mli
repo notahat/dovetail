@@ -38,6 +38,7 @@ type keyed_scan = {
   key_names : string list;
       (** The names of the key's attributes, in declared order. There's always
           at least one. *)
+  indexes : Index.t list;  (** The table's indexes, its key's first. *)
 }
 (** A full scan of a table whose rows can be looked up by key. *)
 

@@ -25,9 +25,15 @@ type t = {
           bare name is enough, since a table's attributes never share one. Pre:
           it names one of [kind]'s attributes, of kind [Uuid]. *)
   indexed_attributes : string list;
-      (** The bare names of the attributes that have an index, in the order the
-          indexes were made. Pre: each names one of [kind]'s attributes, and
-          appears once. *)
+      (** The bare names of the attributes with an index made by [index], in the
+          order they were made. {!indexes} gives these and the key's. Pre: each
+          names one of [kind]'s attributes, and appears once. *)
 }
 (** Storage saves declarations, so changing this type, or any type it contains,
     needs a new version in storage's [Format_version]. *)
+
+val indexes : t -> Index.t list
+(** [indexes declaration] is every index the table has: its key's first, and
+    then the others in the order they were made.
+
+    Pre: the declaration's kind has a key, as every stored table's does. *)

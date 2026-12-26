@@ -59,6 +59,7 @@ type keyed_scan = {
   table_name : string;
   new_qualifier : string option;
   key_names : string list;
+  indexes : Index.t list;
 }
 
 let keyed_scan ~find_table plan =
@@ -66,26 +67,28 @@ let keyed_scan ~find_table plan =
   let* { declaration; _ } : Table_summary.t = find_table table_name in
   match Relation.key_names declaration.kind with
   | [] -> None
-  | key_names -> Some { table_name; new_qualifier; key_names }
+  | key_names ->
+      let indexes = Table_declaration.indexes declaration in
+      Some { table_name; new_qualifier; key_names; indexes }
 
-(* Find the range of rows that [conjuncts] ask for, among rows sorted by the
-   attributes [key_names], in that order. Takes an equality for each attribute
-   until one doesn't have any, and then limits on that one. If there are several
-   equalities, or several limits on the same side, it uses the first one written,
-   even if a later limit is tighter. Returns the range along with the conjuncts
-   it doesn't cover. If no conjunct limits the first of [key_names], the range
-   has no attributes, and covers every row. *)
-let rec find_range ~table_qualifier key_names conjuncts :
+(* Find the range of rows that [conjuncts] ask for, among rows sorted by
+   [attribute_names], in that order. Takes an equality for each attribute until
+   one doesn't have any, and then limits on that one if [with_limits] is true. If
+   there are several equalities, or several limits on the same side, it uses the
+   first one written, even if a later limit is tighter. Returns the range along
+   with the conjuncts it doesn't cover. If no conjunct says anything about the
+   first of [attribute_names], the range has no attributes, and covers every
+   row. *)
+let rec find_range ~table_qualifier ~with_limits attribute_names conjuncts :
     Attribute_range.t * _ Expression.t list =
-  match key_names with
+  match attribute_names with
   | [] -> ({ equalities = []; limits = None }, conjuncts)
-  | key_name :: other_names -> (
+  | attribute_name :: other_names -> (
       let find_comparison operators conjuncts =
         Expression.find_first_conjunct
           (fun conjunct ->
             let* operator, value =
-              try_literal_comparison ~table_qualifier ~attribute_name:key_name
-                conjunct
+              try_literal_comparison ~table_qualifier ~attribute_name conjunct
             in
             if List.mem operator operators then Some (operator, value) else None)
           conjuncts
@@ -102,11 +105,14 @@ let rec find_range ~table_qualifier key_names conjuncts :
       match find_comparison [ Expression.Equal ] conjuncts with
       | Some ((_equal, value), conjuncts) ->
           let range, conjuncts =
-            find_range ~table_qualifier other_names conjuncts
+            find_range ~table_qualifier ~with_limits other_names conjuncts
           in
-          ( { range with equalities = (key_name, value) :: range.equalities },
+          ( {
+              range with
+              equalities = (attribute_name, value) :: range.equalities;
+            },
             conjuncts )
-      | None ->
+      | None when with_limits ->
           let lower, conjuncts =
             find_limit ~included:Greater_equal ~excluded:Greater conjuncts
           in
@@ -115,41 +121,22 @@ let rec find_range ~table_qualifier key_names conjuncts :
           in
           let limits : Attribute_range.limits option =
             if lower = None && upper = None then None
-            else Some { attribute_name = key_name; lower; upper }
+            else Some { attribute_name; lower; upper }
           in
-          ({ equalities = []; limits }, conjuncts))
+          ({ equalities = []; limits }, conjuncts)
+      | None -> ({ equalities = []; limits = None }, conjuncts))
 
 (* The qualifier that the attributes of [scan]'s table have. *)
 let table_qualifier { table_name; new_qualifier; _ } =
   Option.value new_qualifier ~default:table_name
 
-(* The scan that [input] is, as [keyed_scan] gives it, with the range of its key
-   that [predicate] asks for, and the conjuncts the range doesn't cover, as
-   [find_range] gives them. *)
-let find_scan_range ~find_table input predicate =
-  let* scan = keyed_scan ~find_table input in
-  let range, residual_conjuncts =
-    find_range ~table_qualifier:(table_qualifier scan) scan.key_names
-      (Expression.flatten_conjunction predicate)
-  in
-  Some (scan, range, residual_conjuncts)
-
-(* An equality in [conjuncts] between one of [indexed_attributes] and a literal, as
-   the attribute's name and the value, with the other conjuncts. It's for the
-   first of [indexed_attributes] that has one, and it's the first one written for
-   that attribute. *)
-let find_index_equality ~table_qualifier indexed_attributes conjuncts =
-  let find_equality attribute_name =
-    Expression.find_first_conjunct
-      (fun conjunct ->
-        match
-          try_literal_comparison ~table_qualifier ~attribute_name conjunct
-        with
-        | Some (Equal, value) -> Some (attribute_name, value)
-        | Some _ | None -> None)
-      conjuncts
-  in
-  List.find_map find_equality indexed_attributes
+(* The range of rows that [predicate] asks [index] of [scan]'s table to find, and
+   the conjuncts it doesn't cover, as [find_range] gives them. *)
+let find_index_range scan (index : Index.t) predicate =
+  find_range ~table_qualifier:(table_qualifier scan)
+    ~with_limits:(Index.can_find_limits index)
+    index.attribute_names
+    (Expression.flatten_conjunction predicate)
 
 (* [plan], renamed to have [new_qualifier] if there is one. *)
 let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
@@ -158,48 +145,46 @@ let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
   | Some qualifier -> Requalify { input = plan; qualifier }
 
 let use_key_lookup ~find_table input predicate =
-  let* { table_name; new_qualifier; key_names }, range, residual_conjuncts =
-    find_scan_range ~find_table input predicate
+  let* scan = keyed_scan ~find_table input in
+  let try_index index =
+    let range, residual_conjuncts = find_index_range scan index predicate in
+    if Index.finds_one_row index (List.map fst range.equalities) then
+      let lookup : Physical.t =
+        Key_lookup { table_name = scan.table_name; key = range.equalities }
+      in
+      Some
+        (requalify ~new_qualifier:scan.new_qualifier lookup, residual_conjuncts)
+    else None
   in
-  if List.compare_lengths range.equalities key_names <> 0 then None
-  else
-    let lookup =
-      requalify ~new_qualifier
-        (Key_lookup { table_name; key = range.equalities })
-    in
-    Some (lookup, residual_conjuncts)
+  List.find_map try_index scan.indexes
 
-(* An [Index_scan] for the rows of [scan]'s table that [predicate] asks for, with
-   the conjuncts it doesn't cover, if [find_index_equality] finds one. *)
-let use_index ~find_table ({ table_name; _ } as scan) predicate =
-  let* { declaration; _ } : Table_summary.t = find_table table_name in
-  let* (attribute_name, value), residual_conjuncts =
-    find_index_equality ~table_qualifier:(table_qualifier scan)
-      declaration.indexed_attributes
-      (Expression.flatten_conjunction predicate)
-  in
-  Some
-    ( Physical.Index_scan { table_name; attribute_name; value },
-      residual_conjuncts )
+(* The operator that reads [range] of [table_name]'s rows through [index]. *)
+let make_scan ~table_name (index : Index.t) (range : Attribute_range.t) :
+    Physical.t =
+  if index.is_for_key then Key_range_scan { table_name; range }
+  else
+    match range with
+    | { equalities = [ (attribute_name, value) ]; limits = None } ->
+        Index_scan { table_name; attribute_name; value }
+    (* An index that isn't the key's has one attribute, and can't find limits. *)
+    | _ -> assert false
 
 (* A way to read only some of the rows of the scan [input], with the conjuncts of
    [predicate] that are left to check, or [None] if it has to be read in full.
-   Uses an index only if [predicate] doesn't limit the start of the key. *)
+   Uses the first index that [predicate] says anything about the start of. The
+   key's comes first, and this module's overview says why. *)
 let find_narrower_scan ~find_table input predicate =
-  let* scan, range, residual_conjuncts =
-    find_scan_range ~find_table input predicate
-  in
-  let* narrower_scan, residual_conjuncts =
-    if Attribute_range.attribute_names range = [] then
-      use_index ~find_table scan predicate
+  let* scan = keyed_scan ~find_table input in
+  let try_index index =
+    let range, residual_conjuncts = find_index_range scan index predicate in
+    if Attribute_range.attribute_names range = [] then None
     else
       Some
-        ( Physical.Key_range_scan { table_name = scan.table_name; range },
+        ( requalify ~new_qualifier:scan.new_qualifier
+            (make_scan ~table_name:scan.table_name index range),
           residual_conjuncts )
   in
-  Some
-    ( requalify ~new_qualifier:scan.new_qualifier narrower_scan,
-      residual_conjuncts )
+  List.find_map try_index scan.indexes
 
 let narrow_scan ~find_table (plan : Physical.t) : Physical.t =
   match plan with

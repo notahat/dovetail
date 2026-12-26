@@ -14,8 +14,10 @@ same thing, its type lives here.
 - **`Table_declaration`** and **`Schema`**: what declares a table, its kind plus
   what only a table has, and the whole database's schema as one value, a
   declaration per table.
+- **`Index`**: a way to find a table's rows by some of their attributes, whether
+  it comes with the table's key or was made with `index`.
 - **`Attribute_range`**: which rows to read, from rows sorted by some of their
-  attributes, such as a table's by its key.
+  attributes, as an index sorts a table's.
 - **`Expression`**: the tree for predicates and other expressions, from
   comparisons and `and`/`or`/`not` to `??`, `exists`, `in` and `only`.
 - **`Term`**: whatever a query produces, from a scalar up to a relation or a

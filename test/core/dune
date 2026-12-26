@@ -6,5 +6,7 @@
   test_expression_format
   test_relation
   test_text
-  test_schema)
+  test_schema
+  test_index
+  test_table_declaration)
  (libraries alcotest dovetail.core test_helpers))

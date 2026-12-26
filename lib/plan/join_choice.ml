@@ -76,7 +76,7 @@ let inner_candidate ~find_table (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table_name; new_qualifier; key_names } : Access_path.keyed_scan) =
+  let* ({ table_name; new_qualifier; key_names; _ } : Access_path.keyed_scan) =
     Access_path.keyed_scan ~find_table unfiltered_side
   in
   let* { declaration; _ } : Table_summary.t = find_table table_name in
