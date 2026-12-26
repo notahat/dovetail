@@ -82,10 +82,10 @@ val choose :
     finds it. A [Lookup_join] through another index is possible if a conjunct
     equates its attribute with a key of the other side's rows, as
     {!Key_origin.is_key_of_rows} finds it, one by key isn't possible, and
-    {!Access_path} wouldn't read only part of the side. The side that rows are
-    looked up in must be a [Full_scan], with at most a rename and then a filter
-    over it, and the filter can't have a subquery that runs [Once_per_row]. A
-    [Hash_join] is always possible.
+    {!Access_path} would read the side in full if the join weren't in a
+    subquery. The side that rows are looked up in must be a [Full_scan], with at
+    most a rename and then a filter over it, and the filter can't have a
+    subquery that runs [Once_per_row]. A [Hash_join] is always possible.
 
     Raises [Invalid_argument] if [predicate] has an equality between two
     attributes, and [find_table] doesn't know a table that one of the sides

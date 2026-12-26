@@ -142,6 +142,12 @@ it says otherwise. Remove an entry when it's fixed.
   `dune clean` fixes it. A check that every markdown file under `docs/`
   is in the documentation test's list would catch it.
 
+- `test_dovetail` fails now and then, with no message, after its first test. The
+  next one runs the binary on a database it rejects, and the binary can exit
+  before the test has written the query to it. That sends the test program a
+  `SIGPIPE`, which kills it. Ignoring the signal and the failed write in
+  `run_binary_to_exit` would fix it.
+
 - Some preconditions are stated in prose or not at all, rather than as a
   `Pre:` paragraph: `Optional_column_check.check`, `Table_access.find_table`,
   `Eval`, `Eval_insert`, `Eval_create_table` and `Eval_requalify`. Some

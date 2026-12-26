@@ -71,7 +71,7 @@ Scalars, rows and relations each pair a `kind`, the static shape, with a `value`
 | Choosing a physical operator for each logical one | `Translate` (`plan/translate.mli`) |
 | Using a key or an index to read a table | `Access_path` (`plan/access_path.mli`) |
 | Choosing how to run a join | `Join_choice` (`plan/join_choice.mli`), with `Row_estimate` and `Key_origin` |
-| What planning knows about a stored table | `Table_summary.t` (`plan/table_summary.mli`), made by `Stored_table_summary` (`execution/`) |
+| What planning knows about a stored table, such as its row count | `Table_summary.t` (`plan/table_summary.mli`), made by `Stored_table_summary` (`execution/`) |
 | Whether a subquery runs once or once per row | `Physical.runs`, from `Outer_references` (`plan/outer_references.mli`) |
 | A projection's attributes, and SQL's `users.*` | `Projection` (`plan/projection.mli`) |
 
@@ -100,7 +100,7 @@ Scalars, rows and relations each pair a `kind`, the static shape, with a `value`
 | A snapshot of the schema | `Table.catalog_schema` |
 | How many rows a table has | `Table.find_row_count` |
 | Which index takes the fewest reads | `Table.find_index_with_fewest_reads` |
-| Rejecting a key that's taken or too long | `Table.insert` |
+| Rejecting a key that's taken or too long | `Table.insert`; for a repeat inside a relation literal, `Relation_literal_check` (`plan/`) |
 | Transactions, cursors and subDBs | `Engine` (`storage/engine.mli`) |
 | A row's bytes, and a key's | `Row_codec` (`storage/row_codec.mli`), with `Encoding` for each value |
 | An index entry's bytes | `Index_codec` (`storage/index_codec.mli`) |

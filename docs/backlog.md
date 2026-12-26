@@ -60,20 +60,16 @@ A sketch was written and then put aside for joins that use indexes. What it sett
 - In the code they're `Indexes` and `Drop_index`. Listing needs nothing new in
   storage, and the stored format doesn't change.
 
-## Each piece of knowledge lives in one place
+## Choosing what each session loads
 
-Much of what the docs say is said in more than one place, such as the
-current limits, which appear in the README, the data model, the atlas and
-the index notes, so a change has to be made in several files and kept in
-sync. Claude also loads a lot of context in every session, and how the
-docs refer to each other decides how much. This slice would make each
-piece of knowledge live in one place, and decide what loads every
-session and what is read on demand. The sketch that grouped the standards
-never asked that second question, which is why the triggers for the
-principles docs had to stay in `CLAUDE.md`.
+Claude spends less of each session reading instructions it doesn't need. `CLAUDE.md`
+imports three of the standards into every session, about 5,300 words with Pete's global
+rules. This slice would decide what has to load every time, and what can be read when it's
+needed. The slice that grouped the standards never asked that, which is why the triggers
+for the principles docs had to stay in `CLAUDE.md`.
 
-Raised by Pete in the design review of the slice that grouped the
-standards in `docs/standards/`.
+Raised by Pete in the design review of the slice that grouped the standards in
+`docs/standards/`.
 
 ## A defined broad review
 
@@ -124,9 +120,9 @@ rows it wrote.
 Two long files each hold a separate job that could be a module of its own, so a
 reader looking for either job would find it sooner:
 
-- `surface_ra/lower.ml` (530 lines): about 200 lines handle only row, relation
+- `surface_ra/lower.ml` (550 lines): about 200 lines handle only row, relation
   and type literals.
-- `plan/typecheck.ml` (579 lines): the check that a query doesn't depend on the
+- `plan/typecheck.ml` (615 lines): the check that a query doesn't depend on the
   order its parts are evaluated in, about 85 lines, is separate from the rest.
 
 `surface_ra/parser.ml` is as long, but it's one grammar, read from top to bottom.
@@ -137,7 +133,7 @@ Raised by Pete in the slice that added range scans.
 ## Statistics about values
 
 A join is chosen from what the tables hold, instead of from fixed guesses. Today
-only a table's row count is known, so every `=` is guessed to keep one row in a
+it uses only each table's row count, so every `=` is guessed to keep one row in a
 hundred, and some joins do several times more work than they need to. Knowing how
 many different values an attribute has would replace that guess, and show that an
 attribute with few values is a poor one to join on.

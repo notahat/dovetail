@@ -225,6 +225,35 @@ It found these problems, which I've confirmed. The steps that cut those files fi
   means a lookup join. `logical.mli` and `physical.mli` say a row literal is only at a plan's
   root, but it can be the source of an insert.
 
+## What step 9 found
+
+A second subagent, with the same brief, got all six answers right. The docs went from 26,300
+words to 19,900, and what a session loads from 6,800 to 5,300. The `.mli` files lost about 540
+words of 37,000.
+
+Bet 1 mostly held. The second run opened more `.ml` files than the first, eight against
+two for the first five questions. It said it needed none of them for an answer, and opened
+most to check something:
+
+- **`join_choice.ml`,** because `join_choice.mli` contradicted itself about subqueries. That's
+  older than this slice, and now fixed.
+- **`stored_table_summary.ml`,** to see where a row count comes from. The old atlas said, so the
+  atlas's entry for `Table_summary` mentions row counts again.
+- **Four files about repeated keys.** It expected only storage to reject them, because the
+  atlas no longer said that a relation literal's key is checked too. It does again.
+
+It also found a stale sentence in `typecheck_error.mli`, about a key that names an unknown
+attribute, and two stale facts in the backlog. They're fixed. It found no contradictions in the
+four map docs, where the first run found two in `flow-spine.md`.
+
+"Each piece of knowledge lives in one place" in the backlog is now "Choosing what each session
+loads", which is the part this slice didn't do.
+
 ## Notes for the retrospective
 
 - Should principle 12 use this sketch's test for what to cut?
+- Both runs found mistakes in the `.mli` files that no test or review had. The process has no
+  regular place for a run like this.
+- The order of parameters that every operator's `evaluate` takes is a rule, but it's in
+  `lib/execution/README.md`. Should it be in the conventions?
+- `Logical` and `Physical` describe many operators in nearly the same words.
