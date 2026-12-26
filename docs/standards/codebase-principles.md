@@ -79,11 +79,14 @@ Docs that a test checks stay correct. Unchecked docs that restate the code
 drift, and a stale doc is worse than none: it misleads with confidence, and
 after a few errors readers stop trusting the rest of it.
 
-12. **Route; don't restate.** Navigation docs say where to look and what
-    terms mean. They don't copy what the code already states, such as
-    constructor counts, lists of constructors or file-by-file checklists for
-    a change. Point at the `.mli`, or let the compiler's exhaustiveness
-    checks produce the list.
+12. **Route; don't restate.** A doc or an overview can give another file's name
+    and job, but not how it works. The test is whether a change to how that
+    file behaves would make the passage wrong. If so, cut it, or move what it
+    says to the file it's about.
+    - *Keep* what the code can't say: reasons, what was ruled out, and what
+      doesn't exist.
+    - *Add* something when a person or a session went wrong for lack of it, and
+      no better name, simpler rule or test would have prevented that.
 13. **Check what can be checked.** Examples a reader might paste run as
     tests, as the README and tutorial do: a fenced block that starts with a
     prompt is a session, run against the demo data and compared with its
@@ -97,12 +100,18 @@ after a few errors readers stop trusting the rest of it.
 
 ## Checking
 
-Now and then, give an agent with no prior context the newcomer's questions
-above and have it answer them from the repo alone. Ask it to write down a
-prediction before each search, and to report wrong predictions,
-contradictions between docs and code, and every time it had to read an
-`.ml` to learn how to use a module. Those reports are the list of things to
-fix. Questions that work well:
+Give an agent with no prior context a copy of the repo without its git history,
+and have it answer the newcomer's questions above from that alone. Ask it to
+write down a prediction before each search, and to report wrong predictions,
+contradictions between docs and code, and every time it had to read an `.ml` to
+learn how to use a module. Those reports are the list of things to fix. Do this
+now and then, and both before and after a slice that changes many docs, to see
+what was cut too far.
+
+A slice that makes decisions about direction or patterns also asks a newcomer to
+carry on with them, as [`working-process.md`](working-process.md) describes.
+
+Questions that work well:
 
 - What is Dovetail, and how do I run a first query?
 - How does a query get from typed text to result rows, in each surface?

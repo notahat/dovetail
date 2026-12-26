@@ -148,3 +148,6 @@ it says otherwise. Remove an entry when it's fixed.
   private helpers in `table.ml`, `format_version.ml`, `surface_ra/lower.ml`,
   `expression.ml` and `projection.ml` have no header comment. Fix each when
   the file is next touched.
+
+- `logical.mli` and `physical.mli` describe many operators in nearly the same
+  words, so a change to one often needs the same change to the other.

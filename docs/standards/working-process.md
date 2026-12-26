@@ -95,7 +95,9 @@ Claude revises the sketch until Pete approves it.
      query that does much more work is explained, however small the numbers;
    - the map is current, as "Keeping these current" in `docs/map/README.md`
      says;
-   - the diff has been reread for anything not needed.
+   - the diff has been reread for anything not needed;
+   - anything the report says is unchanged, or covered elsewhere, has been
+     looked up.
 4. Claude reports the step, ending with "Design: on track" or "Design:
    diverged, because …".
 5. Pete reviews the code, and Claude revises it until Pete is happy.
@@ -141,16 +143,22 @@ After the last step:
    `conventions.md`? It's given the slice's diff and the areas it touched, the
    principles, and `decisions.md`. It isn't given Claude's view of the code,
    because a reviewer told where the weak spots are tends to agree.
-2. **Claude runs a behaviour pass** if users see a change: every new error and
+2. **A newcomer tries to carry on**, if the slice made decisions about
+   direction or patterns. Another subagent gets a copy of the repo without the
+   sketch or the git history, and a small task that those decisions should
+   shape. It isn't told about them. If it goes another way, look first for a
+   better name, a simpler rule or a test that would have kept it on track, and
+   add to the docs only if there isn't one.
+3. **Claude runs a behaviour pass** if users see a change: every new error and
    edge case, in the binary.
-3. **Claude checks each finding against the code**, and says which it
+4. **Claude checks each finding against the code**, and says which it
    confirmed.
-4. **Pete reviews the design of what was built.** This is the main design
+5. **Pete reviews the design of what was built.** This is the main design
    review. Pete asks:
 
    > What's the weakest part of what we built, and what would make you change
    > it?
-5. **The findings are sorted.** Every one, including the answers to Pete's
+6. **The findings are sorted.** Every one, including the answers to Pete's
    question, goes in the sketch as a numbered list. Claude proposes a
    disposition for each, and Pete goes through the list once:
    - **Fix now**: a small step in this slice.

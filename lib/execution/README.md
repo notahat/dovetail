@@ -22,11 +22,6 @@ through each operator.
 - **`Stored_table_summary`**: tells planning about the tables in storage.
 - **`Uuid_generator`**: makes the UUIDs a table generates for new rows.
 
-Every operator's `evaluate` takes its parameters in the same order: the
-sub-plan callbacks it needs (`~eval`, `~eval_relation`, `~eval_subquery`), then
-the `Eval_context.t`, then the plan node's fields, labelled with their names in
-`Physical`, then the continuation. The literals need no context or callbacks.
-
 ## What's not here
 
 - No planning. Execution does what the physical plan says.

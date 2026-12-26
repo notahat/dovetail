@@ -17,6 +17,9 @@ For what keys and indexes can do now, see the README's
      [in the backlog](backlog.md#seeing-and-removing-indexes).
    - Limits on an indexed attribute, as in `year > 1980`. Entries are in order of
      value, except among long values that start the same.
+     A limit often finds much of a table, and a join doesn't look rows up in a
+     table that another index narrows, so some joins would get much slower. "Using
+     counted matches in joins", in the backlog, might need to come first.
    - Values from the query around a subquery, as in `exists(orders | restrict
      user_id = users.id)`. Today that can read all of `orders` once for each user,
      and it does the same with a key.

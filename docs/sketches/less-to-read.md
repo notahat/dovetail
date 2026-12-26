@@ -300,3 +300,37 @@ dispositions.
 - Step 6 cut a fact because "the tutorial explains it", without looking for that fact there.
 - Halving `working-process.md` was described as cutting reasons, but it cut rules too. Comparing
   the two versions rule by rule, as the reviewer did, would have shown that.
+
+## What the retrospective decided
+
+Pete agreed to these:
+
+1. **Knowing what to add, cut and keep.** Principle 12 now has the test for cutting, and says
+   what to keep and when to add. The limits' one home is in `decisions.md`.
+2. **Reporting things that weren't checked.** Claude did this in steps 6, 7 and 8. One more check
+   before a step is done: anything the report says is unchanged, or covered elsewhere, has been
+   looked up.
+3. **Asking a newcomer.** Pete wanted this used more, in two ways:
+   - as a normal part of a slice: if it made decisions about direction or patterns, a newcomer
+     gets a task that they should shape, to see whether it carries on with them;
+   - to tune the docs and the structure, with past slices as tasks. That's now the first slice
+     in the backlog.
+4. **Leftovers.** The order of `evaluate`'s parameters moved to the conventions, and the repeated
+   descriptions in `Logical` and `Physical` went to the rough edges.
+
+Both question runs used about 170,000 tokens, so shorter docs didn't make the questions cheaper to
+answer.
+
+## The first newcomer to carry on
+
+A subagent with a copy of the repo, and no sketch or history, was asked to sketch limits on an
+index made with `index`, and edit the docs to go with it. It kept to what this slice decided:
+
+- it changed the README's limits and the tutorial, and left the map and every library README
+  alone, because no module's name or job changed;
+- its sketch listed the rules it adds and removes: one removed, none added;
+- it said that the backlog doesn't allow the slice yet, and stopped there for Pete.
+
+It also worked out that the slice would make some joins much slower, which the sketch for counting
+matches had said too. That was lost when that sketch was removed, so it's in the roadmap now. One
+run shows that this can work, not that it always will.

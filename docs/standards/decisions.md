@@ -37,3 +37,7 @@ belongs in that module's `.mli` overview instead.
 - Missing `Pre:` paragraphs and private helpers without header comments
   are fixed when a file is next touched, not in a sweep
   (`docs/rough-edges.md`).
+- What Dovetail can't do yet is listed only in the README's "What's not here
+  yet". There are two exceptions, for readers who'd look elsewhere: the atlas's
+  "Operators that do NOT exist", and the ways that the data model says Dovetail
+  breaks its ideas.

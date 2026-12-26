@@ -178,6 +178,14 @@ and `x in (...)`, `x` is the value being defaulted or looked for.
   shortens the lift when the limitation is addressed. Name the topic,
   never a slice.
 
+## Operators' `evaluate`
+
+Every operator's `evaluate` in `lib/execution/` takes its parameters in the
+same order: the sub-plan callbacks it needs (`~eval`, `~eval_relation`,
+`~eval_subquery`), then the `Eval_context.t`, then the plan node's fields,
+labelled with their names in `Physical`, then the continuation. The literals
+need no context or callbacks.
+
 ## Matching our own variants
 
 - A match that decides something for every constructor of one of our
