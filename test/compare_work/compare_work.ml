@@ -267,9 +267,10 @@ let run_queries ~binary ~directory queries =
 
 type comparison = { query : string; before : outcome; after : outcome }
 
-(* How many times as much work the query does now. *)
+(* How many times as much work the query does now. No work counts as a little, so
+   that a query that never did any has a ratio of 1. *)
 let work_ratio { before; after; _ } =
-  float_of_int after.work /. float_of_int (max 1 before.work)
+  float_of_int (max 1 after.work) /. float_of_int (max 1 before.work)
 
 (* Runs the same random queries with both binaries, on the same tables. *)
 let compare_versions ~before_binary ~after_binary =
