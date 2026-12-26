@@ -5,11 +5,10 @@
     {!Physical.Full_scan}, [Logical.Restrict] becomes [Physical.Filter], and so
     on), but the layer also hosts the rewrite rules that recognise patterns
     worth executing as something other than the literal translation: an equality
-    on a key becomes [Key_lookup], limits on a key become [Key_range_scan], an
-    equality on an indexed attribute becomes [Index_scan], and a restrict over a
-    cross product becomes a join: a [Lookup_join] or a [Hash_join] when it has
-    an equality between an attribute of each side, and a [Nested_loop_join]
-    otherwise.
+    on a key becomes [Key_lookup], limits on a key or an equality on an indexed
+    attribute become [Index_scan], and a restrict over a cross product becomes a
+    join: a [Lookup_join] or a [Hash_join] when it has an equality between an
+    attribute of each side, and a [Nested_loop_join] otherwise.
 
     {!Access_path} holds the rules for reading a table by its key or an index,
     and {!Join_choice} the ones for joins. This module walks the plan, applies
@@ -25,10 +24,10 @@ val translate :
 
     Relation-tree rewrites: [Scan] maps to [Full_scan]; [Restrict] to [Filter];
     [Project] to [Project]; [Cross_product] to [Cross_product].
-    [Restrict (Scan t, pred)] becomes a [Key_lookup], a [Key_range_scan] or an
-    [Index_scan] if [pred] says enough about [t]'s key or an indexed attribute,
-    as {!Access_path} describes. [Restrict (Cross_product (L, R), pred)] becomes
-    a join: the one {!Join_choice} picks, or a [Nested_loop_join] if it finds no
+    [Restrict (Scan t, pred)] becomes a [Key_lookup] or an [Index_scan] if
+    [pred] says enough about [t]'s key or an indexed attribute, as
+    {!Access_path} describes. [Restrict (Cross_product (L, R), pred)] becomes a
+    join: the one {!Join_choice} picks, or a [Nested_loop_join] if it finds no
     equality between the sides.
 
     [Insert], [Create_table] and the other write operators translate

@@ -8,8 +8,7 @@ plan for `execution` to run.
 
 - **Two plan languages.** `Logical` says *what* a query computes, in
   relational-algebra terms (`Scan`, `Restrict`, `Project`, `Cross_product`,
-  and so on). `Physical` says *how*: full scans, key range scans, key
-  lookups, index scans, and nested loop, lookup and hash joins.
+  and so on). `Physical` says *how*: full scans, index scans, key lookups, and nested loop, lookup and hash joins.
 - **`Typecheck`**: checks a logical plan against the database's schema and reports
   every error it finds at once, as `Typecheck_error`s. `Plan_kind` works out
   what each part of a plan yields, and smaller modules hold the checks for
@@ -17,9 +16,8 @@ plan for `execution` to run.
 - **`Simplify`**: rearranges a checked plan into an equivalent one that's
   easier to run fast, such as moving filters below joins.
 - **`Translate`**: picks a physical operator for each logical one. It uses
-  `Access_path` to turn an equality on a key into a key lookup, limits on a key
-  into a key range scan, and an equality on an indexed attribute into an index
-  scan, and `Join_choice` to choose how to run a join.
+  `Access_path` to turn an equality on a key into a key lookup, limits on a key or an
+  equality on an indexed attribute into an index scan, and `Join_choice` to choose how to run a join.
   `Outer_references` finds the subqueries that can run once rather than once
   per row.
 - **`Key_origin`**: finds the table that some of a plan's attributes are the key

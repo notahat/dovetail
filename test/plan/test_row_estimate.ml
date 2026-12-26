@@ -73,9 +73,10 @@ let test_conditions_keep_some_of_the_rows () =
 
 let test_a_range_reads_a_third_of_the_table () =
   check_estimate
-    (Key_range_scan
+    (Index_scan
        {
          table_name = "large";
+         index = { attribute_names = [ "first"; "second" ]; is_for_key = true };
          range =
            {
              equalities = [ ("first", Int64 1L) ];
@@ -93,7 +94,11 @@ let test_a_range_reads_a_third_of_the_table () =
 let test_an_index_reads_a_third_of_the_table () =
   check_estimate
     (Index_scan
-       { table_name = "large"; attribute_name = "first"; value = Int64 1L })
+       {
+         table_name = "large";
+         index = { attribute_names = [ "first" ]; is_for_key = false };
+         range = { equalities = [ ("first", Int64 1L) ]; limits = None };
+       })
     ~rows_read:33_333.333 ~rows_given:1_000.
 
 let join_reference name : Row.attribute_reference = { qualifier = None; name }

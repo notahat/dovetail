@@ -85,13 +85,11 @@ val narrow_scan :
     that allows it. Any other [plan] is given back as it is. The conjuncts that
     the narrower scan doesn't use stay in a [Filter] above it.
 
-    A [Key_range_scan] uses equalities with literals for the first few
-    attributes of the key, in declared order, and then at most one lower and one
-    upper limit on the next. Of several limits on the same side, it uses the
-    first written, even if another is tighter.
-
-    An [Index_scan] uses one equality with a literal. If several attributes with
-    an index have one, it uses the index that was made first.
+    The [Index_scan] this makes uses equalities with literals for the first few
+    attributes of an index, in order. If the index can find limits, it then uses
+    at most one lower and one upper limit on the next. Of several limits on the
+    same side, it uses the first written, even if another is tighter. If several
+    indexes could be used, it uses the key's, or else the one made first.
 
     This doesn't make a [Key_lookup], which {!use_key_lookup} does.
 

@@ -14,7 +14,7 @@ the wrong stage's name finds nothing.
 |---|---|---|---|
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
-| Base-table read | a table name | `Scan` | `Full_scan`, `Key_range_scan`, `Key_lookup` *or* `Index_scan` |
+| Base-table read | a table name | `Scan` | `Full_scan`, `Key_lookup` *or* `Index_scan` |
 | Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Lookup_join` / `Hash_join` |
 
 - **RA `select` is projection, not selection.** Textbook relational algebra
@@ -24,7 +24,7 @@ the wrong stage's name finds nothing.
   `Restrict(Cross_product …)` into a physical join operator. Grepping
   `logical.mli` for `Join` finds nothing — that's correct, not a bug.
 - **`Scan` is access-method-free.** Which physical operator it becomes
-  (`Full_scan`, `Key_range_scan`, `Key_lookup` or `Index_scan`) is decided by
+  (`Full_scan`, `Key_lookup` or `Index_scan`) is decided by
   `Translate`, not the parser.
 
 ## Same word, two different things
@@ -162,11 +162,11 @@ the wrong stage's name finds nothing.
   structure for finding rows. A table's key comes with an index, which holds the
   rows themselves, in key order. RA's `index` makes others, each on one
   attribute. In names and plans, `key` means the key's index and `index` means
-  one of the others: `Key_lookup` reads the one row with a given key,
-  `Key_range_scan` reads the rows in a range of the key, and `Index_scan` reads
-  the rows with one value through an index made with `index`. `Lookup_join`
-  probes its inner table once per outer row, and its `lookup` says whether
-  that's by key, or the start of the key, or through an index.
+  one of the others: `Key_lookup` reads the one row with a given key, and
+  `Index_scan` reads a range of rows through any index, and prints `key` or
+  `index` to say which. `Lookup_join` probes its inner table once per outer row,
+  and its `lookup` says whether that's by key, or the start of the key, or
+  through an index.
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes

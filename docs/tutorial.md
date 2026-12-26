@@ -409,8 +409,9 @@ to find just that author's books:
 ```
 
 To see whether a query uses an index, start Dovetail with `--show-physical`, and
-look for `index` in the plan: `Index_scan` for a search, or a `Lookup_join` that
-says `index` for a join.
+look for `index` in the plan: an `Index_scan` that says `index` for a search, or a
+`Lookup_join` that does for a join. If they say `key`, the query uses the table's
+key instead.
 
 Dovetail keeps the index up to date when you insert, which makes each insert a
 little slower, so index only what you search by. An index helps when you give the

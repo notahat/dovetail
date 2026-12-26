@@ -160,17 +160,6 @@ let use_key_lookup ~find_table input predicate =
   in
   List.find_map try_index scan.indexes
 
-(* The operator that reads [range] of [table_name]'s rows through [index]. *)
-let make_scan ~table_name (index : Index.t) (range : Attribute_range.t) :
-    Physical.t =
-  if index.is_for_key then Key_range_scan { table_name; range }
-  else
-    match range with
-    | { equalities = [ (attribute_name, value) ]; limits = None } ->
-        Index_scan { table_name; attribute_name; value }
-    (* An index that isn't the key's has one attribute, and can't find limits. *)
-    | _ -> assert false
-
 (* A way to read only some of the rows of the scan [input], with the conjuncts of
    [predicate] that are left to check, or [None] if it has to be read in full.
    Uses the first index that [predicate] says anything about the start of. The
@@ -183,7 +172,7 @@ let find_narrower_scan ~find_table input predicate =
     else
       Some
         ( requalify ~new_qualifier:scan.new_qualifier
-            (make_scan ~table_name:scan.table_name index range),
+            (Index_scan { table_name = scan.table_name; index; range }),
           residual_conjuncts )
   in
   List.find_map try_index scan.indexes

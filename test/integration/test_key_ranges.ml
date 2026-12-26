@@ -45,7 +45,7 @@ let check_result environment query ~result =
 let test_part_of_a_key_reads_only_its_rows () =
   with_library @@ fun environment ->
   let query = "loans | restrict book_id = 1 | project member_id" in
-  check_plan environment query ~operator:"Key_range_scan(loans, book_id=1)"
+  check_plan environment query ~operator:"Index_scan(loans, key book_id=1)"
     ~rows_scanned:3;
   check_result environment query
     ~result:"{member_id}[\n  (1),\n  (2),\n  (3)\n]"
@@ -57,14 +57,14 @@ let test_limits_follow_the_values () =
      member_id >= 1 | project member_id"
   in
   check_plan environment query
-    ~operator:"Key_range_scan(loans, book_id=1, member_id>=1, member_id<3)"
+    ~operator:"Index_scan(loans, key book_id=1, member_id>=1, member_id<3)"
     ~rows_scanned:2;
   check_result environment query ~result:"{member_id}[\n  (2)\n]"
 
 let test_limits_on_a_key_of_one_attribute () =
   with_library @@ fun environment ->
   let query = "books | restrict id > 1 | restrict id <= 3 | project title" in
-  check_plan environment query ~operator:"Key_range_scan(books, id>1, id<=3)"
+  check_plan environment query ~operator:"Index_scan(books, key id>1, id<=3)"
     ~rows_scanned:2;
   check_result environment query
     ~result:"{title}[\n  (\"Kindred\"),\n  (\"Emma\")\n]"
@@ -72,9 +72,9 @@ let test_limits_on_a_key_of_one_attribute () =
 let test_limits_that_no_row_can_meet () =
   with_library @@ fun environment ->
   check_plan environment "books | restrict id > 3 and id < 2"
-    ~operator:"Key_range_scan(books, id>3, id<2)" ~rows_scanned:0;
+    ~operator:"Index_scan(books, key id>3, id<2)" ~rows_scanned:0;
   check_plan environment "books | restrict id > 9223372036854775807"
-    ~operator:"Key_range_scan(books, id>9223372036854775807)" ~rows_scanned:0
+    ~operator:"Index_scan(books, key id>9223372036854775807)" ~rows_scanned:0
 
 let test_a_later_attribute_alone_reads_the_whole_table () =
   with_library @@ fun environment ->
@@ -85,7 +85,7 @@ let test_sql_reads_a_range () =
   with_library @@ fun environment ->
   check_plan ~surface:`Sql environment
     "SELECT due FROM loans AS l WHERE l.book_id = 1;"
-    ~operator:"Key_range_scan(loans, book_id=1)" ~rows_scanned:3
+    ~operator:"Index_scan(loans, key book_id=1)" ~rows_scanned:3
 
 (* With more books than loans, looking up each loan's book takes less work than
    reading the books. *)
@@ -103,7 +103,7 @@ let test_a_join_still_looks_rows_up_by_key () =
     ~operator:
       "Lookup_join(inner=books, key id=book_id, inner_position=Right, \
        inner_predicate=id > 1)\n\
-      \    Key_range_scan(loans, book_id<3)"
+      \    Index_scan(loans, key book_id<3)"
     ~rows_scanned:4;
   check_result environment query
     ~result:"{title, member_id}[\n  (\"Kindred\", 1)\n]"
@@ -123,7 +123,7 @@ let test_a_subquery_reads_a_range () =
     "books | restrict id in (loans | restrict book_id >= 2 | project book_id) \
      | project title"
   in
-  check_plan environment query ~operator:"Key_range_scan(loans, book_id>=2)"
+  check_plan environment query ~operator:"Index_scan(loans, key book_id>=2)"
     ~rows_scanned:6;
   check_result environment query
     ~result:"{title}[\n  (\"Kindred\"),\n  (\"Emma\")\n]"
@@ -138,7 +138,7 @@ let test_a_subquery_with_an_enclosing_row_reads_a_range () =
   in
   check_plan environment query
     ~operator:
-      "Filter(member_id = books.id)\n        Key_range_scan(loans, book_id=1)"
+      "Filter(member_id = books.id)\n        Index_scan(loans, key book_id=1)"
     ~rows_scanned:13;
   check_result environment query
     ~result:"{title}[\n  (\"Mort\"),\n  (\"Kindred\"),\n  (\"Emma\")\n]"
@@ -160,7 +160,7 @@ let test_an_insert_does_not_read_its_own_rows () =
     (fun expected ->
       Alcotest.(check bool) expected true (contains_substring output expected))
     [
-      "Key_range_scan(pairs, first>=1)";
+      "Index_scan(pairs, key first>=1)";
       "[\n  (2, 1),\n  (9, 2)\n]";
       "rows scanned: 2,";
     ]

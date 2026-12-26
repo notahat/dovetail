@@ -131,7 +131,9 @@ let test_queries_give_the_same_rows_with_indexes () =
   in
   Alcotest.(check bool)
     "many scans use an index" true
-    (count_plans_with "Index_scan" > 150);
+    (count_plans_with "Index_scan(customers, index"
+     + count_plans_with "Index_scan(orders, index"
+    > 150);
   Alcotest.(check bool)
     "many joins use an index" true
     (count_plans_with "Lookup_join(inner=orders, index" > 50)
@@ -159,9 +161,12 @@ let with_loans body =
 let test_a_restrict_reads_only_the_rows_it_wants () =
   with_loans @@ fun environment ->
   check_plan environment "loans | restrict member = \"ada\""
-    [ "Index_scan(loans, member=\"ada\")"; "rows scanned: 0, key lookups: 2," ];
+    [
+      "Index_scan(loans, index member=\"ada\")";
+      "rows scanned: 0, key lookups: 2,";
+    ];
   check_plan environment "loans | restrict note = none"
-    [ "Index_scan(loans, note=none)"; "rows scanned: 0, key lookups: 2," ]
+    [ "Index_scan(loans, index note=none)"; "rows scanned: 0, key lookups: 2," ]
 
 let test_a_new_row_is_found_through_the_index () =
   with_loans @@ fun environment ->
@@ -174,7 +179,7 @@ let test_sql_uses_the_index () =
   with_loans @@ fun environment ->
   check_plan ~surface:`Sql environment
     "SELECT id FROM loans WHERE member = 'ada'"
-    [ "Index_scan(loans, member=\"ada\")"; "key lookups: 2," ]
+    [ "Index_scan(loans, index member=\"ada\")"; "key lookups: 2," ]
 
 (* One lookup finds ada, one searches the index, and two find ada's loans. *)
 let test_a_join_reads_only_the_rows_that_match () =
@@ -205,7 +210,7 @@ let test_a_join_reads_a_few_rows_found_by_another_index () =
      \"lost\"), on: name = member"
     [
       "Lookup_join(inner=members, key name=member";
-      "Index_scan(loans, note=\"lost\")";
+      "Index_scan(loans, index note=\"lost\")";
       "rows scanned: 0, key lookups: 2,";
     ]
 

@@ -2,12 +2,9 @@ open Dovetail_core
 
 type t = { rows_read : float; rows_given : float }
 
-(* The fraction of a table read by a scan of a range of its key, however many
-   conditions limit the range. *)
-let read_by_range = 1. /. 3.
-
-(* The fraction of a table read by an index scan. *)
-let read_by_index = 1. /. 3.
+(* The fraction of a table read by an index scan, however many conditions limit
+   its range. *)
+let read_by_index_scan = 1. /. 3.
 
 (* How many reads it takes a join to find a row through an index: one of the
    index's entry, and one of the row itself. Timings of joins agree: looking rows
@@ -100,19 +97,13 @@ let rec of_plan ~find_table (plan : Physical.t) =
   | Full_scan { table_name } ->
       let row_count = count_table_rows ~find_table table_name in
       { rows_read = row_count; rows_given = row_count }
-  | Key_range_scan { table_name; range } ->
+  | Index_scan { table_name; index = _; range } ->
       let row_count = count_table_rows ~find_table table_name in
       {
-        rows_read = row_count *. read_by_range;
+        rows_read = row_count *. read_by_index_scan;
         rows_given = row_count *. kept_by_range range;
       }
   | Key_lookup _ -> { rows_read = 1.; rows_given = 1. }
-  | Index_scan { table_name; _ } ->
-      let row_count = count_table_rows ~find_table table_name in
-      {
-        rows_read = row_count *. read_by_index;
-        rows_given = row_count *. kept_by_equality;
-      }
   | Filter { input; predicate } ->
       let input = of_plan input in
       {

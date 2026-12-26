@@ -378,15 +378,31 @@ let test_create_index_renders_with_its_table_and_attribute () =
     "Create_index on a single line" "Create_index(users, name)\n"
     (format_to_string plan)
 
-let test_index_scan_renders_with_its_attribute_and_value () =
-  let check expected value =
+let test_index_scan_renders_with_its_index_and_range () =
+  let check expected index range =
     Alcotest.(check string)
       expected (expected ^ "\n")
-      (format_to_string
-         (Index_scan { table_name = "users"; attribute_name = "phone"; value }))
+      (format_to_string (Index_scan { table_name = "users"; index; range }))
   in
-  check {|Index_scan(users, phone="555")|} (String "555");
-  check "Index_scan(users, phone=none)" None
+  let phone_index : Index.t =
+    { attribute_names = [ "phone" ]; is_for_key = false }
+  in
+  check {|Index_scan(users, index phone="555")|} phone_index
+    { equalities = [ ("phone", String "555") ]; limits = None };
+  check "Index_scan(users, index phone=none)" phone_index
+    { equalities = [ ("phone", None) ]; limits = None };
+  check "Index_scan(users, key id>=3)"
+    { attribute_names = [ "id" ]; is_for_key = true }
+    {
+      equalities = [];
+      limits =
+        Some
+          {
+            attribute_name = "id";
+            lower = Some { value = Int64 3L; is_included = true };
+            upper = None;
+          };
+    }
 
 let test_drop_table_renders_with_table_name () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
@@ -508,8 +524,8 @@ let () =
             test_nested_indentation_compounds;
           Alcotest.test_case "Create_index renders with its table and attribute"
             `Quick test_create_index_renders_with_its_table_and_attribute;
-          Alcotest.test_case "Index_scan renders with its attribute and value"
-            `Quick test_index_scan_renders_with_its_attribute_and_value;
+          Alcotest.test_case "Index_scan renders with its index and range"
+            `Quick test_index_scan_renders_with_its_index_and_range;
           Alcotest.test_case "Drop_table renders with table name" `Quick
             test_drop_table_renders_with_table_name;
           Alcotest.test_case "Create_table names its generated attribute" `Quick

@@ -90,7 +90,7 @@ into user text.
 the shapes `Translate` recognises. `--show-logical` prints the plan from before
 typecheck, so it doesn't show this. Then `Plan.Translate`
 (`lib/plan/translate.mli`) chooses *how*: most operators map one-for-one, and a
-few rewrites turn a restrict on a table's key into a key lookup or a key range
+few rewrites turn a restrict on a table's key into a key lookup or an index
 scan, a restrict on an indexed attribute into an index scan, and a restrict over
 a cross product into a join, which can look rows up by key or through an index.
 Those rewrites are in `Plan.Access_path` and `Plan.Join_choice`, and each

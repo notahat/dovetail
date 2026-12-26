@@ -1,4 +1,4 @@
-(** Tests for [Translate]'s [Index_scan] rewrite.
+(** Tests for [Translate]'s [Index_scan] rewrite, for indexes made with [index].
 
     A restrict over a full scan, renamed or not, becomes an [Index_scan] when it
     has an equality between an indexed attribute and a literal, unless it also
@@ -86,7 +86,21 @@ let check_restrict ?(input = scan "loans") description conjuncts expected =
     (translate (restrict input conjuncts))
 
 let index_scan attribute_name value : Physical.t =
-  Index_scan { table_name = "loans"; attribute_name; value }
+  Index_scan
+    {
+      table_name = "loans";
+      index = { attribute_names = [ attribute_name ]; is_for_key = false };
+      range = { equalities = [ (attribute_name, value) ]; limits = None };
+    }
+
+let key_index_scan range : Physical.t =
+  Index_scan
+    {
+      table_name = "loans";
+      index =
+        { attribute_names = [ "book_id"; "member_id" ]; is_for_key = true };
+      range;
+    }
 
 let filter input predicate : Physical.t = Filter { input; predicate }
 
@@ -152,11 +166,8 @@ let test_an_equality_on_the_key_beats_the_index () =
   check_restrict "start of the key"
     [ equals "branch" 3L; equals "book_id" 1L ]
     (filter
-       (Key_range_scan
-          {
-            table_name = "loans";
-            range = { equalities = [ ("book_id", Int64 1L) ]; limits = None };
-          })
+       (key_index_scan
+          { equalities = [ ("book_id", Int64 1L) ]; limits = None })
        (equals "branch" 3L))
 
 (* The index could find far more rows than the limit lets through, and nothing
@@ -165,20 +176,16 @@ let test_limits_on_the_key_beat_the_index () =
   check_restrict "limit on the key"
     [ equals "branch" 3L; compare_attribute "book_id" Greater (Int64 1L) ]
     (filter
-       (Key_range_scan
+       (key_index_scan
           {
-            table_name = "loans";
-            range =
-              {
-                equalities = [];
-                limits =
-                  Some
-                    {
-                      attribute_name = "book_id";
-                      lower = Some { value = Int64 1L; is_included = false };
-                      upper = None;
-                    };
-              };
+            equalities = [];
+            limits =
+              Some
+                {
+                  attribute_name = "book_id";
+                  lower = Some { value = Int64 1L; is_included = false };
+                  upper = None;
+                };
           })
        (equals "branch" 3L))
 

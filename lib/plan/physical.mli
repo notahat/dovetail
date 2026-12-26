@@ -117,14 +117,6 @@ type t =
 
           The output has no declared key, matching [Nested_loop_join] and
           [Cross_product]. *)
-  | Key_range_scan of { table_name : string; range : Attribute_range.t }
-      (** [Key_range_scan { table_name; range }] reads only the rows of
-          [table_name] that are in [range], in key order, via
-          [Storage.Table.with_rows_in_range]. The result has the table's kind.
-
-          [range]'s attributes are the first of the table's key, in declared
-          order, and it has at least one. Each value is of its attribute's kind,
-          because {!Typecheck} makes the two sides of a comparison agree. *)
   | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
       (** [Key_lookup { table_name; key }] fetches the single row in
           [table_name] whose key equals [key], via [Storage.Table.lookup]. The
@@ -137,19 +129,19 @@ type t =
           {!Typecheck} makes the two sides of the predicate's equality agree. *)
   | Index_scan of {
       table_name : string;
-      attribute_name : string;
-      value : Scalar.value;
+      index : Index.t;
+      range : Attribute_range.t;
     }
-      (** [Index_scan { table_name; attribute_name; value }] reads only the rows
-          of [table_name] whose [attribute_name] is [value], through the index
-          on that attribute, via [Storage.Table.with_rows_in_range]. A [value]
-          of [None] asks for the rows where it's missing. The result has the
-          table's kind. Its rows come in key order, unless their keys are too
-          long to fit in an index entry whole.
+      (** [Index_scan { table_name; index; range }] reads only the rows of
+          [table_name] that are in [range], through [index], via
+          [Storage.Table.with_rows_in_range], which says what order they come
+          in. The result has the table's kind.
 
-          The attribute has an index. [value] is of the attribute's kind, or is
-          [None] if the attribute is optional, because {!Typecheck} makes the
-          two sides of the predicate's equality agree. *)
+          [index] is one of the table's, and [range] is one it can find.
+          [range]'s attributes are the first of [index]'s, in order, and it has
+          at least one. Each value is of its attribute's kind, or is [None] if
+          the attribute is optional, because {!Typecheck} makes the two sides of
+          a comparison agree. *)
   | Insert of { table_name : string; source : t }
       (** [Insert { table_name; source }] writes [source] to [table_name], every
           row of a relation or a single row, and yields the rows it wrote, as a
@@ -267,10 +259,10 @@ val relation_kind_of :
     {!Relation.kind} {!Eval} would hand its continuation, without opening any
     cursors or pulling any rows.
 
-    [find_table] supplies the kind for the [Full_scan] / [Key_range_scan] /
-    [Key_lookup] / [Index_scan] / [Lookup_join] / [Insert] cases that reference
-    a stored table; the other operators compute their kind from their inputs
-    alone. It's a function rather than a {!Schema.t} because execution calls
+    [find_table] supplies the kind for the [Full_scan] / [Key_lookup] /
+    [Index_scan] / [Lookup_join] / [Insert] cases that reference a stored table;
+    the other operators compute their kind from their inputs alone. It's a
+    function rather than a {!Schema.t} because execution calls
     [relation_kind_of] inside a transaction, where it looks each table up in
     storage as needed. Raises [Invalid_argument] when [find_table] doesn't know
     a referenced table, or when a [Requalify] or an [inner_qualifier] would give
@@ -314,9 +306,9 @@ val format : Format.formatter -> t -> unit
     further than the operator itself. Every operator renders its name followed
     by its distinguishing parameters inside parentheses
     ([Full_scan(table_name)], [Filter(predicate)], [Project(items)],
-    [Key_range_scan(table_name, name>=VALUE)],
-    [Key_lookup(table_name, name=VALUE)], [Index_scan(table_name, name=VALUE)],
-    [Nested_loop_join(predicate)],
+    [Key_lookup(table_name, name=VALUE)],
+    [Index_scan(table_name, key name>=VALUE)], or with [index] in place of [key]
+    if it isn't the key's index, [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=..., build_side=...)],
     [Lookup_join(inner=..., key name=ATTRIBUTE, inner_position=...)], or with
     [index] in place of [key], and with [inner_qualifier=...] and

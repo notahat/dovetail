@@ -8,8 +8,7 @@
 
     - an equality keeps one row in a hundred;
     - any other condition keeps one row in ten;
-    - a range of a table's key takes reading a third of the table, and so does
-      an index scan;
+    - an index scan reads a third of the table, whichever index it uses;
     - a hash join gives as many rows as its larger side does;
     - when a join looks rows up by the start of a key, or through an index, such
       as finding the items of each order, it finds as many items as there are

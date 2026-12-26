@@ -27,12 +27,11 @@ type t =
       lookup : lookup;
       inner_position : [ `Left | `Right ];
     }
-  | Key_range_scan of { table_name : string; range : Attribute_range.t }
   | Key_lookup of { table_name : string; key : (string * Scalar.value) list }
   | Index_scan of {
       table_name : string;
-      attribute_name : string;
-      value : Scalar.value;
+      index : Index.t;
+      range : Attribute_range.t;
     }
   | Insert of { table_name : string; source : t }
   | Nested_loop_join of { left : t; right : t; predicate : expression }
@@ -62,6 +61,10 @@ and runs = Once | Once_per_row
 let attribute_names (row_kind : Row.kind) =
   String.concat ", "
     (List.map (fun (attribute : Row.attribute) -> attribute.name) row_kind)
+
+(* The word that says which kind of index a plan uses. *)
+let describe_index (index : Index.t) =
+  if index.is_for_key then "key" else "index"
 
 (* A side of a join, for a plan's one-line form. *)
 let describe_side = function `Left -> "Left" | `Right -> "Right"
@@ -145,18 +148,16 @@ let rec format_at formatter indent plan =
         inner_predicate;
       format_at formatter (indent + 1) outer;
       Option.iter (format_subqueries formatter (indent + 1)) inner_predicate
-  | Key_range_scan { table_name; range } ->
-      Format.fprintf formatter "%sKey_range_scan(%s, %s)@\n" prefix table_name
-        (Attribute_range.to_string range)
   | Key_lookup { table_name; key } ->
       let describe_attribute (name, value) =
         name ^ "=" ^ Scalar.to_string value
       in
       Format.fprintf formatter "%sKey_lookup(%s)@\n" prefix
         (String.concat ", " (table_name :: List.map describe_attribute key))
-  | Index_scan { table_name; attribute_name; value } ->
-      Format.fprintf formatter "%sIndex_scan(%s, %s=%a)@\n" prefix table_name
-        attribute_name Scalar.format value
+  | Index_scan { table_name; index; range } ->
+      Format.fprintf formatter "%sIndex_scan(%s, %s %s)@\n" prefix table_name
+        (describe_index index)
+        (Attribute_range.to_string range)
   | Insert { table_name; source } ->
       Format.fprintf formatter "%sInsert(%s)@\n" prefix table_name;
       format_at formatter (indent + 1) source
@@ -261,7 +262,6 @@ let rec relation_kind_of ~find_table (plan : t) : Relation.kind =
   | Drop_table _ -> Command_result_kind.drop_table
   | Filter { input; _ } -> relation_kind_of ~find_table input
   | Full_scan { table_name }
-  | Key_range_scan { table_name; range = _ }
   | Key_lookup { table_name; _ }
   | Index_scan { table_name; _ }
   | Insert { table_name; source = _ } ->
@@ -316,9 +316,9 @@ let rec row_kind_of (plan : t) : Row.kind option =
         (row_kind_of input)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _
   | Expression _ | Filter _ | Full_scan _ | Hash_join _ | Lookup_join _
-  | Key_range_scan _ | Key_lookup _ | Index_scan _ | Insert _
-  | Nested_loop_join _ | Project _ | Relation_literal _
-  | Relation_type_literal _ | Row_type_literal _ | Tables | Type_of _ ->
+  | Key_lookup _ | Index_scan _ | Insert _ | Nested_loop_join _ | Project _
+  | Relation_literal _ | Relation_type_literal _ | Row_type_literal _ | Tables
+  | Type_of _ ->
       None
 
 (* The scalar kind of [expression], a whole query that is an expression. An
@@ -348,9 +348,9 @@ let rec term_kind_of ~find_table (plan : t) : Term.kind =
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _ | Filter _
-  | Full_scan _ | Hash_join _ | Index_scan _ | Lookup_join _ | Key_range_scan _
-  | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
-  | Relation_literal _ | Row_literal _ | Tables | Requalify _ -> (
+  | Full_scan _ | Hash_join _ | Index_scan _ | Lookup_join _ | Key_lookup _
+  | Insert _ | Nested_loop_join _ | Project _ | Relation_literal _
+  | Row_literal _ | Tables | Requalify _ -> (
       match row_kind_of plan with
       | Some row_kind -> Row row_kind
       | None -> Relation (relation_kind_of ~find_table plan))

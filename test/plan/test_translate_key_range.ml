@@ -1,10 +1,11 @@
-(** Tests for [Translate]'s [Key_range_scan] rewrite.
+(** Tests for [Translate]'s [Index_scan] rewrite, for a table's key.
 
-    A restrict over a full scan, renamed or not, becomes a [Key_range_scan] when
-    its conjuncts limit the first attributes of the table's key: equalities with
-    literals, and then a lower and an upper limit on the next. Any other
-    conjuncts stay in a [Filter] above. A restrict that gives the whole key a
-    value is a [Key_lookup] instead, as [test_translate_key_lookup] covers. *)
+    A restrict over a full scan, renamed or not, becomes an [Index_scan] through
+    the key's index when its conjuncts limit the first attributes of the table's
+    key: equalities with literals, and then a lower and an upper limit on the
+    next. Any other conjuncts stay in a [Filter] above. A restrict that gives
+    the whole key a value is a [Key_lookup] instead, as
+    [test_translate_key_lookup] covers. *)
 
 open Dovetail_plan
 open Test_helpers
@@ -51,7 +52,14 @@ let check_restrict ?(input = loans) description conjuncts expected =
        ~find_table:(find_table_with_kind find_table_kind)
        (Restrict { input; predicate; written_as = "restrict" }))
 
-let scan range : Physical.t = Key_range_scan { table_name = "loans"; range }
+let scan range : Physical.t =
+  Index_scan
+    {
+      table_name = "loans";
+      index =
+        { attribute_names = [ "book_id"; "member_id" ]; is_for_key = true };
+      range;
+    }
 
 let limit_book ?lower ?upper () : Attribute_range.t =
   {

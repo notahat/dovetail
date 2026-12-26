@@ -41,7 +41,6 @@ let rec find_table_keyed_by ~find_table (plan : Physical.t) references =
   in
   match plan with
   | Full_scan { table_name }
-  | Key_range_scan { table_name; range = _ }
   | Key_lookup { table_name; key = _ }
   | Index_scan { table_name; _ } -> (
       match (find_table table_name : Table_summary.t option) with
@@ -84,7 +83,7 @@ let rec is_key_of_rows ~find_table (plan : Physical.t) references =
     || (is_key_of_rows right references && is_key_of_rows left left_references)
   in
   match plan with
-  | Full_scan _ | Key_range_scan _ | Key_lookup _ | Index_scan _ ->
+  | Full_scan _ | Key_lookup _ | Index_scan _ ->
       Option.is_some (find_table_keyed_by ~find_table plan references)
   | Filter { input; predicate = _ } -> is_key_of_rows input references
   | Requalify { input; qualifier } ->

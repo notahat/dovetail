@@ -1,22 +1,21 @@
 (** The physical [Index_scan] operator.
 
-    Streams the rows of a base table that have one value for an indexed
-    attribute, as {!Eval_full_scan} streams all of them. The index only says
-    which rows they are, so each one is then looked up by its key. Out of scope:
-    the query's other conditions, which a [Filter] above checks. *)
+    Streams the rows of a base table that are in a range of one of its indexes,
+    as {!Eval_full_scan} streams all of them. Out of scope: conditions that
+    aren't part of the range, which a [Filter] above checks. *)
 
 open Dovetail_core
 
 val evaluate :
   [> `Read ] Eval_context.t ->
   table_name:string ->
-  attribute_name:string ->
-  value:Scalar.value ->
+  index:Index.t ->
+  range:Attribute_range.t ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
-(** [evaluate context ~table_name ~attribute_name ~value continue] opens a
-    cursor over the index for the duration of [continue], and hands it a
-    [Term.Relation_value] of the rows of [table_name] whose [attribute_name] is
-    [value], pulled lazily. Each row pulled adds one key lookup to the context's
-    work counts. The attribute must have an index, and [value] must fit it, as
+(** [evaluate context ~table_name ~index ~range continue] opens a cursor over
+    [index] for the duration of [continue], and hands it a [Term.Relation_value]
+    of the rows of [table_name] in [range], pulled lazily. Each row pulled is
+    added to the context's work counts, as {!Table_access.with_rows_in_range}
+    describes, and rows outside [range] aren't. [index] and [range] must be as
     for {!Dovetail_storage.Table.with_rows_in_range}. *)

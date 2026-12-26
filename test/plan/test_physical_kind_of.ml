@@ -52,7 +52,11 @@ let test_full_scan_unknown_table_raises () =
 let test_index_scan_returns_table_kind () =
   let plan : Physical.t =
     Index_scan
-      { table_name = "users"; attribute_name = "name"; value = String "Alice" }
+      {
+        table_name = "users";
+        index = { attribute_names = [ "name" ]; is_for_key = false };
+        range = { equalities = [ ("name", String "Alice") ]; limits = None };
+      }
   in
   Alcotest.(check relation_kind_testable)
     "the table's kind"
