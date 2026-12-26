@@ -142,7 +142,7 @@ Raised by Pete in the design review of the slice that wrote keys as a set.
 
 ## More capable keys and indexes
 
-More uses for indexes, such as in joins and for ranges of values, and keys that can
+More uses for indexes, such as for ranges of values and in `exists`, and keys that can
 do more. Probably several slices.
 
 Working notes: [`index-roadmap.md`](index-roadmap.md), a rough sketch of

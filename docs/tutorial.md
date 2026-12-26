@@ -395,14 +395,30 @@ Now the same search reads only that author's books:
 
 An index never changes what a query gives you, so you don't have to mention it.
 With seven books you won't notice the difference, but with thousands you would.
+
+The index helps with joins too. This one finds the author, and then uses the index
+to find just that author's books:
+
+```
+> authors | restrict name = "Terry Pratchett" |
+..   join books, on: authors.id = books.author_id | project title
+{title}[
+  ("Mort"),
+  ("Going Postal")
+]
+```
+
 To see whether a query uses an index, start Dovetail with `--show-physical`, and
-look for `Index_scan` in the plan.
+look for `index` in the plan: `Index_scan` for a search, or a `Lookup_join` that
+says `index` for a join.
 
 Dovetail keeps the index up to date when you insert, which makes each insert a
 little slower, so index only what you search by. An index helps when you give the
 attribute a value with `=`, and does most when few rows have that value. It
-doesn't help with `<` or `>`, with matching up the rows of a join, or when the
-condition also limits the key, as in `id > 2 and author_id = 2`.
+doesn't help with `<` or `>`, or when the condition also limits the key, as in
+`id > 2 and author_id = 2`. A join uses one to match the key of the other table, as
+`authors.id` is here, and only when it's likely to need less than about half of the
+rows. Otherwise it's quicker to read them all.
 
 ## Read it back as SQL
 

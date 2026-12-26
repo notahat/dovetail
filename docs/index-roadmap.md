@@ -20,7 +20,10 @@ but can't see it or undo it.
   a `Hash_join`. Other equi-joins become `Hash_join`.
 - A table can generate one `uuid` attribute, named by `create`'s `generate:`.
 - A table can have an index on any one attribute, made with RA's `index`. A
-  restrict that gives the attribute a literal reads through it (`Index_scan`).
+  restrict that gives the attribute a literal reads through it (`Index_scan`), and
+  so does a join that matches it with another table's whole key (`Lookup_join`),
+  if that's likely to read fewer rows. Either way, it's only on a table that would
+  otherwise be read in full.
   Nothing shows a table's indexes, and only dropping the table removes one.
 - Insert is the only write, so keeping an index current means insert and drop
   only.
@@ -37,7 +40,6 @@ but can't see it or undo it.
      off the end of it would drop the table.
    - Limits on an indexed attribute, as in `year > 1980`. Entries are in order of
      value, except among long values that start the same.
-   - Joins that look rows up through an index.
    - Values from the query around a subquery, as in `exists(orders | restrict
      user_id = users.id)`. Today that can read all of `orders` once for each user,
      and it does the same with a key.
@@ -52,9 +54,9 @@ but can't see it or undo it.
    the next number, which is easier to read and type than a UUID.
 5. **Choosing between indexes.** `Access_path` has a fixed preference: the whole
    key, then any limit on the start of the key, then the first equality on an
-   index. So `id > 5 and customer_id = 7` doesn't use an index on `customer_id`. Statistics would let it pick the index that finds the
-   fewest rows, and pass over one that finds more than about a third of the
-   table.
+   index. So `id > 5 and customer_id = 7` doesn't use an index on `customer_id`.
+   Statistics would let it pick the index that finds the fewest rows, and pass
+   over one that finds more than about a third of the table.
 6. **Several keys.** A second `key {...}`, enforced by an internal index.
    Covers what SQL calls unique constraints.
 7. **A better sort order for strings.** Strings sort by their bytes, so `"Z"`

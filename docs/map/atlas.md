@@ -135,7 +135,7 @@ is a full cross-stage feature, not a parse-and-lower change.
 | How many rows a table has, without reading them | `Table.find_row_count`; planning gets it in a `Table_summary.t` |
 | Reading only the rows in a range of the key | `Table.with_rows_in_range`; `Row_codec.encode_range` works out the bytes to start and stop at |
 | An index entry's bytes, and the range of entries for a value | `Index_codec` (`storage/index_codec.mli`) |
-| Making an index, and reading rows through it | `Table.create_index` and `Table.with_rows_by_index`; `Table.insert` keeps it up to date. RA's `index` makes one, through `Create_index`; `Index_scan` reads through one |
+| Making an index, and reading rows through it | `Table.create_index` and `Table.with_rows_by_index`; `Table.insert` keeps it up to date. RA's `index` makes one, through `Create_index`; `Index_scan` and a `Lookup_join` by index read through one |
 | Row ↔ (key, value) bytes | `Row_codec.encode_row` / `decode_row` (`storage/row_codec.mli`) |
 
 ## Frontend
@@ -164,11 +164,12 @@ matters:
   needs a value for every attribute of a key to use a `Key_lookup`, and a join
   needs an equality for at least the first, from the whole key of another
   table unless it has them all (`Join_choice`).
-- **An index is used only for an equality with a literal.** There's no join that
-  looks rows up through an index, no range scan of one, no index on several
-  attributes, and no way to list indexes or to remove one without dropping its
-  table. Rows are stored in key order, which is how a key lookup finds a row;
-  that's the key, not an index (`docs/standards/data-model.md`).
+- **An index is used only for an equality,** with a literal, or in a join with
+  another table's whole key. Either way it's only on a table that would
+  otherwise be read in full. There's no range scan of an index, no index on
+  several attributes, and no way to list indexes or to remove one without
+  dropping its table. Rows are stored in key order, which is how a key lookup
+  finds a row; that's the key, not an index (`docs/standards/data-model.md`).
 - **On-disk format is `Marshal`** (catalog and row values), tied to the OCaml
   runtime version, which isn't checked, with no migration
   (`TODO(marshal-format)`). `scalar.mli` and `relation.mli` say when a change
