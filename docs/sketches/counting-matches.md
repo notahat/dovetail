@@ -1,0 +1,185 @@
+# Choosing how to read a table by counting matches
+
+## What's better when it's done
+
+A restrict reads its table through whichever index needs the fewest reads, or in full if
+that needs fewer. The key's index is one candidate among the others.
+
+## Why
+
+Today the planner can't tell 10 matches from 90,000, so it follows fixed rules instead: the
+key's index first, then the index made first. Two kinds of query suffer:
+
+- `orders | restrict id > 5 and customer_id = 7` reads nearly every order through the key,
+  though the index on `customer_id` would find a few.
+- `orders | restrict status = 1` uses the index on `status` even if every order matches.
+  That takes about twice as long as reading the table.
+
+**What this doesn't do is make the code smaller.** One rule and its explanation go, and
+counting comes in. It makes the choice consistent, and it means a later slice can let every
+index find limits, which does remove code, without a badly chosen index being a risk.
+
+## What counting costs
+
+I timed this on a table of 200,000 rows:
+
+- counting one of an index's entries: about 110 ns;
+- reading one row in key order: about 430 ns;
+- finding one row through an index made with `index`: about 800 ns, so about two reads.
+
+LMDB can't give the size of a range without walking through it, and `id > 5` can match
+nearly the whole table. So counting each index in turn would waste time on the big ones.
+
+## How it chooses
+
+1. If the condition gives the whole key a value, look up that row. This doesn't change.
+2. List the indexes that the condition says something about. If there are none, read the
+   table in full.
+3. If the key's index is the only one, use it. It never reads more than the table has.
+4. Otherwise, walk through all their matches side by side, a read's worth from each at a
+   time. A match costs one read in the key's index and two in the others. The first index
+   to run out of matches needs the fewest reads, so use that one.
+5. If none has run out after as many reads as the table has rows, read it in full, or
+   through the key's index if that's one of them.
+
+If two run out together, the one first in `Table_declaration.indexes` wins. An index made
+with `index` that needs exactly as many reads as the table has rows loses to reading it in
+full. So a table of any size, even an empty one, follows the same rule.
+
+The counting stops when the best index is found, however many rows the others match.
+
+**In a subquery, steps 4 and 5 never choose a full read.** `exists` stops at the first match,
+so an index that matches most of the table can still give a row at once. An example is
+`exists(orders | restrict late = 1)` when the late orders come last: 2 lookups through the
+index, against 20,000 rows read in full. With one index it's used without counting, and
+with several the first to run out is. `Join_choice` already treats subqueries like this.
+
+## Concepts and names
+
+- **A match** is a row that an index finds for a range. `Row_estimate` has a private
+  `count_matches` that means the average for each outer row, so that gets a new name.
+- **`Index.reads_per_match`**, in `core`: 1 if the index holds the rows, and otherwise 2.
+  `Row_estimate` has this privately now. Moving it gives storage and planning one answer.
+- **`Table.find_fewest_reads`**, in storage. Given some indexes, each with a range, and a
+  limit, it gives the one that needs the fewest reads, or `None` if they all need more than
+  the limit:
+
+      t ->
+      [> `Read ] Engine.transaction ->
+      limit:int ->
+      (Index.t * Attribute_range.t) list ->
+      (Index.t * Attribute_range.t) option
+
+  It walks the indexes' entries without decoding rows. For a long value that was cut short
+  it can count a few too many, which is fine for choosing.
+- **`Table_summary.find_fewest_reads`**, in planning: the same function for one table,
+  without the first two arguments. A summary already has the table's row count.
+
+## Ownership
+
+- **Storage** finds which range needs the fewest reads. That's a fact about what it holds.
+- **`Access_path`** decides what to compare, the limit, and what to do with the answer.
+- **Planning still can't see storage.** `Prepare.prepare` is handed the function, as it is
+  for row counts. The REPL, `Eval_type_of` and the test helpers make table summaries too,
+  so each supplies it. A made-up summary in a test uses a default that picks the first.
+- **`Access_path.narrow_scan`** gets `~is_in_subquery`, which `Join_choice` and `Translate`
+  already know.
+
+## What the user sees
+
+- No change to syntax, results or errors.
+- `--show-physical` can show a different plan for the same query as a table grows, or for
+  another value: `status = 1` might read the whole table, and `status = 2` use the index.
+- Rows can come out in a different order when the plan changes. Dovetail doesn't promise
+  an order.
+- The work counts don't include counting, because they count reads of rows. Their comment
+  would say that it's left out.
+- `orders | restrict status = 1 | type` counts too, for a plan that never runs. It's a small
+  cost, and I'd leave it.
+
+## Joins
+
+A side of a join is read as a restrict would read it, so sides get better choices too. If a
+side's own index is no longer worth using, the side is read in full, and the join can then
+look rows up in it through another index. That fits the existing rule.
+
+That fixes the worst of a problem joins have today. In a table of 20,000 orders where 90%
+have `recent = 1`, this takes 12 reads:
+
+    users | restrict id = 7
+    | join (orders | restrict recent = 1), on: users.id = orders.user_id
+
+With an index on `recent` it takes 18,001, because the join takes the orders to be narrowed
+already, and stops looking them up by `user_id`. It should go back to 12 in step 7. An index
+that matches 40% of the orders would still have the problem.
+
+**The rules about joins stay,** including that an index made with `index` is used only on a
+side that would otherwise be read in full. I'd hoped counting would let that go, and it
+doesn't. In this query with five products, all in category 3, and 30,000 items:
+
+    products | restrict category = 3
+    | join (items | restrict order_id < 140), on: products.id = product_id
+
+today's plan does 705 reads, and dropping the rule makes it about 30,000. The products are
+guessed to be a fraction of one row, because nothing says how many are in category 3.
+Counting can't help, since no index covers it. That needs "Statistics about values" in the
+backlog.
+
+## Docs that will change
+
+- `README.md` and the tutorial, which say an index isn't used when the condition also limits
+  the key.
+- The overviews of `Access_path`, `Table_summary` and `Index`, and `Work_counts`' comment.
+- The map, and the roadmap's "Choosing between indexes".
+- The backlog: the counting entry becomes "Use counted matches in joins".
+
+## Not in this slice
+
+- Using counts to estimate joins. `Row_estimate` guesses that an index scan reads a third of
+  its table and gives a hundredth of it, even when the scan was chosen by counting. The
+  count should replace both. It changes which joins are chosen, so it's a slice of its own.
+- Limits on an index made with `index`, as in `year > 1980`. That's where
+  `Index.can_find_limits` would go, and it seems the best slice to follow this one. It
+  shouldn't come first: `year > 1980` often matches most of a table, so the problem that
+  joins have with `recent = 1` would be much more common.
+- Remembering counts from one query to the next.
+
+## The bets
+
+1. **Counting costs little next to the query.** Side by side, two indexes should cost about
+   a quarter of the time it takes to read the matches. It's wrong if counting adds more than
+   half to a query's time. Then it would stop at a fixed limit, and use today's rules after.
+2. **Two reads is the right cost for a match in an index made with `index`.** `Access_path`
+   says a scan through one takes up to three times as long as a full scan, but I measured
+   two. If timings vary, the higher number is safer.
+3. **Fewest reads is the best plan outside a subquery.** It's wrong if something else can
+   stop a query early.
+
+A restrict's plan could replace a full scan, a scan of a range of the key, or a scan through
+another index. The cheapest of each reads almost nothing. The counting protects them when
+every row is wanted, and the rule for subqueries protects them when it isn't.
+
+## The steps
+
+1. **Teach `compare_work` about restricts.** It only makes joins now. Add restricts that
+   could use several indexes, subqueries over them, and the two joins above to its list of past
+   mistakes. It counts a row found through an index as one read, where planning counts two,
+   so a query that now reads in full can look up to twice as bad. The list shows which.
+2. **Narrow each side of a join once.** `Join_choice` asks `narrow_scan` for the same side
+   several times, which would count it several times. Nothing changes in what it does.
+3. **Move `reads_per_match` to `Index`,** and rename `Row_estimate`'s `count_matches`.
+4. **Find the range with the fewest reads in storage,** with timings for bets 1 and 2.
+5. **Hand that to planning,** through `Prepare` and `Table_summary`. Nothing uses it yet.
+6. **Choose between a table's indexes with it.** The full read isn't a candidate yet, so
+   subqueries need nothing special.
+7. **Read in full when that needs fewer reads,** except in a subquery.
+8. **Bring the README, tutorial and map up to date.**
+
+Step 4 tests the riskiest bet, before planning depends on it. Steps 6 and 7 are each compared
+with the version before the slice, for rows and work, and timed on a large table.
+
+## Notes for the retrospective
+
+- A subagent reviewed the first draft of this sketch, and built a prototype to do it. It
+  found three things that would have gone wrong in the code: `exists` over an index that
+  matches most of a table, a join rule that can't go, and counting that restarted too often.
