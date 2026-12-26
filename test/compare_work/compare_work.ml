@@ -1,5 +1,5 @@
-(** Compares two versions of Dovetail on random joins, and on a few that a
-    change once made much slower.
+(** Compares two versions of Dovetail on random joins and restricts, and on a
+    few queries that a change has made much slower, or could.
 
     Run it after changing how queries run, to find queries that now give
     different rows or do much more work. Work is the rows scanned, keys looked
@@ -22,7 +22,8 @@
     only listed, since a change can be worth making even if a few queries lose
     by it. *)
 
-let random_query_count = 1000
+let random_join_count = 1000
+let random_restrict_count = 500
 
 (* A query is listed if its work grew at least this many times. *)
 let much_more_work = 1.5
@@ -78,6 +79,16 @@ let tables =
       attributes = [ ("country", 5); ("number", 500); ("customer_id", 100) ];
       indexed_attributes = [ "customer_id" ];
     };
+    (* An index on [recent] or [late] finds most of the table for one value, and
+       few rows for the other. *)
+    {
+      table_name = "visits";
+      row_count = 2000;
+      key = "id";
+      attributes =
+        [ ("id", 2000); ("customer_id", 100); ("recent", 2); ("late", 2) ];
+      indexed_attributes = [ "customer_id"; "recent"; "late" ];
+    };
   ]
 
 (* The equalities to join on, each between attributes of two tables. Some are on
@@ -98,21 +109,27 @@ let equalities =
     (("deliveries", "customer_id"), ("customers", "id"));
     (("deliveries", "number"), ("orders", "id"));
     (("deliveries", "country"), ("products", "id"));
+    (("visits", "customer_id"), ("customers", "id"));
+    (("visits", "customer_id"), ("orders", "customer_id"));
+    (("visits", "id"), ("orders", "id"));
   ]
 
-(* A query that creates [table] and fills it with rows. The values are spread
-   evenly, except that one customer has half of the deliveries. A join chosen by
-   how many rows a customer has on average can be a bad one for that customer. *)
+(* A query that creates [table] and fills it with rows. The values are spread evenly, with these exceptions:
+
+   - One customer has half of the deliveries. A join chosen by how many rows a
+     customer has on average can be a bad one for that customer.
+   - Nine in ten visits are recent.
+   - The last six in ten visits are late, so reading visits in key order takes a
+     while to reach one. *)
 let make_create_query table =
   let make_value position (attribute_name, value_count) =
+    match (table.table_name, attribute_name) with
     (* An order's items are next to each other, and differ by line. *)
-    if attribute_name = "order_id" then position / 5
-    else if
-      table.table_name = "deliveries"
-      && attribute_name = "customer_id"
-      && position mod 2 = 0
-    then 0
-    else position mod value_count
+    | "items", "order_id" -> position / 5
+    | "deliveries", "customer_id" when position mod 2 = 0 -> 0
+    | "visits", "recent" -> if position mod 10 = 0 then 0 else 1
+    | "visits", "late" -> if position < table.row_count * 4 / 10 then 0 else 1
+    | _ -> position mod value_count
   in
   let make_row position =
     table.attributes
@@ -178,11 +195,11 @@ let make_join left right equalities =
     (String.concat " and " (shuffle conditions))
 
 (* A random join, sometimes in an [exists] that runs once per row. *)
-let rec make_query () =
+let rec make_join_query () =
   match shuffle tables with
   | left :: right :: enclosing :: _ -> (
       match make_equalities left right with
-      | [] -> make_query ()
+      | [] -> make_join_query ()
       | equalities ->
           let join = make_join left right equalities in
           if Random.int 4 > 0 then join
@@ -194,9 +211,27 @@ let rec make_query () =
   (* There are more than three tables. *)
   | _ -> assert false
 
-(* A query for each way that choosing to look rows up through an index has once
-   gone badly wrong, which random joins of two tables may not show. *)
-let past_mistakes =
+(* A random restrict of one table, sometimes in an [exists]. *)
+let make_restrict_query () =
+  match shuffle tables with
+  | table :: enclosing :: _ ->
+      let conditions =
+        List.init (1 + Random.int 3) (fun _ -> make_condition table)
+      in
+      let restrict =
+        Printf.sprintf "%s | restrict %s" table.table_name
+          (String.concat " and " conditions)
+      in
+      if Random.int 4 > 0 then restrict
+      else
+        Printf.sprintf "%s | restrict %s and exists(%s)" enclosing.table_name
+          (make_condition enclosing) restrict
+  (* There are more than two tables. *)
+  | _ -> assert false
+
+(* A query for each way that choosing to use an index has gone badly wrong, or
+   would with a rule missing, which random queries may not show. *)
+let known_risks =
   [
     (* Another condition finds a few rows of the table with the index. *)
     "products | join items, on: items.product_id = products.id and \
@@ -210,6 +245,16 @@ let past_mistakes =
     "products | restrict products.id = 1 and exists(orders | join customers, \
      on: orders.customer_id = customers.id | join deliveries, on: customers.id \
      = deliveries.customer_id and deliveries.number < 0)";
+    (* An index that finds most visits stops the join from looking them up by
+       customer. *)
+    "customers | restrict customers.id = 7 | join visits, on: customers.id = \
+     visits.customer_id and visits.recent = 1";
+    (* There are more customers than guessed, and few of the visits are read. *)
+    "customers | restrict customers.country = 3 | join visits, on: \
+     customers.id = visits.customer_id and visits.id < 100";
+    (* One late visit is enough, and an index finds it at once. *)
+    "customers | restrict customers.id = 1 and exists(visits | restrict \
+     visits.late = 1)";
   ]
 
 (* {1 Running queries} *)
@@ -276,7 +321,9 @@ let work_ratio { before; after; _ } =
 let compare_versions ~before_binary ~after_binary =
   Test_helpers.with_temp_directory @@ fun directory ->
   let queries =
-    past_mistakes @ List.init random_query_count (fun _ -> make_query ())
+    known_risks
+    @ List.init random_join_count (fun _ -> make_join_query ())
+    @ List.init random_restrict_count (fun _ -> make_restrict_query ())
   in
   let create_queries =
     List.map make_create_query tables
