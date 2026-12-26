@@ -8,34 +8,10 @@ sketch is written in `docs/sketches/`.
 Small known problems that get fixed in passing, rather than chosen as
 slices, are in [`rough-edges.md`](rough-edges.md) instead.
 
-The first three entries come next, in that order, with no new planner features until they're
-done. If the third doesn't leave noticeably fewer rules, stop and rethink. Each slice
+The first two entries come next, in that order, with no new planner features until both are
+done. If the second doesn't leave noticeably fewer rules, stop and rethink. Each slice
 starts in a new session, which also tests whether the repo holds everything a session
-needs. In the next one, note what the session lacked, and what it read that didn't help.
-
-## Asking newcomers to make decisions
-
-We know which docs, names and rules help someone new make good decisions, instead of
-judging it by eye. Docs a quarter shorter didn't change how much a newcomer used to answer six
-questions, at about 170,000 tokens each time. But those questions asked for facts.
-
-The idea is to start small, with three past slices and two runs each, at a million tokens or
-more:
-
-- Give an agent the repo as it was just before a slice, without the history, and the
-  slice's backlog entry. Ask it for the design.
-- Mark the design against the real sketch, and against what the reviews of that slice found.
-  Record what it read, and what it got wrong.
-- When one goes wrong, look for a better name, a simpler rule or a test that would have
-  prevented it, before adding to the docs.
-
-If that tells us something, hide a doc and run the same task again, to see whether the doc
-matters. Keep a task or two back, so that the docs aren't tuned to the tasks. It may show that
-the docs aren't the problem, and that the planner needs to be simpler.
-
-It comes first because it could change how the planner slices are done.
-
-Raised by Pete in the retrospective of the slice that cut the docs.
+needs.
 
 ## Finding plans that are worse than they need to be
 
