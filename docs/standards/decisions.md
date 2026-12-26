@@ -31,6 +31,9 @@ belongs in that module's `.mli` overview instead.
   `~/.claude/CLAUDE.md`, without stating them. Pete is the only person
   working on the code for the foreseeable future, so that's enough for
   now.
+- `Key_lookup` stays its own operator, though it could be an `Index_scan`
+  that finds one row. "At most one row" matters to the row estimate, the
+  work counts and joins, and each would have to ask whether a scan was one.
 - Missing `Pre:` paragraphs and private helpers without header comments
   are fixed when a file is next touched, not in a sweep
   (`docs/rough-edges.md`).

@@ -199,9 +199,9 @@ Claude revises the sketch until Pete approves it.
    in "Changing the design".
 3. Claude checks the step is done:
    - its tests pass;
-   - a rename, rewording or move has been searched for as a concept across
-     the repo and Claude's memory, not just at the line a reviewer or
-     compiler pointed at;
+   - a rename, rewording, move or change of meaning has been searched for as
+     a concept across the repo and Claude's memory, not just at the line a
+     reviewer or compiler pointed at;
    - a user-visible change has been run in the binary, with the output
      shown;
    - a change to how queries run has been compared with the version before
