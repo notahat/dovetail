@@ -157,7 +157,38 @@ and `execution` READMEs.
 Bet 2 isn't tested until step 7, which is late. The measurements ran the join for real,
 so what's left to find out is only whether choosing it is as simple as it looks.
 
+## Findings from the review
+
+Each has a proposed disposition, for Pete to confirm or change.
+
+1. **An index can replace a cheap lookup by the start of the key.** With `docs` keyed by
+   `{tenant, seq}` and an index on `person`, a join on both went from 13 reads to 20,003,
+   because one person had every doc. *Fix now:* use an index only if the join can't look
+   rows up by key.
+2. **If the outer rows repeat a key, the same rows are found again and again.** When
+   logins are joined to users, each user appears once per login, so joining orders went
+   from 26,000 reads to 609,000. *Fix now:* use an index only if each value of the key
+   appears once in the outer rows. `Key_origin` can work that out through joins, so
+   `users`, then their orders, then those orders' items still uses indexes.
+3. **`join_choice.mli` and `row_estimate.mli` say a wrong choice costs about twice as
+   much.** Findings 1 and 2 make that untrue. *Fix now:* correct what's still untrue after
+   those fixes.
+4. **Two comments are stale:** `Physical.format`'s example of a `Lookup_join`, and
+   `Key_origin`'s overview, which mentions only the start of a key. *Fix now.*
+5. **Nothing tests findings 1 and 2.** *Fix now,* with their fixes.
+6. **Lookups by the start of a key have finding 2's problem too,** and did before this
+   slice. The strict rule would turn some good ones into hash joins: the join in finding 1
+   would go from 13 reads to 20,002. *Rough edge.*
+7. **In a correlated `exists`, an index join can read more than a hash join did,** 5,710
+   reads against 1,604 in one random query on tiny tables. Not reproduced yet. *No change,*
+   unless it's still there after the fix for finding 2.
+
 ## Notes for the retrospective
+
+- The new join was compared with a hash join, then with a narrowed scan, and never with
+  a lookup by key. Listing every plan the new one could replace would have found all three.
+- `compare_work` missed findings 1 and 2: its table for start-of-key lookups has no index,
+  and its tables aren't skewed. A reviewer found them by building skewed tables.
 
 - Bet 1 compared the new join only with a hash join, when it could also replace a scan
   that reads a few rows. Slice 10's review found the same mistake for scans. A sketch that
