@@ -4,33 +4,42 @@ open Dovetail_core
    that returns [None]. *)
 let ( let* ) = Option.bind
 
-(* The kind of [plan]'s relation, worked out only when forced. *)
-let lazy_kind ~find_table plan =
-  lazy (Physical.relation_kind_of ~find_table plan)
+(* A side of a join. Working out how to read a side can take a while, so that's
+   done once, here. *)
+type side = {
+  plan : Physical.t; (* As translated, before it's narrowed. *)
+  narrowed : Physical.t;
+      (* [plan] as {!Access_path.narrow_scan} would read it. *)
+  kind : Relation.kind Lazy.t;
+}
 
-(* True if [reference] names one of the attributes of a join side of kind
-   [kind]. A qualified name for an enclosing row isn't one, and neither is an
-   attribute of the join's other side. Forcing [kind] raises
-   [Invalid_argument] as [Physical.relation_kind_of] does if [find_table]
-   doesn't know a table the side reads. *)
-let has_attribute kind reference =
-  let ({ row_kind; _ } : Relation.kind) = Lazy.force kind in
+let make_side ~find_table plan =
+  {
+    plan;
+    narrowed = Access_path.narrow_scan ~find_table plan;
+    kind = lazy (Physical.relation_kind_of ~find_table plan);
+  }
+
+(* True if [reference] names one of [side]'s attributes. A qualified name for an
+   enclosing row isn't one, and neither is an attribute of the join's other
+   side. Raises [Invalid_argument] as [Physical.relation_kind_of] does if
+   [find_table] doesn't know a table the side reads. *)
+let has_attribute side reference =
+  let ({ row_kind; _ } : Relation.kind) = Lazy.force side.kind in
   Result.is_ok (Row.find_attribute row_kind reference)
 
-(* True if [reference], which names an attribute of a join side of kind [kind],
-   is the whole of that side's key. *)
-let is_whole_key kind (reference : Row.attribute_reference) =
-  Relation.key_names (Lazy.force kind) = [ reference.name ]
+(* True if [reference], which names one of [side]'s attributes, is the whole of
+   its key. *)
+let is_whole_key side (reference : Row.attribute_reference) =
+  Relation.key_names (Lazy.force side.kind) = [ reference.name ]
 
-(* Recognise [conjunct] as an equality between an attribute of the left side,
-   of kind [left_kind], and an attribute of the right side, of kind
-   [right_kind], written either way round. Returns the left side's attribute,
-   then the right side's.
+(* Recognise [conjunct] as an equality between an attribute of the side [left]
+   and one of the side [right], written either way round. Returns [left]'s
+   attribute, then [right]'s.
 
    Asking the kinds, rather than comparing qualifiers, means a bare name works
    too. Typecheck has rejected a bare name that both sides have. *)
-let try_join_equality ~left_kind ~right_kind (conjunct : Logical.t Expression.t)
-    =
+let try_join_equality ~left ~right (conjunct : Logical.t Expression.t) =
   match conjunct with
   | Compare
       {
@@ -38,10 +47,10 @@ let try_join_equality ~left_kind ~right_kind (conjunct : Logical.t Expression.t)
         operator = Equal;
         right = Attribute_reference second;
       } ->
-      if has_attribute left_kind first && has_attribute right_kind second then
+      if has_attribute left first && has_attribute right second then
         Some (first, second)
-      else if has_attribute left_kind second && has_attribute right_kind first
-      then Some (second, first)
+      else if has_attribute left second && has_attribute right first then
+        Some (second, first)
       else None
   | _ -> None
 
@@ -58,20 +67,19 @@ type inner_candidate = {
 }
 
 (* [side] as an inner candidate, if it's a full scan of a table, with at most a
-   rename over that and a filter over both. Matching the translated side rules
-   out one whose restrict became a [Key_lookup]: it's cheaper to look up that
-   one row than to probe the table for every outer row. A filter with a subquery
-   that runs once per row is ruled out too: as an inner predicate it would run
-   once per row found, which can be far more often than once per row of the
-   table. *)
-let inner_candidate ~find_table (side : Physical.t) =
+   rename over that and a filter over both. Matching [side.plan] rules out one
+   whose restrict became a [Key_lookup]: it's cheaper to look up that one row
+   than to probe the table for every outer row. A filter with a subquery that
+   runs once per row is ruled out too: as an inner predicate it would run once
+   per row found, which can be far more often than once per row of the table. *)
+let inner_candidate ~find_table side =
   let runs_once (subquery : Physical.subquery) = subquery.runs = Once in
   let unfiltered_side, inner_predicate =
-    match side with
+    match side.plan with
     | Filter { input; predicate }
       when List.for_all runs_once (Expression.subqueries predicate) ->
         (input, Some predicate)
-    | _ -> (side, None)
+    | _ -> (side.plan, None)
   in
   let* ({ table_name; new_qualifier; indexes } : Access_path.replaceable_scan) =
     Access_path.replaceable_scan ~find_table unfiltered_side
@@ -80,7 +88,7 @@ let inner_candidate ~find_table (side : Physical.t) =
     {
       table_name;
       indexes;
-      is_read_in_full = Access_path.narrow_scan ~find_table side = side;
+      is_read_in_full = side.narrowed = side.plan;
       inner_qualifier = new_qualifier;
       inner_predicate;
     }
@@ -145,7 +153,7 @@ let find_lookup_joins ~find_table ~try_join_equality ~outer ~inner
       let make_join (lookup, residual_conjuncts) =
         ( Physical.Lookup_join
             {
-              outer = Access_path.narrow_scan ~find_table outer;
+              outer = outer.narrowed;
               inner_table_name = candidate.table_name;
               inner_qualifier = candidate.inner_qualifier;
               inner_predicate = candidate.inner_predicate;
@@ -154,7 +162,8 @@ let find_lookup_joins ~find_table ~try_join_equality ~outer ~inner
             },
           residual_conjuncts )
       in
-      find_lookups ~find_table ~try_equality ~outer candidate conjuncts
+      find_lookups ~find_table ~try_equality ~outer:outer.narrowed candidate
+        conjuncts
       |> List.map make_join
 
 (* A hash join of [left] and [right] on one of [conjuncts] that
@@ -163,13 +172,10 @@ let find_lookup_joins ~find_table ~try_join_equality ~outer ~inner
    side has at most one match. If there isn't one, uses the first of any.
    Builds the side that's likely to give fewer rows, or the right if they give
    the same number. Returns [None] if [try_join_equality] recognises none. *)
-let try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
-    ~right conjuncts =
+let try_hash_join ~find_table ~try_join_equality ~left ~right conjuncts =
   let try_key_equality conjunct =
     let* left_reference, right_reference = try_join_equality conjunct in
-    if
-      is_whole_key left_kind left_reference
-      || is_whole_key right_kind right_reference
+    if is_whole_key left left_reference || is_whole_key right right_reference
     then Some (left_reference, right_reference)
     else None
   in
@@ -178,17 +184,21 @@ let try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
     | Some matched -> Some matched
     | None -> Expression.find_first_conjunct try_join_equality conjuncts
   in
-  let left = Access_path.narrow_scan ~find_table left in
-  let right = Access_path.narrow_scan ~find_table right in
   let count_rows_given side =
-    (Row_estimate.of_plan ~find_table side).rows_given
+    (Row_estimate.of_plan ~find_table side.narrowed).rows_given
   in
   let build_side =
     if count_rows_given left < count_rows_given right then `Left else `Right
   in
   let join =
     Physical.Hash_join
-      { left; right; left_join_reference; right_join_reference; build_side }
+      {
+        left = left.narrowed;
+        right = right.narrowed;
+        left_join_reference;
+        right_join_reference;
+        build_side;
+      }
   in
   Some (join, residual_conjuncts)
 
@@ -202,17 +212,16 @@ let choose_fewer_rows_read ~find_table first second =
 
 let choose ~find_table ~is_in_subquery ~left ~right predicate =
   let conjuncts = Expression.flatten_conjunction predicate in
-  let left_kind = lazy_kind ~find_table left in
-  let right_kind = lazy_kind ~find_table right in
-  let try_join_equality = try_join_equality ~left_kind ~right_kind in
+  let left = make_side ~find_table left in
+  let right = make_side ~find_table right in
+  let try_join_equality = try_join_equality ~left ~right in
   let find_lookup_joins = find_lookup_joins ~find_table ~try_join_equality in
   let lookup_joins =
     find_lookup_joins ~outer:left ~inner:right ~inner_position:`Right conjuncts
     @ find_lookup_joins ~outer:right ~inner:left ~inner_position:`Left conjuncts
   in
   let hash_join =
-    try_hash_join ~find_table ~try_join_equality ~left_kind ~right_kind ~left
-      ~right conjuncts
+    try_hash_join ~find_table ~try_join_equality ~left ~right conjuncts
   in
   (* The first join wins a tie. Lookups come first, because wrongly looking rows
      up costs less than wrongly reading a whole table. *)
