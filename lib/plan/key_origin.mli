@@ -7,9 +7,8 @@
     so they still say which row of the table each one came from. This module
     recognises them.
 
-    {!Join_choice} uses it to decide when to look rows up by the start of a key
-    or through an index made with [index], and {!Row_estimate} to guess how many
-    rows each lookup finds. *)
+    {!Join_choice} and {!Row_estimate} use it to tell how far to trust a lookup.
+*)
 
 open Dovetail_core
 

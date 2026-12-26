@@ -10,9 +10,8 @@
     for every attribute with a qualifier, as SQL's [users.*] does. Which
     attributes that means depends on the input's kind, which lowering doesn't
     know, so the entries stay unexpanded in the logical plan. {!expand} turns
-    them into a [Projection.t] once the input's kind is known: typecheck and
-    {!Plan_kind} expand to check them, and {!Translate} expands to build the
-    physical plan, so the physical plan only ever holds single attributes. *)
+    them into a [Projection.t] once the input's kind is known, so the physical
+    plan only ever holds single attributes. *)
 
 open Dovetail_core
 

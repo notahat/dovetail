@@ -6,18 +6,14 @@
     than just the first. The pass owns the kind-discipline,
     attribute-resolution, table-existence, and operator-shape checks enumerated
     by {!Typecheck_error.t}, with one error constructor per check. Two kinds of
-    check live elsewhere by design: structural checks each surface's [Lower] can
-    make before a schema is in hand (relation-literal attribute names and arity)
-    stay there, and checks that depend on runtime values rather than kinds (key
-    collisions on insert) happen during evaluation, where execution's
-    [Row_writer] words the error for a collision that [Storage.Table.insert]
-    reports.
+    check live elsewhere by design: checks on a query's structure, such as a
+    relation literal's arity, which each surface's [Lower] makes, and those that
+    depend on the values in tables, such as key collisions on insert, which
+    happen during evaluation.
 
-    The walk learns what each operator's input yields from {!Plan_kind}, hands
-    an insert's own checks to {!Insert_check}, a new table's to
-    {!New_table_check} and a relation literal's to {!Relation_literal_check},
-    and reports errors as {!Typecheck_error.t}s, re-exported here as {!error}
-    along with {!render} so callers need only this module.
+    The checks on inserts, new tables and relation literals have modules of
+    their own. {!error} and {!render} are re-exported from {!Typecheck_error},
+    so callers need only this module.
 
     One check looks at the whole query rather than one operator. The order a
     query's parts run in is the plan's choice, so a query whose outcome would

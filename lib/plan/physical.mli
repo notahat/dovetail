@@ -155,9 +155,7 @@ type t =
           attributes followed by [right]'s, qualifiers preserved, and no
           declared key.
 
-          Per-pair work is the same as [Filter (Cross_product ...)].
-          {!Translate} emits it for a join that can be neither a [Lookup_join]
-          nor a [Hash_join]. *)
+          Per-pair work is the same as [Filter (Cross_product ...)]. *)
   | Project of { input : t; items : Projection.t }
       (** [Project { input; items }] yields the rows from [input] narrowed to
           the attributes [items] name, in the order given. The output keeps the
@@ -183,10 +181,11 @@ type t =
           assembles a {!Row.t} from [attribute_values] and hands it down the
           pipe as a {!Term.Row_value}; the row's attribute kinds come from the
           values' scalar kinds, and the qualifiers come from the references.
-          Sits at a plan's root only; {!relation_kind_of} must not be called on
-          it, since the operator's result is a row value, not a relation. The
-          [Type_of] evaluator handles a [Row_literal] input specially, computing
-          the corresponding {!Row.kind} directly. *)
+          It's a whole query, or the input of a [Type_of], a [Requalify] or an
+          [Insert]. {!relation_kind_of} must not be called on it, since the
+          operator's result is a row value, not a relation. The [Type_of]
+          evaluator handles a [Row_literal] input specially, computing the
+          corresponding {!Row.kind} directly. *)
   | Row_type_literal of Row.kind
       (** [Row_type_literal row_kind] yields [row_kind] itself, as a
           {!Term.Row_kind}. Like [Relation_type_literal], it sits at a plan's

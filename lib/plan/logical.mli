@@ -14,9 +14,8 @@
     user wrote that lowered to the operator, such as [restrict] or [where]. A
     bare table name in RA has no operator to name, so its scan is [scan].
     {!Typecheck} uses it as the prefix of the operator's errors, so an error
-    names something the user typed rather than the operator behind it. Only the
-    plan as lowered needs it right: {!Simplify} keeps one of the names when it
-    merges operators, and {!Translate} drops it. *)
+    names something the user typed rather than the operator behind it. Nothing
+    after {!Typecheck} needs it to be right. *)
 
 open Dovetail_core
 
@@ -130,9 +129,10 @@ type t =
           row's bindings in source order; each entry pairs an attribute
           reference (qualified [qualifier.name] or bare [name]) with its value.
           Lowering rejects a reference written twice, so the list has no
-          repeats. Sits at a plan's root only; the row's kind is derived eagerly
-          from the values' scalar kinds and the references' qualifiers. Reports
-          [`Read] from {!required_access}. *)
+          repeats. It's a whole query, or the input of a [Type_of], a
+          [Requalify] or an [Insert]. The row's kind is derived eagerly from the
+          values' scalar kinds and the references' qualifiers. Reports [`Read]
+          from {!required_access}. *)
   | Relation_type_literal of Relation.kind
       (** [Relation_type_literal kind] is a plan whose source is the relation
           type [kind] itself, written as a literal, so it yields a type rather
