@@ -34,15 +34,10 @@ everything together. Nothing forms a cycle — it's a strict DAG.
 The interesting content is the deliberate non-dependencies — they encode
 design decisions you must not violate:
 
-- **`plan` can't see `storage`.** The typechecker and optimizer never read
-  the database. A schema is **passed in** as a `~schema` parameter: the
-  frontend takes a snapshot of the catalog (`Table.catalog_schema`) and hands it
-  to `Prepare.prepare`. Consequence: planning is pure and testable with
-  no environment open — *don't* reach for `Storage` from inside `plan`;
-  thread the data through `~schema`, or `~find_table` where a lookup
-  function is wanted, instead. It gives a `Table_summary.t`: a table's
-  declaration, its row count, and a function that finds which of its indexes
-  takes the fewest reads to search.
+- **`plan` can't see `storage`.** The caller passes in what planning needs to
+  know: a `Schema.t`, and a function that finds a table's `Table_summary.t`.
+  So planning does no I/O of its own, and can be tested with no database open.
+  Don't reach for `Storage` from inside `plan`: pass in what it needs.
 - **`storage` can't see `plan`.** It speaks only `core` types (it stores a
   `Table_declaration.t`); it knows nothing about logical/physical plans.
 - **`surface_ra` / `surface_sql` can't see `storage` or `execution`.**
@@ -52,9 +47,7 @@ design decisions you must not violate:
   in the same form (running a parser, the parse error) lives in
   `surface_parsing`; each keeps its own grammar and AST.
 - **`execution` can't see `surface_*`.** It evaluates `Physical.t` and has no
-  idea whether the query arrived as SQL or RA — by the time a plan reaches
-  execution, the surface is long gone (see flow-spine: surfaces converge at
-  `Logical.t`).
+  idea whether the query arrived as SQL or RA.
 - **`frontend` sees everything.** It is the only place allowed to know about
   all the pieces at once, because its job is to wire them.
 
@@ -63,13 +56,10 @@ design decisions you must not violate:
 The DAG lines up with the pattern:
 
 - **Pure functional core (no I/O):** `core`, `plan`, `surface_parsing`,
-  `surface_ra`, `surface_sql`. Strings and values in, values out. This is where the logic —
-  and the bulk of the unit tests — lives.
-- **Effectful edge:** `storage` (LMDB reads/writes), `execution` (runs plans
-  against live cursors, and reads the clock and random numbers to generate
-  UUIDs).
-- **Imperative shell:** `frontend`, `bin` — argument parsing, the REPL loop,
-  transaction scoping, rendering.
+  `surface_ra`, `surface_sql`. Strings and values in, values out. This is
+  where most of the logic and unit tests live.
+- **Effectful edge:** `storage` and `execution`.
+- **Imperative shell:** `frontend`, `bin`.
 
 When adding logic, prefer pushing it into the pure core; keep `frontend`/`bin`
 thin orchestration.
@@ -100,14 +90,8 @@ something for every constructor have no `_` arm (`docs/standards/conventions.md`
 - the RA operator names, matched as strings in `Surface_ra.Lower`;
 - the RA type names, matched as strings in `Surface_ra.Parser`, which also
   lists them as reserved words;
-- whether a new scalar kind needs a new format version (`storage/format_version.mli`)
-  (`scalar.mli` says when);
+- how a new scalar kind's literals are written, in each surface's `Parser`;
+- whether a new scalar kind needs a new format version, which `scalar.mli`
+  explains;
 - the docs: the README, the tutorial, and the atlas's "Operators that do NOT
   exist" and "Limits & absences".
-
-## Cross-library aliasing
-
-How a file brings another library's modules into scope (`open Dovetail_core`
-for `core`, a `module Plan = Dovetail_plan` alias for the rest, and `:=` in a
-`.mli`) is a convention, written down once in
-`docs/standards/conventions.md` under "Cross-library aliases".
