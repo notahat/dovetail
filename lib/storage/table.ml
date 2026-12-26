@@ -1,6 +1,7 @@
 open Dovetail_core
 
-(* An index on one of a table's attributes. *)
+(* An index on one of a table's attributes, made by [create_index]. The key's
+   index isn't one of these: it's the table's [rows]. *)
 type index = {
   attribute : Row.attribute;
       (* The indexed attribute. Its name says which index this is, and its kind

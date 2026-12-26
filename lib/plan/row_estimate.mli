@@ -10,10 +10,10 @@
     - any other condition keeps one row in ten;
     - an index scan reads a third of the table, whichever index it uses;
     - a hash join gives as many rows as its larger side does;
-    - when a join looks rows up by the start of a key, or through an index, such
-      as finding the items of each order, it finds as many items as there are
-      for each order in the table. That's the real average, but some orders can
-      have far more than others.
+    - when a join looks rows up by the start of a key, or through an index made
+      with [index], such as finding the items of each order, it finds as many
+      items as there are for each order in the table. That's the real average,
+      but some orders can have far more than others.
 
     The first three lean towards the mistake that costs less. If a join wrongly
     looks rows up, it usually takes up to about twice as long as a hash join. If
@@ -31,7 +31,7 @@ type t = {
       (** How many rows are read from tables. A row looked up by key counts the
           same as one scanned, because they take about as long as each other in
           a join: a hash join also has to put each row it reads in memory. A row
-          that a join finds through an index counts as two. *)
+          that a join finds through an index made with [index] counts as two. *)
   rows_given : float;  (** How many rows come out. *)
 }
 
@@ -43,4 +43,5 @@ val of_plan : find_table:(string -> Table_summary.t option) -> Physical.t -> t
     reads.
 
     Pre: [plan] gives a relation or a row. A [Lookup_join] in it that uses only
-    the start of a key, or an index, is one that {!Join_choice} would make. *)
+    the start of a key, or an index made with [index], is one that
+    {!Join_choice} would make. *)

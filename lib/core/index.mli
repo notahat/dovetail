@@ -10,7 +10,9 @@
     A table's key comes with an index, and [index] makes others. They're used in
     the same way, except where a function here says they differ. A caller asks
     about the difference it cares about, such as whether an index can find
-    limits, and not whether the index is the key's.
+    limits, and not whether the index is the key's. The exception is choosing
+    how to run a join, which has stricter rules for the others, as the planner's
+    [Join_choice] explains.
 
     This says what an index can do, not where it's stored, which is storage's
     [Table]. {!Table_declaration.indexes} gives the indexes a table has. *)

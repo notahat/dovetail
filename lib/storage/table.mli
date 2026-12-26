@@ -6,8 +6,8 @@
     - its declaration, in the catalog, which is one subDB, named [catalog],
       mapping every table name to its declaration;
     - its rows, in a subDB of their own, named [table:<table_name>] and keyed by
-      encoded key;
-    - its indexes, each in a subDB of its own, named
+      encoded key, which makes it the key's index too;
+    - its other indexes, each in a subDB of its own, named
       [index:<table_name>:<attribute_name>], with an entry for each row, as
       {!Index_codec} describes.
 
@@ -138,7 +138,8 @@ val create :
     failure in between aborts the enclosing write transaction with neither half
     written.
 
-    Pre: [declaration] lists no indexes. {!create_index} adds them.
+    Pre: [declaration]'s [indexed_attributes] is empty. {!create_index} adds to
+    them.
 
     Raises [Invalid_argument] if the catalog already has [table_name] (a caller
     that wants its own error for that checks {!find} first), or if its kind has
@@ -158,8 +159,8 @@ val create_index :
     index.
 
     Raises [Invalid_argument] if there's no such table or attribute, or if the
-    attribute already has an index. A caller that wants its own error for those
-    checks first. *)
+    attribute already has an index made this way. A caller that wants its own
+    error for those checks first. *)
 
 val insert :
   t ->
