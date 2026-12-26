@@ -244,7 +244,7 @@ How many items each got right, or dealt with in another sound way:
 
 **This doesn't show that newcomers design better than we do.** I made the lists partly from what
 the reviews found wrong with our designs, so our first sketches were bound to do badly. One of
-those four misses, the limit on counting, was a close call too. What's worth having is what the
+their seven misses, the limit on counting, was a close call too. What's worth having is what the
 newcomers got wrong, and why.
 
 ### What they got wrong
@@ -256,7 +256,8 @@ newcomers got wrong, and why.
 2. **Counting matches, both runs, and our first sketch:** a join in a subquery still can't look rows
    up through one index when another finds most of the table. *They read it, and still went
    wrong.* `join_choice.mli` gave the rule for subqueries and the rule for indexes, but nobody saw
-   what they do together. Today's code has this fixed.
+   what they do together. Today's code has part of this fixed: it still happens when the other
+   condition is on the key, or its index finds just under half the table.
 3. **Counting matches, one run:** with exact counts, a join looks rows up by the start of a key and
    reads the same 90,000 rows 20 times. *It had what it needed, and reasoned badly.* The rough
    edges describe that kind of join. The marker worked this out by hand, and I haven't run it.
@@ -272,9 +273,9 @@ newcomers got wrong, and why.
 
 ### What that suggests
 
-- **Nothing went wrong because the repo didn't say something, or because a run didn't find it.** Every
-  run read nearly all the docs. So more docs, or better routes to them, wouldn't have helped with
-  these tasks.
+- **Nothing went wrong because a run didn't find a doc.** Every run read nearly all of them, so better
+  routes to them wouldn't have helped with these tasks. Mistake 2 might not have happened if the
+  repo had said what the two rules do together.
 - **A backlog entry is believed.** The only false statement that did harm was a solution that an entry
   suggested without anyone having checked it. Both counting runs also found their entry wrong about
   what the planner guesses.
@@ -282,7 +283,8 @@ newcomers got wrong, and why.
   joins, subqueries with indexes, and exact counts with repeated keys. That's what the last
   slice's review said too. The UUID task, which leans on the principles and the data model, went
   well.
-- **A tool would have caught 1, 2 and 3.** It's the next slice in the backlog.
+- **A tool might have caught 1, 2 and 3,** once each design was built, if it tried the right queries.
+  It's the next slice in the backlog.
 
 ### What they couldn't find
 
@@ -300,12 +302,13 @@ only `schema.mli`'s, from step 1, is still there.
 - **Bet 2 held for the planner,** where both runs of each task made the same worst mistake. The UUID
   runs had only small mistakes, and different ones.
 - **Bet 3 didn't hold for comparing with our first sketches,** as above.
-- **Bet 5 held.** No mistake came from being unable to run something.
+- **Bet 5 is uncertain.** The runs said what to measure, but trying their plans on real tables might
+  have shown them mistakes 1, 2 and 3.
 - **Bet 6:** 1.31 million tokens for the runs, and 0.42 million for marking.
 
 ## Proposals for step 3
 
-For Pete to decide:
+Pete agreed to 1 to 4, and hasn't decided the rest:
 
 1. **Fix now:** `schema.mli` should say one thing about a schema's order.
 2. **Fix now:** in the backlog's two planner entries, say which parts are ideas that nobody has checked.
@@ -321,8 +324,56 @@ For Pete to decide:
    One costs about 200,000 tokens, and both join runs avoided guessing in ways that our sketch
    didn't.
 7. **No change:** the order of the backlog. The tool should come next, as planned.
-8. **No change:** hiding a doc and running a task again. No mistake came from a missing doc, so there's
-   little to learn from removing one.
+8. **No change:** hiding a doc and running a task again. No run missed a doc that would have helped,
+   so there's little to learn from removing one.
+
+## What the review found
+
+A subagent reviewed the slice. I checked each finding against the code, the history or the binary,
+and all of them hold. Pete agreed to the dispositions.
+
+1. **The backlog says that the subquery case is fixed, and only part of it is.** With 8,000 orders,
+   an `exists` over one user joined to their orders takes 3 lookups when the other condition is
+   `recent = 1`, and scans 7,995 rows when it's `id > 5`. It's the same outside a subquery, and an
+   index that finds 40% of the table has the problem too. `join_choice.mli` and "Using counted
+   matches in joins" both say so. A session that believed the entry would think the tool was
+   wrong. *Fix now.*
+2. **The backlog doesn't say how today's planner does on each case.** The wide range is planned
+   well today: 1,000 rows scanned and 10 lookups. The repeated start of a key is still slow, and is
+   in the rough edges. *Fix now:* give each case what today's planner does.
+3. **The entry on switching while a join runs leaves out why to look again.** Our first sketch said
+   that it could be added later, if guesses let us down. It also had the idea before the newcomer
+   did. *Fix now.*
+4. **Some conclusions here go too far.**
+   - Mistake 2 could as well be "the repo didn't say it", because nothing said what the two rules do
+     together. So "nothing went wrong because the repo didn't say something" is too strong.
+   - "A tool would have caught 1, 2 and 3" is a guess. It could only have done so once the design was
+     built, and if it tried the right queries.
+   - Bet 5 is less certain than "held", for the same reason.
+
+   *Fix now,* by correcting them here.
+5. **The first sketches missed seven items, not four.** *Fix now.*
+6. **Pete's answers to the proposals aren't recorded.** Pete agreed to 1 to 4. The rest are open.
+   *Fix now.*
+7. **Some things would be lost with this sketch.** *Retrospective:*
+   - which kinds of subagent start with today's standards and commits, which the process's own
+     checks depend on;
+   - how to run this again, what it cost, and the two tasks held back;
+   - that a backlog entry is believed.
+8. **`data-model.md` often changes during a slice,** in at least six ordinary steps, though standards
+   change only at a retrospective. *Retrospective:* the rule or the practice should change.
+9. **The backlog uses "newcomer" for someone who designs a slice,** which nothing explains once this
+   sketch is gone, and "that slice" is now far from what it means. *Fix now.*
+10. **`Table.catalog_schema` still promises an order** that `Schema` says means nothing. *Fix now.*
+11. **`index.mli` says "Timings agree" without the timings,** which are only in a sketch that's gone.
+    All four planner newcomers looked for numbers like these. *Fix now:* add them.
+
+12. **Pete's answer to what's weakest: it isn't clear what we can conclude, or that anything is
+    better.** That's fair. The slice set out to know why newcomers' designs go wrong. It has
+    explained seven mistakes in six designs, and hasn't shown that any change to the repo would
+    prevent one. What's actually better is small: one contradiction gone from the code, and
+    two backlog entries that are more accurate. *Retrospective:* was this worth its cost, and
+    should it be done again?
 
 ## Notes for the retrospective
 

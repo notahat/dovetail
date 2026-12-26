@@ -28,17 +28,22 @@ This comes before anything else that gives the planner more to choose from. The 
 that chose how to read a table by counting matches had its biggest problems found by
 reviewers, all where joins, subqueries and different kinds of index meet.
 
-Try it on these, which newcomers or our own sketches got wrong when they designed past slices:
+Try it on these, which designs for past slices got wrong:
 
-- Two filtered tables joined on their keys, where one filter is a wide range, as in
-  `a | join b, on: a.id = b.id and a.name = "x" and b.id > 0`. With
-  1,000 rows in `a` and a million in `b`, reading `b` is about 1,000 times the work.
-- A join in a subquery, where one index finds most of a table and another finds a few rows.
-  That's fixed now, so the tool should find nothing wrong.
-- A join that looks rows up by the start of a key, when many rows share that start and the
-  outer rows repeat it. The same rows are read again each time.
+- **A wide range on one side of a join,** as in
+  `a | join b, on: a.id = b.id and a.name = "x" and b.id > 0`. Today's planner gets this right:
+  it reads `a`, and looks rows up in `b`. With 1,000 rows in `a` and a million in `b`, reading
+  `b` instead would take about 1,000 times as many reads. The tool should report nothing.
+- **A table with one condition that keeps most of its rows, joined on another attribute that has
+  an index.** Joining one user to their orders `on: users.id = orders.user_id and orders.id > 5`
+  reads nearly every order, though the index on `user_id` would find the few that match. So
+  does a condition whose index finds just under half the table. The tool should report both,
+  in a subquery and outside one. "Using counted matches in joins" is about the same gap.
+- **A join that looks rows up by the start of a key, from outer rows that repeat it.** The same
+  rows are read again each time. The tool should report it.
+  [`rough-edges.md`](rough-edges.md) has an example, under "Planning and types".
 
-Raised by Pete in the design review of that slice.
+Raised by Pete in the design review of the slice that counted matches.
 
 ## Comparing every plan in one way
 
@@ -55,11 +60,12 @@ plans that are worse than they need to be" would show which can go, so that come
 
 Another idea, also unchecked, is for a join to start with lookups and count its outer rows as
 they come. After too many, it reads the whole inner table once instead. That needs no guess
-about how many rows a side gives. It was ruled out when joins were first chosen by the rows
+about how many rows a side gives. It was left out when joins were first chosen by the rows
 they read, because the plan would no longer say what happens, and it can't choose which side
-to read first.
+to read first. It was to be added later if guesses let us down, and they have: several of the
+planner's rules are only there to guard against them.
 
-Raised by the same design review, apart from the second idea, which came from a newcomer.
+Raised by the same design review.
 
 ## Seeing and removing indexes
 

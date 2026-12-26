@@ -85,8 +85,8 @@ val list_names :
 val catalog_schema :
   Engine.environment -> [> `Read ] Engine.transaction -> Schema.t
 (** [catalog_schema environment transaction] pairs every table's name with its
-    declaration, in the same order as {!list_names}. This is the catalog
-    snapshot the typechecker checks plans against. *)
+    declaration. This is the catalog snapshot the typechecker checks plans
+    against. *)
 
 val with_rows :
   t -> [> `Read ] Engine.transaction -> (Row.value Seq.t -> 'a) -> 'a
