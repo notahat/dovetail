@@ -85,23 +85,14 @@ type t =
       inner_table_name : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      key : (string * Row.attribute_reference) list;
+      lookup : lookup;
       inner_position : [ `Left | `Right ];
     }
       (** [Lookup_join { outer; inner_table_name; inner_qualifier;
-           inner_predicate; key; inner_position }] streams [outer], and for each
-          of its rows finds the rows of the table [inner_table_name] that [key]
-          asks for, without reading the others. An outer row is joined with each
-          row found, in key order, and dropped if there are none.
-
-          [key] pairs each attribute of the inner's key, by its bare name, with
-          the attribute of [outer] that gives its value. The attributes are the
-          first of the inner's key, in declared order, and there's at least one.
-          If they're the whole key, each lookup finds at most one row. Otherwise
-          it finds the rows whose key starts with those values, which are next
-          to each other in the table. An outer attribute has the kind of its key
-          attribute, or that made optional, because {!Typecheck} makes the two
-          sides of the join's equality agree.
+           inner_predicate; lookup; inner_position }] streams [outer], and for
+          each of its rows finds the rows of the table [inner_table_name] that
+          [lookup] asks for, without reading the others. An outer row is joined
+          with each row found, in key order, and dropped if there are none.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
           inner's attributes, as [Requalify] does, both in the join's result and
@@ -230,6 +221,19 @@ type t =
           name would collide; {!Typecheck} rejects that, {!relation_kind_of}
           raises [Invalid_argument] on it, and evaluation assumes it never
           happens. *)
+
+(** How a [Lookup_join] finds the rows of its inner table that match a row of
+    its outer. *)
+and lookup =
+  | By_key of (string * Row.attribute_reference) list
+      (** Each pair is an attribute of the inner's key, by its bare name, and
+          the attribute of the outer that gives its value. The key attributes
+          are the first of the inner's key, in declared order, and there's at
+          least one. If they're the whole key, each lookup finds at most one
+          row. Otherwise it finds the rows whose key starts with those values,
+          which are next to each other in the table. An outer attribute has the
+          kind of its key attribute, or that made optional, because {!Typecheck}
+          makes the two sides of the join's equality agree. *)
 
 and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)

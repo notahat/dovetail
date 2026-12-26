@@ -193,7 +193,7 @@ let lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name ~key
       inner_table_name;
       inner_qualifier;
       inner_predicate;
-      key;
+      lookup = By_key key;
       inner_position;
     }
 

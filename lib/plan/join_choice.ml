@@ -136,7 +136,7 @@ let try_lookup_join ~find_table ~try_join_equality ~outer ~inner ~inner_position
           inner_table_name = table_name;
           inner_qualifier;
           inner_predicate;
-          key;
+          lookup = By_key key;
           inner_position;
         }
     in

@@ -24,7 +24,7 @@ type t =
       inner_table_name : string;
       inner_qualifier : string option;
       inner_predicate : expression option;
-      key : (string * Row.attribute_reference) list;
+      lookup : lookup;
       inner_position : [ `Left | `Right ];
     }
   | Key_range_scan of { table_name : string; range : Attribute_range.t }
@@ -47,6 +47,7 @@ type t =
   | Type_of of { input : t }
   | Requalify of { input : t; qualifier : string }
 
+and lookup = By_key of (string * Row.attribute_reference) list
 and expression = subquery Expression.t
 and subquery = { plan : t; runs : runs }
 and runs = Once | Once_per_row
@@ -58,6 +59,14 @@ let attribute_names (row_kind : Row.kind) =
 
 (* A side of a join, for a plan's one-line form. *)
 let describe_side = function `Left -> "Left" | `Right -> "Right"
+
+(* How a lookup join finds its rows, for a plan's one-line form. *)
+let describe_lookup lookup =
+  let describe_match (name, outer_reference) =
+    name ^ "=" ^ Row.attribute_reference_to_string outer_reference
+  in
+  match lookup with
+  | By_key key -> "key " ^ String.concat ", " (List.map describe_match key)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into
@@ -108,12 +117,9 @@ let rec format_at formatter indent plan =
         inner_table_name;
         inner_qualifier;
         inner_predicate;
-        key;
+        lookup;
         inner_position;
       } ->
-      let describe_key_attribute (name, outer_reference) =
-        name ^ "=" ^ Row.attribute_reference_to_string outer_reference
-      in
       let format_inner_qualifier formatter qualifier =
         Format.fprintf formatter ", inner_qualifier=%s" qualifier
       in
@@ -123,8 +129,7 @@ let rec format_at formatter indent plan =
       in
       Format.fprintf formatter
         "%sLookup_join(inner=%s, %s, inner_position=%s%a%a)@\n" prefix
-        inner_table_name
-        (String.concat ", " (List.map describe_key_attribute key))
+        inner_table_name (describe_lookup lookup)
         (describe_side inner_position)
         (Format.pp_print_option format_inner_qualifier)
         inner_qualifier

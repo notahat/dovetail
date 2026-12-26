@@ -11,10 +11,33 @@ let resolve_outer_position outer_row_kind outer_reference =
   | Ok (position, _attribute) -> position
   | Error _ -> assert false
 
+(* A function that finds the rows of [inner_stored_table] that match an outer
+   row of kind [outer_row_kind], in the way [lookup] says. *)
+let make_row_finder context inner_stored_table ~outer_row_kind
+    (lookup : Plan.Physical.lookup) =
+  match lookup with
+  | By_key key ->
+      let key_positions =
+        List.map
+          (fun (name, outer_reference) ->
+            (name, resolve_outer_position outer_row_kind outer_reference))
+          key
+      in
+      fun (outer_row : Row.value) ->
+        let key_values =
+          List.map
+            (fun (name, position) -> (name, outer_row.(position)))
+            key_positions
+        in
+        (* A key is never missing, so a missing value matches no inner row. *)
+        if List.exists (fun (_name, value) -> value = Scalar.None) key_values
+        then []
+        else Table_access.lookup_rows context inner_stored_table key_values
+
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)
 let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
-    ~inner_table_name ~inner_qualifier ~inner_predicate ~key ~inner_position
+    ~inner_table_name ~inner_qualifier ~inner_predicate ~lookup ~inner_position
     continue =
   let inner_stored_table = Table_access.find_table context inner_table_name in
   let table_row_kind = (Storage.Table.kind inner_stored_table).row_kind in
@@ -33,12 +56,9 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
   let* (outer_relation : [ `Set | `Bag ] Relation.t) =
     eval_relation context outer
   in
-  let key_positions =
-    List.map
-      (fun (name, outer_reference) ->
-        ( name,
-          resolve_outer_position outer_relation.kind.row_kind outer_reference ))
-      key
+  let find_inner_rows =
+    make_row_finder context inner_stored_table
+      ~outer_row_kind:outer_relation.kind.row_kind lookup
   in
   let combined_kind =
     match inner_position with
@@ -51,17 +71,6 @@ let evaluate ~eval_relation ~eval_subquery (context : _ Eval_context.t) ~outer
     match inner_position with
     | `Left -> Array.append inner_row outer_row
     | `Right -> Array.append outer_row inner_row
-  in
-  let find_inner_rows (outer_row : Row.value) =
-    let key_values =
-      List.map
-        (fun (name, position) -> (name, outer_row.(position)))
-        key_positions
-    in
-    (* A key is never missing, so a missing value matches no inner row. *)
-    if List.exists (fun (_name, value) -> value = Scalar.None) key_values then
-      []
-    else Table_access.lookup_rows context inner_stored_table key_values
   in
   let join_outer_row outer_row =
     find_inner_rows outer_row |> List.to_seq

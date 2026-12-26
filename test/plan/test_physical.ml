@@ -182,8 +182,8 @@ let test_lookup_join_renders_each_key_attribute () =
   in
   Alcotest.(check string)
     "key attributes in order, separated by commas"
-    "Lookup_join(inner=loans, book_id=orders.book, member_id=orders.user_id, \
-     inner_position=Left)\n\
+    "Lookup_join(inner=loans, key book_id=orders.book, \
+     member_id=orders.user_id, inner_position=Left)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
@@ -200,7 +200,7 @@ let test_lookup_join_renders_with_inner_position_left () =
   in
   Alcotest.(check string)
     "Lookup_join renders header attributes and indents outer"
-    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left)\n\
+    "Lookup_join(inner=users, key id=orders.user_id, inner_position=Left)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
@@ -217,7 +217,7 @@ let test_lookup_join_renders_with_inner_position_right () =
   in
   Alcotest.(check string)
     "Lookup_join renders inner_position=Right"
-    "Lookup_join(inner=users, id=orders.user_id, inner_position=Right)\n\
+    "Lookup_join(inner=users, key id=orders.user_id, inner_position=Right)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
@@ -234,7 +234,7 @@ let test_lookup_join_renders_its_inner_predicate () =
   in
   Alcotest.(check string)
     "inner_predicate follows the other attributes"
-    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
+    "Lookup_join(inner=users, key id=orders.user_id, inner_position=Left, \
      inner_predicate=id = 3)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
@@ -253,7 +253,7 @@ let test_lookup_join_renders_its_inner_qualifier () =
   in
   Alcotest.(check string)
     "inner_qualifier comes before inner_predicate"
-    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
+    "Lookup_join(inner=users, key id=orders.user_id, inner_position=Left, \
      inner_qualifier=u, inner_predicate=id = 3)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
@@ -272,7 +272,7 @@ let test_lookup_join_renders_each_subquery_after_its_outer () =
   in
   Alcotest.(check string)
     "subquery after the outer"
-    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
+    "Lookup_join(inner=users, key id=orders.user_id, inner_position=Left, \
      inner_predicate=exists(...))\n\
     \  Full_scan(orders)\n\
     \  subquery:\n\

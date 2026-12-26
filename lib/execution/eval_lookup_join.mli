@@ -19,17 +19,18 @@ val evaluate :
   inner_table_name:string ->
   inner_qualifier:string option ->
   inner_predicate:Plan.Physical.expression option ->
-  key:(string * Row.attribute_reference) list ->
+  lookup:Plan.Physical.lookup ->
   inner_position:[ `Left | `Right ] ->
   ([ `Set | `Bag ] Term.t -> 'a) ->
   'a
 (** [evaluate ~eval_relation ~eval_subquery context ~outer ~inner_table_name
-     ~inner_qualifier ~inner_predicate ~key ~inner_position continue] streams
+     ~inner_qualifier ~inner_predicate ~lookup ~inner_position continue] streams
     [outer], and joins each of its rows with every row of [inner_table_name]
-    whose key attributes named in [key] equal the outer attributes paired with
-    them. Rows come out in the outer's order, with each one's matches in key
-    order. An outer row with no matches is dropped, and so is one with a [none]
-    for any of the key attributes, since a key is never missing.
+    that [lookup] finds for it: those whose key attributes equal the outer
+    attributes paired with them. Rows come out in the outer's order, with each
+    one's matches in key order. An outer row with no matches is dropped, and so
+    is one with a [none] for any of the key attributes, since a key is never
+    missing.
 
     An inner row that [inner_predicate] rejects isn't joined. The predicate's
     names resolve in the inner row, then in the context's enclosing rows, never
@@ -42,7 +43,7 @@ val evaluate :
     whether or not the predicate keeps what it finds. One outer row's matches
     are all read before the first of them is joined.
 
-    Pre: [key] is as {!Plan.Physical.Lookup_join} describes, and each outer
+    Pre: [lookup] is as {!Plan.Physical.lookup} describes, and each outer
     reference in it names exactly one attribute of [outer]'s rows, as
     {!Plan.Join_choice} and {!Plan.Typecheck} guarantee. A reference that
     doesn't fails with [assert false]. *)

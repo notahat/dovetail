@@ -101,7 +101,7 @@ let test_a_join_still_looks_rows_up_by_key () =
   in
   check_plan environment query
     ~operator:
-      "Lookup_join(inner=books, id=book_id, inner_position=Right, \
+      "Lookup_join(inner=books, key id=book_id, inner_position=Right, \
        inner_predicate=id > 1)\n\
       \    Key_range_scan(loans, book_id<3)"
     ~rows_scanned:4;

@@ -118,7 +118,7 @@ let test_a_lookup_join_looks_up_each_outer_row () =
          inner_table_name = "large";
          inner_qualifier = None;
          inner_predicate = Some (compare_id Less 9L);
-         key = [ ("id", join_reference "a") ];
+         lookup = By_key [ ("id", join_reference "a") ];
          inner_position = `Right;
        })
     ~rows_read:20. ~rows_given:1.
@@ -134,7 +134,7 @@ let find_items ~outer key : Physical.t =
       inner_table_name = "items";
       inner_qualifier = None;
       inner_predicate = None;
-      key;
+      lookup = By_key key;
       inner_position = `Right;
     }
 
@@ -164,7 +164,7 @@ let test_a_joined_order_has_the_average_number_of_items () =
         inner_table_name = "orders";
         inner_qualifier = Some "o";
         inner_predicate = None;
-        key = [ ("id", qualified "small" "other") ];
+        lookup = By_key [ ("id", qualified "small" "other") ];
         inner_position = `Right;
       }
   in

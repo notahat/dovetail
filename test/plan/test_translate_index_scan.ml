@@ -219,7 +219,7 @@ let test_a_side_of_a_join_uses_the_index () =
          inner_table_name = "members";
          inner_qualifier = None;
          inner_predicate = None;
-         key = [ ("id", member_id) ];
+         lookup = By_key [ ("id", member_id) ];
          inner_position = `Right;
        })
     (translate plan)
