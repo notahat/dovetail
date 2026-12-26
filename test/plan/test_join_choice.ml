@@ -7,7 +7,9 @@ open Dovetail_core
 (* A table named [table_name], keyed by [id], with an [other] attribute.
    [items] is keyed by [large_id] and then [id] instead, so that each row of
    [large] has some items. [indexed] has indexes on [other] and [large_id], and
-   [indexed_items] is like [items], with an index on [other]. *)
+   [indexed_items] is like [items], with an index on [other].
+   [unselective] is like [indexed], but an index of its own finds most of its
+   rows, whatever value it's searched for. *)
 let find_table_kind table_name : Relation.kind option =
   let qualifier = Some table_name in
   Some
@@ -30,7 +32,7 @@ let find_table_kind table_name : Relation.kind option =
 
 let find_row_count = function
   | "items" | "indexed_items" -> Some 300_000
-  | "large" | "indexed" -> Some 100_000
+  | "large" | "indexed" | "unselective" -> Some 100_000
   | "medium" -> Some 20_000
   | "also_medium" -> Some 20_000
   | "few_thousand" -> Some 3_000
@@ -53,15 +55,20 @@ let find_table table_name =
   | Some kind, Some row_count ->
       let indexed_attributes =
         match table_name with
-        | "indexed" -> [ "other"; "large_id" ]
+        | "indexed" | "unselective" -> [ "other"; "large_id" ]
         | "indexed_items" -> [ "other" ]
         | _ -> []
+      in
+      let find_fewest_reads =
+        match table_name with
+        | "unselective" -> fun ~limit:_ _candidates -> None
+        | _ -> pick_first_candidate
       in
       Some
         ({
            declaration = { (plain_declaration kind) with indexed_attributes };
            row_count = lazy row_count;
-           find_fewest_reads = pick_first_candidate;
+           find_fewest_reads;
          }
           : Table_summary.t)
   | _ -> None
@@ -271,6 +278,44 @@ let test_an_index_is_not_used_in_a_side_that_can_be_narrowed () =
   check (key_range "indexed" Less 3L);
   check ~is_in_subquery:true (filtered "indexed" "large_id")
 
+(* Reading [unselective] through its index on [large_id] would be slower than
+   reading it in full, so that index isn't a reason not to use another. *)
+let test_an_index_is_used_in_a_side_that_another_finds_most_of () =
+  let left = filtered "medium" "other"
+  and right = filtered "unselective" "large_id" in
+  let equality = equate ("medium", "id") ("unselective", "other") in
+  let expected = "look up in unselective by index on other" in
+  check_choice ~left ~right equality expected;
+  check_choice ~is_in_subquery:true ~left ~right equality expected
+
+(* Searching takes time, and the caller searches again when there's no join to
+   choose. *)
+let test_no_index_is_searched_without_an_equality () =
+  let find_table table_name =
+    find_table table_name
+    |> Option.map (fun summary : Table_summary.t ->
+        {
+          summary with
+          find_fewest_reads =
+            (fun ~limit:_ _candidates -> Alcotest.fail "searched an index");
+        })
+  in
+  let is_less : _ Expression.t =
+    Compare
+      {
+        left = attribute "medium" "id";
+        operator = Less;
+        right = attribute "indexed" "id";
+      }
+  in
+  Alcotest.(check bool)
+    "no join" true
+    (Option.is_none
+       (Join_choice.choose ~find_table ~is_in_subquery:false
+          ~left:(scan "medium")
+          ~right:(filtered "indexed" "other")
+          is_less))
+
 (* Each row of [small] has more items than each row of [large], so the index is
    likely to find fewer. But the averages can be far from true of the rows that
    are looked up. *)
@@ -435,6 +480,10 @@ let () =
             test_an_index_is_not_used_from_a_repeated_key;
           Alcotest.test_case "one is not used in a side that can be narrowed"
             `Quick test_an_index_is_not_used_in_a_side_that_can_be_narrowed;
+          Alcotest.test_case "one is used in a side that another finds most of"
+            `Quick test_an_index_is_used_in_a_side_that_another_finds_most_of;
+          Alcotest.test_case "none is searched without an equality" `Quick
+            test_no_index_is_searched_without_an_equality;
           Alcotest.test_case "one is used in a side with another filter" `Quick
             test_an_index_is_used_in_a_side_with_another_filter;
           Alcotest.test_case "a join in a subquery uses one" `Quick

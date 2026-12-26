@@ -249,6 +249,10 @@ let known_risks =
        customer. *)
     "customers | restrict customers.id = 7 | join visits, on: customers.id = \
      visits.customer_id and visits.recent = 1";
+    (* The same join in a subquery, for a customer with no visits. *)
+    "customers | restrict customers.id = 1 and exists((customers as c) | \
+     restrict c.id = 100000 | join visits, on: c.id = visits.customer_id and \
+     visits.recent = 1)";
     (* There are more customers than guessed, and few of the visits are read. *)
     "customers | restrict customers.country = 3 | join visits, on: \
      customers.id = visits.customer_id and visits.id < 100";

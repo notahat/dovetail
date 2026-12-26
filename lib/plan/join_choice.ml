@@ -4,19 +4,31 @@ open Dovetail_core
    that returns [None]. *)
 let ( let* ) = Option.bind
 
-(* A side of a join. Working out how to read a side can take a while, so that's
-   done once, here. *)
+(* A side of a join. Working out how to read one can mean searching its table's
+   indexes, so that's done only if it's needed, and only once. *)
 type side = {
   plan : Physical.t; (* As translated, before it's narrowed. *)
-  narrowed : Physical.t;
+  narrowed : Physical.t Lazy.t;
       (* [plan] as {!Access_path.narrow_scan} would read it. *)
+  is_best_read_in_full : bool Lazy.t;
+      (* Whether no index takes fewer reads than a full scan would. That's not
+         the same as [narrowed] being [plan], because in a subquery [narrowed]
+         uses an index even if it finds most of the table. *)
   kind : Relation.kind Lazy.t;
 }
 
 let make_side ~find_table ~is_in_subquery plan =
+  let narrow ~is_in_subquery =
+    lazy (Access_path.narrow_scan ~find_table ~is_in_subquery plan)
+  in
+  let narrowed = narrow ~is_in_subquery in
+  let narrowed_to_read_all =
+    if is_in_subquery then narrow ~is_in_subquery:false else narrowed
+  in
   {
     plan;
-    narrowed = Access_path.narrow_scan ~find_table ~is_in_subquery plan;
+    narrowed;
+    is_best_read_in_full = lazy (Lazy.force narrowed_to_read_all = plan);
     kind = lazy (Physical.relation_kind_of ~find_table plan);
   }
 
@@ -55,13 +67,12 @@ let try_join_equality ~left ~right (conjunct : Logical.t Expression.t) =
   | _ -> None
 
 (* A side of a join that a lookup join could use as its inner: a table, its
-   indexes, whether {!Access_path} would read all of it, the qualifier that
-   renames it, if there is one, and the predicate that then filters it, if there
-   is one. *)
+   indexes, whether it's best read in full, the qualifier that renames it, if
+   there is one, and the predicate that then filters it, if there is one. *)
 type inner_candidate = {
   table_name : string;
   indexes : Index.t list;
-  is_read_in_full : bool;
+  is_best_read_in_full : bool Lazy.t;
   inner_qualifier : string option;
   inner_predicate : Physical.expression option;
 }
@@ -88,7 +99,7 @@ let inner_candidate ~find_table side =
     {
       table_name;
       indexes;
-      is_read_in_full = side.narrowed = side.plan;
+      is_best_read_in_full = side.is_best_read_in_full;
       inner_qualifier = new_qualifier;
       inner_predicate;
     }
@@ -101,7 +112,7 @@ let inner_candidate ~find_table side =
    Leaves out a way that could keep finding the same rows, or that could replace
    reading only a few, as this module's overview explains. *)
 let find_lookups ~find_table ~try_equality ~outer
-    { indexes; is_read_in_full; _ } conjuncts =
+    { indexes; is_best_read_in_full; _ } conjuncts =
   let find_lookup (index : Index.t) =
     (* Only the key's index is used from an attribute that the outer repeats. *)
     let try_equality attribute_name conjunct =
@@ -128,7 +139,9 @@ let find_lookups ~find_table ~try_equality ~outer
     List.partition (fun (index : Index.t) -> index.is_for_key) indexes
   in
   match List.filter_map find_lookup key_indexes with
-  | [] when is_read_in_full -> List.filter_map find_lookup other_indexes
+  | [] ->
+      let lookups = List.filter_map find_lookup other_indexes in
+      if lookups <> [] && Lazy.force is_best_read_in_full then lookups else []
   | key_lookups -> key_lookups
 
 (* The joins that look rows up in [inner] for each row of [outer], each with the
@@ -153,7 +166,7 @@ let find_lookup_joins ~find_table ~try_join_equality ~outer ~inner
       let make_join (lookup, residual_conjuncts) =
         ( Physical.Lookup_join
             {
-              outer = outer.narrowed;
+              outer = Lazy.force outer.narrowed;
               inner_table_name = candidate.table_name;
               inner_qualifier = candidate.inner_qualifier;
               inner_predicate = candidate.inner_predicate;
@@ -162,7 +175,7 @@ let find_lookup_joins ~find_table ~try_join_equality ~outer ~inner
             },
           residual_conjuncts )
       in
-      find_lookups ~find_table ~try_equality ~outer:outer.narrowed candidate
+      find_lookups ~find_table ~try_equality ~outer:outer.plan candidate
         conjuncts
       |> List.map make_join
 
@@ -185,7 +198,7 @@ let try_hash_join ~find_table ~try_join_equality ~left ~right conjuncts =
     | None -> Expression.find_first_conjunct try_join_equality conjuncts
   in
   let count_rows_given side =
-    (Row_estimate.of_plan ~find_table side.narrowed).rows_given
+    (Row_estimate.of_plan ~find_table (Lazy.force side.narrowed)).rows_given
   in
   let build_side =
     if count_rows_given left < count_rows_given right then `Left else `Right
@@ -193,8 +206,8 @@ let try_hash_join ~find_table ~try_join_equality ~left ~right conjuncts =
   let join =
     Physical.Hash_join
       {
-        left = left.narrowed;
-        right = right.narrowed;
+        left = Lazy.force left.narrowed;
+        right = Lazy.force right.narrowed;
         left_join_reference;
         right_join_reference;
         build_side;
