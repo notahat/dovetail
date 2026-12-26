@@ -8,6 +8,19 @@ sketch is written in `docs/sketches/`.
 Small known problems that get fixed in passing, rather than chosen as
 slices, are in [`rough-edges.md`](rough-edges.md) instead.
 
+## Seeing and removing indexes
+
+A user can see which indexes there are, and remove one without dropping its table.
+Today an index can be made, but not seen or undone. `indexes` would list them, as
+`tables` lists tables, and `unindex orders, on: customer_id` would remove one.
+
+It starts with a step that changes no behaviour: planning finds out about tables
+through `find_table` alone, instead of `find_table_kind` as well, which Pete found
+hard to tell apart. Look then at whether `schema` can go the same way, and decide
+with Pete before changing it.
+
+Split from the slice that added indexes, to keep that one small.
+
 ## Each piece of knowledge lives in one place
 
 Much of what the docs say is said in more than one place, such as the

@@ -233,3 +233,13 @@ earlier ones. Each finding marked confirmed was reproduced.
    dismissed it because it went from only 6 reads to 17. *Fix now:* tests for 1 and 2.
    *Retrospective:* a query listed by `compare_work` needs an explanation, and a check
    of how it grows on a bigger table.
+
+## Retrospective
+
+- **What Pete thought:** smaller steps are good, and even smaller would be easier to
+  review. The model of tables, keys and indexes seems clear enough.
+- **The missed slowdown:** the process now says to explain any query that
+  `compare_work` shows doing much more work.
+- **Three forms of telling planning about tables:** drop `find_table_kind` as the
+  first step of the next slice, then look at `schema`.
+- **Next slice:** listing and removing indexes, now in the backlog.

@@ -77,7 +77,9 @@ is purely mechanical, suggests it's a step inside another slice.
 
 ### Step
 
-A **step** is one commit inside a slice: tests passing, project working.
+A **step** is one commit inside a slice: tests passing, project working. It
+should be small enough for Pete to read all of it in one short sitting. A step that
+touches several layers can usually be split by layer.
 
 ### Agreed design
 
@@ -202,7 +204,8 @@ Claude revises the sketch until Pete approves it.
      shown;
    - a change to how queries run has been compared with the version before
      it, for rows and for work, with `test/compare_work/`, adding tables or
-     queries for the new case if it has none;
+     queries for the new case if it has none, and any query that does much more
+     work is explained, however small the numbers;
    - the map is current: a step that touches the pipeline's wiring, a
      module or operator, or a dune dependency, or that brings in a
      confusable term, updates the matching doc, as "Keeping these current"
