@@ -98,16 +98,23 @@ val with_rows :
 val with_rows_in_range :
   t ->
   [> `Read ] Engine.transaction ->
+  Index.t ->
   Attribute_range.t ->
   (Row.value Seq.t -> 'a) ->
   'a
-(** [with_rows_in_range table transaction range continue] is {!with_rows}, but
-    gives only the rows in [range], and doesn't read the others.
+(** [with_rows_in_range table transaction index range continue] is {!with_rows},
+    but gives only the rows in [range], and finds them through [index] instead
+    of reading the others. A value of [None] in the range finds the rows where
+    it's missing. The rows come in the order of the index's attributes, and
+    those with the same values in key order. But an index that doesn't hold the
+    rows can give ones whose keys are very long in another order.
 
     Pre: [range]'s values are of the kinds of their attributes, as typechecking
-    a plan guarantees. Raises [Invalid_argument] if [range]'s attributes aren't
-    the first of the table's key, in declared order, or if one of its values is
-    [None]. *)
+    a plan guarantees. Raises [Invalid_argument] if [table] doesn't have
+    [index], if [range]'s attributes aren't the first of the index's, in order,
+    or if one of its values is [None] and the attribute isn't optional. Also
+    raises it if [index] doesn't hold the rows and [range] is anything but one
+    value, which is all that such an index can currently find. *)
 
 val lookup :
   t -> [> `Read ] Engine.transaction -> Scalar.value list -> Row.value option
@@ -118,22 +125,6 @@ val lookup :
     declared order and of its kind, as typechecking and translating a plan
     guarantee. Raises [Invalid_argument] for the wrong number of values, but
     doesn't check their order or kinds. *)
-
-val with_rows_by_index :
-  t ->
-  [> `Read ] Engine.transaction ->
-  attribute_name:string ->
-  Scalar.value ->
-  (Row.value Seq.t -> 'a) ->
-  'a
-(** [with_rows_by_index table transaction ~attribute_name value continue] is
-    {!with_rows}, but gives only the rows whose [attribute_name] is [value], and
-    finds them through the attribute's index instead of reading the others. A
-    [value] of [None] finds the rows where it's missing. The rows are in key
-    order, unless their keys are too long to fit in an index entry whole.
-
-    Pre: [value] fits the attribute's kind, as typechecking a plan guarantees.
-    Raises [Invalid_argument] if [attribute_name] has no index. *)
 
 val create :
   Engine.environment ->

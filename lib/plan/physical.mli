@@ -142,7 +142,7 @@ type t =
     }
       (** [Index_scan { table_name; attribute_name; value }] reads only the rows
           of [table_name] whose [attribute_name] is [value], through the index
-          on that attribute, via [Storage.Table.with_rows_by_index]. A [value]
+          on that attribute, via [Storage.Table.with_rows_in_range]. A [value]
           of [None] asks for the rows where it's missing. The result has the
           table's kind. Its rows come in key order, unless their keys are too
           long to fit in an index entry whole.

@@ -12,28 +12,23 @@ let lookup_row ({ transaction; work_counts; _ } : _ Eval_context.t) table
   Work_counts.record_key_lookup work_counts;
   Storage.Table.lookup table transaction key_values
 
-let lookup_rows (context : _ Eval_context.t) table key =
-  let key_names = Relation.key_names (Storage.Table.kind table) in
-  if List.compare_lengths key key_names = 0 then
-    Option.to_list (lookup_row context table (List.map snd key))
+let with_rows_in_range (context : _ Eval_context.t) table index range continue =
+  let record_row =
+    if Index.holds_rows index then Work_counts.record_scanned_row
+    else Work_counts.record_key_lookup
+  in
+  let count_row row =
+    record_row context.work_counts;
+    row
+  in
+  Storage.Table.with_rows_in_range table context.transaction index range
+    (fun rows -> continue (Seq.map count_row rows))
+
+let lookup_rows (context : _ Eval_context.t) table index equalities =
+  if Index.finds_one_row index (List.map fst equalities) then
+    Option.to_list (lookup_row context table (List.map snd equalities))
   else (
     Work_counts.record_key_lookup context.work_counts;
-    let rows =
-      Storage.Table.with_rows_in_range table context.transaction
-        { equalities = key; limits = None }
-        List.of_seq
-    in
-    List.iter
-      (fun _row -> Work_counts.record_scanned_row context.work_counts)
-      rows;
-    rows)
-
-let lookup_rows_by_index (context : _ Eval_context.t) table ~attribute_name
-    value =
-  Work_counts.record_key_lookup context.work_counts;
-  let rows =
-    Storage.Table.with_rows_by_index table context.transaction ~attribute_name
-      value List.of_seq
-  in
-  List.iter (fun _row -> Work_counts.record_key_lookup context.work_counts) rows;
-  rows
+    with_rows_in_range context table index
+      { equalities; limits = None }
+      List.of_seq)

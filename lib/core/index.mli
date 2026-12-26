@@ -23,6 +23,11 @@ type t = {
       (** Whether it's the index that comes with the table's key. *)
 }
 
+val holds_rows : t -> bool
+(** [holds_rows index] is whether [index]'s entries are the table's rows, as a
+    key's index's are. Otherwise each entry only says which row it's for, and
+    finding the row takes a second read. *)
+
 val can_find_limits : t -> bool
 (** [can_find_limits index] is whether [index] can find the rows with a value
     above or below some limit, as in [id > 100], as well as those with a given

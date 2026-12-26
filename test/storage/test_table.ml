@@ -479,7 +479,9 @@ let check_ranges kinds ~stored_values ~limit_values =
             "the rows in the range"
             (List.map Array.of_list
                (List.filter (is_in_range range) sorted_keys))
-            (Table.with_rows_in_range table transaction range List.of_seq))
+            (Table.with_rows_in_range table transaction
+               { attribute_names = key_names; is_for_key = true }
+               range List.of_seq))
         (all_ranges ~key_names ~limit_values ~keys))
 
 let strings values = List.map (fun value -> Scalar.String value) values
@@ -507,6 +509,9 @@ let test_a_range_gives_the_rows_a_filter_would () =
     ~stored_values:[ [ Bool false; Bool true ]; uuids; numbers ]
     ~limit_values:[ []; uuids; more_numbers ]
 
+let users_key_index : Index.t =
+  { attribute_names = [ "id" ]; is_for_key = true }
+
 let test_a_range_of_equalities_gives_their_rows () =
   let range : Attribute_range.t =
     { equalities = [ ("id", Int64 3L) ]; limits = None }
@@ -518,21 +523,21 @@ let test_a_range_of_equalities_gives_their_rows () =
         [ List.nth expected_users_rows 2 ]
         (Table.with_rows_in_range
            (find_users environment transaction)
-           transaction range List.of_seq))
+           transaction users_key_index range List.of_seq))
 
-let test_a_range_must_be_on_the_start_of_the_key () =
+let test_a_range_must_be_on_the_start_of_the_index () =
   let range : Attribute_range.t =
     { equalities = [ ("name", String "Alice") ]; limits = None }
   in
   with_fixture_environment @@ fun environment ->
   Engine.with_read_transaction environment (fun transaction ->
-      Alcotest.check_raises "not the key"
+      Alcotest.check_raises "not the index's"
         (Invalid_argument
-           "Table.with_rows_in_range: the key doesn't start with name")
+           "Table.with_rows_in_range: the index on id doesn't start with name")
         (fun () ->
           Table.with_rows_in_range
             (find_users environment transaction)
-            transaction range ignore))
+            transaction users_key_index range ignore))
 
 let () =
   Alcotest.run "table"
@@ -566,8 +571,8 @@ let () =
             test_a_range_gives_the_rows_a_filter_would;
           Alcotest.test_case "gives the rows with the values" `Quick
             test_a_range_of_equalities_gives_their_rows;
-          Alcotest.test_case "must be on the start of the key" `Quick
-            test_a_range_must_be_on_the_start_of_the_key;
+          Alcotest.test_case "must be on the start of the index" `Quick
+            test_a_range_must_be_on_the_start_of_the_index;
         ] );
       ( "lookup",
         [

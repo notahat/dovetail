@@ -4,9 +4,12 @@ type t = {
   indexed_attributes : string list;
 }
 
-let indexes { kind; indexed_attributes; _ } : Index.t list =
+let key_index { kind; _ } : Index.t =
   { attribute_names = Relation.key_names kind; is_for_key = true }
+
+let indexes declaration =
+  key_index declaration
   :: List.map
        (fun attribute_name : Index.t ->
          { attribute_names = [ attribute_name ]; is_for_key = false })
-       indexed_attributes
+       declaration.indexed_attributes

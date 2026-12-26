@@ -130,11 +130,11 @@ subquery.
   `eval_sort.ml`), not a parse-and-lower change.
 - **Storage access** goes through `Storage.Table`
   (`lib/storage/table.mli`): `find`, then `with_rows` (cursor → decoded row
-  stream), `with_rows_in_range` (the same for part of the key order) or `lookup`
+  stream), `with_rows_in_range` (the same for some of the rows, found through an
+  index) or `lookup`
   (by key) to read, and `create` and `insert` to write.
-  `Table_access` wraps the lookups for the operators, and it,
-  `Eval_full_scan` and `Eval_key_range_scan` add to the
-  query's `Work_counts.t`. Writes go through
+  `Table_access` wraps the last two for the operators, and it and
+  `Eval_full_scan` add to the query's `Work_counts.t`. Writes go through
   `Row_writer.write_source_rows_into_table`, which reorders each source row into
   the table's attribute order, fills in a generated attribute the source left
   out with a UUID from `Uuid_generator`, and calls `Table.insert`. A key **collision is detected by a read-before-write

@@ -29,9 +29,12 @@ let test_makes_the_index_and_reports_it () =
       Alcotest.(check row_list_testable)
         "rows found through the index"
         [ List.nth expected_users_rows 1 ]
-        (Storage.Table.with_rows_by_index users transaction
-           ~attribute_name:"name"
-           (List.nth expected_users_rows 1).(1)
+        (Storage.Table.with_rows_in_range users transaction
+           { attribute_names = [ "name" ]; is_for_key = false }
+           {
+             equalities = [ ("name", (List.nth expected_users_rows 1).(1)) ];
+             limits = None;
+           }
            List.of_seq))
 
 let () =

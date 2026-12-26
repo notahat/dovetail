@@ -3,8 +3,8 @@
     The operators that touch a base table all start from a table name, which
     [Plan.Typecheck] has already checked. This module turns that name into a
     [Storage.Table.t], so the individual operator modules don't each re-derive
-    it. Operators also look rows up through this module, by key or through an
-    index, and it adds each lookup to the context's work counts.
+    it. Operators also find rows through a table's indexes with this module, and
+    it adds what they read to the context's work counts.
 
     Out of scope: any operator logic, and any recursion into sub-plans — that
     lives in the operator modules and {!Eval}. *)
@@ -28,33 +28,32 @@ val lookup_row :
     key lookup to the context's work counts. [key_values] must fit the table's
     key, as for {!Storage.Table.lookup}. *)
 
+val with_rows_in_range :
+  [> `Read ] Eval_context.t ->
+  Storage.Table.t ->
+  Index.t ->
+  Attribute_range.t ->
+  (Row.value Seq.t -> 'a) ->
+  'a
+(** [with_rows_in_range context table index range continue] is
+    {!Storage.Table.with_rows_in_range}, adding each row to the context's work
+    counts as it's pulled. That's a row scanned if [index] holds the rows, and
+    otherwise a key lookup, since the row is then looked up by its key.
+
+    Pre: as for {!Storage.Table.with_rows_in_range}. *)
+
 val lookup_rows :
   [> `Read ] Eval_context.t ->
   Storage.Table.t ->
+  Index.t ->
   (string * Scalar.value) list ->
   Row.value list
-(** [lookup_rows context table key] returns the rows of [table] whose key has
-    the values in [key], in key order. It adds one key lookup to the context's
-    work counts. [key] can be just the start of the table's key, and then each
-    row found counts as a row scanned too.
+(** [lookup_rows context table index equalities] returns the rows of [table]
+    that have the values in [equalities], found through [index]. It adds one key
+    lookup to the context's work counts for the search. If the index could find
+    several rows, each one it finds is added too, as {!with_rows_in_range} does.
 
     The rows are read before this returns, so no cursor stays open.
 
-    Pre: [key] names the first attributes of the table's key, in declared order,
-    and at least one. Each value is of its attribute's kind, and not [None]. *)
-
-val lookup_rows_by_index :
-  [> `Read ] Eval_context.t ->
-  Storage.Table.t ->
-  attribute_name:string ->
-  Scalar.value ->
-  Row.value list
-(** [lookup_rows_by_index context table ~attribute_name value] returns the rows
-    of [table] whose [attribute_name] is [value], found through the attribute's
-    index. They're in the order {!Storage.Table.with_rows_by_index} gives them.
-    It adds one key lookup to the context's work counts for searching the index,
-    and one for each row found, since each is then looked up in the table.
-
-    The rows are read before this returns, so no cursor stays open.
-
-    Pre: as for {!Storage.Table.with_rows_by_index}. *)
+    Pre: [equalities] is for at least one attribute, and otherwise as for
+    {!Storage.Table.with_rows_in_range}. *)

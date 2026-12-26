@@ -14,6 +14,10 @@ let test_only_a_key's_index_finds_limits () =
   check_bool "key's" true (Index.can_find_limits key_index);
   check_bool "other" false (Index.can_find_limits other_index)
 
+let test_only_a_key's_index_holds_rows () =
+  check_bool "key's" true (Index.holds_rows key_index);
+  check_bool "other" false (Index.holds_rows other_index)
+
 let test_only_a_whole_key_finds_one_row () =
   check_bool "whole key" true
     (Index.finds_one_row key_index [ "tenant"; "number" ]);
@@ -27,6 +31,8 @@ let () =
         [
           Alcotest.test_case "only a key's index finds limits" `Quick
             test_only_a_key's_index_finds_limits;
+          Alcotest.test_case "only a key's index holds rows" `Quick
+            test_only_a_key's_index_holds_rows;
           Alcotest.test_case "only a whole key finds one row" `Quick
             test_only_a_whole_key_finds_one_row;
         ] );

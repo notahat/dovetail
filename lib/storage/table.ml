@@ -128,18 +128,60 @@ let rec is_prefix names all_names =
       name = first_name && is_prefix names other_names
   | _ :: _, [] -> false
 
-let with_rows_in_range table transaction range continue =
-  let range_names = Attribute_range.attribute_names range in
-  (* A range on other attributes would give the wrong rows, rather than fail. *)
-  if not (is_prefix range_names (Relation.key_names (kind table))) then
-    invalid_arg
-      (Printf.sprintf "Table.with_rows_in_range: the key doesn't start with %s"
-         (String.concat ", " range_names));
+let decode_row table = Row_codec.decode_row (kind table)
+
+(* The rows in [range] of the table's key. *)
+let with_rows_in_key_range table transaction range continue =
   match Row_codec.encode_range range with
   | None -> continue Seq.empty
   | Some { start; stop } ->
       Engine.with_iter_seq ~start ?stop table.rows transaction (fun pairs ->
-          continue (Seq.map (Row_codec.decode_row (kind table)) pairs))
+          continue (Seq.map (decode_row table) pairs))
+
+(* The rows with [value] for the attribute of [index]. *)
+let with_rows_with_value table transaction { position; attribute; entries }
+    value continue =
+  let { start; stop } : Row_codec.byte_range =
+    Index_codec.encode_range attribute.kind value
+  in
+  let read_row (_entry_bytes, key_bytes) =
+    match Engine.get table.rows transaction ~key:key_bytes with
+    | Some value_bytes -> decode_row table (key_bytes, value_bytes)
+    (* Every index entry is for a stored row. *)
+    | None -> assert false
+  in
+  (* An entry holds only the start of a long value, so the row's own value has to
+     be checked. *)
+  let has_value (row : Row.value) = row.(position) = value in
+  Engine.with_iter_seq ~start ?stop entries transaction (fun pairs ->
+      continue (Seq.filter has_value (Seq.map read_row pairs)))
+
+let with_rows_in_range table transaction (index : Index.t)
+    (range : Attribute_range.t) continue =
+  let reject message =
+    invalid_arg
+      (Printf.sprintf "Table.with_rows_in_range: the index on %s %s"
+         (String.concat ", " index.attribute_names)
+         message)
+  in
+  if not (List.mem index (Table_declaration.indexes table.declaration)) then
+    reject "doesn't exist";
+  let range_names = Attribute_range.attribute_names range in
+  (* A range on other attributes would give the wrong rows, rather than fail. *)
+  if not (is_prefix range_names index.attribute_names) then
+    reject ("doesn't start with " ^ String.concat ", " range_names);
+  if Index.holds_rows index then
+    with_rows_in_key_range table transaction range continue
+  else
+    match range with
+    | { equalities = [ (attribute_name, value) ]; limits = None } ->
+        let index =
+          List.find
+            (fun index -> index.attribute.name = attribute_name)
+            table.indexes
+        in
+        with_rows_with_value table transaction index value continue
+    | _ -> reject "can only find one value"
 
 let lookup table transaction key_values =
   let value_count = List.length key_values in
@@ -155,33 +197,6 @@ let lookup table transaction key_values =
   Engine.get table.rows transaction ~key:encoded_key
   |> Option.map (fun value_bytes ->
       Row_codec.decode_row (kind table) (encoded_key, value_bytes))
-
-let with_rows_by_index table transaction ~attribute_name value continue =
-  match
-    List.find_opt
-      (fun index -> index.attribute.name = attribute_name)
-      table.indexes
-  with
-  | None ->
-      invalid_arg
-        (Printf.sprintf "Table.with_rows_by_index: %S has no index"
-           attribute_name)
-  | Some { position; attribute; entries } ->
-      let { start; stop } : Row_codec.byte_range =
-        Index_codec.encode_range attribute.kind value
-      in
-      let read_row (_entry_bytes, key_bytes) =
-        match Engine.get table.rows transaction ~key:key_bytes with
-        | Some value_bytes ->
-            Row_codec.decode_row (kind table) (key_bytes, value_bytes)
-        (* Every index entry is for a stored row. *)
-        | None -> assert false
-      in
-      (* An entry holds only the start of a long value, so the row's own value
-         has to be checked. *)
-      let has_value (row : Row.value) = row.(position) = value in
-      Engine.with_iter_seq ~start ?stop entries transaction (fun pairs ->
-          continue (Seq.filter has_value (Seq.map read_row pairs)))
 
 let create environment transaction ~table_name
     (declaration : Table_declaration.t) =

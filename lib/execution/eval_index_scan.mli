@@ -19,4 +19,4 @@ val evaluate :
     [Term.Relation_value] of the rows of [table_name] whose [attribute_name] is
     [value], pulled lazily. Each row pulled adds one key lookup to the context's
     work counts. The attribute must have an index, and [value] must fit it, as
-    for {!Dovetail_storage.Table.with_rows_by_index}. *)
+    for {!Dovetail_storage.Table.with_rows_in_range}. *)

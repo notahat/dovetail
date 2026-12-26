@@ -32,8 +32,13 @@ type t = {
 (** Storage saves declarations, so changing this type, or any type it contains,
     needs a new version in storage's [Format_version]. *)
 
+val key_index : t -> Index.t
+(** [key_index declaration] is the index that comes with the table's key.
+
+    Pre: the declaration's kind has a key, as every stored table's does. *)
+
 val indexes : t -> Index.t list
 (** [indexes declaration] is every index the table has: its key's first, and
     then the others in the order they were made.
 
-    Pre: the declaration's kind has a key, as every stored table's does. *)
+    Pre: as for {!key_index}. *)

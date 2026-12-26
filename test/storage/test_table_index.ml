@@ -48,14 +48,22 @@ let create_index environment transaction attribute_name =
   Table.create_index environment transaction ~table_name:"people"
     ~attribute_name
 
+(* The rows found through the index on [attribute_name] by looking for [value],
+   passed to [continue]. *)
+let with_found_rows environment transaction attribute_name value continue =
+  Table.with_rows_in_range
+    (find_people environment transaction)
+    transaction
+    { attribute_names = [ attribute_name ]; is_for_key = false }
+    { equalities = [ (attribute_name, value) ]; limits = None }
+    continue
+
 let check_found environment transaction attribute_name value expected =
   Alcotest.check row_list_testable
     (Printf.sprintf "rows whose %s is %s" attribute_name
        (Scalar.to_string value))
     expected
-    (Table.with_rows_by_index
-       (find_people environment transaction)
-       transaction ~attribute_name value List.of_seq)
+    (with_found_rows environment transaction attribute_name value List.of_seq)
 
 let test_finds_rows_stored_before_the_index () =
   with_write_transaction @@ fun environment transaction ->
@@ -106,9 +114,7 @@ let test_finds_long_values_and_keys () =
     [ List.nth rows 1 ];
   Alcotest.check row_list_testable "both rows, in any order"
     [ List.nth rows 0; List.nth rows 2 ]
-    (Table.with_rows_by_index
-       (find_people environment transaction)
-       transaction ~attribute_name:"phone"
+    (with_found_rows environment transaction "phone"
        (String (long_text ^ "1"))
        (fun found -> List.sort compare (List.of_seq found)))
 
@@ -167,13 +173,38 @@ let test_rejects_a_search_with_no_index () =
   with_write_transaction @@ fun environment transaction ->
   create_people environment transaction;
   Alcotest.check_raises "no index"
-    (Invalid_argument "Table.with_rows_by_index: \"phone\" has no index")
-    (fun () -> check_found environment transaction "phone" None [])
+    (Invalid_argument
+       "Table.with_rows_in_range: the index on phone doesn't exist") (fun () ->
+      check_found environment transaction "phone" None [])
+
+let test_rejects_a_search_for_limits () =
+  with_write_transaction @@ fun environment transaction ->
+  create_people environment transaction;
+  create_index environment transaction "age";
+  Alcotest.check_raises "limits"
+    (Invalid_argument
+       "Table.with_rows_in_range: the index on age can only find one value")
+    (fun () ->
+      Table.with_rows_in_range
+        (find_people environment transaction)
+        transaction
+        { attribute_names = [ "age" ]; is_for_key = false }
+        {
+          equalities = [];
+          limits =
+            Some
+              {
+                attribute_name = "age";
+                lower = Some { value = Int64 30L; is_included = true };
+                upper = None;
+              };
+        }
+        ignore)
 
 let () =
   Alcotest.run "table_index"
     [
-      ( "with_rows_by_index",
+      ( "with_rows_in_range",
         [
           Alcotest.test_case "finds rows stored before the index" `Quick
             test_finds_rows_stored_before_the_index;
@@ -185,6 +216,8 @@ let () =
             test_leaves_out_a_row_that_was_refused;
           Alcotest.test_case "rejects a search with no index" `Quick
             test_rejects_a_search_with_no_index;
+          Alcotest.test_case "rejects a search for limits" `Quick
+            test_rejects_a_search_for_limits;
         ] );
       ( "create_index",
         [
