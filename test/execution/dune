@@ -9,7 +9,7 @@
   test_eval_hash_join
   test_eval_key_lookup
   test_eval_index_scan
-  test_eval_key_lookup_join
+  test_eval_lookup_join
   test_eval_relation_literal
   test_eval_insert
   test_eval_drop_table

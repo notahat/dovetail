@@ -154,9 +154,9 @@ let test_hash_join_concatenates_row_kinds () =
     "Hash_join matches Nested_loop_join's combined row_kind" expected
     (Physical.relation_kind_of ~find_table plan)
 
-let test_key_lookup_join_left_puts_inner_first () =
+let test_lookup_join_left_puts_inner_first () =
   let plan : Physical.t =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:
         [
           ( "id",
@@ -174,9 +174,9 @@ let test_key_lookup_join_left_puts_inner_first () =
     expected
     (Physical.relation_kind_of ~find_table plan)
 
-let test_key_lookup_join_right_puts_outer_first () =
+let test_lookup_join_right_puts_outer_first () =
   let plan : Physical.t =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:
         [
           ( "id",
@@ -194,9 +194,9 @@ let test_key_lookup_join_right_puts_outer_first () =
     expected
     (Physical.relation_kind_of ~find_table plan)
 
-let test_key_lookup_join_renames_only_the_inner () =
+let test_lookup_join_renames_only_the_inner () =
   let plan : Physical.t =
-    key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
+    lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
       ~key:
         [
           ( "id",
@@ -509,13 +509,13 @@ let () =
             test_nested_loop_join_concatenates_row_kinds;
           Alcotest.test_case "Hash_join concatenates row kinds" `Quick
             test_hash_join_concatenates_row_kinds;
-          Alcotest.test_case "Key_lookup_join with `Left places inner first"
-            `Quick test_key_lookup_join_left_puts_inner_first;
-          Alcotest.test_case "Key_lookup_join with `Right places outer first"
-            `Quick test_key_lookup_join_right_puts_outer_first;
+          Alcotest.test_case "Lookup_join with `Left places inner first" `Quick
+            test_lookup_join_left_puts_inner_first;
+          Alcotest.test_case "Lookup_join with `Right places outer first" `Quick
+            test_lookup_join_right_puts_outer_first;
           Alcotest.test_case
-            "Key_lookup_join with a qualifier renames only the inner" `Quick
-            test_key_lookup_join_renames_only_the_inner;
+            "Lookup_join with a qualifier renames only the inner" `Quick
+            test_lookup_join_renames_only_the_inner;
           Alcotest.test_case
             "Relation_literal returns the kind it was built with" `Quick
             test_relation_literal_returns_declared_kind;

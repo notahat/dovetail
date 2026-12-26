@@ -15,12 +15,12 @@ belongs in that module's `.mli` overview instead.
   and tests build projections with it.
 - `Typecheck` re-exports `Typecheck_error.t` as `error`, and its
   `render`, so a caller of typecheck needs only that module.
-- `Eval_key_lookup_join` works out its inner row kind itself rather than
+- `Eval_lookup_join` works out its inner row kind itself rather than
   calling `Physical.inner_row_kind`. It already holds the inner table, so
   reusing the function would need an adapter.
 - `Sub_plan_evaluator` keeps its name: its types are the types of
   sub-plan evaluators, and its overview says it holds only types.
-- "Outer" means the streamed side of `Key_lookup_join` and also, in
+- "Outer" means the streamed side of `Lookup_join` and also, in
   `Outer_references`, a name that reaches an enclosing row. Each is the
   textbook term in its own setting.
 - A repeated attribute is worded two ways on purpose, as

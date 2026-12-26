@@ -1,4 +1,4 @@
-(** End-to-end tests for [Eval] on [Physical.Key_lookup_join]. *)
+(** End-to-end tests for [Eval] on [Physical.Lookup_join]. *)
 
 open Dovetail_execution
 open Test_helpers
@@ -6,7 +6,7 @@ open Dovetail_core
 module Plan = Dovetail_plan
 module Storage = Dovetail_storage
 
-(* The matched (user, order) pairs that the canonical key lookup join --
+(* The matched (user, order) pairs that the canonical lookup join --
    stream [orders], probe [users] by [orders.user_id] -- should produce.
    Streaming [orders] means visiting orders in key order; each
    probe is at most one row. Six orders, all with a matching user_id. *)
@@ -47,23 +47,23 @@ let orders_user_id_attribute =
 let orders_id_attribute =
   qualified_row_attribute_reference ~qualifier:"orders" ~name:"id"
 
-let canonical_key_lookup_join_plan inner_position : Plan.Physical.t =
-  key_lookup_join ~inner_table_name:"users"
+let canonical_lookup_join_plan inner_position : Plan.Physical.t =
+  lookup_join ~inner_table_name:"users"
     ~key:[ ("id", orders_user_id_attribute) ]
     ~inner_position
     (Full_scan { table_name = "orders" })
 
-let test_key_lookup_join_left_yields_matched_pairs () =
+let test_lookup_join_left_yields_matched_pairs () =
   let _kind, rows =
-    evaluate_against_fixture (canonical_key_lookup_join_plan `Left)
+    evaluate_against_fixture (canonical_lookup_join_plan `Left)
   in
   Alcotest.(check row_list_testable)
     "six matched (user, order) pairs in outer (orders) order"
     expected_user_then_order_rows rows
 
-let test_key_lookup_join_left_kind_has_inner_then_outer_attributes () =
+let test_lookup_join_left_kind_has_inner_then_outer_attributes () =
   let kind, _rows =
-    evaluate_against_fixture (canonical_key_lookup_join_plan `Left)
+    evaluate_against_fixture (canonical_lookup_join_plan `Left)
   in
   let qualified_attribute_names =
     List.map Row.attribute_name_to_string kind.row_kind
@@ -85,17 +85,17 @@ let test_key_lookup_join_left_kind_has_inner_then_outer_attributes () =
     "no refinements for derived relations" 0
     (List.length kind.refinements)
 
-let test_key_lookup_join_right_yields_matched_pairs () =
+let test_lookup_join_right_yields_matched_pairs () =
   let _kind, rows =
-    evaluate_against_fixture (canonical_key_lookup_join_plan `Right)
+    evaluate_against_fixture (canonical_lookup_join_plan `Right)
   in
   Alcotest.(check row_list_testable)
     "six matched (order, user) pairs in outer (orders) order"
     expected_order_then_user_rows rows
 
-let test_key_lookup_join_right_kind_has_outer_then_inner_attributes () =
+let test_lookup_join_right_kind_has_outer_then_inner_attributes () =
   let kind, _rows =
-    evaluate_against_fixture (canonical_key_lookup_join_plan `Right)
+    evaluate_against_fixture (canonical_lookup_join_plan `Right)
   in
   let qualified_attribute_names =
     List.map Row.attribute_name_to_string kind.row_kind
@@ -120,9 +120,9 @@ let test_key_lookup_join_right_kind_has_outer_then_inner_attributes () =
    plan that probes [users] by [orders.id]. Orders has ids 1..6, users
    has ids 1..5, so order 6 (Cookie) misses and the result has five
    rows instead of six. *)
-let test_key_lookup_join_drops_outer_rows_whose_probe_misses () =
+let test_lookup_join_drops_outer_rows_whose_probe_misses () =
   let plan : Plan.Physical.t =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:[ ("id", orders_id_attribute) ]
       ~inner_position:`Left
       (Full_scan { table_name = "orders" })
@@ -132,17 +132,17 @@ let test_key_lookup_join_drops_outer_rows_whose_probe_misses () =
 
 (* The canonical join, keeping only the probed users that satisfy
    [inner_predicate]. *)
-let filtered_key_lookup_join_plan ~inner_position inner_predicate :
-    Plan.Physical.t =
-  key_lookup_join ~inner_predicate ~inner_table_name:"users"
+let filtered_lookup_join_plan ~inner_position inner_predicate : Plan.Physical.t
+    =
+  lookup_join ~inner_predicate ~inner_table_name:"users"
     ~key:[ ("id", orders_user_id_attribute) ]
     ~inner_position
     (Full_scan { table_name = "orders" })
 
-let test_key_lookup_join_drops_rows_the_inner_predicate_rejects () =
+let test_lookup_join_drops_rows_the_inner_predicate_rejects () =
   let _kind, rows =
     evaluate_against_fixture
-      (filtered_key_lookup_join_plan ~inner_position:`Left
+      (filtered_lookup_join_plan ~inner_position:`Left
          (expression_attribute_reference "active"))
   in
   let expected =
@@ -155,10 +155,10 @@ let test_key_lookup_join_drops_rows_the_inner_predicate_rejects () =
 
 (* Both sides have an [id]. If it meant the order's, Bob's order 3 would be
    kept too. *)
-let test_key_lookup_join_inner_predicate_bare_name_is_the_inner's () =
+let test_lookup_join_inner_predicate_bare_name_is_the_inner's () =
   let _kind, rows =
     evaluate_against_fixture
-      (filtered_key_lookup_join_plan ~inner_position:`Right
+      (filtered_lookup_join_plan ~inner_position:`Right
          (expression_compare
             ~left:(expression_attribute_reference "id")
             ~operator:Greater
@@ -198,10 +198,10 @@ let user_ordered_cake : Plan.Physical.expression =
                      ~right:(expression_literal (Scalar.String "Cake")));
           }))
 
-let test_key_lookup_join_runs_a_subquery_in_the_inner_predicate () =
+let test_lookup_join_runs_a_subquery_in_the_inner_predicate () =
   let _kind, rows =
     evaluate_against_fixture
-      (filtered_key_lookup_join_plan ~inner_position:`Left user_ordered_cake)
+      (filtered_lookup_join_plan ~inner_position:`Left user_ordered_cake)
   in
   let expected =
     List.filteri
@@ -215,9 +215,9 @@ let test_key_lookup_join_runs_a_subquery_in_the_inner_predicate () =
    enclosing order, so its [orders.id] is the enclosing order's. An order is
    kept when its id is the id of a user with orders, which rules out order 4
    (Dave has none) and order 6 (there's no user 6). *)
-let test_key_lookup_join_inner_predicate_sees_enclosing_rows () =
+let test_lookup_join_inner_predicate_sees_enclosing_rows () =
   let join =
-    filtered_key_lookup_join_plan ~inner_position:`Left
+    filtered_lookup_join_plan ~inner_position:`Left
       (expression_compare
          ~left:
            (expression_qualified_attribute_reference ~qualifier:"users"
@@ -239,17 +239,16 @@ let test_key_lookup_join_inner_predicate_sees_enclosing_rows () =
     rows
 
 (* The canonical join, with the probed users renamed to [u]. *)
-let renamed_key_lookup_join_plan ?inner_predicate () : Plan.Physical.t =
-  key_lookup_join ~inner_qualifier:"u" ?inner_predicate
-    ~inner_table_name:"users"
+let renamed_lookup_join_plan ?inner_predicate () : Plan.Physical.t =
+  lookup_join ~inner_qualifier:"u" ?inner_predicate ~inner_table_name:"users"
     ~key:[ ("id", orders_user_id_attribute) ]
     ~inner_position:`Left
     (Full_scan { table_name = "orders" })
 
 let u_id = expression_qualified_attribute_reference ~qualifier:"u" ~name:"id"
 
-let test_key_lookup_join_inner_qualifier_renames_only_the_inner () =
-  let kind, rows = evaluate_against_fixture (renamed_key_lookup_join_plan ()) in
+let test_lookup_join_inner_qualifier_renames_only_the_inner () =
+  let kind, rows = evaluate_against_fixture (renamed_lookup_join_plan ()) in
   Alcotest.(check (list string))
     "attributes are u.* followed by orders.*"
     [
@@ -266,13 +265,13 @@ let test_key_lookup_join_inner_qualifier_renames_only_the_inner () =
   Alcotest.(check row_list_testable)
     "the rows are unchanged" expected_user_then_order_rows rows
 
-let test_key_lookup_join_inner_predicate_uses_the_inner_qualifier () =
+let test_lookup_join_inner_predicate_uses_the_inner_qualifier () =
   let inner_predicate =
     expression_compare ~left:u_id ~operator:Greater
       ~right:(expression_literal (Scalar.Int64 2L))
   in
   let _kind, rows =
-    evaluate_against_fixture (renamed_key_lookup_join_plan ~inner_predicate ())
+    evaluate_against_fixture (renamed_lookup_join_plan ~inner_predicate ())
   in
   let expected =
     List.filteri
@@ -285,13 +284,13 @@ let test_key_lookup_join_inner_predicate_uses_the_inner_qualifier () =
 (* The join runs inside [exists], once for each user. Its inner is [users]
    too, but renamed to [u], so [users.id] is the enclosing user's id. A user
    is kept when they have orders. *)
-let test_key_lookup_join_inner_qualifier_hides_the_table_name () =
+let test_lookup_join_inner_qualifier_hides_the_table_name () =
   let inner_predicate =
     expression_compare ~left:u_id ~operator:Equal
       ~right:
         (expression_qualified_attribute_reference ~qualifier:"users" ~name:"id")
   in
-  let join = renamed_key_lookup_join_plan ~inner_predicate () in
+  let join = renamed_lookup_join_plan ~inner_predicate () in
   let _kind, rows =
     evaluate_against_fixture
       (Filter
@@ -306,7 +305,7 @@ let test_key_lookup_join_inner_qualifier_hides_the_table_name () =
     [ user 0; user 1; user 2; user 4 ]
     rows
 
-let test_key_lookup_join_probes_with_an_optional_outer_attribute () =
+let test_lookup_join_probes_with_an_optional_outer_attribute () =
   let outer : Plan.Physical.t =
     Relation_literal
       {
@@ -320,7 +319,7 @@ let test_key_lookup_join_probes_with_an_optional_outer_attribute () =
       }
   in
   let plan =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:[ ("id", row_attribute_reference "buyer") ]
       ~inner_position:`Right outer
   in
@@ -330,7 +329,7 @@ let test_key_lookup_join_probes_with_an_optional_outer_attribute () =
     [ Array.append [| Scalar.Int64 2L |] (List.nth expected_users_rows 1) ]
     rows
 
-let test_key_lookup_join_finds_nothing_for_a_none_probe () =
+let test_lookup_join_finds_nothing_for_a_none_probe () =
   let outer : Plan.Physical.t =
     Relation_literal
       {
@@ -344,7 +343,7 @@ let test_key_lookup_join_finds_nothing_for_a_none_probe () =
       }
   in
   let plan =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:[ ("id", row_attribute_reference "buyer") ]
       ~inner_position:`Right outer
   in
@@ -406,7 +405,7 @@ let check_loans_found ?inner_predicate ~key ~key_lookups ~rows_scanned
       }
   in
   let plan =
-    key_lookup_join ?inner_predicate ~inner_table_name:"loans" ~key
+    lookup_join ?inner_predicate ~inner_table_name:"loans" ~key
       ~inner_position:`Right outer
   in
   let work_counts = Work_counts.create () in
@@ -467,30 +466,29 @@ let test_the_inner_predicate_filters_each_row_found () =
     [ [ 1L; 0L; 1L; 6L; 20L ] ]
 
 let () =
-  Alcotest.run "eval_key_lookup_join"
+  Alcotest.run "eval_lookup_join"
     [
-      ( "key lookup join",
+      ( "lookup join",
         [
           Alcotest.test_case
             "Left inner_position yields inner.attributes @ outer.attributes \
              rows"
-            `Quick test_key_lookup_join_left_yields_matched_pairs;
+            `Quick test_lookup_join_left_yields_matched_pairs;
           Alcotest.test_case "probes with an optional outer attribute" `Quick
-            test_key_lookup_join_probes_with_an_optional_outer_attribute;
+            test_lookup_join_probes_with_an_optional_outer_attribute;
           Alcotest.test_case "finds nothing for a none probe" `Quick
-            test_key_lookup_join_finds_nothing_for_a_none_probe;
+            test_lookup_join_finds_nothing_for_a_none_probe;
           Alcotest.test_case "Left inner_position kind is users.* then orders.*"
-            `Quick
-            test_key_lookup_join_left_kind_has_inner_then_outer_attributes;
+            `Quick test_lookup_join_left_kind_has_inner_then_outer_attributes;
           Alcotest.test_case
             "Right inner_position yields outer.attributes @ inner.attributes \
              rows"
-            `Quick test_key_lookup_join_right_yields_matched_pairs;
+            `Quick test_lookup_join_right_yields_matched_pairs;
           Alcotest.test_case
             "Right inner_position kind is orders.* then users.*" `Quick
-            test_key_lookup_join_right_kind_has_outer_then_inner_attributes;
+            test_lookup_join_right_kind_has_outer_then_inner_attributes;
           Alcotest.test_case "outer rows with no matching inner row drop out"
-            `Quick test_key_lookup_join_drops_outer_rows_whose_probe_misses;
+            `Quick test_lookup_join_drops_outer_rows_whose_probe_misses;
         ] );
       ( "key of several attributes",
         [
@@ -506,21 +504,21 @@ let () =
       ( "inner predicate",
         [
           Alcotest.test_case "drops rows whose inner row it rejects" `Quick
-            test_key_lookup_join_drops_rows_the_inner_predicate_rejects;
+            test_lookup_join_drops_rows_the_inner_predicate_rejects;
           Alcotest.test_case "reads a bare name on both sides as the inner's"
-            `Quick test_key_lookup_join_inner_predicate_bare_name_is_the_inner's;
+            `Quick test_lookup_join_inner_predicate_bare_name_is_the_inner's;
           Alcotest.test_case "runs a subquery for the inner row" `Quick
-            test_key_lookup_join_runs_a_subquery_in_the_inner_predicate;
+            test_lookup_join_runs_a_subquery_in_the_inner_predicate;
           Alcotest.test_case "sees enclosing rows but not the outer row" `Quick
-            test_key_lookup_join_inner_predicate_sees_enclosing_rows;
+            test_lookup_join_inner_predicate_sees_enclosing_rows;
         ] );
       ( "inner qualifier",
         [
           Alcotest.test_case "renames only the inner" `Quick
-            test_key_lookup_join_inner_qualifier_renames_only_the_inner;
+            test_lookup_join_inner_qualifier_renames_only_the_inner;
           Alcotest.test_case "is the one the inner predicate uses" `Quick
-            test_key_lookup_join_inner_predicate_uses_the_inner_qualifier;
+            test_lookup_join_inner_predicate_uses_the_inner_qualifier;
           Alcotest.test_case "hides the table name from the inner predicate"
-            `Quick test_key_lookup_join_inner_qualifier_hides_the_table_name;
+            `Quick test_lookup_join_inner_qualifier_hides_the_table_name;
         ] );
     ]

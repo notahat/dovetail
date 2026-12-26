@@ -49,7 +49,7 @@ let rec find_table_keyed_by ~find_table (plan : Physical.t) references =
   | Nested_loop_join { left; right; predicate = _ }
   | Hash_join { left; right; _ } ->
       find_in_either left right
-  | Key_lookup_join { outer; inner_table_name; inner_qualifier; _ } -> (
+  | Lookup_join { outer; inner_table_name; inner_qualifier; _ } -> (
       let inner : Physical.t = Full_scan { table_name = inner_table_name } in
       match inner_qualifier with
       | None -> find_in_either outer inner

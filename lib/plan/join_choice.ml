@@ -45,7 +45,7 @@ let try_join_equality ~left_kind ~right_kind (conjunct : Logical.t Expression.t)
       else None
   | _ -> None
 
-(* A side of a join that a key lookup join could use as its inner: a table, the
+(* A side of a join that a lookup join could use as its inner: a table, the
    names of its key's attributes in declared order, the qualifier that renames
    it, if there is one, and the predicate that then filters it, if there is
    one. *)
@@ -106,8 +106,8 @@ let rec match_start_of_key ~try_key_equality key_names conjuncts =
    none of [conjuncts] equates the first attribute of its key with an attribute
    of [outer], or if the lookups could keep finding the same rows, as this
    module's overview explains. *)
-let try_key_lookup_join ~find_table ~try_join_equality ~outer ~inner
-    ~inner_position conjuncts =
+let try_lookup_join ~find_table ~try_join_equality ~outer ~inner ~inner_position
+    conjuncts =
   let* { table_name; key_names; inner_qualifier; inner_predicate } =
     inner_candidate ~find_table inner
   in
@@ -130,7 +130,7 @@ let try_key_lookup_join ~find_table ~try_join_equality ~outer ~inner
   in
   if key <> [] && (is_whole_inner_key || is_whole_outer_key ()) then
     let join =
-      Physical.Key_lookup_join
+      Physical.Lookup_join
         {
           outer = Access_path.narrow_scan ~find_table outer;
           inner_table_name = table_name;
@@ -191,16 +191,13 @@ let choose ~find_table ~is_in_subquery ~left ~right predicate =
   let left_kind = lazy_kind ~find_table left in
   let right_kind = lazy_kind ~find_table right in
   let try_join_equality = try_join_equality ~left_kind ~right_kind in
-  let try_key_lookup_join =
-    try_key_lookup_join ~find_table ~try_join_equality
-  in
-  let key_lookup_joins =
+  let try_lookup_join = try_lookup_join ~find_table ~try_join_equality in
+  let lookup_joins =
     List.filter_map Fun.id
       [
-        try_key_lookup_join ~outer:left ~inner:right ~inner_position:`Right
+        try_lookup_join ~outer:left ~inner:right ~inner_position:`Right
           conjuncts;
-        try_key_lookup_join ~outer:right ~inner:left ~inner_position:`Left
-          conjuncts;
+        try_lookup_join ~outer:right ~inner:left ~inner_position:`Left conjuncts;
       ]
   in
   let hash_join =
@@ -210,8 +207,8 @@ let choose ~find_table ~is_in_subquery ~left ~right predicate =
   (* The first join wins a tie. Lookups come first, because wrongly looking rows
      up costs less than wrongly reading a whole table. *)
   let joins =
-    if is_in_subquery && key_lookup_joins <> [] then key_lookup_joins
-    else key_lookup_joins @ Option.to_list hash_join
+    if is_in_subquery && lookup_joins <> [] then lookup_joins
+    else lookup_joins @ Option.to_list hash_join
   in
   match joins with
   | [] -> None

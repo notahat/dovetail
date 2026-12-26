@@ -83,7 +83,7 @@ let choose ?(is_in_subquery = false) ~left ~right predicate =
   match
     Join_choice.choose ~find_table ~is_in_subquery ~left ~right predicate
   with
-  | Some (Key_lookup_join { inner_table_name; _ }, _) ->
+  | Some (Lookup_join { inner_table_name; _ }, _) ->
       "look up in " ^ inner_table_name
   | Some (Hash_join { build_side = `Left; _ }, _) -> "hash join, building left"
   | Some (Hash_join { build_side = `Right; _ }, _) ->

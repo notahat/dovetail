@@ -213,7 +213,7 @@ let test_a_side_of_a_join_uses_the_index () =
       }
   in
   Alcotest.check physical_testable "outer read through the index"
-    (Key_lookup_join
+    (Lookup_join
        {
          outer = index_scan "branch" (Int64 3L);
          inner_table_name = "members";

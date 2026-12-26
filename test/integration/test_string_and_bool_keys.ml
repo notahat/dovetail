@@ -102,19 +102,19 @@ let test_joins_on_the_key () =
   let query =
     "cities | join countries, on: country = countries.code | project city, name"
   in
-  check_plan query ~operator:"Key_lookup_join(inner=countries";
+  check_plan query ~operator:"Lookup_join(inner=countries";
   check_query query ~result:"{city, name}[\n  (\"Dunedin\", \"New Zealand\")\n]";
   let query =
     "{id, choice}[(1, false)] | join answers, on: choice = answers.answer | \
      project id, word"
   in
-  check_plan query ~operator:"Key_lookup_join(inner=answers";
+  check_plan query ~operator:"Lookup_join(inner=answers";
   check_query query ~result:"{id, word}[\n  (1, \"no\")\n]"
 
 let test_joins_on_a_bare_key () =
   List.iter
     (fun query ->
-      check_plan query ~operator:"Key_lookup_join(inner=countries";
+      check_plan query ~operator:"Lookup_join(inner=countries";
       check_query query
         ~result:"{city, name}[\n  (\"Dunedin\", \"New Zealand\")\n]")
     [
@@ -125,7 +125,7 @@ let test_joins_on_a_bare_key () =
   let query =
     "SELECT answer, name FROM answers JOIN countries ON word = code;"
   in
-  check_plan ~surface:`Sql query ~operator:"Key_lookup_join(inner=countries";
+  check_plan ~surface:`Sql query ~operator:"Lookup_join(inner=countries";
   check_contains ~surface:`Sql query ~expected:" false  | Norway"
 
 (* A join can take a bare name to mean the one side that has it, because
@@ -148,7 +148,7 @@ let test_sql_uses_the_key () =
     "SELECT b.name FROM countries AS a JOIN countries AS b ON a.code = b.code \
      WHERE a.name = 'Australia';"
   in
-  check_plan ~surface:`Sql join ~operator:"Key_lookup_join(inner=countries";
+  check_plan ~surface:`Sql join ~operator:"Lookup_join(inner=countries";
   check_contains ~surface:`Sql join ~expected:" Australia \n(1 row)"
 
 let test_rejects_an_optional_key () =

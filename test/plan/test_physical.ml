@@ -167,12 +167,12 @@ let test_key_lookup_renders_with_table_and_key () =
     "Key_lookup renders table and key on a single line"
     "Key_lookup(users, id=3)\n" (format_to_string plan)
 
-let test_key_lookup_join_renders_each_key_attribute () =
+let test_lookup_join_renders_each_key_attribute () =
   let order_attribute name =
     qualified_row_attribute_reference ~qualifier:"orders" ~name
   in
   let plan : Physical.t =
-    key_lookup_join ~inner_table_name:"loans"
+    lookup_join ~inner_table_name:"loans"
       ~key:
         [
           ("book_id", order_attribute "book");
@@ -182,14 +182,14 @@ let test_key_lookup_join_renders_each_key_attribute () =
   in
   Alcotest.(check string)
     "key attributes in order, separated by commas"
-    "Key_lookup_join(inner=loans, book_id=orders.book, \
-     member_id=orders.user_id, inner_position=Left)\n\
+    "Lookup_join(inner=loans, book_id=orders.book, member_id=orders.user_id, \
+     inner_position=Left)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_key_lookup_join_renders_with_inner_position_left () =
+let test_lookup_join_renders_with_inner_position_left () =
   let plan : Physical.t =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:
         [
           ( "id",
@@ -199,14 +199,14 @@ let test_key_lookup_join_renders_with_inner_position_left () =
       ~inner_position:`Left orders_full_scan
   in
   Alcotest.(check string)
-    "Key_lookup_join renders header attributes and indents outer"
-    "Key_lookup_join(inner=users, id=orders.user_id, inner_position=Left)\n\
+    "Lookup_join renders header attributes and indents outer"
+    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_key_lookup_join_renders_with_inner_position_right () =
+let test_lookup_join_renders_with_inner_position_right () =
   let plan : Physical.t =
-    key_lookup_join ~inner_table_name:"users"
+    lookup_join ~inner_table_name:"users"
       ~key:
         [
           ( "id",
@@ -216,14 +216,14 @@ let test_key_lookup_join_renders_with_inner_position_right () =
       ~inner_position:`Right orders_full_scan
   in
   Alcotest.(check string)
-    "Key_lookup_join renders inner_position=Right"
-    "Key_lookup_join(inner=users, id=orders.user_id, inner_position=Right)\n\
+    "Lookup_join renders inner_position=Right"
+    "Lookup_join(inner=users, id=orders.user_id, inner_position=Right)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_key_lookup_join_renders_its_inner_predicate () =
+let test_lookup_join_renders_its_inner_predicate () =
   let plan : Physical.t =
-    key_lookup_join ~inner_predicate:id_equals_three ~inner_table_name:"users"
+    lookup_join ~inner_predicate:id_equals_three ~inner_table_name:"users"
       ~key:
         [
           ( "id",
@@ -234,14 +234,14 @@ let test_key_lookup_join_renders_its_inner_predicate () =
   in
   Alcotest.(check string)
     "inner_predicate follows the other attributes"
-    "Key_lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
+    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
      inner_predicate=id = 3)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_key_lookup_join_renders_its_inner_qualifier () =
+let test_lookup_join_renders_its_inner_qualifier () =
   let plan : Physical.t =
-    key_lookup_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
+    lookup_join ~inner_qualifier:"u" ~inner_predicate:id_equals_three
       ~inner_table_name:"users"
       ~key:
         [
@@ -253,14 +253,14 @@ let test_key_lookup_join_renders_its_inner_qualifier () =
   in
   Alcotest.(check string)
     "inner_qualifier comes before inner_predicate"
-    "Key_lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
+    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
      inner_qualifier=u, inner_predicate=id = 3)\n\
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
-let test_key_lookup_join_renders_each_subquery_after_its_outer () =
+let test_lookup_join_renders_each_subquery_after_its_outer () =
   let plan : Physical.t =
-    key_lookup_join ~inner_predicate:(Exists orders_for_the_user)
+    lookup_join ~inner_predicate:(Exists orders_for_the_user)
       ~inner_table_name:"users"
       ~key:
         [
@@ -272,7 +272,7 @@ let test_key_lookup_join_renders_each_subquery_after_its_outer () =
   in
   Alcotest.(check string)
     "subquery after the outer"
-    "Key_lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
+    "Lookup_join(inner=users, id=orders.user_id, inner_position=Left, \
      inner_predicate=exists(...))\n\
     \  Full_scan(orders)\n\
     \  subquery:\n\
@@ -454,19 +454,18 @@ let () =
             test_nested_loop_join_renders_each_subquery_after_its_inputs;
           Alcotest.test_case "Key_lookup renders table and key" `Quick
             test_key_lookup_renders_with_table_and_key;
-          Alcotest.test_case "Key_lookup_join renders each key attribute" `Quick
-            test_key_lookup_join_renders_each_key_attribute;
-          Alcotest.test_case "Key_lookup_join renders with inner_position=Left"
-            `Quick test_key_lookup_join_renders_with_inner_position_left;
-          Alcotest.test_case "Key_lookup_join renders with inner_position=Right"
-            `Quick test_key_lookup_join_renders_with_inner_position_right;
-          Alcotest.test_case "Key_lookup_join renders its inner predicate"
-            `Quick test_key_lookup_join_renders_its_inner_predicate;
-          Alcotest.test_case "Key_lookup_join renders its inner qualifier"
-            `Quick test_key_lookup_join_renders_its_inner_qualifier;
-          Alcotest.test_case
-            "Key_lookup_join renders each subquery after its outer" `Quick
-            test_key_lookup_join_renders_each_subquery_after_its_outer;
+          Alcotest.test_case "Lookup_join renders each key attribute" `Quick
+            test_lookup_join_renders_each_key_attribute;
+          Alcotest.test_case "Lookup_join renders with inner_position=Left"
+            `Quick test_lookup_join_renders_with_inner_position_left;
+          Alcotest.test_case "Lookup_join renders with inner_position=Right"
+            `Quick test_lookup_join_renders_with_inner_position_right;
+          Alcotest.test_case "Lookup_join renders its inner predicate" `Quick
+            test_lookup_join_renders_its_inner_predicate;
+          Alcotest.test_case "Lookup_join renders its inner qualifier" `Quick
+            test_lookup_join_renders_its_inner_qualifier;
+          Alcotest.test_case "Lookup_join renders each subquery after its outer"
+            `Quick test_lookup_join_renders_each_subquery_after_its_outer;
           Alcotest.test_case "Type_of renders header with indented input" `Quick
             test_type_of_renders_header_with_indented_input;
           Alcotest.test_case "Expression renders inline" `Quick

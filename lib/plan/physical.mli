@@ -80,7 +80,7 @@ type t =
           the order of the rows, but nothing else about the result: they come
           out in the streamed side's order, with each one's matches in the build
           side's order. *)
-  | Key_lookup_join of {
+  | Lookup_join of {
       outer : t;
       inner_table_name : string;
       inner_qualifier : string option;
@@ -88,7 +88,7 @@ type t =
       key : (string * Row.attribute_reference) list;
       inner_position : [ `Left | `Right ];
     }
-      (** [Key_lookup_join { outer; inner_table_name; inner_qualifier;
+      (** [Lookup_join { outer; inner_table_name; inner_qualifier;
            inner_predicate; key; inner_position }] streams [outer], and for each
           of its rows finds the rows of the table [inner_table_name] that [key]
           asks for, without reading the others. An outer row is joined with each
@@ -119,7 +119,7 @@ type t =
           [Cross_product]: [`Left] produces
           [inner.attributes @ outer.attributes], [`Right] produces
           [outer.attributes @ inner.attributes]. The tag exists so the
-          key-lookup-join rewrite doesn't silently reorder a query's output
+          lookup-join rewrite doesn't silently reorder a query's output
           attributes when the optimisation flips outer and inner --
           optimisations are observable in the plan and in performance, not in
           the result shape.
@@ -173,8 +173,8 @@ type t =
           declared key.
 
           Per-pair work is the same as [Filter (Cross_product ...)].
-          {!Translate} emits it for a join that can be neither an
-          [Key_lookup_join] nor a [Hash_join]. *)
+          {!Translate} emits it for a join that can be neither a [Lookup_join]
+          nor a [Hash_join]. *)
   | Project of { input : t; items : Projection.t }
       (** [Project { input; items }] yields the rows from [input] narrowed to
           the attributes [items] name, in the order given. The output keeps the
@@ -256,13 +256,13 @@ val relation_kind_of :
     cursors or pulling any rows.
 
     [find_table] supplies the kind for the [Full_scan] / [Key_range_scan] /
-    [Key_lookup] / [Index_scan] / [Key_lookup_join] / [Insert] cases that
-    reference a stored table; the other operators compute their kind from their
-    inputs alone. It's a function rather than a {!Schema.t} because execution
-    calls [relation_kind_of] inside a transaction, where it looks each table up
-    in storage as needed. Raises [Invalid_argument] when [find_table] doesn't
-    know a referenced table, or when a [Requalify] or an [inner_qualifier] would
-    give two attributes the same name.
+    [Key_lookup] / [Index_scan] / [Lookup_join] / [Insert] cases that reference
+    a stored table; the other operators compute their kind from their inputs
+    alone. It's a function rather than a {!Schema.t} because execution calls
+    [relation_kind_of] inside a transaction, where it looks each table up in
+    storage as needed. Raises [Invalid_argument] when [find_table] doesn't know
+    a referenced table, or when a [Requalify] or an [inner_qualifier] would give
+    two attributes the same name.
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
@@ -291,7 +291,7 @@ val inner_row_kind :
   inner_qualifier:string option ->
   Row.kind
 (** [inner_row_kind ~find_table ~inner_table_name ~inner_qualifier] is the row
-    kind of a [Key_lookup_join]'s inner rows: [inner_table_name]'s, with its
+    kind of a [Lookup_join]'s inner rows: [inner_table_name]'s, with its
     qualifier replaced by [inner_qualifier] if there is one. It's the row an
     [inner_predicate] is evaluated against. Raises [Invalid_argument] as
     {!relation_kind_of} does. *)
@@ -306,7 +306,7 @@ val format : Format.formatter -> t -> unit
     [Key_lookup(table_name, name=VALUE)], [Index_scan(table_name, name=VALUE)],
     [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=..., build_side=...)],
-    [Key_lookup_join(inner=..., name=ATTRIBUTE, inner_position=...)], with
+    [Lookup_join(inner=..., name=ATTRIBUTE, inner_position=...)], with
     [inner_qualifier=...] and [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
     with no parameters, such as [Cross_product], [Tables] and [Type_of], render

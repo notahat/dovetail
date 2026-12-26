@@ -108,7 +108,7 @@ let rec of_plan ~find_table (plan : Physical.t) =
         rows_read = left.rows_read +. right.rows_read;
         rows_given = Float.max left.rows_given right.rows_given;
       }
-  | Key_lookup_join { outer; inner_table_name; inner_predicate; key; _ } ->
+  | Lookup_join { outer; inner_table_name; inner_predicate; key; _ } ->
       let is_whole_key =
         match (find_table inner_table_name : Table_summary.t option) with
         | Some { declaration; _ } ->

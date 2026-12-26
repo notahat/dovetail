@@ -81,13 +81,13 @@ let test_insert_on_either_side_of_a_join () =
         (operator ^ "(");
       check_query query ~result)
     [
-      ( "Key_lookup_join",
+      ( "Lookup_join",
         Printf.sprintf
           "(%s) | join users, on: users.id = user_id | project name, \
            description"
           insert_order,
         "{name, description}[\n  (\"Alice\", \"Pretzel\")\n]" );
-      ( "Key_lookup_join",
+      ( "Lookup_join",
         Printf.sprintf
           "users | join (%s), on: users.id = user_id | project name, \
            description"

@@ -66,7 +66,7 @@ let rec eval_in :
       { left; right; left_join_reference; right_join_reference; build_side } ->
       Eval_hash_join.evaluate ~eval_relation context ~left ~right
         ~left_join_reference ~right_join_reference ~build_side continue
-  | Key_lookup_join
+  | Lookup_join
       {
         outer;
         inner_table_name;
@@ -75,7 +75,7 @@ let rec eval_in :
         key;
         inner_position;
       } ->
-      Eval_key_lookup_join.evaluate ~eval_relation ~eval_subquery context ~outer
+      Eval_lookup_join.evaluate ~eval_relation ~eval_subquery context ~outer
         ~inner_table_name ~inner_qualifier ~inner_predicate ~key ~inner_position
         continue
   | Key_range_scan { table_name; range } ->

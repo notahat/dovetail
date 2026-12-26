@@ -155,7 +155,7 @@ let test_cross_product_translates_to_physical_cross_product () =
        })
     physical
 
-(* With no equality, neither a key lookup join nor a hash join applies. *)
+(* With no equality, neither a lookup join nor a hash join applies. *)
 let users_id_less_than_orders_user_id =
   expression_compare
     ~left:

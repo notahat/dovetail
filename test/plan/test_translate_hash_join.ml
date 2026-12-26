@@ -1,14 +1,14 @@
 (** Tests for [Translate]'s [Hash_join] rewrite.
 
-    When a join can't be a key lookup join, but its condition has an equality
+    When a join can't be a lookup join, but its condition has an equality
     between an attribute of each side, translate emits a [Hash_join] keyed on
     those two attributes. The first such equality is the key, and the other
     conjuncts go in a [Filter] above the join. Anything else stays a
     [Nested_loop_join].
 
     Most tests join [users | project id, name] with [orders]. The [Project]
-    stops [users] from being a key lookup join's inner, and [orders.user_id]
-    isn't [orders]' key, so a key lookup join doesn't apply. *)
+    stops [users] from being a lookup join's inner, and [orders.user_id] isn't
+    [orders]' key, so a lookup join doesn't apply. *)
 
 open Dovetail_plan
 open Test_helpers
@@ -240,10 +240,10 @@ let test_a_condition_with_no_equality_stays_a_nested_loop () =
     (users_nested_loop_join_orders predicate)
     (translate_users_join_orders predicate)
 
-let test_an_key_lookup_join_is_still_preferred () =
+let test_a_lookup_join_is_still_preferred () =
   Alcotest.(check physical_testable)
-    "a key lookup join probing users"
-    (key_lookup_join ~inner_table_name:"users"
+    "a lookup join probing users"
+    (lookup_join ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
@@ -282,7 +282,7 @@ let () =
             test_an_equality_inside_an_or_is_not_the_key;
           Alcotest.test_case "a condition with no equality stays a nested loop"
             `Quick test_a_condition_with_no_equality_stays_a_nested_loop;
-          Alcotest.test_case "a key lookup join is still preferred" `Quick
-            test_an_key_lookup_join_is_still_preferred;
+          Alcotest.test_case "a lookup join is still preferred" `Quick
+            test_a_lookup_join_is_still_preferred;
         ] );
     ]

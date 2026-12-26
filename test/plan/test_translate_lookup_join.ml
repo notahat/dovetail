@@ -1,19 +1,19 @@
-(** Tests for [Translate]'s [Key_lookup_join] rewrite.
+(** Tests for [Translate]'s [Lookup_join] rewrite.
 
     The rewrite widens the existing
     [Restrict (Cross_product (left, right), predicate)] arm: when one side is a
     [Scan], possibly under a [Requalify] and then a [Restrict], whose catalog
     kind has a single-attribute key, and the predicate contains a cross-side
-    equality naming that key attribute, translate emits a [Key_lookup_join]
+    equality naming that key attribute, translate emits a [Lookup_join]
     streaming the other side. The key can be named bare or qualified, and a
     renamed side's key has its new qualifier. The side's own [Restrict] becomes
     the inner predicate, unless it holds a subquery that runs once per row or
     can become a [Key_lookup], which rule the side out. The join's predicate is
     flattened into a conjunct list; a key-equality conjunct is folded into the
-    key lookup join, and any remaining conjuncts become a wrapping [Filter].
-    Every other shape (no matching key, any other side, no key-equality
-    conjunct) falls through to {!Physical.Hash_join} when there's an equality
-    between the sides, as [test_translate_hash_join] covers, and to
+    lookup join, and any remaining conjuncts become a wrapping [Filter]. Every
+    other shape (no matching key, any other side, no key-equality conjunct)
+    falls through to {!Physical.Hash_join} when there's an equality between the
+    sides, as [test_translate_hash_join] covers, and to
     {!Physical.Nested_loop_join} otherwise.
 
     Each test builds its own in-test catalog so the unit tests don't need a live
@@ -121,15 +121,15 @@ let test_canonical_users_id_equals_orders_user_id_folds () =
       users_join_orders_on_key_equality
   in
   Alcotest.(check physical_testable)
-    "Restrict(Cross_product, users.id = orders.user_id) -> Key_lookup_join \
+    "Restrict(Cross_product, users.id = orders.user_id) -> Lookup_join \
      streaming orders, probing users"
-    (key_lookup_join ~inner_table_name:"users"
+    (lookup_join ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
     physical
 
-let test_mirrored_equality_folds_to_the_same_key_lookup_join () =
+let test_mirrored_equality_folds_to_the_same_lookup_join () =
   (* [orders.user_id = users.id] is the same equality with sides
      swapped; the rewrite must recognise both orientations. *)
   let predicate =
@@ -156,8 +156,8 @@ let test_mirrored_equality_folds_to_the_same_key_lookup_join () =
       logical
   in
   Alcotest.(check physical_testable)
-    "mirrored key equality produces the same key lookup join"
-    (key_lookup_join ~inner_table_name:"users"
+    "mirrored key equality produces the same lookup join"
+    (lookup_join ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
@@ -189,7 +189,7 @@ let test_syntactic_flip_picks_users_as_inner_with_right_position () =
   in
   Alcotest.(check physical_testable)
     "users on the right -> inner_position = Right"
-    (key_lookup_join ~inner_table_name:"users"
+    (lookup_join ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Right
        (Full_scan { table_name = "orders" }))
@@ -226,7 +226,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
   in
   Alcotest.(check physical_testable)
     "both qualify -> right (admins) is the inner"
-    (key_lookup_join ~inner_table_name:"admins"
+    (lookup_join ~inner_table_name:"admins"
        ~key:[ ("id", users_id_attribute) ]
        ~inner_position:`Right
        (Full_scan { table_name = "users" }))
@@ -235,7 +235,7 @@ let test_both_sides_qualify_tiebreaker_picks_right_as_inner () =
 let test_inner_candidate_wrapped_in_project_falls_back () =
   (* The inner has to be a table the join can look rows up in, with at
      most a restrict over it. If a side is wrapped in [Project], the
-     key-lookup-join rewrite doesn't apply, and the equality makes a hash join. *)
+     lookup-join rewrite doesn't apply, and the equality makes a hash join. *)
   let logical : Logical.t =
     Restrict
       {
@@ -281,7 +281,7 @@ let test_inner_candidate_wrapped_in_project_falls_back () =
 
 let test_equality_on_non_key_attributes_falls_back () =
   (* [users.name = orders.description]: neither attribute is a key, so the
-     key-lookup-join rewrite doesn't apply. The equality makes a hash join. *)
+     lookup-join rewrite doesn't apply. The equality makes a hash join. *)
   let users_name =
     qualified_row_attribute_reference ~qualifier:"users" ~name:"name"
   in
@@ -408,7 +408,7 @@ let test_multiple_key_equalities_prefer_the_right_side_as_the_inner () =
     (Physical.Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"admins"
+           lookup_join ~inner_table_name:"admins"
              ~key:
                [
                  ( "id",
@@ -465,7 +465,7 @@ let test_nested_and_tree_flattens_before_partitioning () =
     (Physical.Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"users"
+           lookup_join ~inner_table_name:"users"
              ~key:[ ("id", orders_user_id_attribute) ]
              ~inner_position:`Left
              (Full_scan { table_name = "orders" });
@@ -507,7 +507,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
     (Physical.Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"users"
+           lookup_join ~inner_table_name:"users"
              ~key:[ ("id", orders_user_id_attribute) ]
              ~inner_position:`Left
              (Full_scan { table_name = "orders" });
@@ -517,7 +517,7 @@ let test_reversed_conjunct_order_folds_to_the_same_plan () =
 
 let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
   (* [users.id = orders.user_id and active]: the key-equality conjunct
-     folds into the Key_lookup_join; the [active] conjunct stays
+     folds into the Lookup_join; the [active] conjunct stays
      in a wrapping Filter. (The bare [active] reference is resolved
      against the join's combined row kind at eval time, the same way the
      pre-fold Nested_loop_join would have resolved it.) *)
@@ -545,11 +545,11 @@ let test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter () =
       logical
   in
   Alcotest.(check physical_testable)
-    "key-eq + residual -> Filter(residual, Key_lookup_join(...))"
+    "key-eq + residual -> Filter(residual, Lookup_join(...))"
     (Physical.Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"users"
+           lookup_join ~inner_table_name:"users"
              ~key:[ ("id", orders_user_id_attribute) ]
              ~inner_position:`Left
              (Full_scan { table_name = "orders" });
@@ -762,7 +762,7 @@ let test_a_later_conjunct_folds_past_an_equality_within_the_inner_side () =
     (Physical.Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"users"
+           lookup_join ~inner_table_name:"users"
              ~key:[ ("id", orders_user_id_attribute) ]
              ~inner_position:`Left
              (Full_scan { table_name = "orders" });
@@ -812,7 +812,7 @@ let test_a_filtered_table_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the restrict becomes the inner predicate"
-    (key_lookup_join ~inner_predicate:active ~inner_table_name:"users"
+    (lookup_join ~inner_predicate:active ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
@@ -828,7 +828,7 @@ let test_both_sides_can_be_filtered () =
   in
   Alcotest.(check physical_testable)
     "the outer's restrict stays a Filter"
-    (key_lookup_join ~inner_predicate:active ~inner_table_name:"users"
+    (lookup_join ~inner_predicate:active ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Right
        (Filter
@@ -849,7 +849,7 @@ let test_an_unfiltered_inner_is_preferred () =
   in
   Alcotest.(check physical_testable)
     "users is the inner, though admins is on the right"
-    (key_lookup_join ~inner_table_name:"users"
+    (lookup_join ~inner_table_name:"users"
        ~key:[ ("id", admins_id_attribute) ]
        ~inner_position:`Left
        (Filter
@@ -888,7 +888,7 @@ let test_an_unfiltered_inner_is_preferred_in_a_later_conjunct () =
     (Filter
        {
          input =
-           key_lookup_join ~inner_table_name:"users"
+           lookup_join ~inner_table_name:"users"
              ~key:[ ("id", admins_level_attribute) ]
              ~inner_position:`Left
              (Filter
@@ -956,7 +956,7 @@ let test_a_side_filtered_by_a_subquery_that_runs_once_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the subquery becomes part of the inner predicate"
-    (key_lookup_join
+    (lookup_join
        ~inner_predicate:
          (Exists { plan = Full_scan { table_name = "orders" }; runs = Once })
        ~inner_table_name:"users"
@@ -1051,7 +1051,7 @@ let test_a_renamed_table_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the new name becomes the inner qualifier"
-    (key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
+    (lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
        (Full_scan { table_name = "orders" }))
@@ -1070,7 +1070,7 @@ let test_a_renamed_and_filtered_table_can_be_the_inner () =
   in
   Alcotest.(check physical_testable)
     "the join has both a qualifier and a predicate"
-    (key_lookup_join ~inner_qualifier:"u" ~inner_predicate:u_active
+    (lookup_join ~inner_qualifier:"u" ~inner_predicate:u_active
        ~inner_table_name:"users"
        ~key:[ ("id", orders_user_id_attribute) ]
        ~inner_position:`Left
@@ -1089,7 +1089,7 @@ let test_a_self_join_uses_the_renamed_side () =
   in
   Alcotest.(check physical_testable)
     "users streams, and u is looked up"
-    (key_lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
+    (lookup_join ~inner_qualifier:"u" ~inner_table_name:"users"
        ~key:[ ("id", users_id_attribute) ]
        ~inner_position:`Right
        (Full_scan { table_name = "users" }))
@@ -1185,8 +1185,7 @@ let check_looks_countries_up ?inner_qualifier ?inner_predicate ~inner_position
     description left right =
   Alcotest.(check physical_testable)
     description
-    (key_lookup_join ?inner_qualifier ?inner_predicate
-       ~inner_table_name:"countries"
+    (lookup_join ?inner_qualifier ?inner_predicate ~inner_table_name:"countries"
        ~key:[ ("code", row_attribute_reference "country") ]
        ~inner_position
        (Full_scan { table_name = "cities" }))
@@ -1210,7 +1209,7 @@ let test_a_bare_name_can_be_the_key_of_a_filtered_table () =
     (restrict (expression_attribute_reference "large") countries)
 
 let () =
-  Alcotest.run "translate_key_lookup_join"
+  Alcotest.run "translate_lookup_join"
     [
       ( "bare key",
         [
@@ -1273,7 +1272,7 @@ let () =
           Alcotest.test_case
             "mirrored equality (orders.user_id = users.id) folds to the same \
              plan"
-            `Quick test_mirrored_equality_folds_to_the_same_key_lookup_join;
+            `Quick test_mirrored_equality_folds_to_the_same_lookup_join;
           Alcotest.test_case
             "syntactic flip (orders on left, users on right) yields \
              inner_position = Right"
@@ -1283,7 +1282,7 @@ let () =
             test_both_sides_qualify_tiebreaker_picks_right_as_inner;
           Alcotest.test_case
             "key-eq + residual conjunct folds into Filter(residual, \
-             Key_lookup_join)"
+             Lookup_join)"
             `Quick
             test_key_equality_with_residual_conjunct_folds_and_wraps_in_filter;
           Alcotest.test_case

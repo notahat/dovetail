@@ -41,5 +41,5 @@ val of_plan : find_table:(string -> Table_summary.t option) -> Physical.t -> t
     Raises [Invalid_argument] if [find_table] doesn't know a table that [plan]
     reads.
 
-    Pre: [plan] gives a relation or a row. A [Key_lookup_join] in it that uses
-    only the start of a key is one that {!Join_choice} would make. *)
+    Pre: [plan] gives a relation or a row. A [Lookup_join] in it that uses only
+    the start of a key is one that {!Join_choice} would make. *)

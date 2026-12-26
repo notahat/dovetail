@@ -84,7 +84,7 @@ let test_finds_nothing_for_an_unknown_key () =
 let test_joins_on_the_key () =
   List.iter
     (fun query ->
-      check_plan query ~operator:"Key_lookup_join(inner=authors";
+      check_plan query ~operator:"Lookup_join(inner=authors";
       check_query query ~result:"{title, name}[\n  (\"Mort\", \"Terry\")\n]")
     [
       "books | join authors, on: author_id = authors.id | project title, name";

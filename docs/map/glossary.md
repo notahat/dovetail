@@ -15,7 +15,7 @@ the wrong stage's name finds nothing.
 | Selection (keep matching rows, σ) | SQL `WHERE` / RA `restrict` or `where` | `Restrict` | `Filter` |
 | Projection (keep some attributes, π) | SQL `SELECT` list / RA `project` or `select` | `Project` | `Project` |
 | Base-table read | a table name | `Scan` | `Full_scan`, `Key_range_scan`, `Key_lookup` *or* `Index_scan` |
-| Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Key_lookup_join` / `Hash_join` |
+| Join | RA `join`, or SQL `JOIN … ON` or `FROM a, b WHERE …` | *(none — `Restrict(Cross_product …)`)* | `Nested_loop_join` / `Lookup_join` / `Hash_join` |
 
 - **RA `select` is projection, not selection.** Textbook relational algebra
   calls σ "selection", but RA's `select` is an alias for `project`, borrowed
@@ -96,7 +96,7 @@ the wrong stage's name finds nothing.
   everyday use, any query is an expression, including `users`, which gives a
   relation. User errors call the scalar rung "a scalar", never
   "an expression".
-- **outer** — in `Key_lookup_join`, the *outer* side is the one it streams
+- **outer** — in `Lookup_join`, the *outer* side is the one it streams
   (`outer`); for each outer row it *probes* the inner
   table, looking up the rows with that key, or that start of a key. An *outer reference*
   (`Outer_references`) is a name in a subquery that refers to an enclosing
@@ -162,7 +162,7 @@ the wrong stage's name finds nothing.
   structure for finding rows. Storage keeps rows in key order, which is how
   the key is carried out, not an index. `Key_lookup` reads the one row with a
   given key, `Key_range_scan` reads the rows in a range of the key, and
-  `Key_lookup_join` probes its inner table by key, or the start of the key, once
+  `Lookup_join` probes its inner table by key, or the start of the key, once
   per outer row.
   None of them uses an index. RA's `index` makes one, and `Index_scan` reads
   the rows with one value through it.
@@ -180,12 +180,12 @@ the wrong stage's name finds nothing.
   `error_prefix` is different: a whole composed prefix such as
   `insert: into "orders"`.
 - **Build side vs outer.** A `Hash_join`'s *build side* is the one it holds in
-  memory, and it streams the other. A `Key_lookup_join`'s *outer* is the side it
+  memory, and it streams the other. A `Lookup_join`'s *outer* is the side it
   streams, and it holds neither, apart from one outer row's matches.
 - **Join attribute vs key.** A `Hash_join` matches rows on one attribute from
   each side, its join attributes (`left_join_reference`,
   `right_join_reference`), which need not be either side's key. A
-  `Key_lookup_join` does use a key: the inner table's.
+  `Lookup_join` does use a key: the inner table's.
 - **Qualified vs unqualified.** An `attribute_reference` is qualified
   (`users.id`) or bare (`id`); the `qualifier : string option` lives on
   `Row.attribute` and `Row.attribute_reference`. `Requalify` (operator) /

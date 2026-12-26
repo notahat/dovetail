@@ -110,9 +110,9 @@ let test_a_hash_join_reads_both_sides () =
        })
     ~rows_read:100_010. ~rows_given:100_000.
 
-let test_a_key_lookup_join_looks_up_each_outer_row () =
+let test_a_lookup_join_looks_up_each_outer_row () =
   check_estimate
-    (Key_lookup_join
+    (Lookup_join
        {
          outer = scan "small";
          inner_table_name = "large";
@@ -128,7 +128,7 @@ let qualified qualifier name : Row.attribute_reference =
 
 (* Look up the items of each row of [outer] by [key]. *)
 let find_items ~outer key : Physical.t =
-  Key_lookup_join
+  Lookup_join
     {
       outer;
       inner_table_name = "items";
@@ -158,7 +158,7 @@ let test_a_renamed_order_has_the_average_number_of_items () =
    before any items: 10, and then a lookup for each. *)
 let test_a_joined_order_has_the_average_number_of_items () =
   let small_with_orders : Physical.t =
-    Key_lookup_join
+    Lookup_join
       {
         outer = scan "small";
         inner_table_name = "orders";
@@ -210,8 +210,8 @@ let () =
             test_an_index_reads_a_third_of_the_table;
           Alcotest.test_case "a hash join reads both sides" `Quick
             test_a_hash_join_reads_both_sides;
-          Alcotest.test_case "a key lookup join looks up each outer row" `Quick
-            test_a_key_lookup_join_looks_up_each_outer_row;
+          Alcotest.test_case "a lookup join looks up each outer row" `Quick
+            test_a_lookup_join_looks_up_each_outer_row;
           Alcotest.test_case "an order has the average number of items" `Quick
             test_an_order_has_the_average_number_of_items;
           Alcotest.test_case "a renamed order has the average number of items"

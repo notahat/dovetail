@@ -154,7 +154,7 @@ let test_joins_on_the_whole_key () =
   check_loans
     "{book, member}[(1, 2), (2, 2)] | join loans, on: book = book_id and \
      member = member_id | project book, member, due"
-    ~operator:"Key_lookup_join(inner=loans, book_id=book, member_id=member, "
+    ~operator:"Lookup_join(inner=loans, book_id=book, member_id=member, "
     ~result:"{book, member, due}[\n  (1, 2, \"June\")\n]"
 
 (* Join readings, whose key is [site, sensor, day], to a table of sites. *)
@@ -172,22 +172,21 @@ let test_a_join_stops_at_a_gap_in_the_key () =
   check_readings
     "sites | restrict id = 1 | join (readings as r), on: id = r.site and \
      sites.day = r.day | project value"
-    ~operator:"Key_lookup_join(inner=readings, site=id, "
+    ~operator:"Lookup_join(inner=readings, site=id, "
     ~result:"{value}[\n  (10),\n  (30)\n]"
 
 let test_a_join_checks_a_second_equality_for_a_key_attribute () =
   check_readings
     "sites | restrict id = 1 | join (readings as r), on: id = r.site and \
      sites.sensor = r.site | project value"
-    ~operator:"Key_lookup_join(inner=readings, site=id, "
-    ~result:"{value: int64}[]"
+    ~operator:"Lookup_join(inner=readings, site=id, " ~result:"{value: int64}[]"
 
 let test_a_renamed_table_on_the_left_is_looked_up () =
   check_readings
     "(readings as r) | join sites, on: id = r.site and sites.sensor = r.sensor \
      and id = 1 | project value, id"
     ~operator:
-      "Key_lookup_join(inner=readings, site=id, sensor=sites.sensor, \
+      "Lookup_join(inner=readings, site=id, sensor=sites.sensor, \
        inner_position=Left, inner_qualifier=r"
     ~result:"{value, id}[\n  (10, 1),\n  (20, 1)\n]"
 

@@ -7,8 +7,8 @@
     worth executing as something other than the literal translation: an equality
     on a key becomes [Key_lookup], limits on a key become [Key_range_scan], an
     equality on an indexed attribute becomes [Index_scan], and a restrict over a
-    cross product becomes a join: a [Key_lookup_join] or a [Hash_join] when it
-    has an equality between an attribute of each side, and a [Nested_loop_join]
+    cross product becomes a join: a [Lookup_join] or a [Hash_join] when it has
+    an equality between an attribute of each side, and a [Nested_loop_join]
     otherwise.
 
     {!Access_path} holds the rules for reading a table by its key or an index,

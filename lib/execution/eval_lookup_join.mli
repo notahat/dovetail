@@ -1,4 +1,4 @@
-(** The physical [Key_lookup_join] operator.
+(** The physical [Lookup_join] operator.
 
     Streams the outer sub-plan, and for each outer row looks up the rows of the
     inner table that match it, by the inner's key or the start of it. An
@@ -42,7 +42,7 @@ val evaluate :
     whether or not the predicate keeps what it finds. One outer row's matches
     are all read before the first of them is joined.
 
-    Pre: [key] is as {!Plan.Physical.Key_lookup_join} describes, and each outer
+    Pre: [key] is as {!Plan.Physical.Lookup_join} describes, and each outer
     reference in it names exactly one attribute of [outer]'s rows, as
     {!Plan.Join_choice} and {!Plan.Typecheck} guarantee. A reference that
     doesn't fails with [assert false]. *)

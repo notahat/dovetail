@@ -21,8 +21,8 @@ let rec references_in_plan ~find_table (plan : Physical.t) =
       @ references_in_expression ~find_table
           ~row_kind:(lazy (Physical.relation_kind_of ~find_table plan).row_kind)
           predicate
-  | Key_lookup_join
-      { outer; inner_table_name; inner_qualifier; inner_predicate; _ } ->
+  | Lookup_join { outer; inner_table_name; inner_qualifier; inner_predicate; _ }
+    ->
       let inner_references =
         match inner_predicate with
         | None -> []

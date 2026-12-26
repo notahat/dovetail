@@ -63,7 +63,7 @@ let rec restrict ~schema ~predicate ~written_as (input : Logical.t) : Logical.t
           Logical.Project { input; entries; written_as = project_written_as })
         input
   (* Below the [as], the restrict would stop [Translate] using the table as an
-     key lookup join's inner. It can use a key lookup either way. *)
+     lookup join's inner. It can use a key lookup either way. *)
   | Restrict { input = Requalify { input = Scan _; _ }; _ } as restricted ->
       restricted
   | Restrict { input = Requalify { input; qualifier }; predicate; written_as }

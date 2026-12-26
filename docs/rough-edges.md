@@ -86,7 +86,7 @@ it says otherwise. Remove an entry when it's fixed.
   (drop users)`, may or may not list the table, depending on which runs first.
   Typecheck rejects the same problem for reads of a table the query changes.
 - A table with a restrict below its `as`, such as `(users | restrict
-  active) as u`, can't be a key lookup join's inner, because the restrict
+  active) as u`, can't be a lookup join's inner, because the restrict
   uses the old names and the join would need to check it before applying
   the new qualifier. With the restrict above the `as`, it can.
 - A join can't feed `create`: the bare names repeat, which a `rename` or
@@ -101,7 +101,7 @@ it says otherwise. Remove an entry when it's fixed.
   every pair of rows: 8,000 rows take 0.75 seconds, and twice as many take four
   times as long. Without a key, 100,000 rows take half a second.
 - Whether a failing `only` is reached can depend on how a join runs. With `only`
-  in a filter on one side, a key lookup join runs it only once there's a row to
+  in a filter on one side, a lookup join runs it only once there's a row to
   look up, but a hash join always does. So the same query can give no rows with
   one, and "expected one row, got 0" with the other.
 - An index can decide whether a failing `only` is reached too. In

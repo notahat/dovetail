@@ -19,7 +19,7 @@ type t =
       right_join_reference : Row.attribute_reference;
       build_side : [ `Left | `Right ];
     }
-  | Key_lookup_join of {
+  | Lookup_join of {
       outer : t;
       inner_table_name : string;
       inner_qualifier : string option;
@@ -102,7 +102,7 @@ let rec format_at formatter indent plan =
         (describe_side build_side);
       format_at formatter (indent + 1) left;
       format_at formatter (indent + 1) right
-  | Key_lookup_join
+  | Lookup_join
       {
         outer;
         inner_table_name;
@@ -122,7 +122,7 @@ let rec format_at formatter indent plan =
           predicate
       in
       Format.fprintf formatter
-        "%sKey_lookup_join(inner=%s, %s, inner_position=%s%a%a)@\n" prefix
+        "%sLookup_join(inner=%s, %s, inner_position=%s%a%a)@\n" prefix
         inner_table_name
         (String.concat ", " (List.map describe_key_attribute key))
         (describe_side inner_position)
@@ -253,8 +253,8 @@ let rec relation_kind_of ~find_table (plan : t) : Relation.kind =
   | Index_scan { table_name; _ }
   | Insert { table_name; source = _ } ->
       lookup_table_kind ~find_table table_name
-  | Key_lookup_join
-      { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
+  | Lookup_join { outer; inner_table_name; inner_qualifier; inner_position; _ }
+    -> (
       let outer_row_kind = (relation_kind_of ~find_table outer).row_kind in
       let inner_row_kind =
         inner_row_kind ~find_table ~inner_table_name ~inner_qualifier
@@ -302,7 +302,7 @@ let rec row_kind_of (plan : t) : Row.kind option =
                 (Printf.sprintf "Physical.term_kind_of: requalify: %s" detail))
         (row_kind_of input)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _
-  | Expression _ | Filter _ | Full_scan _ | Hash_join _ | Key_lookup_join _
+  | Expression _ | Filter _ | Full_scan _ | Hash_join _ | Lookup_join _
   | Key_range_scan _ | Key_lookup _ | Index_scan _ | Insert _
   | Nested_loop_join _ | Project _ | Relation_literal _
   | Relation_type_literal _ | Row_type_literal _ | Tables | Type_of _ ->
@@ -335,8 +335,8 @@ let rec term_kind_of ~find_table (plan : t) : Term.kind =
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _ | Filter _
-  | Full_scan _ | Hash_join _ | Index_scan _ | Key_lookup_join _
-  | Key_range_scan _ | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
+  | Full_scan _ | Hash_join _ | Index_scan _ | Lookup_join _ | Key_range_scan _
+  | Key_lookup _ | Insert _ | Nested_loop_join _ | Project _
   | Relation_literal _ | Row_literal _ | Tables | Requalify _ -> (
       match row_kind_of plan with
       | Some row_kind -> Row row_kind
