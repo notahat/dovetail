@@ -53,8 +53,9 @@ but can't see it or undo it.
 4. **Generated `int64` attributes.** `generate:` on an `int64` gives each new row
    the next number, which is easier to read and type than a UUID.
 5. **Choosing between indexes.** `Access_path` has a fixed preference: the whole
-   key, then any limit on the start of the key, then the first equality on an
-   index. So `id > 5 and customer_id = 7` doesn't use an index on `customer_id`.
+   key, then any limit on the start of the key, then an equality on an index,
+   the one made first. So `id > 5 and customer_id = 7` doesn't use an index on
+   `customer_id`.
    Statistics would let it pick the index that finds the fewest rows, and pass
    over one that finds more than about a third of the table.
 6. **Several keys.** A second `key {...}`, enforced by an internal index.

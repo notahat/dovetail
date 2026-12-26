@@ -82,6 +82,12 @@ it now serves every index.
 `Translate` makes it earlier than the others, and joins rely on that. I'd look at it again
 once the rest is done.
 
+I did in step 8, and it should stay. "At most one row" matters to the estimate, to the
+counts of work, and to joins, which look up that row first. As its own operator, each
+handles it as an ordinary case. As an index scan, each would have to ask
+`Index.finds_one_row` instead. The name also tells whoever reads a plan that it reads one
+row.
+
 ## What the user sees
 
 Nothing in results, errors or syntax. Two lines of a plan change, to match how
@@ -151,4 +157,33 @@ after step 2. The work must be exactly the same for every query.
 8. **Check what's left:** count the places that ask which kind an index is, against the
    list above, and bring the map and READMEs up to date.
 
+## What's left
+
+Outside `Index`, these are the places that ask how an index differs, against the list
+above:
+
+1. **Where the entries are,** `Index.holds_rows`: reading the rows (`Table`), counting the
+   work (`Table_access`) and estimating it (`Row_estimate`).
+2. **One row or many,** `Index.finds_one_row`: making a `Key_lookup` (`Access_path`),
+   allowing a join to look rows up (`Join_choice`), estimating a lookup (`Row_estimate`)
+   and running one (`Table_access`).
+3. **Limits,** `Index.can_find_limits`: matching a restrict (`Access_path`).
+4. **The key first,** `is_for_key`: choosing a join's lookup (`Join_choice`). For a scan,
+   the order of `Table_declaration.indexes` is enough.
+5. **Repeated outer rows,** `is_for_key`: matching a join (`Join_choice`).
+
+One more that the list left out: `Physical` asks `is_for_key` to print `key` or `index`.
+
+So bet 1 half held. Apart from printing, nothing needs to ask about more than the five
+differences. But the first two are asked in three and four places, and the bet said
+several places would mean it was wrong. I think they're fine: each place does something
+different with the answer, and none repeats another's logic.
+
 ## Notes for the retrospective
+
+- Printing which index a plan uses is a sixth place to ask, though the sketch showed the
+  output that needs it.
+- Step 5's report said joins through an index were 5% slower. Timings after step 7 didn't
+  show it, but they varied by more than that. So either step 7's changes made up for it,
+  or it was noise.
+- Step 5 left `Work_counts`'s comment describing the old scans. Step 8 found it.

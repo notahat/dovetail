@@ -19,11 +19,13 @@ type t = private {
   mutable rows_scanned : int;
       (** Rows read from a table's cursor, counted as they are read. *)
   mutable key_lookups : int;
-      (** Lookups by key, whether or not they find a row. A lookup by the start
-          of a key is one lookup, and each row it finds is also a row scanned.
-          An index scan looks up each row it finds, so it counts one lookup for
-          each. A join that looks rows up through an index does too, and counts
-          one more for each search of the index. *)
+      (** Lookups by key, whether or not they find a row. A join that looks rows
+          up adds one for each search of an index.
+
+          A row found through an index adds one too, if the index doesn't hold
+          the rows, because the row is then looked up by its key. If the index
+          does hold them, the row counts as scanned instead. But a search for a
+          whole key is one lookup in all, with nothing more for the row. *)
   mutable row_pairs : int;
       (** Pairs of rows a join or cross product considers, whether or not the
           join keeps them. A nested loop join considers every pair. A hash join

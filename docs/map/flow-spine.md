@@ -90,9 +90,9 @@ into user text.
 the shapes `Translate` recognises. `--show-logical` prints the plan from before
 typecheck, so it doesn't show this. Then `Plan.Translate`
 (`lib/plan/translate.mli`) chooses *how*: most operators map one-for-one, and a
-few rewrites turn a restrict on a table's key into a key lookup or an index
-scan, a restrict on an indexed attribute into an index scan, and a restrict over
-a cross product into a join, which can look rows up by key or through an index.
+few rewrites turn a restrict on a table's whole key into a key lookup, one on the
+start of a key or an indexed attribute into an index scan, and one over a cross
+product into a join, which can look rows up through any index.
 Those rewrites are in `Plan.Access_path` and `Plan.Join_choice`, and each
 module's `.mli` gives their conditions. `Join_choice` picks between joins with
 `Plan.Row_estimate`'s guesses.
@@ -131,8 +131,7 @@ subquery.
 - **Storage access** goes through `Storage.Table`
   (`lib/storage/table.mli`): `find`, then `with_rows` (cursor → decoded row
   stream), `with_rows_in_range` (the same for some of the rows, found through an
-  index) or `lookup`
-  (by key) to read, and `create` and `insert` to write.
+  index) or `lookup` (by key) to read, and `create` and `insert` to write.
   `Table_access` wraps the last two for the operators, and it and
   `Eval_full_scan` add to the query's `Work_counts.t`. Writes go through
   `Row_writer.write_source_rows_into_table`, which reorders each source row into
