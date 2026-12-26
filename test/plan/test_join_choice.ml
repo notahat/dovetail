@@ -283,6 +283,26 @@ let test_the_start_of_a_key_is_used_before_an_index () =
   check_choice ~is_in_subquery:true ~left ~right predicate
     "look up in indexed_items"
 
+(* Each row of [medium] is in the left side once for every row of [large] that
+   matches it, so an index would find the same rows of [indexed] each time. *)
+let test_an_index_is_not_used_from_a_repeated_key () =
+  let left : Physical.t =
+    Lookup_join
+      {
+        outer = filtered "large" "large_id";
+        inner_table_name = "medium";
+        inner_qualifier = None;
+        inner_predicate = None;
+        lookup = By_key [ ("id", { qualifier = Some "large"; name = "other" }) ];
+        inner_position = `Right;
+      }
+  in
+  let right = scan "indexed" in
+  let equality = equate ("medium", "id") ("indexed", "other") in
+  check_choice ~left ~right equality "hash join, building left";
+  check_choice ~is_in_subquery:true ~left ~right equality
+    "hash join, building left"
+
 (* A filter that no index helps with still leaves the table to read in full. *)
 let test_an_index_is_used_in_a_side_with_another_filter () =
   let right : Physical.t =
@@ -396,6 +416,8 @@ let () =
             test_a_whole_key_is_used_before_an_index;
           Alcotest.test_case "the start of a key is used first" `Quick
             test_the_start_of_a_key_is_used_before_an_index;
+          Alcotest.test_case "one is not used from a repeated key" `Quick
+            test_an_index_is_not_used_from_a_repeated_key;
           Alcotest.test_case "one is not used in a side that can be narrowed"
             `Quick test_an_index_is_not_used_in_a_side_that_can_be_narrowed;
           Alcotest.test_case "one is used in a side with another filter" `Quick

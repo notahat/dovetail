@@ -23,12 +23,15 @@
     the whole key of another table, as in [orders.id = items.order_id]. Each
     item then matches at most one order. Without that, many rows of the outer
     could look up the same rows again and again: with the key [tenant, seq] and
-    only one tenant, every lookup by [tenant] would read the whole table. With
-    it, finding every row of a table through an index takes about twice as long
-    as reading the table in full for a hash join.
+    only one tenant, every lookup by [tenant] would read the whole table. An
+    index needs more: no two rows of the outer can have the same value for that
+    key. Joining logins to users and then to orders wouldn't use an index to
+    find the orders, because each user is there once for every login.
 
-    So an index only ever replaces reading the inner in full, as it does in
-    {!Access_path}, and a wrong estimate costs little. The join doesn't look
+    So an index finds each row at most once, and it only ever replaces reading
+    the inner in full, as it does in {!Access_path}. A wrong estimate then costs
+    little: finding every row of a table through an index takes about twice as
+    long as reading the table in full for a hash join. The join doesn't look
     rows up in the inner through an index if it could look them up by key, or if
     the inner has a condition that lets {!Access_path} read only part of it.
     Either could take reading only a few rows, and the estimate can't tell, so
@@ -70,11 +73,12 @@ val choose :
     have a conjunct like it. If they aren't the whole key, the attributes
     they're equated with must be the whole key of a table, as {!Key_origin}
     finds it. A [Lookup_join] through an index is possible if a conjunct equates
-    the indexed attribute with the whole key of a table, one by key isn't
-    possible, and {!Access_path} wouldn't read only part of the side. The side
-    with the key or the index must be a [Full_scan], with at most a rename and
-    then a filter over it, and the filter can't have a subquery that runs
-    [Once_per_row]. A [Hash_join] is always possible.
+    the indexed attribute with a key of the other side's rows, as
+    {!Key_origin.is_key_of_rows} finds it, one by key isn't possible, and
+    {!Access_path} wouldn't read only part of the side. The side with the key or
+    the index must be a [Full_scan], with at most a rename and then a filter
+    over it, and the filter can't have a subquery that runs [Once_per_row]. A
+    [Hash_join] is always possible.
 
     Raises [Invalid_argument] if [predicate] has an equality between two
     attributes, and [find_table] doesn't know a table that one of the sides

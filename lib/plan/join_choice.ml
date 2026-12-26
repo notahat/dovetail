@@ -122,26 +122,28 @@ let rec match_start_of_key ~try_equality key_names conjuncts =
    overview explains. *)
 let find_lookups ~find_table ~try_equality ~outer
     { key_names; indexed_attributes; _ } conjuncts =
-  let is_whole_outer_key references =
-    Option.is_some (Key_origin.find_table_keyed_by ~find_table outer references)
-  in
   let key_lookup =
     let key, residual_conjuncts =
       match_start_of_key ~try_equality key_names conjuncts
     in
     let is_whole_inner_key = List.compare_lengths key key_names = 0 in
-    if key <> [] && (is_whole_inner_key || is_whole_outer_key (List.map snd key))
-    then Some (Physical.By_key key, residual_conjuncts)
+    let is_whole_outer_key =
+      Option.is_some
+        (Key_origin.find_table_keyed_by ~find_table outer (List.map snd key))
+    in
+    if key <> [] && (is_whole_inner_key || is_whole_outer_key) then
+      Some (Physical.By_key key, residual_conjuncts)
     else None
   in
   let find_index_lookup attribute_name =
-    let try_outer_key_equality conjunct =
+    let try_unrepeated_equality conjunct =
       let* outer_reference = try_equality attribute_name conjunct in
-      if is_whole_outer_key [ outer_reference ] then Some outer_reference
+      if Key_origin.is_key_of_rows ~find_table outer [ outer_reference ] then
+        Some outer_reference
       else None
     in
     let* outer_reference, residual_conjuncts =
-      Expression.find_first_conjunct try_outer_key_equality conjuncts
+      Expression.find_first_conjunct try_unrepeated_equality conjuncts
     in
     Some
       (Physical.By_index { attribute_name; outer_reference }, residual_conjuncts)

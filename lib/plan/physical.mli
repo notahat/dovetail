@@ -318,8 +318,9 @@ val format : Format.formatter -> t -> unit
     [Key_lookup(table_name, name=VALUE)], [Index_scan(table_name, name=VALUE)],
     [Nested_loop_join(predicate)],
     [Hash_join(left_join=..., right_join=..., build_side=...)],
-    [Lookup_join(inner=..., name=ATTRIBUTE, inner_position=...)], with
-    [inner_qualifier=...] and [inner_predicate=...] added when they're set,
+    [Lookup_join(inner=..., key name=ATTRIBUTE, inner_position=...)], or with
+    [index] in place of [key], and with [inner_qualifier=...] and
+    [inner_predicate=...] added when they're set,
     [Relation_literal(attributes=..., rows=N)], [Insert(table_name)]). Operators
     with no parameters, such as [Cross_product], [Tables] and [Type_of], render
     bare. Each subquery in an operator's expressions follows the operator's

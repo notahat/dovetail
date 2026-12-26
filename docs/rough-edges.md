@@ -104,6 +104,12 @@ it says otherwise. Remove an entry when it's fixed.
   in a filter on one side, a lookup join runs it only once there's a row to
   look up, but a hash join always does. So the same query can give no rows with
   one, and "expected one row, got 0" with the other.
+- A lookup join by the start of a key can find the same rows again and again, if
+  the outer side repeats the key it looks up from. An example is logins joined to
+  users, and then to a table keyed by `{user_id, number}`: each user's rows are
+  read once for every login. Joins that use an index avoid this, with
+  `Key_origin.is_key_of_rows`. Using that here too would turn some good lookups
+  into hash joins, such as those from a cross product of two single rows.
 - An index can decide whether a failing `only` is reached too. In
   `orders | restrict only(settings | project code) = 1 and customer_id = 5000`,
   an index on `customer_id` that finds no orders means the `only` never runs. A

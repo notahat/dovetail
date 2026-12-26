@@ -41,13 +41,17 @@ With 100 users the worst was 2.2 times as long as the hash join, and with 100,00
 key: only from the whole key of another table. So `users.id = orders.user_id` can,
 because `users.id` is a key, and each order then belongs to at most one user.
 
-That's what keeps a wrong choice cheap. Unless the outer side repeats its users, no order
-is found twice, so the worst case is finding every order once, at about twice the time of
-a hash join. Without the rule, many rows could look up the same orders again and again.
+That's what keeps a wrong choice cheap. No order is found twice, so the worst
+case is finding every order once, at about twice the time of a hash join. Without the
+rule, many rows could look up the same orders again and again.
+
+**Only if the outer side doesn't repeat its key.** The review added this, as finding 2
+below says. Logins joined to users have each user many times, so they can't use an index
+to find the users' orders.
 
 **Only in a table that would otherwise be read in full.** If a condition on `orders` lets
 its key or an index narrow it, the join doesn't use an index on `orders`. This was added
-in step 7. The paragraph above compares with a hash join that reads all of `orders`, but
+in step 7. The worst case above is against a hash join that reads all of `orders`, but
 `orders | restrict batch = 77` could be reading 10 rows through another index. The planner
 can't tell, and replacing that took one query from 20 reads to 109,000. It's the rule
 scans already have: an index only ever replaces a full scan.
@@ -181,8 +185,10 @@ Each has a proposed disposition, for Pete to confirm or change.
    slice. The strict rule would turn some good ones into hash joins: the join in finding 1
    would go from 13 reads to 20,002. *Rough edge.*
 7. **In a correlated `exists`, an index join can read more than a hash join did,** 5,710
-   reads against 1,604 in one random query on tiny tables. Not reproduced yet. *No change,*
-   unless it's still there after the fix for finding 2.
+   reads against 1,604 in one random query on tiny tables. *No change.* After the other
+   fixes, 1,500 random queries of this kind had 3 that read more than twice as much, 3.3
+   times at worst, and 377 that read less than half as much. An `exists` stops at the
+   first match, so which join is faster depends on which happens to meet one first.
 
 ## Notes for the retrospective
 

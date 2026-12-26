@@ -66,6 +66,89 @@ let test_half_a_key_from_each_of_two_copies_is_not_a_key () =
     [ reference "second" "order_id"; reference "second" "line" ]
     (Some "items")
 
+let check_is_key plan references expected =
+  Alcotest.(check bool)
+    "is a key" expected
+    (Key_origin.is_key_of_rows
+       ~find_table:(find_table_with_kind find_table_kind)
+       plan references)
+
+let customers = rename "customers" orders
+let customer_id = reference "customers" "id"
+let order_id = reference "orders" "id"
+
+(* Each order with its customer, matched on [customers.id]. *)
+let customers_with_orders : Physical.t =
+  Hash_join
+    {
+      left = customers;
+      right = orders;
+      left_join_reference = customer_id;
+      right_join_reference = reference "orders" "customer_id";
+      build_side = `Left;
+    }
+
+(* The rows of [inner_table_name] that [lookup] finds for each row of [outer]. *)
+let look_up ?inner_qualifier ~outer inner_table_name lookup : Physical.t =
+  Lookup_join
+    {
+      outer;
+      inner_table_name;
+      inner_qualifier;
+      inner_predicate = None;
+      lookup;
+      inner_position = `Right;
+    }
+
+let test_a_table's_key_is_a_key_of_its_rows () =
+  check_is_key orders [ order_id ] true;
+  check_is_key customers [ customer_id ] true;
+  check_is_key orders [ reference "orders" "customer_id" ] false
+
+let test_a_hash_join_repeats_the_side_matched_on_a_key () =
+  check_is_key customers_with_orders [ order_id ] true;
+  check_is_key customers_with_orders [ customer_id ] false
+
+let test_a_lookup_by_a_whole_key_does_not_repeat_the_outer () =
+  let plan =
+    look_up ~outer:orders ~inner_qualifier:"customers" "orders"
+      (By_key [ ("id", reference "orders" "customer_id") ])
+  in
+  check_is_key plan [ order_id ] true;
+  check_is_key plan [ customer_id ] false
+
+let test_a_lookup_by_the_start_of_a_key_repeats_the_outer () =
+  let plan =
+    look_up ~outer:orders "items" (By_key [ ("order_id", order_id) ])
+  in
+  check_is_key plan [ order_id ] false;
+  check_is_key plan
+    [ reference "items" "order_id"; reference "items" "line" ]
+    true
+
+let test_a_lookup_through_an_index_repeats_the_outer () =
+  let plan =
+    look_up ~outer:customers "orders"
+      (By_index
+         { attribute_name = "customer_id"; outer_reference = customer_id })
+  in
+  check_is_key plan [ customer_id ] false;
+  check_is_key plan [ order_id ] true
+
+(* The orders are repeated by the first join, though each item is found once for
+   each. *)
+let test_a_repeated_outer_repeats_what_it_finds () =
+  let items_of outer =
+    look_up ~outer "items" (By_key [ ("order_id", customer_id) ])
+  in
+  let item_key = [ reference "items" "order_id"; reference "items" "line" ] in
+  check_is_key (items_of customers) item_key true;
+  check_is_key (items_of customers_with_orders) item_key false
+
+let test_a_cross_product_repeats_both_sides () =
+  check_is_key (cross customers orders) [ customer_id ] false;
+  check_is_key (cross customers orders) [ order_id ] false
+
 let () =
   Alcotest.run "key_origin"
     [
@@ -83,5 +166,22 @@ let () =
             test_uses_the_new_name_of_a_renamed_table;
           Alcotest.test_case "half a key from each of two copies is not a key"
             `Quick test_half_a_key_from_each_of_two_copies_is_not_a_key;
+        ] );
+      ( "is_key_of_rows",
+        [
+          Alcotest.test_case "a table's key is a key of its rows" `Quick
+            test_a_table's_key_is_a_key_of_its_rows;
+          Alcotest.test_case "a hash join repeats the side matched on a key"
+            `Quick test_a_hash_join_repeats_the_side_matched_on_a_key;
+          Alcotest.test_case "a lookup by a whole key does not repeat the outer"
+            `Quick test_a_lookup_by_a_whole_key_does_not_repeat_the_outer;
+          Alcotest.test_case "a lookup by the start of a key repeats the outer"
+            `Quick test_a_lookup_by_the_start_of_a_key_repeats_the_outer;
+          Alcotest.test_case "a lookup through an index repeats the outer"
+            `Quick test_a_lookup_through_an_index_repeats_the_outer;
+          Alcotest.test_case "a repeated outer repeats what it finds" `Quick
+            test_a_repeated_outer_repeats_what_it_finds;
+          Alcotest.test_case "a cross product repeats both sides" `Quick
+            test_a_cross_product_repeats_both_sides;
         ] );
     ]

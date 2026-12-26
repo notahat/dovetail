@@ -17,8 +17,8 @@
       have far more than others.
 
     The first three lean towards the mistake that costs less. If a join wrongly
-    looks rows up, it takes up to about twice as long as a hash join. If it
-    wrongly reads a side in full, it can take any number of times as long as
+    looks rows up, it usually takes up to about twice as long as a hash join. If
+    it wrongly reads a side in full, it can take any number of times as long as
     looking up the few rows it needed. So the guesses are low for the rows a
     side gives, since each one is looked up, and high for the rows that reading
     a side takes.
