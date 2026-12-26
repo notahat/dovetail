@@ -1,12 +1,11 @@
 (** The physical [Insert] operator.
 
-    Evaluates a source sub-plan through the [eval] sub-plan evaluator handed in
-    by {!Eval}, writes it into a target table, and yields the rows it wrote,
-    under the table's kind. The source is a relation, whose every row is
-    written, or a row, written as the only one. Every source row is read into
-    memory before the first write, so a subquery in the source never sees rows
-    the insert has written. Out of scope: choosing the transaction kind, which
-    {!Eval.eval_write} has done. *)
+    Evaluates a source sub-plan, writes it into a target table, and yields the
+    rows it wrote, under the table's kind. The source is a relation, whose every
+    row is written, or a row, written as the only one. Every source row is read
+    into memory before the first write, so a subquery in the source never sees
+    rows the insert has written. Out of scope: choosing the transaction kind,
+    which {!Eval.eval_write} has done. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

@@ -12,9 +12,7 @@
     annotation.
 
     {!format} writes a value as an RA literal, which the RA parser reads back.
-    Query results on the RA surface, printed plans and error messages all use
-    it. The SQL table ([Frontend.Sql_table]) shows strings without quotes
-    instead. *)
+*)
 
 (** The static kind of a value, used in row and relation kinds to declare the
     type of an attribute. [Optional kind] is a [kind] whose value may be

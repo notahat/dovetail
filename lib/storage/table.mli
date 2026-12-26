@@ -36,12 +36,12 @@
     - The on-disk bytes are tied to the OCaml version that wrote them. An
       environment written by one compiler is not guaranteed to read back under
       another.
-    - Any change to the shape of {!Table_declaration.t} (or anything it
-      transitively reaches) invalidates every environment already on disk, and
-      needs a new version in {!Format_version} so that those environments are
-      rejected rather than misread. There is no migration path; the working
-      assumption is that the catalog format is replaced wholesale once a
-      hand-rolled encoding lands.
+    - A change to the shape of {!Table_declaration.t}, or anything it
+      transitively reaches, can make the environments already on disk
+      unreadable. {!Format_version} says when that needs a new version, so that
+      those environments are rejected rather than misread. There is no migration
+      path; the working assumption is that the catalog format is replaced
+      wholesale once a hand-rolled encoding lands.
 
     This module doesn't check the version itself. *)
 

@@ -5,11 +5,8 @@
     of them is its key. So the schema describes the database's shape, and holds
     none of its rows.
 
-    Storage keeps each table's declaration in its catalog, a subDB that only
-    [Storage.Table] reads or writes, and [Storage.Table.catalog_schema] reads
-    the whole catalog into a schema. The planning library can't see storage, so
-    the frontend takes that snapshot inside the query's transaction and passes
-    it in, and {!Dovetail_plan.Typecheck} checks a plan against it.
+    [Storage.Table.catalog_schema] makes one from the tables in storage.
+    Planning can't see storage, so it's given a schema instead.
 
     A schema is ordered byte-sorted by table name, matching the order
     [Storage.Table.list_names] yields. This is the canonical iteration order;

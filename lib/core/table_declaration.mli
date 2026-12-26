@@ -29,8 +29,8 @@ type t = {
           order they were made. {!indexes} gives these and the key's. Pre: each
           names one of [kind]'s attributes, and appears once. *)
 }
-(** Storage saves declarations, so changing this type, or any type it contains,
-    needs a new version in storage's [Format_version]. *)
+(** Storage saves declarations, so read storage's [Format_version] before
+    changing this type, or any type it contains. *)
 
 val indexes : t -> Index.t list
 (** [indexes declaration] is every index the table has: its key's first, and

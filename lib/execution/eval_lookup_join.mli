@@ -3,11 +3,8 @@
     Streams the outer sub-plan, and for each outer row looks up the rows of the
     inner table that match it, through one of the inner's indexes. An optional
     qualifier renames the inner, and an optional predicate filters the inner
-    rows that are found. The outer sub-plan is evaluated through the
-    [eval_relation] sub-plan evaluator handed in by {!Eval}, and the predicate's
-    subqueries through [eval_subquery]. Out of scope: joins that say nothing
-    about the start of any of the inner's indexes — those are [Hash_join] or
-    [Nested_loop_join]. *)
+    rows that are found. Out of scope: joins that say nothing about the start of
+    any of the inner's indexes — those are [Hash_join] or [Nested_loop_join]. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

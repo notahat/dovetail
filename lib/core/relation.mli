@@ -17,8 +17,7 @@
 
     The sequence may be readable only once. A relation read from storage streams
     from a live cursor, so a second pass yields no rows. An operator that needs
-    its input more than once materialises it first, as the nested-loop join does
-    with its right side. *)
+    its input more than once materialises it first. *)
 
 (** A refinement: a rule a relation's contents follow, beyond their row shape.
     The kinds of refinement may grow (check expressions, cardinality bounds, …);
@@ -37,8 +36,8 @@ type kind = { row_kind : Row.kind; refinements : refinement list }
 (** The shape and refinements of a relation: a {!Row.kind} declaring the row
     layout, plus zero or more {!refinement}s constraining the contents.
 
-    Storage saves kinds in table declarations, so changing this type, or any
-    type it contains, needs a new version in storage's [Format_version]. *)
+    Storage saves kinds in table declarations, so read storage's
+    [Format_version] before changing this type, or any type it contains. *)
 
 type 'tag t = {
   kind : kind;

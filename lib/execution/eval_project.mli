@@ -1,9 +1,8 @@
 (** The physical [Project] operator.
 
-    Maps each row of a sub-plan to a chosen set of attributes, evaluating the
-    sub-plan through the [eval_relation] sub-plan evaluator handed in by
-    {!Eval}. Out of scope: resolving the projection or detecting duplicate
-    attributes — those run in [Plan.Typecheck] before this. *)
+    Maps each row of a sub-plan to a chosen set of attributes. Out of scope:
+    resolving the projection or detecting duplicate attributes — those run in
+    [Plan.Typecheck] before this. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

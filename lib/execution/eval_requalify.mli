@@ -1,10 +1,8 @@
 (** The physical [Requalify] operator.
 
     Replaces the table qualifier of every attribute of its input, whether that
-    input is a relation or a single row. It evaluates its input through the
-    [eval] sub-plan evaluator handed in by {!Eval} — the full-term form, since
-    it must handle both the relation and row arms. Out of scope: deciding when
-    qualifiers are needed; this operator only applies the one it is given. *)
+    input is a relation or a single row. Out of scope: deciding when qualifiers
+    are needed; this operator only applies the one it is given. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

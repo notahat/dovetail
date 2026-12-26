@@ -4,9 +4,8 @@
     [Row.requalify_kind] and [Relation.requalify_kind] report a collision as an
     [Error], since two attributes that share a bare name would collide once they
     take the same qualifier. By the time a plan runs, typecheck has ruled that
-    out, so the evaluators that requalify ({!Eval_requalify},
-    {!Eval_lookup_join} and {!Eval_create_table}) use these instead, which treat
-    a collision as a broken precondition and raise [Invalid_argument], as
+    out, so evaluators use these instead, which treat a collision as a broken
+    precondition and raise [Invalid_argument], as
     {!Plan.Physical.relation_kind_of} does. *)
 
 open Dovetail_core

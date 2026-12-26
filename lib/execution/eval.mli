@@ -13,11 +13,8 @@
     it, composes a transformed relation in the innermost callback, and hands the
     result to its own [continue] wrapped as [Term.Relation_value]. Linear chains
     of operators (Full_scan / Filter / Project) stream end-to-end at O(1) memory
-    per cursor. A nested loop join or cross product streams its left input, and
-    holds all of its right input in memory, because it reads it once per left
-    row. A hash join holds one input, its build side, in a hash table, and
-    streams the other. A lookup join streams its outer input, and holds only the
-    inner rows that match the current outer row. *)
+    per cursor. An operator that has to hold rows in memory, such as a join,
+    says so in its own interface. *)
 
 open Dovetail_core
 module Storage := Dovetail_storage

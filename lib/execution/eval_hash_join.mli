@@ -4,11 +4,10 @@
     build side, is read once into a hash table keyed on its join attribute's
     values. Then the other side streams through, and each of its rows is paired
     only with the built rows whose join value equals its own. A nested loop
-    would pair it with every one. Both sub-plans are evaluated through the
-    [eval_relation] sub-plan evaluator handed in by {!Eval}.
+    would pair it with every one.
 
-    Out of scope: any condition other than the join equality, which
-    {!Plan.Translate} leaves in a [Filter] above the join. *)
+    Out of scope: any condition other than the join equality, which a [Filter]
+    above the join checks. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

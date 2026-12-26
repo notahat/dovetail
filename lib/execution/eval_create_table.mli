@@ -1,7 +1,6 @@
 (** The physical [Create_table] operator.
 
-    Creates a new table from a source sub-plan, evaluated through the [eval]
-    sub-plan evaluator handed in by {!Eval}. A source that yields a relation
+    Creates a new table from a source sub-plan. A source that yields a relation
     type gives an empty table of that type; one that yields a relation gives a
     table of the relation's type, seeded with its rows in the same write
     transaction. The rows are all read into memory before the table is made, so

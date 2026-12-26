@@ -2,10 +2,9 @@
 
     Pairs every left row with every right row. A [Nested_loop_join] keeps only
     the pairs satisfying its predicate, which is fused into the inner loop; a
-    [Cross_product] is the same loop with no predicate, keeping every pair. Both
-    sub-plans are evaluated through the [eval_relation] sub-plan evaluator
-    handed in by {!Eval}. Out of scope: joins that find a row's matches without
-    trying every pair — those are [Lookup_join] and [Hash_join]. *)
+    [Cross_product] is the same loop with no predicate, keeping every pair. Out
+    of scope: joins that find a row's matches without trying every pair — those
+    are [Lookup_join] and [Hash_join]. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan

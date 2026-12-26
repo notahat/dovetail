@@ -1,11 +1,8 @@
 (** The physical [Filter] operator.
 
     Wraps a sub-plan's row sequence in a predicate guard, passing the kind and
-    multiplicity tag through unchanged. The sub-plan is evaluated through the
-    [eval_relation] sub-plan evaluator handed in by {!Eval}, rather than calling
-    back into {!Eval} directly, which would make the modules mutually dependent.
-    Out of scope: resolving or type-checking the predicate — that is
-    [Plan.Typecheck]'s job, done before this runs. *)
+    multiplicity tag through unchanged. Out of scope: resolving or type-checking
+    the predicate — that is [Plan.Typecheck]'s job, done before this runs. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan
