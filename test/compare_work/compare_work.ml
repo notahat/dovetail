@@ -1,4 +1,5 @@
-(** Compares two versions of Dovetail on random joins.
+(** Compares two versions of Dovetail on random joins, and on a few that a
+    change once made much slower.
 
     Run it after changing how queries run, to find queries that now give
     different rows or do much more work. Work is the rows scanned, keys looked
@@ -21,7 +22,7 @@
     only listed, since a change can be worth making even if a few queries lose
     by it. *)
 
-let query_count = 1000
+let random_query_count = 1000
 
 (* A query is listed if its work grew at least this many times. *)
 let much_more_work = 1.5
@@ -75,7 +76,7 @@ let tables =
       row_count = 500;
       key = "country, number";
       attributes = [ ("country", 5); ("number", 500); ("customer_id", 100) ];
-      indexed_attributes = [];
+      indexed_attributes = [ "customer_id" ];
     };
   ]
 
@@ -99,11 +100,18 @@ let equalities =
     (("deliveries", "country"), ("products", "id"));
   ]
 
-(* A query that creates [table] and fills it with rows. *)
+(* A query that creates [table] and fills it with rows. The values are spread
+   evenly, except that one customer has half of the deliveries. A join chosen by
+   how many rows a customer has on average can be a bad one for that customer. *)
 let make_create_query table =
   let make_value position (attribute_name, value_count) =
     (* An order's items are next to each other, and differ by line. *)
     if attribute_name = "order_id" then position / 5
+    else if
+      table.table_name = "deliveries"
+      && attribute_name = "customer_id"
+      && position mod 2 = 0
+    then 0
     else position mod value_count
   in
   let make_row position =
@@ -186,6 +194,24 @@ let rec make_query () =
   (* There are more than three tables. *)
   | _ -> assert false
 
+(* A query for each way that choosing to look rows up through an index has once
+   gone badly wrong, which random joins of two tables may not show. *)
+let past_mistakes =
+  [
+    (* Another condition finds a few rows of the table with the index. *)
+    "products | join items, on: items.product_id = products.id and \
+     items.order_id = 21 and products.category = 3";
+    (* The start of the key finds fewer rows than the index, because this
+       customer has far more deliveries than most. *)
+    "customers | restrict customers.id = 0 | join products, on: \
+     customers.referrer = products.id | join deliveries, on: products.id = \
+     deliveries.country and customers.id = deliveries.customer_id";
+    (* Each customer is there once for every order. *)
+    "products | restrict products.id = 1 and exists(orders | join customers, \
+     on: orders.customer_id = customers.id | join deliveries, on: customers.id \
+     = deliveries.customer_id and deliveries.number < 0)";
+  ]
+
 (* {1 Running queries} *)
 
 type outcome = {
@@ -248,7 +274,9 @@ let work_ratio { before; after; _ } =
 (* Runs the same random queries with both binaries, on the same tables. *)
 let compare_versions ~before_binary ~after_binary =
   Test_helpers.with_temp_directory @@ fun directory ->
-  let queries = List.init query_count (fun _ -> make_query ()) in
+  let queries =
+    past_mistakes @ List.init random_query_count (fun _ -> make_query ())
+  in
   let create_queries =
     List.map make_create_query tables
     @ List.concat_map make_index_queries tables

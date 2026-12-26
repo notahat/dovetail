@@ -110,6 +110,10 @@ it says otherwise. Remove an entry when it's fixed.
   read once for every login. Joins that use an index avoid this, with
   `Key_origin.is_key_of_rows`. Using that here too would turn some good lookups
   into hash joins, such as those from a cross product of two single rows.
+- An `exists` over a lookup join can do more work than it needs to. It stops at
+  the first match, but the join reads every row that matches one outer row before
+  it gives any of them, whether it finds them by the start of a key or through an
+  index. One user with most of the orders makes that slow.
 - An index can decide whether a failing `only` is reached too. In
   `orders | restrict only(settings | project code) = 1 and customer_id = 5000`,
   an index on `customer_id` that finds no orders means the `only` never runs. A

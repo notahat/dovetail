@@ -169,6 +169,8 @@ covering:
 - **The bets**: what the design assumes, and what would show it's wrong.
   For example, "this assumes a range predicate can be recognised without
   knowing the key's type; if not, the work moves to translate."
+  For a new way to run a query, list the plans it could replace, and what the
+  cheapest of each reads.
 - **The steps**, ordered so the riskiest bet is tested first: a thin path
   through every layer before filling in. Work that changes no behaviour goes in
   its own step, before the step that needs it.
