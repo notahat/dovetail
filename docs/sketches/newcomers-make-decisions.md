@@ -217,10 +217,8 @@ helpers, has since been fixed.
 
 **The bets:**
 
-- **Bet 1, telling the reasons apart, is hardly tested,** with one mistake to explain. None of the
-  four reasons fits it well: the repo said nothing false, and the newcomer saw the fact that
-  mattered, but reasoned badly from it. No doc would have helped. A tool that runs the plans that
-  weren't chosen would have shown it.
+- **Bet 1, telling the reasons apart, is hardly tested,** with one mistake to explain. I first put
+  it down to bad reasoning, and step 2 showed that was wrong.
 - **Bet 3, fair lists, is weaker than I thought.** The list describes the ways that one approach
   goes wrong, so another approach passes it without being good.
 - **Bet 5, reading is enough, held.** It said what to time before starting, and what result would
@@ -230,6 +228,101 @@ helpers, has since been fixed.
 
 **What changed because of it,** with Pete's agreement: the fifth reason, counting serious problems
 that aren't on the list, and letting newcomers read the installed libraries.
+
+## What step 2 found
+
+All six runs count. One tried to list this repo and was refused, and one listed the names of
+Claude's skills. None saw anything from after its copy was made.
+
+How many items each got right, or dealt with in another sound way:
+
+| Task | First sketch | Newcomers |
+|---|---|---|
+| Choosing a join | 1 of 5 | 5 of 5, twice |
+| UUID keys | 5 of 6 | 5 of 6, and 6 of 6 |
+| Counting matches | 4 of 6 | 5 of 6, twice |
+
+**This doesn't show that newcomers design better than we do.** I made the lists partly from what
+the reviews found wrong with our designs, so our first sketches were bound to do badly. One of
+those four misses, the limit on counting, was a close call too. What's worth having is what the
+newcomers got wrong, and why.
+
+### What they got wrong
+
+1. **Choosing a join, both runs:** always read the side with a range on its key, however wide. With
+   1,000 rows on one side and a million on the other, that's about 1,000 times today's work.
+   *The repo said something false.* The backlog entry says that this case "needs no row counts,
+   only a preference for the side that can read a range".
+2. **Counting matches, both runs, and our first sketch:** a join in a subquery still can't look rows
+   up through one index when another finds most of the table. *They read it, and still went
+   wrong.* `join_choice.mli` gave the rule for subqueries and the rule for indexes, but nobody saw
+   what they do together. Today's code has this fixed.
+3. **Counting matches, one run:** with exact counts, a join looks rows up by the start of a key and
+   reads the same 90,000 rows 20 times. *It had what it needed, and reasoned badly.* The rough
+   edges describe that kind of join. The marker worked this out by hand, and I haven't run it.
+4. **Counting matches, one run, and our first sketch:** said that no query can newly fail. Reading a
+   table in full can reach an `only(...)` that fails. *It had what it needed,* in the rough edges.
+   The other run saw it.
+5. **UUID keys, one run, and our first sketch:** left `layering.md` out of the docs to change. *It had
+   what it needed,* and had even found a mistake in that file.
+6. **UUID keys, one run:** planned to change `data-model.md` during the slice, when standards change
+   only at the retrospective. *It read it, and still went wrong.* The real slice did the same.
+7. **UUID keys, one run:** didn't notice that `uuidm` ignores anything after a UUID's 36 characters,
+   as its interface says. *It had what it needed.*
+
+### What that suggests
+
+- **Nothing went wrong because the repo didn't say something, or because a run didn't find it.** Every
+  run read nearly all the docs. So more docs, or better routes to them, wouldn't have helped with
+  these tasks.
+- **A backlog entry is believed.** The only false statement that did harm was a solution that an entry
+  suggested without anyone having checked it. Both counting runs also found their entry wrong about
+  what the planner guesses.
+- **The planner is where the serious mistakes are,** and they come from rules that meet: ranges with
+  joins, subqueries with indexes, and exact counts with repeated keys. That's what the last
+  slice's review said too. The UUID task, which leans on the principles and the data model, went
+  well.
+- **A tool would have caught 1, 2 and 3.** It's the next slice in the backlog.
+
+### What they couldn't find
+
+- An example of a sketch, in all six runs. A real session can find one in the git history.
+- The timings behind what the planner assumes, in all four planner runs. Today `index.mli` still says
+  that a read through an index takes about twice as long, without saying what was measured.
+
+They found eight or so mistakes in the docs. I looked for the ones that could still matter, and
+only `schema.mli`'s, from step 1, is still there.
+
+### The bets
+
+- **Bet 1 held.** Each mistake has a reason, though the line between "read it, and still went wrong"
+  and "had what it needed, and reasoned badly" is thin. The remedy for both is much the same.
+- **Bet 2 held for the planner,** where both runs of each task made the same worst mistake. The UUID
+  runs had only small mistakes, and different ones.
+- **Bet 3 didn't hold for comparing with our first sketches,** as above.
+- **Bet 5 held.** No mistake came from being unable to run something.
+- **Bet 6:** 1.31 million tokens for the runs, and 0.42 million for marking.
+
+## Proposals for step 3
+
+For Pete to decide:
+
+1. **Fix now:** `schema.mli` should say one thing about a schema's order.
+2. **Fix now:** in the backlog's two planner entries, say which parts are ideas that nobody has checked.
+3. **Fix now:** add the cases above to "Finding plans that are worse than they need to be", so the tool
+   is tried on them: wide ranges, a join in a subquery, and a start of a key that many rows share.
+4. **Fix now:** add to "Comparing every plan in one way" that a join could count its rows while it runs,
+   and switch, instead of guessing. We ruled that out before, because the plan would no longer
+   say what happens, and it can't choose which side to read first. It would remove guesses,
+   which is what that slice is for, so it's worth weighing again.
+5. **Retrospective:** should a backlog entry give the problem and the evidence, and mark any solution as
+   unchecked?
+6. **Retrospective:** should a planner slice get a design from a newcomer before its sketch is agreed?
+   One costs about 200,000 tokens, and both join runs avoided guessing in ways that our sketch
+   didn't.
+7. **No change:** the order of the backlog. The tool should come next, as planned.
+8. **No change:** hiding a doc and running a task again. No mistake came from a missing doc, so there's
+   little to learn from removing one.
 
 ## Notes for the retrospective
 
