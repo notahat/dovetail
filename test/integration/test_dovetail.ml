@@ -12,6 +12,18 @@ open Test_helpers
     directory under [_build/default/test/integration/]. *)
 let binary_path = "../../bin/main.exe"
 
+(** Write [stdin_text] to [stdin_chan] and close it. The binary can exit without
+    reading its input, as it does on a database it rejects, so failing to write
+    isn't an error: how the binary exited is what a test checks. Turns off
+    [SIGPIPE] for the test program, since that would kill it when the write
+    fails. *)
+let send_input stdin_chan stdin_text =
+  Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
+  try
+    output_string stdin_chan stdin_text;
+    close_out stdin_chan
+  with Sys_error _ -> close_out_noerr stdin_chan
+
 (** Run [binary_path] with [environment_path] as its argument, sending
     [stdin_text] as standard input. The [--demo-data] flag is passed so the
     example tables are seeded before the REPL takes over -- this test fixes the
@@ -26,8 +38,7 @@ let run_binary_to_exit ?(extra_flags = []) ~environment_path ~stdin_text () =
   let stdout_chan, stdin_chan, stderr_chan =
     Unix.open_process_args_full binary_path argv environment_variables
   in
-  output_string stdin_chan stdin_text;
-  close_out stdin_chan;
+  send_input stdin_chan stdin_text;
   let stdout_text = In_channel.input_all stdout_chan in
   let stderr_text = In_channel.input_all stderr_chan in
   let status = Unix.close_process_full (stdout_chan, stdin_chan, stderr_chan) in
