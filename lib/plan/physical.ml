@@ -210,10 +210,10 @@ and format_subqueries formatter indent expression =
 
 let format formatter plan = format_at formatter 0 plan
 
-(* Look up [table_name] in [find_table_kind] or raise [Invalid_argument]. *)
-let lookup_table_kind ~find_table_kind table_name =
-  match find_table_kind table_name with
-  | Some kind -> kind
+(* Look up [table_name] in [find_table] or raise [Invalid_argument]. *)
+let lookup_table_kind ~find_table table_name =
+  match (find_table table_name : Table_summary.t option) with
+  | Some { declaration; _ } -> declaration.kind
   | None ->
       invalid_arg
         (Printf.sprintf "Physical.relation_kind_of: unknown table %S" table_name)
@@ -227,8 +227,8 @@ let requalify_kind ~qualifier kind =
       invalid_arg
         (Printf.sprintf "Physical.relation_kind_of: requalify: %s" detail)
 
-let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
-  let table_kind = lookup_table_kind ~find_table_kind inner_table_name in
+let inner_row_kind ~find_table ~inner_table_name ~inner_qualifier =
+  let table_kind = lookup_table_kind ~find_table inner_table_name in
   let inner_kind =
     match inner_qualifier with
     | None -> table_kind
@@ -236,35 +236,34 @@ let inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier =
   in
   inner_kind.row_kind
 
-let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
+let rec relation_kind_of ~find_table (plan : t) : Relation.kind =
   match plan with
   | Create_table _ -> Command_result_kind.create_table
   | Cross_product { left; right }
   | Nested_loop_join { left; right; _ }
   | Hash_join { left; right; _ } ->
-      Relation.concatenated_kind
-        (relation_kind_of ~find_table_kind left).row_kind
-        (relation_kind_of ~find_table_kind right).row_kind
+      Relation.concatenated_kind (relation_kind_of ~find_table left).row_kind
+        (relation_kind_of ~find_table right).row_kind
   | Create_index _ -> Command_result_kind.create_index
   | Drop_table _ -> Command_result_kind.drop_table
-  | Filter { input; _ } -> relation_kind_of ~find_table_kind input
+  | Filter { input; _ } -> relation_kind_of ~find_table input
   | Full_scan { table_name }
   | Key_range_scan { table_name; range = _ }
   | Key_lookup { table_name; _ }
   | Index_scan { table_name; _ }
   | Insert { table_name; source = _ } ->
-      lookup_table_kind ~find_table_kind table_name
+      lookup_table_kind ~find_table table_name
   | Key_lookup_join
       { outer; inner_table_name; inner_qualifier; inner_position; _ } -> (
-      let outer_row_kind = (relation_kind_of ~find_table_kind outer).row_kind in
+      let outer_row_kind = (relation_kind_of ~find_table outer).row_kind in
       let inner_row_kind =
-        inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier
+        inner_row_kind ~find_table ~inner_table_name ~inner_qualifier
       in
       match inner_position with
       | `Left -> Relation.concatenated_kind inner_row_kind outer_row_kind
       | `Right -> Relation.concatenated_kind outer_row_kind inner_row_kind)
   | Project { input; items } ->
-      Projection.result_kind (relation_kind_of ~find_table_kind input) items
+      Projection.result_kind (relation_kind_of ~find_table input) items
   | Relation_literal { kind; rows = _ } -> kind
   | Row_literal _ ->
       (* A row has no relation kind. [term_kind_of] handles a row itself,
@@ -285,7 +284,7 @@ let rec relation_kind_of ~find_table_kind (plan : t) : Relation.kind =
          plan reaches this arm. *)
       assert false
   | Requalify { input; qualifier } ->
-      requalify_kind ~qualifier (relation_kind_of ~find_table_kind input)
+      requalify_kind ~qualifier (relation_kind_of ~find_table input)
 
 (* The row kind [plan] yields when it is a row literal, possibly wrapped in
    [Requalify]s, or [None] when [plan] yields something other than a row. *)
@@ -312,16 +311,15 @@ let rec row_kind_of (plan : t) : Row.kind option =
 (* The scalar kind of [expression], a whole query that is an expression. An
    [Only]'s kind is its subquery's single attribute's. A [??]'s kind is its
    default's, or its left side's when the default is [none]. *)
-let rec expression_kind ~find_table_kind (expression : expression) : Scalar.kind
-    =
+let rec expression_kind ~find_table (expression : expression) : Scalar.kind =
   match expression with
   | Literal value -> Scalar.kind_of value
   | Compare _ | And _ | Or _ | Not _ | Exists _ | In _ -> Bool
   | Default { value; default = Literal None } ->
-      expression_kind ~find_table_kind value
-  | Default { default; _ } -> expression_kind ~find_table_kind default
+      expression_kind ~find_table value
+  | Default { default; _ } -> expression_kind ~find_table default
   | Only { plan; runs = _ } -> (
-      match (relation_kind_of ~find_table_kind plan).row_kind with
+      match (relation_kind_of ~find_table plan).row_kind with
       | [ attribute ] -> attribute.kind
       (* Typecheck rejects an [only] whose subquery doesn't have exactly one
          attribute. *)
@@ -330,11 +328,10 @@ let rec expression_kind ~find_table_kind (expression : expression) : Scalar.kind
      scope, so no attribute resolves. *)
   | Attribute_reference _ -> assert false
 
-let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
+let rec term_kind_of ~find_table (plan : t) : Term.kind =
   match plan with
-  | Expression expression ->
-      Scalar (expression_kind ~find_table_kind expression)
-  | Type_of { input } -> Kind (term_kind_of ~find_table_kind input)
+  | Expression expression -> Scalar (expression_kind ~find_table expression)
+  | Type_of { input } -> Kind (term_kind_of ~find_table input)
   | Relation_type_literal kind -> Kind (Relation kind)
   | Row_type_literal row_kind -> Kind (Row row_kind)
   | Create_index _ | Create_table _ | Cross_product _ | Drop_table _ | Filter _
@@ -343,4 +340,4 @@ let rec term_kind_of ~find_table_kind (plan : t) : Term.kind =
   | Relation_literal _ | Row_literal _ | Tables | Requalify _ -> (
       match row_kind_of plan with
       | Some row_kind -> Row row_kind
-      | None -> Relation (relation_kind_of ~find_table_kind plan))
+      | None -> Relation (relation_kind_of ~find_table plan))

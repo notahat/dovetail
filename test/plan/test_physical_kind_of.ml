@@ -35,18 +35,19 @@ let fixture_catalog = function
   | "orders" -> Some orders_kind
   | _ -> None
 
+let find_table = find_table_with_kind fixture_catalog
+
 let test_full_scan_returns_table_kind () =
   let plan : Physical.t = Full_scan { table_name = "users" } in
   Alcotest.(check relation_kind_testable)
     "Full_scan carries the table's catalog kind" users_kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_full_scan_unknown_table_raises () =
   let plan : Physical.t = Full_scan { table_name = "ghost" } in
   Alcotest.check_raises "missing table"
     (Invalid_argument "Physical.relation_kind_of: unknown table \"ghost\"")
-    (fun () ->
-      ignore (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan))
+    (fun () -> ignore (Physical.relation_kind_of ~find_table plan))
 
 let test_index_scan_returns_table_kind () =
   let plan : Physical.t =
@@ -56,7 +57,7 @@ let test_index_scan_returns_table_kind () =
   Alcotest.(check relation_kind_testable)
     "the table's kind"
     (Option.get (fixture_catalog "users"))
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_key_lookup_returns_table_kind () =
   let plan : Physical.t =
@@ -64,7 +65,7 @@ let test_key_lookup_returns_table_kind () =
   in
   Alcotest.(check relation_kind_testable)
     "Key_lookup carries the table's catalog kind" users_kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_filter_passes_through_input_kind () =
   let plan : Physical.t =
@@ -76,7 +77,7 @@ let test_filter_passes_through_input_kind () =
   in
   Alcotest.(check relation_kind_testable)
     "Filter preserves the input kind" users_kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_project_narrows_to_named_attributes () =
   let plan : Physical.t =
@@ -100,7 +101,7 @@ let test_project_narrows_to_named_attributes () =
   in
   Alcotest.(check relation_kind_testable)
     "Project narrows to the named attributes and drops refinements" expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_cross_product_concatenates_row_kinds () =
   let plan : Physical.t =
@@ -115,7 +116,7 @@ let test_cross_product_concatenates_row_kinds () =
   in
   Alcotest.(check relation_kind_testable)
     "Cross_product concatenates left.row_kind and right.row_kind" expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_nested_loop_join_concatenates_row_kinds () =
   let plan : Physical.t =
@@ -131,7 +132,7 @@ let test_nested_loop_join_concatenates_row_kinds () =
   in
   Alcotest.(check relation_kind_testable)
     "Nested_loop_join matches Cross_product's combined row_kind" expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_hash_join_concatenates_row_kinds () =
   let plan : Physical.t =
@@ -151,7 +152,7 @@ let test_hash_join_concatenates_row_kinds () =
   in
   Alcotest.(check relation_kind_testable)
     "Hash_join matches Nested_loop_join's combined row_kind" expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_key_lookup_join_left_puts_inner_first () =
   let plan : Physical.t =
@@ -171,7 +172,7 @@ let test_key_lookup_join_left_puts_inner_first () =
   Alcotest.(check relation_kind_testable)
     "inner_position=`Left places the inner's attributes before the outer's"
     expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_key_lookup_join_right_puts_outer_first () =
   let plan : Physical.t =
@@ -191,7 +192,7 @@ let test_key_lookup_join_right_puts_outer_first () =
   Alcotest.(check relation_kind_testable)
     "inner_position=`Right places the outer's attributes before the inner's"
     expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_key_lookup_join_renames_only_the_inner () =
   let plan : Physical.t =
@@ -216,7 +217,7 @@ let test_key_lookup_join_renames_only_the_inner () =
   in
   Alcotest.(check relation_kind_testable)
     "the inner's attributes have the new qualifier" expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_relation_literal_returns_declared_kind () =
   let kind : Relation.kind =
@@ -235,7 +236,7 @@ let test_relation_literal_returns_declared_kind () =
   in
   Alcotest.(check relation_kind_testable)
     "Relation_literal returns the kind it was built with" kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_insert_returns_its_tables_kind () =
   let plan : Physical.t =
@@ -263,7 +264,7 @@ let test_insert_returns_its_tables_kind () =
   Alcotest.(check relation_kind_testable)
     "Insert has its target table's kind"
     (Option.get (fixture_catalog "users"))
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let create_table_result_kind : Relation.kind =
   {
@@ -291,14 +292,14 @@ let test_create_index_returns_table_and_attribute_kind () =
         ];
       refinements = [];
     }
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_drop_table_returns_dropped_kind () =
   let plan : Physical.t = Drop_table { table_name = "users" } in
   Alcotest.(check relation_kind_testable)
     "Drop_table reports a one-attribute (dropped : string) result"
     drop_table_result_kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_create_table_from_a_type_returns_created_kind () =
   let plan : Physical.t =
@@ -317,7 +318,7 @@ let test_create_table_from_a_type_returns_created_kind () =
   Alcotest.(check relation_kind_testable)
     "Create_table from a type reports a one-attribute (created : string) result"
     create_table_result_kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_create_table_returns_created_kind_not_source_kind () =
   (* The result kind is always the one-row (created : string) relation,
@@ -335,7 +336,7 @@ let test_create_table_returns_created_kind_not_source_kind () =
   Alcotest.(check relation_kind_testable)
     "Create_table ignores source kind and reports (created : string)"
     create_table_result_kind
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   let plan : Physical.t =
@@ -353,7 +354,7 @@ let test_requalify_replaces_the_qualifier_of_the_input_kind () =
   Alcotest.(check relation_kind_testable)
     "Requalify replaces every qualifier in the input kind, key included"
     expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 let test_requalify_rejects_collision_on_bare_name () =
   let plan : Physical.t =
@@ -383,7 +384,7 @@ let test_requalify_rejects_collision_on_bare_name () =
   Alcotest.check_raises "Requalify collision on bare \"id\""
     (Invalid_argument
        "Physical.relation_kind_of: requalify: collision on \"id\"") (fun () ->
-      ignore (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan))
+      ignore (Physical.relation_kind_of ~find_table plan))
 
 (* A [Type_of] yields a kind, so it has no relation kind. [Lower] and
    [Typecheck] keep it out of every caller, so reaching this arm is an
@@ -392,7 +393,7 @@ let test_type_of_invariant_violation_raises () =
   let plan : Physical.t =
     Type_of { input = Full_scan { table_name = "users" } }
   in
-  match Physical.relation_kind_of ~find_table_kind:fixture_catalog plan with
+  match Physical.relation_kind_of ~find_table plan with
   | _ ->
       Alcotest.fail
         "expected Assert_failure but relation_kind_of returned a kind"
@@ -403,7 +404,7 @@ let test_type_of_invariant_violation_raises () =
    violation, surfaced as an [Assert_failure]. *)
 let test_expression_invariant_violation_raises () =
   let plan : Physical.t = Expression (Literal (Scalar.Int64 42L)) in
-  match Physical.relation_kind_of ~find_table_kind:fixture_catalog plan with
+  match Physical.relation_kind_of ~find_table plan with
   | _ ->
       Alcotest.fail
         "expected Assert_failure but relation_kind_of returned a kind"
@@ -417,7 +418,7 @@ let test_row_literal_invariant_violation_raises () =
     Row_literal
       { attribute_values = [ (row_attribute_reference "id", Scalar.Int64 1L) ] }
   in
-  match Physical.relation_kind_of ~find_table_kind:fixture_catalog plan with
+  match Physical.relation_kind_of ~find_table plan with
   | _ ->
       Alcotest.fail
         "expected Assert_failure but relation_kind_of returned a kind"
@@ -433,7 +434,7 @@ let test_tables_returns_one_attribute_name_kind () =
   in
   Alcotest.(check relation_kind_testable)
     "Tables reports a one-attribute (name: string) result kind" expected
-    (Physical.relation_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.relation_kind_of ~find_table plan)
 
 (* Prints a [Term.kind] using the testables for the kinds it holds. *)
 let rec format_term_kind formatter (kind : Term.kind) =
@@ -452,7 +453,7 @@ let term_kind_testable = Alcotest.testable format_term_kind ( = )
 
 let check_term_kind ~expected plan =
   Alcotest.check term_kind_testable "term kind" expected
-    (Physical.term_kind_of ~find_table_kind:fixture_catalog plan)
+    (Physical.term_kind_of ~find_table plan)
 
 let id_row_literal : Physical.t =
   Row_literal

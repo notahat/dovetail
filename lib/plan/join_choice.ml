@@ -5,13 +5,13 @@ open Dovetail_core
 let ( let* ) = Option.bind
 
 (* The kind of [plan]'s relation, worked out only when forced. *)
-let lazy_kind ~find_table_kind plan =
-  lazy (Physical.relation_kind_of ~find_table_kind plan)
+let lazy_kind ~find_table plan =
+  lazy (Physical.relation_kind_of ~find_table plan)
 
 (* True if [reference] names one of the attributes of a join side of kind
    [kind]. A qualified name for an enclosing row isn't one, and neither is an
    attribute of the join's other side. Forcing [kind] raises
-   [Invalid_argument] as [Physical.relation_kind_of] does if [find_table_kind]
+   [Invalid_argument] as [Physical.relation_kind_of] does if [find_table]
    doesn't know a table the side reads. *)
 let has_attribute kind reference =
   let ({ row_kind; _ } : Relation.kind) = Lazy.force kind in
@@ -187,10 +187,9 @@ let choose_fewer_rows_read ~find_table first second =
   if count_rows_read second < count_rows_read first then second else first
 
 let choose ~find_table ~is_in_subquery ~left ~right predicate =
-  let find_table_kind = Table_summary.find_kind find_table in
   let conjuncts = Expression.flatten_conjunction predicate in
-  let left_kind = lazy_kind ~find_table_kind left in
-  let right_kind = lazy_kind ~find_table_kind right in
+  let left_kind = lazy_kind ~find_table left in
+  let right_kind = lazy_kind ~find_table right in
   let try_join_equality = try_join_equality ~left_kind ~right_kind in
   let try_key_lookup_join =
     try_key_lookup_join ~find_table ~try_join_equality

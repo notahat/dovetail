@@ -250,19 +250,19 @@ and runs =
           it runs again for each row. *)
 
 val relation_kind_of :
-  find_table_kind:(string -> Relation.kind option) -> t -> Relation.kind
-(** [relation_kind_of ~find_table_kind plan] returns [plan]'s result kind — the
+  find_table:(string -> Table_summary.t option) -> t -> Relation.kind
+(** [relation_kind_of ~find_table plan] returns [plan]'s result kind — the
     {!Relation.kind} {!Eval} would hand its continuation, without opening any
     cursors or pulling any rows.
 
-    [find_table_kind] supplies the kind for the [Full_scan] / [Key_range_scan] /
+    [find_table] supplies the kind for the [Full_scan] / [Key_range_scan] /
     [Key_lookup] / [Index_scan] / [Key_lookup_join] / [Insert] cases that
     reference a stored table; the other operators compute their kind from their
     inputs alone. It's a function rather than a {!Schema.t} because execution
     calls [relation_kind_of] inside a transaction, where it looks each table up
-    in storage as needed. Raises [Invalid_argument] when [find_table_kind] has
-    no kind for a referenced table, or when a [Requalify] or an
-    [inner_qualifier] would give two attributes the same name.
+    in storage as needed. Raises [Invalid_argument] when [find_table] doesn't
+    know a referenced table, or when a [Requalify] or an [inner_qualifier] would
+    give two attributes the same name.
 
     [plan] must yield a relation: a [Type_of], a type literal, a row literal, or
     an [Expression] has no relation kind, and asking for one is a broken
@@ -270,10 +270,10 @@ val relation_kind_of :
     kind for those too. *)
 
 val term_kind_of :
-  find_table_kind:(string -> Relation.kind option) -> t -> Term.kind
-(** [term_kind_of ~find_table_kind plan] is the kind of the term [plan] hands
-    its continuation, worked out without opening any cursors: a scalar kind for
-    an [Expression], a row kind for a row literal, possibly wrapped in
+  find_table:(string -> Table_summary.t option) -> t -> Term.kind
+(** [term_kind_of ~find_table plan] is the kind of the term [plan] hands its
+    continuation, worked out without opening any cursors: a scalar kind for an
+    [Expression], a row kind for a row literal, possibly wrapped in
     [Requalify]s, [Kind] for a [Type_of] or a type literal, and
     {!relation_kind_of}'s relation kind for anything else. This is what the
     [type] operator reports.
@@ -286,12 +286,12 @@ val term_kind_of :
     with [assert false]. *)
 
 val inner_row_kind :
-  find_table_kind:(string -> Relation.kind option) ->
+  find_table:(string -> Table_summary.t option) ->
   inner_table_name:string ->
   inner_qualifier:string option ->
   Row.kind
-(** [inner_row_kind ~find_table_kind ~inner_table_name ~inner_qualifier] is the
-    row kind of a [Key_lookup_join]'s inner rows: [inner_table_name]'s, with its
+(** [inner_row_kind ~find_table ~inner_table_name ~inner_qualifier] is the row
+    kind of a [Key_lookup_join]'s inner rows: [inner_table_name]'s, with its
     qualifier replaced by [inner_qualifier] if there is one. It's the row an
     [inner_predicate] is evaluated against. Raises [Invalid_argument] as
     {!relation_kind_of} does. *)

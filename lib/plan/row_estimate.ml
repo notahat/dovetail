@@ -110,9 +110,10 @@ let rec of_plan ~find_table (plan : Physical.t) =
       }
   | Key_lookup_join { outer; inner_table_name; inner_predicate; key; _ } ->
       let is_whole_key =
-        Option.map Relation.key_names
-          (Table_summary.find_kind find_table inner_table_name)
-        = Some (List.map fst key)
+        match (find_table inner_table_name : Table_summary.t option) with
+        | Some { declaration; _ } ->
+            Relation.key_names declaration.kind = List.map fst key
+        | None -> false
       in
       (* A lookup by the whole key finds at most one row, and reading that is
          part of the lookup. *)

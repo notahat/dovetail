@@ -16,9 +16,9 @@
     of them, so they always agree: every table has a rows subDB, every attribute
     its declaration says is indexed has an index subDB, and every row has an
     entry in each. Callers deal in tables and rows rather than in subDB names,
-    byte encodings and map handles. {!find_kind}, {!list_names} and
-    {!catalog_schema} answer questions about tables as a whole from the catalog,
-    without touching any rows.
+    byte encodings and map handles. {!list_names} and {!catalog_schema} answer
+    questions about tables as a whole from the catalog, without touching any
+    rows.
 
     A {!t} is a handle found inside a transaction and is valid only inside that
     transaction. It holds the table's declaration as the catalog had it when the
@@ -66,16 +66,6 @@ val declaration : t -> Table_declaration.t
 
 val kind : t -> Relation.kind
 (** [kind table] is the table's kind, from its {!declaration}. *)
-
-val find_kind :
-  Engine.environment ->
-  [> `Read ] Engine.transaction ->
-  table_name:string ->
-  Relation.kind option
-(** [find_kind environment transaction ~table_name] returns the kind of the
-    table named [table_name], or [None] when the catalog has no such table. It
-    reads only the catalog, for a caller that needs a table's shape but not its
-    rows. *)
 
 val find_row_count :
   Engine.environment ->

@@ -2,30 +2,29 @@ open Dovetail_core
 
 (* The row kind of [plan]'s rows, worked out only when forced. A predicate
    over [plan] is translated with it, to mark its subqueries. *)
-let lazy_row_kind ~find_table_kind plan =
-  lazy (Physical.relation_kind_of ~find_table_kind plan).row_kind
+let lazy_row_kind ~find_table plan =
+  lazy (Physical.relation_kind_of ~find_table plan).row_kind
 
 (* [input] filtered by the logical [predicate]. [translate_predicate] turns
    [predicate] into a physical expression, given the row kind it's evaluated
    against: [input]'s. *)
-let filter ~translate_predicate ~find_table_kind predicate (input : Physical.t)
-    : Physical.t =
+let filter ~translate_predicate ~find_table predicate (input : Physical.t) :
+    Physical.t =
   Filter
     {
       input;
       predicate =
         translate_predicate
-          ~row_kind:(lazy_row_kind ~find_table_kind input)
+          ~row_kind:(lazy_row_kind ~find_table input)
           predicate;
     }
 
 (* [input] filtered by the conjuncts left over from a rewrite, or [input]
    itself if there are none. [translate_predicate] is as for [filter]. *)
-let filter_by ~translate_predicate ~find_table_kind conjuncts input =
+let filter_by ~translate_predicate ~find_table conjuncts input =
   match Expression.build_conjunction conjuncts with
   | None -> input
-  | Some predicate ->
-      filter ~translate_predicate ~find_table_kind predicate input
+  | Some predicate -> filter ~translate_predicate ~find_table predicate input
 
 (* What translating any part of a query needs to know. [find_table] is
    [translate]'s argument. *)
@@ -38,15 +37,14 @@ type context = {
    [predicate] holds for. [translate_predicate] is as for [filter]. *)
 let translate_join ~translate_predicate { find_table; is_in_subquery } ~left
     ~right ~predicate : Physical.t =
-  let find_table_kind = Table_summary.find_kind find_table in
   match
     Join_choice.choose ~find_table ~is_in_subquery ~left ~right predicate
   with
   | Some (join, residual_conjuncts) ->
-      filter_by ~translate_predicate ~find_table_kind residual_conjuncts join
+      filter_by ~translate_predicate ~find_table residual_conjuncts join
   | None ->
       let joined_row_kind =
-        lazy_row_kind ~find_table_kind (Cross_product { left; right })
+        lazy_row_kind ~find_table (Cross_product { left; right })
       in
       Nested_loop_join
         {
@@ -59,8 +57,8 @@ let translate_join ~translate_predicate { find_table; is_in_subquery } ~left
    evaluated against rows of kind [row_kind]. It runs once unless one of its
    outer references names that row. [row_kind] is only forced if there are
    outer references to check. *)
-let subquery_runs ~find_table_kind ~row_kind plan : Physical.runs =
-  match Outer_references.find ~find_table_kind plan with
+let subquery_runs ~find_table ~row_kind plan : Physical.runs =
+  match Outer_references.find ~find_table plan with
   | [] -> Once
   | outer_references ->
       let row_kind = Lazy.force row_kind in
@@ -71,11 +69,11 @@ let subquery_runs ~find_table_kind ~row_kind plan : Physical.runs =
       in
       if List.exists names_the_row outer_references then Once_per_row else Once
 
-(* [entries] as single attributes of [input]. [find_table_kind] is consulted
+(* [entries] as single attributes of [input]. [find_table] is consulted
    for [input]'s kind only when an entry asks for every attribute with a
    qualifier, so a projection of named attributes translates without one. *)
-let expand_projection ~find_table_kind input entries : Projection.t =
-  let input_row_kind = lazy_row_kind ~find_table_kind input in
+let expand_projection ~find_table input entries : Projection.t =
+  let input_row_kind = lazy_row_kind ~find_table input in
   List.concat_map
     (fun (entry : Projection.entry) ->
       match entry with
@@ -93,7 +91,7 @@ let rec translate_plan context (plan : Logical.t) : Physical.t =
    table, it's left as a [Filter] over the [Full_scan]. A join's sides are
    translated with this, so that it can choose how to use them first. *)
 and translate_without_narrowing context (plan : Logical.t) : Physical.t =
-  let find_table_kind = Table_summary.find_kind context.find_table in
+  let find_table = context.find_table in
   let translate_predicate = translate_predicate context in
   match plan with
   | Scan { table_name } -> Full_scan { table_name }
@@ -107,18 +105,13 @@ and translate_without_narrowing context (plan : Logical.t) : Physical.t =
      otherwise, filter [input]. *)
   | Restrict { input; predicate } -> (
       let input = translate_plan context input in
-      match
-        Access_path.use_key_lookup ~find_table:context.find_table input
-          predicate
-      with
+      match Access_path.use_key_lookup ~find_table input predicate with
       | Some (lookup, residual_conjuncts) ->
-          filter_by ~translate_predicate ~find_table_kind residual_conjuncts
-            lookup
-      | None -> filter ~translate_predicate ~find_table_kind predicate input)
+          filter_by ~translate_predicate ~find_table residual_conjuncts lookup
+      | None -> filter ~translate_predicate ~find_table predicate input)
   | Project { input; entries } ->
       let input = translate_plan context input in
-      Project
-        { input; items = expand_projection ~find_table_kind input entries }
+      Project { input; items = expand_projection ~find_table input entries }
   | Cross_product { left; right } ->
       Cross_product
         {
@@ -160,10 +153,7 @@ and translate_predicate context ~row_kind predicate =
       in
       {
         plan;
-        runs =
-          subquery_runs
-            ~find_table_kind:(Table_summary.find_kind context.find_table)
-            ~row_kind plan;
+        runs = subquery_runs ~find_table:context.find_table ~row_kind plan;
       })
     predicate
 
