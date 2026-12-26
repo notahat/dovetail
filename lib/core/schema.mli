@@ -8,10 +8,6 @@
     [Storage.Table.catalog_schema] makes one from the tables in storage.
     Planning can't see storage, so it's given a schema instead.
 
-    A schema is ordered byte-sorted by table name, matching the order
-    [Storage.Table.list_names] yields. This is the canonical iteration order;
-    readers may rely on it.
-
     Cross-table refinements (foreign keys, cross-table check clauses) are
     deliberately absent, pending settled semantics. *)
 

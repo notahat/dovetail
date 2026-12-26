@@ -17,7 +17,9 @@ needs.
 
 A bad choice of plan shows up in a test, instead of waiting for a reviewer to think of
 it. For each of many queries, a tool runs every plan that could have been chosen, and
-reports the queries where another plan would have done far less work.
+reports the queries where another plan would have done far less work. Nobody has checked
+that running every plan is practical, or how to make a query run a plan that wasn't chosen.
+
 `test/compare_work/` compares a version only with the one before it, so it can't find a
 choice that was always bad. It also counts reads and not planning time, which can now
 take longer than the query.
@@ -25,6 +27,16 @@ take longer than the query.
 This comes before anything else that gives the planner more to choose from. The slice
 that chose how to read a table by counting matches had its biggest problems found by
 reviewers, all where joins, subqueries and different kinds of index meet.
+
+Try it on these, which newcomers or our own sketches got wrong when they designed past slices:
+
+- Two filtered tables joined on their keys, where one filter is a wide range, as in
+  `a | join b, on: a.id = b.id and a.name = "x" and b.id > 0`. With
+  1,000 rows in `a` and a million in `b`, reading `b` is about 1,000 times the work.
+- A join in a subquery, where one index finds most of a table and another finds a few rows.
+  That's fixed now, so the tool should find nothing wrong.
+- A join that looks rows up by the start of a key, when many rows share that start and the
+  outer rows repeat it. The same rows are read again each time.
 
 Raised by Pete in the design review of that slice.
 
@@ -35,13 +47,19 @@ that affect each other. `Join_choice` compares some plans by how many rows they 
 and settles the rest by rules: lookups always win in a subquery, and an index made with
 `index` only replaces reading a table in full.
 
-The idea is for each way to read or join to say roughly how many reads it takes to give
-its first row, and to give them all. A subquery under `exists` would compare the first
-number, and anything else the second. Some rules will have to stay, because they guard
-against guesses about values that can be far wrong. The tool in "Finding plans that are
-worse than they need to be" would show which can go, so that comes first.
+One idea, which nobody has checked, is for each way to read or join to say roughly how many
+reads it takes to give its first row, and to give them all. A subquery under `exists` would
+compare the first number, and anything else the second. Some rules will have to stay,
+because they guard against guesses about values that can be far wrong. The tool in "Finding
+plans that are worse than they need to be" would show which can go, so that comes first.
 
-Raised by the same design review.
+Another idea, also unchecked, is for a join to start with lookups and count its outer rows as
+they come. After too many, it reads the whole inner table once instead. That needs no guess
+about how many rows a side gives. It was ruled out when joins were first chosen by the rows
+they read, because the plan would no longer say what happens, and it can't choose which side
+to read first.
+
+Raised by the same design review, apart from the second idea, which came from a newcomer.
 
 ## Seeing and removing indexes
 
