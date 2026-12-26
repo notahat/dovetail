@@ -126,15 +126,15 @@ let test_a_lookup_join_looks_up_each_outer_row () =
 let qualified qualifier name : Row.attribute_reference =
   { qualifier = Some qualifier; name }
 
-(* Look up the items of each row of [outer] by [key]. *)
-let find_items ~outer key : Physical.t =
+(* Look up the items of each row of [outer] in the way [lookup] says. *)
+let find_items ~outer lookup : Physical.t =
   Lookup_join
     {
       outer;
       inner_table_name = "items";
       inner_qualifier = None;
       inner_predicate = None;
-      lookup = By_key key;
+      lookup;
       inner_position = `Right;
     }
 
@@ -144,14 +144,15 @@ let lookup_order : Physical.t =
 (* Five items to an order, and one for the lookup. *)
 let test_an_order_has_the_average_number_of_items () =
   check_estimate
-    (find_items ~outer:lookup_order [ ("order_id", qualified "orders" "id") ])
+    (find_items ~outer:lookup_order
+       (By_key [ ("order_id", qualified "orders" "id") ]))
     ~rows_read:7. ~rows_given:5.
 
 let test_a_renamed_order_has_the_average_number_of_items () =
   check_estimate
     (find_items
        ~outer:(Requalify { input = lookup_order; qualifier = "o" })
-       [ ("order_id", qualified "o" "id") ])
+       (By_key [ ("order_id", qualified "o" "id") ]))
     ~rows_read:7. ~rows_given:5.
 
 (* The order comes from the inner of another lookup, so 20 rows are read
@@ -169,17 +170,31 @@ let test_a_joined_order_has_the_average_number_of_items () =
       }
   in
   check_estimate
-    (find_items ~outer:small_with_orders [ ("order_id", qualified "o" "id") ])
+    (find_items ~outer:small_with_orders
+       (By_key [ ("order_id", qualified "o" "id") ]))
     ~rows_read:80. ~rows_given:50.
 
 let test_a_whole_key_of_several_attributes_finds_one_row () =
   check_estimate
     (find_items ~outer:lookup_order
-       [
-         ("order_id", qualified "orders" "id");
-         ("line", qualified "orders" "other");
-       ])
+       (By_key
+          [
+            ("order_id", qualified "orders" "id");
+            ("line", qualified "orders" "other");
+          ]))
     ~rows_read:2. ~rows_given:1.
+
+(* One for the order, one to search the index, and two for each of the five items
+   to an order. *)
+let test_a_row_found_through_an_index_counts_as_two_reads () =
+  check_estimate
+    (find_items ~outer:lookup_order
+       (By_index
+          {
+            attribute_name = "other";
+            outer_reference = qualified "orders" "id";
+          }))
+    ~rows_read:12. ~rows_given:5.
 
 let test_a_literal_is_not_read () =
   check_estimate
@@ -220,6 +235,8 @@ let () =
             `Quick test_a_joined_order_has_the_average_number_of_items;
           Alcotest.test_case "a whole key of several attributes finds one row"
             `Quick test_a_whole_key_of_several_attributes_finds_one_row;
+          Alcotest.test_case "a row found through an index counts as two reads"
+            `Quick test_a_row_found_through_an_index_counts_as_two_reads;
           Alcotest.test_case "a literal is not read" `Quick
             test_a_literal_is_not_read;
           Alcotest.test_case "an inserted row gives one row" `Quick

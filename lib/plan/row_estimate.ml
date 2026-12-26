@@ -9,6 +9,12 @@ let read_by_range = 1. /. 3.
 (* The fraction of a table read by an index scan. *)
 let read_by_index = 1. /. 3.
 
+(* How many reads it takes a join to find a row through an index: one of the
+   index's entry, and one of the row itself. Timings of joins agree: looking rows
+   up through an index takes as long as a hash join when about half of the
+   table's rows match. *)
+let reads_per_index_match = 2.
+
 (* The fraction of rows that meet an equality, and that meet any other
    condition. *)
 let kept_by_equality = 0.01
@@ -50,18 +56,43 @@ let count_table_rows ~find_table table_name =
       invalid_arg
         (Printf.sprintf "Row_estimate.of_plan: unknown table %S" table_name)
 
-(* How many rows of [inner_table_name] each row of [outer] finds by [key], when
-   [key] is only the start of the table's key. Each inner row has at most one
-   match in the table that [key] is the whole key of, so on average a row of that
-   table has as many as there are inner rows for each of its rows. *)
-let count_rows_found ~find_table ~outer ~inner_table_name key =
+(* How many rows of [inner_table_name] match each row of [outer], when
+   [outer_references] are the whole key of a table, and are matched with
+   attributes that needn't be the inner's whole key. Each inner row has at most
+   one match in the table that's keyed by them, so on average a row of that table
+   has as many as there are inner rows for each of its rows. *)
+let count_matches ~find_table ~outer ~inner_table_name outer_references =
   let count_table_rows = count_table_rows ~find_table in
-  match Key_origin.find_table_keyed_by ~find_table outer (List.map snd key) with
+  match Key_origin.find_table_keyed_by ~find_table outer outer_references with
   | Some table_name ->
       count_table_rows inner_table_name
       /. Float.max 1. (count_table_rows table_name)
   (* [Join_choice] doesn't make such a join. *)
   | None -> assert false
+
+(* What it takes to look up the matches of one row of [outer] in
+   [inner_table_name], and how many there are. *)
+let estimate_lookup ~find_table ~outer ~inner_table_name
+    (lookup : Physical.lookup) =
+  let count_matches = count_matches ~find_table ~outer ~inner_table_name in
+  let is_whole_key key =
+    match (find_table inner_table_name : Table_summary.t option) with
+    | Some { declaration; _ } ->
+        Relation.key_names declaration.kind = List.map fst key
+    | None -> false
+  in
+  match lookup with
+  (* This finds at most one row, and reading that is part of the lookup. *)
+  | By_key key when is_whole_key key -> { rows_read = 1.; rows_given = 1. }
+  | By_key key ->
+      let match_count = count_matches (List.map snd key) in
+      { rows_read = 1. +. match_count; rows_given = match_count }
+  | By_index { outer_reference; attribute_name = _ } ->
+      let match_count = count_matches [ outer_reference ] in
+      {
+        rows_read = 1. +. (match_count *. reads_per_index_match);
+        rows_given = match_count;
+      }
 
 let rec of_plan ~find_table (plan : Physical.t) =
   let of_plan = of_plan ~find_table in
@@ -108,35 +139,21 @@ let rec of_plan ~find_table (plan : Physical.t) =
         rows_read = left.rows_read +. right.rows_read;
         rows_given = Float.max left.rows_given right.rows_given;
       }
-  | Lookup_join
-      { outer; inner_table_name; inner_predicate; lookup = By_key key; _ } ->
-      let is_whole_key =
-        match (find_table inner_table_name : Table_summary.t option) with
-        | Some { declaration; _ } ->
-            Relation.key_names declaration.kind = List.map fst key
-        | None -> false
-      in
-      (* A lookup by the whole key finds at most one row, and reading that is
-         part of the lookup. *)
-      let found_per_lookup, read_per_lookup =
-        if is_whole_key then (1., 1.)
-        else
-          let row_count =
-            count_rows_found ~find_table ~outer ~inner_table_name key
-          in
-          (row_count, 1. +. row_count)
+  | Lookup_join { outer; inner_table_name; inner_predicate; lookup; _ } ->
+      let per_outer_row =
+        estimate_lookup ~find_table ~outer ~inner_table_name lookup
       in
       let kept_by_inner_predicate =
         Option.fold ~none:1. ~some:kept_by_predicate inner_predicate
       in
       let outer = of_plan outer in
       {
-        rows_read = outer.rows_read +. (outer.rows_given *. read_per_lookup);
+        rows_read =
+          outer.rows_read +. (outer.rows_given *. per_outer_row.rows_read);
         rows_given =
-          outer.rows_given *. found_per_lookup *. kept_by_inner_predicate;
+          outer.rows_given *. per_outer_row.rows_given
+          *. kept_by_inner_predicate;
       }
-  (* Currently, [Join_choice] doesn't make such a join. *)
-  | Lookup_join { lookup = By_index _; _ } -> assert false
   | Relation_literal { rows; kind = _ } ->
       { rows_read = 0.; rows_given = float_of_int (List.length rows) }
   (* An insert's source can be a single row. *)

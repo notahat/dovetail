@@ -9,15 +9,16 @@
     - an equality keeps one row in a hundred;
     - any other condition keeps one row in ten;
     - a range of a table's key takes reading a third of the table, and so does
-      finding rows through an index;
+      an index scan;
     - a hash join gives as many rows as its larger side does;
-    - a lookup by the start of a key, such as finding the items of each order by
-      [order_id], finds as many items as there are for each order in the table.
-      That's the real average, but some orders can have far more than others.
+    - when a join looks rows up by the start of a key, or through an index, such
+      as finding the items of each order, it finds as many items as there are
+      for each order in the table. That's the real average, but some orders can
+      have far more than others.
 
     The first three lean towards the mistake that costs less. If a join wrongly
-    looks rows up by key, it takes up to about twice as long as a hash join. If
-    it wrongly reads a side in full, it can take any number of times as long as
+    looks rows up, it takes up to about twice as long as a hash join. If it
+    wrongly reads a side in full, it can take any number of times as long as
     looking up the few rows it needed. So the guesses are low for the rows a
     side gives, since each one is looked up, and high for the rows that reading
     a side takes.
@@ -30,7 +31,8 @@ type t = {
   rows_read : float;
       (** How many rows are read from tables. A row looked up by key counts the
           same as one scanned, because they take about as long as each other in
-          a join: a hash join also has to put each row it reads in memory. *)
+          a join: a hash join also has to put each row it reads in memory. A row
+          that a join finds through an index counts as two. *)
   rows_given : float;  (** How many rows come out. *)
 }
 
@@ -42,4 +44,4 @@ val of_plan : find_table:(string -> Table_summary.t option) -> Physical.t -> t
     reads.
 
     Pre: [plan] gives a relation or a row. A [Lookup_join] in it that uses only
-    the start of a key is one that {!Join_choice} would make. *)
+    the start of a key, or an index, is one that {!Join_choice} would make. *)
