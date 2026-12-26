@@ -168,6 +168,17 @@ let test_a_restrict_reads_only_the_rows_it_wants () =
   check_plan environment "loans | restrict note = none"
     [ "Index_scan(loans, index note=none)"; "rows scanned: 0, key lookups: 2," ]
 
+(* Only the first loan is before 2, and only the last is by cyd. *)
+let test_a_restrict_uses_the_index_that_takes_the_fewest_reads () =
+  with_loans @@ fun environment ->
+  check_plan environment "loans | restrict id > 1 and member = \"cyd\""
+    [
+      "Index_scan(loans, index member=\"cyd\")";
+      "rows scanned: 0, key lookups: 1,";
+    ];
+  check_plan environment "loans | restrict id < 2 and member = \"ada\""
+    [ "Index_scan(loans, key id<2)"; "rows scanned: 1, key lookups: 0," ]
+
 let test_a_new_row_is_found_through_the_index () =
   with_loans @@ fun environment ->
   run_command environment
@@ -223,6 +234,9 @@ let () =
             test_queries_give_the_same_rows_with_indexes;
           Alcotest.test_case "a restrict reads only the rows it wants" `Quick
             test_a_restrict_reads_only_the_rows_it_wants;
+          Alcotest.test_case
+            "a restrict uses the index that takes the fewest reads" `Quick
+            test_a_restrict_uses_the_index_that_takes_the_fewest_reads;
           Alcotest.test_case "a new row is found through the index" `Quick
             test_a_new_row_is_found_through_the_index;
           Alcotest.test_case "SQL uses the index" `Quick test_sql_uses_the_index;

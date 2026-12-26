@@ -167,7 +167,7 @@ matters:
   needs an equality for at least the first, from the whole key of another
   table unless it has them all (`Join_choice`).
 - **An index made with `index` is used only for an equality,** with a literal,
-  or in a join with another table's whole key. Either way it's only on a table
+  or in a join with another table's whole key. A join uses one only on a table
   that would otherwise be read in full. There's no range scan of one, none on
   several attributes, and no way to list indexes or to remove one without
   dropping its table. A key has an index too, which holds the rows, and can be

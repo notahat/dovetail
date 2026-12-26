@@ -160,22 +160,33 @@ let use_key_lookup ~find_table input predicate =
   in
   List.find_map try_index scan.indexes
 
+(* Which of [scan]'s indexes to read it through, with the range of rows that
+   [predicate] asks that index to find. Returns [None] if [predicate] says
+   nothing that an index could use. *)
+let choose_index ~find_table scan predicate =
+  let* ({ find_fewest_reads; _ } : Table_summary.t) =
+    find_table scan.table_name
+  in
+  let make_candidate index =
+    let range, _residual_conjuncts = find_index_range scan index predicate in
+    if Attribute_range.attribute_names range = [] then None
+    else Some (index, range)
+  in
+  match List.filter_map make_candidate scan.indexes with
+  | [] -> None
+  | [ candidate ] -> Some candidate
+  | candidates -> find_fewest_reads ~limit:max_int candidates
+
 (* A way to read only some of the rows of the scan [input], with the conjuncts of
-   [predicate] that are left to check, or [None] if it has to be read in full.
-   Uses the first index that [predicate] says anything about the start of. The
-   key's comes first, and this module's overview says why. *)
+   [predicate] that are left to check, or [None] if it has to be read in full. *)
 let find_narrower_scan ~find_table input predicate =
   let* scan = replaceable_scan ~find_table input in
-  let try_index index =
-    let range, residual_conjuncts = find_index_range scan index predicate in
-    if Attribute_range.attribute_names range = [] then None
-    else
-      Some
-        ( requalify ~new_qualifier:scan.new_qualifier
-            (Index_scan { table_name = scan.table_name; index; range }),
-          residual_conjuncts )
-  in
-  List.find_map try_index scan.indexes
+  let* index, range = choose_index ~find_table scan predicate in
+  let _range, residual_conjuncts = find_index_range scan index predicate in
+  Some
+    ( requalify ~new_qualifier:scan.new_qualifier
+        (Index_scan { table_name = scan.table_name; index; range }),
+      residual_conjuncts )
 
 let narrow_scan ~find_table (plan : Physical.t) : Physical.t =
   match plan with

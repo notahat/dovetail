@@ -2,25 +2,23 @@
     its key or an index where possible, instead of in full.
 
     A restrict over a table often says something about its attributes that saves
-    reading every row. This module uses the first of these that it finds:
+    reading every row. A literal for every attribute of the key leaves at most
+    one row to look up. Otherwise, each of the table's indexes might find some
+    of the rows:
 
-    - a literal for every attribute of the key: there's at most one row to look
-      up;
-    - literals for the first attributes of the key, or limits on the first, as
-      in [id > 100], or both: the rows are next to each other in key order, so
-      the rest of the table can be skipped;
-    - a literal for an attribute that has an index: the index says which rows
-      have it.
+    - the key's index can use literals for the first attributes of the key, or
+      limits on the first, as in [id > 100], or both;
+    - an index made with [index] can use a literal for its attribute.
 
-    Nothing says how many rows have a value, so an index could find most of the
-    table. Reading a row through an index takes longer than reading it in a
-    scan, so an index only pays when it finds less than about a third of the
-    table, and at worst takes about three times as long as a full scan. That's
-    why the key comes first. An index then only ever replaces a full scan, so
-    adding one can't make a restrict much slower. If it could replace a range of
-    the key with a few rows in it, there would be no limit to how much slower.
-    The cost is that [id > 5 and customer_id = 7] reads most of the table, even
-    with an index on [customer_id].
+    If several could be used, this module picks the one that takes the fewest
+    reads. Only the values in the table can say which that is, so it asks
+    {!Table_summary}, which searches the indexes to find out. So
+    [id > 5 and customer_id = 7] uses an index on [customer_id] if few orders
+    have that customer, and the key's if few have such an [id].
+
+    If only one could be used, it's used without asking. The key's index never
+    reads more than the whole table. One made with [index] can take up to about
+    twice as long as a full scan, if it finds most of the table.
 
     It works on physical plans that read a table in full: a [Full_scan], or a
     [Requalify] over one if the table is renamed. In a renamed table's restrict,
@@ -91,7 +89,8 @@ val narrow_scan :
     attributes of an index, in order. If the index can find limits, it then uses
     at most one lower and one upper limit on the next. Of several limits on the
     same side, it uses the first written, even if another is tighter. If several
-    indexes could be used, it uses the key's, or else the one made first.
+    indexes could be used, it uses the one that takes the fewest reads. If two
+    take the same, it uses the key's, or else the one made first.
 
     This doesn't make a [Key_lookup], which {!use_key_lookup} does.
 

@@ -1,17 +1,19 @@
 (** Tests for [Translate]'s [Index_scan] rewrite, for indexes made with [index].
 
     A restrict over a full scan, renamed or not, becomes an [Index_scan] when it
-    has an equality between an indexed attribute and a literal, unless it also
-    says anything that limits the start of the table's key. Any other conjuncts
-    stay in a [Filter] above. *)
+    has an equality between an indexed attribute and a literal, unless another
+    of the table's indexes takes fewer reads. Any other conjuncts stay in a
+    [Filter] above. *)
 
 open Dovetail_plan
 open Test_helpers
 open Dovetail_core
 
 (* [loans] is keyed by [book_id] and then [member_id], and has indexes made on
-   [member_id], [branch] and [note], in that order. [members] has no index. *)
-let find_table table_name : Table_summary.t option =
+   [member_id], [branch] and [note], in that order. [members] has no index.
+   [find_fewest_reads] is what choosing between a table's indexes asks. *)
+let find_table ?(find_fewest_reads = pick_first_candidate) table_name :
+    Table_summary.t option =
   let make_table names_and_kinds ~key ~indexed_attributes : Table_summary.t =
     let qualifier = Some table_name in
     {
@@ -37,7 +39,7 @@ let find_table table_name : Table_summary.t option =
           indexed_attributes;
         };
       row_count = lazy 100;
-      find_fewest_reads = pick_first_candidate;
+      find_fewest_reads;
     }
   in
   match table_name with
@@ -61,7 +63,9 @@ let find_table table_name : Table_summary.t option =
   | _ -> None
 
 let scan table_name : Logical.t = Scan { table_name; written_as = "scan" }
-let translate plan = Translate.translate ~find_table plan
+
+let translate ?find_fewest_reads plan =
+  Translate.translate ~find_table:(find_table ?find_fewest_reads) plan
 
 let compare_attribute ?qualifier name operator value : _ Expression.t =
   Compare
@@ -82,9 +86,10 @@ let restrict input conjuncts : Logical.t =
       written_as = "restrict";
     }
 
-let check_restrict ?(input = scan "loans") description conjuncts expected =
+let check_restrict ?(input = scan "loans") ?find_fewest_reads description
+    conjuncts expected =
   Alcotest.check physical_testable description expected
-    (translate (restrict input conjuncts))
+    (translate ?find_fewest_reads (restrict input conjuncts))
 
 let index_scan attribute_name value : Physical.t =
   Index_scan
@@ -137,25 +142,56 @@ let test_other_conditions_stay_in_a_filter () =
     [ days; equals "branch" 3L ]
     (filter (index_scan "branch" (Int64 3L)) days)
 
-(* [loans]' index on [member_id] was made before its index on [branch]. *)
-let test_uses_the_index_made_first () =
-  let expected =
-    filter (index_scan "member_id" (Int64 4L)) (equals "branch" 3L)
+(* The range of [loans]' key where [book_id] is more than 1. *)
+let after_book_1 : Attribute_range.t =
+  {
+    equalities = [];
+    limits =
+      Some
+        {
+          attribute_name = "book_id";
+          lower = Some { value = Int64 1L; is_included = false };
+          upper = None;
+        };
+  }
+
+let is_after_book_1 = compare_attribute "book_id" Greater (Int64 1L)
+
+let test_uses_the_index_that_takes_the_fewest_reads () =
+  let conjuncts =
+    [ is_after_book_1; equals "member_id" 4L; equals "branch" 3L ]
   in
-  check_restrict "its equality written first"
-    [ equals "member_id" 4L; equals "branch" 3L ]
-    expected;
-  check_restrict "its equality written second"
-    [ equals "branch" 3L; equals "member_id" 4L ]
-    expected
+  let check_picking place expected_scan first_left second_left =
+    check_restrict
+      ~find_fewest_reads:(fun ~limit:_ candidates ->
+        List.nth_opt candidates place)
+      (Printf.sprintf "candidate %d" place)
+      conjuncts
+      (filter expected_scan
+         (Option.get (Expression.build_conjunction [ first_left; second_left ])))
+  in
+  check_picking 0
+    (key_index_scan after_book_1)
+    (equals "member_id" 4L) (equals "branch" 3L);
+  check_picking 1
+    (index_scan "member_id" (Int64 4L))
+    is_after_book_1 (equals "branch" 3L);
+  check_picking 2
+    (index_scan "branch" (Int64 3L))
+    is_after_book_1 (equals "member_id" 4L)
 
-let test_uses_the_first_equality_for_one_index () =
-  check_restrict "two values"
-    [ equals "branch" 3L; equals "branch" 4L ]
-    (filter (index_scan "branch" (Int64 3L)) (equals "branch" 4L))
-
-let test_an_equality_on_the_key_beats_the_index () =
-  check_restrict "whole key"
+(* Finding which takes the fewest reads takes time, so it mustn't happen when
+   there's nothing to choose between. *)
+let test_does_not_compare_a_single_index () =
+  let find_fewest_reads ~limit:_ _candidates =
+    Alcotest.fail "compared the indexes"
+  in
+  check_restrict ~find_fewest_reads "one index"
+    [ equals "branch" 3L ]
+    (index_scan "branch" (Int64 3L));
+  check_restrict ~find_fewest_reads "the key's index" [ is_after_book_1 ]
+    (key_index_scan after_book_1);
+  check_restrict ~find_fewest_reads "whole key"
     [ equals "branch" 3L; equals "book_id" 1L; equals "member_id" 2L ]
     (filter
        (Key_lookup
@@ -163,32 +199,25 @@ let test_an_equality_on_the_key_beats_the_index () =
             table_name = "loans";
             key = [ ("book_id", Int64 1L); ("member_id", Int64 2L) ];
           })
-       (equals "branch" 3L));
-  check_restrict "start of the key"
+       (equals "branch" 3L))
+
+(* The first candidate wins a tie, so their order matters. [loans]' index on
+   [member_id] was made before its index on [branch]. *)
+let test_compares_the_key's_index_first_and_then_the_oldest () =
+  check_restrict "key's index written last"
     [ equals "branch" 3L; equals "book_id" 1L ]
     (filter
        (key_index_scan
           { equalities = [ ("book_id", Int64 1L) ]; limits = None })
-       (equals "branch" 3L))
+       (equals "branch" 3L));
+  check_restrict "oldest index written last"
+    [ equals "branch" 3L; equals "member_id" 4L ]
+    (filter (index_scan "member_id" (Int64 4L)) (equals "branch" 3L))
 
-(* The index could find far more rows than the limit lets through, and nothing
-   says whether it would. *)
-let test_limits_on_the_key_beat_the_index () =
-  check_restrict "limit on the key"
-    [ equals "branch" 3L; compare_attribute "book_id" Greater (Int64 1L) ]
-    (filter
-       (key_index_scan
-          {
-            equalities = [];
-            limits =
-              Some
-                {
-                  attribute_name = "book_id";
-                  lower = Some { value = Int64 1L; is_included = false };
-                  upper = None;
-                };
-          })
-       (equals "branch" 3L))
+let test_uses_the_first_equality_for_one_index () =
+  check_restrict "two values"
+    [ equals "branch" 3L; equals "branch" 4L ]
+    (filter (index_scan "branch" (Int64 3L)) (equals "branch" 4L))
 
 let test_other_restricts_do_not_use_the_index () =
   let filtered_scan = filter (Full_scan { table_name = "loans" }) in
@@ -253,14 +282,15 @@ let () =
             test_a_renamed_table_uses_the_index;
           Alcotest.test_case "other conditions stay in a filter" `Quick
             test_other_conditions_stay_in_a_filter;
-          Alcotest.test_case "uses the index made first" `Quick
-            test_uses_the_index_made_first;
+          Alcotest.test_case "uses the index that takes the fewest reads" `Quick
+            test_uses_the_index_that_takes_the_fewest_reads;
+          Alcotest.test_case "doesn't compare a single index" `Quick
+            test_does_not_compare_a_single_index;
+          Alcotest.test_case
+            "compares the key's index first and then the oldest" `Quick
+            test_compares_the_key's_index_first_and_then_the_oldest;
           Alcotest.test_case "uses the first equality for one index" `Quick
             test_uses_the_first_equality_for_one_index;
-          Alcotest.test_case "an equality on the key beats the index" `Quick
-            test_an_equality_on_the_key_beats_the_index;
-          Alcotest.test_case "limits on the key beat the index" `Quick
-            test_limits_on_the_key_beat_the_index;
           Alcotest.test_case "other restricts don't use the index" `Quick
             test_other_restricts_do_not_use_the_index;
           Alcotest.test_case "a side of a join uses the index" `Quick
