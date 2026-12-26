@@ -92,7 +92,7 @@ type t =
            inner_predicate; lookup; inner_position }] streams [outer], and for
           each of its rows finds the rows of the table [inner_table_name] that
           [lookup] asks for, without reading the others. An outer row is joined
-          with each row found, in key order, and dropped if there are none.
+          with each row found, and dropped if there are none.
 
           [inner_qualifier], when there is one, replaces the qualifier of the
           inner's attributes, as [Requalify] does, both in the join's result and
@@ -234,6 +234,14 @@ and lookup =
           which are next to each other in the table. An outer attribute has the
           kind of its key attribute, or that made optional, because {!Typecheck}
           makes the two sides of the join's equality agree. *)
+  | By_index of {
+      attribute_name : string;
+      outer_reference : Row.attribute_reference;
+    }
+      (** Finds the rows whose [attribute_name], one of the inner's attributes
+          that has an index, equals the outer attribute [outer_reference]. The
+          outer attribute is a table's whole key, so its value is never missing.
+      *)
 
 and expression = subquery Expression.t
 (** An expression in a physical plan, whose subqueries are physical plans. *)

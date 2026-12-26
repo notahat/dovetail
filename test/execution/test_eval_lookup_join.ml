@@ -350,7 +350,8 @@ let test_lookup_join_finds_nothing_for_a_none_probe () =
   let _kind, rows = evaluate_against_fixture plan in
   Alcotest.(check row_list_testable) "no match" [] rows
 
-(* A plan that creates [loans], with the key [book_id, member_id]. *)
+(* A plan that creates [loans], with the key [book_id, member_id]. Member 5's
+   loans aren't next to each other in it. *)
 let create_loans : Plan.Physical.t =
   let attribute name : Row.attribute =
     { name; kind = Int64; qualifier = None }
@@ -385,9 +386,9 @@ let create_loans : Plan.Physical.t =
       generated_attribute = None;
     }
 
-(* Join [outer_rows], of a wanted book and member, to [loans] by [key]. Check
-   the rows that come out, each shown as its five numbers, and the work. *)
-let check_loans_found ?inner_predicate ~key ~key_lookups ~rows_scanned
+(* Join [outer_rows], of a wanted book and member, to [loans] by [lookup]. There's
+   an index on [member_id]. Check the rows that come out, each shown as its five numbers, and the work. *)
+let check_loans_found ?inner_predicate ~lookup ~key_lookups ~rows_scanned
     description outer_rows expected =
   let optional_attribute name : Row.attribute =
     { name; kind = Optional Int64; qualifier = None }
@@ -404,17 +405,26 @@ let check_loans_found ?inner_predicate ~key ~key_lookups ~rows_scanned
         rows = outer_rows;
       }
   in
-  let plan =
-    lookup_join ?inner_predicate ~inner_table_name:"loans" ~key
-      ~inner_position:`Right outer
+  let plan : Plan.Physical.t =
+    Lookup_join
+      {
+        outer;
+        inner_table_name = "loans";
+        inner_qualifier = None;
+        inner_predicate;
+        lookup;
+        inner_position = `Right;
+      }
   in
   let work_counts = Work_counts.create () in
   let rows =
     with_temp_directory @@ fun directory ->
     with_environment directory @@ fun environment ->
     Storage.Engine.with_write_transaction environment (fun transaction ->
-        Eval.eval_write ~work_counts:(Work_counts.create ()) environment
-          transaction create_loans ignore);
+        Eval.eval_write environment transaction create_loans ignore;
+        Eval.eval_write environment transaction
+          (Create_index { table_name = "loans"; attribute_name = "member_id" })
+          ignore);
     Storage.Engine.with_read_transaction environment (fun transaction ->
         Eval.eval_read ~work_counts environment transaction plan
           (expect_relation (fun relation -> List.of_seq relation.value)))
@@ -429,13 +439,28 @@ let check_loans_found ?inner_predicate ~key ~key_lookups ~rows_scanned
   Alcotest.(check int) "key lookups" key_lookups work_counts.key_lookups;
   Alcotest.(check int) "rows scanned" rows_scanned work_counts.rows_scanned
 
-let by_book = [ ("book_id", row_attribute_reference "book") ]
+let book_key = [ ("book_id", row_attribute_reference "book") ]
+let by_book : Plan.Physical.lookup = By_key book_key
 
-let by_book_and_member =
-  by_book @ [ ("member_id", row_attribute_reference "member") ]
+let by_book_and_member : Plan.Physical.lookup =
+  By_key (book_key @ [ ("member_id", row_attribute_reference "member") ])
+
+let by_member : Plan.Physical.lookup =
+  By_index
+    {
+      attribute_name = "member_id";
+      outer_reference = row_attribute_reference "member";
+    }
+
+(* Loans that last longer than [days]. *)
+let is_longer_than days =
+  expression_compare
+    ~left:(expression_attribute_reference "days")
+    ~operator:Greater
+    ~right:(expression_literal (Scalar.Int64 days))
 
 let test_the_start_of_the_key_finds_every_row_that_has_it () =
-  check_loans_found ~key:by_book ~key_lookups:3 ~rows_scanned:3
+  check_loans_found ~lookup:by_book ~key_lookups:3 ~rows_scanned:3
     "each book's loans, in key order, and none for book 9"
     [ [ Int64 2L; Int64 0L ]; [ Int64 9L; Int64 0L ]; [ Int64 1L; Int64 0L ] ]
     [
@@ -443,27 +468,39 @@ let test_the_start_of_the_key_finds_every_row_that_has_it () =
     ]
 
 let test_the_whole_of_a_key_of_several_attributes_finds_one_row () =
-  check_loans_found ~key:by_book_and_member ~key_lookups:2 ~rows_scanned:0
+  check_loans_found ~lookup:by_book_and_member ~key_lookups:2 ~rows_scanned:0
     "book 1's loan to member 6"
     [ [ Int64 1L; Int64 6L ]; [ Int64 2L; Int64 6L ] ]
     [ [ 1L; 6L; 1L; 6L; 20L ] ]
 
 let test_a_none_for_any_key_attribute_finds_nothing () =
-  check_loans_found ~key:by_book_and_member ~key_lookups:0 ~rows_scanned:0
+  check_loans_found ~lookup:by_book_and_member ~key_lookups:0 ~rows_scanned:0
     "no loans"
     [ [ Int64 1L; None ]; [ None; Int64 5L ] ]
     []
 
 let test_the_inner_predicate_filters_each_row_found () =
-  check_loans_found ~key:by_book ~key_lookups:1 ~rows_scanned:2
-    ~inner_predicate:
-      (expression_compare
-         ~left:(expression_attribute_reference "days")
-         ~operator:Greater
-         ~right:(expression_literal (Scalar.Int64 15L)))
-    "book 1's long loan"
+  check_loans_found ~lookup:by_book ~key_lookups:1 ~rows_scanned:2
+    ~inner_predicate:(is_longer_than 15L) "book 1's long loan"
     [ [ Int64 1L; Int64 0L ] ]
     [ [ 1L; 0L; 1L; 6L; 20L ] ]
+
+let test_an_index_finds_every_row_with_the_value () =
+  check_loans_found ~lookup:by_member ~key_lookups:7 ~rows_scanned:0
+    "each member's loans, in key order, and none for member 9"
+    [ [ Int64 0L; Int64 6L ]; [ Int64 0L; Int64 9L ]; [ Int64 0L; Int64 5L ] ]
+    [
+      [ 0L; 6L; 1L; 6L; 20L ];
+      [ 0L; 5L; 1L; 5L; 10L ];
+      [ 0L; 5L; 2L; 5L; 30L ];
+      [ 0L; 5L; 3L; 5L; 40L ];
+    ]
+
+let test_the_inner_predicate_filters_each_row_an_index_finds () =
+  check_loans_found ~lookup:by_member ~key_lookups:4 ~rows_scanned:0
+    ~inner_predicate:(is_longer_than 35L) "member 5's long loan"
+    [ [ Int64 0L; Int64 5L ] ]
+    [ [ 0L; 5L; 3L; 5L; 40L ] ]
 
 let () =
   Alcotest.run "eval_lookup_join"
@@ -500,6 +537,13 @@ let () =
             test_a_none_for_any_key_attribute_finds_nothing;
           Alcotest.test_case "the inner predicate filters each row found" `Quick
             test_the_inner_predicate_filters_each_row_found;
+        ] );
+      ( "index",
+        [
+          Alcotest.test_case "finds every row with the value" `Quick
+            test_an_index_finds_every_row_with_the_value;
+          Alcotest.test_case "the inner predicate filters each row found" `Quick
+            test_the_inner_predicate_filters_each_row_an_index_finds;
         ] );
       ( "inner predicate",
         [

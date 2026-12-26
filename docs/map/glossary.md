@@ -97,11 +97,11 @@ the wrong stage's name finds nothing.
   relation. User errors call the scalar rung "a scalar", never
   "an expression".
 - **outer** — in `Lookup_join`, the *outer* side is the one it streams
-  (`outer`); for each outer row it *probes* the inner
-  table, looking up the rows with that key, or that start of a key. An *outer reference*
-  (`Outer_references`) is a name in a subquery that refers to an enclosing
-  row, which decides whether the subquery runs once or once per row. The two
-  are the textbook terms in their own settings and never meet.
+  (`outer`); for each outer row it *probes* the inner table, looking up the
+  rows that match it. An *outer reference* (`Outer_references`) is a name in a
+  subquery that refers to an enclosing row, which decides whether the subquery
+  runs once or once per row. The two are the textbook terms in their own
+  settings and never meet.
 
 ## Code word vs user word
 
@@ -161,11 +161,11 @@ the wrong stage's name finds nothing.
 - **Key vs index.** A key is a rule (no two rows share it); an index is a
   structure for finding rows. Storage keeps rows in key order, which is how
   the key is carried out, not an index. `Key_lookup` reads the one row with a
-  given key, `Key_range_scan` reads the rows in a range of the key, and
-  `Lookup_join` probes its inner table by key, or the start of the key, once
-  per outer row.
-  None of them uses an index. RA's `index` makes one, and `Index_scan` reads
-  the rows with one value through it.
+  given key, and `Key_range_scan` reads the rows in a range of the key. Neither
+  uses an index. RA's `index` makes one, and `Index_scan` reads the rows with
+  one value through it. `Lookup_join` probes its inner table once per outer
+  row, and its `lookup` says whether that's by key, or the start of the key,
+  or through an index.
 - **Key order vs declared order vs attribute order.** *Key order* is an order
   of rows: sorted by their keys, as storage keeps them. The other two are orders
   of attributes within a row. *Declared order* is the order a key's attributes
@@ -185,7 +185,8 @@ the wrong stage's name finds nothing.
 - **Join attribute vs key.** A `Hash_join` matches rows on one attribute from
   each side, its join attributes (`left_join_reference`,
   `right_join_reference`), which need not be either side's key. A
-  `Lookup_join` does use a key: the inner table's.
+  `Lookup_join` needs one side's to be the inner table's key, or the start of it,
+  or to have an index.
 - **Qualified vs unqualified.** An `attribute_reference` is qualified
   (`users.id`) or bare (`id`); the `qualifier : string option` lives on
   `Row.attribute` and `Row.attribute_reference`. `Requalify` (operator) /

@@ -33,6 +33,11 @@ let make_row_finder context inner_stored_table ~outer_row_kind
         if List.exists (fun (_name, value) -> value = Scalar.None) key_values
         then []
         else Table_access.lookup_rows context inner_stored_table key_values
+  | By_index { attribute_name; outer_reference } ->
+      let position = resolve_outer_position outer_row_kind outer_reference in
+      fun outer_row ->
+        Table_access.lookup_rows_by_index context inner_stored_table
+          ~attribute_name outer_row.(position)
 
 (* Renaming the inner by [inner_qualifier] changes only its kind, not its
    rows. *)

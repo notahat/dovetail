@@ -187,6 +187,32 @@ let test_lookup_join_renders_each_key_attribute () =
     \  Full_scan(orders)\n"
     (format_to_string plan)
 
+let test_lookup_join_renders_its_index () =
+  let plan : Physical.t =
+    Lookup_join
+      {
+        outer = orders_full_scan;
+        inner_table_name = "loans";
+        inner_qualifier = None;
+        inner_predicate = None;
+        lookup =
+          By_index
+            {
+              attribute_name = "member_id";
+              outer_reference =
+                qualified_row_attribute_reference ~qualifier:"orders"
+                  ~name:"user_id";
+            };
+        inner_position = `Right;
+      }
+  in
+  Alcotest.(check string)
+    "the indexed attribute and the outer's"
+    "Lookup_join(inner=loans, index member_id=orders.user_id, \
+     inner_position=Right)\n\
+    \  Full_scan(orders)\n"
+    (format_to_string plan)
+
 let test_lookup_join_renders_with_inner_position_left () =
   let plan : Physical.t =
     lookup_join ~inner_table_name:"users"
@@ -460,6 +486,8 @@ let () =
             `Quick test_lookup_join_renders_with_inner_position_left;
           Alcotest.test_case "Lookup_join renders with inner_position=Right"
             `Quick test_lookup_join_renders_with_inner_position_right;
+          Alcotest.test_case "Lookup_join renders its index" `Quick
+            test_lookup_join_renders_its_index;
           Alcotest.test_case "Lookup_join renders its inner predicate" `Quick
             test_lookup_join_renders_its_inner_predicate;
           Alcotest.test_case "Lookup_join renders its inner qualifier" `Quick

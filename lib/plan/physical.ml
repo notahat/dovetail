@@ -47,7 +47,13 @@ type t =
   | Type_of of { input : t }
   | Requalify of { input : t; qualifier : string }
 
-and lookup = By_key of (string * Row.attribute_reference) list
+and lookup =
+  | By_key of (string * Row.attribute_reference) list
+  | By_index of {
+      attribute_name : string;
+      outer_reference : Row.attribute_reference;
+    }
+
 and expression = subquery Expression.t
 and subquery = { plan : t; runs : runs }
 and runs = Once | Once_per_row
@@ -67,6 +73,8 @@ let describe_lookup lookup =
   in
   match lookup with
   | By_key key -> "key " ^ String.concat ", " (List.map describe_match key)
+  | By_index { attribute_name; outer_reference } ->
+      "index " ^ describe_match (attribute_name, outer_reference)
 
 (* Pretty-print [plan] starting at [indent] levels of two-space indentation.
    Each operator emits one header line ([Op] or [Op(arg)]) and recurses into

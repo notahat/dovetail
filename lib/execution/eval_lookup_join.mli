@@ -1,12 +1,13 @@
 (** The physical [Lookup_join] operator.
 
     Streams the outer sub-plan, and for each outer row looks up the rows of the
-    inner table that match it, by the inner's key or the start of it. An
-    optional qualifier renames the inner, and an optional predicate filters the
-    inner rows that are found. The outer sub-plan is evaluated through the
-    [eval_relation] sub-plan evaluator handed in by {!Eval}, and the predicate's
-    subqueries through [eval_subquery]. Out of scope: joins that don't give the
-    start of the inner's key — those are [Hash_join] or [Nested_loop_join]. *)
+    inner table that match it, by the inner's key, or the start of it, or
+    through an index. An optional qualifier renames the inner, and an optional
+    predicate filters the inner rows that are found. The outer sub-plan is
+    evaluated through the [eval_relation] sub-plan evaluator handed in by
+    {!Eval}, and the predicate's subqueries through [eval_subquery]. Out of
+    scope: joins that give neither the start of the inner's key nor an attribute
+    with an index — those are [Hash_join] or [Nested_loop_join]. *)
 
 open Dovetail_core
 module Plan := Dovetail_plan
@@ -26,11 +27,12 @@ val evaluate :
 (** [evaluate ~eval_relation ~eval_subquery context ~outer ~inner_table_name
      ~inner_qualifier ~inner_predicate ~lookup ~inner_position continue] streams
     [outer], and joins each of its rows with every row of [inner_table_name]
-    that [lookup] finds for it: those whose key attributes equal the outer
-    attributes paired with them. Rows come out in the outer's order, with each
-    one's matches in key order. An outer row with no matches is dropped, and so
-    is one with a [none] for any of the key attributes, since a key is never
-    missing.
+    that [lookup] finds for it: those whose key attributes, or whose indexed
+    attribute, equal the outer attributes paired with them. Rows come out in the
+    outer's order, with each one's matches in key order, except that an index
+    can give rows with very long keys in another order. An outer row with no
+    matches is dropped, and so is one with a [none] for any of the key
+    attributes, since a key is never missing.
 
     An inner row that [inner_predicate] rejects isn't joined. The predicate's
     names resolve in the inner row, then in the context's enclosing rows, never

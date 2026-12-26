@@ -135,6 +135,8 @@ let rec of_plan ~find_table (plan : Physical.t) =
         rows_given =
           outer.rows_given *. found_per_lookup *. kept_by_inner_predicate;
       }
+  (* Currently, [Join_choice] doesn't make such a join. *)
+  | Lookup_join { lookup = By_index _; _ } -> assert false
   | Relation_literal { rows; kind = _ } ->
       { rows_read = 0.; rows_given = float_of_int (List.length rows) }
   (* An insert's source can be a single row. *)

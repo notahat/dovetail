@@ -3,8 +3,8 @@
     The operators that touch a base table all start from a table name, which
     [Plan.Typecheck] has already checked. This module turns that name into a
     [Storage.Table.t], so the individual operator modules don't each re-derive
-    it. Operators also look rows up by key through this module, which adds each
-    lookup to the context's work counts.
+    it. Operators also look rows up through this module, by key or through an
+    index, and it adds each lookup to the context's work counts.
 
     Out of scope: any operator logic, and any recursion into sub-plans — that
     lives in the operator modules and {!Eval}. *)
@@ -42,3 +42,19 @@ val lookup_rows :
 
     Pre: [key] names the first attributes of the table's key, in declared order,
     and at least one. Each value is of its attribute's kind, and not [None]. *)
+
+val lookup_rows_by_index :
+  [> `Read ] Eval_context.t ->
+  Storage.Table.t ->
+  attribute_name:string ->
+  Scalar.value ->
+  Row.value list
+(** [lookup_rows_by_index context table ~attribute_name value] returns the rows
+    of [table] whose [attribute_name] is [value], found through the attribute's
+    index. They're in the order {!Storage.Table.with_rows_by_index} gives them.
+    It adds one key lookup to the context's work counts for searching the index,
+    and one for each row found, since each is then looked up in the table.
+
+    The rows are read before this returns, so no cursor stays open.
+
+    Pre: as for {!Storage.Table.with_rows_by_index}. *)

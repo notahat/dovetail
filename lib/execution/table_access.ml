@@ -27,3 +27,13 @@ let lookup_rows (context : _ Eval_context.t) table key =
       (fun _row -> Work_counts.record_scanned_row context.work_counts)
       rows;
     rows)
+
+let lookup_rows_by_index (context : _ Eval_context.t) table ~attribute_name
+    value =
+  Work_counts.record_key_lookup context.work_counts;
+  let rows =
+    Storage.Table.with_rows_by_index table context.transaction ~attribute_name
+      value List.of_seq
+  in
+  List.iter (fun _row -> Work_counts.record_key_lookup context.work_counts) rows;
+  rows
