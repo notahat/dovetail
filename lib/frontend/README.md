@@ -6,31 +6,17 @@ sees all the others, because its job is to wire them together.
 
 ## What's here
 
-- **`Repl`**: the read-eval-print loop. For each query it parses and lowers
-  with the session's language, opens a read or write transaction, then
-  typechecks, simplifies, translates, evaluates and prints inside it. Start
-  at `process_query` in `repl.ml`, which `repl.mli` keeps private;
-  [`docs/map/flow-spine.md`](../../docs/map/flow-spine.md) walks the
-  functions it calls.
-- **`Cli`**: command-line options, such as `--sql` and `--demo-data`.
-- **Reading input**: `Multi_line` decides when an RA query or a SQL
-  statement continues onto the next line.
-- **Printing output**: `Sql_table` prints SQL results as a psql-style table,
-  `Section_title` styles section titles on a terminal, and `Error_pointer`
-  puts a caret under where a parse failed.
-- **`Demo_data`**: seeds the example `users` and `orders` tables, using RA
-  queries.
+- **`Repl`**: the read-eval-print loop. Start at `process_query` in `repl.ml`;
+  [`docs/map/flow-spine.md`](../../docs/map/flow-spine.md) walks the functions
+  it calls.
+- **`Cli`**: command-line options.
+- **`Multi_line`**: decides whether a query continues onto the next line.
+- **Printing**: `Sql_table` prints SQL's results, `Section_title` prints
+  titles, and `Error_pointer` shows where a parse failed.
+- **`Demo_data`**: makes the example tables.
 
 ## What's not here
 
-- No query logic. Parsing, planning and evaluation belong to the surfaces,
-  `plan` and `execution`; this library only calls them in order.
-- Reading from the terminal itself (line editing and history) and opening the
-  database are in the executable, `bin/main.ml`, which passes `Repl` its input
-  and output as functions so tests can drive it without a terminal.
-
-## Where it sits
-
-Uses every other library. Used only by the executable, `bin`. For what each
-library may depend on, and why, including why this one stays thin, see
-[`docs/map/layering.md`](../../docs/map/layering.md).
+- No query logic. This library only calls the others in order.
+- Reading from the terminal and opening the database are in the executable,
+  `bin/main.ml`, so tests can drive `Repl` without a terminal.
