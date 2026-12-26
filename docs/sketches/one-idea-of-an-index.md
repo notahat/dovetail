@@ -215,3 +215,10 @@ the slice. I checked each finding below against the code, and all of them are tr
   show it, but they varied by more than that. So either step 7's changes made up for it,
   or it was noise.
 - Step 5 left `Work_counts`'s comment describing the old scans. Step 8 found it.
+- `finds_one_row` promised less than its callers assumed. The subagent caught it; nothing
+  went wrong, because only the key's index passes either way.
+- Step 1 changed what "index" means, and searched the docs for sentences that said a key
+  isn't one. It didn't search the `.mli` files for sentences that were now false because
+  they meant only the others. The review found four.
+- Each step was checked against the version after step 2 for exactly the same work on
+  1,003 queries. No step ever differed, and the check took about 30 seconds.
