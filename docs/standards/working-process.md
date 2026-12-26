@@ -190,6 +190,9 @@ sees. It asks:
 Asked of a plan, the question brings out the bets the sketch left unstated.
 Claude revises the sketch until Pete approves it.
 
+For a slice that changes how queries are planned, a subagent reviews the sketch
+before Pete approves it.
+
 ## Working through a step
 
 1. Claude writes a failing test for a behaviour change, and watches it fail.
