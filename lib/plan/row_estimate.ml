@@ -73,7 +73,7 @@ let estimate_lookup ~find_table ~outer ~inner_table_name
     ({ index; equalities } : Physical.lookup) =
   let names, outer_references = List.split equalities in
   (* Reading the one row is part of the lookup. *)
-  if Index.finds_one_row index names then { rows_read = 1.; rows_given = 1. }
+  if Index.is_whole_key index names then { rows_read = 1.; rows_given = 1. }
   else
     let match_count =
       count_matches ~find_table ~outer ~inner_table_name outer_references

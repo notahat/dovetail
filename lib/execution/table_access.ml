@@ -25,7 +25,7 @@ let with_rows_in_range (context : _ Eval_context.t) table index range continue =
     (fun rows -> continue (Seq.map count_row rows))
 
 let lookup_rows (context : _ Eval_context.t) table index equalities =
-  if Index.finds_one_row index (List.map fst equalities) then
+  if Index.is_whole_key index (List.map fst equalities) then
     Option.to_list (lookup_row context table (List.map snd equalities))
   else (
     Work_counts.record_key_lookup context.work_counts;

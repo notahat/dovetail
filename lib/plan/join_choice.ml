@@ -73,8 +73,8 @@ let inner_candidate ~find_table (side : Physical.t) =
         (input, Some predicate)
     | _ -> (side, None)
   in
-  let* ({ table_name; new_qualifier; indexes } : Access_path.keyed_scan) =
-    Access_path.keyed_scan ~find_table unfiltered_side
+  let* ({ table_name; new_qualifier; indexes } : Access_path.replaceable_scan) =
+    Access_path.replaceable_scan ~find_table unfiltered_side
   in
   Some
     {
@@ -112,7 +112,7 @@ let find_lookups ~find_table ~try_equality ~outer
       Option.is_some
         (Key_origin.find_table_keyed_by ~find_table outer outer_references)
     in
-    if names <> [] && (Index.finds_one_row index names || is_whole_outer_key)
+    if names <> [] && (Index.is_whole_key index names || is_whole_outer_key)
     then Some (({ index; equalities } : Physical.lookup), residual_conjuncts)
     else None
   in

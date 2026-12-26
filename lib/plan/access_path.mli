@@ -32,20 +32,21 @@
 
 open Dovetail_core
 
-type keyed_scan = {
+type replaceable_scan = {
   table_name : string;
   new_qualifier : string option;  (** The table's new name, if it's renamed. *)
   indexes : Index.t list;
       (** The table's indexes, its key's first. There's always at least one. *)
 }
-(** A full scan of a table whose rows can be looked up by key. *)
+(** A full scan of a table, with the indexes that could find some of its rows
+    without reading the rest. *)
 
-val keyed_scan :
+val replaceable_scan :
   find_table:(string -> Table_summary.t option) ->
   Physical.t ->
-  keyed_scan option
-(** [keyed_scan ~find_table plan] is [plan] as a keyed scan, if it's a full
-    scan, renamed or not, of a table that [find_table] knows. *)
+  replaceable_scan option
+(** [replaceable_scan ~find_table plan] is [plan] as a replaceable scan, if it's
+    a full scan, renamed or not, of a table that [find_table] knows. *)
 
 val match_start_of_index :
   try_equality:(string -> 'plan Expression.t -> 'value option) ->
@@ -73,7 +74,7 @@ val use_key_lookup :
     the caller must still check. A renamed table's lookup is wrapped in a
     [Requalify].
 
-    Returns [None] unless [input] is a keyed scan, and [predicate] has an
+    Returns [None] unless [input] is a replaceable scan, and [predicate] has an
     equality between each of the key's attributes and a literal, in any order.
     With two equalities for one attribute, the lookup uses the first, and the
     other is left to check. That's correct even when the two disagree. *)
@@ -81,9 +82,10 @@ val use_key_lookup :
 val narrow_scan :
   find_table:(string -> Table_summary.t option) -> Physical.t -> Physical.t
 (** [narrow_scan ~find_table plan] is [plan] reading only some of its table's
-    rows, through its key or an index, if [plan] is a [Filter] over a keyed scan
-    that allows it. Any other [plan] is given back as it is. The conjuncts that
-    the narrower scan doesn't use stay in a [Filter] above it.
+    rows, through its key or an index, if [plan] is a [Filter] over a
+    replaceable scan that allows it. Any other [plan] is given back as it is.
+    The conjuncts that the narrower scan doesn't use stay in a [Filter] above
+    it.
 
     The [Index_scan] this makes uses equalities with literals for the first few
     attributes of an index, in order. If the index can find limits, it then uses

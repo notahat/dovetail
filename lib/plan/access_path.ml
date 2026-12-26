@@ -55,13 +55,13 @@ let scanned_table (plan : Physical.t) =
       Some (table_name, Some qualifier)
   | _ -> None
 
-type keyed_scan = {
+type replaceable_scan = {
   table_name : string;
   new_qualifier : string option;
   indexes : Index.t list;
 }
 
-let keyed_scan ~find_table plan =
+let replaceable_scan ~find_table plan =
   let* table_name, new_qualifier = scanned_table plan in
   let* { declaration; _ } : Table_summary.t = find_table table_name in
   match Relation.key_names declaration.kind with
@@ -147,10 +147,10 @@ let requalify ~new_qualifier (plan : Physical.t) : Physical.t =
   | Some qualifier -> Requalify { input = plan; qualifier }
 
 let use_key_lookup ~find_table input predicate =
-  let* scan = keyed_scan ~find_table input in
+  let* scan = replaceable_scan ~find_table input in
   let try_index index =
     let range, residual_conjuncts = find_index_range scan index predicate in
-    if Index.finds_one_row index (List.map fst range.equalities) then
+    if Index.is_whole_key index (List.map fst range.equalities) then
       let lookup : Physical.t =
         Key_lookup { table_name = scan.table_name; key = range.equalities }
       in
@@ -165,7 +165,7 @@ let use_key_lookup ~find_table input predicate =
    Uses the first index that [predicate] says anything about the start of. The
    key's comes first, and this module's overview says why. *)
 let find_narrower_scan ~find_table input predicate =
-  let* scan = keyed_scan ~find_table input in
+  let* scan = replaceable_scan ~find_table input in
   let try_index index =
     let range, residual_conjuncts = find_index_range scan index predicate in
     if Attribute_range.attribute_names range = [] then None

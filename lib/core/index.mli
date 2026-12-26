@@ -33,9 +33,10 @@ val can_find_limits : t -> bool
     above or below some limit, as in [id > 100], as well as those with a given
     value. Currently, only a key's index can. *)
 
-val finds_one_row : t -> string list -> bool
-(** [finds_one_row index names] is whether [index] finds at most one row, given
-    a value for each of [names]. It's true for a key's index, given all of the
-    key's attributes, because a key's values never repeat.
+val is_whole_key : t -> string list -> bool
+(** [is_whole_key index names] is whether [names] are the whole of the table's
+    key, and [index] is the one that comes with it. If so, a value for each of
+    them finds at most one row, because a key's values never repeat, and storage
+    can look the row up by them.
 
     Pre: [names] are the first of the index's attributes, in order. *)
