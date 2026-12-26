@@ -6,12 +6,6 @@ type t = { rows_read : float; rows_given : float }
    its range. *)
 let read_by_index_scan = 1. /. 3.
 
-(* How many reads it takes a join to find a row through [index]. If the index
-   doesn't hold the rows, that's one of its entry, and one of the row itself.
-   Timings of joins agree: looking rows up through such an index takes as long as
-   a hash join when about half of the table's rows match. *)
-let reads_per_match index = if Index.holds_rows index then 1. else 2.
-
 (* The fraction of rows that meet an equality, and that meet any other
    condition. *)
 let kept_by_equality = 0.01
@@ -58,7 +52,7 @@ let count_table_rows ~find_table table_name =
    attributes that needn't be the inner's whole key. Each inner row has at most
    one match in the table that's keyed by them, so on average a row of that table
    has as many as there are inner rows for each of its rows. *)
-let count_matches ~find_table ~outer ~inner_table_name outer_references =
+let estimate_match_count ~find_table ~outer ~inner_table_name outer_references =
   let count_table_rows = count_table_rows ~find_table in
   match Key_origin.find_table_keyed_by ~find_table outer outer_references with
   | Some table_name ->
@@ -76,10 +70,11 @@ let estimate_lookup ~find_table ~outer ~inner_table_name
   if Index.is_whole_key index names then { rows_read = 1.; rows_given = 1. }
   else
     let match_count =
-      count_matches ~find_table ~outer ~inner_table_name outer_references
+      estimate_match_count ~find_table ~outer ~inner_table_name outer_references
     in
     {
-      rows_read = 1. +. (match_count *. reads_per_match index);
+      rows_read =
+        1. +. (match_count *. float_of_int (Index.reads_per_match index));
       rows_given = match_count;
     }
 

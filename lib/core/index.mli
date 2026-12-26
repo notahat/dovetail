@@ -30,6 +30,15 @@ val holds_rows : t -> bool
     key's index's are. Otherwise each entry only says which row it's for, and
     finding the row takes a second read. *)
 
+val reads_per_match : t -> int
+(** [reads_per_match index] is how many reads it takes to find each row that
+    matches a search of [index]: one if [index] holds the rows, or else one of
+    the index's entry and one of the row. Reading a row in a full scan takes
+    one, so this says when an index is worth using.
+
+    Timings agree: a row found through an index that doesn't hold the rows takes
+    about twice as long as one read in a scan. *)
+
 val can_find_limits : t -> bool
 (** [can_find_limits index] is whether [index] can find the rows with a value
     above or below some limit, as in [id > 100], as well as those with a given
