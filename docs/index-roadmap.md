@@ -38,6 +38,10 @@ but can't see it or undo it.
    - Limits on an indexed attribute, as in `year > 1980`. Entries are in order of
      value, except among long values that start the same.
    - Joins that look rows up through an index.
+   - Values from the query around a subquery, as in `exists(orders | restrict
+     user_id = users.id)`. Today that can read all of `orders` once for each user,
+     and it does the same with a key.
+   - `or` between values of one attribute, as in `user_id = 1 or user_id = 2`.
    - Indexes on several attributes. Every value has to share the half of an entry
      that a value gets now, and the declaration's list of indexes changes, which
      needs a new format version.

@@ -11,15 +11,17 @@ slices, are in [`rough-edges.md`](rough-edges.md) instead.
 ## Seeing and removing indexes
 
 A user can see which indexes there are, and remove one without dropping its table.
-Today an index can be made, but not seen or undone. `indexes` would list them, as
-`tables` lists tables, and `unindex orders, on: customer_id` would remove one.
+Today an index can be made, but not seen or undone.
 
-It starts with a step that changes no behaviour: planning finds out about tables
-through `find_table` alone, instead of `find_table_kind` as well, which Pete found
-hard to tell apart. Look then at whether `schema` can go the same way, and decide
-with Pete before changing it.
+A sketch was written and then put aside for joins that use indexes. What it settled:
 
-Split from the slice that added indexes, to keep that one small.
+- `indexes` lists them, as `tables` lists tables, giving `{table, attribute}` rows.
+  It becomes a built-in name, so a table can't be called that. This comes first.
+- `unindex orders, on: customer_id` removes one, and gives back the same row as
+  `index` does. Its errors match `index`'s, with
+  `unindex: "orders": has no index on "customer_id"` for one that isn't there.
+- In the code they're `Indexes` and `Drop_index`. Listing needs nothing new in
+  storage, and the stored format doesn't change.
 
 ## Each piece of knowledge lives in one place
 
